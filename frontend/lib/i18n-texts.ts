@@ -10,7 +10,7 @@ export const texts = {
     title1: { en: "Turn Any Idea", zh: "让任何想法" },
     title2: { en: "Into Reality", zh: "变成实物" },
     subtitle: {
-      en: "For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm and flags bad data while recording, so it can be re-recorded on the spot instead of being filtered out afterwards.",
+      en: "For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards.",
       zh: "给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。",
     },
     cta1: { en: "Submit Order", zh: "提交订单" },

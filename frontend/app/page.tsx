@@ -274,7 +274,7 @@ export default function Home() {
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-[#d1d5db] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
-            For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm and flags bad data while recording, so it can be re-recorded on the spot instead of being filtered out afterwards.
+            For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards.
           </p>
           <p lang="zh" className="text-base sm:text-lg text-[#9ca3af] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
             给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。

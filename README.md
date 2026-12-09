@@ -25,7 +25,7 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-<p align="center"><strong>Status: design stage, not tested on real hardware.</strong></p>
+> **Status (Dec 2026):** For the current direction, see the homepage at [realworldclaw.com](https://realworldclaw.com). The rest of this README describes an earlier direction and is kept for the record: design stage only; no physical hardware has been built.
 
 <br>
 
