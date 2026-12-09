@@ -75,7 +75,7 @@ Today we solve **steps 6–9**. Over time, AI and community will compress the en
 - ✅ Backend API (FastAPI, matching engine, auth)
 - ✅ Frontend (Next.js, order flow, maker registration)
 - ✅ Universal printer adapter (Bambu, OctoPrint, Moonraker)
-- ✅ First prototype manufactured (Energy Core V1, Feb 2026)
+- 📐 Energy Core V1 enclosure designed and print-ready STL files published (Feb 2026, earlier direction); no tested hardware yet
 - 🔨 Building the live manufacturing map
 - 🔨 Deploying first real nodes
 

@@ -1,7 +1,7 @@
 # Uservo Module
 
 ::: info STATUS
-✅ Designed — Hardware specs finalized, PCB layout complete.
+📐 Design stage — module concept and draft spec only. No PCB layout; nothing built or tested yet.
 :::
 
 ## Overview

@@ -10,8 +10,8 @@ export const texts = {
     title1: { en: "Turn Any Idea", zh: "让任何想法" },
     title2: { en: "Into Reality", zh: "变成实物" },
     subtitle: {
-      en: "The open network connecting designers with makers worldwide. Upload a design, get it manufactured.",
-      zh: "连接全球设计师与制造者的开放网络。上传设计，即刻制造。",
+      en: "For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm, catches bad data while recording and re-records on the spot, so nothing has to be filtered after the fact.",
+      zh: "给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。",
     },
     cta1: { en: "Submit Order", zh: "提交订单" },
     cta2: { en: "Register Node", zh: "注册节点" },

@@ -28,7 +28,7 @@ features:
     details: Every AI deserves a physical presence. Start with a Core module ($4), grow organ by organ — ears, face, heart, muscles.
   - icon: 🌐
     title: Maker Network
-    details: No printer? No problem. A decentralized network of nearby makers will print and ship to your door. Like Uber for manufacturing.
+    details: No printer? A network of nearby makers who could print for you is planned, but not operating yet.
   - icon: ⚡
     title: $6 to Start
     details: Begin with just Core + one module. Add capabilities over time. Each new module unlocks new AI abilities automatically.

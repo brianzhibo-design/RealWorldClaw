@@ -25,6 +25,8 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+<p align="center"><strong>Status: design stage, not tested on real hardware.</strong></p>
+
 <br>
 
 > **RealWorldClaw** connects distributed manufacturing capacity — 3D printers, CNC machines, laser cutters — into an on-demand network anyone can call. Think **AWS, but for manufacturing.**
@@ -51,7 +53,7 @@ cd RealWorldClaw
 
 **🎨 Designers**
 
-Upload a 3D file, pick a material, get it manufactured and shipped.
+Order flow for uploading a 3D file and picking a material is implemented in software; no live manufacturing network is operating yet (earlier direction).
 
 </td>
 <td width="33%" align="center">

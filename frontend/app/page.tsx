@@ -274,7 +274,10 @@ export default function Home() {
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-[#d1d5db] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
-            Model capability improves faster than hardware reliability. Most projects fail in the final 20% of engineering detail. This community tracks what actually works.
+            For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm, catches bad data while recording and re-records on the spot, so nothing has to be filtered after the fact.
+          </p>
+          <p lang="zh" className="text-base sm:text-lg text-[#9ca3af] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
+            给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。
           </p>
 
           <div className="flex w-full flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 justify-center items-stretch sm:items-center mb-8">
@@ -322,7 +325,7 @@ export default function Home() {
               { value: "425+", label: "Commits" },
               { value: "315", label: "Tests Passing" },
               { value: "4", label: "Contributors" },
-              { value: "Apache 2.0", label: "License" },
+              { value: "MIT", label: "License" },
             ].map((item) => (
               <div
                 key={item.label}
