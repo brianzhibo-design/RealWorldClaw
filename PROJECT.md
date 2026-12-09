@@ -76,7 +76,7 @@ Today we solve **steps 6–9**. Over time, AI and community will compress the en
 - ✅ Frontend (Next.js, order flow, maker registration)
 - ✅ Universal printer adapter (Bambu, OctoPrint, Moonraker)
 - 📐 Energy Core V1: design files only; no physical prototype has been built yet (Feb 2026, earlier direction)
-- 🔨 Building the live manufacturing map
+- ⚪ Live manufacturing map: planned (earlier direction)
 - ⚪ First real nodes: planned (earlier direction)
 
 ## License
