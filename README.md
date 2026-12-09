@@ -174,7 +174,7 @@ RealWorldClaw/
 | Phase | Focus | Status |
 |---|---|---|
 | **0** | Core API · Auth · Community · CI/CD | ✅ Live |
-| **1** | Maker network · Fulfillment workflows | 🟡 Active |
+| **1** | Maker network · Fulfillment workflows | ⚪ Planned (earlier direction) |
 | **2** | AI-assisted design · Multi-process | ⚪ Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for current sprint details.

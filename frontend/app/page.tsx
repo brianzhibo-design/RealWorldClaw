@@ -260,7 +260,7 @@ export default function Home() {
         <div className="relative z-10 w-full max-w-5xl">
           <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#10b981]/50 bg-[#10b981]/15 text-[#34d399] text-sm font-mono mb-8 shadow-[0_0_15px_rgba(16,185,129,0.15)] backdrop-blur-sm">
             <div className="w-2 h-2 rounded-full bg-[#10b981] shadow-[0_0_8px_#10b981] animate-pulse" />
-            Open Verification — Weekly Updates
+            Open Verification
           </div>
 
           <AnimatedLogo />
@@ -274,7 +274,7 @@ export default function Home() {
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-[#d1d5db] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
-            For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm, catches bad data while recording and re-records on the spot, so nothing has to be filtered after the fact.
+            For teams collecting their own robot demonstration data: a collection core that mounts on an existing robot arm and flags bad data while recording, so it can be re-recorded on the spot instead of being filtered out afterwards.
           </p>
           <p lang="zh" className="text-base sm:text-lg text-[#9ca3af] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
             给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。
@@ -287,7 +287,7 @@ export default function Home() {
               rel="noopener noreferrer"
               className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] text-white font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_26px_rgba(16,185,129,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/80"
             >
-              🚀 Live Demo →
+              Demo (concept) →
             </a>
             <Link
               href="#evidence"
@@ -322,9 +322,9 @@ export default function Home() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 text-center">
             {[
-              { value: "425+", label: "Commits" },
-              { value: "315", label: "Tests Passing" },
-              { value: "4", label: "Contributors" },
+              { value: "470+", label: "Commits" },
+              { value: "Design stage", label: "Status" },
+              { value: "2", label: "Contributors" },
               { value: "MIT", label: "License" },
             ].map((item) => (
               <div
