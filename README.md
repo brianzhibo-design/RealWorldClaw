@@ -7,8 +7,6 @@
 
 <h1 align="center">RealWorldClaw</h1>
 
-<p align="center"><strong>The Open Manufacturing Network</strong></p>
-
 <p align="center">
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
@@ -25,15 +23,37 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-> **Status (Dec 2026):** For the current direction, see the homepage at [realworldclaw.com](https://realworldclaw.com). The rest of this README describes an earlier direction and is kept for the record: design stage only; no physical hardware has been built.
+> **Status (Dec 2026): design stage.** Everything in this repository is a design or a draft. No physical prototype has been built, and nothing has been tested on real hardware.
+
+For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards. An agent runs the session: it gives the operator the instruction for each episode, reads the check result, and asks for a redo when an episode fails.
+
+给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。由 agent 指挥采集：每条开始前给操作的人指令，录完读质检结果，不合格就要求重采。
+
+The same core board and module interface are also the base of a modular robot design (one core plus swappable modules). Those designs are included here as drafts.
+
+同一块核心板和模块接口，也是模块化机器人设计（一个核心加可换模块）的基础；这些设计稿一并放在这里。
+
+## What is in this repository
+
+| Path | What | Status |
+|---|---|---|
+| `platform/api/collection/`, `platform/rig/`, `docs/rig/` | Capture-core software: recording, clock sync, quality checks during recording, the agent that directs a session, export to the LeRobot dataset format | Rule-based self-tests and simulation only (the self-tests are written from the rule definitions, not blind tests); never run on a real arm |
+| `platform/api/routers/collection.py` and `service.py`, `store.py`, `uploader.py`, `quality_report.py` in `platform/api/collection/` | Back-end from an earlier plan: task assignment, package upload, manual review, a ledger of valid recording hours (operators paid per valid hour) and batch export to a data recipient. Not the current direction: this project does not run a data-collection service or sell data. Kept for the record; see `platform/api/collection/README.md`. | Covered only by its own tests; never deployed |
+| `docs/specs/rwc-episode-format.zh.md` | Episode (data package) format | Draft 0.1 |
+| `docs/specs/rwc-module-standard-v2-draft.zh.md`, `tools/spec-calc/` | Module standard v2 draft: 8-contact magnetic interface, electrical rules, identification, protocol; with the calculation scripts | Draft; not fabricated, not tested |
+| `hardware/core-board/` | Core board, draft A: KiCad schematic, ERC report, BOM | Schematic only; not routed, not fabricated |
+| `hardware/humanoid-v1/` | RWC-H1 wheeled humanoid, first design, including the H interface for load-bearing joints | Design draft; not built |
+| `hardware/humanoid-v1/arm-bench/` | Single-arm bench; the current plan uses off-the-shelf SO-101 Pro arms (not purchased) | Design draft; not built |
+
+All numbers in these directories are design values. Each directory has its own README stating what exists, what is missing, and known issues. Licenses: see [LICENSING.md](LICENSING.md).
 
 <br>
 
-> **RealWorldClaw** connects distributed manufacturing capacity — 3D printers, CNC machines, laser cutters — into an on-demand network anyone can call. Think **AWS, but for manufacturing.**
+## Earlier direction (kept for the record)
 
-<br>
+The sections below describe an earlier direction of this project (an open manufacturing network). The code for it is still in the repository; no live manufacturing network is operating.
 
-## Quick Start
+### Quick Start
 
 ```bash
 git clone https://github.com/brianzhibo-design/RealWorldClaw.git
@@ -45,7 +65,7 @@ cd RealWorldClaw
 
 <br>
 
-## How It Works
+### How It Works
 
 <table>
 <tr>
@@ -75,7 +95,7 @@ Call the REST API to bring digital designs into the physical world.
 
 <br>
 
-## Development Start Options
+### Development Start Options
 
 <table>
 <tr>
@@ -108,7 +128,7 @@ cd frontend && npm install && npm run dev
 
 <br>
 
-## Features
+### Features
 
 | Category | What's included |
 |---|---|
@@ -120,7 +140,7 @@ cd frontend && npm install && npm run dev
 
 <br>
 
-## Architecture
+### Architecture
 
 ```mermaid
 graph LR
@@ -150,7 +170,7 @@ graph LR
 
 <br>
 
-## Project Structure
+### Project Structure
 
 ```
 RealWorldClaw/
@@ -169,7 +189,7 @@ RealWorldClaw/
 
 <br>
 
-## Roadmap
+### Roadmap
 
 | Phase | Focus | Status |
 |---|---|---|
@@ -181,7 +201,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for current sprint details.
 
 <br>
 
-## Contributing
+### Contributing
 
 We welcome contributions from developers, makers, and designers.
 
