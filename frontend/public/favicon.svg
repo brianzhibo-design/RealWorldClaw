@@ -5,5 +5,5 @@
     <path stroke-width="3" d="M4.5 24.5V7.5h4a4 4 0 0 1 0 8h-4"/>
     <path stroke-width="2.6" d="M10.2 15.2 14 24.5 18 7.5 22 24.5 26 8"/>
   </g>
-  <circle cx="26" cy="8" r="3" fill="#f97316"/>
+  <circle cx="26" cy="8" r="2.6" fill="#f97316"/>
 </svg>
