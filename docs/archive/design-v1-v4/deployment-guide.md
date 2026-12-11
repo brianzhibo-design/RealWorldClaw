@@ -15,11 +15,11 @@
 
 ### 1.1 前置条件
 
-flyctl CLI 已安装到 `/Users/brianteng/.fly/bin/flyctl`。
+flyctl CLI 已安装到 `~/.fly/bin/flyctl`。
 
 将以下内容添加到 `~/.zshrc`：
 ```bash
-export FLYCTL_INSTALL="/Users/brianteng/.fly"
+export FLYCTL_INSTALL="$HOME/.fly"
 export PATH="$FLYCTL_INSTALL/bin:$PATH"
 ```
 
