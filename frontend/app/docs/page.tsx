@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 export default function DocsPage() {
   useEffect(() => {
-    window.location.href = "https://dist-beige-two-95.vercel.app";
+    window.location.href = "https://brianzhibo-design.github.io/RealWorldClaw/docs/";
   }, []);
   
   return (
