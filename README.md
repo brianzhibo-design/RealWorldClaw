@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="brand/logo-dark.svg">
-    <img src="brand/logo-light.svg" alt="RealWorldClaw" width="200">
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+    <img src="brand/logo-light.svg" alt="RealWorldClaw" width="120">
   </picture>
 </p>
 

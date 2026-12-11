@@ -4,6 +4,10 @@ export default defineConfig({
   base: '/RealWorldClaw/docs/',
   title: 'RealWorldClaw',
   description: 'Give Your AI a Body — Modular Hardware + 3D Printing = AI in the Physical World',
+  head: [
+    ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.ico', sizes: '48x48' }],
+    ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.svg', type: 'image/svg+xml' }],
+  ],
 
   locales: {
     root: {
