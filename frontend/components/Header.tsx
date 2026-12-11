@@ -166,14 +166,16 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/80 backdrop-blur-md">
       <div className="mx-auto flex h-12 md:h-14 max-w-6xl items-center justify-between px-3 md:px-4">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-1.5 shrink-0">
-          <svg viewBox="0 0 130 130" className="w-5 h-5 md:w-6 md:h-6">
-            <path d="M 25 105 V 35 H 55 A 15 15 0 0 1 55 65 H 25 M 40 65 L 60 105" fill="none" stroke="#38bdf8" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-            <path d="M 70 35 L 80 105 L 95 65 L 110 105 L 120 35" fill="none" stroke="#38bdf8" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-            <circle cx="25" cy="35" r="4" fill="#fff"/><circle cx="95" cy="65" r="4" fill="#fff"/>
+        <Link href="/" aria-label="RealWorldClaw" className="flex items-center gap-1.5 shrink-0">
+          <svg viewBox="9 20 123 96" width="31" height="24" className="h-5 w-auto md:h-6" aria-hidden="true">
+            <g fill="none" stroke="#22d3ee" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M19 106V30h17a16 16 0 0 1 0 32H19" />
+              <path d="M43 60.5 59 106 79 30l20 76 20-72" />
+            </g>
+            <circle cx="119" cy="34" r="9" fill="#f97316" />
           </svg>
           <span className="font-bold text-xs md:text-sm text-white hidden sm:inline">
-            RealWorld<span className="text-sky-400">Claw</span>
+            RealWorld<span className="text-cyan-400">Claw</span>
           </span>
         </Link>
 

@@ -91,24 +91,25 @@ function AnimatedLogo() {
       <style jsx>{`
         @keyframes strokeDraw {
           from {
-            stroke-dashoffset: 1000;
+            stroke-dashoffset: 1.05;
           }
           to {
             stroke-dashoffset: 0;
           }
         }
 
-        @keyframes nodePulse {
-          0%,
+        @keyframes dotIn {
+          0% {
+            transform: scale(0);
+            opacity: 0;
+          }
+          70% {
+            transform: scale(1.25);
+            opacity: 1;
+          }
           100% {
             transform: scale(1);
-            opacity: 0.7;
-            filter: drop-shadow(0 0 4px currentColor);
-          }
-          50% {
-            transform: scale(1.3);
             opacity: 1;
-            filter: drop-shadow(0 0 8px currentColor);
           }
         }
 
@@ -123,64 +124,64 @@ function AnimatedLogo() {
         }
 
         .logo-path {
-          stroke-dasharray: 1000;
-          stroke-dashoffset: 1000;
-          animation: strokeDraw 2s ease-out forwards;
+          stroke-dasharray: 1 2;
+          stroke-dashoffset: 0;
+          animation: strokeDraw 0.7s ease-out backwards;
+        }
+
+        .logo-dot {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: dotIn 0.35s ease-out 1.25s backwards;
         }
 
         .logo-container {
           animation: breatheGlow 3s ease-in-out infinite;
         }
 
-        .node-1 {
-          animation: nodePulse 2s infinite 0.2s;
-        }
-        .node-2 {
-          animation: nodePulse 2s infinite 0.4s;
-        }
-        .node-3 {
-          animation: nodePulse 2s infinite 0.6s;
-        }
-        .node-4 {
-          animation: nodePulse 2s infinite 0.8s;
-        }
-        .node-5 {
-          animation: nodePulse 2s infinite 1s;
-        }
-        .node-6 {
-          animation: nodePulse 2s infinite 1.2s;
+        @media (prefers-reduced-motion: reduce) {
+          .logo-path,
+          .logo-dot,
+          .logo-container {
+            animation: none;
+          }
         }
       `}</style>
 
       <div className="logo-container">
-        <svg width="64" height="64" viewBox="0 0 130 130" className="w-full h-full">
-          <rect width="130" height="130" rx="20" fill="#0f172a" />
-          <path
-            d="M 25 105 V 35 H 55 A 15 15 0 0 1 55 65 H 25 M 40 65 L 60 105"
-            fill="none"
-            stroke="#38bdf8"
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={isLoaded ? "logo-path" : ""}
-            style={{ animationDelay: "0s" }}
-          />
-          <path
-            d="M 70 35 L 80 105 L 95 65 L 110 105 L 120 35"
-            fill="none"
-            stroke="#38bdf8"
-            strokeWidth="6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={isLoaded ? "logo-path" : ""}
-            style={{ animationDelay: "0.5s" }}
-          />
-          <circle cx="25" cy="35" r="4" fill="#fff" className="node-1" />
-          <circle cx="55" cy="50" r="4" fill="#fff" className="node-2" />
-          <circle cx="60" cy="105" r="4" fill="#fff" className="node-3" />
-          <circle cx="70" cy="35" r="4" fill="#fff" className="node-4" />
-          <circle cx="95" cy="65" r="4" fill="#fff" className="node-5" />
-          <circle cx="120" cy="35" r="4" fill="#fff" className="node-6" />
+        <svg
+          width="64"
+          height="64"
+          viewBox="0 0 136 136"
+          className="w-full h-full"
+          role="img"
+          aria-label="RealWorldClaw"
+        >
+          <rect width="136" height="136" rx="30" fill="#0f172a" />
+          <g transform="translate(68 68) scale(0.78) translate(-68 -68)">
+            <path
+              d="M19 106V30h17a16 16 0 0 1 0 32H19"
+              pathLength={1}
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="12"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={isLoaded ? "logo-path" : ""}
+            />
+            <path
+              d="M43 60.5 59 106 79 30l20 76 20-72"
+              pathLength={1}
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="12"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={isLoaded ? "logo-path" : ""}
+              style={{ animationDelay: "0.45s", animationDuration: "0.9s" }}
+            />
+            <circle cx="119" cy="34" r="9" fill="#f97316" className={isLoaded ? "logo-dot" : ""} />
+          </g>
         </svg>
       </div>
     </div>
