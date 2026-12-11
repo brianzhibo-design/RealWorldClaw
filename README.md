@@ -13,7 +13,7 @@
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/releases"><img src="https://img.shields.io/github/v/release/brianzhibo-design/RealWorldClaw?include_prereleases" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/stargazers"><img src="https://img.shields.io/github/stars/brianzhibo-design/RealWorldClaw" alt="Stars"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/graphs/contributors"><img src="https://img.shields.io/github/contributors/brianzhibo-design/RealWorldClaw" alt="Contributors"></a>
 </p>
@@ -203,7 +203,7 @@ We welcome contributions from developers, makers, and designers.
 
 ## License
 
-[MIT](LICENSE) — use it, fork it, build on it.
+Software in this repository is licensed under [Apache-2.0](LICENSE). Hardware designs in `hardware/` are licensed under CERN-OHL-W-2.0, and the specifications in `docs/specs/` under CC BY 4.0 (`rwc-module-standard-v1.md` stays under CC BY-SA 4.0). See [LICENSING.md](LICENSING.md) for the full picture.
 
 ---
 

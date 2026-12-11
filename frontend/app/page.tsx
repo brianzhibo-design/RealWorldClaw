@@ -325,7 +325,7 @@ export default function Home() {
               { value: "470+", label: "Commits" },
               { value: "Design stage", label: "Status" },
               { value: "2", label: "Contributors" },
-              { value: "MIT", label: "License" },
+              { value: "Apache-2.0", label: "License" },
             ].map((item) => (
               <div
                 key={item.label}
