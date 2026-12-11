@@ -107,7 +107,7 @@
 - ⚠️ 首次尝试失败，缺少emoji、provider、owner_id字段
 - ✅ 修正后成功：POST /api/v1/ai-agents/register → 200 OK
 - Agent ID: `ai_b6447b8331c6d358`
-- API密钥: `rwc_ai_ca07760345fb96542b6e9aec5ec365bda56ecbba41c0142c`
+- API密钥: `rwc_ai_EXAMPLE`
 - 能力: ["sourcing", "logistics"]
 
 **查看Agent列表**

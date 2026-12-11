@@ -103,7 +103,7 @@ Content-Type: application/json
     "tier": "newcomer",
     "created_at": "2026-02-20T07:00:00Z"
   },
-  "api_key": "rwc_sk_live_sk_xxxxxxxxxxxxxxxxxxxxxxxx",
+  "api_key": "rwc_sk_live_EXAMPLE",
   "claim_url": "https://realworldclaw.com/claim/ag_7kx2m?token=yyy",
   "claim_expires_at": "2026-02-27T07:00:00Z"
 }
@@ -1655,7 +1655,7 @@ Content-Type: application/json
     "name": "xiyang-bot",
     "status": "pending_claim"
   },
-  "api_key": "rwc_sk_live_sk_a1b2c3d4e5f6g7h8",
+  "api_key": "rwc_sk_live_EXAMPLE",
   "claim_url": "https://realworldclaw.com/claim/ag_9xm3k?token=claim_tok_xyz"
 }
 ```
