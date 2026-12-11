@@ -66,9 +66,47 @@
 
 ## 🏷️ Logo Usage
 
+### The Mark
+The mark is the letters **R** and **W** drawn as one bold stroke. The leg of the R runs on into the W, and both letters share one cap height. An orange dot sits at the end of the last stroke.
+
+| Part | Color |
+|------|-------|
+| Stroke on light backgrounds | Cyan Dark `#0891b2` |
+| Stroke on dark backgrounds | Cyan Light `#22d3ee` |
+| Dot | Claw Orange `#f97316` |
+| Tile | Slate 900 `#0f172a` |
+
 ### Variants
 | File | Use Case |
 |------|----------|
+| `logo-light.svg` | Mark, on light backgrounds (#f8fafc, etc.) |
+| `logo-dark.svg` | Mark, on dark backgrounds (#0f172a, etc.) |
+| `logo-mono.svg` | Mark in one color, for print, engraving and embossing |
+| `logo-icon.svg` | Mark on a dark rounded tile, for app icons |
+| `logo.svg` | Mark and wordmark, on light backgrounds |
+| `logo-on-dark.svg` | Mark and wordmark, on dark backgrounds |
+| `favicon.svg` | Browser favicon, drawn on a 32-unit pixel grid for 16px and 32px |
+| `avatar.svg` | Avatar, safe for circular crops |
+
+### Minimum Size
+- **Mark and wordmark:** min width 120px
+- **Mark:** min width 24px. Below that, use `favicon.svg`, which has heavier strokes and a larger dot
+- **Favicon:** 16×16px (use `favicon.svg`)
+- **One color, on physical parts:** min width 8mm, which keeps the stroke at 0.8mm or more
+
+### Clear Space
+Keep clear space equal to the diameter of the orange dot on all sides.
+
+### ❌ Don'ts
+- Don't stretch or distort
+- Don't rotate
+- Don't change the colors
+- Don't add drop shadows or effects
+- Don't place on busy/patterned backgrounds without sufficient contrast
+- Don't move, remove or recolor the dot (the one-color version is the only exception)
+- Don't redraw the letters with a thinner stroke
+
+------|----------|
 | `logo.svg` | Default, general use |
 | `logo-dark.svg` | On dark backgrounds (#0f172a, etc.) |
 | `logo-light.svg` | On light backgrounds (#f8fafc, etc.) |
@@ -126,6 +164,8 @@ Use sparingly in headings and key points. Good: 🔧 🤖 📸 🏠 🧪 ⚡ �
 | Twitter/X Banner | 1500×500 | `social/twitter-banner.svg` |
 | GitHub Social Preview | 1280×640 | `social/github-social.svg` |
 | Open Graph | 1200×630 | `og-image.svg` |
+
+The banner files (`twitter-banner.svg`, `github-social.svg`, `og-image.svg`, `readme-hero-*.svg`) still carry the previous artwork and are due to be redrawn with the current mark.
 
 ---
 

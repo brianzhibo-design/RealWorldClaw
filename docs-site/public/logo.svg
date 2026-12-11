@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect x="2" y="2" width="12" height="12" rx="2" fill="#6366f1"/>
-  <rect x="18" y="2" width="12" height="12" rx="2" fill="#8b5cf6"/>
-  <rect x="2" y="18" width="12" height="12" rx="2" fill="#a78bfa"/>
-  <rect x="18" y="18" width="12" height="12" rx="2" fill="#c4b5fd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="RealWorldClaw">
+  <title>RealWorldClaw</title>
+  <rect width="32" height="32" rx="7" fill="#0f172a"/>
+  <g fill="none" stroke="#22d3ee" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="3" d="M4.5 24.5V7.5h4a4 4 0 0 1 0 8h-4"/>
+    <path stroke-width="2.6" d="M10.2 15.2 14 24.5 18 7.5 22 24.5 26 8"/>
+  </g>
+  <circle cx="26" cy="8" r="2.6" fill="#f97316"/>
 </svg>

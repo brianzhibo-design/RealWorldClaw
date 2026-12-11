@@ -1,11 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
-  <rect width="130" height="130" rx="20" fill="#0f172a"/>
-  <path d="M 25 105 V 35 H 55 A 15 15 0 0 1 55 65 H 25 M 40 65 L 60 105" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 70 35 L 80 105 L 95 65 L 110 105 L 120 35" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="25" cy="35" r="4" fill="#fff"/>
-  <circle cx="55" cy="50" r="4" fill="#fff"/>
-  <circle cx="60" cy="105" r="4" fill="#fff"/>
-  <circle cx="70" cy="35" r="4" fill="#fff"/>
-  <circle cx="95" cy="65" r="4" fill="#fff"/>
-  <circle cx="120" cy="35" r="4" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="RealWorldClaw">
+  <title>RealWorldClaw</title>
+  <rect width="32" height="32" rx="7" fill="#0f172a"/>
+  <g fill="none" stroke="#22d3ee" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="3" d="M4.5 24.5V7.5h4a4 4 0 0 1 0 8h-4"/>
+    <path stroke-width="2.6" d="M10.2 15.2 14 24.5 18 7.5 22 24.5 26 8"/>
+  </g>
+  <circle cx="26" cy="8" r="2.6" fill="#f97316"/>
 </svg>
