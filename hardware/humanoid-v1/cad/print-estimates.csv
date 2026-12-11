@@ -1,0 +1,57 @@
+part,material,net_g,print_g,print_cm3,print_time
+base_body,PETG,260.07,281.57,221.71,22h 22m 4s
+base_bottom,PETG,76.94,76.94,60.59,8h 55m 40s
+battery_door,PETG,16.86,22.36,17.61,2h 6m 35s
+belly_back,PETG,129.25,163.35,128.62,13h 33m 27s
+belly_front,PETG,142.81,184.45,145.24,15h 11m 58s
+bridge,PETG,153.55,197.87,155.80,15h 58m 45s
+btn_neck,PETG,2.45,2.77,2.18,14m 24s
+btn_shoulder,PETG,1.23,1.42,1.12,10m 37s
+btn_waist,PETG,1.89,2.21,1.74,11m 36s
+btn_wrist,PETG,1.08,1.36,1.07,11m 42s
+carriage_a,PETG,6.22,10.36,8.16,1h 0m 32s
+carriage_b,PETG,4.18,5.02,3.96,29m 2s
+carry_handle,PETG,8.10,8.93,7.04,1h 0m 28s
+chest_back,PETG,134.13,161.78,127.38,14h 39m 4s
+chest_front,PETG,140.50,168.67,132.81,15h 51m 58s
+finger_a,PETG,2.71,2.74,2.16,17m 17s
+finger_b,PETG,9.13,9.20,7.25,47m 31s
+finger_sheath_a,PETG,2.99,2.99,2.35,14m 21s
+fingertip_a,PETG,3.58,3.78,2.97,19m 35s
+forearm,PETG,86.64,112.11,88.28,9h 5m 35s
+front_beam,PETG,69.21,73.87,58.17,6h 25m 44s
+grip_sleeve,TPU,10.60,10.60,8.76,53m 29s
+gripper_body,PETG,40.40,63.19,49.76,4h 53m 2s
+gripper_cover,PETG,8.90,8.90,7.00,1h 1m 24s
+head_back,PETG,146.25,257.53,202.78,17h 11m 41s
+head_frame,PETG,53.04,76.39,60.15,6h 42m 36s
+head_front,PETG,132.06,241.49,190.15,14h 58m 37s
+lidar_cover,PETG,4.54,4.54,3.57,25m 42s
+light_strip,PETG,0.65,0.65,0.51,3m 50s
+mag_posts,PETG,5.93,6.10,4.80,55m 10s
+neck_base,PETG,70.92,75.08,59.12,5h 53m 47s
+neck_yoke,PETG,33.49,38.66,30.44,3h 16m 32s
+pad_a,TPU,0.70,0.70,0.58,5m 14s
+pad_b,TPU,0.70,0.70,0.58,5m 14s
+pinion_g,PETG,1.75,1.75,1.38,9m 46s
+plug_neck,PETG,19.80,25.72,20.25,2h 20m 12s
+plug_shoulder,PETG,19.79,25.70,20.24,2h 19m 42s
+plug_waist,PETG,19.78,25.70,20.24,2h 19m 35s
+plug_wrist,PETG,19.80,25.72,20.26,2h 20m 4s
+rear_beam,PETG,69.79,81.16,63.90,6h 49m 46s
+shoulder_case,PETG,47.95,68.81,54.18,5h 12m 13s
+shoulder_yoke,PETG,38.78,40.35,31.77,3h 22m 56s
+socket_cap,PETG,18.51,18.51,14.57,2h 5m 14s
+socket_neck,PETG,59.69,67.62,53.24,5h 55m 20s
+socket_shoulder,PETG,59.69,67.58,53.21,5h 55m 5s
+socket_waist,PETG,59.72,67.61,53.24,5h 55m 3s
+socket_wrist,PETG,59.50,67.62,53.25,5h 55m 31s
+teach_button,PETG,0.41,0.41,0.32,4m 20s
+tire,TPU,91.65,91.65,75.75,7h 59m 6s
+upper_arm,PETG,101.19,111.04,87.43,9h 35m 55s
+waist_base,PETG,74.33,74.36,58.55,7h 26m 33s
+wheel_hub,PETG,75.87,108.66,85.56,7h 6m 5s
+wheel_pod,PETG,48.87,53.20,41.89,3h 48m 55s
+wrist,PETG,72.59,75.65,59.57,6h 31m 5s
+wrist_flange,PETG,49.20,53.62,42.22,4h 46m 42s
+waist_riser,PETG,127.24,144.87,114.07,12h 5m 54s

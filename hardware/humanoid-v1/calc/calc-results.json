@@ -1,0 +1,360 @@
+{
+ "mass_total_g": 7825,
+ "cog_rest_mm": [
+  0.4,
+  15.4,
+  287.8
+ ],
+ "mass_by_module_g": {
+  "arm_l": 1028,
+  "arm_r": 1028,
+  "chassis": 1941,
+  "gripper_l": 210,
+  "gripper_r": 210,
+  "head": 782,
+  "torso": 2626
+ },
+ "mass_printed_g": 4344,
+ "height_mm": 720,
+ "fingertip_limp_z_mm": 24.0,
+ "track_mm": 306,
+ "wheelbase_mm": 240,
+ "tip_rest_deg": {
+  "前": 20.0,
+  "后": 25.2,
+  "右": 27.9,
+  "左": 28.1
+ },
+ "case1_hold300": {
+  "payload_pos_mm": [
+   176,
+   353,
+   425
+  ],
+  "mass_g": 8125,
+  "cog_mm": [
+   5.7,
+   37.4,
+   307.0
+  ],
+  "tip_deg": {
+   "前": 15.1,
+   "后": 27.1,
+   "右": 25.6,
+   "左": 27.3
+  },
+  "min_tip_deg": 15.1
+ },
+ "case2_slope10": {
+  "前": 10.0,
+  "后": 15.2,
+  "右": 17.9,
+  "左": 18.1
+ },
+ "case2_slope10_with_hold": {
+  "前": 5.1,
+  "后": 17.1,
+  "右": 15.6,
+  "左": 17.3
+ },
+ "case3_estop": {
+  "speed_mps": 0.283,
+  "a_crit_rest": 3.57,
+  "a_crit_hold": 2.64,
+  "wheel_lock_decel_mu07": 6.87,
+  "ramp_limit_recommend": 1.32,
+  "stop_dist_at_ramp_mm": 30
+ },
+ "shoulder": {
+  "arm_mass_g": 1407,
+  "arm_cog_rel_port_mm": [
+   66,
+   191,
+   -7
+  ],
+  "shear_N": 13.8,
+  "bend_Nm": 0.91,
+  "torsion_Nm": 2.63,
+  "latch_force_N": 28,
+  "S1_torque_Nm": 2.63,
+  "S1_torque_kgcm": 26.8,
+  "ST3215_stall_kgcm": 30,
+  "ST3215_rated_kgcm": 10,
+  "S1_ratio_of_stall": 0.89,
+  "S1_servo": "STS3250（50 kg·cm 峰值 / 16 额定，同外形）",
+  "S1_ratio_of_STS3250_stall": 0.54,
+  "S1_ratio_of_STS3250_rated": 1.68,
+  "S1_torque_rest_carry_kgcm": 20.3,
+  "S1_torque_rest_carry_ratio_of_stall": 0.68,
+  "S1_torque_rest_carry_ratio_STS3250_rated": 1.27,
+  "S3_elbow_hold_kgcm": 19.2,
+  "S3_ratio_of_ST3215_stall": 0.64,
+  "S1_torque_hold_noload_kgcm": 19.1
+ },
+ "latch": {
+  "engage_arc_deg": 146,
+  "shear_area_mm2": 258,
+  "bear_area_mm2": 67,
+  "shear_cap_N": 3868,
+  "bear_cap_N": 2018,
+  "margin_vs_hold": 71.3,
+  "key_force_N": 104,
+  "key_bear_area_mm2": 20,
+  "key_margin": 5.8
+ },
+ "magnet_contact": {
+  "pins": 15,
+  "pins_big": 6,
+  "pins_sig": 9,
+  "per_pin": {
+   "12V(big)": {
+    "h_mm": 7.0,
+    "compress_mm": 1.08,
+    "left_to_min_mm": 1.06,
+    "force_N": 1.13
+   },
+   "5V(big)": {
+    "h_mm": 7.0,
+    "compress_mm": 1.08,
+    "left_to_min_mm": 1.06,
+    "force_N": 1.13
+   },
+   "GND(big)": {
+    "h_mm": 6.5,
+    "compress_mm": 1.58,
+    "left_to_min_mm": 0.56,
+    "force_N": 1.54
+   },
+   "BUS(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "AUX(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "ID(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "DET(short)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.48,
+    "left_to_min_mm": 0.77,
+    "force_N": 0.44
+   },
+   "SDA(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "SCL(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "D+(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "D−(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   },
+   "GND(sig)": {
+    "h_mm": 6.0,
+    "compress_mm": 0.99,
+    "left_to_min_mm": 0.25,
+    "force_N": 0.79
+   }
+  },
+  "pins_total_mid_N": 14.8,
+  "pins_total_max_N": 16.5,
+  "magnet_pairs": 4,
+  "magnet_pair_N_est": 8.0,
+  "magnets_total_N": 32.0,
+  "float_spring": {
+   "n": 2,
+   "k_N_per_mm": 0.79,
+   "free_mm": 8.0,
+   "solid_mm": 3.2,
+   "work_seated_mm": 4.6,
+   "work_free_mm": 5.6,
+   "solid_margin_mm": 1.4,
+   "solid_margin_worst_mm": 0.76,
+   "solid_stack": "插头法兰到 B 面 ±0.15、插座深 ±0.15、簧窝深 ±0.1、铜柱 ±0.05、口板厚 ±0.16、垫片 ±0.03，全取最坏 0.64",
+   "washer": "Φ6×Φ3.0×0.3 不锈钢垫片，垫片在口板上的支承环最少 0.7（口板横移 0.4、垫片游隙 0.1）",
+   "F_seated_each_N": 2.68,
+   "F_unseated_each_N": 1.89,
+   "tau_MPa": 446,
+   "Wahl": 1.162
+  },
+  "seat_margin": 1.94,
+  "seat_margin_with_springs": 2.27,
+  "stop_load_min_N": 15.5,
+  "pull_out_N_est": 17.2,
+  "latch_cam": {
+   "nose": "1.5×45°",
+   "nose_front_r": 21.5,
+   "lock_r": 21.8,
+   "cam_margin_mm": 0.3,
+   "radial_play_mm": 0.2,
+   "seat_bore_r": 21.05,
+   "seat_lip_min_mm": 0.45,
+   "plate_edge": "锁板朝对接面一侧孔沿倒角 C0.3，导入余量再加 0.3",
+   "note": "推入时锥面要把锁板顶开 1.2；前端半径必须小于锁止圆弧半径。几何核对，未试插"
+  },
+  "lip": {
+   "gap_above_seated_mm": 1.0,
+   "gap_worst_mm": 0.45,
+   "gap_stack": "插头法兰到 B 面 ±0.15、插座端面到台阶 ±0.15、铜柱 ±0.05，最坏 0.35；锁板轴向余隙 0.2",
+   "overlap_mm": 1.0,
+   "overlap_min_mm": 0.5,
+   "stop_to_lip_mm": 0.93,
+   "guard_to_lip_mm": 0.6,
+   "float_mm": 0.4
+  },
+  "force_path": "磁铁装在 A 面护板（随浮动口板动），磁力、顶针反力都在两块板之间闭合；浮动压簧把口板推向 B 面，助力，不计入吸合系数；插座上限位台阶在插合位置上方 1.0，不承力，只在拔出时挡住口板"
+ },
+ "ports": {
+  "颈口（头）": {
+   "servos": 2,
+   "i12_idle": 0.4,
+   "i12_typ": 1.5,
+   "i12_two_stall": 5.4,
+   "i12_all_stall": 5.4,
+   "efuse_A": 3.0,
+   "i5": 0.6,
+   "note": "2 舵机 + 屏 + 摄像头 + 声卡 + 板",
+   "per_pin_12V_A": 0.5,
+   "per_pin_12V_with_share_A": 0.75
+  },
+  "右肩口（右臂+夹爪）": {
+   "servos": 6,
+   "i12_idle": 1.2,
+   "i12_typ": 2.3,
+   "i12_two_stall": 10.6,
+   "i12_all_stall": 19.2,
+   "efuse_A": 8.0,
+   "i5": 0.2,
+   "note": "5 臂舵机 + 夹爪舵机 + 腕摄像头 + 称重",
+   "per_pin_12V_A": 1.33,
+   "per_pin_12V_with_share_A": 2.0
+  },
+  "左肩口（左臂+夹爪）": {
+   "servos": 6,
+   "i12_idle": 1.2,
+   "i12_typ": 2.3,
+   "i12_two_stall": 10.6,
+   "i12_all_stall": 19.2,
+   "efuse_A": 8.0,
+   "i5": 0.2,
+   "note": "同右",
+   "per_pin_12V_A": 1.33,
+   "per_pin_12V_with_share_A": 2.0
+  },
+  "腰口（底盘）": {
+   "servos": 4,
+   "i12_idle": 0.8,
+   "i12_typ": 2.2,
+   "i12_two_stall": 6.5,
+   "i12_all_stall": 10.8,
+   "efuse_A": 8.0,
+   "i5": 0.1,
+   "note": "4 轮舵机（轮式模式）+ 底盘板",
+   "per_pin_12V_A": 1.33,
+   "per_pin_12V_with_share_A": 2.0
+  }
+ },
+ "pin_check": {
+  "pin_rating_A": 9.6,
+  "worst_port_A": 8.8,
+  "efuse_set_A": 8.0,
+  "efuse_tol": "+10%（估，待按 TPS25982 数据手册核）",
+  "v12_pins": 2,
+  "per_pin_A": 4.4,
+  "with_unequal_share_A": 6.6,
+  "margin": 1.45,
+  "one_open_A": 8.8,
+  "one_open_margin": 1.09,
+  "gnd_pins": 3,
+  "gnd_total_A": 10.0,
+  "gnd_per_pin_A": 3.33,
+  "gnd_with_unequal_A": 5.0,
+  "gnd_margin": 1.92,
+  "gnd_one_open_A": 7.5,
+  "gnd_one_open_margin": 1.28,
+  "v5_pins": 1,
+  "v5_limit_A": 1.2,
+  "v5_per_pin_A": 1.2,
+  "v5_margin": 8.0,
+  "v5_budget_A": 11.7,
+  "v5_buck_A": 12.0,
+  "v5_margin_buck": 1.02,
+  "v5_budget_note": "四口各 1.2 A（限流公差 +15%，估）+ 树莓派 5 A + 核心板自身约 1.2 A（ESP32-S3 0.35、USB2514B 0.1、胸前灯带约 0.6、其他 0.15，估），对 5 V 12 A 降压",
+  "pcb_a": {
+   "layers": "4 层，内外层 2 oz",
+   "v12_path": "12 V 在 L1、L3 铺铜，经 u = −5.1、0、+5.1 三条针间缝（每条约 1.3 mm）到中心焊线点；地在 L2、L4 整面",
+   "ipc2221_2oz_1p3mm_ext_A": 6.5,
+   "ipc2221_2oz_1p3mm_int_A": 3.3,
+   "v12_capacity_A": 29.4,
+   "v12_need_A": 8.8,
+   "note": "IPC-2221 温升 20 ℃ 估算；单条缝 L1+L3 合 9.8 A，三条并联约 29 A，断一根 12 V 针时 8.8 A 全走一侧也够"
+  },
+  "usb_gnd_share_A": {
+   "direct": 0.94,
+   "with_1ohm": 0.151,
+   "with_1ohm_one_gnd_open": 0.225,
+   "note": "大地路约 18 mΩ、USB 地路约 174 mΩ（复审粗估）；核心侧 USB 地经 1 Ω 并 100 nF 接地"
+  },
+  "harness": "Mini-Fit Jr. 6P，每线一针：12 V 2、地 3、5 V 1；断一针时 12 V 单针 8.8 A、地单针约 5 A（均分，线束无 1.5 不均系数）；额定按 Molex 降额表待核"
+ },
+ "battery": {
+  "config": "3S2P 18650（2.5 Ah 电芯，估）",
+  "energy_Wh": 54.0,
+  "usable_Wh": 43.2,
+  "scenarios": {
+   "待机陪伴（头动、臂静止保持、不行走）": {
+    "power_W": 35.1,
+    "runtime_h": 1.2
+   },
+   "桌面操作（单臂干活，不行走）": {
+    "power_W": 78.4,
+    "runtime_h": 0.6
+   },
+   "边走边看（底盘行驶 50%，臂静止）": {
+    "power_W": 53.9,
+    "runtime_h": 0.8
+   }
+  }
+ },
+ "climb": {
+  "wheel_r_mm": 60.0,
+  "step_max_mm_by_mu": {
+   "0.5": 24.0,
+   "0.6": 31.8,
+   "0.7": 39.5
+  },
+  "wheel_torque_need_Nm_mu06": 0.69,
+  "ST3215_rated_Nm": 0.98,
+  "ST3215_stall_Nm": 2.94,
+  "rocker_deg": 6,
+  "rocker_wheel_dz_mm": 32,
+  "pod_bottom_z": 40,
+  "beam_bottom_z": 46,
+  "body_bottom_z": 70,
+  "design_step_mm": 25
+ }
+}
