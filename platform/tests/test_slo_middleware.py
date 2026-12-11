@@ -32,7 +32,7 @@ def test_slo_health_endpoint_returns_metrics(client):
 def test_slo_middleware_tracks_5xx_errors(client):
     _reset_slo_store()
 
-    if not any(r.path == "/api/v1/__test/slo/error" for r in app.router.routes):
+    if not any(getattr(r, "path", None) == "/api/v1/__test/slo/error" for r in app.router.routes):
         @app.get("/api/v1/__test/slo/error")
         def _slo_error_route():
             raise RuntimeError("slo test error")
