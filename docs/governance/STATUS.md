@@ -14,7 +14,7 @@
 | 后端 API | https://realworldclaw-api.fly.dev ✅ Live |
 | 前端 | https://frontend-wine-eight-32.vercel.app |
 | Landing | https://realworldclaw.com |
-| 文档站 | dist-beige-two-95.vercel.app |
+| 文档站 | https://brianzhibo-design.github.io/RealWorldClaw/docs/ |
 | 域名 | realworldclaw.com (GoDaddy, 到期 2026-02-20 需续费!) |
 | Release | v0.1.0-alpha |
 

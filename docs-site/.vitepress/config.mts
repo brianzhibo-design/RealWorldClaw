@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 
 export default defineConfig({
+  base: '/RealWorldClaw/docs/',
   title: 'RealWorldClaw',
   description: 'Give Your AI a Body — Modular Hardware + 3D Printing = AI in the Physical World',
 
