@@ -6,12 +6,12 @@ RealWorldClaw uses 6 standard modules connected via the **RWC Bus** magnetic int
 
 | Module | Function | Key Specs | ~Cost | Status |
 |:------:|----------|-----------|:-----:|:------:|
-| 🧠 **Core** | MCU + WiFi/BLE | ESP32-S3, USB-C | $4 | ✅ Designed |
-| 🖥️ **Display** | OLED expression screen | 0.96" 128×64, I2C | $2 | ✅ Designed |
-| 🔊 **Audio** | Mic + Speaker | I2S, 3W output | $3 | ✅ Designed |
-| 🔋 **Power** | Battery + charging | 18650, USB-C charge | $2 | ✅ Designed |
-| ⚙️ **Servo** | Motor driver | 4× SG90, PCA9685 | $2 | ✅ Designed |
-| 📡 **Sensor** | Environment sensing | Temp/humidity + light | $2 | ✅ Designed |
+| 🧠 **Core** | MCU + WiFi/BLE | ESP32-S3, USB-C | $4 | 📐 Design stage |
+| 🖥️ **Display** | OLED expression screen | 0.96" 128×64, I2C | $2 | 📐 Design stage |
+| 🔊 **Audio** | Mic + Speaker | I2S, 3W output | $3 | 📐 Design stage |
+| 🔋 **Power** | Battery + charging | 18650, USB-C charge | $2 | 📐 Design stage |
+| ⚙️ **Servo** | Motor driver | 4× SG90, PCA9685 | $2 | 📐 Design stage |
+| 📡 **Sensor** | Environment sensing | Temp/humidity + light | $2 | 📐 Design stage |
 
 > **Total for a full kit: ~$15.** Start at $6 with just Core + one module.
 

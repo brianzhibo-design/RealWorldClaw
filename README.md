@@ -25,6 +25,8 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+> **Status (Dec 2026):** For the current direction, see the homepage at [realworldclaw.com](https://realworldclaw.com). The rest of this README describes an earlier direction and is kept for the record: design stage only; no physical hardware has been built.
+
 <br>
 
 > **RealWorldClaw** connects distributed manufacturing capacity — 3D printers, CNC machines, laser cutters — into an on-demand network anyone can call. Think **AWS, but for manufacturing.**
@@ -51,7 +53,7 @@ cd RealWorldClaw
 
 **🎨 Designers**
 
-Upload a 3D file, pick a material, get it manufactured and shipped.
+Order flow for uploading a 3D file and picking a material is implemented in software; no live manufacturing network is operating yet (earlier direction).
 
 </td>
 <td width="33%" align="center">
@@ -172,7 +174,7 @@ RealWorldClaw/
 | Phase | Focus | Status |
 |---|---|---|
 | **0** | Core API · Auth · Community · CI/CD | ✅ Live |
-| **1** | Maker network · Fulfillment workflows | 🟡 Active |
+| **1** | Maker network · Fulfillment workflows | ⚪ Planned (earlier direction) |
 | **2** | AI-assisted design · Multi-process | ⚪ Planned |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for current sprint details.
