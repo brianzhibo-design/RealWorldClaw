@@ -64,7 +64,7 @@ Today we solve **steps 6–9**. Over time, AI and community will compress the en
 
 ## Technical Principles
 
-- Open source (MIT)
+- Open source (Apache-2.0 for software, CERN-OHL-W-2.0 for hardware, CC BY 4.0 for specifications)
 - Open protocol (anyone can build compatible nodes)
 - Privacy by default (double-blind)
 - Zero platform fees
@@ -81,4 +81,4 @@ Today we solve **steps 6–9**. Over time, AI and community will compress the en
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE); see [LICENSING.md](LICENSING.md) for hardware and specifications

@@ -34,5 +34,5 @@ features:
     details: Begin with just Core + one module. Add capabilities over time. Each new module unlocks new AI abilities automatically.
   - icon: 🔓
     title: Open Source
-    details: MIT licensed. Hardware specs, firmware, platform — all open. Design your own modules, contribute to the ecosystem.
+    details: Apache-2.0 licensed (hardware under CERN-OHL-W-2.0, specifications under CC BY 4.0). Hardware specs, firmware, platform — all open. Design your own modules, contribute to the ecosystem.
 ---

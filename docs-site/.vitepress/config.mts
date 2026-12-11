@@ -202,7 +202,7 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/brianzhibo-design/RealWorldClaw' },
     ],
     footer: {
-      message: 'Released under the MIT License.',
+      message: 'Released under the Apache License 2.0.',
       copyright: 'Copyright © 2025-present RealWorldClaw',
     },
   },

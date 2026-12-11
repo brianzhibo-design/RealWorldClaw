@@ -1,0 +1,33 @@
+# Licensing / 许可证
+
+## English
+
+Unless stated otherwise, everything in this repository is licensed under the **Apache License 2.0** (see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE)).
+
+| Path | License |
+|---|---|
+| Everything not listed below | Apache-2.0 |
+| `hardware/` (the whole directory, including the generator scripts inside it) | CERN-OHL-W-2.0 ([`hardware/LICENSE`](hardware/LICENSE)) |
+| `hardware/core-board/lib/RWC_Core.kicad_sym` | CC BY-SA 4.0; it contains modified symbols from the KiCad libraries (see [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)) |
+| `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
+| `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
+
+- Files and directories that carry their own license statement are licensed as that statement says.
+- Third-party files remain under their own licenses.
+- Versions released before this change remain under the MIT License they were released under.
+
+## 中文
+
+除非另有说明，本仓库的内容都按 **Apache License 2.0** 授权（见 [`LICENSE`](LICENSE) 和 [`NOTICE`](NOTICE)）。
+
+| 路径 | 许可证 |
+|---|---|
+| 下面没有列出的全部内容 | Apache-2.0 |
+| `hardware/` 整个目录（含里面的生成脚本） | CERN-OHL-W-2.0（[`hardware/LICENSE`](hardware/LICENSE)） |
+| `hardware/core-board/lib/RWC_Core.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)） |
+| `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
+| `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
+
+- 自带许可证声明的文件和目录，按各自的声明。
+- 第三方文件按各自的许可证。
+- 这次改动之前发布的版本，仍按当时发布时的 MIT 许可证。

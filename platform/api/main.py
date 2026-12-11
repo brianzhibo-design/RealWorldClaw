@@ -72,7 +72,7 @@ RealWorldClaw backend API for maker collaboration, component publishing, orders,
 """.strip(),
     version=VERSION,
     contact={"name": "RealWorldClaw Platform Team", "email": "support@realworldclaw.com"},
-    license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
+    license_info={"name": "Apache-2.0", "url": "https://www.apache.org/licenses/LICENSE-2.0"},
     openapi_tags=OPENAPI_TAGS,
     lifespan=lifespan,
 )
