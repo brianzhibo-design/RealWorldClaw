@@ -129,8 +129,14 @@ def main():
     val_p = subparsers.add_parser("validate", help="Validate a component package")
     val_p.add_argument("path", help="Path to component directory")
 
+    # rwc collect（数据采集：校验 / 上传 / 合成采集包）
+    from .collection_cli import add_collect_arguments, run_collect
+    add_collect_arguments(subparsers.add_parser("collect", help="Data collection: validate / upload / synth episodes"))
+
     args = parser.parse_args()
 
+    if args.command == "collect":
+        sys.exit(run_collect(args))
     if args.command == "serve":
         cmd_serve(args)
     elif args.command == "printer":
