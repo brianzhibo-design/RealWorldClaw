@@ -267,8 +267,8 @@ export default function Home() {
           <AnimatedLogo />
 
           <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold leading-[1.02] tracking-tight mb-6">
-            A capture core for
-            <span className="block">robot demonstration data</span>
+            A capture core
+            <span className="block">for robot demonstration data</span>
             <span className="block text-2xl sm:text-3xl md:text-4xl lg:text-5xl mt-4 sm:mt-5 text-[#6ee7b7]">
               <TypingEffect />
             </span>
