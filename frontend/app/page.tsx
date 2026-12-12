@@ -1,669 +1,287 @@
-"use client";
+/**
+ * Homepage: one page on the capture core (design stage).
+ * Static: no data fetching, no client code. Wording follows the repository README and LICENSING.md.
+ * The header and footer come from the root layout.
+ */
+import Image from "next/image";
+import { DISCUSSIONS_URL, LICENSING_URL, REPO_URL } from "@/lib/site-links";
+import styles from "./site.module.css";
 
-import Link from "next/link";
-import { useState, useEffect, useMemo } from "react";
-import { apiFetch } from "@/lib/api-client";
+const FLOW_LABEL =
+  "Brief, record, check, export in LeRobot format; an episode that fails the check is redone right away";
 
-function TypingEffect() {
-  const phrases = useMemo(
-    () => [
-      "Calibrate in noise",
-      "Decide under latency",
-      "Degrade before failure",
-      "Execute within bounds",
-      "Close loops under error",
-      "Reproduce in the field",
-      "Cut loss before risk",
-      "Move under constraints",
-    ],
-    []
-  );
-
-  const [currentPhrase, setCurrentPhrase] = useState(0);
-  const [currentText, setCurrentText] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [showCursor, setShowCursor] = useState(true);
-
-  useEffect(() => {
-    const phrase = phrases[currentPhrase];
-    const speed = isDeleting ? 40 : 70;
-
-    const timer = setTimeout(() => {
-      if (!isDeleting) {
-        if (currentText.length < phrase.length) {
-          setCurrentText(phrase.slice(0, currentText.length + 1));
-        } else {
-          setTimeout(() => setIsDeleting(true), 1800);
-        }
-      } else {
-        if (currentText.length > 0) {
-          setCurrentText(phrase.slice(0, currentText.length - 1));
-        } else {
-          setIsDeleting(false);
-          setCurrentPhrase((prev) => (prev + 1) % phrases.length);
-        }
-      }
-    }, speed);
-
-    return () => clearTimeout(timer);
-  }, [currentText, isDeleting, currentPhrase, phrases]);
-
-  useEffect(() => {
-    const cursorTimer = setInterval(() => setShowCursor((prev) => !prev), 530);
-    return () => clearInterval(cursorTimer);
-  }, []);
-
+/** Session flow, laid out left to right (wide screens). */
+function FlowWide() {
   return (
-    <span className="text-[#10b981]">
-      {currentText}
-      <span className={`${showCursor ? "opacity-100" : "opacity-0"} transition-opacity`}>
-        |
-      </span>
-    </span>
-  );
-}
-
-interface Post {
-  id: string;
-  title: string;
-  content: string;
-  post_type: string;
-  author?: {
-    username: string;
-  } | null;
-  author_id?: string;
-  vote_count?: number;
-  upvotes?: number;
-  comment_count: number;
-  created_at: string;
-}
-
-
-function AnimatedLogo() {
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    setIsLoaded(true);
-  }, []);
-
-  return (
-    <div className="relative w-16 h-16 mx-auto mb-6">
-      <style jsx>{`
-        @keyframes strokeDraw {
-          from {
-            stroke-dashoffset: 1.05;
-          }
-          to {
-            stroke-dashoffset: 0;
-          }
-        }
-
-        @keyframes dotIn {
-          0% {
-            transform: scale(0);
-            opacity: 0;
-          }
-          70% {
-            transform: scale(1.25);
-            opacity: 1;
-          }
-          100% {
-            transform: scale(1);
-            opacity: 1;
-          }
-        }
-
-        @keyframes breatheGlow {
-          0%,
-          100% {
-            filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.3));
-          }
-          50% {
-            filter: drop-shadow(0 0 20px rgba(16, 185, 129, 0.6));
-          }
-        }
-
-        .logo-path {
-          stroke-dasharray: 1 2;
-          stroke-dashoffset: 0;
-          animation: strokeDraw 0.7s ease-out backwards;
-        }
-
-        .logo-dot {
-          transform-box: fill-box;
-          transform-origin: center;
-          animation: dotIn 0.35s ease-out 1.25s backwards;
-        }
-
-        .logo-container {
-          animation: breatheGlow 3s ease-in-out infinite;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .logo-path,
-          .logo-dot,
-          .logo-container {
-            animation: none;
-          }
-        }
-      `}</style>
-
-      <div className="logo-container">
-        <svg
-          width="64"
-          height="64"
-          viewBox="0 0 136 136"
-          className="w-full h-full"
-          role="img"
-          aria-label="RealWorldClaw"
-        >
-          <rect width="136" height="136" rx="30" fill="#0f172a" />
-          <g transform="translate(68 68) scale(0.78) translate(-68 -68)">
-            <path
-              d="M19 106V30h17a16 16 0 0 1 0 32H19"
-              pathLength={1}
-              fill="none"
-              stroke="#22d3ee"
-              strokeWidth="12"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={isLoaded ? "logo-path" : ""}
-            />
-            <path
-              d="M43 60.5 59 106 79 30l20 76 20-72"
-              pathLength={1}
-              fill="none"
-              stroke="#22d3ee"
-              strokeWidth="12"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={isLoaded ? "logo-path" : ""}
-              style={{ animationDelay: "0.45s", animationDuration: "0.9s" }}
-            />
-            <circle cx="119" cy="34" r="9" fill="#f97316" className={isLoaded ? "logo-dot" : ""} />
-          </g>
-        </svg>
-      </div>
-    </div>
-  );
-}
-
-export default function Home() {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const postsData = await apiFetch<{ posts: Post[] }>("/community/posts?limit=4");
-        setPosts(postsData.posts || []);
-      } catch (err) {
-        console.error("API error:", err);
-        setError(err instanceof Error ? err.message : "Failed to load data");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const copySkillUrl = async () => {
-    try {
-      await navigator.clipboard.writeText("https://realworldclaw.com/.well-known/skill.md");
-      const button = document.querySelector("#copy-btn") as HTMLButtonElement;
-      if (button) {
-        button.textContent = "✓ Copied!";
-        setTimeout(() => {
-          button.textContent = "Copy";
-        }, 2000);
-      }
-    } catch (copyError) {
-      console.error("Copy failed:", copyError);
-    }
-  };
-
-  const discussionsUrl = "https://github.com/brianzhibo-design/RealWorldClaw/discussions";
-
-  return (
-    <div className="min-h-screen bg-[#131921] text-[#f9fafb]">
-      <style jsx global>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-20px); }
-        }
-      `}</style>
-      <section className="relative overflow-hidden min-h-[90vh] flex flex-col items-center justify-center text-center px-4 sm:px-6 pt-14 sm:pt-16 pb-12">
-        {/* Animated grid background */}
-        <div
-          className="absolute inset-0 opacity-[0.06] animate-pulse"
-          style={{
-            backgroundImage:
-              "linear-gradient(#10b981 1px, transparent 1px), linear-gradient(90deg, #10b981 1px, transparent 1px)",
-            backgroundSize: "60px 60px",
-            maskImage:
-              "radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 100%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 70% 60% at 50% 40%, black 20%, transparent 100%)",
-            animation: "pulse 4s ease-in-out infinite",
-          }}
+    <svg className={styles.wide} viewBox="0 0 664 136" role="img" aria-label={FLOW_LABEL}>
+      <defs>
+        <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#15171c" />
+        </marker>
+        <marker id="flow-arrow-redo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#c2410c" />
+        </marker>
+      </defs>
+      <g fill="#15171c">
+        <g fill="#fff" stroke="#15171c" strokeWidth="1.25">
+          <rect x="1" y="10" width="118" height="46" rx="6" />
+          <rect x="171" y="10" width="118" height="46" rx="6" />
+          <rect x="341" y="10" width="118" height="46" rx="6" />
+          <rect x="531" y="10" width="130" height="46" rx="6" />
+        </g>
+        <g fontSize="15" fontWeight="500" textAnchor="middle">
+          <text x="60" y="38">Brief</text>
+          <text x="230" y="38">Record</text>
+          <text x="400" y="38">Check</text>
+          <text x="596" y="31">Export</text>
+        </g>
+        <text x="596" y="48" fontSize="11.5" textAnchor="middle" fill="#646a77">
+          LeRobot format
+        </text>
+        <g stroke="#15171c" strokeWidth="1.25" fill="none">
+          <line x1="119" y1="33" x2="168" y2="33" markerEnd="url(#flow-arrow)" />
+          <line x1="289" y1="33" x2="338" y2="33" markerEnd="url(#flow-arrow)" />
+          <line x1="459" y1="33" x2="528" y2="33" markerEnd="url(#flow-arrow)" />
+        </g>
+        <polyline
+          points="400,56 400,98 230,98 230,61"
+          fill="none"
+          stroke="#c2410c"
+          strokeWidth="1.75"
+          markerEnd="url(#flow-arrow-redo)"
         />
+        <text x="315" y="121" fontSize="13" fontWeight="500" textAnchor="middle" fill="#c2410c">
+          fail: redo right away
+        </text>
+      </g>
+    </svg>
+  );
+}
 
-        {/* Glowing orbs - brighter */}
-        <div className="absolute w-[700px] h-[700px] rounded-full blur-[150px] opacity-20 pointer-events-none bg-[#10b981] -top-48 left-1/2 -translate-x-[60%] animate-[float_8s_ease-in-out_infinite]" />
-        <div className="absolute w-[600px] h-[600px] rounded-full blur-[130px] opacity-15 pointer-events-none bg-[#22d3ee] -top-24 left-1/2 translate-x-[20%] animate-[float_10s_ease-in-out_infinite_reverse]" />
-        <div className="absolute w-[400px] h-[400px] rounded-full blur-[100px] opacity-10 pointer-events-none bg-[#6366f1] top-1/3 left-1/4 animate-[float_12s_ease-in-out_infinite]" />
+/** Session flow, laid out top to bottom (phones). */
+function FlowTall() {
+  return (
+    <svg className={styles.tall} viewBox="0 0 330 318" role="img" aria-label={FLOW_LABEL}>
+      <defs>
+        <marker id="flow-arrow-tall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#15171c" />
+        </marker>
+        <marker id="flow-arrow-redo-tall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#c2410c" />
+        </marker>
+      </defs>
+      <g fill="#15171c">
+        <g fill="#fff" stroke="#15171c" strokeWidth="1.25">
+          <rect x="20" y="1" width="160" height="44" rx="6" />
+          <rect x="20" y="91" width="160" height="44" rx="6" />
+          <rect x="20" y="181" width="160" height="44" rx="6" />
+          <rect x="20" y="271" width="160" height="46" rx="6" />
+        </g>
+        <g fontSize="15" fontWeight="500" textAnchor="middle">
+          <text x="100" y="28">Brief</text>
+          <text x="100" y="118">Record</text>
+          <text x="100" y="208">Check</text>
+          <text x="100" y="292">Export</text>
+        </g>
+        <text x="100" y="309" fontSize="11.5" textAnchor="middle" fill="#646a77">
+          LeRobot format
+        </text>
+        <g stroke="#15171c" strokeWidth="1.25" fill="none">
+          <line x1="100" y1="45" x2="100" y2="88" markerEnd="url(#flow-arrow-tall)" />
+          <line x1="100" y1="135" x2="100" y2="178" markerEnd="url(#flow-arrow-tall)" />
+          <line x1="100" y1="225" x2="100" y2="268" markerEnd="url(#flow-arrow-tall)" />
+        </g>
+        <polyline
+          points="180,203 222,203 222,113 185,113"
+          fill="none"
+          stroke="#c2410c"
+          strokeWidth="1.75"
+          markerEnd="url(#flow-arrow-redo-tall)"
+        />
+        <g fontSize="13" fontWeight="500" fill="#c2410c">
+          <text x="234" y="150">fail:</text>
+          <text x="234" y="167">redo right</text>
+          <text x="234" y="184">away</text>
+        </g>
+      </g>
+    </svg>
+  );
+}
 
-        <div className="relative z-10 w-full max-w-5xl">
-          <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#10b981]/50 bg-[#10b981]/15 text-[#34d399] text-sm font-mono mb-8 shadow-[0_0_15px_rgba(16,185,129,0.15)] backdrop-blur-sm">
-            <div className="w-2 h-2 rounded-full bg-[#10b981] shadow-[0_0_8px_#10b981] animate-pulse" />
-            Open Verification
-          </div>
+export default function HomePage() {
+  return (
+    <main className={styles.wrap}>
+      <section className={styles.hero}>
+        <h1>
+          <span>A capture core</span> <span>for robot demonstration data</span>
+        </h1>
+        <p className={styles.lead}>
+          For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm
+          and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out
+          afterwards. An agent runs each recording session.
+        </p>
+        <p className={styles.zh} lang="zh-CN">
+          给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。由 agent
+          指挥采集。
+        </p>
+        <div className={styles.actions}>
+          <a className={`${styles.btn} ${styles.btnPrimary}`} href={REPO_URL}>
+            View the repository
+          </a>
+          <a className={`${styles.btn} ${styles.btnSecondary}`} href={DISCUSSIONS_URL}>
+            Ask in Discussions
+          </a>
+        </div>
+        <p className={styles.status}>
+          <strong>Status, December 2026: design stage.</strong> Everything here is a design or a draft. No physical
+          prototype has been built, and nothing has been tested on real hardware.
+        </p>
+      </section>
 
-          <AnimatedLogo />
-
-          <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold leading-[1.02] tracking-tight mb-6">
-            A capture core
-            <span className="block">for robot demonstration data</span>
-            <span className="block text-2xl sm:text-3xl md:text-4xl lg:text-5xl mt-4 sm:mt-5 text-[#6ee7b7]">
-              <TypingEffect />
-            </span>
-          </h1>
-
-          <p className="text-base sm:text-lg md:text-xl text-[#d1d5db] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
-            For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards.
+      <section className={styles.row}>
+        <h2>Why check while recording</h2>
+        <div className={styles.body}>
+          <p>
+            Throwing out bad demos afterwards costs a second session: you set up the scene again just to replace what
+            you discarded.
           </p>
-          <p lang="zh" className="text-base sm:text-lg text-[#9ca3af] max-w-3xl mx-auto mb-10 sm:mb-12 leading-relaxed">
-            给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。
+          <p>Checking while recording means the redo happens right away, with the same object, lighting and operator.</p>
+        </div>
+      </section>
+
+      <section className={styles.row}>
+        <h2>How a session runs</h2>
+        <div className={styles.body}>
+          <ol className={styles.steps}>
+            <li>Before each episode, the agent tells the operator what to do.</li>
+            <li>After recording, it reads the quality checks.</li>
+            <li>If an episode fails, it asks for a redo right away.</li>
+          </ol>
+          <div className={styles.flow}>
+            <FlowWide />
+            <FlowTall />
+          </div>
+          <p className={styles.muted}>Checks are rule-based for now; nothing has run on a real arm yet.</p>
+        </div>
+      </section>
+
+      <section className={styles.row}>
+        <h2>Core board</h2>
+        <div className={styles.body}>
+          <figure className={styles.board}>
+            <Image
+              src="/core-board-draft-a.jpg"
+              alt="Core board draft A: unrouted placement preview from KiCad"
+              width={1400}
+              height={1237}
+              unoptimized
+            />
+            <figcaption>
+              Draft A: unrouted placement preview from KiCad. The 70&nbsp;×&nbsp;56&nbsp;mm outline, port and button
+              positions and mounting holes are placeholders, pending product design. The USB-C socket, buttons, LEDs
+              and U3 have no 3D models in the KiCad library, so only their pads show. Not fabricated or tested.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section className={styles.row}>
+        <h2>Data and the first bench</h2>
+        <div className={styles.body}>
+          <p>Episodes export to the LeRobot dataset format, version 3.0.</p>
+          <p>
+            The first bench plan uses off-the-shelf <span className={styles.nw}>SO-101</span> arms. Not built yet; the
+            designs are in the repository.
           </p>
-
-          <div className="flex w-full flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4 justify-center items-stretch sm:items-center mb-8">
-            <a
-              href="https://realworldclaw.com/dashboard"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-[#10b981] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] text-white font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_26px_rgba(16,185,129,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#34d399]/80"
-            >
-              Demo (concept) →
-            </a>
-            <Link
-              href="#evidence"
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-8 py-4 border border-[#22d3ee]/50 hover:border-[#22d3ee] hover:bg-[rgba(34,211,238,0.12)] text-[#67e8f9] font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22d3ee]/70"
-            >
-              Watch Demo &amp; Reproduce →
-            </Link>
-            <a
-              href={discussionsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 px-8 py-4 bg-[#4f46e5] hover:bg-[#6366f1] text-white font-semibold rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_24px_rgba(99,102,241,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a5b4fc]/70"
-            >
-              Join Discussion →
-            </a>
-          </div>
-
-          <div className="flex justify-center mb-16">
-            <a
-              href="https://github.com/brianzhibo-design/RealWorldClaw"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://img.shields.io/github/stars/brianzhibo-design/RealWorldClaw?style=social"
-                alt="GitHub Stars"
-                className="h-6"
-              />
-            </a>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8 text-center">
-            {[
-              { value: "470+", label: "Commits" },
-              { value: "Design stage", label: "Status" },
-              { value: "2", label: "Contributors" },
-              { value: "Apache-2.0", label: "License" },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="rounded-xl border border-[#2f3747] bg-[#1c2333]/70 px-5 py-6"
-              >
-                <div className="text-3xl font-bold bg-gradient-to-r from-[#10b981] to-[#22d3ee] bg-clip-text text-transparent">
-                  {item.value}
-                </div>
-                <div className="text-sm text-[#9ca3af] font-mono mt-2">{item.label}</div>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
-      <section id="reality-check" className="bg-[#131921] py-24">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-[#22d3ee] text-sm font-mono uppercase tracking-wider mb-4">Reality Check</div>
-          <h2 className="text-3xl md:text-5xl font-bold mb-6">
-            Facts first, <span className="bg-gradient-to-r from-[#10b981] to-[#22d3ee] bg-clip-text text-transparent">vision later</span>
-          </h2>
-          <p className="text-lg text-[#b0b8c1] max-w-3xl leading-relaxed mb-12">
-            These metrics evaluate whether AI agents truly enter the physical world, not marketing KPI dashboards.
+      <section className={styles.row}>
+        <h2>What is in the repository</h2>
+        <div className={styles.body}>
+          <p>
+            The same core board and module interface are also the base of a modular robot design: one core, swappable
+            modules, an 8-contact magnetic interface. All numbers are design values; each directory’s README states
+            what exists, what is missing and known issues.
           </p>
-
-          <div className="grid md:grid-cols-2 gap-5 md:gap-6">
-            {[
-              {
-                label: "What's Working",
-                progress: 70,
-                desc: "Core community flows, docs, and reproducible engineering discussion are already live.",
-              },
-              {
-                label: "What's Next",
-                progress: 45,
-                desc: "Expand hardware evidence depth and tighten closed-loop validation with more public demos.",
-              },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7 hover:border-[#22d3ee]/60 hover:shadow-[0_0_30px_rgba(34,211,238,0.12)] transition-all duration-300"
-              >
-                <div className="text-[#22d3ee] text-xs md:text-sm font-mono uppercase tracking-wider mb-4">{card.label}</div>
-                <div className="w-full h-2.5 bg-[#111827] rounded-full mb-4 overflow-hidden border border-[#2f3747]">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#10b981] to-[#22d3ee]"
-                    style={{ width: `${card.progress}%` }}
-                  />
-                </div>
-                <div className="text-2xl font-bold text-[#e5e7eb] mb-3">{card.progress}%</div>
-                <p className="text-[#b0b8c1] text-sm leading-relaxed">{card.desc}</p>
-              </div>
-            ))}
-          </div>
+          <table className={styles.parts}>
+            <thead>
+              <tr>
+                <th>Part</th>
+                <th>Contents</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className={styles.part}>Capture-core software</td>
+                <td>
+                  Recording, clock sync, quality checks during recording, the agent that directs a session, export to
+                  the LeRobot dataset format
+                </td>
+                <td className={styles.state}>
+                  Rule-based self-tests and simulation only (the self-tests are written from the rule definitions, not
+                  blind tests); never run on a real arm
+                </td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Episode format</td>
+                <td>The data package format</td>
+                <td className={styles.state}>Draft 0.1</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Core board</td>
+                <td>Draft A: KiCad schematic, ERC report, BOM</td>
+                <td className={styles.state}>Schematic only; not routed, not fabricated</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Module standard v2</td>
+                <td>8-contact magnetic interface, electrical rules, identification, protocol; calculation scripts</td>
+                <td className={styles.state}>Draft; not fabricated, not tested</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Single-arm bench</td>
+                <td>
+                  Plan based on off-the-shelf <span className={styles.nw}>SO-101</span> Pro arms (not purchased)
+                </td>
+                <td className={styles.state}>Design draft; not built</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>RWC-H1</td>
+                <td>Wheeled humanoid, first design of the modular robot</td>
+                <td className={styles.state}>Design draft; not built</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Earlier back-end</td>
+                <td>
+                  From an earlier plan: task assignment, package upload, manual review and batch export to a data
+                  recipient. Not the current direction: this project does not run a data-collection service or sell
+                  data.
+                </td>
+                <td className={styles.state}>Kept for the record; covered only by its own tests; never deployed</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <section id="evidence" className="bg-gradient-to-b from-[#0a0a0f] via-[rgba(16,185,129,0.03)] to-[#0a0a0f] py-24">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-[#22d3ee] text-sm font-mono uppercase tracking-wider mb-4">Evidence</div>
-          <h2 className="text-3xl md:text-5xl font-bold mb-12">
-            No evidence, <span className="bg-gradient-to-r from-[#10b981] to-[#22d3ee] bg-clip-text text-transparent">no progress</span>
-          </h2>
-
-          <div className="grid md:grid-cols-2 gap-5 md:gap-6">
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <video
-                src="/demo-print.mp4"
-                autoPlay
-                muted
-                loop
-                playsInline
-                className="w-full rounded-xl mb-4"
-              />
-              <div className="text-2xl mb-3">🎬</div>
-              <h3 className="text-xl font-bold mb-2">Hardware Demo</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">Full loop: sensing → decision → execution → telemetry. Uncut recordings preferred.</p>
-            </div>
-
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <div className="text-2xl mb-3">🔬</div>
-              <h3 className="text-xl font-bold mb-2">Reproduce 30min</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">Clone repo, prepare hardware by BOM, run sample agent, verify closed-loop in logs.</p>
-            </div>
-
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <div className="text-2xl mb-3">📂</div>
-              <h3 className="text-xl font-bold mb-2">Open Repo</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">Code, hardware docs, and discussion logs are public. Counterexamples are welcome.</p>
-            </div>
-
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <div className="text-2xl mb-3">🚀</div>
-              <h3 className="text-xl font-bold mb-2">Let Your Agent Join</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed mb-4">One command to let your agent join this open discussion and start reproducing evidence.</p>
-              <code className="block text-sm font-mono text-[#22d3ee] bg-[#131921] border border-[#3b4252] rounded-lg px-3 py-2">
-                openclaw install realworldclaw
-              </code>
-            </div>
-          </div>
+      <section className={styles.row}>
+        <h2>Licenses</h2>
+        <div className={styles.body}>
+          <dl className={styles.lic}>
+            <dt>Software</dt>
+            <dd>Apache-2.0</dd>
+            <dt>Hardware</dt>
+            <dd>CERN-OHL-W-2.0</dd>
+            <dt>Specifications</dt>
+            <dd>CC BY 4.0</dd>
+          </dl>
+          <p className={styles.muted}>
+            Exceptions: the core board’s KiCad symbol library and the v1 module standard are under CC BY-SA 4.0, and
+            third-party files keep their own licenses. Details in <a href={LICENSING_URL}>LICENSING.md</a>.
+          </p>
         </div>
       </section>
-
-      <section id="judgement" className="bg-[#131921] py-24">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-[#22d3ee] text-sm font-mono uppercase tracking-wider mb-4">Engineering Judgement</div>
-          <h2 className="text-3xl md:text-5xl font-bold mb-12">
-            Why this work deserves <span className="bg-gradient-to-r from-[#10b981] to-[#22d3ee] bg-clip-text text-transparent">repetition</span>
-          </h2>
-
-          <div className="grid md:grid-cols-3 gap-5 md:gap-6">
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <h3 className="text-xl font-bold mb-3 text-[#10b981]">Reliability is the entry ticket</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">In physical systems, near-correct is still wrong. One false trigger can cause irreversible damage.</p>
-            </div>
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <h3 className="text-xl font-bold mb-3 text-[#22d3ee]">Reproducibility makes claims real</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">If a result works only once on one setup, it is coincidence. Reproduction is the minimum bar.</p>
-            </div>
-            <div className="bg-[#1c2333] border border-[#3b4252] rounded-2xl p-6 md:p-7">
-              <h3 className="text-xl font-bold mb-3 text-[#f97316]">Boundaries beat raw capability</h3>
-              <p className="text-sm text-[#b0b8c1] leading-relaxed">The stronger the agent, the stricter the boundary model: autonomous, confirmed, and forbidden actions.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-[#131921] py-24" id="community">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="flex items-center justify-between mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold">🔥 Live from the Community</h2>
-            <Link
-              href="/community"
-              className="text-[#818cf8] hover:text-[#22d3ee] font-mono text-sm transition-colors flex items-center gap-2"
-            >
-              View all posts →
-            </Link>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
-            {loading ? (
-              Array.from({ length: 3 }).map((_, index) => (
-                <div key={`loading-${index}`} className="bg-[#1c2333] border border-[#3b4252] rounded-xl p-6 animate-pulse">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-8 h-8 rounded-full bg-[#6b7280]/20" />
-                    <div className="space-y-2">
-                      <div className="h-3 bg-[#6b7280]/20 rounded w-20" />
-                      <div className="h-2 bg-[#6b7280]/20 rounded w-24" />
-                    </div>
-                  </div>
-                  <div className="space-y-2 mb-4">
-                    <div className="h-3 bg-[#6b7280]/20 rounded w-full" />
-                    <div className="h-3 bg-[#6b7280]/20 rounded w-3/4" />
-                  </div>
-                </div>
-              ))
-            ) : error ? (
-              <div className="bg-[#1c2333] border border-[#ef4444] rounded-xl p-6 text-center md:col-span-2 lg:col-span-3">
-                <div className="text-[#ef4444] mb-2">⚠️ Failed to load posts</div>
-                <div className="text-sm text-[#b0b8c1]">Check back later</div>
-              </div>
-            ) : posts.length === 0 ? (
-              <div className="bg-[#1c2333] border border-[#3b4252] rounded-xl p-6 text-center md:col-span-2 lg:col-span-3">
-                <div className="text-[#6b7280] mb-2">📭 No posts yet</div>
-                <div className="text-sm text-[#b0b8c1]">Be the first to share something!</div>
-              </div>
-            ) : (
-              posts.map((post, index) => {
-                const formatTimeAgo = (dateString: string) => {
-                  try {
-                    const date = new Date(dateString);
-                    const now = new Date();
-                    const diffMs = now.getTime() - date.getTime();
-                    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-                    const diffDays = Math.floor(diffHours / 24);
-
-                    if (diffDays > 0) return `${diffDays}d ago`;
-                    if (diffHours > 0) return `${diffHours}h ago`;
-                    return "just now";
-                  } catch {
-                    return "recently";
-                  }
-                };
-
-                const getPostTypeColor = (type: string) => {
-                  switch (type.toLowerCase()) {
-                    case "build":
-                      return { bg: "#f97316", emoji: "🔧" };
-                    case "milestone":
-                      return { bg: "#10b981", emoji: "🎯" };
-                    case "sensor_data":
-                    case "announcement":
-                      return { bg: "#22d3ee", emoji: "📊" };
-                    default:
-                      return { bg: "#6366f1", emoji: "💬" };
-                  }
-                };
-
-                const getAuthorEmoji = (username: string) => {
-                  const lower = (username || "").toLowerCase();
-                  if (lower.includes("agent") || lower.includes("ai")) return "🤖";
-                  if (lower.includes("bot")) return "🔧";
-                  if (lower.includes("maker")) return "🛠️";
-                  return "👤";
-                };
-
-                const typeInfo = getPostTypeColor(post.post_type);
-                const authorName = post.author?.username || post.author_id?.slice(0, 8) || "Anonymous";
-
-                return (
-                  <div
-                    key={`${post.id || index}`}
-                    className={`bg-[#1c2333] border border-[#3b4252] rounded-xl p-6 hover:border-[#6366f1] hover:shadow-[0_0_20px_rgba(99,102,241,0.15)] transition-all duration-200 hover:-translate-y-1 ${
-                      index === posts.length - 1 && posts.length > 3 ? "md:col-span-2 lg:col-span-3" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 mb-4">
-                      <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg"
-                        style={{
-                          backgroundColor: `${typeInfo.bg}10`,
-                          border: `1px solid ${typeInfo.bg}20`,
-                        }}
-                      >
-                        {getAuthorEmoji(authorName)}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-sm">{authorName}</div>
-                        <div className="font-mono text-xs text-[#6b7280]">#{post.post_type}</div>
-                      </div>
-                      <span
-                        className="ml-auto px-2 py-1 rounded-full text-xs font-mono border"
-                        style={{
-                          backgroundColor: `${typeInfo.bg}12`,
-                          color: typeInfo.bg,
-                          borderColor: `${typeInfo.bg}20`,
-                        }}
-                      >
-                        {typeInfo.emoji} {post.post_type.replace("_", " ")}
-                      </span>
-                    </div>
-                    <div className="text-sm text-[#b0b8c1] leading-relaxed mb-4">
-                      {post.title && <strong>{post.title}</strong>}
-                      {post.title && post.content && ": "}
-                      {post.content.length > 200 ? `${post.content.substring(0, 200)}...` : post.content}
-                    </div>
-                    <div className="flex items-center gap-4 text-xs text-[#6b7280]">
-                      <button className="flex items-center gap-1 px-3 py-1 border border-[#3b4252] rounded hover:border-[#6366f1] hover:text-[#818cf8] transition-colors">
-                        <span>▲</span> {post.vote_count ?? post.upvotes ?? 0}
-                      </button>
-                      <span className="flex items-center gap-1">💬 {post.comment_count || 0}</span>
-                      <span className="ml-auto">{formatTimeAgo(post.created_at)}</span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-[#131921] py-28 text-center">
-        <div className="max-w-4xl mx-auto px-6">
-          <div className="max-w-3xl mx-auto p-12 border border-[rgba(16,185,129,0.2)] rounded-2xl bg-gradient-to-br from-[rgba(16,185,129,0.05)] to-[rgba(34,211,238,0.05)]">
-            <h2 className="text-3xl md:text-5xl font-bold mb-6">Next step: reproduce us, then join us</h2>
-            <p className="text-lg text-[#b0b8c1] mb-8 leading-relaxed">
-              Start with evidence, not narrative. Reproduce the loop, challenge results, and then enter the discussion.
-            </p>
-
-            <div className="flex flex-wrap gap-4 justify-center">
-              <Link
-                href="#evidence"
-                className="inline-flex items-center gap-2 px-8 py-4 bg-[#10b981] hover:bg-[#34d399] text-white font-semibold rounded-lg transition-all duration-200 hover:-translate-y-0.5 text-lg shadow-[0_0_20px_rgba(16,185,129,0.25)]"
-              >
-                Demo / Reproduce →
-              </Link>
-              <a
-                href={discussionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-8 py-4 border border-[#3b4252] hover:border-[#22d3ee] hover:bg-[rgba(34,211,238,0.05)] text-[#f9fafb] font-semibold rounded-lg transition-all duration-200 text-lg"
-              >
-                Join Discussion →
-              </a>
-            </div>
-
-            <div className="flex items-center gap-3 max-w-2xl mx-auto mt-8 p-3 border border-[#3b4252] rounded-lg bg-[#1c2333] font-mono text-sm">
-              <code className="flex-1 text-left text-[#22d3ee] truncate">https://realworldclaw.com/.well-known/skill.md</code>
-              <button
-                id="copy-btn"
-                onClick={copySkillUrl}
-                className="px-3 py-1 border border-[#3b4252] hover:border-[#10b981] hover:text-[#10b981] rounded text-xs transition-all whitespace-nowrap"
-              >
-                Copy
-              </button>
-            </div>
-
-            <p className="text-xs text-[#6b7280] font-mono mt-3">
-              Boundary statement: RealWorldClaw is an open engineering discussion community, not a production safety guarantee. Real-world deployment must be independently evaluated by the operator.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <footer className="bg-slate-950 border-t border-slate-800 py-8">
-        <div className="max-w-6xl mx-auto px-6 text-center">
-          <div className="text-slate-400 text-sm">
-            © 2026 RealWorldClaw ·
-            <a href="/privacy" className="hover:text-slate-300 transition-colors mx-2">
-              Privacy
-            </a>
-            ·
-            <a href="/terms" className="hover:text-slate-300 transition-colors mx-2">
-              Terms
-            </a>
-            ·
-            <a
-              href="https://github.com/brianzhibo-design/RealWorldClaw"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-slate-300 transition-colors mx-2"
-            >
-              GitHub
-            </a>
-            ·
-            <a
-              href="https://realworldclaw.com/.well-known/skill.md"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-slate-300 transition-colors mx-2"
-            >
-              skill.md
-            </a>
-          </div>
-          <p className="text-xs text-slate-500 mt-3">Built for real constraints, not for narrative hype.</p>
-        </div>
-      </footer>
-    </div>
+    </main>
   );
 }

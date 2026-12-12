@@ -1,11 +1,11 @@
 {
   "name": "RealWorldClaw",
   "short_name": "RWC",
-  "description": "Open Manufacturing Network — Turn any idea into reality",
+  "description": "A capture core for robot demonstration data. Design stage.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#0ea5e9",
+  "background_color": "#fbfbf9",
+  "theme_color": "#fbfbf9",
   "icons": [
     {
       "src": "/icon-192.png",

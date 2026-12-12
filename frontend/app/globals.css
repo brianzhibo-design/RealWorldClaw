@@ -32,6 +32,15 @@
     --chart-3: 217 91% 60%;
     --chart-4: 48 96% 53%;
     --chart-5: 330 81% 60%;
+
+    /* Site palette (light). Accent is one step darker than the logo teal, for 4.5:1 text contrast. */
+    --site-bg: #fbfbf9;
+    --site-ink: #15171c;
+    --site-ink-2: #474d59;
+    --site-ink-3: #646a77;
+    --site-rule: #e3e2dc;
+    --site-accent: #0e7490;
+    --site-note: #f2f0e9;
   }
 }
 
@@ -40,19 +49,30 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply antialiased;
+    background: var(--site-bg);
+    color: var(--site-ink);
+    font-family: var(--font-inter), -apple-system, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  a {
+    color: var(--site-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 720px) {
+    body {
+      font-size: 16px;
+    }
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: hsl(240 6% 3%); }
-::-webkit-scrollbar-thumb { background: hsl(240 4% 16%); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: hsl(199 89% 48%); }
-
 /* Accessible focus indicator */
 *:focus-visible {
-  outline: 2px solid hsl(199 89% 48%);
+  outline: 2px solid var(--site-accent);
   outline-offset: 2px;
 }
 
