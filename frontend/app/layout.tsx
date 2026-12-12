@@ -1,95 +1,99 @@
-/** Root layout */
+/** Root layout: light one-page site; the header and footer are shared by every page. */
 import type { Metadata, Viewport } from "next";
-import Header from "@/components/Header";
-import { MobileNavWrapper } from "@/components/layout/MobileNavWrapper";
-import { GoogleOAuthProvider } from '@react-oauth/google';
-import ErrorBoundary from "@/app/components/error-boundary";
+import { Inter } from "next/font/google";
+import Link from "next/link";
+import { DISCUSSIONS_URL, REPO_URL, X_URL } from "@/lib/site-links";
 import "./globals.css";
+import styles from "./site.module.css";
+
+// Self-hosted at build time: pages make no requests to Google.
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+
+const TITLE = "RealWorldClaw — A capture core for robot demonstration data";
+const DESCRIPTION =
+  "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.";
 
 export const metadata: Metadata = {
-  title: "RealWorldClaw — A capture core for robot demonstration data",
-  description: "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.",
+  title: TITLE,
+  description: DESCRIPTION,
   openGraph: {
-    title: 'RealWorldClaw — A capture core for robot demonstration data',
-    description: 'A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.',
-    url: 'https://realworldclaw.com',
-    siteName: 'RealWorldClaw',
-    type: 'website',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "https://realworldclaw.com",
+    siteName: "RealWorldClaw",
+    type: "website",
   },
   twitter: {
-    card: 'summary_large_image'
+    card: "summary_large_image",
   },
-  manifest: '/manifest.json',
+  manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: '48x48' },
-      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
     ],
-    apple: '/apple-touch-icon.png',
+    apple: "/apple-touch-icon.png",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0ea5e9',
+  themeColor: "#fbfbf9",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-  const gaId = process.env.NEXT_PUBLIC_GA_ID || '';
-
-  const content = (
-    <>
-      <Header />
-      <ErrorBoundary>
-        <main className="pb-16 md:pb-0">{children}</main>
-      </ErrorBoundary>
-      <MobileNavWrapper />
-    </>
-  );
-
+function Logo() {
   return (
-    <html lang="en">
+    <svg viewBox="0 0 136 136" aria-hidden="true">
+      <g fill="none" stroke="#0891b2" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M19 106V30h17a16 16 0 0 1 0 32H19" />
+        <path d="M43 60.5 59 106 79 30l20 76 20-72" />
+      </g>
+      <circle cx="119" cy="34" r="9" fill="#f97316" />
+    </svg>
+  );
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={inter.variable}>
       <head>
-        {gaId && (
-          <>
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`,
-              }}
-            />
-          </>
-        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "WebApplication",
-              "name": "RealWorldClaw",
-              "url": "https://realworldclaw.com",
-              "description": "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.",
-              "applicationCategory": "SocialNetworking",
-              "operatingSystem": "Web",
-              "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+              "@type": "WebSite",
+              name: "RealWorldClaw",
+              url: "https://realworldclaw.com",
+              description: DESCRIPTION,
             }),
           }}
         />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
       </head>
-      <body className="min-h-screen bg-slate-950 text-zinc-100 antialiased">
-        {googleClientId ? (
-          <GoogleOAuthProvider clientId={googleClientId}>
-            {content}
-          </GoogleOAuthProvider>
-        ) : (
-          content
-        )}
+      <body>
+        <header className={styles.siteHeader}>
+          <div className={`${styles.wrap} ${styles.headerBar}`}>
+            <Link className={styles.brand} href="/">
+              <Logo />
+              RealWorldClaw
+            </Link>
+            <nav className={styles.nav} aria-label="Site">
+              <a href={REPO_URL}>GitHub</a>
+            </nav>
+          </div>
+        </header>
+        {children}
+        <footer className={styles.siteFooter}>
+          <div className={styles.wrap}>
+            <p>
+              <a href={REPO_URL}>Repository</a> · <a href={DISCUSSIONS_URL}>Discussions</a> ·{" "}
+              <Link href="/privacy">Privacy</Link> · Updates on X: <a href={X_URL}>@BrianBrianzhibo</a>
+            </p>
+            <p>
+              An earlier direction of this project, an open manufacturing network, is kept in the repository for the
+              record. Its community and accounts are no longer on this site.
+            </p>
+          </div>
+        </footer>
       </body>
     </html>
   );
