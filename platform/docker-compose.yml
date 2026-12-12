@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-realworldclaw}
       POSTGRES_USER: ${POSTGRES_USER:-realworldclaw}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-realworldclaw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting}
     ports:
       - "5432:5432"
     volumes:
@@ -39,7 +39,7 @@ services:
       - ./data:/app/data
     environment:
       - PYTHONUNBUFFERED=1
-      - DATABASE_URL=${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD:-realworldclaw}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
+      - DATABASE_URL=${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4317}
       - OTEL_SERVICE_NAME=${OTEL_SERVICE_NAME:-realworldclaw-platform-api}

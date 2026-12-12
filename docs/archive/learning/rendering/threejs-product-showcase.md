@@ -357,7 +357,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 ## 4. 产品展示模板设计要点
 
-见 `/Volumes/T7 Shield/realworldclaw/tools/render/threejs-product-viewer.html`
+见 `/path/to/RealWorldClaw/tools/render/threejs-product-viewer.html`
 
 ### 设计决策：
 - **CDN importmap** 加载 Three.js r170 — 简单、可缓存

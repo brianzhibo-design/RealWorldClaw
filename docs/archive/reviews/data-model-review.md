@@ -2,7 +2,7 @@
 
 > **审查日期**: 2025-02-23  
 > **审查人**: 慢羊羊  
-> **项目路径**: `~/openclaw/realworldclaw/platform`  
+> **项目路径**: `/path/to/RealWorldClaw/platform`  
 > **数据库**: SQLite3 with WAL mode  
 
 ## 🎯 执行摘要

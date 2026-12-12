@@ -10,7 +10,7 @@
 
 ### How It Works
 
-1. **uvicorn** runs on `localhost:8000` serving the FastAPI app from `/Volumes/T7 Shield/realworldclaw/platform/`
+1. **uvicorn** runs on `localhost:8000` serving the FastAPI app from `/path/to/RealWorldClaw/platform/`
 2. **cloudflared** creates a tunnel exposing `localhost:8000` to the internet
 
 ### Key Endpoints
@@ -31,7 +31,7 @@
 
 ```bash
 # 1. Start the API (if not already running)
-cd "/Volumes/T7 Shield/realworldclaw/platform"
+cd "/path/to/RealWorldClaw/platform"
 source venv/bin/activate
 nohup python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 &
 

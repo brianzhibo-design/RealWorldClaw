@@ -1,7 +1,7 @@
 # OctoPrint 架构深度学习报告
 
 > 仓库：https://github.com/OctoPrint/OctoPrint
-> 克隆位置：`/Volumes/T7 Shield/realworldclaw/tools/references/octoprint/`
+> 克隆位置：`/path/to/RealWorldClaw/tools/references/octoprint/`
 > 分析日期：2026-02-21
 > 许可证：AGPLv3
 

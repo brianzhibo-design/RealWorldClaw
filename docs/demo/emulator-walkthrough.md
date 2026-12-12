@@ -1,7 +1,7 @@
 # Emulator 演示走查记录（tools/emulator）
 
 - 日期：2026-02-25
-- 执行目录：`~/openclaw/realworldclaw/tools/emulator`
+- 执行目录：`/path/to/RealWorldClaw/tools/emulator`
 - 目标：验证模拟器是否能覆盖“注册/遥测/控制”演示主流程，并记录命令序列
 
 ---
@@ -9,7 +9,7 @@
 ## 0) 环境准备
 
 ```bash
-cd ~/openclaw/realworldclaw/tools/emulator
+cd /path/to/RealWorldClaw/tools/emulator
 python3 --version
 pip3 install -r requirements.txt
 ```
@@ -166,7 +166,7 @@ after_off: False
 ## 5) 可直接用于录制的最小命令序列
 
 ```bash
-cd ~/openclaw/realworldclaw/tools/emulator
+cd /path/to/RealWorldClaw/tools/emulator
 pip3 install -r requirements.txt
 
 # 1) 展示可用模块
