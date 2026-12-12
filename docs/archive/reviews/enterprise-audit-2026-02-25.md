@@ -1,7 +1,7 @@
 # RealWorldClaw 企业级标准审查报告（2026-02-25）
 
 审查人：慢羊羊🧓（Deputy GM）  
-审查范围：`~/openclaw/realworldclaw`  
+审查范围：`/path/to/RealWorldClaw`  
 抽样/依据：
 - 后端：`platform/api/`（含 `main.py`, `security.py`, `deps.py`, `database.py`, `routers/*.py`, `ws_manager.py`）
 - 测试：`platform/tests/`
@@ -15,7 +15,7 @@
 ## 一、测试现状（实测）
 执行命令：
 ```bash
-cd ~/openclaw/realworldclaw/platform && python3 -m pytest tests/ -x -q
+cd /path/to/RealWorldClaw/platform && python3 -m pytest tests/ -x -q
 ```
 结果：**236 passed, 4 warnings, 0 failed**（38.55s）
 

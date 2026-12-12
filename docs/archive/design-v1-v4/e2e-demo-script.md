@@ -44,7 +44,7 @@ curl -X POST https://api.realworldclaw.com/api/v1/agents/register \
     "name": "climate-controller",
     "status": "pending_claim"
   },
-  "api_key": "rwc_sk_live_abcdef1234567890abcdef1234567890",
+  "api_key": "rwc_sk_live_EXAMPLE",
   "claim_url": "https://realworldclaw.com/claim/ag_abc12345?token=..."
 }
 ```
@@ -79,7 +79,7 @@ print(f"🔑 API Key: {API_KEY[:20]}...")
 #### CLI
 
 ```bash
-export TOKEN="rwc_sk_live_abcdef1234567890abcdef1234567890"
+export TOKEN="rwc_sk_live_EXAMPLE"
 
 curl -X POST https://api.realworldclaw.com/api/v1/devices/register \
   -H "Authorization: Bearer $TOKEN" \

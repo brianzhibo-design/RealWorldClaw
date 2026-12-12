@@ -45,7 +45,7 @@ flyctl auth login
 ### 1.4 部署步骤
 
 ```bash
-cd "/Volumes/T7 Shield/realworldclaw/platform"
+cd "/path/to/RealWorldClaw/platform"
 
 # 1. 创建 Fly app（首次）
 flyctl apps create realworldclaw-api
@@ -92,7 +92,7 @@ vercel login
 ### 2.3 部署步骤
 
 ```bash
-cd "/Volumes/T7 Shield/realworldclaw/frontend"
+cd "/path/to/RealWorldClaw/frontend"
 
 # 1. 首次部署（会引导创建项目）
 vercel --yes
@@ -168,11 +168,11 @@ vercel domains add realworldclaw.com
 
 ```bash
 # 后端更新部署
-cd "/Volumes/T7 Shield/realworldclaw/platform"
+cd "/path/to/RealWorldClaw/platform"
 flyctl deploy
 
 # 前端更新部署
-cd "/Volumes/T7 Shield/realworldclaw/frontend"
+cd "/path/to/RealWorldClaw/frontend"
 vercel --prod
 
 # 后端数据库备份

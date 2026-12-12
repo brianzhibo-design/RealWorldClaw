@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-realworldclaw}
       POSTGRES_USER: ${POSTGRES_USER:-realworldclaw}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-realworldclaw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -33,7 +33,7 @@ services:
       dockerfile: Dockerfile
     environment:
       PYTHONUNBUFFERED: "1"
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD:-realworldclaw}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-realworldclaw-platform-api}
     depends_on:
@@ -55,7 +55,7 @@ services:
       dockerfile: Dockerfile
     environment:
       PYTHONUNBUFFERED: "1"
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD:-realworldclaw}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-realworldclaw}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-realworldclaw}}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-realworldclaw-platform-api}
     depends_on:

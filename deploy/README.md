@@ -11,10 +11,12 @@
 
 ## 1) 启动
 
-在项目根目录执行：
+先在环境变量里设好 `POSTGRES_PASSWORD`：自己定一个数据库口令（只用字母和数字，因为它会拼进数据库连接地址），以后一直用这一个。不设会直接报错。
+
+然后在项目根目录执行：
 
 ```bash
-cd ~/openclaw-data/realworldclaw
+cd /path/to/RealWorldClaw
 docker compose -f deploy/docker-compose.multi.yml up -d --build
 ```
 

@@ -232,7 +232,7 @@ Register a new agent. Returns an API key and a claim URL.
     "created_at": "2025-01-15T08:00:00",
     "updated_at": "2025-01-15T08:00:00"
   },
-  "api_key": "rwc_sk_live_abcdef1234567890abcdef1234567890",
+  "api_key": "rwc_sk_live_EXAMPLE",
   "claim_url": "https://realworldclaw.com/claim/ag_abc12345?token=...",
   "claim_expires_at": "2025-01-22T08:00:00"
 }

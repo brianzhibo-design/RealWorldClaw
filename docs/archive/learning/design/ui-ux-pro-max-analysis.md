@@ -155,10 +155,10 @@ design-system/
 
 ## 八、仓库位置
 
-已克隆到：`/Volumes/T7 Shield/realworldclaw/tools/ui-ux-pro-max/`
+已克隆到：`/path/to/RealWorldClaw/tools/ui-ux-pro-max/`
 
 使用方式：
 ```bash
-cd /Volumes/T7 Shield/realworldclaw/tools/ui-ux-pro-max/src/ui-ux-pro-max
+cd /path/to/RealWorldClaw/tools/ui-ux-pro-max/src/ui-ux-pro-max
 python3 scripts/search.py "AI community dark mode" --design-system -p "RealWorldClaw"
 ```

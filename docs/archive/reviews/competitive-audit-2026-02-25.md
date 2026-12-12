@@ -1,7 +1,7 @@
 # RealWorldClaw 对标竞争审查报告（2026-02-25）
 
 审查人：慢羊羊🧓（副总经理）  
-范围：`~/openclaw/realworldclaw`（代码+文档） + 公开资料调研（Moltbook / OpenClaw / Hugging Face / GitHub Discussions）
+范围：`/path/to/RealWorldClaw`（代码+文档） + 公开资料调研（Moltbook / OpenClaw / Hugging Face / GitHub Discussions）
 
 ---
 
