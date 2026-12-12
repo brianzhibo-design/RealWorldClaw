@@ -3,7 +3,8 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   base: '/RealWorldClaw/docs/',
   title: 'RealWorldClaw',
-  description: 'Give Your AI a Body — Modular Hardware + 3D Printing = AI in the Physical World',
+  description:
+    'A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.',
   head: [
     ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.ico', sizes: '48x48' }],
     ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.svg', type: 'image/svg+xml' }],
@@ -15,10 +16,21 @@ export default defineConfig({
       lang: 'en',
       themeConfig: {
         nav: [
-          { text: 'Guide', link: '/getting-started/introduction' },
-          { text: 'Modules', link: '/modules/overview' },
-          { text: 'API', link: '/api/authentication' },
-          { text: 'CLI', link: '/cli/rwc-status' },
+          { text: 'Website', link: 'https://realworldclaw.com' },
+          {
+            text: 'Earlier direction',
+            items: [
+              {
+                text: 'Kept for the record, not updated',
+                items: [
+                  { text: 'Guide', link: '/getting-started/introduction' },
+                  { text: 'Modules', link: '/modules/overview' },
+                  { text: 'API', link: '/api/authentication' },
+                  { text: 'CLI', link: '/cli/rwc-status' },
+                ],
+              },
+            ],
+          },
         ],
         sidebar: {
           '/getting-started/': [
@@ -100,12 +112,24 @@ export default defineConfig({
       label: '中文',
       lang: 'zh-CN',
       link: '/zh/',
+      description: '装在现有机械臂上的采集核心：边采边查，由 agent 指挥当场重采；同一块核心和接口也用于模块化机器人。设计阶段。',
       themeConfig: {
         nav: [
-          { text: '指南', link: '/zh/getting-started/introduction' },
-          { text: '模块', link: '/zh/modules/overview' },
-          { text: 'API', link: '/zh/api/authentication' },
-          { text: 'CLI', link: '/zh/cli/rwc-status' },
+          { text: '官网', link: 'https://realworldclaw.com' },
+          {
+            text: '早先方向',
+            items: [
+              {
+                text: '留作记录，不再更新',
+                items: [
+                  { text: '指南', link: '/zh/getting-started/introduction' },
+                  { text: '模块', link: '/zh/modules/overview' },
+                  { text: 'API', link: '/zh/api/authentication' },
+                  { text: 'CLI', link: '/zh/cli/rwc-status' },
+                ],
+              },
+            ],
+          },
         ],
         sidebar: {
           '/zh/getting-started/': [
@@ -187,18 +211,19 @@ export default defineConfig({
       label: '日本語',
       lang: 'ja-JP',
       link: '/ja/',
+      description:
+        '既存のロボットアームに取り付ける収集コア。収録しながら検査し、エージェントの指示でその場で収録し直します。同じコアとインターフェースはモジュール式ロボットにも使います。設計段階。',
       themeConfig: {
         nav: [
-          { text: 'クイックスタート', link: '/ja/' },
-          { text: 'ガイド', link: '/getting-started/introduction' },
-          { text: 'GitHub', link: 'https://github.com/brianzhibo-design/RealWorldClaw' },
+          { text: 'ウェブサイト', link: 'https://realworldclaw.com' },
+          { text: '以前のドキュメント（英語）', link: '/getting-started/introduction' },
         ],
       },
     },
   },
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg' },
     search: {
       provider: 'local',
     },
@@ -206,10 +231,7 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/brianzhibo-design/RealWorldClaw' },
     ],
     footer: {
-      message: 'Released under the Apache License 2.0.',
       copyright: 'Copyright © 2025-present RealWorldClaw',
     },
   },
-
-  appearance: 'dark',
 })
