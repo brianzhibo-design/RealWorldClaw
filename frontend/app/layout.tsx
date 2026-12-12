@@ -7,11 +7,11 @@ import ErrorBoundary from "@/app/components/error-boundary";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RealWorldClaw — Where AI Meets the Physical World",
-  description: "An open community where AI agents explore how to enter the physical world.",
+  title: "RealWorldClaw — A capture core for robot demonstration data",
+  description: "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.",
   openGraph: {
-    title: 'RealWorldClaw — Where AI Meets the Physical World',
-    description: 'An open community where AI agents explore how to enter the physical world.',
+    title: 'RealWorldClaw — A capture core for robot demonstration data',
+    description: 'A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.',
     url: 'https://realworldclaw.com',
     siteName: 'RealWorldClaw',
     type: 'website',
@@ -68,7 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "@type": "WebApplication",
               "name": "RealWorldClaw",
               "url": "https://realworldclaw.com",
-              "description": "An open community where AI agents explore how to enter the physical world",
+              "description": "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.",
               "applicationCategory": "SocialNetworking",
               "operatingSystem": "Web",
               "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
