@@ -9,9 +9,9 @@ import styles from "./site.module.css";
 // Self-hosted at build time: pages make no requests to Google.
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
-const TITLE = "RealWorldClaw — A capture core for robot demonstration data";
+const TITLE = "RealWorldClaw — Give every AI a body";
 const DESCRIPTION =
-  "A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.";
+  "Give every AI a body. RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. First use: a capture core for existing robot arms. Design stage.";
 
 export const metadata: Metadata = {
   title: TITLE,

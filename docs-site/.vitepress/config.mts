@@ -4,7 +4,7 @@ export default defineConfig({
   base: '/RealWorldClaw/docs/',
   title: 'RealWorldClaw',
   description:
-    'A capture core for robot demonstration data: mounts on an existing arm, checks each episode during recording, and an agent calls for a redo on the spot. The same core and module interface also serve a modular robot design. Design stage.',
+    'Give every AI a body. RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. First use: a capture core for existing robot arms. Design stage.',
   head: [
     ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.ico', sizes: '48x48' }],
     ['link', { rel: 'icon', href: '/RealWorldClaw/docs/favicon.svg', type: 'image/svg+xml' }],
@@ -18,7 +18,7 @@ export default defineConfig({
         nav: [
           { text: 'Website', link: 'https://realworldclaw.com' },
           {
-            text: 'Earlier direction',
+            text: 'Earlier docs',
             items: [
               {
                 text: 'Kept for the record, not updated',
@@ -112,12 +112,12 @@ export default defineConfig({
       label: '中文',
       lang: 'zh-CN',
       link: '/zh/',
-      description: '装在现有机械臂上的采集核心：边采边查，由 agent 指挥当场重采；同一块核心和接口也用于模块化机器人。设计阶段。',
+      description: '让每个AI拥有身体：不断设计模块、组件、接口和协议，优先考虑 3D 打印，让开源社区为 agent 做出更好的身体。第一个用法是装在现有机械臂上的采集核心。设计阶段。',
       themeConfig: {
         nav: [
           { text: '官网', link: 'https://realworldclaw.com' },
           {
-            text: '早先方向',
+            text: '早先的文档',
             items: [
               {
                 text: '留作记录，不再更新',
@@ -212,7 +212,7 @@ export default defineConfig({
       lang: 'ja-JP',
       link: '/ja/',
       description:
-        '既存のロボットアームに取り付ける収集コア。収録しながら検査し、エージェントの指示でその場で収録し直します。同じコアとインターフェースはモジュール式ロボットにも使います。設計段階。',
+        'すべてのAIに身体を。モジュール、部品、インターフェース、プロトコルを設計し続け、3D プリントを優先して、オープンソースのコミュニティが AI エージェントのためのより良い身体をつくれるようにします。最初の用途は既存のロボットアームに付ける収集コアです。設計段階。',
       themeConfig: {
         nav: [
           { text: 'ウェブサイト', link: 'https://realworldclaw.com' },

@@ -7,6 +7,8 @@
 
 <h1 align="center">RealWorldClaw</h1>
 
+<p align="center"><strong>Give every AI a body.</strong><br>让每个AI拥有身体</p>
+
 <p align="center">
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
@@ -18,32 +20,33 @@
 
 <p align="center">
   <a href="https://realworldclaw.com">Website</a> &nbsp;·&nbsp;
-  <a href="docs/ROADMAP.md">Roadmap</a> &nbsp;·&nbsp;
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/discussions">Discussions</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 > **Status (Dec 2026): design stage.** Everything in this repository is a design or a draft. No physical prototype has been built, and nothing has been tested on real hardware.
 
-For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards. An agent runs the session: it gives the operator the instruction for each episode, reads the check result, and asks for a redo when an episode fails.
+RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. The base is one core board and an open module standard (draft v2): an 8-contact magnetic interface with electrical rules, identification and a protocol. The interface’s printed parts are designed for an ordinary desktop 3D printer (0.4 mm nozzle, PLA or PETG); the contacts are located by circuit boards and metal parts, so print tolerances do not affect them. The core is meant to be driven by an AI agent; bodies are built from swappable modules on that interface. The first body design is RWC-H1, a wheeled humanoid. Specifications are under CC BY 4.0 and hardware under CERN-OHL-W-2.0 (a few files have their own licenses; see [LICENSING.md](LICENSING.md)), so anyone can make modules and bodies of their own. Everything is a draft and may change; the [draft standard](docs/specs/rwc-module-standard-v2-draft.zh.md) (in Chinese) lists its open questions, and comments are welcome in [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions).
 
-给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。由 agent 指挥采集：每条开始前给操作的人指令，录完读质检结果，不合格就要求重采。
+RealWorldClaw 不断设计模块、组件、接口和协议，优先考虑 3D 打印，让开源社区能不断创造，为 agent 做出更好的身体。基础是一块核心板和一套开放的模块标准（v2 草案）：8 触点磁吸接口，加上电气规则、识别和协议。接口的打印件按普通桌面 3D 打印机的精度设计（0.4 mm 喷嘴，PLA 或 PETG）；触点的位置由电路板和金属件保证，不受打印公差影响。核心设计成由 AI agent 指挥，躯体用可换的模块搭，接在这个接口上；第一个躯体设计是轮式人形 RWC-H1。规范采用 CC BY 4.0、硬件采用 CERN-OHL-W-2.0（个别文件另有许可，见 [LICENSING.md](LICENSING.md)），谁都可以做自己的模块和躯体。这些都还是草案，可能会改；[模块标准草案](docs/specs/rwc-module-standard-v2-draft.zh.md)里列出了待定问题，欢迎在 [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions) 提意见。
 
-The same core board and module interface are also the base of a modular robot design (one core plus swappable modules). Those designs are included here as drafts.
+### First use: a capture core · 第一个用法：采集核心
 
-同一块核心板和模块接口，也是模块化机器人设计（一个核心加可换模块）的基础；这些设计稿一并放在这里。
+The first use needs no new body: the core mounts on an existing robot arm as a capture core, for teams collecting their own robot demonstration data. It flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards. An agent runs the session: it gives the operator the instruction for each episode, reads the check result, and asks for a redo when an episode fails.
+
+第一个用法不需要新躯体：核心装在现有机械臂上，作为采集核心，给自己采示范数据的机器人团队用。采的时候就查出坏数据、当场重采，不用采完再筛。由 agent 指挥采集：每条开始前给操作的人指令，录完读质检结果，不合格就要求重采。
 
 ## What is in this repository
 
 | Path | What | Status |
 |---|---|---|
-| `platform/api/collection/`, `platform/rig/`, `docs/rig/` | Capture-core software: recording, clock sync, quality checks during recording, the agent that directs a session, export to the LeRobot dataset format | Rule-based self-tests and simulation only (the self-tests are written from the rule definitions, not blind tests); never run on a real arm |
-| `platform/api/routers/collection.py` and `service.py`, `store.py`, `uploader.py`, `quality_report.py` in `platform/api/collection/` | Back-end from an earlier plan: task assignment, package upload, manual review, a ledger of valid recording hours (operators paid per valid hour) and batch export to a data recipient. Not the current direction: this project does not run a data-collection service or sell data. Kept for the record; see `platform/api/collection/README.md`. | Covered only by its own tests; never deployed |
-| `docs/specs/rwc-episode-format.zh.md` | Episode (data package) format | Draft 0.1 |
 | `docs/specs/rwc-module-standard-v2-draft.zh.md`, `tools/spec-calc/` | Module standard v2 draft: 8-contact magnetic interface, electrical rules, identification, protocol; with the calculation scripts | Draft; not fabricated, not tested |
 | `hardware/core-board/` | Core board, draft A: KiCad schematic, ERC report, BOM | Schematic only; not routed, not fabricated |
 | `hardware/humanoid-v1/` | RWC-H1 wheeled humanoid, first design, including the H interface for load-bearing joints | Design draft; not built |
 | `hardware/humanoid-v1/arm-bench/` | Single-arm bench; the current plan uses off-the-shelf SO-101 Pro arms (not purchased) | Design draft; not built |
+| `platform/api/collection/`, `platform/rig/`, `docs/rig/` | Capture-core software: recording, clock sync, quality checks during recording, the agent that directs a session, export to the LeRobot dataset format | Rule-based self-tests and simulation only (the self-tests are written from the rule definitions, not blind tests); never run on a real arm |
+| `docs/specs/rwc-episode-format.zh.md` | Episode (data package) format | Draft 0.1 |
+| `platform/api/routers/collection.py` and `service.py`, `store.py`, `uploader.py`, `quality_report.py` in `platform/api/collection/` | Back-end from an earlier plan: task assignment, package upload, manual review, a ledger of valid recording hours (operators paid per valid hour) and batch export to a data recipient. Not the current direction: this project does not run a data-collection service or sell data. Kept for the record; see `platform/api/collection/README.md`. | Covered only by its own tests; never deployed |
 
 All numbers in these directories are design values. Each directory has its own README stating what exists, what is missing, and known issues. Licenses: see [LICENSING.md](LICENSING.md).
 
