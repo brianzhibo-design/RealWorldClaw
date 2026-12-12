@@ -1,11 +1,13 @@
 /**
- * Homepage: one page on the capture core (design stage).
+ * Homepage: one page: the mission, what we design, and the capture core as the first use (design stage).
  * Static: no data fetching, no client code. Wording follows the repository README and LICENSING.md.
  * The header and footer come from the root layout.
  */
 import Image from "next/image";
 import { DISCUSSIONS_URL, LICENSING_URL, REPO_URL } from "@/lib/site-links";
 import styles from "./site.module.css";
+
+const MODULE_STANDARD_URL = `${REPO_URL}/blob/main/docs/specs/rwc-module-standard-v2-draft.zh.md`;
 
 const FLOW_LABEL =
   "Brief, record, check, export in LeRobot format; an episode that fails the check is redone right away";
@@ -113,16 +115,15 @@ export default function HomePage() {
     <main className={styles.wrap}>
       <section className={styles.hero}>
         <h1>
-          <span>A capture core</span> <span>for robot demonstration data</span>
+          <span>Give every AI a&nbsp;body</span>
         </h1>
         <p className={styles.lead}>
-          For teams collecting their own robot demonstration data: a capture core that mounts on an existing arm
-          and flags bad episodes during recording, so they can be redone on the spot instead of being filtered out
-          afterwards. An agent runs each recording session.
+          RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the{" "}
+          <span className={styles.nw}>open-source</span> community can keep creating better bodies for AI agents.
         </p>
         <p className={styles.zh} lang="zh-CN">
-          给自己采示范数据的机器人团队：一块装在现有机械臂上的采集核心，采的时候就查出坏数据、当场重采，不用采完再筛。由 agent
-          指挥采集。
+          让每个AI拥有身体：RealWorldClaw 不断设计模块、组件、接口和协议，优先考虑 3D 打印，让开源社区能不断创造，为 agent
+          做出更好的身体。
         </p>
         <div className={styles.actions}>
           <a className={`${styles.btn} ${styles.btnPrimary}`} href={REPO_URL}>
@@ -139,8 +140,54 @@ export default function HomePage() {
       </section>
 
       <section className={styles.row}>
-        <h2>Why check while recording</h2>
+        <h2>What we design</h2>
         <div className={styles.body}>
+          <p>
+            The base is one core board and an open module standard (draft v2): an{" "}
+            <span className={styles.nw}>8-contact</span> magnetic interface with electrical rules, identification and a
+            protocol. The core is meant to be driven by an AI agent; bodies are built from swappable modules on that
+            interface. The first body design is <span className={styles.nw}>RWC-H1</span>, a wheeled humanoid.
+          </p>
+          <p>
+            The interface’s printed parts are designed for an ordinary desktop 3D printer (0.4&nbsp;mm nozzle, PLA
+            or PETG); the contacts are located by circuit boards and metal parts, so print tolerances do not affect
+            them.
+          </p>
+          <p>
+            Specifications are under CC BY 4.0 and hardware under <span className={styles.nw}>CERN-OHL-W-2.0</span> (a
+            few files have their own licenses; see <a href={LICENSING_URL}>LICENSING.md</a>), so anyone can make
+            modules and bodies of their own.
+          </p>
+          <p>
+            Everything is a draft and may change. The <a href={MODULE_STANDARD_URL}>draft standard</a> (in
+            Chinese) lists its open questions; comments are welcome in <a href={DISCUSSIONS_URL}>Discussions</a>.
+          </p>
+          <figure className={styles.board}>
+            <Image
+              src="/core-board-draft-a.jpg"
+              alt="Core board draft A: unrouted placement preview from KiCad"
+              width={1400}
+              height={1237}
+              unoptimized
+            />
+            <figcaption>
+              Core board draft A: unrouted placement preview from KiCad. The 70&nbsp;×&nbsp;56&nbsp;mm outline, port
+              and button positions and mounting holes are placeholders, pending product design. The USB-C socket,
+              buttons, LEDs and U3 have no 3D models in the KiCad library, so only their pads show. Not fabricated or
+              tested.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section className={styles.row}>
+        <h2>First use: a capture core</h2>
+        <div className={styles.body}>
+          <p>
+            The first use needs no new body: the core mounts on an existing robot arm as a capture core, for teams
+            collecting their own robot demonstration data. It flags bad episodes during recording, so they can be
+            redone on the spot instead of being filtered out afterwards.
+          </p>
           <p>
             Throwing out bad demos afterwards costs a second session: you set up the scene again just to replace what
             you discarded.
@@ -150,7 +197,7 @@ export default function HomePage() {
       </section>
 
       <section className={styles.row}>
-        <h2>How a session runs</h2>
+        <h2>How a capture session runs</h2>
         <div className={styles.body}>
           <ol className={styles.steps}>
             <li>Before each episode, the agent tells the operator what to do.</li>
@@ -162,26 +209,6 @@ export default function HomePage() {
             <FlowTall />
           </div>
           <p className={styles.muted}>Checks are rule-based for now; nothing has run on a real arm yet.</p>
-        </div>
-      </section>
-
-      <section className={styles.row}>
-        <h2>Core board</h2>
-        <div className={styles.body}>
-          <figure className={styles.board}>
-            <Image
-              src="/core-board-draft-a.jpg"
-              alt="Core board draft A: unrouted placement preview from KiCad"
-              width={1400}
-              height={1237}
-              unoptimized
-            />
-            <figcaption>
-              Draft A: unrouted placement preview from KiCad. The 70&nbsp;×&nbsp;56&nbsp;mm outline, port and button
-              positions and mounting holes are placeholders, pending product design. The USB-C socket, buttons, LEDs
-              and U3 have no 3D models in the KiCad library, so only their pads show. Not fabricated or tested.
-            </figcaption>
-          </figure>
         </div>
       </section>
 
@@ -200,9 +227,8 @@ export default function HomePage() {
         <h2>What is in the repository</h2>
         <div className={styles.body}>
           <p>
-            The same core board and module interface are also the base of a modular robot design: one core, swappable
-            modules, an 8-contact magnetic interface. All numbers are design values; each directory’s README states
-            what exists, what is missing and known issues.
+            All numbers are design values; each directory’s README states what exists, what is missing and known
+            issues.
           </p>
           <table className={styles.parts}>
             <thead>
@@ -213,6 +239,28 @@ export default function HomePage() {
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td className={styles.part}>Module standard v2</td>
+                <td>8-contact magnetic interface, electrical rules, identification, protocol; calculation scripts</td>
+                <td className={styles.state}>Draft; not fabricated, not tested</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Core board</td>
+                <td>Draft A: KiCad schematic, ERC report, BOM</td>
+                <td className={styles.state}>Schematic only; not routed, not fabricated</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>RWC-H1</td>
+                <td>Wheeled humanoid, first design of the modular robot</td>
+                <td className={styles.state}>Design draft; not built</td>
+              </tr>
+              <tr>
+                <td className={styles.part}>Single-arm bench</td>
+                <td>
+                  Plan based on off-the-shelf <span className={styles.nw}>SO-101</span> Pro arms (not purchased)
+                </td>
+                <td className={styles.state}>Design draft; not built</td>
+              </tr>
               <tr>
                 <td className={styles.part}>Capture-core software</td>
                 <td>
@@ -228,28 +276,6 @@ export default function HomePage() {
                 <td className={styles.part}>Episode format</td>
                 <td>The data package format</td>
                 <td className={styles.state}>Draft 0.1</td>
-              </tr>
-              <tr>
-                <td className={styles.part}>Core board</td>
-                <td>Draft A: KiCad schematic, ERC report, BOM</td>
-                <td className={styles.state}>Schematic only; not routed, not fabricated</td>
-              </tr>
-              <tr>
-                <td className={styles.part}>Module standard v2</td>
-                <td>8-contact magnetic interface, electrical rules, identification, protocol; calculation scripts</td>
-                <td className={styles.state}>Draft; not fabricated, not tested</td>
-              </tr>
-              <tr>
-                <td className={styles.part}>Single-arm bench</td>
-                <td>
-                  Plan based on off-the-shelf <span className={styles.nw}>SO-101</span> Pro arms (not purchased)
-                </td>
-                <td className={styles.state}>Design draft; not built</td>
-              </tr>
-              <tr>
-                <td className={styles.part}>RWC-H1</td>
-                <td>Wheeled humanoid, first design of the modular robot</td>
-                <td className={styles.state}>Design draft; not built</td>
               </tr>
               <tr>
                 <td className={styles.part}>Earlier back-end</td>

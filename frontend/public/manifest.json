@@ -1,7 +1,7 @@
 {
   "name": "RealWorldClaw",
   "short_name": "RWC",
-  "description": "A capture core for robot demonstration data. Design stage.",
+  "description": "Give every AI a body: open modules, interfaces and protocols, 3D printing first. Design stage.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfbf9",

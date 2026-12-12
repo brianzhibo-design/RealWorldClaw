@@ -16,7 +16,7 @@ const handsOff = computed(() => HANDS_OFF.has(page.value.relativePath.replace(/^
   <div class="earlier-notice" role="note">
     <template v-if="localeIndex === 'zh'">
       <p>
-        <strong>早先方向，留作记录，不再更新。</strong>截至 2026 年 12 月，页中写到的东西都不出售，制造网络和在线服务（如 API）都没有在运行，价格等数字是当时的估计。现在的工作见<a :href="REPO_URL">仓库</a>。
+        <strong>早先的文档，留作记录，不再更新。</strong>截至 2026 年 12 月，页中写到的东西都不出售，制造网络和在线服务（如 API）都没有在运行，价格等数字是当时的估计。现在的工作见<a :href="REPO_URL">仓库</a>。
       </p>
       <p v-if="handsOff">
         <strong>请不要运行本页的命令</strong>，也不要向页中的地址发送任何信息，它们已不再维护。
@@ -24,7 +24,7 @@ const handsOff = computed(() => HANDS_OFF.has(page.value.relativePath.replace(/^
     </template>
     <template v-else>
       <p>
-        <strong>Earlier direction, kept for the record; no longer updated.</strong> As of December 2026, nothing
+        <strong>Earlier docs, kept for the record; no longer updated.</strong> As of December 2026, nothing
         described here is for sale, the manufacturing network and online services (such as the API) are not running,
         and figures such as costs are earlier estimates. See the <a :href="REPO_URL">repository</a> for current work.
       </p>
