@@ -1,0 +1,124 @@
+/* Colours matched to realworldclaw.com. Light values only apply outside dark mode. */
+:root {
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+}
+
+:root:not(.dark) {
+  --vp-c-bg: #fbfbf9;
+  --vp-c-bg-alt: #f4f3ef;
+  --vp-c-bg-soft: #f2f0e9;
+  --vp-c-divider: #e3e2dc;
+  --vp-c-text-1: #15171c;
+  --vp-c-text-2: #474d59;
+  --vp-c-text-3: #646a77;
+  --vp-c-brand-1: #0e7490;
+  --vp-c-brand-2: #155e75;
+  --vp-c-brand-3: #0e7490;
+  --vp-c-brand-soft: rgba(14, 116, 144, 0.12);
+  --vp-button-brand-bg: #15171c;
+  --vp-button-brand-hover-bg: #2b2e36;
+  --vp-button-brand-active-bg: #2b2e36;
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-border: #cdcbc3;
+  --vp-button-alt-hover-bg: #f2f0e9;
+  --vp-button-alt-hover-border: #b9b6ab;
+  --vp-button-alt-active-bg: #ebe8df;
+  --vp-button-alt-active-border: #b9b6ab;
+  --rwc-note-rule: #c8c1ad;
+  --rwc-earlier-rule: #c2410c;
+  --rwc-earlier-bg: #f2f0e9;
+}
+
+.dark {
+  --vp-c-brand-1: #67e8f9;
+  --vp-c-brand-2: #22d3ee;
+  --vp-c-brand-3: #0e7490;
+  --vp-c-brand-soft: rgba(34, 211, 238, 0.16);
+  --vp-button-brand-bg: #0e7490;
+  --vp-button-brand-hover-bg: #155e75;
+  --vp-button-brand-active-bg: #155e75;
+  --rwc-note-rule: #4a4a52;
+  --rwc-earlier-rule: #fb923c;
+  --rwc-earlier-bg: #26262b;
+}
+
+/* Homepage hero: plain ink headline, body-weight lead, small-radius buttons like the website. */
+.VPHome .VPHero.VPHomeHero {
+  padding-bottom: 32px;
+}
+.VPHome .VPHero .VPButton.medium {
+  border-radius: 6px;
+}
+.VPHome .VPHero .text {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.VPHome .VPHero .tagline {
+  padding-top: 12px;
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 27px;
+  color: var(--vp-c-text-1);
+}
+@media (min-width: 640px) {
+  .VPHome .VPHero .text {
+    max-width: 640px;
+    font-size: 44px;
+    line-height: 52px;
+  }
+  .VPHome .VPHero .tagline {
+    max-width: 640px;
+    padding-top: 16px;
+    font-size: 19px;
+    line-height: 30px;
+  }
+}
+@media (min-width: 960px) {
+  .VPHome .VPHero .text {
+    max-width: 760px;
+    font-size: 52px;
+    line-height: 58px;
+  }
+  .VPHome .VPHero .tagline {
+    font-size: 20px;
+    line-height: 32px;
+  }
+}
+
+/* Homepage body: one readable column under the hero. */
+.rwc-home {
+  max-width: 640px;
+  padding-bottom: 72px;
+}
+.rwc-home .custom-block.info {
+  border: 0;
+  border-left: 3px solid var(--rwc-note-rule);
+  border-radius: 0;
+  background: var(--vp-c-bg-soft);
+}
+
+/* Notice at the top of every earlier-direction page: orange rule, so it reads as "out of date", not as status. */
+.earlier-notice {
+  border-left: 3px solid var(--rwc-earlier-rule);
+  background: var(--rwc-earlier-bg);
+  margin: 0 0 32px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--vp-c-text-2);
+}
+.earlier-notice p {
+  margin: 0;
+}
+.earlier-notice p + p {
+  margin-top: 8px;
+}
+.earlier-notice strong {
+  color: var(--vp-c-text-1);
+  font-weight: 600;
+}
+.earlier-notice a {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
