@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.2"
+  espressif/esp_tinyusb: "^1.4.4"
+  espressif/esp_lvgl_port: "^2.4.0"
+  lvgl/lvgl: "~9.2.0"

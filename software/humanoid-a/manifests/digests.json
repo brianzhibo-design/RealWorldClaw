@@ -1,0 +1,44 @@
+{
+ "head-h1a": {
+  "vendor_id": 1,
+  "product_id": 4097,
+  "model": "RWC-H1A-HEAD",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "671028aecb188fac"
+ },
+ "arm-h1a": {
+  "vendor_id": 1,
+  "product_id": 4098,
+  "model": "RWC-H1A-ARM",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "ba5595cf956958de"
+ },
+ "base-h1a": {
+  "vendor_id": 1,
+  "product_id": 4099,
+  "model": "RWC-H1A-BASE",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "7b0869c7793c17f3"
+ },
+ "hand-p1": {
+  "vendor_id": 1,
+  "product_id": 4353,
+  "model": "RWC-HAND-P1",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "240cdf9ed9ef6688"
+ },
+ "hand-v1": {
+  "vendor_id": 1,
+  "product_id": 4354,
+  "model": "RWC-HAND-V1",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "532aca3609f74e3d"
+ },
+ "tool-t1": {
+  "vendor_id": 1,
+  "product_id": 4355,
+  "model": "RWC-TOOL-T1",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "433774ff413c7e14"
+ }
+}

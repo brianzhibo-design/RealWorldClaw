@@ -1,0 +1,32 @@
+# RWC-H1A 机器人守护进程。装法见 deploy/install.sh。
+[Unit]
+Description=RealWorldClaw H1A robot daemon
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=rwc
+Group=rwc
+SupplementaryGroups=dialout video audio
+# 包在 /opt/rwc。不能用 -I（它会连 PYTHONPATH 一起忽略，服务就找不到 rwc_h1a）；
+# 用 -P（不把当前目录加进搜索路径）加 -s（不读用户目录的包），效果一样严。
+Environment=PYTHONPATH=/opt/rwc
+ExecStart=/usr/bin/python3 -P -s -m rwc_h1a.robotd --config /etc/rwc/robot.json --core /dev/rwc-core --state-dir /var/lib/rwc --manifests /opt/rwc/manifests
+Restart=on-failure
+RestartSec=2
+StateDirectory=rwc
+StateDirectoryMode=0700
+# 收紧权限：只读系统、不能提权、只许网络和本地套接字
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/rwc
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

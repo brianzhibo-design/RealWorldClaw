@@ -1,0 +1,580 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4353,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-HAND-P1",
+  "class": "function",
+  "name": {
+   "zh": "平行夹爪（带力觉）",
+   "en": "Parallel gripper with force sensing"
+  }
+ },
+ "interface": {
+  "type": "h_bus",
+  "i2c_speed_khz": 400
+ },
+ "power": {
+  "v5_max_ma": 50,
+  "v5_peak_ma": 80,
+  "v12_max_ma": 800,
+  "v12_peak_ma": 2500,
+  "input_cap_uf": 47,
+  "reports_current": false
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "limits": [
+  {
+   "id": "force_max",
+   "limit_index": 0,
+   "applies_to": [
+    "grip_force",
+    "close_to_force.force"
+   ],
+   "on_exceed": {
+    "arg": "reject",
+    "property": "stop"
+   },
+   "human_adjustable": true,
+   "max": 20.0
+  },
+  {
+   "id": "speed_max",
+   "limit_index": 1,
+   "applies_to": [
+    "open.speed",
+    "close_to_force.speed"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 40.0
+  },
+  {
+   "id": "width_range",
+   "limit_index": 2,
+   "applies_to": [
+    "open.width"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": false,
+   "max": 56.0,
+   "min": 0.0
+  },
+  {
+   "id": "grip_temp_max",
+   "limit_index": 3,
+   "applies_to": [
+    "temp"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 70.0
+  }
+ ],
+ "properties": [
+  {
+   "id": "opening",
+   "index": 0,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "两指间距",
+    "en": "Distance between fingers"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    56.0
+   ]
+  },
+  {
+   "id": "grip_force",
+   "index": 1,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 80,
+   "description": {
+    "zh": "夹持力（A 指称重梁）",
+    "en": "Grip force"
+   },
+   "unit": "N",
+   "range": [
+    0.0,
+    40.0
+   ],
+   "limit": "force_max",
+   "monitor_hz": 80
+  },
+  {
+   "id": "temp",
+   "index": 2,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "夹爪舵机 S6 温度",
+    "en": "S6 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "grip_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "load",
+   "index": 3,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "夹爪舵机负载（额定扭矩的百分比）",
+    "en": "S6 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "holding",
+   "index": 4,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "是否夹着东西（夹持力 > 0.5 N 且开口没到 0）",
+    "en": "Holding an object"
+   }
+  },
+  {
+   "id": "fingertip_kit",
+   "index": 5,
+   "type": "enum",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 1,
+   "description": {
+    "zh": "装的是哪种指尖：hard 硬指、finray 软指",
+    "en": "Fingertip kit"
+   },
+   "values": [
+    "hard",
+    "finray"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "open",
+   "index": 0,
+   "args": [
+    {
+     "id": "width",
+     "type": "number",
+     "unit": "mm",
+     "range": [
+      0.0,
+      56.0
+     ],
+     "description": {
+      "zh": "张到多宽",
+      "en": "Target width"
+     },
+     "limit": "width_range"
+    },
+    {
+     "id": "speed",
+     "type": "number",
+     "unit": "mm/s",
+     "range": [
+      2.0,
+      60.0
+     ],
+     "description": {
+      "zh": "速度",
+      "en": "Speed"
+     },
+     "limit": "speed_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 3000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "opening",
+    "grip_force"
+   ],
+   "description": {
+    "zh": "张开到指定宽度",
+    "en": "Open to the given width"
+   }
+  },
+  {
+   "id": "close_to_force",
+   "index": 1,
+   "args": [
+    {
+     "id": "force",
+     "type": "number",
+     "unit": "N",
+     "range": [
+      0.5,
+      40.0
+     ],
+     "description": {
+      "zh": "目标夹持力",
+      "en": "Target grip force"
+     },
+     "limit": "force_max"
+    },
+    {
+     "id": "speed",
+     "type": "number",
+     "unit": "mm/s",
+     "range": [
+      2.0,
+      60.0
+     ],
+     "description": {
+      "zh": "速度",
+      "en": "Speed"
+     },
+     "limit": "speed_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 5000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "opening",
+    "grip_force",
+    "holding"
+   ],
+   "description": {
+    "zh": "合拢，夹持力到目标值后保持",
+    "en": "Close until the grip force reaches the target, then hold"
+   }
+  },
+  {
+   "id": "stop",
+   "index": 2,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 100,
+   "preconditions": [],
+   "interruptible": false,
+   "effects": [],
+   "description": {
+    "zh": "立即停止并保持当前位置",
+    "en": "Stop immediately and hold position"
+   }
+  },
+  {
+   "id": "set_fingertip_kit",
+   "index": 3,
+   "args": [
+    {
+     "id": "kit",
+     "type": "enum",
+     "values": [
+      "hard",
+      "finray"
+     ],
+     "description": {
+      "zh": "指尖种类",
+      "en": "Kit"
+     }
+    }
+   ],
+   "callers": [
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 3000,
+   "preconditions": [],
+   "interruptible": true,
+   "effects": [],
+   "description": {
+    "zh": "换指尖后告诉核心装的是哪种（软指的夹持力上限自动降到 8 N）",
+    "en": "Declare the fitted fingertip kit"
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "over_force",
+   "index": 0,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "N",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "N",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "夹持力超过上限，已停止并松开 2 mm",
+    "en": "Grip force above the limit; stopped"
+   }
+  },
+  {
+   "id": "limit_exceeded",
+   "index": 254,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "属性越过上限，核心已停这个模块",
+    "en": "A property crossed its limit; module stopped"
+   }
+  },
+  {
+   "id": "grasp_lost",
+   "index": 1,
+   "severity": "warning",
+   "source": "module",
+   "data": [
+    {
+     "id": "force",
+     "type": "number",
+     "unit": "N",
+     "range": [
+      0,
+      50
+     ],
+     "description": {
+      "zh": "夹持力",
+      "en": "Force"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "夹着的东西滑掉了（夹持力从 0.5 N 以上掉到 0.5 N 及以下）",
+    "en": "Object slipped out"
+   }
+  },
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "手部模块掉线或被拔出",
+    "en": "Hand module disconnected"
+   }
+  }
+ ],
+ "safe_state": {
+  "description": {
+   "zh": "舵机保持当前开口（夹着的东西不松）",
+   "en": "Servo holds the current opening"
+  },
+  "bus": [
+   {
+    "op": "hold_all"
+   }
+  ]
+ },
+ "x_h": {
+  "port_kind": "wrist",
+  "servo_baud": 1000000,
+  "servos": [
+   {
+    "id": 6,
+    "joint": "grip",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign": 1,
+    "mm_per_rad": 20.0,
+    "note": "齿轮 m1 z20，两指各走 10 mm/rad"
+   }
+  ],
+  "i2c": [
+   {
+    "addr": 42,
+    "part": "NAU7802",
+    "use": "A 指称重梁，80 Hz"
+   }
+  ],
+  "finray_force_max": 8.0
+ },
+ "x_tool": {
+  "tcp_offset_mm": [
+   0.0,
+   0.0,
+   108.5
+  ],
+  "tcp_by_kit": {
+   "hard": [
+    0.0,
+    0.0,
+    108.5
+   ],
+   "finray": [
+    0.0,
+    0.0,
+    120.0
+   ]
+  },
+  "frame": "腕口坐标：z 沿手指朝外，x 为开合方向；tcp_offset_mm 是装硬指时的值，装了别的指尖按 tcp_by_kit 和属性 fingertip_kit 换算（硬指：指垫中心；软指：前缘中段）",
+  "mass_g": 275
+ },
+ "package_ref": "rwc-hand-p1"
+}

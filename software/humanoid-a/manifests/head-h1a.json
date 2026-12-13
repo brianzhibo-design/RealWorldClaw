@@ -1,0 +1,506 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4097,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-H1A-HEAD",
+  "class": "function",
+  "name": {
+   "zh": "头部（颈两轴 + 摄像头 + 屏 + 声卡）",
+   "en": "Head with 2-axis neck"
+  }
+ },
+ "interface": {
+  "type": "h_bus",
+  "i2c_speed_khz": 400
+ },
+ "power": {
+  "v5_max_ma": 900,
+  "v5_peak_ma": 1100,
+  "v12_max_ma": 1500,
+  "v12_peak_ma": 3000,
+  "input_cap_uf": 100,
+  "reports_current": false
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "limits": [
+  {
+   "id": "yaw_range",
+   "limit_index": 0,
+   "applies_to": [
+    "look.yaw",
+    "yaw"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 90.0,
+   "min": -90.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "pitch_range",
+   "limit_index": 1,
+   "applies_to": [
+    "look.pitch",
+    "pitch"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 35.0,
+   "min": -35.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "neck_speed_max",
+   "limit_index": 2,
+   "applies_to": [
+    "look.speed"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 120.0
+  },
+  {
+   "id": "neck_temp_max",
+   "limit_index": 3,
+   "applies_to": [
+    "temp_yaw",
+    "temp_pitch"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 70.0
+  }
+ ],
+ "properties": [
+  {
+   "id": "yaw",
+   "index": 0,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "颈部偏航角（向左为正）",
+    "en": "Neck yaw, left positive"
+   },
+   "unit": "deg",
+   "range": [
+    -93.0,
+    93.0
+   ],
+   "limit": "yaw_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "pitch",
+   "index": 1,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "头部俯仰角（抬头为正）",
+    "en": "Head pitch, up positive"
+   },
+   "unit": "deg",
+   "range": [
+    -38.0,
+    38.0
+   ],
+   "limit": "pitch_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "temp_yaw",
+   "index": 2,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "偏航舵机 S7 温度",
+    "en": "S7 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "neck_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_pitch",
+   "index": 3,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "俯仰舵机 S8 温度",
+    "en": "S8 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "neck_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "load_yaw",
+   "index": 4,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S7 负载（额定扭矩的百分比，堵转约 300 %）",
+    "en": "S7 load, % of rated"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_pitch",
+   "index": 5,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S8 负载",
+    "en": "S8 load, % of rated"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "look",
+   "index": 0,
+   "args": [
+    {
+     "id": "yaw",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -90.0,
+      90.0
+     ],
+     "description": {
+      "zh": "偏航角",
+      "en": "Yaw"
+     },
+     "limit": "yaw_range"
+    },
+    {
+     "id": "pitch",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -35.0,
+      35.0
+     ],
+     "description": {
+      "zh": "俯仰角",
+      "en": "Pitch"
+     },
+     "limit": "pitch_range"
+    },
+    {
+     "id": "speed",
+     "type": "number",
+     "unit": "deg/s",
+     "range": [
+      5.0,
+      180.0
+     ],
+     "description": {
+      "zh": "角速度",
+      "en": "Angular speed"
+     },
+     "limit": "neck_speed_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 4000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "yaw",
+    "pitch"
+   ],
+   "description": {
+    "zh": "转头到指定角度",
+    "en": "Turn the head to the given angles"
+   }
+  },
+  {
+   "id": "stop",
+   "index": 1,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 100,
+   "preconditions": [],
+   "interruptible": false,
+   "effects": [],
+   "description": {
+    "zh": "立即停止并保持当前位置",
+    "en": "Stop immediately and hold position"
+   }
+  },
+  {
+   "id": "relax",
+   "index": 2,
+   "args": [],
+   "callers": [
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 3000,
+   "preconditions": [],
+   "interruptible": true,
+   "effects": [],
+   "description": {
+    "zh": "两只颈部舵机卸力（头会因自重慢慢低下）",
+    "en": "Release neck torque"
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "overheat",
+   "index": 0,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "颈部舵机过热，已停止",
+    "en": "Neck servo overheated; stopped"
+   }
+  },
+  {
+   "id": "limit_exceeded",
+   "index": 254,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "属性越过上限，核心已停这个模块",
+    "en": "A property crossed its limit; module stopped"
+   }
+  },
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "头部模块掉线或被拔出",
+    "en": "Head module disconnected"
+   }
+  }
+ ],
+ "safe_state": {
+  "description": {
+   "zh": "两只舵机保持当前位置（力矩不撤）",
+   "en": "Both servos hold their current position"
+  },
+  "bus": [
+   {
+    "op": "hold_all"
+   }
+  ]
+ },
+ "x_h": {
+  "port_kind": "neck",
+  "servo_baud": 1000000,
+  "servos": [
+   {
+    "id": 7,
+    "joint": "yaw",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign": 1
+   },
+   {
+    "id": 8,
+    "joint": "pitch",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign": 1
+   }
+  ],
+  "usb": [
+   {
+    "role": "camera",
+    "class": "uvc",
+    "note": "OV2735 2 MP，96°，装在面罩右端隔着面罩看（和腕部同款）"
+   },
+   {
+    "role": "display",
+    "class": "cdc",
+    "note": "头部屏板 ESP32-S3，面部协议见 RWC-H1A-PR-001 第 8 节"
+   },
+   {
+    "role": "audio",
+    "class": "uac",
+    "note": "USB 声卡（双麦 + Φ40 喇叭）"
+   }
+  ]
+ },
+ "package_ref": "rwc-h1a-head"
+}

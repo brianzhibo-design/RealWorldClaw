@@ -1,0 +1,996 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4099,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-H1A-BASE",
+  "class": "function",
+  "name": {
+   "zh": "四轮 X 形全向底盘",
+   "en": "4-wheel X omni base"
+  }
+ },
+ "interface": {
+  "type": "h_bus",
+  "i2c_speed_khz": 400
+ },
+ "power": {
+  "v5_max_ma": 300,
+  "v5_peak_ma": 500,
+  "v12_max_ma": 3000,
+  "v12_peak_ma": 8000,
+  "input_cap_uf": 220,
+  "reports_current": false
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "limits": [
+  {
+   "id": "speed_max",
+   "limit_index": 0,
+   "applies_to": [
+    "set_velocity.vx",
+    "set_velocity.vy",
+    "move_relative.speed"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 170.0
+  },
+  {
+   "id": "yaw_rate_max",
+   "limit_index": 1,
+   "applies_to": [
+    "set_velocity.wz",
+    "move_relative.yaw_rate"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 60.0
+  },
+  {
+   "id": "accel_max",
+   "limit_index": 2,
+   "applies_to": [
+    "set_velocity.accel"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 800.0
+  },
+  {
+   "id": "step_max",
+   "limit_index": 3,
+   "applies_to": [
+    "move_relative.dx",
+    "move_relative.dy"
+   ],
+   "on_exceed": {
+    "arg": "reject"
+   },
+   "human_adjustable": false,
+   "max": 1000.0,
+   "min": -1000.0
+  },
+  {
+   "id": "turn_max",
+   "limit_index": 4,
+   "applies_to": [
+    "move_relative.dyaw"
+   ],
+   "on_exceed": {
+    "arg": "reject"
+   },
+   "human_adjustable": false,
+   "max": 180.0,
+   "min": -180.0
+  },
+  {
+   "id": "ttl_max",
+   "limit_index": 5,
+   "applies_to": [
+    "set_velocity.ttl_ms"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": false,
+   "max": 500.0
+  },
+  {
+   "id": "wheel_temp_max",
+   "limit_index": 6,
+   "applies_to": [
+    "temp_w1",
+    "temp_w2",
+    "temp_w3",
+    "temp_w4"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 70.0
+  },
+  {
+   "id": "tilt_max",
+   "limit_index": 7,
+   "applies_to": [
+    "tilt"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 15.0
+  }
+ ],
+ "properties": [
+  {
+   "id": "odom_x",
+   "index": 0,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "里程计 x（开机时为 0，向右为正）",
+    "en": "Odometry x"
+   },
+   "unit": "mm",
+   "range": [
+    -1000000.0,
+    1000000.0
+   ]
+  },
+  {
+   "id": "odom_y",
+   "index": 1,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "里程计 y（向前为正）",
+    "en": "Odometry y"
+   },
+   "unit": "mm",
+   "range": [
+    -1000000.0,
+    1000000.0
+   ]
+  },
+  {
+   "id": "odom_yaw",
+   "index": 2,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "里程计航向（逆时针为正，累计）",
+    "en": "Odometry heading, CCW positive"
+   },
+   "unit": "deg",
+   "range": [
+    -1000000.0,
+    1000000.0
+   ]
+  },
+  {
+   "id": "vx",
+   "index": 3,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "实测横向速度",
+    "en": "Measured lateral speed"
+   },
+   "unit": "mm/s",
+   "range": [
+    -250.0,
+    250.0
+   ]
+  },
+  {
+   "id": "vy",
+   "index": 4,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "实测前进速度",
+    "en": "Measured forward speed"
+   },
+   "unit": "mm/s",
+   "range": [
+    -250.0,
+    250.0
+   ]
+  },
+  {
+   "id": "wz",
+   "index": 5,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "实测转向角速度",
+    "en": "Measured yaw rate"
+   },
+   "unit": "deg/s",
+   "range": [
+    -120.0,
+    120.0
+   ]
+  },
+  {
+   "id": "temp_w1",
+   "index": 6,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "轮舵机 W1 温度",
+    "en": "Wheel servo 1 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "wheel_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_w2",
+   "index": 7,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "轮舵机 W2 温度",
+    "en": "Wheel servo 2 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "wheel_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_w3",
+   "index": 8,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "轮舵机 W3 温度",
+    "en": "Wheel servo 3 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "wheel_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_w4",
+   "index": 9,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "轮舵机 W4 温度",
+    "en": "Wheel servo 4 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "wheel_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "load_w1",
+   "index": 10,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "轮舵机 W1 负载",
+    "en": "Wheel servo 1 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_w2",
+   "index": 11,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "轮舵机 W2 负载",
+    "en": "Wheel servo 2 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_w3",
+   "index": 12,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "轮舵机 W3 负载",
+    "en": "Wheel servo 3 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_w4",
+   "index": 13,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "轮舵机 W4 负载",
+    "en": "Wheel servo 4 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "tilt",
+   "index": 14,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "车体倾角（没装 IMU 时读 0 并在 imu_present 里说明）",
+    "en": "Body tilt"
+   },
+   "unit": "deg",
+   "range": [
+    0.0,
+    90.0
+   ],
+   "limit": "tilt_max",
+   "monitor_hz": 50
+  },
+  {
+   "id": "tilt_dir",
+   "index": 15,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "倾斜方向（0 = 车头向下）",
+    "en": "Tilt direction"
+   },
+   "unit": "deg",
+   "range": [
+    -180.0,
+    180.0
+   ]
+  },
+  {
+   "id": "imu_present",
+   "index": 16,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 1,
+   "description": {
+    "zh": "是否装了 IMU",
+    "en": "IMU fitted"
+   }
+  },
+  {
+   "id": "busy",
+   "index": 17,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "是否有动作在执行",
+    "en": "An action is running"
+   }
+  }
+ ],
+ "actions": [
+  {
+   "id": "move_relative",
+   "index": 0,
+   "args": [
+    {
+     "id": "dx",
+     "type": "number",
+     "unit": "mm",
+     "range": [
+      -1000.0,
+      1000.0
+     ],
+     "description": {
+      "zh": "向右走多少",
+      "en": "Right"
+     },
+     "limit": "step_max"
+    },
+    {
+     "id": "dy",
+     "type": "number",
+     "unit": "mm",
+     "range": [
+      -1000.0,
+      1000.0
+     ],
+     "description": {
+      "zh": "向前走多少",
+      "en": "Forward"
+     },
+     "limit": "step_max"
+    },
+    {
+     "id": "dyaw",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -180.0,
+      180.0
+     ],
+     "description": {
+      "zh": "原地转多少（逆时针为正）",
+      "en": "Turn, CCW positive"
+     },
+     "limit": "turn_max"
+    },
+    {
+     "id": "speed",
+     "type": "number",
+     "unit": "mm/s",
+     "range": [
+      10.0,
+      170.0
+     ],
+     "description": {
+      "zh": "最高线速度",
+      "en": "Max speed"
+     },
+     "limit": "speed_max"
+    },
+    {
+     "id": "yaw_rate",
+     "type": "number",
+     "unit": "deg/s",
+     "range": [
+      5.0,
+      60.0
+     ],
+     "description": {
+      "zh": "最高角速度",
+      "en": "Max yaw rate"
+     },
+     "limit": "yaw_rate_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 30000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "odom_x",
+    "odom_y",
+    "odom_yaw"
+   ],
+   "description": {
+    "zh": "按里程计走一段（梯形加减速），到了自动停",
+    "en": "Drive a bounded distance by odometry, then stop"
+   }
+  },
+  {
+   "id": "set_velocity",
+   "index": 1,
+   "args": [
+    {
+     "id": "vx",
+     "type": "number",
+     "unit": "mm/s",
+     "range": [
+      -170.0,
+      170.0
+     ],
+     "description": {
+      "zh": "横向速度",
+      "en": "Lateral"
+     },
+     "limit": "speed_max"
+    },
+    {
+     "id": "vy",
+     "type": "number",
+     "unit": "mm/s",
+     "range": [
+      -170.0,
+      170.0
+     ],
+     "description": {
+      "zh": "前进速度",
+      "en": "Forward"
+     },
+     "limit": "speed_max"
+    },
+    {
+     "id": "wz",
+     "type": "number",
+     "unit": "deg/s",
+     "range": [
+      -60.0,
+      60.0
+     ],
+     "description": {
+      "zh": "转向角速度",
+      "en": "Yaw rate"
+     },
+     "limit": "yaw_rate_max"
+    },
+    {
+     "id": "accel",
+     "type": "number",
+     "unit": "mm/s²",
+     "range": [
+      50.0,
+      800.0
+     ],
+     "description": {
+      "zh": "加速度",
+      "en": "Acceleration"
+     },
+     "limit": "accel_max"
+    },
+    {
+     "id": "ttl_ms",
+     "type": "number",
+     "unit": "ms",
+     "range": [
+      50.0,
+      500.0
+     ],
+     "description": {
+      "zh": "有效期：到期没有新指令就减速到停",
+      "en": "Time to live"
+     },
+     "limit": "ttl_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 600,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "vx",
+    "vy",
+    "wz"
+   ],
+   "description": {
+    "zh": "按速度开（遥控用；指令要不断续上，否则到期自动停）",
+    "en": "Velocity command with a dead-man time-to-live"
+   }
+  },
+  {
+   "id": "stop",
+   "index": 2,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 100,
+   "preconditions": [],
+   "interruptible": false,
+   "effects": [],
+   "description": {
+    "zh": "立即停止并保持当前位置",
+    "en": "Stop immediately and hold position"
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "tilt_warning",
+   "index": 0,
+   "severity": "warning",
+   "source": "module",
+   "data": [
+    {
+     "id": "tilt",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      0,
+      90
+     ],
+     "description": {
+      "zh": "倾角",
+      "en": "Tilt"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "车体倾角超过 5°",
+    "en": "Body tilt above 5 degrees"
+   }
+  },
+  {
+   "id": "tilt_stop",
+   "index": 1,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "车体倾角超过 15°，已停",
+    "en": "Body tilt above 15 degrees; stopped"
+   }
+  },
+  {
+   "id": "overheat",
+   "index": 3,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "轮舵机过热，已停止",
+    "en": "Wheel servo overheated; stopped"
+   }
+  },
+  {
+   "id": "limit_exceeded",
+   "index": 254,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "属性越过上限，核心已停这个模块",
+    "en": "A property crossed its limit; module stopped"
+   }
+  },
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "底盘模块掉线或被拔出",
+    "en": "Base module disconnected"
+   }
+  }
+ ],
+ "safe_state": {
+  "description": {
+   "zh": "四轮速度置零（舵机仍上力，原地刹住）",
+   "en": "All wheels to zero speed (braked)"
+  },
+  "bus": [
+   {
+    "op": "wheels_zero"
+   }
+  ]
+ },
+ "x_h": {
+  "port_kind": "waist",
+  "servo_baud": 1000000,
+  "servos": [
+   {
+    "id": 11,
+    "joint": "w1_fr",
+    "model": "ST3215",
+    "mode": "wheel",
+    "steps_per_rev": 4096,
+    "sign": -1,
+    "phi_deg": 45.0
+   },
+   {
+    "id": 12,
+    "joint": "w2_fl",
+    "model": "ST3215",
+    "mode": "wheel",
+    "steps_per_rev": 4096,
+    "sign": -1,
+    "phi_deg": 135.0
+   },
+   {
+    "id": 13,
+    "joint": "w3_rl",
+    "model": "ST3215",
+    "mode": "wheel",
+    "steps_per_rev": 4096,
+    "sign": -1,
+    "phi_deg": 225.0
+   },
+   {
+    "id": 14,
+    "joint": "w4_rr",
+    "model": "ST3215",
+    "mode": "wheel",
+    "steps_per_rev": 4096,
+    "sign": -1,
+    "phi_deg": 315.0
+   }
+  ],
+  "i2c": [
+   {
+    "addr": 106,
+    "part": "IMU（6 轴，型号未定）",
+    "use": "倾角；预留"
+   }
+  ],
+  "kinematics": {
+   "type": "x_omni",
+   "wheel_radius_mm": 50.0,
+   "wheel_ring_radius_mm": 175.0,
+   "center_xy_mm": [
+    0.0,
+    -20.0
+   ],
+   "note": "轮轴沿径向向外，滚动方向沿切向；sign 首台逐轮核对"
+  }
+ },
+ "package_ref": "rwc-h1a-base"
+}

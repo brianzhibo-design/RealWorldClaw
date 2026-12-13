@@ -1,0 +1,31 @@
+// 硬件抽象：核心逻辑只通过这里碰硬件。ESP32-S3 上的实现在 board/hal_esp32.cpp；电脑上的假硬件在 test/sim_hal.cpp。
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+namespace rwc {
+struct Hal {
+  virtual ~Hal() = default;
+  virtual uint32_t millis() = 0;
+  virtual uint64_t micros() = 0;
+  // 上位机链路（ESP32-S3 原生 USB 虚拟串口，产品名 "RWC H Core"，树莓派上是 /dev/rwc-core）
+  virtual size_t host_read(uint8_t* buf, size_t max) = 0;
+  virtual void host_write(const uint8_t* buf, size_t n) = 0;
+  // 颈 0、右肩 1、左肩 2、腰 3 四个口的硬件（腕口 4、5 在臂板上，核心经肩口的 I²C 扩展口操作）
+  virtual bool det(int port) = 0;                                   // 模块在位（DET 拉低，已消抖）
+  virtual bool read_id(int port, int index, uint8_t out[128]) = 0;  // ID 线上第 index 只 DS28E07 的 128 字节
+  virtual void power_5v(int port, bool on) = 0;
+  virtual void power_12v(int port, bool on) = 0;
+  virtual bool efuse_fault(int port) = 0;
+  virtual void usb(int port, bool on) = 0;
+  virtual size_t bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t timeout_us) = 0;
+  virtual bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) = 0;
+  virtual bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) = 0;
+  // 机身
+  virtual bool estop() = 0;            // 急停按下（急停本身直接切 12 V；这里只读状态）
+  virtual bool confirm_button() = 0;   // 背部确认键按住
+  virtual float vbat() = 0;
+  virtual void led(uint8_t rgb) = 0;    // 确认键灯环：位 1 红、2 绿、4 蓝
+  virtual void watchdog_kick() = 0;
+};
+}  // namespace rwc

@@ -1,0 +1,535 @@
+"""模拟的模块：头、手臂、底盘、平行夹爪、吸盘手、触控笔。物理模型很粗，只为把软件和 agent 跑通，不代表真机性能。"""
+from __future__ import annotations
+
+import math
+
+from .. import kin
+from ..proto import frame as F
+
+G = 9.81
+
+
+def min_jerk(s):
+    s = min(max(s, 0.0), 1.0)
+    return s * s * s * (10 - 15 * s + 6 * s * s)
+
+
+class Run:
+    """一个正在执行的动作。"""
+
+    def __init__(self, call_id, action, deadline_t):
+        self.call_id = call_id
+        self.action = action
+        self.deadline_t = deadline_t
+        self.status = None          # done / aborted / failed
+        self.code = F.OK
+        self.result = {}
+
+    def finish(self, status, code=F.OK, **result):
+        if self.status is None:
+            self.status, self.code = status, code
+            self.result.update(result)
+
+
+class Servo:
+    """总线舵机的热模型和负载。"""
+
+    def __init__(self, sid, rated_nm):
+        self.id = sid
+        self.rated = rated_nm
+        self.temp = 28.0
+        self.load = 0.0              # % 额定
+        self.torque_on = True
+
+    def step(self, dt, torque_nm):
+        self.load = 100.0 * torque_nm / self.rated if self.torque_on else 0.0
+        target = 25.0 + 45.0 * (abs(self.load) / 100.0) ** 2
+        self.temp += (target - self.temp) * min(1.0, dt / 240.0)
+
+
+class ModSim:
+    def __init__(self, core, port, m):
+        self.core = core
+        self.port = port
+        self.m = m
+        self.run: Run | None = None
+        self.output_enabled = True
+        self.events = []             # (event_id, data)
+
+    def emit(self, eid, **data):
+        self.events.append((eid, data))
+
+    # 子类实现
+    def props(self) -> dict:
+        return {}
+
+    def begin(self, action, args, run):
+        """开始动作；返回 None 表示接受，或 (code, detail) 表示执行失败。"""
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        """停在当前状态（保持）。"""
+
+    def relax(self):
+        """12 V 断电：舵机没力。"""
+
+    def step(self, dt):
+        pass
+
+    def payload_g(self):
+        return 0.0
+
+
+# ------------------------------------------------------------------ 头
+class HeadSim(ModSim):
+    def __init__(self, core, port, m):
+        super().__init__(core, port, m)
+        self.q = [0.0, 0.0]
+        self.q0 = [0.0, 0.0]
+        self.q1 = [0.0, 0.0]
+        self.t = 0.0
+        self.T = 0.0
+        self.servos = [Servo(7, 0.98), Servo(8, 0.98)]
+
+    def props(self):
+        return {"yaw": self.q[0], "pitch": self.q[1], "temp_yaw": self.servos[0].temp, "temp_pitch": self.servos[1].temp,
+                "load_yaw": self.servos[0].load, "load_pitch": self.servos[1].load}
+
+    def begin(self, action, a, run):
+        if action == "look":
+            self.q0 = list(self.q)
+            self.q1 = [a["yaw"], a["pitch"]]
+            d = max(abs(self.q1[0] - self.q0[0]), abs(self.q1[1] - self.q0[1]))
+            self.T = max(0.15, 1.875 * d / max(a["speed"], 1.0))
+            self.t = 0.0
+            return None
+        if action == "relax":
+            for s in self.servos:
+                s.torque_on = False
+            run.finish("done")
+            return None
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        self.q1 = list(self.q)
+        self.T = 0.0
+        for s in self.servos:
+            s.torque_on = True
+
+    def relax(self):
+        for s in self.servos:
+            s.torque_on = False
+
+    def step(self, dt):
+        if self.run and self.run.action == "look" and self.run.status is None:
+            self.t += dt
+            s = min_jerk(self.t / self.T)
+            self.q = [a + (b - a) * s for a, b in zip(self.q0, self.q1)]
+            if self.t >= self.T:
+                self.run.finish("done", yaw=self.q[0], pitch=self.q[1])
+        for s in self.servos:
+            s.step(dt, 0.05)
+
+
+# ------------------------------------------------------------------ 手臂
+SEG_MASS = (0.26, 0.16, 0.33)      # S1 带动的上臂段、前臂段、腕段（含腕口插座）kg，按计算书 calc_a 分段；臂模块合计 0.98 kg 里另有 0.22 kg 不随 S1 动
+RATED = (1.57, 0.98, 0.98, 0.98, 0.98)   # S1 用 STS3250（16 kg·cm 标称），其余 ST3215（按堵转 30 kg·cm 的 1/3 估），N·m；和计算书一致
+
+
+class ArmSim(ModSim):
+    def __init__(self, core, port, m, side):
+        super().__init__(core, port, m)
+        self.side = side
+        self.q = list(kin.POSES["rest"])
+        self.dq = [0.0] * 5
+        self.q0 = list(self.q)
+        self.q1 = list(self.q)
+        self.t = 0.0
+        self.T = 0.0
+        self.servos = [Servo(i + 1, RATED[i]) for i in range(5)]
+        self.teach_on = False
+        self.teach_button = False
+        self.relaxed = False
+
+    def props(self):
+        p = {}
+        for k, j in enumerate(kin.JOINTS):
+            p[f"q_{j}"] = self.q[k]
+            p[f"dq_{j}"] = self.dq[k]
+            p[f"load_{j}"] = self.servos[k].load
+            p[f"temp_{j}"] = self.servos[k].temp
+        p["teach_button"] = self.teach_button
+        p["busy"] = bool(self.run and self.run.status is None)
+        return p
+
+    def child(self):
+        return self.core.module_at(self.port + 3)
+
+    def tool_offset(self):
+        c = self.child()
+        if not c:
+            return 0.0
+        by_kit = c.m.x_tool.get("tcp_by_kit") or {}
+        kit = getattr(c, "kit", None)
+        if kit in by_kit:
+            return float(by_kit[kit][2])
+        return float(c.m.x_tool.get("tcp_offset_mm", [0, 0, 0])[2])
+
+    def begin(self, action, a, run):
+        if action == "move_joints":
+            self.q0 = list(self.q)
+            self.q1 = [a[j] for j in kin.JOINTS]
+            d = max(abs(x - y) for x, y in zip(self.q0, self.q1))
+            self.T = max(a["duration_ms"] / 1000.0, 1.875 * d / max(a["speed"], 1.0), 0.2)
+            self.t = 0.0
+            self.relaxed = False
+            for s in self.servos:
+                s.torque_on = True
+            return None
+        if action == "teach_mode":
+            self.teach_on = bool(a["on"])
+            run.finish("done", teach=self.teach_on)
+            return None
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        self.q1 = list(self.q)
+        self.T = 0.0
+        self.dq = [0.0] * 5
+        if not self.teach_button:
+            for s in self.servos:
+                s.torque_on = True
+            self.relaxed = False
+
+    def relax(self):
+        self.relaxed = True
+        for s in self.servos:
+            s.torque_on = False
+
+    def press_teach(self, down: bool):
+        self.teach_button = down
+        self.emit("teach_pressed" if down else "teach_released")
+        if self.teach_on and down:
+            if self.run and self.run.status is None:
+                self.run.finish("aborted", F.OK, reason="teach")
+            self.relax()
+        elif self.teach_on and not down:
+            self.halt()
+
+    def torques(self):
+        """粗算 S1、S3、S4 的重力矩（N·m）；S2、S5 取小值。"""
+        c = kin.arm_chain(self.q, self.side, self.tool_offset())
+        sh, el, wr, po, tc = c["shoulder"], c["elbow"], c["wrist"], c["port"], c["tcp"]
+        def mid(a, b):
+            return tuple((x + y) / 2 for x, y in zip(a, b))
+        hand = self.child()
+        mh = (hand.m.x_tool.get("mass_g", 0) / 1000.0) if hand else 0.0
+        mp = (hand.payload_g() / 1000.0) if hand else 0.0
+        pts = [(SEG_MASS[0], mid(sh, el)), (SEG_MASS[1], mid(el, wr)), (SEG_MASS[2], mid(wr, po)), (mh, mid(po, tc)), (mp, tc)]
+
+        def tau(origin, from_k):
+            return G * sum(m * (p[1] - origin[1]) / 1000.0 for m, p in pts[from_k:])
+        return [abs(tau(sh, 0)), 0.08, abs(tau(el, 1)), abs(tau(wr, 2)), 0.03]
+
+    def step(self, dt):
+        if self.relaxed:
+            # 没力：慢慢垂下（模拟），角速度跟着
+            qn = [v * (1 - min(1.0, dt * 0.8)) if k in (0, 2, 3) else v for k, v in enumerate(self.q)]
+            self.dq = [(b - a) / dt for a, b in zip(self.q, qn)]
+            self.q = qn
+        elif self.run and self.run.action == "move_joints" and self.run.status is None:
+            self.t += dt
+            s = min_jerk(self.t / self.T)
+            qn = [a + (b - a) * s for a, b in zip(self.q0, self.q1)]
+            self.dq = [(b - a) / dt for a, b in zip(self.q, qn)]
+            self.q = qn
+            if self.t >= self.T:
+                self.dq = [0.0] * 5
+                self.run.finish("done", q=list(self.q))
+        else:
+            self.dq = [0.0] * 5
+        for s, t in zip(self.servos, self.torques()):
+            s.step(dt, t)
+
+
+# ------------------------------------------------------------------ 底盘
+class BaseSim(ModSim):
+    def __init__(self, core, port, m):
+        super().__init__(core, port, m)
+        self.pose = [0.0, 0.0, 0.0]        # 里程计 x, y（mm）, yaw（度）
+        self.v = [0.0, 0.0, 0.0]           # 车体系 vx, vy, wz
+        self.cmd = [0.0, 0.0, 0.0]
+        self.accel = 400.0
+        self.ttl = 0.0
+        self.plan = None
+        self.servos = [Servo(11 + k, 0.98) for k in range(4)]
+        self.tilt = 0.0
+        self.tilt_dir = 0.0
+        self.imu = True
+        self.braked = True
+        self.warned = False
+
+    def props(self):
+        p = {"odom_x": self.pose[0], "odom_y": self.pose[1], "odom_yaw": self.pose[2], "vx": self.v[0], "vy": self.v[1],
+             "wz": self.v[2], "tilt": self.tilt if self.imu else 0.0, "tilt_dir": self.tilt_dir, "imu_present": self.imu,
+             "busy": bool(self.run and self.run.status is None)}
+        for k, s in enumerate(self.servos):
+            p[f"temp_w{k + 1}"] = s.temp
+            p[f"load_w{k + 1}"] = s.load
+        return p
+
+    def begin(self, action, a, run):
+        if action == "move_relative":
+            dist = math.hypot(a["dx"], a["dy"])
+            acc = min(self.core.limit_value(self.port, "accel_max", 800.0), 800.0) * 0.5
+            vmax = a["speed"]
+            wmax = a["yaw_rate"]
+            T = max(_trap_time(dist, vmax, acc), _trap_time(abs(a["dyaw"]), wmax, acc / kin.BASE_R * 180 / math.pi), 0.3)
+            self.plan = {"t": 0.0, "T": T, "dx": a["dx"], "dy": a["dy"], "dyaw": a["dyaw"], "start": list(self.pose),
+                         "s_prev": 0.0}
+            self.braked = False
+            return None
+        if action == "set_velocity":
+            self.plan = None
+            self.cmd = [a["vx"], a["vy"], a["wz"]]
+            self.accel = a["accel"]
+            self.ttl = a["ttl_ms"] / 1000.0
+            self.braked = False
+            return None
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        self.plan = None
+        self.cmd = [0.0, 0.0, 0.0]
+        self.v = [0.0, 0.0, 0.0]       # 舵机上力刹住（模拟里直接停）
+        self.braked = True
+
+    def relax(self):
+        self.plan = None
+        self.cmd = [0.0, 0.0, 0.0]
+        self.braked = False            # 断电：自由轮，靠滚动阻力停（计算书第 11 节：0.39 m/s²）
+
+    def step(self, dt):
+        if self.plan is not None:
+            pl = self.plan
+            pl["t"] += dt
+            s = _trap_s(pl["t"] / pl["T"])
+            ds = s - pl["s_prev"]
+            pl["s_prev"] = s
+            y0 = math.radians(pl["start"][2])
+            wx = pl["dx"] * math.cos(y0) - pl["dy"] * math.sin(y0)
+            wy = pl["dx"] * math.sin(y0) + pl["dy"] * math.cos(y0)
+            self.pose[0] += wx * ds
+            self.pose[1] += wy * ds
+            self.pose[2] += pl["dyaw"] * ds
+            yaw = math.radians(self.pose[2])
+            vxw, vyw = wx * ds / dt, wy * ds / dt
+            self.v = [vxw * math.cos(yaw) + vyw * math.sin(yaw), -vxw * math.sin(yaw) + vyw * math.cos(yaw), pl["dyaw"] * ds / dt]
+            if pl["t"] >= pl["T"]:
+                self.plan = None
+                self.v = [0.0, 0.0, 0.0]
+                if self.run and self.run.status is None:
+                    self.run.finish("done", odom=list(self.pose))
+        else:
+            if self.run and self.run.action == "set_velocity" and self.run.status is None:
+                self.ttl -= dt
+                if self.ttl <= 0:
+                    self.cmd = [0.0, 0.0, 0.0]
+            a_lin = self.accel * dt
+            a_ang = self.accel / kin.BASE_R * 180 / math.pi * dt
+            if not self.braked and self.cmd == [0.0, 0.0, 0.0] and not (self.run and self.run.status is None):
+                a_lin = 390.0 * dt                         # 自由轮滑行减速度
+            for k, step in enumerate((a_lin, a_lin, a_ang)):
+                d = self.cmd[k] - self.v[k]
+                self.v[k] += max(-step, min(step, d))
+            yaw = math.radians(self.pose[2])
+            self.pose[0] += (self.v[0] * math.cos(yaw) - self.v[1] * math.sin(yaw)) * dt
+            self.pose[1] += (self.v[0] * math.sin(yaw) + self.v[1] * math.cos(yaw)) * dt
+            self.pose[2] += self.v[2] * dt
+            if self.run and self.run.action == "set_velocity" and self.run.status is None and self.ttl <= 0 \
+                    and all(abs(v) < 1e-6 for v in self.v):
+                self.run.finish("done", reason="ttl")
+        ws = kin.wheel_speeds(*self.v)
+        for s, w in zip(self.servos, ws):
+            s.step(dt, 0.08 + 0.0004 * abs(w))
+        if self.imu and self.tilt > 5.0 and not self.warned:
+            self.warned = True
+            self.emit("tilt_warning", tilt=self.tilt)
+        if self.tilt <= 4.0:
+            self.warned = False
+
+
+def _trap_time(dist, vmax, acc):
+    """配合 _trap_s 的时间：峰值速度 = 4/3·D/T ≤ vmax，峰值加速度 = 16D/(3T²) ≤ acc。"""
+    if dist <= 0:
+        return 0.0
+    return max(4.0 * dist / (3.0 * vmax), math.sqrt(16.0 * dist / (3.0 * acc)))
+
+
+def _trap_s(u):
+    """归一化梯形：加速、匀速、减速各占 1/4、1/2、1/4（时间），返回走过的比例。"""
+    u = min(max(u, 0.0), 1.0)
+    a = 1 / 4
+    vm = 1 / (1 - a)                       # 曲线下面积为 1
+    if u < a:
+        return 0.5 * vm / a * u * u
+    if u < 1 - a:
+        return 0.5 * vm * a + vm * (u - a)
+    r = 1 - u
+    return 1 - 0.5 * vm / a * r * r
+
+
+# ------------------------------------------------------------------ 平行夹爪
+class GripperSim(ModSim):
+    def __init__(self, core, port, m):
+        super().__init__(core, port, m)
+        self.w = 30.0
+        self.target = 30.0
+        self.speed = 20.0
+        self.force = 0.0
+        self.mode = "idle"                  # idle / open / close
+        self.f_target = 0.0
+        self.obj = None                     # {"width":, "mass_g":, "stiff": N/mm}
+        self.kit = "hard"
+        self.servo = Servo(6, 0.98)
+        self.held = False
+
+    def payload_g(self):
+        return self.obj["mass_g"] if (self.obj and self.held) else 0.0
+
+    def props(self):
+        return {"opening": self.w, "grip_force": self.force, "temp": self.servo.temp, "load": self.servo.load,
+                "holding": self.held, "fingertip_kit": self.kit}
+
+    def begin(self, action, a, run):
+        if action == "open":
+            self.mode, self.target, self.speed = "open", a["width"], a["speed"]
+            return None
+        if action == "close_to_force":
+            self.mode, self.f_target, self.speed = "close", a["force"], a["speed"]
+            return None
+        if action == "set_fingertip_kit":
+            self.kit = a["kit"]
+            run.finish("done", kit=self.kit)
+            return None
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        self.mode = "idle"
+
+    def relax(self):
+        self.mode = "idle"
+        self.force = 0.0
+        if self.held:
+            self.held = False
+            self.emit("grasp_lost", force=0.0)
+
+    def _force(self):
+        if not self.obj:
+            return 0.0
+        k = self.obj.get("stiff", 4.0) * (0.15 if self.kit == "finray" else 1.0)
+        return max(0.0, k * (self.obj["width"] - self.w))
+
+    def step(self, dt):
+        if self.mode == "open":
+            d = self.target - self.w
+            self.w += max(-self.speed * dt, min(self.speed * dt, d))
+            if abs(self.target - self.w) < 1e-6:
+                self.mode = "idle"
+                if self.run and self.run.status is None:
+                    self.run.finish("done", opening=self.w)
+        elif self.mode == "close":
+            if self.force >= self.f_target:
+                self.mode = "idle"
+                if self.run and self.run.status is None:
+                    self.run.finish("done", holding=True, opening=self.w, force=self.force)
+            elif self.w <= 0.0:
+                self.mode = "idle"
+                if self.run and self.run.status is None:
+                    self.run.finish("done", holding=False, opening=0.0, force=self.force, note="合拢到底，没夹到东西")
+            else:
+                step = self.speed * dt
+                if self.obj and self.w <= self.obj["width"]:
+                    step = min(step, 3.0 * dt)             # 接触后放慢到 3 mm/s
+                self.w = max(0.0, self.w - step)
+        was = self.held
+        self.force = self._force()
+        self.held = self.force > 0.5
+        if was and not self.held and self.mode != "open":
+            self.emit("grasp_lost", force=self.force)
+        self.servo.step(dt, 0.02 + 0.012 * self.force)
+
+
+# ------------------------------------------------------------------ 吸盘手（智能型）
+class SuctionSim(ModSim):
+    def __init__(self, core, port, m):
+        super().__init__(core, port, m)
+        self.p = 0.0                        # 表压 Pa
+        self.pump = False
+        self.target = -40000.0
+        self.t_seal = 0.0
+        self.t_try = 0.0
+        self.hold_left = 0.0
+        self.obj = None                     # {"flat": bool, "mass_g":}
+        self.temp = 28.0
+        self.held = False
+
+    def payload_g(self):
+        return self.obj["mass_g"] if (self.obj and self.held) else 0.0
+
+    def props(self):
+        return {"vacuum": self.p, "holding": self.held, "pump_on": self.pump, "temp": self.temp,
+                "pump_current": 420.0 if self.pump else 0.0}
+
+    def begin(self, action, a, run):
+        if action == "grip":
+            self.pump, self.target, self.t_try, self.hold_left = True, a["target"], 0.0, a["hold_s"]
+            return None
+        if action == "release":
+            self.pump = False
+            self.p = 0.0
+            if self.held:
+                self.held = False
+            run.finish("done")
+            return None
+        return F.E_UNKNOWN_ITEM, action
+
+    def halt(self):
+        self.pump = False                   # 保护状态：泵停、阀关，真空慢慢泄
+
+    def relax(self):
+        self.halt()
+
+    def step(self, dt):
+        sealed = bool(self.obj and self.obj.get("flat", True))
+        if self.pump:
+            self.t_try += dt
+            goal = self.target if sealed else -2000.0
+            self.p += (goal - self.p) * min(1.0, dt / 0.25)
+            self.temp += dt * 0.02
+            self.hold_left -= dt
+            if self.hold_left <= 0 and self.run is None:
+                self.pump = False
+        else:
+            self.p *= (1 - min(1.0, dt / (8.0 if sealed else 0.1)))
+            self.temp += (28.0 - self.temp) * min(1.0, dt / 120.0)
+        if self.p < -15000.0:
+            self.t_seal += dt
+        else:
+            self.t_seal = 0.0
+        was = self.held
+        self.held = self.t_seal >= 0.3
+        if self.run and self.run.status is None and self.run.action == "grip":
+            if self.held:
+                self.run.finish("done", holding=True, vacuum=self.p)
+            elif self.t_try > 2.0:
+                self.pump = False
+                self.emit("no_seal")
+                self.run.finish("failed", F.OK, holding=False, note="2 s 内没吸住")
+        if was and not self.held:
+            self.emit("seal_lost", vacuum=self.p)
+
+
+class PassiveSim(ModSim):
+    """无源工具（触控笔）：没有动作和属性。"""
+    pass

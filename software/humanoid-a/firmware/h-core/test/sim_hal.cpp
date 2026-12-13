@@ -1,0 +1,324 @@
+#include "sim_hal.hpp"
+
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <chrono>
+
+namespace {
+constexpr float PI_F = 3.14159265f;
+constexpr float OPEN_MM = 56.0f, MM_PER_RAD = 20.0f;
+int parent_of(int port) { return port == 4 ? 1 : (port == 5 ? 2 : -1); }
+int bus_of(int port) { return port < 4 ? port : parent_of(port); }
+uint16_t rd16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
+void wr16(uint8_t* p, uint16_t v) { p[0] = static_cast<uint8_t>(v); p[1] = static_cast<uint8_t>(v >> 8); }
+uint8_t chk(const uint8_t* p, size_t n) {
+  unsigned s = 0;
+  for (size_t k = 0; k < n; ++k) s += p[k];
+  return static_cast<uint8_t>(~s & 0xFF);
+}
+}  // namespace
+
+SimHal::SimHal() {
+  t0_ = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                  std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+uint64_t SimHal::micros() {
+  uint64_t now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                           std::chrono::steady_clock::now().time_since_epoch()).count());
+  return now - t0_;
+}
+uint32_t SimHal::millis() { return static_cast<uint32_t>(micros() / 1000); }
+
+size_t SimHal::host_read(uint8_t* buf, size_t max) {
+  if (fd < 0) return 0;
+  ssize_t n = ::recv(fd, buf, max, MSG_DONTWAIT);
+  if (n > 0) return static_cast<size_t>(n);
+  if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) { ::close(fd); fd = -1; }
+  return 0;
+}
+
+void SimHal::host_write(const uint8_t* buf, size_t n) {
+  while (fd >= 0 && n) {
+    ssize_t k = ::send(fd, buf, n, 0);
+    if (k <= 0) { ::close(fd); fd = -1; return; }
+    buf += k;
+    n -= static_cast<size_t>(k);
+  }
+}
+
+bool SimHal::read_id(int port, int index, uint8_t out[128]) {
+  int target = index == 0 ? port : (port == 1 ? 4 : (port == 2 ? 5 : -1));   // 臂的 ID 线上第 2 只是腕部模块
+  if (target < 0 || !mod[target].present) return false;
+  if (target < 4 && swap_ms[target]) return false;
+  std::memcpy(out, mod[target].img, 128);
+  return true;
+}
+
+void SimHal::make_devices(int port) {
+  const std::string& k = mod[port].key;
+  int bus = bus_of(port);
+  auto add = [&](uint8_t id, bool wheel) {
+    SimServo s;
+    std::memset(s.reg, 0, sizeof(s.reg));
+    s.reg[0x05] = id;
+    wr16(s.reg + 0x10, 1000);                // MAX_TORQUE 100 %
+    s.reg[0x21] = wheel ? 1 : 0;
+    s.reg[0x37] = 1;                         // LOCK
+    std::memcpy(s.eeprom, s.reg, sizeof(s.eeprom));
+    wr16(s.reg + 0x30, 1000);
+    wr16(s.reg + 0x38, 2048);
+    wr16(s.reg + 0x2A, 2048);
+    s.reg[0x3E] = 120;                       // 12.0 V
+    s.reg[0x3F] = 30;                        // 30 °C
+    s.owner = port;
+    buses[bus][port * 256 + id] = s;
+  };
+  if (k == "head-h1a") { add(7, false); add(8, false); }
+  if (k == "arm-h1a") for (uint8_t id = 1; id <= 5; ++id) add(id, false);
+  if (k == "base-h1a") for (uint8_t id = 11; id <= 14; ++id) add(id, true);
+  if (k == "hand-p1") add(6, false);
+  if (k == "hand-v1") {
+    std::memset(mod[port].sreg, 0, sizeof(mod[port].sreg));
+    mod[port].sreg[0x03] = 0x01;             // READY
+    mod[port].sreg[0x07] = 50;
+  }
+}
+
+void SimHal::attach(int port, const std::string& key, const uint8_t img[128]) {
+  if (port < 4 && mod[port].present) {       // 换模块：先拔 80 ms，核心要看得见
+    detach(port);
+    swap_ms[port] = millis() + 80;
+    swap_key[port] = key;
+    std::memcpy(swap_img[port], img, 128);
+    mod[port].present = true;
+    mod[port].key = key;
+    std::memcpy(mod[port].img, img, 128);
+    make_devices(port);
+    return;
+  }
+  mod[port] = SimModule();
+  mod[port].present = true;
+  mod[port].key = key;
+  std::memcpy(mod[port].img, img, 128);
+  make_devices(port);
+}
+
+void SimHal::detach(int port) {
+  int bus = bus_of(port);
+  for (auto it = buses[bus].begin(); it != buses[bus].end();) {
+    if (it->second.owner == port) it = buses[bus].erase(it); else ++it;
+  }
+  mod[port].present = false;
+}
+
+bool SimHal::powered(const SimServo& s) const {
+  if (s.owner < 4) return p12[s.owner] && mod[s.owner].present;
+  int par = parent_of(s.owner);
+  return p12[par] && mod[par].present && mod[par].key == "arm-h1a" && (tca_out[par] & 0x10) && mod[s.owner].present;
+}
+
+SimServo* SimHal::servo(int bus, uint8_t id) {     // 同一总线上同号的舵机：取有电的那只
+  auto b = buses.find(bus);
+  if (b == buses.end()) return nullptr;
+  SimServo* any = nullptr;
+  for (auto& kv : b->second) {
+    if (kv.second.reg[0x05] != id && (kv.first & 0xFF) != id) continue;
+    if (powered(kv.second)) return &kv.second;
+    if (!any) any = &kv.second;
+  }
+  return any;
+}
+
+size_t SimHal::bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t) {
+  if (n < 6 || tx[0] != 0xFF || tx[1] != 0xFF) return 0;
+  uint8_t id = tx[2], len = tx[3], ins = tx[4];
+  if (static_cast<size_t>(len) + 4 != n || chk(tx + 2, static_cast<size_t>(len) + 1) != tx[n - 1]) return 0;
+  const uint8_t* prm = tx + 5;
+  size_t np = static_cast<size_t>(len) - 2;
+  auto write = [&](SimServo& s, uint8_t addr, const uint8_t* d, size_t k) {
+    for (size_t j = 0; j < k && addr + j < 256; ++j) {
+      size_t a = addr + j;
+      s.reg[a] = d[j];
+      if (a < sizeof(s.eeprom) && s.reg[0x37] == 0) s.eeprom[a] = d[j];   // 解锁时才写进 EEPROM
+    }
+  };
+  if (ins == 0x83) {                         // SYNC_WRITE：无应答
+    if (np < 2) return 0;
+    uint8_t addr = prm[0], per = prm[1];
+    for (size_t off = 2; off + 1 + per <= np; off += 1u + per) {
+      SimServo* sv = servo(bus, prm[off]);
+      if (sv && powered(*sv)) write(*sv, addr, prm + off + 1, per);
+    }
+    return 0;
+  }
+  SimServo* s = servo(bus, id);
+  if (!s || !powered(*s)) return 0;          // 不在或没电：超时
+  uint8_t out[80];
+  size_t m = 0;
+  out[m++] = 0xFF; out[m++] = 0xFF; out[m++] = id;
+  size_t lenpos = m++;
+  out[m++] = 0;                              // 错误位
+  if (ins == 0x02 && np == 2) {
+    for (uint8_t j = 0; j < prm[1] && m < 70; ++j) out[m++] = s->reg[(prm[0] + j) & 0xFF];
+  } else if (ins == 0x03 && np >= 1) {
+    write(*s, prm[0], prm + 1, np - 1);
+  } else if (ins != 0x01) {
+    return 0;
+  }
+  out[lenpos] = static_cast<uint8_t>(m - 3);  // LEN = 参数数 + 2
+  out[m] = chk(out + 2, m - 2);
+  ++m;
+  if (!rx || m > rxmax) return 0;
+  std::memcpy(rx, out, m);
+  return m;
+}
+
+float SimHal::grip_width(int port) {
+  SimServo* s = servo(bus_of(port), 6);
+  if (!s) return OPEN_MM;
+  int zero = static_cast<int16_t>(rd16(mod[port].img + 0x68));
+  float deg = (static_cast<int>(rd16(s->reg + 0x38)) - zero) * 360.0f / 4096.0f;
+  return OPEN_MM - deg * PI_F / 180.0f * MM_PER_RAD;
+}
+
+bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) {
+  int bus = bus_of(port);
+  // 臂板 TCA9534（5 V 供电）
+  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && p5[bus]) {
+    int w = bus == 1 ? 4 : 5;
+    uint8_t in = 0xFF;
+    in = static_cast<uint8_t>((in & ~0x11) | (tca_out[bus] & 0x11));
+    if (mod[w].present) in &= static_cast<uint8_t>(~0x02);
+    if (teach[bus]) in &= static_cast<uint8_t>(~0x04);
+    for (size_t k = 0; k < n; ++k) {
+      uint8_t r = static_cast<uint8_t>(reg + k);
+      buf[k] = r == 0 ? in : (r == 1 ? tca_out[bus] : (r == 3 ? tca_cfg[bus] : 0));
+    }
+    return true;
+  }
+  // 腕口模块：要臂板开了腕口 5 V
+  int wport = port >= 4 ? port : -1;
+  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && (tca_out[bus] & 0x01);
+  if (addr == 0x2A && wrist_on && mod[wport].key == "hand-p1") {   // NAU7802
+    if (mod[wport].nau_dead) return false;
+    if (reg == 0x12 && n == 3) {
+      float scale, f = 0;
+      int32_t off;
+      std::memcpy(&scale, mod[wport].img + 0x60, 4);
+      std::memcpy(&off, mod[wport].img + 0x64, 4);
+      SimModule& m = mod[wport];
+      float w = grip_width(wport);
+      if (m.obj && w < m.obj_w) f = m.obj_k * (m.obj_w - w);
+      int32_t raw = off + (scale > 0 ? static_cast<int32_t>(std::lround(f / scale)) : 0);
+      buf[0] = static_cast<uint8_t>(raw >> 16); buf[1] = static_cast<uint8_t>(raw >> 8); buf[2] = static_cast<uint8_t>(raw);
+      return true;
+    }
+    for (size_t k = 0; k < n; ++k) buf[k] = mod[wport].nreg[(reg + k) & 0x1F];   // 其余寄存器：PUR、CALS 等
+    return true;
+  }
+  if (addr == 0x40 && wrist_on && mod[wport].key == "hand-v1") {
+    for (size_t k = 0; k < n; ++k) buf[k] = mod[wport].sreg[(reg + k) & 0xFF];
+    return true;
+  }
+  if (addr == 0x6A && port == 3 && mod[3].present && mod[3].key == "base-h1a" && p5[3]) {   // IMU
+    uint8_t r[0x30] = {0};
+    r[0x0F] = 0x6A;
+    float t = tilt * PI_F / 180.0f, d = tilt_dir * PI_F / 180.0f;
+    int16_t ax = static_cast<int16_t>(std::lround(16384.0f * std::sin(t) * std::cos(d)));
+    int16_t ay = static_cast<int16_t>(std::lround(16384.0f * std::sin(t) * std::sin(d)));
+    int16_t az = static_cast<int16_t>(std::lround(16384.0f * std::cos(t)));
+    wr16(r + 0x28, static_cast<uint16_t>(ax)); wr16(r + 0x2A, static_cast<uint16_t>(ay)); wr16(r + 0x2C, static_cast<uint16_t>(az));
+    for (size_t k = 0; k < n; ++k) buf[k] = (reg + k) < sizeof(r) ? r[reg + k] : 0;
+    return true;
+  }
+  return false;
+}
+
+bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) {
+  int bus = bus_of(port);
+  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && p5[bus]) {
+    for (size_t k = 0; k < n; ++k) {
+      uint8_t r = static_cast<uint8_t>(reg + k);
+      if (r == 1) tca_out[bus] = buf[k];
+      if (r == 3) tca_cfg[bus] = buf[k];
+    }
+    return true;
+  }
+  int wport = port >= 4 ? port : -1;
+  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && (tca_out[bus] & 0x01);
+  if (addr == 0x2A && wrist_on && mod[wport].key == "hand-p1") {   // NAU7802：复位、上电、校准（校准立即完成）
+    SimModule& m = mod[wport];
+    if (m.nau_dead) return false;
+    for (size_t k = 0; k < n; ++k) {
+      uint8_t r = static_cast<uint8_t>((reg + k) & 0x1F), v = buf[k];
+      if (r == 0x00) {
+        if (v & 0x01) { std::memset(m.nreg, 0, sizeof(m.nreg)); continue; }
+        v = static_cast<uint8_t>((v & ~0x28) | ((v & 0x02) ? 0x08 : 0));   // PUD → PUR 置位
+      }
+      if (r == 0x02 && (v & 0x04)) { v = static_cast<uint8_t>(v & ~0x04); ++m.nau_cals; }   // CALS 写入即完成
+      m.nreg[r] = v;
+    }
+    return true;
+  }
+  if (addr == 0x40 && wrist_on && mod[wport].key == "hand-v1") {
+    SimModule& m = mod[wport];
+    for (size_t k = 0; k < n; ++k) m.sreg[(reg + k) & 0xFF] = buf[k];
+    if (reg == 0x08) m.hb_ms = millis();
+    if (reg == 0x3E && buf[0] == 1) { m.sreg[0x3F] = 1; m.act_t = 0; }
+    if (reg == 0x05 && (buf[0] & 0x02) && m.sreg[0x3F] == 1) { m.sreg[0x3F] = 3; m.act_t = -1; }
+    return true;
+  }
+  if (addr == 0x6A && port == 3 && mod[3].present && p5[3]) return true;
+  return false;
+}
+
+void SimHal::step(float dt) {
+  uint32_t now = millis();
+  for (int p = 0; p < 4; ++p) {
+    if (swap_ms[p] && now >= swap_ms[p]) swap_ms[p] = 0;
+  }
+  if (confirm_until && now >= confirm_until) confirm_until = 0;
+  for (auto& b : buses) {
+    for (auto& kv : b.second) {
+      SimServo& s = kv.second;
+      bool on = powered(s);
+      if (on && !s.was_powered) {            // 上电：RAM 从 EEPROM 重新装载，力矩限制 = 最大力矩
+        std::memcpy(s.reg, s.eeprom, sizeof(s.eeprom));
+        std::memcpy(s.reg + 0x30, s.reg + 0x10, 2);
+        s.reg[0x28] = 0;
+      }
+      s.was_powered = on;
+      if (!on || !s.reg[0x28] || s.reg[0x21] == 1) continue;   // 没电、没上力或轮模式：位置不跟
+      uint16_t goal = rd16(s.reg + 0x2A);
+      if (s.owner >= 4 && mod[s.owner].key == "hand-p1") {      // 夹爪：碰到物体后被挡住，力不超过力矩上限
+        SimModule& m = mod[s.owner];
+        int zero = static_cast<int16_t>(rd16(m.img + 0x68));
+        float wgoal = OPEN_MM - (static_cast<int>(goal) - zero) * 360.0f / 4096.0f * PI_F / 180.0f * MM_PER_RAD;
+        float tl = rd16(s.reg + 0x30) / 1000.0f * 2.94f;        // N·m
+        float fmax = tl / (2.0f * 0.010f);                      // 一只齿轮推两根齿条
+        float w = wgoal;
+        if (m.obj && w < m.obj_w - fmax / m.obj_k) w = m.obj_w - fmax / m.obj_k;
+        float deg = (OPEN_MM - w) / MM_PER_RAD * 180.0f / PI_F;
+        int st = zero + static_cast<int>(std::lround(deg * 4096.0f / 360.0f));
+        wr16(s.reg + 0x38, static_cast<uint16_t>(st < 0 ? 0 : (st > 4095 ? 4095 : st)));
+        continue;
+      }
+      wr16(s.reg + 0x38, goal);              // 头、臂：跟随目标（固件每拍都发插值后的目标）
+    }
+  }
+  for (int w = 4; w < 6; ++w) {             // 吸盘手：动作 0.5 s 完成
+    SimModule& m = mod[w];
+    if (!m.present || m.key != "hand-v1" || m.act_t < 0) continue;
+    m.act_t += dt;
+    if (m.act_t >= 0.5f) {
+      m.sreg[0x3F] = 2;
+      m.act_t = -1;
+      float vac = m.sreg[0x20] == 0 ? -60.0f : 0.0f, hold = m.sreg[0x20] == 0 ? 1.0f : 0.0f;
+      std::memcpy(m.sreg + 0x80, &vac, 4);
+      std::memcpy(m.sreg + 0x84, &hold, 4);
+    }
+  }
+}

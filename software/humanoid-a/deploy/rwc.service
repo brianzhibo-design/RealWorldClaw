@@ -1,0 +1,13 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- 让局域网里的电脑能发现机器人：服务类型 _rwc._tcp，端口按 /etc/rwc/robot.json（install.sh 填进来，默认 8443）。
+     只广播名字和端口，不广播任何密钥。 -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_rwc._tcp</type>
+    <port>8443</port>
+    <txt-record>api=rwc-h1a/1</txt-record>
+    <txt-record>model=RWC-H1A</txt-record>
+  </service>
+</service-group>

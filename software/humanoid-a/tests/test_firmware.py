@@ -1,0 +1,331 @@
+"""核心固件（C++）在电脑上跑，上位机的协议客户端直接连它：模拟器那套行为用例原样再跑一遍，再加固件特有的硬件保护用例。
+
+先编译：sh firmware/h-core/build.sh（生成 firmware/h-core/build-host/core_host）
+再跑：python3 -I tests/test_firmware.py
+"""
+import asyncio
+import os
+import socket
+import subprocess
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+
+import test_sim as ts  # noqa: E402
+from rwc_h1a import ident  # noqa: E402
+from rwc_h1a.core_client import CoreClient, open_tcp  # noqa: E402
+from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
+from rwc_h1a.proto import frame as F  # noqa: E402
+
+BIN = os.path.join(ROOT, "firmware", "h-core", "build-host", "core_host")
+LAYOUT = {0: "head-h1a", 1: "arm-h1a", 2: "arm-h1a", 3: "base-h1a", 4: "hand-p1", 5: "hand-p1"}
+SERVOS = {"head-h1a": [7, 8], "arm-h1a": [1, 2, 3, 4, 5], "base-h1a": [11, 12, 13, 14], "hand-p1": [6]}
+SAFE = {1: "host_timeout", 2: "estop", 4: "battery"}
+REG = Registry.load_dir(default_dir())
+
+
+def bus_of(port):
+    return port if port < 4 else {4: 1, 5: 2}[port]
+
+
+class FwCore:
+    """和 SimCore 一样的“动手”接口（插拔、急停、按键、放物体、加热），背后是跑着真固件的 core_host。"""
+
+    def __init__(self, layout=None, calibrated=True):
+        if not os.path.exists(BIN):
+            raise unittest.SkipTest("没有 build-host/core_host：先跑 sh firmware/h-core/build.sh")
+        self.p = subprocess.Popen([BIN], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        head = self.p.stdout.readline().split()
+        if len(head) != 3 or head[0] != "RWC-FW-HOST":
+            raise RuntimeError(f"core_host 没起来：{head}")
+        self.frame_port, ctl = int(head[1]), int(head[2])
+        self.ctl = socket.create_connection(("127.0.0.1", ctl), timeout=5)
+        self.rf = self.ctl.makefile("r", encoding="utf-8")
+        self.calibrated = calibrated
+        self.grip_cap = 200                     # 标定区里这只夹爪的力矩上限（0.1 %）
+        self.keys = {}
+        for pid, key in (layout or LAYOUT).items():
+            self.attach(pid, key, wait=False)
+        self.wait_settled()
+
+    # ------------------------------------------------------------ 控制口
+    def cmd(self, line):
+        self.ctl.sendall((line + "\n").encode())
+        r = self.rf.readline().strip()
+        if r == "err":
+            raise RuntimeError(f"控制命令失败：{line}")
+        return r
+
+    def state(self):
+        kv = dict(x.split("=", 1) for x in self.cmd("state").split())
+        return {"safe": int(kv["safe"]), "hello": kv["hello"] == "1", "ferr": int(kv["ferr"]), "led": int(kv["led"]),
+                "ports": kv["ports"].split(",")}
+
+    def wait_settled(self, timeout=3.0):
+        t = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < t:
+            st = self.state()["ports"]
+            busy = any(s == "powering" for s in st) or any(
+                self.keys.get(p) and st[p] == "empty" and (p < 4 or st[{4: 1, 5: 2}[p]] == "ready") for p in range(6))
+            if not busy and st == last:
+                return st
+            last = st
+            time.sleep(0.06)
+        return last
+
+    # ------------------------------------------------------------ 和 SimCore 同名的“动手”接口
+    def attach(self, pid, key, tamper_digest=False, wait=True):
+        m = REG.by_key[key]
+        rec = bytearray(ident.build_record(m, serial=100 + pid))
+        if tamper_digest:
+            rec[0x30] ^= 0xFF
+            rec[0x5E:0x60] = ident.crc16_ccitt_false(bytes(rec[:0x5E])).to_bytes(2, "little")
+        cal = (ident.build_calib(2.28e-5, -1200, (2048,) * 5, self.grip_cap)
+               if (key == "hand-p1" and self.calibrated) else bytes(32))
+        self.keys[pid] = key
+        self.cmd(f"attach {pid} {key} {(bytes(rec) + cal).hex()}")
+        if wait:
+            time.sleep(0.12)
+            self.wait_settled()
+
+    def detach(self, pid):
+        self.keys.pop(pid, None)
+        self.cmd(f"detach {pid}")
+        time.sleep(0.05)
+
+    def press_confirm(self):
+        self.cmd("confirm")
+
+    def long_press_confirm(self):
+        self.cmd("long_press")
+
+    def set_estop(self, pressed):
+        self.cmd(f"estop {1 if pressed else 0}")
+
+    def press_teach(self, pid, down=True):
+        self.cmd(f"teach {pid} {1 if down else 0}")
+
+    def place_object(self, pid, **obj):
+        if obj:
+            self.cmd(f"object {pid} {obj.get('width', 30.0)} {obj.get('stiff', 4.0)}")
+        else:
+            self.cmd(f"object {pid} none")
+
+    def set_tilt(self, deg, direction=0.0):
+        self.cmd(f"tilt {deg} {direction}")
+
+    def heat(self, pid, idx, temp):
+        self.cmd(f"heat {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {temp}")
+
+    def set_vbat(self, v):
+        self.cmd(f"vbat {v}")
+
+    def nau_dead(self, pid, dead=True):
+        self.cmd(f"nau {pid} {1 if dead else 0}")
+
+    def efuse(self, pid, on=True):
+        self.cmd(f"efuse {pid} {1 if on else 0}")
+
+    def servo_reg(self, pid, idx, reg, eeprom=False):
+        return int(self.cmd(f"{'eeprom' if eeprom else 'reg'} {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {reg}"))
+
+    @property
+    def safe_stop(self):
+        b = self.state()["safe"]
+        return {n for bit, n in SAFE.items() if b & bit}
+
+    def close(self):
+        try:
+            self.cmd("quit")
+        except Exception:
+            pass
+        try:
+            self.p.wait(3)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+        self.ctl.close()
+        self.rf.close()
+        err = self.p.stderr.read()
+        self.p.stdout.close()
+        self.p.stderr.close()
+        if "runtime error" in err or "AddressSanitizer" in err:      # 检查器报了内存或未定义行为
+            raise AssertionError("固件运行时检查器报错：\n" + err[-3000:])
+
+
+class FwCase(ts.SimCase):
+    calibrated = True
+
+    async def asyncSetUp(self):
+        loop = asyncio.get_running_loop()
+        loop.slow_callback_duration = 2.0          # “动手”接口是同步的（插拔要等核心板识别完），不算慢回调
+        self.core = await loop.run_in_executor(None, lambda: FwCore(calibrated=self.calibrated))
+        r, w = await open_tcp("127.0.0.1", self.core.frame_port)
+        self.c = CoreClient(r, w)
+        self.events = []
+        self.c.on_event(self.events.append)
+        await self.c.start()
+
+    async def asyncTearDown(self):
+        await self.c.close()
+        self.core.close()
+
+
+# ------------------------------------------------------------------ 模拟器的用例，原样对固件再跑一遍
+class FwBasics(FwCase, ts.TestBasics):
+    pass
+
+
+class FwSafety(FwCase, ts.TestSafety):
+    async def test_wrong_port_and_unknown_module(self):
+        """和模拟器一处不同：手插到肩口时，原来挂在臂上的手跟着臂一起离开，腕口显示 empty（模拟器显示 fault）。"""
+        self.core.attach(1, "hand-p1")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[1]["state"], "fault")
+        self.assertIn("口位", ports[1]["detail"])
+        self.assertEqual(ports[4]["state"], "empty")
+        self.core.attach(1, "arm-h1a", tamper_digest=True)
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[1]["state"], "mismatch")
+        self.core.attach(1, "arm-h1a")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[1]["state"], ports[4]["state"]), ("ready", "ready"))
+
+
+# ------------------------------------------------------------------ 固件特有：真硬件那一层的保护
+class FwHardware(FwCase):
+    async def test_gripper_torque_cap_written_and_locked(self):
+        """夹爪舵机 EEPROM 最大力矩被写成 20.0 %（≈29 N），而且是解锁写、再锁上：断电重上电还在。"""
+        self.assertEqual(self.core.servo_reg(4, 0, 0x10), 200)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x10, eeprom=True), 200)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x37), 1)                 # 写完重新上锁
+        self.assertEqual(self.core.servo_reg(4, 0, 0x30), 200)               # 运行时力矩限制也跟上
+
+    async def test_gripper_cap_from_calibration_only_lowers(self):
+        """标定区里写了这只夹爪自己的上限：比默认低就用它；比默认高不放宽。"""
+        for cap, want in ((150, 150), (400, 200), (0, 200)):
+            self.core.grip_cap = cap
+            self.core.detach(4)
+            await asyncio.sleep(0.1)
+            self.core.attach(4, "hand-p1")
+            await asyncio.sleep(0.2)
+            self.assertEqual(self.core.servo_reg(4, 0, 0x10, eeprom=True), want, cap)
+            self.assertEqual(self.core.servo_reg(4, 0, 0x30), want, cap)
+        self.core.grip_cap = 200
+
+    async def test_stiff_object_force_never_exceeds_cap(self):
+        self.core.place_object(4, width=30.0, stiff=60.0)                    # 很硬的东西
+        await self.c.run(4, "open", {"width": 50.0, "speed": 40.0})
+        ack, done = await self.c.run(4, "close_to_force", {"force": 15.0, "speed": 30.0}, timeout=10)
+        self.assertTrue(done["result"]["holding"])
+        v = await self.c.read(4, ["grip_force"])
+        self.assertLess(v["grip_force"], 29.5)
+
+    async def test_estop_relaxes_and_host_timeout_holds(self):
+        await self.c.run(1, "move_joints", {"s1": 30.0, "s2": -6.0, "s3": 20.0, "s4": 0.0, "s5": 0.0, "speed": 60.0,
+                                            "duration_ms": 200.0})
+        self.c._tasks[1].cancel()                                             # 上位机卡死：保持力矩停住
+        await asyncio.sleep(1.3)
+        self.assertIn("host_timeout", self.core.safe_stop)
+        self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
+        await self.c._do_hello()
+        self.assertEqual(self.core.state()["led"], 1)                          # 保护停止：灯环红
+        self.core.set_estop(True)                                             # 急停：断力
+        await self.wait_event("estop_pressed")
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
+        self.core.set_estop(False)
+        await self.wait_event("estop_released")
+        await self.resume()
+        self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.core.state()["led"], 2)                          # 恢复后：绿
+
+    async def test_tilt_warning_then_stop(self):
+        self.core.set_tilt(6.0)
+        e = await self.wait_event("tilt_warning")                            # 5° 以上：提醒
+        self.assertEqual(e["source"], "module")
+        c = await self.c.invoke(3, "set_velocity", {"vx": 0.0, "vy": 80.0, "wz": 0.0, "accel": 400.0, "ttl_ms": 500.0},
+                                caller="human")
+        self.core.set_tilt(16.0)                                              # 清单 tilt_max = 15°：停车
+        e = await self.wait_event("tilt_stop")
+        self.assertEqual(e["data"]["property"], "tilt")
+        d = await asyncio.wait_for(c.done, 2)
+        self.assertEqual(d["status"], "aborted")
+
+    async def test_overcurrent_and_unplug(self):
+        self.core.efuse(3, True)
+        e = await self.wait_event("overcurrent")
+        self.assertEqual(e["port"], 3)
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[3]["state"], "fault")
+        self.core.detach(1)                                                    # 拔右臂：手跟着走
+        await asyncio.sleep(0.3)
+        gone = {e["port"] for e in self.events if e.get("event") == "port_detached"}
+        self.assertTrue({1, 4} <= gone)
+
+    async def test_long_press_starts_pairing(self):
+        self.core.long_press_confirm()
+        e = await self.wait_event("confirm_long_press", timeout=5)
+        self.assertEqual(e["port"], -1)
+
+    async def test_garbage_on_the_wire(self):
+        self.c.writer.write(b"\x13\x37\x00\xff\xfe\x00" + bytes(300) + b"\x05\x05\x05\x00")
+        await self.c.writer.drain()
+        ports = await self.c.list_ports()                                       # 链路照常
+        self.assertGreaterEqual(ports["core"]["frame_errors"], 1)
+
+
+class FwLoadCell(FwCase):
+    async def test_load_cell_chip_dead(self):
+        """称重芯片不应答：手照常就绪、能按宽度张合；按力合拢失败，原因写明“称重芯片没起来”。"""
+        self.core.detach(4)
+        self.core.attach(4, "hand-p1", wait=False)
+        self.core.nau_dead(4)
+        self.core.wait_settled()
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[4]["state"], "ready")
+        ack, done = await self.c.run(4, "open", {"width": 40.0, "speed": 40.0})
+        self.assertEqual(done["status"], "done")
+        ack, done = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 20.0})
+        self.assertEqual((done["status"], done["code"]), ("failed", F.E_NOT_READY))
+        self.assertIn("称重芯片", done["result"]["detail"])
+
+    async def test_load_cell_init_and_grasp(self):
+        """称重芯片按数据手册上电、做过一次内部校准，之后按力合拢正常停在目标力。"""
+        self.core.place_object(4, width=30.0, stiff=4.0)
+        ack, done = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 20.0})
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(self.core.cmd("naucal 4").strip(), "1")
+
+    async def test_fingertip_kit_human_only_and_reset_on_reattach(self):
+        """指尖套件只许人设；设成软指后拔下再插上，回到硬指（换了另一只夹爪也不沿用旧设置）。"""
+        ack, done = await self.c.run(4, "set_fingertip_kit", {"kit": "finray"}, caller="agent")
+        self.assertNotEqual(done.get("status"), "done")
+        ack, done = await self.c.run(4, "set_fingertip_kit", {"kit": "finray"}, caller="human")
+        self.assertEqual(done["status"], "done")
+        self.assertEqual((await self.c.read(4, ["fingertip_kit"]))["fingertip_kit"], "finray")
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.attach(4, "hand-p1")
+        await asyncio.sleep(0.2)
+        self.assertEqual((await self.c.read(4, ["fingertip_kit"]))["fingertip_kit"], "hard")
+
+
+class FwUncalibrated(FwCase):
+    calibrated = False
+
+    async def test_close_to_force_refused_without_calibration(self):
+        """称重梁没标定：按力合拢直接失败（不会夹到上限才停）。张开照常。"""
+        ack, done = await self.c.run(4, "open", {"width": 40.0, "speed": 40.0})
+        self.assertEqual(done["status"], "done")
+        ack, done = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 20.0})
+        self.assertEqual((done["status"], done["code"]), ("failed", F.E_NOT_READY))
+
+
+if __name__ == "__main__":
+    unittest.main()

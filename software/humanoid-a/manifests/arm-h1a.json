@@ -1,0 +1,1032 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4098,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-H1A-ARM",
+  "class": "function",
+  "name": {
+   "zh": "手臂（五自由度，带腕口）",
+   "en": "5-DOF arm with wrist port"
+  }
+ },
+ "interface": {
+  "type": "h_bus",
+  "i2c_speed_khz": 400
+ },
+ "power": {
+  "v5_max_ma": 600,
+  "v5_peak_ma": 900,
+  "v12_max_ma": 4000,
+  "v12_peak_ma": 8000,
+  "input_cap_uf": 220,
+  "reports_current": false
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "limits": [
+  {
+   "id": "s1_range",
+   "limit_index": 0,
+   "applies_to": [
+    "move_joints.s1",
+    "q_s1"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 120.0,
+   "min": -20.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "s2_range",
+   "limit_index": 1,
+   "applies_to": [
+    "move_joints.s2",
+    "q_s2"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 5.0,
+   "min": -70.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "s3_range",
+   "limit_index": 2,
+   "applies_to": [
+    "move_joints.s3",
+    "q_s3"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 105.0,
+   "min": 0.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "s4_range",
+   "limit_index": 3,
+   "applies_to": [
+    "move_joints.s4",
+    "q_s4"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 90.0,
+   "min": -90.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "s5_range",
+   "limit_index": 4,
+   "applies_to": [
+    "move_joints.s5",
+    "q_s5"
+   ],
+   "on_exceed": {
+    "arg": "clamp",
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 150.0,
+   "min": -150.0,
+   "monitor_margin": 3.0
+  },
+  {
+   "id": "joint_speed_max",
+   "limit_index": 5,
+   "applies_to": [
+    "move_joints.speed"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 90.0
+  },
+  {
+   "id": "arm_temp_max",
+   "limit_index": 6,
+   "applies_to": [
+    "temp_s1",
+    "temp_s2",
+    "temp_s3",
+    "temp_s4",
+    "temp_s5"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 70.0
+  },
+  {
+   "id": "duration_min",
+   "limit_index": 7,
+   "applies_to": [
+    "move_joints.duration_ms"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": false,
+   "min": 200.0
+  }
+ ],
+ "properties": [
+  {
+   "id": "q_s1",
+   "index": 0,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肩俯仰（向前为正） 角度",
+    "en": "Shoulder pitch, forward positive angle"
+   },
+   "unit": "deg",
+   "range": [
+    -23.0,
+    123.0
+   ],
+   "limit": "s1_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "q_s2",
+   "index": 1,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肩侧摆（向外为负） 角度",
+    "en": "Shoulder roll, outward negative angle"
+   },
+   "unit": "deg",
+   "range": [
+    -73.0,
+    8.0
+   ],
+   "limit": "s2_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "q_s3",
+   "index": 2,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肘（屈肘为正） 角度",
+    "en": "Elbow, flexion positive angle"
+   },
+   "unit": "deg",
+   "range": [
+    -3.0,
+    108.0
+   ],
+   "limit": "s3_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "q_s4",
+   "index": 3,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "腕俯仰 角度",
+    "en": "Wrist pitch angle"
+   },
+   "unit": "deg",
+   "range": [
+    -93.0,
+    93.0
+   ],
+   "limit": "s4_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "q_s5",
+   "index": 4,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "腕转 角度",
+    "en": "Wrist roll angle"
+   },
+   "unit": "deg",
+   "range": [
+    -153.0,
+    153.0
+   ],
+   "limit": "s5_range",
+   "monitor_hz": 50
+  },
+  {
+   "id": "dq_s1",
+   "index": 5,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肩俯仰（向前为正） 角速度",
+    "en": "Shoulder pitch, forward positive velocity"
+   },
+   "unit": "deg/s",
+   "range": [
+    -400.0,
+    400.0
+   ]
+  },
+  {
+   "id": "dq_s2",
+   "index": 6,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肩侧摆（向外为负） 角速度",
+    "en": "Shoulder roll, outward negative velocity"
+   },
+   "unit": "deg/s",
+   "range": [
+    -400.0,
+    400.0
+   ]
+  },
+  {
+   "id": "dq_s3",
+   "index": 7,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "肘（屈肘为正） 角速度",
+    "en": "Elbow, flexion positive velocity"
+   },
+   "unit": "deg/s",
+   "range": [
+    -400.0,
+    400.0
+   ]
+  },
+  {
+   "id": "dq_s4",
+   "index": 8,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "腕俯仰 角速度",
+    "en": "Wrist pitch velocity"
+   },
+   "unit": "deg/s",
+   "range": [
+    -400.0,
+    400.0
+   ]
+  },
+  {
+   "id": "dq_s5",
+   "index": 9,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "腕转 角速度",
+    "en": "Wrist roll velocity"
+   },
+   "unit": "deg/s",
+   "range": [
+    -400.0,
+    400.0
+   ]
+  },
+  {
+   "id": "load_s1",
+   "index": 10,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S1 负载（额定扭矩的百分比，超过 100 % 是过载）",
+    "en": "S1 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_s2",
+   "index": 11,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S2 负载（额定扭矩的百分比，超过 100 % 是过载）",
+    "en": "S2 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_s3",
+   "index": 12,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S3 负载（额定扭矩的百分比，超过 100 % 是过载）",
+    "en": "S3 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_s4",
+   "index": 13,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S4 负载（额定扭矩的百分比，超过 100 % 是过载）",
+    "en": "S4 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "load_s5",
+   "index": 14,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "S5 负载（额定扭矩的百分比，超过 100 % 是过载）",
+    "en": "S5 load"
+   },
+   "unit": "%",
+   "range": [
+    -300.0,
+    300.0
+   ]
+  },
+  {
+   "id": "temp_s1",
+   "index": 15,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "S1 温度",
+    "en": "S1 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "arm_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_s2",
+   "index": 16,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "S2 温度",
+    "en": "S2 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "arm_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_s3",
+   "index": 17,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "S3 温度",
+    "en": "S3 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "arm_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_s4",
+   "index": 18,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "S4 温度",
+    "en": "S4 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "arm_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "temp_s5",
+   "index": 19,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "S5 温度",
+    "en": "S5 temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "arm_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "teach_button",
+   "index": 20,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "示教键是否按下",
+    "en": "Teach button pressed"
+   }
+  },
+  {
+   "id": "busy",
+   "index": 21,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "是否有动作在执行",
+    "en": "An action is running"
+   }
+  }
+ ],
+ "actions": [
+  {
+   "id": "move_joints",
+   "index": 0,
+   "args": [
+    {
+     "id": "s1",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -20.0,
+      120.0
+     ],
+     "description": {
+      "zh": "肩俯仰（向前为正）",
+      "en": "Shoulder pitch, forward positive"
+     },
+     "limit": "s1_range"
+    },
+    {
+     "id": "s2",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -70.0,
+      5.0
+     ],
+     "description": {
+      "zh": "肩侧摆（向外为负）",
+      "en": "Shoulder roll, outward negative"
+     },
+     "limit": "s2_range"
+    },
+    {
+     "id": "s3",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      0.0,
+      105.0
+     ],
+     "description": {
+      "zh": "肘（屈肘为正）",
+      "en": "Elbow, flexion positive"
+     },
+     "limit": "s3_range"
+    },
+    {
+     "id": "s4",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -90.0,
+      90.0
+     ],
+     "description": {
+      "zh": "腕俯仰",
+      "en": "Wrist pitch"
+     },
+     "limit": "s4_range"
+    },
+    {
+     "id": "s5",
+     "type": "number",
+     "unit": "deg",
+     "range": [
+      -150.0,
+      150.0
+     ],
+     "description": {
+      "zh": "腕转",
+      "en": "Wrist roll"
+     },
+     "limit": "s5_range"
+    },
+    {
+     "id": "speed",
+     "type": "number",
+     "unit": "deg/s",
+     "range": [
+      5.0,
+      180.0
+     ],
+     "description": {
+      "zh": "最大关节角速度",
+      "en": "Max joint speed"
+     },
+     "limit": "joint_speed_max"
+    },
+    {
+     "id": "duration_ms",
+     "type": "number",
+     "unit": "ms",
+     "range": [
+      0.0,
+      20000.0
+     ],
+     "description": {
+      "zh": "希望用时（0 = 按速度算）",
+      "en": "Desired duration, 0 = by speed"
+     },
+     "limit": "duration_min"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 22000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "q_s1",
+    "q_s2",
+    "q_s3",
+    "q_s4",
+    "q_s5"
+   ],
+   "description": {
+    "zh": "五个关节同时平滑地转到目标角度（新指令会接替旧指令）",
+    "en": "Move all five joints smoothly to the targets (a new command replaces the old one)"
+   }
+  },
+  {
+   "id": "stop",
+   "index": 1,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 100,
+   "preconditions": [],
+   "interruptible": false,
+   "effects": [],
+   "description": {
+    "zh": "立即停止并保持当前位置",
+    "en": "Stop immediately and hold position"
+   }
+  },
+  {
+   "id": "teach_mode",
+   "index": 2,
+   "args": [
+    {
+     "id": "on",
+     "type": "boolean",
+     "description": {
+      "zh": "开或关",
+      "en": "On or off"
+     }
+    }
+   ],
+   "callers": [
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 3000,
+   "preconditions": [],
+   "interruptible": true,
+   "effects": [],
+   "description": {
+    "zh": "开示教：按住前臂示教键时这条臂卸力，人带着走；松开恢复保持",
+    "en": "Teach mode: hold the forearm button to move the arm by hand"
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "teach_pressed",
+   "index": 0,
+   "severity": "info",
+   "source": "module",
+   "data": [],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "示教键按下",
+    "en": "Teach button pressed"
+   }
+  },
+  {
+   "id": "teach_released",
+   "index": 1,
+   "severity": "info",
+   "source": "module",
+   "data": [],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "示教键松开",
+    "en": "Teach button released"
+   }
+  },
+  {
+   "id": "overheat",
+   "index": 2,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "关节舵机过热，已停止",
+    "en": "Joint servo overheated; stopped"
+   }
+  },
+  {
+   "id": "limit_exceeded",
+   "index": 254,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "属性越过上限，核心已停这个模块",
+    "en": "A property crossed its limit; module stopped"
+   }
+  },
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "手臂模块掉线或被拔出",
+    "en": "Arm module disconnected"
+   }
+  }
+ ],
+ "safe_state": {
+  "description": {
+   "zh": "五只舵机保持当前位置（力矩不撤，手臂不掉）",
+   "en": "All joints hold position (arm does not drop)"
+  },
+  "bus": [
+   {
+    "op": "hold_all"
+   }
+  ]
+ },
+ "x_h": {
+  "port_kind": "shoulder",
+  "servo_baud": 1000000,
+  "servos": [
+   {
+    "id": 1,
+    "joint": "s1",
+    "model": "STS3250",
+    "steps_per_rev": 4096,
+    "sign_right": 1,
+    "sign_left": -1
+   },
+   {
+    "id": 2,
+    "joint": "s2",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign_right": 1,
+    "sign_left": 1
+   },
+   {
+    "id": 3,
+    "joint": "s3",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign_right": 1,
+    "sign_left": -1
+   },
+   {
+    "id": 4,
+    "joint": "s4",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign_right": 1,
+    "sign_left": -1
+   },
+   {
+    "id": 5,
+    "joint": "s5",
+    "model": "ST3215",
+    "steps_per_rev": 4096,
+    "sign_right": 1,
+    "sign_left": 1
+   }
+  ],
+  "child_ports": [
+   {
+    "kind": "wrist",
+    "port_offset": 3,
+    "note": "右肩 1 → 右腕 4，左肩 2 → 左腕 5"
+   }
+  ],
+  "i2c": [
+   {
+    "addr": 32,
+    "part": "TCA9534",
+    "use": "P0 腕口使能 / P1 腕口在位 / P2 示教键 / P3 腕口过流 / P4 指示灯"
+   }
+  ],
+  "usb": [
+   {
+    "role": "wrist_camera",
+    "class": "uvc",
+    "note": "OV2735 720p，经臂板集线器"
+   }
+  ],
+  "kinematics": {
+   "frame": "右臂零位下垂；x 右、y 前、z 上，原点在肩俯仰轴与臂中面交点",
+   "shoulder_xyz_mm": [
+    176.0,
+    0.0,
+    0.0
+   ],
+   "elbow_dz_mm": -95.0,
+   "wrist_pitch_dz_mm": -90.0,
+   "wrist_port_dz_mm": -96.0
+  }
+ },
+ "package_ref": "rwc-h1a-arm"
+}
