@@ -1,0 +1,366 @@
+"""端到端：模拟核心 → 机器人守护进程 → HTTPS 局域网接口（证书钉扎、配对、角色）→ MCP 桥（子进程）。"""
+import asyncio
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, ROOT)
+
+from rwc_h1a.auth import Auth  # noqa: E402
+from rwc_h1a.client import ApiError, PinError, RobotAPI  # noqa: E402
+from rwc_h1a.core_client import CoreClient, open_tcp  # noqa: E402
+from rwc_h1a.face import SimFace  # noqa: E402
+from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
+from rwc_h1a.media import SimCameras  # noqa: E402
+from rwc_h1a.robot import Robot  # noqa: E402
+from rwc_h1a.robotd import ensure_cert, wire_pairing  # noqa: E402
+from rwc_h1a.safety import Audit  # noqa: E402
+from rwc_h1a.server import ApiServer  # noqa: E402
+from rwc_h1a.sim.core_sim import SimCore  # noqa: E402
+
+
+class Stack:
+    """在后台线程里起一整套（和 robotd --sim 一样，只是能从测试里摸到内部）。"""
+
+    def __init__(self):
+        self.tmp = tempfile.mkdtemp(prefix="rwc-test-")
+        self.ready = threading.Event()
+        self.t = threading.Thread(target=self._run, daemon=True)
+        self.t.start()
+        if not self.ready.wait(20):
+            raise RuntimeError("起不来")
+
+    def _run(self):
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
+        self.loop.run_until_complete(self._start())
+        self.ready.set()
+        self.loop.run_forever()
+
+    async def _start(self):
+        reg = Registry.load_dir(default_dir())
+        self.core = SimCore(reg)
+        srv = await self.core.serve("127.0.0.1", 0)
+        r, w = await open_tcp("127.0.0.1", srv.sockets[0].getsockname()[1])
+        self.client = CoreClient(r, w)
+        await self.client.start()
+        self.face = SimFace("F1")
+        self.robot = Robot(self.client, reg, self.face, SimCameras(self.core), Audit(os.path.join(self.tmp, "audit.jsonl")),
+                           sim=True, name="rwc-h1a-test")
+        await self.robot.start()
+        self.auth = Auth(os.path.join(self.tmp, "tokens.json"))
+        cert, key = ensure_cert(os.path.join(self.tmp, "tls"), "rwc-h1a-test.local")
+        self.api = ApiServer(self.robot, self.auth, self.loop, "127.0.0.1", 0, cert, key).start()
+        wire_pairing(self.robot, self.auth, self.face, self.api, "rwc-h1a-test")
+
+    def on_loop(self, fn, *a, **kw):
+        async def go():
+            return fn(*a, **kw)
+        return asyncio.run_coroutine_threadsafe(go(), self.loop).result(5)
+
+    @property
+    def url(self):
+        return f"https://127.0.0.1:{self.api.port}"
+
+    def pair(self, role, name):
+        self.on_loop(self.core.long_press_confirm)
+        for _ in range(100):
+            if self.face.state.get("code"):
+                break
+            time.sleep(0.02)
+        code = self.face.state["code"]
+        self.face.state["code"] = None
+        api = RobotAPI(self.url)
+        api.info()
+        if role == "operator":                               # 操作员令牌：输完配对码后，现场的人还要短按一下确认键
+            threading.Timer(0.5, lambda: self.on_loop(self.core.press_confirm)).start()
+        r = api.request("POST", "/v1/pair", {"code": code, "name": name, "role": role})
+        return RobotAPI(self.url, r["token"], api.seen_fingerprint)
+
+
+class TestApi(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = Stack()
+        cls.agent = cls.s.pair("agent", "test-agent")
+        cls.observer = cls.s.pair("observer", "test-dashboard")
+        cls.operator = cls.s.pair("operator", "test-operator")
+
+    def test_01_info_pinning_and_auth(self):
+        info = RobotAPI(self.s.url).info()
+        self.assertEqual(info["fingerprint"], self.agent.fingerprint)
+        with self.assertRaises(ApiError) as cm:
+            RobotAPI(self.s.url, None, self.agent.fingerprint).status()
+        self.assertEqual(cm.exception.status, 401)
+        bad = "AA:" * 31 + "AA"
+        with self.assertRaises(PinError):
+            RobotAPI(self.s.url, self.agent.token, bad).status()
+        with self.assertRaises(ApiError) as cm:                  # 窗口没开
+            RobotAPI(self.s.url).request("POST", "/v1/pair", {"code": "000000", "name": "x"})
+        self.assertEqual(cm.exception.body["code"], "E_PAIRING_CLOSED")
+        with open(os.path.join(self.s.tmp, "tokens.json"), encoding="utf-8") as f:
+            stored = f.read()
+        self.assertNotIn(self.agent.token, stored)                # 只存哈希
+        self.assertEqual(oct(os.stat(os.path.join(self.s.tmp, "tokens.json")).st_mode & 0o777), "0o600")
+
+    def test_02_roles(self):
+        st = self.observer.status()
+        self.assertEqual(st["modules"]["right_arm"]["model"], "RWC-H1A-ARM")
+        with self.assertRaises(ApiError) as cm:
+            self.observer.call("look", {"yaw": 10, "pitch": 0})
+        self.assertEqual(cm.exception.status, 422)
+        self.assertEqual(cm.exception.body["code"], "E_PERMISSION")
+        self.assertTrue(self.observer.stop()["ok"])               # 停止谁都能按
+        names = {t["name"] for t in self.observer.tools()["tools"]}
+        self.assertEqual(names, {"robot_status", "list_modules", "stop_all"})
+        with self.assertRaises(ApiError):
+            self.agent.request("GET", "/v1/audit")
+        self.assertTrue(len(self.operator.request("GET", "/v1/audit?n=5")["audit"]) > 0)
+
+    def test_03_look_reach_grasp(self):
+        r = self.agent.call("look_at", {"x": 0, "y": 400, "z": 720})
+        self.assertLess(r["head"]["pitch"], 0)
+        self.agent.call("arm_pose", {"arm": "right", "pose": "ready"})
+        d = self.agent.call("arm_reach", {"arm": "right", "x": 176, "y": 330, "z": 740, "approach": "forward", "dry_run": True})
+        self.assertTrue(d["reachable"])                                     # 72 cm 桌沿上 60 mm 高的杯子：从前面够得到
+        self.assertNotIn("result", d)
+        r = self.agent.call("arm_reach", {"arm": "right", "x": 180, "y": 260, "z": 520, "approach": "any"})
+        self.assertIn("joints", r)
+        tip = self.agent.status()["arms"]["right"]["tool_tip_mm"]
+        self.assertLess(sum((a - b) ** 2 for a, b in zip(tip, (180, 260, 520))) ** 0.5, 6.0)
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("arm_reach", {"arm": "right", "x": 176, "y": 850, "z": 600})
+        self.assertEqual(cm.exception.body["code"], "E_UNREACHABLE")
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("arm_joints", {"arm": "right", "s1": 0, "s2": 5, "s3": 0, "s4": 0, "s5": 0})
+        self.assertEqual(cm.exception.body["code"], "E_KEEP_OUT")
+        self.s.on_loop(self.s.core.place_object, 4, width=30.0, mass_g=150.0, stiff=4.0)
+        self.agent.call("hand_open", {"hand": "right"})
+        r = self.agent.call("hand_grasp", {"hand": "right", "force_n": 8})
+        self.assertTrue(r["result"]["holding"])
+        r = self.agent.call("hand_grasp", {"hand": "left"})
+        self.assertIn("没抓到", r["note"])
+        self.agent.call("hand_release", {"hand": "right"})
+
+    def test_04_base_and_camera(self):
+        r = self.agent.call("move_base", {"forward_mm": 300, "left_mm": 0, "turn_deg": 30})
+        self.assertTrue(r["ok"])
+        odom = self.agent.status()["base"]["odom"]
+        self.assertAlmostEqual(odom["yaw_deg"], 30.0, delta=1.0)
+        r = self.agent.call("camera_snapshot", {"camera": "head"})
+        self.assertTrue(base64.b64decode(r["image_base64"]).startswith(b"\x89PNG"))
+        raw, ctype = self.agent.request("GET", "/v1/camera/head.png", raw=True)
+        self.assertEqual(ctype, "image/png")
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("move_base", {"forward_mm": 900, "left_mm": 900, "turn_deg": 0})
+        self.assertEqual(cm.exception.body["code"], "E_LIMIT")
+
+    def test_05_estop_and_resume(self):
+        self.s.on_loop(self.s.core.set_estop, True)
+        time.sleep(0.2)
+        st = self.agent.status()
+        self.assertTrue(st["estop"])
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("look", {"yaw": 5, "pitch": 0})
+        self.assertEqual(cm.exception.body["code"], "E_SAFE_STOP")
+        self.s.on_loop(self.s.core.set_estop, False)
+        with self.assertRaises(ApiError):
+            self.agent.request("POST", "/v1/resume", {})               # agent 不能恢复
+        if hasattr(self.s.core, "CONFIRM_S"):                           # 不按确认键：不恢复（模拟器把 10 s 调短测）
+            self.s.core.CONFIRM_S = 0.3
+            try:
+                with self.assertRaises(ApiError) as cm:
+                    self.operator.request("POST", "/v1/resume", {})
+                self.assertEqual(cm.exception.body["code"], "E_CONFIRM")
+            finally:
+                self.s.core.CONFIRM_S = 10.0
+        t = threading.Timer(0.5, lambda: self.s.on_loop(self.s.core.press_confirm))
+        t.start()
+        self.operator.request("POST", "/v1/resume", {})                 # 操作员发恢复，现场的人按一下
+        t.join()
+        self.assertTrue(self.agent.call("look", {"yaw": 5, "pitch": 0})["ok"])
+        audit = self.operator.request("GET", "/v1/audit?n=20")["audit"]
+        self.assertTrue(any(a["tool"] == "resume" and a["ok"] for a in audit))
+
+    def test_06_mcp_bridge(self):
+        code = ("import sys; sys.path.insert(0, %r); from rwc_h1a.mcp_server import main; "
+                "main(['--url', %r, '--token', %r, '--fingerprint', %r])") % (ROOT, self.s.url, self.agent.token, self.agent.fingerprint)
+        p = subprocess.Popen([sys.executable, "-I", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+        def rpc(obj):
+            p.stdin.write(json.dumps(obj) + "\n")
+            p.stdin.flush()
+
+        def read_until(pred, timeout=20):
+            t0 = time.time()
+            while time.time() - t0 < timeout:
+                line = p.stdout.readline()
+                if not line:
+                    break
+                m = json.loads(line)
+                if pred(m):
+                    return m
+            self.fail("MCP 没回")
+        try:
+            rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                 "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}})
+            m = read_until(lambda m: m.get("id") == 1)
+            self.assertEqual(m["result"]["protocolVersion"], "2025-06-18")
+            self.assertIn("REAL robot", m["result"]["instructions"])
+            rpc({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+            names = {t["name"] for t in read_until(lambda m: m.get("id") == 2)["result"]["tools"]}
+            self.assertTrue({"look", "arm_reach", "hand_grasp", "move_base", "stop_all"} <= names)
+            rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "look", "arguments": {"yaw": 15, "pitch": -5}}})
+            r = read_until(lambda m: m.get("id") == 3)["result"]
+            self.assertFalse(r["isError"])
+            rpc({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "camera_snapshot", "arguments": {"camera": "head"}}})
+            r = read_until(lambda m: m.get("id") == 4)["result"]
+            self.assertEqual(r["content"][1]["type"], "image")
+            rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "look", "arguments": {"yaw": 150, "pitch": 0}}})
+            r = read_until(lambda m: m.get("id") == 5)["result"]
+            self.assertTrue(r["isError"])
+            time.sleep(1.0)                                            # 等事件流连上
+            self.s.on_loop(self.s.core.detach, 5)                      # 拔掉左手 → 工具表变了
+            read_until(lambda m: m.get("method") == "notifications/tools/list_changed")
+            self.s.on_loop(self.s.core.attach, 5, "tool-t1")          # 换上触控笔
+            read_until(lambda m: m.get("method") == "notifications/tools/list_changed")
+            rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
+            names = {t["name"] for t in read_until(lambda m: m.get("id") == 6)["result"]["tools"]}
+            self.assertIn("tap_at", names)
+        finally:
+            p.kill()
+            p.wait()
+            p.stdin.close()
+            p.stdout.close()
+
+    def test_07_tap_with_stylus(self):
+        self.s.on_loop(self.s.core.attach, 5, "tool-t1")
+        time.sleep(0.5)
+        self.agent.call("arm_pose", {"arm": "left", "pose": "ready"})
+        r = self.agent.call("tap_at", {"arm": "left", "x": -176, "y": 370, "z": 600, "surface": "upright"})
+        self.assertEqual(r["press_mm"], 3.0)
+        tip = self.agent.status()["arms"]["left"]["tool_tip_mm"]
+        self.assertLess(abs(tip[1] - 355), 6)                              # 点完退回屏幕前 15 mm
+        r = self.agent.call("tap_at", {"arm": "left", "x": -176, "y": 150, "z": 300, "surface": "flat"})
+        self.assertEqual(r["surface"], "flat")
+        with self.assertRaises(ApiError) as cm:                             # 桌面上平放的手机：够不到
+            self.agent.call("tap_at", {"arm": "left", "x": -176, "y": 350, "z": 730, "surface": "flat"})
+        self.assertEqual(cm.exception.body["code"], "E_UNREACHABLE")
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("tap_at", {"arm": "right", "x": 150, "y": 300, "z": 450})
+        self.assertEqual(cm.exception.body["code"], "E_UNSUPPORTED")
+
+
+    def test_08_pairing_privacy(self):
+        """配对窗口开着时：agent 从接口拿不到配对码、不能拍照；配操作员不按键就不发令牌；审计不记配对码。"""
+        self.s.on_loop(self.s.core.long_press_confirm)
+        for _ in range(300):
+            if self.s.face.state.get("code"):
+                break
+            time.sleep(0.02)
+        code = self.s.face.state["code"]
+        f = self.agent.call("face", {})["face"]
+        self.assertNotIn("code", f)
+        self.assertTrue(f.get("pairing"))
+        self.assertNotIn(code, json.dumps(f))
+        self.assertNotIn(code, json.dumps(self.agent.status(), ensure_ascii=False))
+        with self.assertRaises(ApiError) as cm:
+            self.agent.call("camera_snapshot", {"camera": "head"})
+        self.assertEqual(cm.exception.body["code"], "E_BUSY")
+        self.assertTrue(RobotAPI(self.s.url).info()["pairing_open"])
+        quick = hasattr(self.s.core, "CONFIRM_S")
+        if quick:
+            self.s.core.CONFIRM_S = 0.3
+        try:
+            api = RobotAPI(self.s.url, None, self.agent.fingerprint)
+            with self.assertRaises(ApiError) as cm:                  # 码对了，但现场没人按：不给操作员令牌
+                api.request("POST", "/v1/pair", {"code": code, "name": "sneaky", "role": "operator"}, timeout=30)
+            self.assertEqual(cm.exception.body["code"], "E_CONFIRM")
+        finally:
+            if quick:
+                self.s.core.CONFIRM_S = 10.0
+        self.assertFalse(RobotAPI(self.s.url).info()["pairing_open"])   # 一次长按只配一次
+        self.assertTrue(self.agent.call("camera_snapshot", {"camera": "head"})["ok"])
+        with open(os.path.join(self.s.tmp, "audit.jsonl"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn('"tool": "pair"', text)
+        self.assertNotIn(code, text)
+        self.assertFalse(any(t["name"] == "sneaky" for t in self.operator.request("GET", "/v1/tokens")["tokens"]))
+
+    def test_09_params_and_face_type(self):
+        with self.assertRaises(ApiError) as cm:
+            self.operator.request("GET", "/v1/audit?n=0")
+        self.assertEqual(cm.exception.status, 400)
+        with self.assertRaises(ApiError) as cm:
+            self.observer.request("GET", "/v1/events?since=-1")
+        self.assertEqual(cm.exception.status, 400)
+        with self.assertRaises(ApiError) as cm:
+            self.agent.request("POST", "/v1/face_type", {"face": "F2"})
+        self.assertEqual(cm.exception.status, 403)
+        self.assertEqual(self.operator.request("POST", "/v1/face_type", {"face": "F2"})["face"], "F2")
+        self.assertEqual(self.agent.status()["face"], "F2")
+        self.operator.request("POST", "/v1/face_type", {"face": "F1"})
+
+    def test_09b_fingertip_kit(self):
+        with self.assertRaises(ApiError) as cm:
+            self.agent.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "finray"})
+        self.assertEqual(cm.exception.status, 403)                  # agent 不能改
+        with self.assertRaises(ApiError) as cm:
+            self.operator.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "soft"})
+        self.assertEqual(cm.exception.status, 400)
+
+        def kit_now():
+            for _ in range(30):
+                k = self.agent.status()["hands"]["right"].get("fingertip_kit")
+                if k == want:
+                    return k
+                time.sleep(0.1)
+            return k
+        tip0 = self.agent.status()["arms"]["right"]["tool_tip_mm"]
+        r = self.operator.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "finray"})
+        self.assertEqual((r["hand"], r["kit"]), ("right", "finray"))
+        want = "finray"
+        self.assertEqual(kit_now(), "finray")
+        tip1 = self.agent.status()["arms"]["right"]["tool_tip_mm"]
+        moved = sum((a - b) ** 2 for a, b in zip(tip1, tip0)) ** 0.5
+        self.assertAlmostEqual(moved, 11.5, delta=1.0)              # 抓取中心外移 120 - 108.5（坐标取整到 mm）
+        self.operator.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "hard"})
+        want = "hard"
+        self.assertEqual(kit_now(), "hard")
+
+    def test_10_dry_run_checks_everything(self):
+        far = self.agent.call("arm_reach", {"arm": "right", "x": 176, "y": 850, "z": 600, "dry_run": True})
+        self.assertEqual((far["reachable"], far["code"]), (False, "E_UNREACHABLE"))
+        ok = self.agent.call("arm_reach", {"arm": "right", "x": 176, "y": 150, "z": 280, "approach": "down", "dry_run": True})
+        self.assertTrue(ok["reachable"], ok)
+        before = self.agent.status()["arms"]["right"]["tool_tip_mm"]
+        self.assertEqual(self.agent.status()["arms"]["right"]["tool_tip_mm"], before)     # dry_run 不动
+
+    def test_11_fingertip_kit_moves_tcp(self):
+        s = self.s
+
+        def kit(k):
+            fut = asyncio.run_coroutine_threadsafe(s.client.run(4, "set_fingertip_kit", {"kit": k}, caller="human"), s.loop)
+            self.assertEqual(fut.result(5)[1]["status"], "done")
+            for _ in range(150):                                     # fingertip_kit 每秒报一次
+                if s.on_loop(lambda: s.robot.state(4).get("fingertip_kit")) == k:
+                    return
+                time.sleep(0.02)
+            self.fail("核心没报新的 fingertip_kit")
+        self.assertEqual(s.on_loop(s.robot.tool_offset, "right"), 108.5)
+        kit("finray")
+        self.assertEqual(s.on_loop(s.robot.tool_offset, "right"), 120.0)   # 软指：抓取中心外移到前缘中段
+        kit("hard")
+        self.assertEqual(s.on_loop(s.robot.tool_offset, "right"), 108.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

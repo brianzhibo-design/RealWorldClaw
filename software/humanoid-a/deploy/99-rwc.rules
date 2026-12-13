@@ -1,0 +1,9 @@
+# RWC-H1A 设备命名（树莓派 5，Raspberry Pi OS Bookworm）。
+# 核心板和面部屏的固件把 USB 产品名设成 "RWC H Core" / "RWC Face"，按名字认。
+SUBSYSTEM=="tty", ATTRS{product}=="RWC H Core", SYMLINK+="rwc-core", GROUP="dialout", MODE="0660"
+SUBSYSTEM=="tty", ATTRS{product}=="RWC Face", SYMLINK+="rwc-face", GROUP="dialout", MODE="0660"
+# 三只 OV2735 是同款，只能按口位认。核心板 USB2514B：1 口 → 颈（头部板集线器），2 口 → 右肩（右臂板集线器），3 口 → 左肩。
+# 头部板集线器、臂板集线器上摄像头都接 1 口。下面的 ID_PATH 结尾按这个口位写；首台用 deploy/probe-usb.sh 核对，不对就改这三行。
+SUBSYSTEM=="video4linux", ATTR{index}=="0", ENV{ID_PATH}=="*-usb-0:*.1.1:1.0", SYMLINK+="rwc-cam-head", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTR{index}=="0", ENV{ID_PATH}=="*-usb-0:*.2.1:1.0", SYMLINK+="rwc-cam-rwrist", GROUP="video", MODE="0660"
+SUBSYSTEM=="video4linux", ATTR{index}=="0", ENV{ID_PATH}=="*-usb-0:*.3.1:1.0", SYMLINK+="rwc-cam-lwrist", GROUP="video", MODE="0660"

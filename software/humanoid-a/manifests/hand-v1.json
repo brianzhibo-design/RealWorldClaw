@@ -1,0 +1,487 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4354,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-HAND-V1",
+  "class": "function",
+  "name": {
+   "zh": "吸盘手",
+   "en": "Suction hand"
+  }
+ },
+ "interface": {
+  "type": "smart",
+  "i2c_address": 64,
+  "i2c_speed_khz": 400
+ },
+ "power": {
+  "v5_max_ma": 60,
+  "v5_peak_ma": 100,
+  "v12_max_ma": 500,
+  "v12_peak_ma": 900,
+  "input_cap_uf": 47,
+  "reports_current": true
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "limits": [
+  {
+   "id": "vacuum_min",
+   "limit_index": 0,
+   "applies_to": [
+    "grip.target",
+    "vacuum"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": false,
+   "min": -70000.0
+  },
+  {
+   "id": "pump_time_max",
+   "limit_index": 1,
+   "applies_to": [
+    "grip.hold_s"
+   ],
+   "on_exceed": {
+    "arg": "clamp"
+   },
+   "human_adjustable": true,
+   "max": 120.0
+  },
+  {
+   "id": "pump_temp_max",
+   "limit_index": 2,
+   "applies_to": [
+    "temp"
+   ],
+   "on_exceed": {
+    "property": "stop"
+   },
+   "human_adjustable": false,
+   "max": 60.0
+  },
+  {
+   "id": "pump_current_max",
+   "limit_index": 3,
+   "applies_to": [
+    "pump_current"
+   ],
+   "on_exceed": {
+    "property": "power_off"
+   },
+   "human_adjustable": false,
+   "max": 900.0
+  }
+ ],
+ "properties": [
+  {
+   "id": "vacuum",
+   "index": 0,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "吸盘内表压（负值，越小吸得越紧）",
+    "en": "Cup gauge pressure"
+   },
+   "unit": "Pa",
+   "range": [
+    -100000.0,
+    0.0
+   ]
+  },
+  {
+   "id": "holding",
+   "index": 1,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "是否吸住（表压低于 -15 kPa 并保持 0.3 s）",
+    "en": "Object held"
+   }
+  },
+  {
+   "id": "pump_on",
+   "index": 2,
+   "type": "boolean",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "泵是否在转",
+    "en": "Pump running"
+   }
+  },
+  {
+   "id": "temp",
+   "index": 3,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 2,
+   "description": {
+    "zh": "泵电机附近温度",
+    "en": "Pump temperature"
+   },
+   "unit": "°C",
+   "range": [
+    -20.0,
+    100.0
+   ],
+   "limit": "pump_temp_max",
+   "monitor_hz": 2
+  },
+  {
+   "id": "pump_current",
+   "index": 4,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 20,
+   "description": {
+    "zh": "泵电流（12 V 侧）",
+    "en": "Pump current"
+   },
+   "unit": "mA",
+   "range": [
+    0.0,
+    2000.0
+   ],
+   "limit": "pump_current_max",
+   "monitor_hz": 20
+  }
+ ],
+ "actions": [
+  {
+   "id": "grip",
+   "index": 0,
+   "args": [
+    {
+     "id": "target",
+     "type": "number",
+     "unit": "Pa",
+     "range": [
+      -70000.0,
+      -10000.0
+     ],
+     "description": {
+      "zh": "目标表压",
+      "en": "Target gauge pressure"
+     },
+     "limit": "vacuum_min"
+    },
+    {
+     "id": "hold_s",
+     "type": "number",
+     "unit": "s",
+     "range": [
+      1.0,
+      600.0
+     ],
+     "description": {
+      "zh": "最长保持多久（到时自动放）",
+      "en": "Max hold time"
+     },
+     "limit": "pump_time_max"
+    }
+   ],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 4000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "vacuum",
+    "holding",
+    "pump_on"
+   ],
+   "description": {
+    "zh": "开泵吸住；到目标真空后泵间歇补气保持",
+    "en": "Start suction and hold"
+   }
+  },
+  {
+   "id": "release",
+   "index": 1,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 3000,
+   "preconditions": [
+    "output_enabled"
+   ],
+   "interruptible": true,
+   "effects": [
+    "vacuum",
+    "holding",
+    "pump_on"
+   ],
+   "description": {
+    "zh": "停泵、开泄气阀放下东西",
+    "en": "Stop the pump and vent"
+   }
+  },
+  {
+   "id": "stop",
+   "index": 2,
+   "args": [],
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "confirm": "none",
+   "timeout_ms": 100,
+   "preconditions": [],
+   "interruptible": false,
+   "effects": [],
+   "description": {
+    "zh": "立即停止并保持当前位置",
+    "en": "Stop immediately and hold position"
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "no_seal",
+   "index": 0,
+   "severity": "warning",
+   "source": "module",
+   "data": [],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "吸不住：2 s 内表压没到 -15 kPa（表面不平、漏气或太小）",
+    "en": "No seal within 2 s"
+   }
+  },
+  {
+   "id": "seal_lost",
+   "index": 1,
+   "severity": "warning",
+   "source": "module",
+   "data": [
+    {
+     "id": "vacuum",
+     "type": "number",
+     "unit": "Pa",
+     "range": [
+      -100000,
+      0
+     ],
+     "description": {
+      "zh": "表压",
+      "en": "Pressure"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "吸住的东西掉了或漏气",
+    "en": "Seal lost while holding"
+   }
+  },
+  {
+   "id": "overheat",
+   "index": 2,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "泵过热，已停",
+    "en": "Pump overheated; stopped"
+   }
+  },
+  {
+   "id": "limit_exceeded",
+   "index": 254,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "属性越过上限，核心已停这个模块",
+    "en": "A property crossed its limit; module stopped"
+   }
+  },
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "吸盘手掉线或被拔出",
+    "en": "Suction hand disconnected"
+   }
+  }
+ ],
+ "safe_state": {
+  "description": {
+   "zh": "泵停、泄气阀保持关闭（真空慢慢泄掉之前东西不会立刻掉）",
+   "en": "Pump off, vent valve stays closed"
+  },
+  "registers": [
+   {
+    "reg": 5,
+    "write": 2
+   },
+   {
+    "reg": 5,
+    "write": 0
+   }
+  ]
+ },
+ "x_h": {
+  "port_kind": "wrist",
+  "mcu": "智能型：标准寄存器块（v2 第 5.3 节），看门狗 500 ms"
+ },
+ "x_tool": {
+  "tcp_offset_mm": [
+   0.0,
+   0.0,
+   96.0
+  ],
+  "compliance_mm": 10.0,
+  "frame": "腕口坐标：z 沿吸盘轴朝外",
+  "mass_g": 205
+ },
+ "package_ref": "rwc-hand-v1"
+}

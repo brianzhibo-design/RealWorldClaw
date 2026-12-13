@@ -1,0 +1,73 @@
+版本,图号,零件,名称,材料,数量,单件净重 g,单件耗材 g（含支撑）,单件时长 h,合计耗材 g,合计时长 h,打印朝向包围盒 mm,打印文件
+A 新,RWC-H1A-01-001,sternum,胸框,PETG,1,168.74,169.11,15.23,169.1,15.2,218.4×192×18,RWC-H1A-01-001_sternum_x1.stl
+A 新,RWC-H1A-01-003,chest_clamp,胸窗压框,PETG,1,11.87,12.06,1.33,12.1,1.3,125.5×125×4,RWC-H1A-01-003_chest_clamp_x1.stl
+A 新,RWC-H1A-01-004,clavicle,锁骨,PETG,1,50.32,51.06,4.33,51.1,4.3,192×31×20,RWC-H1A-01-004_clavicle_x1.stl
+A 新,RWC-H1A-01-005,acromion,肩峰拱,PETG,2,26.0,26.1,2.37,52.2,4.7,115.4×52.1×16,RWC-H1A-01-005_acromion_R_x1.stl；RWC-H1A-01-005_acromion_L_x1.stl
+A 新,RWC-H1A-01-006,rib_u,上肋,PETG,2,28.65,29.62,2.5,59.2,5.0,126.2×39.4×18.7,RWC-H1A-01-006_rib_u_R_x1.stl；RWC-H1A-01-006_rib_u_L_x1.stl
+A 新,RWC-H1A-01-007,rib_l,下肋,PETG,2,26.82,27.51,2.3,55.0,4.6,122.3×39.4×18.7,RWC-H1A-01-007_rib_l_R_x1.stl；RWC-H1A-01-007_rib_l_L_x1.stl
+A 新,RWC-H1A-01-008,scapula,肩胛板,PETG,2,48.89,52.06,5.4,104.1,10.8,133.1×108.2×26,RWC-H1A-01-008_scapula_R_x1.stl；RWC-H1A-01-008_scapula_L_x1.stl
+A 新,RWC-H1A-01-009,spine,脊条,PETG,1,35.48,37.31,3.6,37.3,3.6,148×52×11,RWC-H1A-01-009_spine_x1.stl
+A 新,RWC-H1A-01-010,bay_frame,电池舱框,PETG,1,67.36,71.13,7.88,71.1,7.9,150×144×44,RWC-H1A-01-010_bay_frame_x1.stl
+A 新,RWC-H1A-01-011,drawer,电池抽屉,PETG,1,64.91,81.79,6.83,81.8,6.8,116×90×80,RWC-H1A-01-011_drawer_x1.stl
+A 新,RWC-H1A-01-012,bridge_a,肩架（H1 改）,PETG,1,197.79,234.48,18.78,234.5,18.8,168×100×103.5,RWC-H1A-01-012_bridge_a_x1.stl
+A 新,RWC-H1A-02-001,head_front_a,头壳·前,PETG,1,91.85,112.14,9.6,112.1,9.6,138×116×67.6,RWC-H1A-02-001_head_front_a_x1.stl
+A 新,RWC-H1A-02-002,head_back_a,头壳·后,PETG,1,140.07,165.25,13.85,165.2,13.8,138.5×116×100,RWC-H1A-02-002_head_back_a_x1.stl
+A 新,RWC-H1A-02-004,head_frame_a,头内框（H1 改）,PETG,1,93.11,121.9,10.4,121.9,10.4,101.2×67.5×129.5,RWC-H1A-02-004_head_frame_a_x1.stl
+A 新,RWC-H1A-03-001,ball_a,肩球·前半,PETG,2,64.44,73.49,6.18,147.0,12.4,100×50×39,RWC-H1A-03-001_ball_a_x2.stl
+A 新,RWC-H1A-03-002,ball_b,肩球·后半,PETG,2,63.09,68.75,5.98,137.5,12.0,100×39×50,RWC-H1A-03-002_ball_b_x2.stl
+A 新,RWC-H1A-03-003,upper_arm_a,上臂·前半,PETG,2,35.61,43.91,4.13,87.8,8.3,141.6×46.4×28.1,RWC-H1A-03-003_upper_arm_a_x2.stl
+A 新,RWC-H1A-03-004,upper_arm_b,上臂·后半,PETG,2,36.47,45.7,4.45,91.4,8.9,141.6×46.4×28,RWC-H1A-03-004_upper_arm_b_x2.stl
+A 新,RWC-H1A-03-005,forearm_body,前臂·主体,PETG,2,51.96,63.21,5.53,126.4,11.1,133×50×39.8,RWC-H1A-03-005_forearm_body_x2.stl
+A 新,RWC-H1A-03-006,forearm_lid,前臂·内侧盖,PETG,2,22.31,28.15,2.77,56.3,5.5,133×49.1×13.5,RWC-H1A-03-006_forearm_lid_x2.stl
+A 新,RWC-H1A-03-007,wrist_body,腕座·主体,PETG,2,47.66,49.48,4.17,99.0,8.3,52×47.1×86,RWC-H1A-03-007_wrist_body_x2.stl
+A 新,RWC-H1A-03-008,wrist_lid,腕座·内侧盖,PETG,2,19.65,20.99,2.12,42.0,4.2,86×52×15.5,RWC-H1A-03-008_wrist_lid_x2.stl
+A 新,RWC-H1A-04-001,p1_body,P1 壳体,PETG,2,70.38,89.29,7.5,178.6,15.0,96×63×48,RWC-H1A-04-001_p1_body_x1.stl
+A 新,RWC-H1A-04-002,p1_cover,P1 侧盖,PETG,2,8.27,8.3,0.98,16.6,2.0,69.8×41.4×8.1,RWC-H1A-04-002_p1_cover_x1.stl
+A 新,RWC-H1A-04-003,p1_carriage_a,P1 滑块 A,PETG,2,7.21,8.3,1.1,16.6,2.2,58×34.2×41.9,RWC-H1A-04-003_p1_carriage_a_x1.stl
+A 新,RWC-H1A-04-004,p1_carriage_b,P1 滑块 B,PETG,2,6.87,7.92,1.12,15.8,2.2,58×10.9×46.9,RWC-H1A-04-004_p1_carriage_b_x1.stl
+A 新,RWC-H1A-04-005,p1_finger,P1 指身,PETG,4,7.68,8.02,1.03,32.1,4.1,16×15×40.6,RWC-H1A-04-005_p1_finger_x2.stl
+A 新,RWC-H1A-04-006,p1_tip_seat_a,P1 A 指指尖座,PETG,2,1.56,2.16,0.25,4.3,0.5,16×10.6×14,RWC-H1A-04-006_p1_tip_seat_a_x1.stl
+A 新,RWC-H1A-04-007,p1_finger_bar_b,P1 B 指指梁,PETG,2,6.9,7.85,0.58,15.7,1.2,48.7×10.6×16,RWC-H1A-04-007_p1_finger_bar_b_x1.stl
+A 新,RWC-H1A-04-011,tip_hard,硬指指尖,PETG,4,3.56,4.43,0.4,17.7,1.6,19×13.8×23.8,RWC-H1A-04-011_tip_hard_x2.stl
+A 新,RWC-H1A-04-012,pad_hard,硬指指垫,TPU,4,0.74,0.74,0.1,3.0,0.4,19.9×14.8×2.2,RWC-H1A-04-012_pad_hard_x2.stl
+A 新,RWC-H1A-05-001,pelvis_l,骨盆·左半,PETG,1,143.89,154.02,13.87,154.0,13.9,132×74×66,RWC-H1A-05-001_pelvis_l_x1.stl
+A 新,RWC-H1A-05-002,pelvis_r,骨盆·右半,PETG,1,140.13,150.15,12.77,150.2,12.8,132×74×66,RWC-H1A-05-002_pelvis_r_x1.stl
+A 新,RWC-H1A-05-003,rocker,后摆梁,PETG,1,37.43,49.99,4.58,50.0,4.6,110.7×35.8×40,RWC-H1A-05-003_rocker_x1.stl
+A 新,RWC-H1A-05-004,rocker_cap,摆梁轴盖,PETG,1,5.37,5.57,0.48,5.6,0.5,36×36×10,RWC-H1A-05-004_rocker_cap_x1.stl
+A 新,RWC-H1A-05-005,belly,底盘板仓,PETG,1,20.21,22.86,2.55,22.9,2.5,79.9×73.5×18,RWC-H1A-05-005_belly_x1.stl
+A 新,RWC-H1A-05-006,col_flange,腰椎顶法兰,PETG,1,43.36,43.99,4.23,44.0,4.2,66×66×32,RWC-H1A-05-006_col_flange_x1.stl
+A 新,RWC-H1A-05-007,vertebra,椎节,PETG,5,16.55,16.93,1.48,84.7,7.4,60×44×18,RWC-H1A-05-007_vertebra_x5.stl
+A 新,RWC-H1A-05-008,disc,椎间垫,TPU,6,1.47,1.47,0.17,8.8,1.0,36×36×2,RWC-H1A-05-008_disc_x6.stl
+A 新,RWC-H1A-05-009,leg_a,腿·螺头半,PETG,4,31.7,35.6,3.38,142.4,13.5,111.4×51×19.1,RWC-H1A-05-009_leg_a_x4.stl
+A 新,RWC-H1A-05-010,leg_b,腿·螺母半,PETG,4,31.54,35.57,3.33,142.3,13.3,111.4×51×19.1,RWC-H1A-05-010_leg_b_x4.stl
+A 新,RWC-H1A-05-011,peg,插销,PETG,8,10.06,10.76,1.15,86.1,9.2,37×37×26,RWC-H1A-05-011_peg_x8.stl
+A 新,RWC-H1A-05-012,pod,轮舱,PETG,4,135.53,150.02,13.18,600.1,52.7,113.6×109.3×101.9,RWC-H1A-05-012_pod_x4.stl
+A 新,RWC-H1A-05-013,pod_cover,轮舱后盖,PETG,4,6.59,6.59,0.77,26.4,3.1,73×33×3,RWC-H1A-05-013_pod_cover_x4.stl
+A 新,RWC-H1A-05-014,brg_ring,轴承挡圈,PETG,4,4.31,4.31,0.42,17.2,1.7,56×56×3,RWC-H1A-05-014_brg_ring_x4.stl
+A 新,RWC-H1A-05-015,ring_bar,环梁直杆,TPU,4,75.34,75.34,4.32,301.4,17.3,171.1×22×20,RWC-H1A-05-015_ring_bar_x4.stl
+A 新,RWC-H1A-05-017,wheel_adapter,轮毂转接件,PETG,4,8.07,8.23,0.92,32.9,3.7,34×34×12.5,RWC-H1A-05-017_wheel_adapter_x4.stl
+H1 沿用,H1 沿用,board_frame,电子架,PETG,1,34.4,42.65,4.23,42.6,4.2,132×104×6.4,H1 stl/board_frame.stl
+H1 沿用,H1 沿用,btn_neck,释放钮（颈）,PETG,1,2.45,2.77,0.23,2.8,0.2,24×15×8.4,H1 stl/btn_neck.stl
+H1 沿用,H1 沿用,btn_shoulder,释放钮（肩）,PETG,2,1.23,1.42,0.17,2.8,0.3,10.5×15×8.4,H1 stl/btn_shoulder.stl
+H1 沿用,H1 沿用,btn_waist,释放钮（腰）,PETG,1,1.89,2.21,0.18,2.2,0.2,18×15×8.4,H1 stl/btn_waist.stl
+H1 沿用,H1 沿用,btn_wrist,释放钮（腕）,PETG,2,1.08,1.36,0.18,2.7,0.4,8.5×15×8.4,H1 stl/btn_wrist.stl
+H1 沿用,RWC-H1-03-005,grip_sleeve,示教握持套 TPU,TPU,2,10.6,10.6,0.88,21.2,1.8,46×56×21.5,H1 stl/grip_sleeve.stl
+H1 沿用,H1 沿用,mag_posts,A 面护板（兼磁铁座）,PETG,6,5.93,6.1,0.92,36.6,5.5,40.4×40.4×5.4,H1 stl/mag_posts.stl
+H1 沿用,RWC-H1-02-005,neck_base,颈座,PETG,1,70.92,75.08,5.88,75.1,5.9,62×71×38,H1 stl/neck_base.stl
+H1 沿用,RWC-H1-02-004,neck_yoke,U 形叉架（横梁 + 右臂）,PETG,1,52.34,54.81,4.67,54.8,4.7,93×28×150,H1 stl/neck_yoke.stl
+H1 沿用,H1 沿用,pivot_cap_l,左轴盖（盖住线束进轴处）,PETG,1,1.73,1.87,0.2,1.9,0.2,28×28×3.8,H1 stl/pivot_cap_l.stl
+H1 沿用,H1 沿用,pivot_cap_r,右轴盖（盖住舵盘螺钉）,PETG,1,1.75,1.89,0.2,1.9,0.2,28×28×3.8,H1 stl/pivot_cap_r.stl
+H1 沿用,RWC-H1-06-002,plug_neck,插头（颈）,PETG,1,18.51,24.17,2.13,24.2,2.1,64×64×16.4,H1 stl/plug_neck.stl
+H1 沿用,RWC-H1-06-002,plug_shoulder,插头（肩）,PETG,2,18.5,24.12,2.13,48.2,4.3,64×64×16.4,H1 stl/plug_shoulder.stl
+H1 沿用,RWC-H1-06-002,plug_waist,插头（腰）,PETG,1,18.51,24.14,2.13,24.1,2.1,64×64×16.4,H1 stl/plug_waist.stl
+H1 沿用,RWC-H1-06-002,plug_wrist,插头（腕）,PETG,2,18.52,24.17,2.13,48.3,4.3,64×64×16.4,H1 stl/plug_wrist.stl
+H1 沿用,RWC-H1-03-002,shoulder_yoke,肩关节,PETG,2,38.7,40.28,3.37,80.6,6.7,64×54×41.5,H1 stl/shoulder_yoke.stl
+H1 沿用,H1 沿用,socket_cap,插座后盖,PETG,6,18.51,18.51,2.08,111.1,12.5,86×86×10,H1 stl/socket_cap.stl
+H1 沿用,RWC-H1-06-001,socket_neck,插座（颈）,PETG,1,59.69,67.62,5.92,67.6,5.9,86×86×22.5,H1 stl/socket_neck.stl
+H1 沿用,RWC-H1-06-001,socket_shoulder,插座（肩）,PETG,2,59.69,67.58,5.92,135.2,11.8,86×86×22.5,H1 stl/socket_shoulder.stl
+H1 沿用,RWC-H1-06-001,socket_waist,插座（腰）,PETG,1,59.72,67.61,5.92,67.6,5.9,86×86×22.5,H1 stl/socket_waist.stl
+H1 沿用,RWC-H1-06-001,socket_wrist,插座（腕）,PETG,2,59.5,67.62,5.92,135.2,11.8,86×86×22.5,H1 stl/socket_wrist.stl
+H1 沿用,H1 沿用,teach_button,示教键帽,PETG,2,0.39,0.39,0.07,0.8,0.1,7.2×8.8×7.2,H1 stl/teach_button.stl
+H1 沿用,RWC-H1-05-001,waist_base,腰座（骨架）,PETG,1,74.31,74.44,7.5,74.4,7.5,156×104×14,H1 stl/waist_base.stl
+H1 沿用,RWC-H1-03-007,wrist_flange,腕法兰,PETG,2,49.19,53.62,4.82,107.2,9.6,92×108×28.8,H1 stl/wrist_flange.stl
+H1 沿用,H1 沿用,yoke_arm_l,左叉臂（可拆，空心轴台穿线）,PETG,1,15.36,16.64,1.65,16.6,1.6,93×28×18.3,H1 stl/yoke_arm_l.stl

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rwc-h1a"
+version = "0.1.0"
+description = "RealWorldClaw H1A: robot daemon, LAN API, MCP bridge and CLI (stdlib only)"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+dependencies = []
+
+[project.scripts]
+rwc = "rwc_h1a.cli:main"
+rwc-robotd = "rwc_h1a.robotd:main"
+rwc-mcp = "rwc_h1a.mcp_server:main"
+
+[tool.setuptools]
+packages = ["rwc_h1a", "rwc_h1a.proto", "rwc_h1a.sim"]

@@ -1,0 +1,334 @@
+"""局域网接口（HTTPS + JSON），在树莓派上跑（RWC-H1A-API-001）。只用标准库。
+
+所有接口都要 Authorization: Bearer <令牌>，除了 GET /v1/info 和 POST /v1/pair。
+接口说明见 RWC-H1A-API-001 第 2 节；配对和证书见 RWC-H1A-NET-001 第 4 节。
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import concurrent.futures
+import hashlib
+import json
+import logging
+import ssl
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, quote, urlparse
+
+from .auth import Auth, AuthError
+from .face import FACE_TYPES
+from .proto import frame as F
+from .robot import ROLES, Robot, ToolError
+
+log = logging.getLogger("rwc.api")
+API_VERSION = "rwc-h1a/1"
+MAX_BODY = 64 * 1024
+
+
+def cert_fingerprint(certfile):
+    with open(certfile, encoding="ascii") as f:
+        der = ssl.PEM_cert_to_DER_cert(f.read())
+    return ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
+
+
+def _jsonable(o):
+    if isinstance(o, (bytes, bytearray)):
+        return o.hex()
+    return str(o)
+
+
+class ApiServer:
+    def __init__(self, robot: Robot, auth: Auth, loop, host="0.0.0.0", port=8443, certfile=None, keyfile=None,
+                 allow_http_localhost=False):
+        self.robot, self.auth, self.loop = robot, auth, loop
+        self._authfail = {}                 # 来源地址 → 上次记审计的时间（令牌错一分钟只记一条，防刷爆日志）
+        self.fingerprint = cert_fingerprint(certfile) if certfile else None
+        if not certfile and not (allow_http_localhost and host in ("127.0.0.1", "::1")):
+            raise ValueError("没有证书时只能绑定 127.0.0.1（开发用）")
+        handler = type("H", (Handler,), {"api": self})
+        self.httpd = ThreadingHTTPServer((host, port), handler)
+        self.httpd.daemon_threads = True
+        if certfile:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            ctx.load_cert_chain(certfile, keyfile)
+            self.httpd.socket = ctx.wrap_socket(self.httpd.socket, server_side=True)
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, name="rwc-api", daemon=True)
+
+    def start(self):
+        self.thread.start()
+        return self
+
+    def stop(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def run(self, coro, timeout=60.0):
+        fut = asyncio.run_coroutine_threadsafe(coro, self.loop)
+        try:
+            return fut.result(timeout)
+        except concurrent.futures.TimeoutError:
+            fut.cancel()                    # 不再等它；动作本身由核心板的期限兜底
+            raise
+
+
+def _int_arg(q, name, default, lo, hi=None):
+    """查询参数里的整数；不是整数或越界返回 None。"""
+    raw = (q.get(name) or [str(default)])[0]
+    try:
+        v = int(raw)
+    except ValueError:
+        return None
+    if v < lo or (hi is not None and v > hi):
+        return None
+    return v
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "rwc-robotd"
+    sys_version = ""
+    api: ApiServer = None
+
+    def log_message(self, fmt, *args):
+        log.debug("%s %s", self.address_string(), fmt % args)
+
+    # ------------------------------------------------------------ 小工具
+    def _send(self, code, obj=None, raw=None, ctype="application/json", headers=None):
+        body = raw if raw is not None else json.dumps(obj, ensure_ascii=False, default=_jsonable).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype == "application/json" else ""))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _err(self, code, ecode, message, hint=""):
+        self._send(code, {"ok": False, "code": ecode, "message": message, "hint": hint})
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            raise ValueError("请求体太大")
+        raw = self.rfile.read(n) if n else b"{}"
+        obj = json.loads(raw or b"{}")
+        if not isinstance(obj, dict):
+            raise ValueError("请求体要是 JSON 对象")
+        return obj
+
+    def _who(self, need):
+        h = self.headers.get("Authorization", "")
+        tok = h[7:].strip() if h.startswith("Bearer ") else None
+        who = self.api.auth.check(tok)
+        if who is None:
+            ip, now = self.client_address[0], time.monotonic()
+            if now - self.api._authfail.get(ip, -1e9) > 60:
+                self.api._authfail[ip] = now
+                self.api.robot.audit.write(who="?", role="-", tool="auth", args={"from": ip, "path": self.path[:60]},
+                                           ok=False, code="E_AUTH")
+            self._err(401, "E_AUTH", "没有令牌或令牌无效", "先配对：rwc pair <机器人地址>")
+            return None
+        if ROLES[who["role"]] < ROLES[need]:
+            self._err(403, "E_PERMISSION", f"{who['role']} 角色不能做这件事（要 {need}）")
+            return None
+        return who
+
+    # ------------------------------------------------------------ 路由
+    def do_GET(self):
+        u = urlparse(self.path)
+        p, q = u.path, parse_qs(u.query)
+        try:
+            if p == "/v1/info":
+                r = self.api.robot
+                return self._send(200, {"name": r.name, "api": API_VERSION, "model": "RWC-H1A", "simulated": r.sim,
+                                        "fingerprint": self.api.fingerprint, "pairing_open": self.api.auth.pairing_open(),
+                                        "boot": r.boot_id})
+            if p == "/v1/status":
+                who = self._who("observer")
+                return who and self._send(200, self.api.run(self.api.robot.call("robot_status", {}, who)))
+            if p == "/v1/modules":
+                who = self._who("observer")
+                return who and self._send(200, self.api.run(self.api.robot.call("list_modules", {}, who)))
+            if p == "/v1/tools":
+                who = self._who("observer")
+                return who and self._send(200, {"tools": self.api.robot.tool_specs(who["role"]),
+                                                "version": self.api.robot.tools_version})
+            if p.startswith("/v1/camera/"):
+                who = self._who("agent")
+                if not who:
+                    return
+                name = p.rsplit("/", 1)[1]
+                cam, _, ext = name.partition(".")
+                if ext not in ("", "jpg", "jpeg", "png"):
+                    return self._err(404, "E_NOT_FOUND", "图片地址形如 /v1/camera/head.jpg（真摄像头给 JPEG，模拟器给 PNG）")
+                r = self.api.run(self.api.robot.call("camera_snapshot", {"camera": cam}, who))
+                extra = {"X-RWC-Note": quote(r["note"])} if r.get("note") else {}   # 头里只能放 ASCII：中文按 URL 编码
+                return self._send(200, raw=r["image"], ctype=r["mime"], headers=extra)
+            if p == "/v1/events":
+                who = self._who("observer")
+                if not who:
+                    return
+                since = _int_arg(q, "since", 0, 0)
+                if since is None:
+                    return self._err(400, "E_PAYLOAD", "since 要是不小于 0 的整数")
+                return self._sse(since)
+            if p == "/v1/audit":
+                who = self._who("operator")
+                if not who:
+                    return
+                n = _int_arg(q, "n", 100, 1, 1000)
+                if n is None:
+                    return self._err(400, "E_PAYLOAD", "n 要是 1–1000 的整数")
+                return self._send(200, {"audit": self.api.robot.audit.tail(n)})
+            if p == "/v1/tokens":
+                who = self._who("operator")
+                return who and self._send(200, {"tokens": self.api.auth.list()})
+            return self._err(404, "E_NOT_FOUND", f"没有 {p}")
+        except ToolError as e:
+            return self._send(422, e.as_dict())
+        except Exception as e:                           # noqa: BLE001
+            log.exception("GET %s", p)
+            return self._err(500, "E_INTERNAL", str(e))
+
+    def do_POST(self):
+        p = urlparse(self.path).path
+        try:
+            body = self._body()
+        except (ValueError, json.JSONDecodeError) as e:
+            return self._err(400, "E_PAYLOAD", str(e))
+        try:
+            if p == "/v1/pair":
+                return self._pair(body)
+            if p == "/v1/stop":
+                who = self._who("observer")
+                return who and self._send(200, self.api.run(self.api.robot.call("stop_all", {}, who), timeout=5))
+            if p.startswith("/v1/tools/"):
+                name = p[len("/v1/tools/"):]
+                who = self._who("observer")
+                if not who:
+                    return
+                args = body.get("args", {})
+                if not isinstance(args, dict):
+                    return self._err(400, "E_PAYLOAD", "args 要是对象")
+                try:
+                    res = self.api.run(self.api.robot.call(name, args, who), timeout=120)
+                except concurrent.futures.TimeoutError:
+                    return self._err(504, "E_TIMEOUT", f"{name} 120 秒没做完，已不再等",
+                                     "动作可能还在进行：先 robot_status 看一眼，必要时 stop_all。")
+                if "image" in res:
+                    res = dict(res)
+                    res["image_base64"] = base64.b64encode(res.pop("image")).decode("ascii")
+                return self._send(200, res)
+            if p == "/v1/resume":
+                who = self._who("operator")
+                if not who:
+                    return
+                try:
+                    res = self.api.run(self.api.robot.resume(), timeout=15)
+                except Exception as e:                   # noqa: BLE001
+                    timed_out = isinstance(e, (asyncio.TimeoutError, concurrent.futures.TimeoutError))
+                    name = "E_TIMEOUT" if timed_out else F.ERR_NAMES.get(getattr(e, "code", None), "E_CORE")
+                    self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=False, code=name)
+                    hint = ("要人在机器人跟前，10 秒内按一下背部确认键。" if name == "E_CONFIRM"
+                            else "急停还按着、电量太低时不能恢复；先到现场处理。")
+                    return self._err(409, name, f"没有恢复：{e}", hint)
+                self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=True)
+                return self._send(200, {"ok": True, "result": res})
+            if p == "/v1/fingertip_kit":
+                who = self._who("operator")
+                if not who:
+                    return
+                hand, kit = body.get("hand"), body.get("kit")
+                if hand not in ("left", "right") or kit not in ("hard", "finray"):
+                    return self._err(400, "E_PAYLOAD", "hand 只能是 left / right，kit 只能是 hard / finray")
+                try:
+                    res = self.api.run(self.api.robot.set_fingertip_kit(hand, kit), timeout=10)
+                except ToolError as e:
+                    self.api.robot.audit.write(who=who["name"], role=who["role"], tool="fingertip_kit",
+                                               args={"hand": hand, "kit": kit}, ok=False, code=e.code)
+                    raise
+                self.api.robot.audit.write(who=who["name"], role=who["role"], tool="fingertip_kit", args={"hand": hand, "kit": kit}, ok=True)
+                return self._send(200, dict({"ok": True}, **res))
+            if p == "/v1/face_type":
+                who = self._who("operator")
+                if not who:
+                    return
+                ft = body.get("face")
+                if ft not in FACE_TYPES:
+                    return self._err(400, "E_PAYLOAD", f"face 只能是 {list(FACE_TYPES)}")
+                res = self.api.robot.set_face_type(ft)
+                self.api.robot.audit.write(who=who["name"], role=who["role"], tool="face_type", args={"face": ft}, ok=True)
+                return self._send(200, dict({"ok": True}, **res))
+            return self._err(404, "E_NOT_FOUND", f"没有 {p}")
+        except ToolError as e:
+            return self._send(422, e.as_dict())
+        except Exception as e:                           # noqa: BLE001
+            log.exception("POST %s", p)
+            code = getattr(e, "code", None)
+            return self._err(422 if code is not None else 500, "E_CORE" if code is not None else "E_INTERNAL", str(e))
+
+    def do_DELETE(self):
+        p = urlparse(self.path).path
+        if p.startswith("/v1/tokens/"):
+            who = self._who("operator")
+            if not who:
+                return
+            tid = p.rsplit("/", 1)[1]
+            ok = self.api.auth.revoke(tid)
+            self.api.robot.audit.write(who=who["name"], role=who["role"], tool="revoke", args={"id": tid[:16]}, ok=ok)
+            return self._send(200 if ok else 404, {"ok": ok})
+        return self._err(404, "E_NOT_FOUND", f"没有 {p}")
+
+    def _pair(self, body):
+        """配对：核对配对码 →（要 operator 时）请现场的人短按确认键 → 发令牌。每一步都记审计，配对码不记。"""
+        name, role = body.get("name", ""), body.get("role", "agent")
+        audit = self.api.robot.audit
+        src = {"from": self.client_address[0]}
+        try:
+            self.api.auth.claim(body.get("code", ""), name, role)
+        except AuthError as e:
+            audit.write(who=str(name)[:40], role=str(role)[:10], tool="pair", args=src, ok=False, code=e.code)
+            time.sleep(0.5)                               # 拖慢猜码
+            return self._err(403 if e.code != "E_PAYLOAD" else 400, e.code, e.message)
+        if role == "operator":
+            try:
+                self.api.run(self.api.robot.physical_confirm(f"「{name[:10]}」要当操作员？是就短按确认键"), timeout=15)
+            except Exception:                            # noqa: BLE001 没按（E_CONFIRM）或链路问题：都不发操作员令牌
+                audit.write(who=name, role=role, tool="pair", args=src, ok=False, code="E_CONFIRM")
+                self.api.robot.face.end_pairing()
+                return self._err(403, "E_CONFIRM", "10 秒内没有按背部确认键，没有发操作员令牌",
+                                 "操作员令牌要人在机器人跟前确认：重新长按确认键开窗口，输完配对码后再短按一下。")
+        token, rec = self.api.auth.issue(name, role)
+        audit.write(who=name, role=role, tool="pair", args=dict(src, id=rec["id"]), ok=True)
+        self.api.robot.face.end_pairing()
+        self.api.robot.face.text("配对成功：" + rec["name"][:16], 5)
+        self.api.robot._push_event({"event": "paired", "source": "robot", "severity": "info",
+                                    "data": {"name": rec["name"], "role": rec["role"], "id": rec["id"]}})
+        return self._send(200, {"ok": True, "token": token, "id": rec["id"], "role": rec["role"],
+                                "fingerprint": self.api.fingerprint})
+
+    def _sse(self, since):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        last = since if since <= self.api.robot.ev_seq else 0     # 客户端的号比这里还大：机器人重启过，从头给
+        try:
+            while True:
+                evs = self.api.robot.events_since(last, timeout=15.0)
+                if not evs:
+                    self.wfile.write(b": keepalive\n\n")
+                for e in evs:
+                    last = e["id"]
+                    data = json.dumps(e, ensure_ascii=False, default=_jsonable)
+                    self.wfile.write(f"id: {e['id']}\nevent: {e.get('event', 'event')}\ndata: {data}\n\n".encode("utf-8"))
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ssl.SSLError, OSError):
+            return

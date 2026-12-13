@@ -1,0 +1,87 @@
+{
+ "rwc_manifest": "2.0",
+ "identity": {
+  "vendor_id": 1,
+  "product_id": 4355,
+  "hw_versions": [
+   "1.0"
+  ],
+  "manifest_version": "1.0.0",
+  "model": "RWC-TOOL-T1",
+  "class": "passive_tool",
+  "name": {
+   "zh": "触控笔工具",
+   "en": "Touch stylus tool"
+  }
+ },
+ "interface": {
+  "type": "passive"
+ },
+ "power": {
+  "v5_max_ma": 0,
+  "v5_peak_ma": 0,
+  "v12_max_ma": 0,
+  "v12_peak_ma": 0,
+  "input_cap_uf": 0,
+  "reports_current": false
+ },
+ "mechanical": {
+  "size": "H",
+  "fixation": "locked",
+  "lock_means": [
+   "h_latch"
+  ]
+ },
+ "properties": [],
+ "actions": [],
+ "events": [
+  {
+   "id": "disconnected",
+   "index": 255,
+   "severity": "warning",
+   "source": "core",
+   "data": [
+    {
+     "id": "reason",
+     "type": "string",
+     "description": {
+      "zh": "断开原因",
+      "en": "Why it disconnected"
+     }
+    }
+   ],
+   "core_reaction": "none",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "工具被拔出",
+    "en": "Tool removed"
+   }
+  }
+ ],
+ "x_h": {
+  "port_kind": "wrist",
+  "note": "无源：只有识别芯片；笔尖经导线接腕口 USB 地"
+ },
+ "x_tool": {
+  "tcp_offset_mm": [
+   0.0,
+   0.0,
+   124.0
+  ],
+  "compliance_mm": 6.0,
+  "tip": "Φ8 导电橡胶笔头，弹簧行程 6 mm",
+  "press_force_n": [
+   1.0,
+   3.0
+  ],
+  "frame": "腕口坐标：z 沿笔朝外",
+  "mass_g": 90,
+  "agent_tools": [
+   "tap_at"
+  ]
+ },
+ "package_ref": "rwc-tool-t1"
+}
