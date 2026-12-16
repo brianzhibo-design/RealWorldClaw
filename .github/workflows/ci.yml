@@ -104,3 +104,24 @@ jobs:
       - name: Dependency audit
         run: |
           cd frontend && npm audit --audit-level=high || true
+
+  humanoid-a-tests:
+    name: Humanoid-A Software Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Ensure C++ compiler
+        run: |
+          if ! command -v g++ >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y g++
+          fi
+          g++ --version
+      - name: Install ruff and lint
+        run: |
+          pip install ruff==0.15.10
+          ruff check software/humanoid-a
+      - name: Run software and firmware tests
+        run: sh software/humanoid-a/tests/run_all.sh

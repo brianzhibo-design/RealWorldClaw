@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
-from rwc_h1a import kin, safety  # noqa: E402
+from rwc_h1a import kin, media, safety  # noqa: E402
 from rwc_h1a.core_client import CoreError  # noqa: E402
 from rwc_h1a.face import SimFace  # noqa: E402
 from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
@@ -111,6 +111,29 @@ class TestAudit(unittest.TestCase):
             big.write(who="t", tool="x" * 40, i=i)
         self.assertEqual([r["i"] for r in big.tail(2000)][:2], [1000, 1001])
         self.assertEqual(json.loads(json.dumps(big.tail(1)))[0]["i"], 2999)
+
+
+class TestMediaSay(unittest.TestCase):
+    def test_dash_prefix_and_control_chars(self):
+        """A-02 回归：espeak-ng 参数前必须有 "--"，且过滤 ASCII 控制字符、保留正常中文与标点。"""
+        with mock.patch.object(media.shutil, "which", return_value="/usr/bin/espeak-ng"), \
+                mock.patch.object(media.subprocess, "Popen") as popen:
+            for payload in ("-w/var/lib/rwc/pwn.wav", "-f/var/lib/rwc/tokens.json", "--stdin"):
+                popen.reset_mock()
+                self.assertTrue(media.say(payload, sim=False))
+                argv = popen.call_args.args[0]
+                self.assertEqual(argv[-2:], ["--", payload])
+                self.assertEqual(popen.call_args.kwargs.get("stdin"), media.subprocess.DEVNULL)
+
+            popen.reset_mock()
+            self.assertTrue(media.say("你好，\n世界\t！\x00\x07\x1b\x7f", sim=False))
+            argv = popen.call_args.args[0]
+            self.assertEqual(argv[2], "cmn")
+            self.assertEqual(argv[-2:], ["--", "你好， 世界 ！"])
+
+            popen.reset_mock()
+            self.assertFalse(media.say(" \x00\x07\x1b\r\n\t\x7f ", sim=False))
+            popen.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -25,6 +25,56 @@ from .robot import ROLES, Robot, ToolError
 log = logging.getLogger("rwc.api")
 API_VERSION = "rwc-h1a/1"
 MAX_BODY = 64 * 1024
+HANDSHAKE_TIMEOUT = 5.0
+REQUEST_TIMEOUT = 30.0
+MAX_WORKERS = 64
+
+
+class _BodyError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+class _Server(ThreadingHTTPServer):
+    """TLS 握手放进工作线程并设超时，并发线程数设上限，避免单条静默连接卡死 accept 线程。"""
+    daemon_threads = True
+    block_on_close = False
+
+    def __init__(self, addr, handler, handshake_timeout=HANDSHAKE_TIMEOUT, request_timeout=REQUEST_TIMEOUT,
+                 max_workers=MAX_WORKERS):
+        self.handshake_timeout = handshake_timeout
+        self.request_timeout = request_timeout
+        self._slots = threading.BoundedSemaphore(max_workers)
+        super().__init__(addr, handler)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            log.warning("并发连接数已达上限，关闭来自 %s 的连接", client_address[0])
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            if isinstance(request, ssl.SSLSocket):
+                request.settimeout(self.handshake_timeout)
+                request.do_handshake()
+            request.settimeout(self.request_timeout)
+            self.finish_request(request, client_address)
+        except (ssl.SSLError, TimeoutError, OSError) as e:
+            log.debug("连接 %s 握手或读写失败：%s", client_address[0], e)
+        except Exception:                           # noqa: BLE001
+            self.handle_error(request, client_address)
+        finally:
+            try:
+                self.shutdown_request(request)
+            finally:
+                self._slots.release()
 
 
 def cert_fingerprint(certfile):
@@ -41,20 +91,21 @@ def _jsonable(o):
 
 class ApiServer:
     def __init__(self, robot: Robot, auth: Auth, loop, host="0.0.0.0", port=8443, certfile=None, keyfile=None,
-                 allow_http_localhost=False):
+                 allow_http_localhost=False, handshake_timeout=HANDSHAKE_TIMEOUT, request_timeout=REQUEST_TIMEOUT,
+                 max_workers=MAX_WORKERS):
         self.robot, self.auth, self.loop = robot, auth, loop
         self._authfail = {}                 # 来源地址 → 上次记审计的时间（令牌错一分钟只记一条，防刷爆日志）
         self.fingerprint = cert_fingerprint(certfile) if certfile else None
         if not certfile and not (allow_http_localhost and host in ("127.0.0.1", "::1")):
             raise ValueError("没有证书时只能绑定 127.0.0.1（开发用）")
         handler = type("H", (Handler,), {"api": self})
-        self.httpd = ThreadingHTTPServer((host, port), handler)
-        self.httpd.daemon_threads = True
+        self.httpd = _Server((host, port), handler, handshake_timeout=handshake_timeout,
+                             request_timeout=request_timeout, max_workers=max_workers)
         if certfile:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2
             ctx.load_cert_chain(certfile, keyfile)
-            self.httpd.socket = ctx.wrap_socket(self.httpd.socket, server_side=True)
+            self.httpd.socket = ctx.wrap_socket(self.httpd.socket, server_side=True, do_handshake_on_connect=False)
         self.port = self.httpd.server_address[1]
         self.thread = threading.Thread(target=self.httpd.serve_forever, name="rwc-api", daemon=True)
 
@@ -103,6 +154,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype == "application/json" else ""))
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if self.close_connection and "Connection" not in (headers or {}):
+            self.send_header("Connection", "close")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -112,14 +165,39 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, {"ok": False, "code": ecode, "message": message, "hint": hint})
 
     def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        vals = self.headers.get_all("Content-Length") or []
+        if len(vals) > 1:
+            raise _BodyError(400, "重复的 Content-Length")
+        raw_len = vals[0].strip() if vals else ""
+        if not raw_len:
+            n = 0
+        else:
+            if not raw_len.isascii() or not raw_len.isdigit():
+                raise _BodyError(400, "Content-Length 必须是非负整数")
+            n = int(raw_len)
         if n > MAX_BODY:
-            raise ValueError("请求体太大")
-        raw = self.rfile.read(n) if n else b"{}"
-        obj = json.loads(raw or b"{}")
+            raise _BodyError(413, "请求体太大")
+        if not n:
+            return {}
+        raw = self.rfile.read(n)
+        if len(raw) < n:
+            raise _BodyError(400, "请求体不完整")
+        obj = json.loads(raw)
         if not isinstance(obj, dict):
-            raise ValueError("请求体要是 JSON 对象")
+            raise _BodyError(400, "请求体要是 JSON 对象")
         return obj
+
+    def _read_body(self):
+        try:
+            return self._body()
+        except _BodyError as e:
+            self.close_connection = True
+            self._err(e.status, "E_PAYLOAD", str(e))
+            return None
+        except (ValueError, json.JSONDecodeError) as e:
+            self.close_connection = True
+            self._err(400, "E_PAYLOAD", str(e))
+            return None
 
     def _who(self, need):
         h = self.headers.get("Authorization", "")
@@ -131,9 +209,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.api._authfail[ip] = now
                 self.api.robot.audit.write(who="?", role="-", tool="auth", args={"from": ip, "path": self.path[:60]},
                                            ok=False, code="E_AUTH")
+            if self.headers.get("Content-Length") is not None:
+                self.close_connection = True
             self._err(401, "E_AUTH", "没有令牌或令牌无效", "先配对：rwc pair <机器人地址>")
             return None
         if ROLES[who["role"]] < ROLES[need]:
+            if self.headers.get("Content-Length") is not None:
+                self.close_connection = True
             self._err(403, "E_PERMISSION", f"{who['role']} 角色不能做这件事（要 {need}）")
             return None
         return who
@@ -198,19 +280,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         p = urlparse(self.path).path
         try:
-            body = self._body()
-        except (ValueError, json.JSONDecodeError) as e:
-            return self._err(400, "E_PAYLOAD", str(e))
-        try:
             if p == "/v1/pair":
+                body = self._read_body()
+                if body is None:
+                    return
                 return self._pair(body)
             if p == "/v1/stop":
                 who = self._who("observer")
-                return who and self._send(200, self.api.run(self.api.robot.call("stop_all", {}, who), timeout=5))
+                if not who or self._read_body() is None:
+                    return
+                return self._send(200, self.api.run(self.api.robot.call("stop_all", {}, who), timeout=5))
             if p.startswith("/v1/tools/"):
                 name = p[len("/v1/tools/"):]
                 who = self._who("observer")
                 if not who:
+                    return
+                body = self._read_body()
+                if body is None:
                     return
                 args = body.get("args", {})
                 if not isinstance(args, dict):
@@ -226,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, res)
             if p == "/v1/resume":
                 who = self._who("operator")
-                if not who:
+                if not who or self._read_body() is None:
                     return
                 try:
                     res = self.api.run(self.api.robot.resume(), timeout=15)
@@ -243,6 +329,9 @@ class Handler(BaseHTTPRequestHandler):
                 who = self._who("operator")
                 if not who:
                     return
+                body = self._read_body()
+                if body is None:
+                    return
                 hand, kit = body.get("hand"), body.get("kit")
                 if hand not in ("left", "right") or kit not in ("hard", "finray"):
                     return self._err(400, "E_PAYLOAD", "hand 只能是 left / right，kit 只能是 hard / finray")
@@ -258,12 +347,16 @@ class Handler(BaseHTTPRequestHandler):
                 who = self._who("operator")
                 if not who:
                     return
+                body = self._read_body()
+                if body is None:
+                    return
                 ft = body.get("face")
                 if ft not in FACE_TYPES:
                     return self._err(400, "E_PAYLOAD", f"face 只能是 {list(FACE_TYPES)}")
                 res = self.api.robot.set_face_type(ft)
                 self.api.robot.audit.write(who=who["name"], role=who["role"], tool="face_type", args={"face": ft}, ok=True)
                 return self._send(200, dict({"ok": True}, **res))
+            self.close_connection = True
             return self._err(404, "E_NOT_FOUND", f"没有 {p}")
         except ToolError as e:
             return self._send(422, e.as_dict())

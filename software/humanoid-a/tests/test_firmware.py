@@ -64,7 +64,7 @@ class FwCore:
     def state(self):
         kv = dict(x.split("=", 1) for x in self.cmd("state").split())
         return {"safe": int(kv["safe"]), "hello": kv["hello"] == "1", "ferr": int(kv["ferr"]), "led": int(kv["led"]),
-                "ports": kv["ports"].split(",")}
+                "ports": kv["ports"].split(","), "out": kv["out"]}
 
     def wait_settled(self, timeout=3.0):
         t = time.monotonic() + timeout
@@ -244,6 +244,41 @@ class FwHardware(FwCase):
         self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
         await asyncio.sleep(0.05)
         self.assertEqual(self.core.state()["led"], 2)                          # 恢复后：绿
+
+    async def test_host_timeout_stops_moving_wheels(self):
+        """A-01 回归：底盘行进中触发 1 s host_timeout，四轮 GOAL_SPEED (0x2E) 必须清零且 p.output 关闭。"""
+        await self.c.invoke(3, "move_relative", {"dx": 0.0, "dy": 800.0, "dyaw": 0.0, "speed": 100.0, "yaw_rate": 30.0},
+                            caller="human")
+        for _ in range(50):
+            if all(self.core.servo_reg(3, k, 0x2E) != 0 for k in range(4)):
+                break
+            await asyncio.sleep(0.02)
+        self.assertTrue(all(self.core.servo_reg(3, k, 0x2E) != 0 for k in range(4)))
+        self.assertEqual(self.core.state()["out"][3], "1")
+        self.c._tasks[1].cancel()
+        await asyncio.sleep(1.3)
+        st = self.core.state()
+        self.assertIn("host_timeout", self.core.safe_stop)
+        self.assertEqual(st["out"], "000000")
+        self.assertEqual([self.core.servo_reg(3, k, 0x2E) for k in range(4)], [0, 0, 0, 0])
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [1, 1, 1, 1])
+        self.core.set_estop(True)                                              # 急停仍断力
+        await asyncio.sleep(0.05)
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0, 0, 0, 0])
+        self.assertEqual(self.core.state()["out"], "000000")
+
+    async def test_host_timeout_after_estop_stays_relaxed(self):
+        """A-01 边界：已在急停断力状态（p.output=false）时，随后触发 host_timeout 不得重新上力。"""
+        self.core.set_estop(True)
+        await self.wait_event("estop_pressed")
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0] * 4)
+        self.c._tasks[1].cancel()
+        await asyncio.sleep(1.3)
+        self.assertEqual(self.core.safe_stop, {"estop", "host_timeout"})
+        self.assertEqual(self.core.state()["out"], "000000")
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0] * 4)
 
     async def test_tilt_warning_then_stop(self):
         self.core.set_tilt(6.0)

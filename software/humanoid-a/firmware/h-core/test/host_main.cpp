@@ -164,6 +164,9 @@ int main() {
                                 hal.estop_on ? 1 : 0, core.hello() ? 1 : 0, core.frame_errors(), hal.led_rgb);
           for (int i = 0; i < rwc::NPORT; ++i)
             k += std::snprintf(t + k, sizeof(t) - static_cast<size_t>(k), "%s%s", i ? "," : "", st_name(core.port(i).st));
+          k += std::snprintf(t + k, sizeof(t) - static_cast<size_t>(k), " out=");
+          for (int i = 0; i < rwc::NPORT; ++i)
+            k += std::snprintf(t + k, sizeof(t) - static_cast<size_t>(k), "%c", core.port(i).output ? '1' : '0');
           reply = t;
         } else if (o == "quit") {
           return 0;

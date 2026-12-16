@@ -306,7 +306,8 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 
 | HTTP | code | 含义 |
 |---|---|---|
-| 400 | `E_PAYLOAD` | 请求体不是 JSON 对象、超过 64 KiB、`role` 不对、`name` 长度不对 |
+| 400 | `E_PAYLOAD` | 请求体 `Content-Length` 非法、不是 JSON 对象、`role` 不对、`name` 长度不对 |
+| 413 | `E_PAYLOAD` | 请求体超过 64 KiB |
 | 403 | `E_PAIRING_CLOSED` | 窗口没开、已过期，或已输错 5 次 |
 | 403 | `E_PAIRING_CODE` | 配对码不对，消息里带“还能试 N 次” |
 | 403 | `E_CONFIRM` | 要 `operator`，配对码对了，但 10 秒内没有人按背部确认键；没发令牌 |
@@ -624,4 +625,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 103 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 116 条），明细见 API-001 附录后的“测试”一节。
