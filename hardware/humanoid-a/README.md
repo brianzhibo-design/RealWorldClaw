@@ -2,7 +2,7 @@
 
 > **Summary.** RWC-H1A is the second design of the RWC wheeled humanoid: a printable "bone" exoskeleton around the H1 module core, a new head with swappable faces (F0–F3), and swappable hands on a magnetic wrist port (P1 parallel gripper with hard/soft fingertips, V1 suction hand, T1 stylus). It is a design draft: nothing has been printed or built and every number is a calculated design value. This directory holds drawings (PDF), BOM, calculation report and renders. Print files (STL/DXF) and the generator scripts are a separate release asset (see `assets/MANIFEST.md`). Robot software (daemon, firmware, MCP server, agent skill, manuals) is in [`software/humanoid-a/`](../../software/humanoid-a/). Hardware is CERN-OHL-W-2.0 (see the root `LICENSING.md`).
 
-最后更新：2026-12-14。
+最后更新：2026-12-16。
 
 ## 是什么
 
@@ -20,11 +20,11 @@
 
 - 设计稿，没有打印过任何零件，没有实物；所有数值都是计算值。
 - 物料清单的价格多数是估计，没有下过单。
-- 臂部舵机按计算书，肩、肘的持续扭矩约为额定值的 2 倍（短时峰值以内）；默认仍用 ST3215，可选 STS3250（两只约贵 ¥588）。
+- 臂部舵机按计算书，肩、肘的持续扭矩约为额定值的 2 倍（短时峰值以内）；肩 S1 默认已用 STS3250，肘 S3 默认用 ST3215，两只 S3 升级 STS3250 约贵 ¥1,176（单只差价 ¥587.8 × 2，整机约 ¥10,764）。
 
 ## 已知问题
 
-1. **P1 硬指尖卡扣偏紧，待改**：插入约 30–36 N、拔出约 85–105 N，应变偏大。改好前不要按这一版打硬指（详见 FH-001 第 9 节）。
+1. **P1 硬指尖（RWC-H1A-04-011）卡扣已改，待首件实测**：已加长两侧 0.6 mm 开缝至 z = 109.4 mm（顶 R0.3），并在插口顶面 z = 104.7 mm 以上卡扣臂背后开 0.8 mm 让位槽（顶 R0.4 切点 z = 109.0 mm、有效臂长 10.0–11.0 mm，接口尺寸与 TCP 108.5 mm 不变）。按 PETG E = 2000 MPa、μ = 0.20–0.30 的非耦合欧拉–伯努利悬臂梁（与计算书同口径）估算，插入由 30.2–36.4 N 降至 **6.8–8.2 N**，拔出由 83.7–103.6 N 降至 **15.5–19.2 N**，名义根部应变由 2.71–3.74% 降至 **1.00–1.22%**；但计入剪切、端转角与偏心轴向力矩 P-Δ 耦合后，插入约 **9.0–11.2 N**、拔出约 **10.7–12.6 N**（E = 1800 MPa 时 9.6–11.3 N；叠 R0.4 圆角柔度时 9.8–11.5 N，E = 1800 MPa 下可低至 8.8 N，相对 15–20 N 夹持/拖曳存在偏松脱扣风险）。打印须直立（插口朝下）并**仅在外侧加 5 mm brim（无内部/槽内支撑）**（底面臂端孤岛约 0.74–1.05 × 7.00 mm、高宽比约 15:1，R0.4 在 0.2 mm 层高仅 2 层阶梯且受 Z 向层间拉应力）；未打样，建议先单件试打并实测 20–50 次插拔（目标拔出力 ≥ 15 N，若 < 12 N 需改版），详见计算书第 16.10 节与 FH-001 第 9 节。
 2. 软指尖拔出力没算，首件要实测 ≥ 10 N。
 3. 效果图在零件最后几处小改之前渲染，细节可能和图纸有出入；以图纸为准。
 4. 物料清单里提到的腕口插头本体图 RWC-H1-06-002 画的是 H1 旧版（走线腔封着 1 mm 隔膜）；A 版用的是打通后的插头，打印文件在附件里。
