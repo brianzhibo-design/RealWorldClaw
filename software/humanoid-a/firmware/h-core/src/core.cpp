@@ -1151,10 +1151,18 @@ void Core::relax(Port& p) {
 void Core::safe_stop_all(uint8_t bit, uint8_t code, const char* reason, bool relax_all) {
   safe_ |= bit;
   for (auto& p : ports_) {
-    p.output = false;
-    if (p.st != PState::Ready) continue;
-    if (p.run.active) finish(p, "aborted", code, reason);
-    if (relax_all) relax(p); else halt(p);
+    if (p.st == PState::Ready) {
+      if (p.run.active) finish(p, "aborted", code, reason);
+      if (relax_all) {
+        p.output = false;
+        relax(p);
+      } else {
+        halt(p);   // 先按当前 p.output 发出 GOAL_SPEED=0 / GOAL_POS=当前，再关闭输出
+        p.output = false;
+      }
+    } else {
+      p.output = false;
+    }
   }
 }
 

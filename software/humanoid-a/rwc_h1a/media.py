@@ -104,14 +104,20 @@ class SimCameras:
 
 def say(text, sim=False):
     """念出来。返回是否真的发声。"""
-    if sim:
+    if sim or not isinstance(text, str):
+        return False
+    clean = "".join(" " if ch in "\r\n\t" else ch for ch in text
+                    if ch in "\r\n\t" or (ord(ch) >= 0x20 and ord(ch) != 0x7F)).strip()
+    if not clean:
         return False
     tts = shutil.which("espeak-ng")
     if not tts:
         return False
     try:
-        subprocess.Popen([tts, "-v", "cmn" if any("一" <= ch <= "鿿" for ch in text) else "en", "-s", "160", text],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(
+            [tts, "-v", "cmn" if any("一" <= ch <= "鿿" for ch in clean) else "en", "-s", "160", "--", clean],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
         return True
     except OSError:
         return False

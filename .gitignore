@@ -31,6 +31,7 @@ env/
 # === Build / Artifacts ===
 dist/
 build/
+build-host/
 *.log
 
 # === Secrets / Config ===

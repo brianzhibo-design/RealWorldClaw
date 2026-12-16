@@ -3,6 +3,8 @@ import asyncio
 import base64
 import json
 import os
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -360,6 +362,89 @@ class TestApi(unittest.TestCase):
         self.assertEqual(s.on_loop(s.robot.tool_offset, "right"), 120.0)   # 软指：抓取中心外移到前缘中段
         kit("hard")
         self.assertEqual(s.on_loop(s.robot.tool_offset, "right"), 108.5)
+
+    def _raw_tls_post(self, port, path, headers):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        req = f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in headers) + "\r\n"
+        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as raw:
+            with ctx.wrap_socket(raw, server_hostname="127.0.0.1") as sock:
+                sock.settimeout(2.0)
+                sock.sendall(req.encode("ascii"))
+                data = b""
+                while b"\r\n\r\n" not in data:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                head, _, rest = data.partition(b"\r\n\r\n")
+                status = int(head.split(b"\r\n", 1)[0].split(b" ")[1])
+                while not rest or not rest.rstrip().endswith(b"}"):
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    rest += chunk
+                return status, json.loads(rest) if rest else {}
+
+    def test_12_content_length_and_auth_order(self):
+        """A-03 回归：负数/非整数/重复 Content-Length 回 400 且不挂起，超限回 413，受保护端点先鉴权后读体。"""
+        port = self.s.api.port
+        agent_h = [("Authorization", "Bearer " + self.agent.token)]
+        for bad in ("-1", "abc", "+5", "1_0"):
+            st, body = self._raw_tls_post(port, "/v1/pair", [("Content-Length", bad)])
+            self.assertEqual((st, body.get("code")), (400, "E_PAYLOAD"), bad)
+            st, body = self._raw_tls_post(port, "/v1/tools/look", agent_h + [("Content-Length", bad)])
+            self.assertEqual((st, body.get("code")), (400, "E_PAYLOAD"), bad)
+        st, body = self._raw_tls_post(port, "/v1/pair", [("Content-Length", "2"), ("Content-Length", "2")])
+        self.assertEqual((st, body.get("code")), (400, "E_PAYLOAD"))
+        st, body = self._raw_tls_post(port, "/v1/pair", [("Content-Length", "70000")])
+        self.assertEqual((st, body.get("code")), (413, "E_PAYLOAD"))
+        st, body = self._raw_tls_post(port, "/v1/tools/look", agent_h + [("Content-Length", "70000")])
+        self.assertEqual((st, body.get("code")), (413, "E_PAYLOAD"))
+        st, body = self._raw_tls_post(port, "/v1/stop", [("Content-Length", "70000")])
+        self.assertEqual((st, body.get("code")), (401, "E_AUTH"))
+        st, body = self._raw_tls_post(port, "/v1/stop", [("Content-Length", "-1")])
+        self.assertEqual((st, body.get("code")), (401, "E_AUTH"))
+        st, body = self._raw_tls_post(port, "/v1/face_type", agent_h + [("Content-Length", "-1")])
+        self.assertEqual((st, body.get("code")), (403, "E_PERMISSION"))
+
+    def test_13_tls_silent_client_does_not_block(self):
+        """A-03 回归：静默 TCP 连接不得卡死 accept 或阻塞 POST /v1/stop，且握手超时后释放连接槽。"""
+        cert = os.path.join(self.s.tmp, "tls", "cert.pem")
+        key = os.path.join(self.s.tmp, "tls", "key.pem")
+        srv = ApiServer(self.s.robot, self.s.auth, self.s.loop, "127.0.0.1", 0, cert, key,
+                        handshake_timeout=0.8, max_workers=3).start()
+        try:
+            url = f"https://127.0.0.1:{srv.port}"
+            with socket.create_connection(("127.0.0.1", srv.port), timeout=2.0) as silent:
+                t0 = time.monotonic()
+                res = RobotAPI(url, self.operator.token, self.operator.fingerprint, timeout=2.0).stop()
+                elapsed = time.monotonic() - t0
+                self.assertTrue(res["ok"])
+                self.assertLess(elapsed, 0.6)
+                silent.settimeout(2.5)
+                try:
+                    self.assertEqual(silent.recv(16), b"")
+                except (ConnectionResetError, BrokenPipeError):
+                    pass
+            # 槽位占满时立刻关闭多余连接，超时释放后可恢复正常请求
+            hogs = [socket.create_connection(("127.0.0.1", srv.port), timeout=2.0) for _ in range(3)]
+            try:
+                time.sleep(0.05)
+                with socket.create_connection(("127.0.0.1", srv.port), timeout=1.0) as extra:
+                    extra.settimeout(0.5)
+                    try:
+                        self.assertEqual(extra.recv(16), b"")
+                    except (ConnectionResetError, BrokenPipeError):
+                        pass
+            finally:
+                for s in hogs:
+                    s.close()
+            time.sleep(1.0)
+            self.assertTrue(RobotAPI(url, self.operator.token, self.operator.fingerprint, timeout=2.0).stop()["ok"])
+        finally:
+            srv.stop()
 
 
 if __name__ == "__main__":
