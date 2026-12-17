@@ -224,7 +224,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       prevAria: "Previous view",
       nextAria: "Next view",
       renderDisclaimer:
-        "CAD renders predate minor late edits and the dual-6806 wheel-bay widening (+19 mm track radius); PDF drawings take precedence.",
+        "Full-body and base renders reflect the widened dual-6806-2RS wheel bay (+19 mm track radius); upper-body, head, face, and hand views show those sub-assemblies only. CAD renders, not photographs; PDF drawings take precedence.",
       downloadHeading: "Source files",
       downloadRelease: `STL/DXF & CAD scripts (${S.releaseTag})`,
       downloadDrawings: `Browse ${S.printing.drawingPdfCount} PDF drawings`,
@@ -345,7 +345,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           title: "X-omni wheeled base & spine column",
           alt: "RWC-H1A four-wheel omni base CAD render",
           caption:
-            "Four Ø100 mm double-row omni wheels with compliant TPU 95A ring struts. Render predates the dual-6806 wheel-bay widening (+19 mm track radius); see PDF drawings.",
+            "Four Ø100 mm double-row omni wheels with compliant TPU 95A ring struts and the widened dual-6806-2RS wheel bay (+19 mm track radius). CAD render; PDF drawings take precedence.",
           notes: [
             "±2° rear rocker beam keeps wheel contact; TPU straight struts absorb twist.",
             "Single central waist H-port atop the ribbed 150 mm 2020 spine core.",
@@ -544,7 +544,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         "Core Board H schematic draft has NOT run KiCad ERC and contains TBD-PINOUT placeholders; no routed PCB, Gerber, or PnP files exist, and all other H1A custom boards remain un-drawn — do not manufacture or energize.",
         "Firmware and software have never run on a real ESP32-S3 or Raspberry Pi; no measured torque, thermal, or runtime data.",
         `${S.bom.estimatedPct}% of the BOM is estimated (excl. NRE, MOQ, shipping); 5 V rail margin and shoulder 12 V peak overlap need schematic lock-in.`,
-        "No safety certification and no human or proximity sensors; renders predate the dual-6806 wheel-bay widening (+19 mm track radius) and minor late CAD edits (drawings take precedence).",
+        "No safety certification and no human or proximity sensors; full-body and base renders reflect the widened dual-6806-2RS wheel bay (+19 mm track radius), though all images are CAD renders (not photographs) and PDF drawings take precedence.",
         `${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) remain pending physical/STEP hole verification; repository is paused from active maintenance.`,
       ],
     },
@@ -631,7 +631,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       tablistAria: "RWC-H1A 渲染视角切换",
       prevAria: "上一个视角",
       nextAria: "下一个视角",
-      renderDisclaimer: "效果图在最新小改及双 6806 轮舱加宽（轮心半径 +19 mm）之前渲染，细节以工程图 PDF 为准。",
+      renderDisclaimer:
+        "整机与底盘渲染图已更新为加宽后的双 6806-2RS 轮舱（轮心半径 +19 mm）；上半身、头部、面部与手部视图仅展示对应局部组件。均为 CAD 渲染图，非实物照片；以工程图 PDF 为准。",
       downloadHeading: "源文件",
       downloadRelease: `STL/DXF 与生成脚本（${S.releaseTag}）`,
       downloadDrawings: `查看 ${S.printing.drawingPdfCount} 张工程图 PDF`,
@@ -752,7 +753,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           title: "四轮全向底盘与腰椎柱",
           alt: "RWC-H1A 四轮全向底盘渲染图",
           caption:
-            "四只 Φ100 mm 双排全向轮配合 TPU 95A 柔性侧环梁直杆。渲染图早于双 6806 轮舱加宽（轮心半径 +19 mm），以工程图 PDF 为准。",
+            "四只 Φ100 mm 双排全向轮配合 TPU 95A 柔性侧环梁直杆，已体现加宽后的双 6806-2RS 轮舱（轮心半径 +19 mm）。CAD 渲染图；以工程图 PDF 为准。",
           notes: [
             "后摆梁可转 ±2° 保持接地，TPU 95A 直杆弯曲吸收形变。",
             "150 mm 2020 铝型材腰椎芯顶部集成中央腰口 H 型接口。",
@@ -948,7 +949,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         "核心板 H 版原理图草案尚未运行 KiCad ERC 且含 TBD-PINOUT 占位符号；尚无布线 PCB、Gerber 与贴片坐标文件，其余 H1A 自研电路板均未绘制——请勿制板或通电。",
         "固件与软件从未在真实 ESP32-S3 或树莓派上运行；缺少实测扭矩、温升与续航数据。",
         `BOM 中 ${S.bom.estimatedPct}% 为估价项（不含 NRE、MOQ 与运费）；5 V 余量与肩口 12 V 峰值叠加待原理图定型解决。`,
-        "无安全认证，不含人体或近距安全传感器；渲染图早于双 6806 轮舱加宽（轮心半径 +19 mm）及最新几处小改，以图纸为准。",
+        "无安全认证，不含人体或近距安全传感器；整机与底盘渲染图已反映双 6806-2RS 轮舱加宽（轮心半径 +19 mm），但全部画面仍为 CAD 渲染图（非实物照片），细节以工程图 PDF 为准。",
         `另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）孔位待实物 / STEP 核对补全；仓库目前暂停主动维护。`,
       ],
     },
