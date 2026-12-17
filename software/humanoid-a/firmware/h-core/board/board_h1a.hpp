@@ -1,7 +1,7 @@
 // RWC-H1A 核心板（H Core）引脚表。模组：ESP32-S3-WROOM-1-N8（8 MB 闪存，无 PSRAM）。
 // 以核心板原理图为准；改板只改这一个文件。
 // 固定用途：GPIO 19/20 = 原生 USB（直连树莓派，产品名 "RWC H Core"）；43/44 = UART0（J3 管理口：日志、烧录）。
-// 不用的脚：0、3、45、46（上电采样脚），26–32（闪存），33–37（留给带 PSRAM 的模组）。空闲：2、48。
+// 不用的脚：0、3、45、46（上电采样脚），26–32（闪存），33–37（留给带 PSRAM 的模组）。无剩余空闲脚（2、48 已分配给 DET 硬件锁存）。
 #pragma once
 #include <cstdint>
 
@@ -23,7 +23,7 @@ constexpr uint8_t MUX_ADDR = 0x70, EXP_ADDR = 0x21;
 //   P0.0–0.3 口 0..3 的 5 V 使能（TPS2557 EN，高有效）；USB 开关 TS3USB221 的 /OE 由同一根线经 74LVC04 反相驱动，
 //            所以 5 V 一开 USB 就接通（核心的 usb() 在这块板上不单独控制）；
 //   P0.4–0.7 口 0..3 的 12 V 使能（TPS25982 EN，高有效）；
-//   P1.0–1.3 口 0..3 的故障输入（两只 eFuse 的 FLT 线或，低 = 故障）；
+//   P1.0–1.3 口 0..3 的故障输入（两只 eFuse 的 FLT 与硬件锁存跳闸 LATCH_TRIP 线或，低 = 故障）；
 //   P1.4–1.6 确认键灯环 红/绿/蓝（高 = 亮）；P1.7 空。
 // 上电复位期间扩展口全是输入，EN 线靠板上 100 kΩ 下拉保持断电。
 constexpr uint8_t EXP_IN1 = 0x01, EXP_OUT0 = 0x02, EXP_OUT1 = 0x03, EXP_CFG0 = 0x06, EXP_CFG1 = 0x07;
@@ -31,8 +31,13 @@ constexpr uint8_t EXP_CFG0_VAL = 0x00, EXP_CFG1_VAL = 0x0F;
 
 // ---- 识别芯片单线：每口一根，2.2 kΩ 上拉到 3.3 V，开漏，标准速度。臂的 ID 线上同时挂着腕部模块的芯片。
 constexpr int ID_PIN[4] = {10, 11, 12, 21};
-// ---- 在位检测：DET 低 = 模块在位（板上 10 kΩ 上拉）。
+// ---- 在位检测与硬件锁存：DET 低 = 模块在位（板上 10 kΩ 上拉）。
+// 核心板 H 草案（hardware/humanoid-a/electronics/core-board-h/）在 4 口各加一颗 D 触发器锁存（未上板实测）：
+//   SYS_ARM 低 = 异步清零全部 4 口锁存并复位 TCA9546A（板上 10 kΩ 下拉，启动与软复位保持低）；
+//   LATCH_RST = 4 口共用短脉冲（0 → 1 → 0，板上 10 kΩ 下拉），经 U52 与 ~EN_5V_MCU 相与，仅布防 EN_5V_MCU=0 且在位的口。
 constexpr int DET_PIN[4] = {38, 39, 40, 41};
+constexpr int PIN_LATCH_RST = 2;   // 硬件锁存布防脉冲（高脉冲，常态必须保持低；非启动脚）
+constexpr int PIN_SYS_ARM = 48;    // 全板锁存总使能（高 = 允许布防；低 = 清零全部锁存并复位 TCA9546A；非启动脚）
 
 // ---- 机身
 constexpr int ESTOP_SENSE = 42;   // 急停按下 = 高。急停本身直接断 12 V 继电器线圈；这里只读状态。

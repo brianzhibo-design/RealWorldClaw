@@ -115,6 +115,7 @@ class Core {
   uint32_t last_rx_ = 0;
   uint8_t safe_ = 0;                 // bit0 上位机超时，bit1 急停，bit2 电池过低
   bool estop_ = false;
+  bool disarmed_ = false;            // 硬件 DET 锁存总使能（SYS_ARM）已拉低（启动期间或急停待恢复）
   uint16_t seq_ = 0;
   uint32_t last_tick_ = 0;
   uint32_t confirm_down_ = 0;
@@ -180,6 +181,7 @@ class Core {
   bool identify(Port& p);
   void attach_ready(Port& p);
   void detach(Port& p, const char* why);
+  void rearm_ports();
   // 动作
   int check_invoke(Port& p, const ActionSpec& a, const mp::Doc& d, const mp::Val* args, int caller, double* applied,
                    bool& clamped, char* detail, size_t dcap);

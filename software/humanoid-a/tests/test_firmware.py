@@ -235,12 +235,16 @@ class FwHardware(FwCase):
         self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
         self.assertEqual(self.core.state()["led"], 1)                          # 保护停止：灯环红（在重新握手清 S_HOST 前检查）
         await self.c._do_hello()
-        self.core.set_estop(True)                                             # 急停：断力
+        self.core.set_estop(True)                                             # 急停：断力且硬件锁存立即撤防
         await self.wait_event("estop_pressed")
         self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
+        self.assertEqual(self.core.cmd("pwr 1"), "0")
         self.core.set_estop(False)
         await self.wait_event("estop_released")
+        self.assertEqual(self.core.cmd("pwr 1"), "0")                         # 松开急停后锁存保持撤防，直到人工 resume
+        self.assertFalse(any(e.get("event") == "overcurrent" for e in self.events))
         await self.resume()
+        self.assertEqual(self.core.cmd("pwr 1"), "3")
         self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
         await asyncio.sleep(0.05)
         self.assertEqual(self.core.state()["led"], 2)                          # 恢复后：绿

@@ -44,14 +44,16 @@ class SimHal : public rwc::Hal {
   void host_write(const uint8_t* buf, size_t n) override;
   bool det(int port) override { return port >= 0 && port < 4 && mod[port].present && swap_ms[port] == 0; }
   bool read_id(int port, int index, uint8_t out[128]) override;
-  void power_5v(int port, bool on) override { p5[port] = on; }
-  void power_12v(int port, bool on) override { p12[port] = on; }
-  bool efuse_fault(int port) override { return efuse[port]; }
-  void usb(int port, bool on) override { usbon[port] = on; }
+  void power_5v(int port, bool on) override;
+  void power_12v(int port, bool on) override;
+  bool efuse_fault(int port) override;
+  void usb(int port, bool on) override { if (port >= 0 && port < 4) usbon[port] = on; }
+  void set_sys_arm(bool on) override;
+  void pulse_latch_rst() override;
   size_t bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t timeout_us) override;
   bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) override;
   bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) override;
-  bool estop() override { return estop_on; }
+  bool estop() override;
   bool confirm_button() override { return confirm_until > millis() || confirm_hold; }
   float vbat() override { return vb; }
   void led(uint8_t rgb) override { led_rgb = rgb; }
@@ -60,6 +62,17 @@ class SimHal : public rwc::Hal {
   // ---- 测试控制
   void attach(int port, const std::string& key, const uint8_t img[128]);
   void detach(int port);
+  void bounce(int port);                     // 模拟两次轮询之间的瞬断弹回（< 10 ms）：不删除模块，仅触发硬件锁存异步清零
+  void soft_reset();                         // 模拟 ESP32-S3 软复位/看门狗重启：SYS_ARM 回低，TCA9535 保留 p5/p12
+  void set_estop(bool on);
+  void set_prebreak(int port, bool open);
+  void set_por(bool active);
+  void update_latch();                       // 按 core-board-h 门级关系（U8–U10、U13、U51–U54）推进锁存与供电
+  bool rst_sys() const;                      // ~RST_SYS = ~POR & SYS_ARM & ~ESTOP_SENSE
+  bool eff_5v(int port) const;               // EN_5V_EFF = EN_5V_MCU & PORT_ARMED
+  bool eff_12v(int port) const;              // EN_12V_EFF = EN_12V_MCU & PORT_ARMED
+  bool eff_usb(int port) const;              // USB_OE_N = ~EN_5V_EFF
+  bool latch_trip(int port) const;           // LATCH_TRIP = EN_5V_MCU & ~PORT_ARMED（经 Q01 线或拉低 ~FLT）
   void step(float dt);                       // 每拍物理推进
   SimServo* servo(int bus, uint8_t id);
   float grip_width(int port);                // 夹爪实际开口（mm）
@@ -67,6 +80,12 @@ class SimHal : public rwc::Hal {
   int fd = -1;
   SimModule mod[6];
   bool p5[4] = {false}, p12[4] = {false}, usbon[4] = {false}, efuse[4] = {false};
+  bool por_n = true, sys_arm = false, latch_rst = false;
+  bool prebreak[4] = {false}, armed[4] = {false}, prev_clk[4] = {false};
+  bool mux_reset = true;                     // TCA9546A ~RESET：!rst_sys() 时置 true，恢复后首次 I²C 访问清零
+  uint32_t latch_pulses = 0;
+  bool use_fake_clock = false;
+  uint32_t fake_ms = 0;
   uint32_t swap_ms[4] = {0};                 // 换模块：拔出状态持续到这个时刻
   std::string swap_key[4];
   uint8_t swap_img[4][128];
@@ -85,6 +104,7 @@ class SimHal : public rwc::Hal {
 
  private:
   bool powered(const SimServo& s) const;
+  void sync_power();
   void make_devices(int port);
   uint64_t t0_;
 };

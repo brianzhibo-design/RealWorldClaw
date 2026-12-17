@@ -26,6 +26,7 @@ SimHal::SimHal() {
 }
 
 uint64_t SimHal::micros() {
+  if (use_fake_clock) return static_cast<uint64_t>(fake_ms) * 1000u;
   uint64_t now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                            std::chrono::steady_clock::now().time_since_epoch()).count());
   return now - t0_;
@@ -47,6 +48,112 @@ void SimHal::host_write(const uint8_t* buf, size_t n) {
     buf += k;
     n -= static_cast<size_t>(k);
   }
+}
+
+void SimHal::power_5v(int port, bool on) {
+  if (port < 0 || port >= 4) return;
+  p5[port] = on;
+  update_latch();
+}
+
+void SimHal::power_12v(int port, bool on) {
+  if (port < 0 || port >= 4) return;
+  p12[port] = on;
+  update_latch();
+}
+
+bool SimHal::efuse_fault(int port) {
+  if (port < 0 || port >= 4) return false;
+  update_latch();
+  return efuse[port] || latch_trip(port);
+}
+
+void SimHal::set_sys_arm(bool on) {
+  sys_arm = on;
+  update_latch();
+}
+
+void SimHal::pulse_latch_rst() {
+  ++latch_pulses;
+  latch_rst = true;
+  update_latch();
+  latch_rst = false;
+  update_latch();
+}
+
+bool SimHal::estop() {
+  update_latch();
+  return estop_on;
+}
+
+bool SimHal::rst_sys() const { return por_n && sys_arm && !estop_on; }
+bool SimHal::eff_5v(int port) const { return port >= 0 && port < 4 && p5[port] && armed[port]; }
+bool SimHal::eff_12v(int port) const { return port >= 0 && port < 4 && p12[port] && armed[port]; }
+bool SimHal::eff_usb(int port) const { return eff_5v(port); }
+bool SimHal::latch_trip(int port) const { return port >= 0 && port < 4 && p5[port] && !armed[port]; }
+
+void SimHal::sync_power() {
+  for (int p = 1; p <= 2; ++p) {
+    if (!eff_5v(p)) { tca_out[p] = 0; tca_cfg[p] = 0xFF; }   // 臂板失 5 V 时 TCA9534 复位
+  }
+  for (auto& b : buses) {
+    for (auto& kv : b.second) {
+      SimServo& s = kv.second;
+      bool on = powered(s);
+      if (on && !s.was_powered) {            // 上电：RAM 从 EEPROM 重新装载，力矩限制 = 最大力矩
+        std::memcpy(s.reg, s.eeprom, sizeof(s.eeprom));
+        std::memcpy(s.reg + 0x30, s.reg + 0x10, 2);
+        s.reg[0x28] = 0;
+      } else if (!on && s.was_powered) {     // 断电：易失性力矩使能立即清零
+        s.reg[0x28] = 0;
+      }
+      s.was_powered = on;
+    }
+  }
+}
+
+void SimHal::update_latch() {
+  bool sys = rst_sys();
+  if (!sys) mux_reset = true;
+  for (int i = 0; i < 4; ++i) {
+    bool present = mod[i].present && swap_ms[i] == 0;
+    bool det_ok = sys && !prebreak[i] && present;            // U13 & U51: ~RST_SYS & ~PB_FILT & ~DET_N
+    bool clk = latch_rst && !p5[i];                          // U52: LATCH_RST & ~EN_5V_MCU
+    if (!det_ok) armed[i] = false;                           // U53 ~CLR 异步低有效清零
+    else if (clk && !prev_clk[i]) armed[i] = true;           // U53 上升沿采样 D = DET_OK (= 1)
+    prev_clk[i] = clk;
+  }
+  sync_power();
+}
+
+void SimHal::bounce(int port) {
+  if (port < 0 || port >= 4 || !mod[port].present) return;
+  mod[port].present = false;
+  update_latch();
+  mod[port].present = true;
+  update_latch();
+}
+
+void SimHal::soft_reset() {
+  sys_arm = false;
+  latch_rst = false;
+  update_latch();
+}
+
+void SimHal::set_estop(bool on) {
+  estop_on = on;
+  update_latch();
+}
+
+void SimHal::set_prebreak(int port, bool open) {
+  if (port < 0 || port >= 4) return;
+  prebreak[port] = open;
+  update_latch();
+}
+
+void SimHal::set_por(bool active) {
+  por_n = !active;
+  update_latch();
 }
 
 bool SimHal::read_id(int port, int index, uint8_t out[128]) {
@@ -100,6 +207,7 @@ void SimHal::attach(int port, const std::string& key, const uint8_t img[128]) {
     mod[port].key = key;
     std::memcpy(mod[port].img, img, 128);
     make_devices(port);
+    update_latch();
     return;
   }
   mod[port] = SimModule();
@@ -107,6 +215,7 @@ void SimHal::attach(int port, const std::string& key, const uint8_t img[128]) {
   mod[port].key = key;
   std::memcpy(mod[port].img, img, 128);
   make_devices(port);
+  update_latch();
 }
 
 void SimHal::detach(int port) {
@@ -115,12 +224,13 @@ void SimHal::detach(int port) {
     if (it->second.owner == port) it = buses[bus].erase(it); else ++it;
   }
   mod[port].present = false;
+  update_latch();
 }
 
 bool SimHal::powered(const SimServo& s) const {
-  if (s.owner < 4) return p12[s.owner] && mod[s.owner].present;
+  if (s.owner < 4) return eff_12v(s.owner) && mod[s.owner].present;
   int par = parent_of(s.owner);
-  return p12[par] && mod[par].present && mod[par].key == "arm-h1a" && (tca_out[par] & 0x10) && mod[s.owner].present;
+  return eff_12v(par) && eff_5v(par) && mod[par].present && mod[par].key == "arm-h1a" && (tca_out[par] & 0x10) && mod[s.owner].present;
 }
 
 SimServo* SimHal::servo(int bus, uint8_t id) {     // 同一总线上同号的舵机：取有电的那只
@@ -136,6 +246,8 @@ SimServo* SimHal::servo(int bus, uint8_t id) {     // 同一总线上同号的�
 }
 
 size_t SimHal::bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t) {
+  update_latch();
+  if (bus < 0 || bus >= 4 || !armed[bus]) return 0;          // SEL_ACT = SEL & PORT_ARMED（未布防时缓冲器高阻）
   if (n < 6 || tx[0] != 0xFF || tx[1] != 0xFF) return 0;
   uint8_t id = tx[2], len = tx[3], ins = tx[4];
   if (static_cast<size_t>(len) + 4 != n || chk(tx + 2, static_cast<size_t>(len) + 1) != tx[n - 1]) return 0;
@@ -190,9 +302,12 @@ float SimHal::grip_width(int port) {
 }
 
 bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) {
+  update_latch();
+  if (!rst_sys()) return false;                              // TCA9546A ~RESET 处于低电平复位态
+  mux_reset = false;
   int bus = bus_of(port);
   // 臂板 TCA9534（5 V 供电）
-  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && p5[bus]) {
+  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && eff_5v(bus)) {
     int w = bus == 1 ? 4 : 5;
     uint8_t in = 0xFF;
     in = static_cast<uint8_t>((in & ~0x11) | (tca_out[bus] & 0x11));
@@ -206,7 +321,7 @@ bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t 
   }
   // 腕口模块：要臂板开了腕口 5 V
   int wport = port >= 4 ? port : -1;
-  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && (tca_out[bus] & 0x01);
+  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && eff_5v(bus) && (tca_out[bus] & 0x01);
   if (addr == 0x2A && wrist_on && mod[wport].key == "hand-p1") {   // NAU7802
     if (mod[wport].nau_dead) return false;
     if (reg == 0x12 && n == 3) {
@@ -228,7 +343,7 @@ bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t 
     for (size_t k = 0; k < n; ++k) buf[k] = mod[wport].sreg[(reg + k) & 0xFF];
     return true;
   }
-  if (addr == 0x6A && port == 3 && mod[3].present && mod[3].key == "base-h1a" && p5[3]) {   // IMU
+  if (addr == 0x6A && port == 3 && mod[3].present && mod[3].key == "base-h1a" && eff_5v(3)) {   // IMU
     uint8_t r[0x30] = {0};
     r[0x0F] = 0x6A;
     float t = tilt * PI_F / 180.0f, d = tilt_dir * PI_F / 180.0f;
@@ -243,17 +358,21 @@ bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t 
 }
 
 bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) {
+  update_latch();
+  if (!rst_sys()) return false;                              // TCA9546A ~RESET 处于低电平复位态
+  mux_reset = false;
   int bus = bus_of(port);
-  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && p5[bus]) {
+  if (addr == 0x20 && (bus == 1 || bus == 2) && mod[bus].present && mod[bus].key == "arm-h1a" && eff_5v(bus)) {
     for (size_t k = 0; k < n; ++k) {
       uint8_t r = static_cast<uint8_t>(reg + k);
       if (r == 1) tca_out[bus] = buf[k];
       if (r == 3) tca_cfg[bus] = buf[k];
     }
+    sync_power();
     return true;
   }
   int wport = port >= 4 ? port : -1;
-  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && (tca_out[bus] & 0x01);
+  bool wrist_on = wport >= 0 && mod[wport].present && mod[bus].present && mod[bus].key == "arm-h1a" && eff_5v(bus) && (tca_out[bus] & 0x01);
   if (addr == 0x2A && wrist_on && mod[wport].key == "hand-p1") {   // NAU7802：复位、上电、校准（校准立即完成）
     SimModule& m = mod[wport];
     if (m.nau_dead) return false;
@@ -276,7 +395,7 @@ bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, 
     if (reg == 0x05 && (buf[0] & 0x02) && m.sreg[0x3F] == 1) { m.sreg[0x3F] = 3; m.act_t = -1; }
     return true;
   }
-  if (addr == 0x6A && port == 3 && mod[3].present && p5[3]) return true;
+  if (addr == 0x6A && port == 3 && mod[3].present && eff_5v(3)) return true;
   return false;
 }
 
@@ -286,17 +405,12 @@ void SimHal::step(float dt) {
   for (int p = 0; p < 4; ++p) {
     if (swap_ms[p] && now >= swap_ms[p]) swap_ms[p] = 0;
   }
+  update_latch();
   if (confirm_until && now >= confirm_until) confirm_until = 0;
   for (auto& b : buses) {
     for (auto& kv : b.second) {
       SimServo& s = kv.second;
       bool on = powered(s);
-      if (on && !s.was_powered) {            // 上电：RAM 从 EEPROM 重新装载，力矩限制 = 最大力矩
-        std::memcpy(s.reg, s.eeprom, sizeof(s.eeprom));
-        std::memcpy(s.reg + 0x30, s.reg + 0x10, 2);
-        s.reg[0x28] = 0;
-      }
-      s.was_powered = on;
       if (!on || !s.reg[0x28] || s.reg[0x21] == 1) continue;   // 没电、没上力或轮模式：位置不跟
       uint16_t goal = rd16(s.reg + 0x2A);
       if (s.owner >= 4 && mod[s.owner].key == "hand-p1") {      // 夹爪：碰到物体后被挡住，力不超过力矩上限

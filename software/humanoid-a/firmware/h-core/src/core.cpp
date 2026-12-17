@@ -96,8 +96,17 @@ const char* pstate_name(PState s) {
 }
 
 Core::Core(Hal& hal) : hal_(hal) {
-  for (int i = 0; i < NPORT; ++i) ports_[i].id = i;
+  disarmed_ = true;
+  hal_.set_sys_arm(false);                                   // 初始化期间保持全部硬件锁存撤防
+  for (int i = 0; i < NPORT; ++i) {
+    ports_[i].id = i;
+    if (i < 4) power(i, false, false);                       // 清零 EN_5V_MCU / EN_12V_MCU（应对软复位后 TCA9535 残留）
+  }
   last_tick_ = hal_.millis();
+  if (!hal_.estop()) {                                       // 非急停状态下才允许后续按口脉冲布防（各口仍未布防）
+    hal_.set_sys_arm(true);
+    disarmed_ = false;
+  }
 }
 
 // ================================================================ 上位机链路
@@ -269,7 +278,15 @@ void Core::h_hello(const mp::Doc& d, uint16_t ref) {
   for (auto& s : subs_) s.used = false;                 // 新会话：订阅清空，上位机重订
   if (safe_ & S_HOST) {
     safe_ &= static_cast<uint8_t>(~S_HOST);
-    if (!safe_) for (auto& p : ports_) p.output = true;
+    poll_estop();
+    if (!safe_) {
+      bool rearmed = disarmed_;
+      if (disarmed_) rearm_ports();
+      for (auto& p : ports_) {
+        p.output = true;
+        if (rearmed && p.st == PState::Ready) halt(p);
+      }
+    }
   }
   mp::Writer w(tx_, sizeof(tx_));
   w.map(8);
@@ -1012,7 +1029,53 @@ void Core::detach(Port& p, const char* why) {
   sys_event(p.id, "port_detached");
 }
 
+void Core::rearm_ports() {
+  if (estop_ || safe_ != 0) return;
+  for (int i = 0; i < 4; ++i) power(i, false, false);        // 确保所有口 EN_5V_MCU=0，不被 U52 封锁
+  hal_.set_sys_arm(true);
+  disarmed_ = false;
+  bool any_ready = false;
+  for (int i = 0; i < 4; ++i) {
+    if (ports_[i].st != PState::Ready) continue;
+    if (!hal_.det(i)) { detach(ports_[i], "模块被拔出"); continue; }
+    any_ready = true;
+  }
+  if (any_ready) hal_.pulse_latch_rst();                     // 仅在有在位就绪口时发一次脉冲布防
+  // 为保持与既有 resume 即刻返回就绪态的协议契约一致，此处直接恢复已就绪口的 5 V/12 V（未上板实测）。
+  for (int i = 0; i < 4; ++i) {
+    if (ports_[i].st != PState::Ready) continue;
+    power(i, true, true);
+    if (hal_.efuse_fault(i)) continue;                       // 例如预断开关仍断开：交由同拍 port_fsm 置 Fault 并断电
+    if (key_is(ports_[i], "arm-h1a")) {
+      tca_write(i, 0x03, 0xEE);                              // 臂板 TCA9534 失 5 V 后恢复 P0/P4 输出配置
+      tca_write(i, 0x01, 0x00);
+    }
+    if (key_is(ports_[i], "base-h1a") && ports_[i].imu) {
+      uint8_t c = 0x40;
+      hal_.i2c_write(i, IMU, 0x10, &c, 1);                   // IMU 失 5 V 后恢复采样率配置
+    }
+  }
+  for (int c = 4; c < NPORT; ++c) {
+    if (ports_[c].st != PState::Ready) continue;
+    int par = PARENT[c];
+    if (ports_[par].st != PState::Ready || hal_.efuse_fault(par)) continue;
+    if (!det(c)) { detach(ports_[c], "模块被拔出"); continue; }
+    power(c, true, true);
+    if (key_is(ports_[c], "hand-p1")) {
+      ports_[c].nau_err = 0;
+      if (!nau_init(ports_[c])) sfmt(ports_[c].detail, sizeof(ports_[c].detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
+      cap_gripper(ports_[c]);
+      if (!ports_[c].cap_ok && !ports_[c].detail[0]) sfmt(ports_[c].detail, sizeof(ports_[c].detail), "夹爪舵机力矩上限没核实，不能合拢");
+    }
+    if (ports_[c].spec && ports_[c].spec->smart) {
+      uint8_t wdt = 50;
+      hal_.i2c_write(c, SMART, 0x07, &wdt, 1);
+    }
+  }
+}
+
 void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
+  if (p.id >= 4 && disarmed_) return;                        // 急停期间父口 5 V 与 TCA9546A 断电复位，不轮询腕口以免误判拔出
   bool present = det(p.id);
   switch (p.st) {
     case PState::Empty:
@@ -1020,6 +1083,7 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
       break;
     case PState::Detect:
       if (!present) { p.st = PState::Empty; break; }
+      if (disarmed_) break;                                  // 急停或待恢复期间不识别、不布防
       if (now - p.t < 50) break;                             // 插拔消抖 50 ms
       if (!can_id) break;                                    // 每拍最多 1 口执行阻塞 identify，避免多口同时卡顿
       can_id = false;
@@ -1030,6 +1094,11 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
         sys_event(p.id, "port_attached", kv, 2);
         break;
       }
+      if (p.id < 4) {
+        poll_estop();                                        // 阻塞读 ID 期间若按下急停：立即撤防且不发脉冲
+        if (disarmed_) { p.rec_ok = false; p.spec = nullptr; break; }
+        hal_.pulse_latch_rst();                              // EN_5V_MCU 此时为 0：脉冲布防该口（U52 屏蔽所有 EN_5V_MCU=1 的口）
+      }
       power(p.id, true, false);                              // 先 5 V（逻辑），20 ms 后无故障再开 12 V
       p.st = PState::Power5;
       p.t = hal_.millis();                                   // 用识别完成后的时刻计时，保证 5 V 稳定等待足 20 ms
@@ -1037,6 +1106,14 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
     case PState::Power5:
     case PState::Power12:
       if (!present) { detach(p, "模块被拔出"); break; }
+      if (disarmed_) {
+        power(p.id, false, false);
+        p.st = PState::Detect;
+        p.rec_ok = false;
+        p.spec = nullptr;
+        p.t = now;
+        break;
+      }
       if (now - p.t < (p.st == PState::Power5 ? 20u : 50u)) break;
       if (fault(p.id)) {
         power(p.id, false, false);
@@ -1050,6 +1127,7 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
       break;
     case PState::Ready:
       if (!present) { detach(p, "模块被拔出"); break; }
+      if (disarmed_) break;                                  // 急停期间硬件已撤防并清零 EN_5V_MCU，忽略由此引起的 ~FLT
       if (fault(p.id)) {
         if (p.run.active) finish(p, "aborted", E_OVERCURRENT, "过流");
         for (int c = 4; c < NPORT; ++c)
@@ -1679,6 +1757,25 @@ void Core::poll_estop() {
   bool es = hal_.estop();
   if (es && !estop_) {
     estop_ = true;
+    disarmed_ = true;
+    hal_.set_sys_arm(false);                                 // 同步撤防全部 4 口硬件锁存并复位 TCA9546A
+    uint32_t now = hal_.millis();
+    for (int i = 0; i < 4; ++i) {
+      power(i, false, false);                                // 清零 EN_5V_MCU / EN_12V_MCU（避免 LATCH_TRIP 假报过流）
+      if (ports_[i].st == PState::Power5 || ports_[i].st == PState::Power12) {
+        ports_[i].st = PState::Detect;
+        ports_[i].rec_ok = false;
+        ports_[i].spec = nullptr;
+        ports_[i].t = now;
+      }
+    }
+    for (int c = 4; c < NPORT; ++c) {
+      if (ports_[c].st == PState::Power5 || ports_[c].st == PState::Power12) {
+        ports_[c].st = PState::Empty;
+        ports_[c].rec_ok = false;
+        ports_[c].spec = nullptr;
+      }
+    }
     safe_stop_all(S_ESTOP, E_SAFE_STOP, "急停", true);
     sys_event(-1, "estop_pressed");
     Kv kv[1] = {ks("cause", "estop")};
@@ -1765,6 +1862,7 @@ void Core::tick() {
         if (safe_ != 0) {
           send_err(pd.ref, E_SAFE_STOP, "仍有其他保护停止未解除，请重新握手");
         } else {
+          if (disarmed_) rearm_ports();
           for (auto& p : ports_) {
             p.output = true;
             if (p.st == PState::Ready) halt(p);
@@ -1801,7 +1899,7 @@ void Core::tick() {
   }
   id_cursor_ = next_cursor;
   for (auto& p : ports_) {
-    if (p.st != PState::Ready) continue;
+    if (p.st != PState::Ready || disarmed_) continue;        // 急停撤防期间 5 V/12 V 与 TCA9546A 断电复位，不轮询总线以免误判传感器失联
     drive(p, dt, now);
     if (p.st != PState::Ready) continue;
     if (p.run.active && static_cast<int32_t>(now - p.run.deadline) > 0) { finish(p, "aborted", E_TIMEOUT, "deadline"); halt(p); }
