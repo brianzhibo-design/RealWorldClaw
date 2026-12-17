@@ -295,7 +295,7 @@ def base():
             "servos": [{"id": 11 + k, "joint": w, "model": "ST3215", "mode": "wheel", "steps_per_rev": 4096, "sign": -1,
                         "phi_deg": phi} for k, (w, phi) in enumerate((("w1_fr", 45.0), ("w2_fl", 135.0), ("w3_rl", 225.0), ("w4_rr", 315.0)))],
             "i2c": [{"addr": 0x6A, "part": "IMU（6 轴，型号未定）", "use": "倾角；预留"}],
-            "kinematics": {"type": "x_omni", "wheel_radius_mm": 50.0, "wheel_ring_radius_mm": 175.0,
+            "kinematics": {"type": "x_omni", "wheel_radius_mm": 50.0, "wheel_ring_radius_mm": 194.0,
                            "center_xy_mm": [0.0, -20.0],
                            "note": "轮轴沿径向向外，滚动方向沿切向；sign 首台逐轮核对"},
         },

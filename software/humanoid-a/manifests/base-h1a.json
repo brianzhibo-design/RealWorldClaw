@@ -984,7 +984,7 @@
   "kinematics": {
    "type": "x_omni",
    "wheel_radius_mm": 50.0,
-   "wheel_ring_radius_mm": 175.0,
+   "wheel_ring_radius_mm": 194.0,
    "center_xy_mm": [
     0.0,
     -20.0
