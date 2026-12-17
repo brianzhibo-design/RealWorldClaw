@@ -1,10 +1,13 @@
 import { H1A_SPECS, formatInt, formatRmb } from "@/lib/h1a-specs";
 import {
+  H1A_ELECTRONICS_URL,
   H1A_FIRMWARE_URL,
   H1A_HARDWARE_URL,
+  H1A_HARNESS_URL,
   H1A_HOST_URL,
   H1A_PROTOCOL_URL,
   LICENSING_URL,
+  RUST_PILOT_URL,
 } from "@/lib/site-links";
 
 export type Locale = "en" | "zh";
@@ -39,6 +42,7 @@ export interface StackLayer {
   license: string;
   description: string;
   href: string;
+  secondaryLink?: { label: string; href: string };
   showCommand?: boolean;
 }
 
@@ -79,7 +83,9 @@ export interface HomeCopy {
     downloadHeading: string;
     downloadRelease: string;
     downloadDrawings: string;
-    downloadCoreBoardH: string;
+    downloadElectronics: string;
+    downloadHarness: string;
+    downloadManifest: string;
     specsHeading: string;
     specsQualifier: string;
     specsFootnote: string;
@@ -155,8 +161,10 @@ export interface HomeCopy {
       releases: string;
       licensing: string;
       hardware: string;
-      coreBoardH: string;
+      electronics: string;
+      harness: string;
       software: string;
+      rustPilot: string;
       protocol: string;
       facesHands: string;
       privacy: string;
@@ -228,7 +236,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       downloadHeading: "Source files",
       downloadRelease: `STL/DXF & CAD scripts (${S.releaseTag})`,
       downloadDrawings: `Browse ${S.printing.drawingPdfCount} PDF drawings`,
-      downloadCoreBoardH: "Core Board H schematic draft",
+      downloadElectronics: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} KiCad drafts)`,
+      downloadHarness: "Pin-to-pin harness (HARNESS-001)",
+      downloadManifest: "Release manifest (MANIFEST.md)",
       specsHeading: "Key specifications",
       specsQualifier: "Estimated / calculated — zero hardware tested",
       specsFootnote:
@@ -436,7 +446,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       comboNote:
         "Both wrist ports are symmetric. Mix any two tools freely — swapping updates the agent’s active tool list automatically once re-seated and verified.",
       kitsHeading: "Optional printable kits",
-      kitsQualifier: "Excluded from main BOM · unprinted drafts",
+      kitsQualifier: "Excluded from main BOM · unprinted drafts · est.",
       kits: [
         {
           code: "G1",
@@ -460,11 +470,42 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
             { label: "Print time", value: `${S.optionKits.j1Hours} h · 0 fasteners` },
           ],
         },
+        {
+          code: "K1",
+          name: "Print calibration kit",
+          description:
+            "Three-piece first-print test set: 6806 bearing fit gauge, heat-set insert & pilot-hole coupon, and RWC-FT1 fingertip test socket. Zero fasteners or supports.",
+          metrics: [
+            { label: "Est. cost", value: formatRmb(S.optionKits.k1Rmb, 1) },
+            { label: "Mass / Print", value: `${S.optionKits.k1MassG} g · ${S.optionKits.k1Hours} h` },
+            { label: "Supports", value: "0 g" },
+          ],
+        },
+        {
+          code: "W-SHIM",
+          name: "Omni-wheel width shims",
+          description: `Five spacer thicknesses covering ${S.optionKits.wShimWheelRangeMm} wheels. Measure one real wheel first, then print only 1 matching size ×${S.optionKits.wShimPrintQty}.`,
+          metrics: [
+            { label: "Est. cost", value: `${formatRmb(S.optionKits.wShimMinRmb, 1)}–${formatRmb(S.optionKits.wShimMaxRmb, 1)}` },
+            { label: "Range", value: `${S.optionKits.wShimWheelRangeMm} · ${S.optionKits.wShimSizesCount} sizes` },
+            { label: "Print qty", value: `1 size ×${S.optionKits.wShimPrintQty}` },
+          ],
+        },
+        {
+          code: "M1",
+          name: "Lift maintenance stands",
+          description: `Set of ×${S.optionKits.m1Qty} support-free PETG risers for static bench bring-up (such as rwc base-test --wheels-lifted). Fits 2×2 on a 220 mm bed; zero fasteners.`,
+          metrics: [
+            { label: "Est. cost", value: formatRmb(S.optionKits.m1Rmb, 1) },
+            { label: "Mass / Print", value: `${S.optionKits.m1MassG} g · ${S.optionKits.m1Hours} h` },
+            { label: "Lift (0° / ±2°)", value: `${S.optionKits.m1StaticLiftMm} / ≥ ${S.optionKits.m1RockMinLiftMm} mm` },
+          ],
+        },
       ],
       legacy: {
         heading: "Earlier v2 3-port core board (Draft A)",
         tag: "Distinct from H1A’s 4-port board",
-        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.coreBoardPorts}-port Core Board H (which has a separate un-ERC’d, unrouted KiCad 10 schematic draft).`,
+        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries (which have separate un-ERC’d, unrouted KiCad 10+ schematic drafts across ${S.electronics.kicadProjectsCount} projects).`,
         captureNote:
           "The repository also retains the earlier single-arm capture-core software draft (rule-based checks during recording, LeRobot v3.0 export, simulation only).",
         imageAlt: "Earlier v2 3-port core board Draft A unrouted placement preview from KiCad",
@@ -478,7 +519,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       intro:
         "From CAD drawings and connector pinouts down to firmware and an agent-ready MCP bridge. You can boot the host stack and built-in simulator on any laptop without hardware.",
       diagramCaption:
-        "RWC-H1A system topology (PR-001). Each H-interface carries 15 pogo pins (6 power, 9 signal), 4 magnet pairs, and a 304 stainless mechanical latch.",
+        "RWC-H1A system topology (PR-001). Each H-interface carries 15 pogo pins (6 power, 9 signal, single-wire 1 Mbps half-duplex TTL servo bus), 4 magnet pairs, and a 304 stainless mechanical latch.",
       copyLabel: "Copy",
       copiedLabel: "Copied",
       inspectLabel: "Inspect",
@@ -487,14 +528,22 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Mechanical & CAD",
           path: "hardware/humanoid-a/",
           license: "CERN-OHL-W-2.0",
-          description: `${S.printing.drawingPdfCount} PDF engineering drawings (assemblies, exploded views, PC flat patterns, and every wrist tool), BOM, calculation report (JS-001), plus STL/DXF and build123d scripts in pre-release ${S.releaseTag}.`,
+          description: `${S.printing.drawingPdfCount} PDF engineering drawings (assemblies, exploded views, PC flat patterns, wrist tools, and calibration/bench kits), BOM (${formatInt(S.bom.cablesRows)} cable rows / ${formatInt(S.bom.cablesPcs)} pcs), calculation report (JS-001), plus STL/DXF and build123d scripts in pre-release ${S.releaseTag}.`,
           href: H1A_HARDWARE_URL,
+        },
+        {
+          name: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} drafts)`,
+          path: "hardware/humanoid-a/electronics/",
+          license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
+          description: `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries drafted across ${S.electronics.kicadProjectsCount} KiCad 10+ schematic projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets), automated verify_all.py, and pin-to-pin HARNESS-001. Un-ERC’d drafts (${S.electronics.tbdPinoutSymbols}/${S.electronics.tbdPinoutInstances} TBD-PINOUT); no PCB, Gerber, or PnP yet.`,
+          href: H1A_ELECTRONICS_URL,
+          secondaryLink: { label: "HARNESS-001", href: H1A_HARNESS_URL },
         },
         {
           name: "4-port interface & protocol",
           path: "RWC-H1A-PR-001",
           license: "Apache-2.0 / CC BY 4.0",
-          description: `${S.electronics.coreBoardPorts} load-bearing H-interface ports on Core Board H (neck, L/R shoulders, waist) plus ${S.electronics.wristSubPorts} parent-gated wrist sub-ports. ${S.electronics.hInterfaceContacts}-contact pogo array with 1-Wire DS28E07 ID and debounce → ID → 5 V → 12 V power sequencing.`,
+          description: `${S.electronics.coreBoardPorts} load-bearing H-interface ports on Core Board H (neck, L/R shoulders, waist) plus ${S.electronics.wristSubPorts} parent-gated wrist sub-ports. ${S.electronics.hInterfaceContacts}-contact pogo array, single-wire 1 Mbps half-duplex TTL bus, 1-Wire DS28E07 ID, and debounce → ID → 5 V → 12 V sequencing.`,
           href: H1A_PROTOCOL_URL,
         },
         {
@@ -505,19 +554,26 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           href: H1A_FIRMWARE_URL,
         },
         {
-          name: "Host, CLI & MCP",
+          name: "Host, CLI & MCP (Python)",
           path: "software/humanoid-a/rwc_h1a/",
           license: "Apache-2.0",
-          description: `Python stdlib-only runtime: rwc-robotd daemon (Python ${S.software.daemonPythonMin}+), CLI (rwc) & MCP bridge (rwc-mcp, Python ${S.software.cliPythonMin}+), built-in simulator, safety supervisor, LAN pairing, agent skill, and ${S.software.manualsCount} manuals.`,
+          description: `Python stdlib-only runtime: rwc-robotd daemon (Python ${S.software.daemonPythonMin}+), CLI (rwc, rwc doctor, rwc base-test --wheels-lifted) & MCP bridge (rwc-mcp, Python ${S.software.cliPythonMin}+), built-in simulator, safety supervisor, LAN pairing, agent skill, and ${S.software.manualsCount} manuals.`,
           href: H1A_HOST_URL,
           showCommand: true,
+        },
+        {
+          name: "Rust Pilot (rwc-pilot)",
+          path: "software/rust-pilot/",
+          license: "Apache-2.0",
+          description:
+            "Brain-agnostic deterministic Rust control stack (#![forbid(unsafe_code)] across 4 crates): 200 Hz default (50–1000 Hz) reflex loop, byte-exact h-core v2.1 codec, native stdio MCP, Skydive-ready egui desktop GUI (--features gui), local Ollama/vLLM/llama.cpp + opt-in gpt-6.1-terra / Gemini Live. 1.2 MiB headless / 5.4 MiB GUI on macOS arm64; host simulation only, untested on real hardware.",
+          href: RUST_PILOT_URL,
         },
         {
           name: "Multi-licensing",
           path: "LICENSING.md",
           license: "Open source",
-          description:
-            "Software: Apache-2.0. Hardware & CAD generator scripts (hardware/): CERN-OHL-W-2.0. Specifications (docs/specs/): CC BY 4.0. Exceptions: RWC_Core.kicad_sym, RWC_Core_H.kicad_sym, and rwc-module-standard-v1.md are CC BY-SA 4.0; earlier releases remain MIT.",
+          description: `Software: Apache-2.0. Hardware & CAD generator scripts (hardware/, including RWC_Passive_ID.kicad_sym): CERN-OHL-W-2.0. Specifications (docs/specs/): CC BY 4.0. Exceptions: ${S.electronics.ccBySaH1aSymLibs} H1A .kicad_sym libraries, RWC_Core.kicad_sym, and rwc-module-standard-v1.md are CC BY-SA 4.0; earlier releases remain MIT.`,
           href: LICENSING_URL,
         },
       ],
@@ -530,28 +586,28 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `Active maintenance and development are paused. Everything here is a design draft: zero physical hardware has been printed, built, or tested, and nothing is safety-certified (not CE, FCC, CCC, or ISO collaborative). Do not order parts or print the full ~${S.printing.printHours} h kit directly. Provided “AS IS”; use at your own risk.`,
       availableHeading: "Available in the repo now",
       available: [
-        `${S.printing.drawingPdfCount} PDF engineering drawings, itemized BOM, print plans, and JS-001 calculation report.`,
-        `STL/DXF files and generator scripts published under pre-release ${S.releaseTag}.`,
-        "Core Board H minimal KiCad 10 schematic draft (9 hierarchical sheets, 4 ports + DET hardware latch, verify_sch.py, TBD-PINOUT placeholders).",
-        "Swappable face shells (F0–F3), wrist modules (P1, V1, T1), optional G1 mount, and J1 puller jig.",
-        `Stdlib-only rwc_h1a daemon, simulator (--sim), CLI, MCP bridge, agent skill, ${S.software.manifestsCount} manifests, and ${S.software.manualsCount} manuals.`,
+        `${S.printing.drawingPdfCount} PDF engineering drawings, itemized BOM (${formatInt(S.bom.cablesRows)} cable rows / ${formatInt(S.bom.cablesPcs)} pcs), print plans, and JS-001 calculation report.`,
+        `STL/DXF files and generator scripts under pre-release ${S.releaseTag} (indexed in MANIFEST.md).`,
+        `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries have KiCad 10+ schematic drafts across ${S.electronics.kicadProjectsCount} projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets), verify_all.py, and pin-to-pin HARNESS-001.`,
+        "Swappable face shells (F0–F3), wrist modules (P1, V1, T1), and 5 optional printable kits (G1, J1, K1, W-SHIM, M1).",
+        `Stdlib-only rwc_h1a Python host (rwc-robotd, --sim, rwc doctor, rwc base-test, MCP bridge, ${S.software.manifestsCount} manifests, ${S.software.manualsCount} manuals) plus Rust Pilot (rwc-pilot) control stack.`,
         "Host-compiled h-core and head-display C++17 firmware with desktop unit and protocol checks.",
         "Earlier v2 8-contact module standard draft and 3-port Core Board Draft A KiCad 10 schematic.",
       ],
       missingHeading: "Not done yet / open gaps",
       missing: [
         "Zero physical prototypes — no part has been printed, assembled, weighed, or powered on.",
-        "Core Board H schematic draft has NOT run KiCad ERC and contains TBD-PINOUT placeholders; no routed PCB, Gerber, or PnP files exist, and all other H1A custom boards remain un-drawn — do not manufacture or energize.",
-        "Firmware and software have never run on a real ESP32-S3 or Raspberry Pi; no measured torque, thermal, or runtime data.",
-        `${S.bom.estimatedPct}% of the BOM is estimated (excl. NRE, MOQ, shipping); 5 V rail margin and shoulder 12 V peak overlap need schematic lock-in.`,
+        `All ${S.electronics.kicadProjectsCount} KiCad 10+ schematic projects are un-ERC’d drafts (${S.electronics.tbdPinoutSymbols}/${S.electronics.tbdPinoutInstances} TBD-PINOUT placeholders); zero routed PCB, Gerber, or PnP files exist — do not manufacture or energize.`,
+        "Firmware, Python host, and Rust Pilot have never run on real hardware (host simulation / loopback only); no measured torque, thermal, or runtime data.",
+        `${S.bom.estimatedPct}% of the BOM is estimated (excl. NRE, MOQ, shipping); power margins and un-priced items (e.g. 3× USB hubs) await schematic lock-in.`,
+        `Calculated physical bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); peak half-blocked convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
         "No safety certification and no human or proximity sensors; full-body and base renders reflect the widened dual-6806-2RS wheel bay (+19 mm track radius), though all images are CAD renders (not photographs) and PDF drawings take precedence.",
         `${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) remain pending physical/STEP hole verification; repository is paused from active maintenance.`,
       ],
     },
     footer: {
       mission: "Give every AI a body. / 让每个 AI 拥有身体。",
-      licenses:
-        "Software Apache-2.0 · Hardware CERN-OHL-W-2.0 · Specs CC BY 4.0 · RWC_Core / RWC_Core_H.kicad_sym CC BY-SA 4.0",
+      licenses: `Software Apache-2.0 · Hardware CERN-OHL-W-2.0 (incl. RWC_Passive_ID.kicad_sym) · Specs CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} H1A + RWC_Core.kicad_sym CC BY-SA 4.0`,
       archiveNote:
         "An earlier direction of this project (an open manufacturing network) stays in the repository for the record. Accounts and community features are no longer hosted on this site.",
       cols: {
@@ -565,8 +621,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
-        coreBoardH: "Core Board H (draft)",
+        electronics: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} drafts)`,
+        harness: "HARNESS-001",
         software: "software/humanoid-a",
+        rustPilot: "software/rust-pilot",
         protocol: "PR-001 Protocol",
         facesHands: "FH-001 Faces & Hands",
         privacy: "Privacy",
@@ -636,7 +694,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       downloadHeading: "源文件",
       downloadRelease: `STL/DXF 与生成脚本（${S.releaseTag}）`,
       downloadDrawings: `查看 ${S.printing.drawingPdfCount} 张工程图 PDF`,
-      downloadCoreBoardH: "核心板 H 版原理图草案",
+      downloadElectronics: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项）`,
+      downloadHarness: "针到针线束表（HARNESS-001）",
+      downloadManifest: "发布清单（MANIFEST.md）",
       specsHeading: "核心规格",
       specsQualifier: "全部为估算 / 计算值 · 未经真机测试",
       specsFootnote:
@@ -843,7 +903,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       comboAlt: "RWC-H1A 混装配置渲染图：F1 全屏面、右手 P1 夹爪、左手 V1 吸盘手",
       comboNote: "左右腕口完全对称，可自由混装不同末端；插拔校验完成后，agent 可用工具列表会自动同步更新。",
       kitsHeading: "选配打印套件",
-      kitsQualifier: "不计入整机 BOM · 尚未打样实测",
+      kitsQualifier: "不计入整机 BOM · 尚未打样实测 · 估价",
       kits: [
         {
           code: "G1",
@@ -867,11 +927,41 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
             { label: "打印时长", value: `${S.optionKits.j1Hours} h · 0 紧固件` },
           ],
         },
+        {
+          code: "K1",
+          name: "打印校准套件",
+          description: "3 件套首打测试件：6806 轴承配合规、热熔螺母与底孔试片、RWC-FT1 指尖口测试座。零紧固件、零支撑。",
+          metrics: [
+            { label: "估算成本", value: formatRmb(S.optionKits.k1Rmb, 1) },
+            { label: "重量 / 时长", value: `${S.optionKits.k1MassG} g · ${S.optionKits.k1Hours} h` },
+            { label: "支撑增量", value: "0 g" },
+          ],
+        },
+        {
+          code: "W-SHIM",
+          name: "全向轮宽垫片组",
+          description: `共 ${S.optionKits.wShimSizesCount} 种厚度，覆盖 ${S.optionKits.wShimWheelRangeMm} 全向轮。先购 1 只实物轮实测宽与孔距，仅打印匹配的单种 ×${S.optionKits.wShimPrintQty}。`,
+          metrics: [
+            { label: "估算成本", value: `${formatRmb(S.optionKits.wShimMinRmb, 1)}–${formatRmb(S.optionKits.wShimMaxRmb, 1)}` },
+            { label: "适配范围", value: `${S.optionKits.wShimWheelRangeMm} · ${S.optionKits.wShimSizesCount} 种` },
+            { label: "打印数量", value: `单选 1 种 ×${S.optionKits.wShimPrintQty}` },
+          ],
+        },
+        {
+          code: "M1",
+          name: "抬升维护支架",
+          description: `×${S.optionKits.m1Qty} 零支撑 PETG 支座，用于静态桌面调试（如 rwc base-test --wheels-lifted）。4 件可 2×2 排入 220 mm 热床，零紧固件。`,
+          metrics: [
+            { label: "估算成本", value: formatRmb(S.optionKits.m1Rmb, 1) },
+            { label: "重量 / 时长", value: `${S.optionKits.m1MassG} g · ${S.optionKits.m1Hours} h` },
+            { label: "抬高（0° / ±2°）", value: `${S.optionKits.m1StaticLiftMm} / ≥ ${S.optionKits.m1RockMinLiftMm} mm` },
+          ],
+        },
       ],
       legacy: {
         heading: "早期 v2 三口核心板（A 版草案）",
         tag: "非 H1A 四口核心板",
-        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 所用的 ${S.electronics.coreBoardPorts} 口核心板 H 版为不同设计（后者另有一份未跑 ERC、未布线的 KiCad 10 原理图草案）。`,
+        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 的 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板为不同设计（后者另含 ${S.electronics.kicadProjectsCount} 个未跑 ERC、未布线的 KiCad 10+ 原理图工程）。`,
         captureNote:
           "仓库同时保留早期单臂“采集核心”软件草案（采集期规则质检、导出 LeRobot v3.0 数据集，仅在仿真下自测）。",
         imageAlt: "早期 v2 三口核心板 A 版 KiCad 未布线摆放预览图",
@@ -884,7 +974,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       heading: "开放栈与接口",
       intro: "覆盖机械 CAD 图纸、接口协议、嵌入式固件与 agent MCP 桥。无需实体机器人，在普通电脑上即可启动内置模拟器体验上位机链路。",
       diagramCaption:
-        "RWC-H1A 系统拓扑（PR-001）。每个 H 型接口含 15 根弹簧顶针（电源 6、信号 9）、4 对磁铁与 304 不锈钢机械锁板。",
+        "RWC-H1A 系统拓扑（PR-001）。每个 H 型接口含 15 根弹簧顶针（电源 6、信号 9、单线 1 Mbps 半双工 TTL 舵机总线）、4 对磁铁与 304 不锈钢机械锁板。",
       copyLabel: "复制",
       copiedLabel: "已复制",
       inspectLabel: "查看",
@@ -893,14 +983,22 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "机械 CAD 与工程图",
           path: "hardware/humanoid-a/",
           license: "CERN-OHL-W-2.0",
-          description: `${S.printing.drawingPdfCount} 张工程图 PDF（总装、爆炸、连接、PC 展开及全部腕部末端）、BOM、计算书（JS-001）；STL/DXF 与 build123d 生成脚本发布在预发布版本 ${S.releaseTag}。`,
+          description: `${S.printing.drawingPdfCount} 张工程图 PDF（总装、爆炸、连接、PC 展开、腕部末端及校准/维护套件）、BOM（线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、计算书（JS-001）；STL/DXF 与 build123d 生成脚本发布在预发布版本 ${S.releaseTag}。`,
           href: H1A_HARDWARE_URL,
+        },
+        {
+          name: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项）`,
+          path: "hardware/humanoid-a/electronics/",
+          license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
+          description: `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板均已有原理图草案，共 ${S.electronics.kicadProjectsCount} 个 KiCad 10+ 原理图工程（${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络），配统一 verify_all.py 与针到针 HARNESS-001。均未跑 ERC（${S.electronics.tbdPinoutSymbols}/${S.electronics.tbdPinoutInstances} TBD-PINOUT），尚无 PCB、Gerber 或贴片坐标。`,
+          href: H1A_ELECTRONICS_URL,
+          secondaryLink: { label: "HARNESS-001", href: H1A_HARNESS_URL },
         },
         {
           name: "四口接口与协议",
           path: "RWC-H1A-PR-001",
           license: "Apache-2.0 / CC BY 4.0",
-          description: `核心板 H 版承载 ${S.electronics.coreBoardPorts} 个 H 型承力口（颈、左右肩、腰）及 ${S.electronics.wristSubPorts} 个腕部子口；${S.electronics.hInterfaceContacts} 触点顶针阵列，1-Wire DS28E07 身份识别，按消抖 → 识别 → 5 V → 12 V 顺序上电。`,
+          description: `核心板 H 版承载 ${S.electronics.coreBoardPorts} 个 H 型承力口（颈、左右肩、腰）及 ${S.electronics.wristSubPorts} 个腕部子口；${S.electronics.hInterfaceContacts} 触点顶针阵列、单线 1 Mbps 半双工 TTL 总线、1-Wire DS28E07 身份识别，按消抖 → 识别 → 5 V → 12 V 顺序上电。`,
           href: H1A_PROTOCOL_URL,
         },
         {
@@ -911,19 +1009,26 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           href: H1A_FIRMWARE_URL,
         },
         {
-          name: "上位机、CLI 与 MCP",
+          name: "上位机、CLI 与 MCP（Python）",
           path: "software/humanoid-a/rwc_h1a/",
           license: "Apache-2.0",
-          description: `纯 Python 标准库实现：守护进程 rwc-robotd（Python ${S.software.daemonPythonMin}+）、命令行 rwc 与 MCP 桥 rwc-mcp（Python ${S.software.cliPythonMin}+）、内置模拟器、安全监督层、局域网配对、agent 技能与 ${S.software.manualsCount} 份手册。`,
+          description: `纯 Python 标准库实现：守护进程 rwc-robotd（Python ${S.software.daemonPythonMin}+）、命令行（rwc、rwc doctor、rwc base-test --wheels-lifted）与 MCP 桥 rwc-mcp（Python ${S.software.cliPythonMin}+）、内置模拟器、安全监督层、局域网配对、agent 技能与 ${S.software.manualsCount} 份手册。`,
           href: H1A_HOST_URL,
           showCommand: true,
+        },
+        {
+          name: "Rust Pilot（rwc-pilot）",
+          path: "software/rust-pilot/",
+          license: "Apache-2.0",
+          description:
+            "无厂商锁定的确定性 Rust 控制栈（4 个 crate 全启用 #![forbid(unsafe_code)]）：默认 200 Hz（50–1000 Hz）反射环、字节精确 h-core v2.1 编解码、原生 stdio MCP、支持 Skydive 的 egui 桌面界面（--features gui）、本地 Ollama/vLLM/llama.cpp 及可选 gpt-6.1-terra / Gemini Live。macOS arm64 无头版 1.2 MiB / GUI 版 5.4 MiB；仅主机仿真，未在真机测试。",
+          href: RUST_PILOT_URL,
         },
         {
           name: "多许可证授权",
           path: "LICENSING.md",
           license: "开源",
-          description:
-            "软件：Apache-2.0；硬件与 CAD 生成脚本（hardware/）：CERN-OHL-W-2.0；规范文档（docs/specs/）：CC BY 4.0。例外：RWC_Core.kicad_sym、RWC_Core_H.kicad_sym 与 rwc-module-standard-v1.md 为 CC BY-SA 4.0；更早发布版本沿用 MIT。",
+          description: `软件：Apache-2.0；硬件与 CAD 生成脚本（hardware/，含 RWC_Passive_ID.kicad_sym）：CERN-OHL-W-2.0；规范文档（docs/specs/）：CC BY 4.0。例外：${S.electronics.ccBySaH1aSymLibs} 个 H1A .kicad_sym 符号库、RWC_Core.kicad_sym 与 rwc-module-standard-v1.md 为 CC BY-SA 4.0；更早发布版本沿用 MIT。`,
           href: LICENSING_URL,
         },
       ],
@@ -935,28 +1040,28 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       bannerBody: `本仓库现已暂停主动维护与开发。全部内容均为设计稿或草案：尚未 3D 打印、装配或测试任何实物硬件，无任何安全认证（非 CE/FCC/CCC，非 ISO 协作机器人）。请勿直接照单采购或打印全套约 ${S.printing.printHours} 小时打印件。按“现状（AS IS）”提供，使用风险自担。`,
       availableHeading: "仓库内已有内容",
       available: [
-        `${S.printing.drawingPdfCount} 张工程图 PDF、完整 BOM、打印计划与 JS-001 计算书。`,
-        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化生成脚本。`,
-        "核心板 H 版最小 KiCad 10 原理图草案（9 页层次图、4 口 + DET 硬件锁存、verify_sch.py，含 TBD-PINOUT 占位符号）。",
-        "可换面部（F0–F3）、腕部末端（P1、V1、T1）、选配 G1 腕座与 J1 拔指夹具。",
-        `纯标准库 rwc_h1a 守护进程、模拟器（--sim）、CLI、MCP 桥、agent 技能、${S.software.manifestsCount} 份模块清单与 ${S.software.manualsCount} 份手册。`,
+        `${S.printing.drawingPdfCount} 张工程图 PDF、完整 BOM（线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、打印计划与 JS-001 计算书。`,
+        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化生成脚本（索引见 MANIFEST.md）。`,
+        `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板均已有 KiCad 10+ 原理图草案（${S.electronics.kicadProjectsCount} 个工程、${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络），配 verify_all.py 与针到针 HARNESS-001。`,
+        "可换面部（F0–F3）、腕部末端（P1、V1、T1）与 5 套选配打印套件（G1、J1、K1、W-SHIM、M1）。",
+        `纯标准库 rwc_h1a Python 上位机（rwc-robotd、--sim、rwc doctor、rwc base-test、MCP 桥、${S.software.manifestsCount} 份清单、${S.software.manualsCount} 份手册）及 Rust Pilot（rwc-pilot）控制栈。`,
         "h-core 与 head-display 两套 C++17 固件及主机编译单元/协议对照测试。",
         "早期 v2 八触点模块标准草案与三口核心板 A 版 KiCad 10 原理图。",
       ],
       missingHeading: "尚未完成 / 已知缺口",
       missing: [
         "零实物样机——没有任何零件被打印、装配、称重或通电。",
-        "核心板 H 版原理图草案尚未运行 KiCad ERC 且含 TBD-PINOUT 占位符号；尚无布线 PCB、Gerber 与贴片坐标文件，其余 H1A 自研电路板均未绘制——请勿制板或通电。",
-        "固件与软件从未在真实 ESP32-S3 或树莓派上运行；缺少实测扭矩、温升与续航数据。",
-        `BOM 中 ${S.bom.estimatedPct}% 为估价项（不含 NRE、MOQ 与运费）；5 V 余量与肩口 12 V 峰值叠加待原理图定型解决。`,
+        `全部 ${S.electronics.kicadProjectsCount} 个 KiCad 10+ 原理图工程均未跑 ERC（含 ${S.electronics.tbdPinoutSymbols}/${S.electronics.tbdPinoutInstances} TBD-PINOUT 占位符号）；尚无布线 PCB、Gerber 与贴片坐标文件——严禁制板或通电。`,
+        "固件、Python 上位机与 Rust Pilot 从未在真机上运行（仅主机仿真 / 协议回环）；缺少实测扭矩、温升与续航数据。",
+        `BOM 中 ${S.bom.estimatedPct}% 为估价项（不含 NRE、MOQ 与运费）；部分供电余量与未计价项（如 3 颗 USB 集线器）待原理图定型复核。`,
+        `计算物理边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm 门槛）；通风半堵峰值自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
         "无安全认证，不含人体或近距安全传感器；整机与底盘渲染图已反映双 6806-2RS 轮舱加宽（轮心半径 +19 mm），但全部画面仍为 CAD 渲染图（非实物照片），细节以工程图 PDF 为准。",
         `另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）孔位待实物 / STEP 核对补全；仓库目前暂停主动维护。`,
       ],
     },
     footer: {
       mission: "让每个 AI 拥有身体。 / Give every AI a body.",
-      licenses:
-        "软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0 · 规范 CC BY 4.0 · RWC_Core / RWC_Core_H.kicad_sym CC BY-SA 4.0",
+      licenses: `软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0（含 RWC_Passive_ID.kicad_sym）· 规范 CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} 个 H1A + RWC_Core.kicad_sym CC BY-SA 4.0`,
       archiveNote: "项目早期方向（开放制造网络）仍保留在仓库中供查阅；本站不再提供账号、登录或社区功能。",
       cols: {
         repo: "仓库",
@@ -969,8 +1074,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases 发布",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
-        coreBoardH: "核心板 H（草案）",
+        electronics: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal}）`,
+        harness: "HARNESS-001 线束表",
         software: "software/humanoid-a",
+        rustPilot: "software/rust-pilot",
         protocol: "PR-001 协议",
         facesHands: "FH-001 面部与手部",
         privacy: "隐私政策",
