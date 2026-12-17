@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
 from rwc_h1a import ident  # noqa: E402
-from rwc_h1a.core_client import CoreClient, open_tcp  # noqa: E402
+from rwc_h1a.core_client import CoreClient, CoreError, open_tcp  # noqa: E402
 from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
 from rwc_h1a.proto import frame as F  # noqa: E402
 
@@ -47,7 +47,7 @@ class FwCore:
         self.ctl = socket.create_connection(("127.0.0.1", ctl), timeout=5)
         self.rf = self.ctl.makefile("r", encoding="utf-8")
         self.calibrated = calibrated
-        self.grip_cap = 200                     # 标定区里这只夹爪的力矩上限（0.1 %）
+        self.grip_cap = 150                     # 标定区里这只夹爪的力矩上限（0.1 %）
         self.keys = {}
         for pid, key in (layout or LAYOUT).items():
             self.attach(pid, key, wait=False)
@@ -200,15 +200,15 @@ class FwSafety(FwCase, ts.TestSafety):
 # ------------------------------------------------------------------ 固件特有：真硬件那一层的保护
 class FwHardware(FwCase):
     async def test_gripper_torque_cap_written_and_locked(self):
-        """夹爪舵机 EEPROM 最大力矩被写成 20.0 %（≈29 N），而且是解锁写、再锁上：断电重上电还在。"""
-        self.assertEqual(self.core.servo_reg(4, 0, 0x10), 200)
-        self.assertEqual(self.core.servo_reg(4, 0, 0x10, eeprom=True), 200)
-        self.assertEqual(self.core.servo_reg(4, 0, 0x37), 1)                 # 写完重新上锁
-        self.assertEqual(self.core.servo_reg(4, 0, 0x30), 200)               # 运行时力矩限制也跟上
+        """夹爪舵机 EEPROM 最大力矩被写成 15.0 %（≈22 N），而且是解锁写、再锁上：断电重上电还在。"""
+        self.assertEqual(self.core.servo_reg(4, 0, 0x10), 150)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x10, eeprom=True), 150)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x37) & 0xFF, 1)          # 写完重新上锁
+        self.assertEqual(self.core.servo_reg(4, 0, 0x30), 150)               # 运行时力矩限制也跟上
 
     async def test_gripper_cap_from_calibration_only_lowers(self):
         """标定区里写了这只夹爪自己的上限：比默认低就用它；比默认高不放宽。"""
-        for cap, want in ((150, 150), (400, 200), (0, 200)):
+        for cap, want in ((100, 100), (400, 150), (0, 150)):
             self.core.grip_cap = cap
             self.core.detach(4)
             await asyncio.sleep(0.1)
@@ -216,7 +216,7 @@ class FwHardware(FwCase):
             await asyncio.sleep(0.2)
             self.assertEqual(self.core.servo_reg(4, 0, 0x10, eeprom=True), want, cap)
             self.assertEqual(self.core.servo_reg(4, 0, 0x30), want, cap)
-        self.core.grip_cap = 200
+        self.core.grip_cap = 150
 
     async def test_stiff_object_force_never_exceeds_cap(self):
         self.core.place_object(4, width=30.0, stiff=60.0)                    # 很硬的东西
@@ -224,7 +224,7 @@ class FwHardware(FwCase):
         ack, done = await self.c.run(4, "close_to_force", {"force": 15.0, "speed": 30.0}, timeout=10)
         self.assertTrue(done["result"]["holding"])
         v = await self.c.read(4, ["grip_force"])
-        self.assertLess(v["grip_force"], 29.5)
+        self.assertLess(v["grip_force"], 22.5)
 
     async def test_estop_relaxes_and_host_timeout_holds(self):
         await self.c.run(1, "move_joints", {"s1": 30.0, "s2": -6.0, "s3": 20.0, "s4": 0.0, "s5": 0.0, "speed": 60.0,
@@ -233,8 +233,8 @@ class FwHardware(FwCase):
         await asyncio.sleep(1.3)
         self.assertIn("host_timeout", self.core.safe_stop)
         self.assertEqual(self.core.servo_reg(1, 0, 0x28), 1)
+        self.assertEqual(self.core.state()["led"], 1)                          # 保护停止：灯环红（在重新握手清 S_HOST 前检查）
         await self.c._do_hello()
-        self.assertEqual(self.core.state()["led"], 1)                          # 保护停止：灯环红
         self.core.set_estop(True)                                             # 急停：断力
         await self.wait_event("estop_pressed")
         self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
@@ -261,10 +261,11 @@ class FwHardware(FwCase):
         self.assertIn("host_timeout", self.core.safe_stop)
         self.assertEqual(st["out"], "000000")
         self.assertEqual([self.core.servo_reg(3, k, 0x2E) for k in range(4)], [0, 0, 0, 0])
-        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [1, 1, 1, 1])
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [1, 1, 1, 1])
+        self.assertEqual([self.core.servo_reg(3, k, 0x29) & 0xFF for k in range(4)], [73, 73, 73, 73])
         self.core.set_estop(True)                                              # 急停仍断力
         await asyncio.sleep(0.05)
-        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0, 0, 0, 0])
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [0, 0, 0, 0])
         self.assertEqual(self.core.state()["out"], "000000")
 
     async def test_host_timeout_after_estop_stays_relaxed(self):
@@ -272,23 +273,27 @@ class FwHardware(FwCase):
         self.core.set_estop(True)
         await self.wait_event("estop_pressed")
         self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
-        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0] * 4)
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [0] * 4)
         self.c._tasks[1].cancel()
         await asyncio.sleep(1.3)
         self.assertEqual(self.core.safe_stop, {"estop", "host_timeout"})
         self.assertEqual(self.core.state()["out"], "000000")
         self.assertEqual([self.core.servo_reg(1, k, 0x28) for k in range(5)], [0] * 5)
-        self.assertEqual([self.core.servo_reg(3, k, 0x28) for k in range(4)], [0] * 4)
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [0] * 4)
 
     async def test_tilt_warning_then_stop(self):
         self.core.set_tilt(6.0)
         e = await self.wait_event("tilt_warning")                            # 5° 以上：提醒
         self.assertEqual(e["source"], "module")
+        self.core.set_tilt(7.0)                                              # 7° 低于 8°：不触发 tilt_stop
+        await asyncio.sleep(0.25)
+        self.assertFalse(any(ev.get("event") == "tilt_stop" for ev in self.events))
         c = await self.c.invoke(3, "set_velocity", {"vx": 0.0, "vy": 80.0, "wz": 0.0, "accel": 400.0, "ttl_ms": 500.0},
                                 caller="human")
-        self.core.set_tilt(16.0)                                              # 清单 tilt_max = 15°：停车
+        self.core.set_tilt(9.0)                                              # 清单 tilt_max = 8°：停车
         e = await self.wait_event("tilt_stop")
         self.assertEqual(e["data"]["property"], "tilt")
+        self.assertEqual(e["data"]["limit"], 8.0)
         d = await asyncio.wait_for(c.done, 2)
         self.assertEqual(d["status"], "aborted")
 
@@ -314,6 +319,125 @@ class FwHardware(FwCase):
         ports = await self.c.list_ports()                                       # 链路照常
         self.assertGreaterEqual(ports["core"]["frame_errors"], 1)
 
+    async def test_wheel_mode_unlocks_and_faults_on_failure(self):
+        """B-09：出厂 MODE=0 且 LOCK=1 的轮舵机须解锁写入 MODE=1、重锁并读回；写失败时底盘报 fault 且不上力。"""
+        self.core.detach(3)
+        await asyncio.sleep(0.12)
+        self.core.cmd("wheelmode 0")
+        self.core.attach(3, "base-h1a")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[3]["state"], "ready")
+        for k in range(4):
+            self.assertEqual(self.core.servo_reg(3, k, 0x21) & 0xFF, 1)
+            self.assertEqual(self.core.servo_reg(3, k, 0x21, eeprom=True) & 0xFF, 1)
+            self.assertEqual(self.core.servo_reg(3, k, 0x37) & 0xFF, 1)
+        self.core.detach(3)
+        await asyncio.sleep(0.12)
+        self.core.cmd("lockstuck 3 12 1")
+        self.core.attach(3, "base-h1a")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[3]["state"], "fault")
+        self.assertIn("轮式模式", ports[3]["detail"])
+        self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [0] * 4)
+
+    async def test_gripper_open_closing_requires_cap_ok_and_finray_caps_at_8n(self):
+        """B-08 / B-12：未核实力矩上限时 open 禁止合拢（仍许张开）；软指固件侧 force_max=8 N 且 open 合拢停在 8 N。"""
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.cmd("lockstuck 1 6 1")
+        self.core.attach(4, "hand-p1")
+        await asyncio.sleep(0.15)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x10), 1000)
+        ack, done = await self.c.run(4, "open", {"width": 40.0, "speed": 20.0})
+        self.assertEqual((done["status"], done["code"]), ("failed", F.E_NOT_READY))
+        ack, done = await self.c.run(4, "open", {"width": 56.0, "speed": 20.0})
+        self.assertEqual(done["status"], "done")
+        self.core.cmd("lockstuck 1 6 0")
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.attach(4, "hand-p1")
+        await asyncio.sleep(0.15)
+        ack, done = await self.c.run(4, "set_fingertip_kit", {"kit": "finray"}, caller="human")
+        self.assertEqual(done["status"], "done")
+        lims = {x["id"]: x for x in (await self.c.limits(4))["limits"]}
+        self.assertEqual(lims["force_max"]["max"], 8.0)
+        ack, done = await self.c.run(4, "close_to_force", {"force": 10.0, "speed": 20.0}, caller="human")
+        self.assertEqual((done["status"], done["code"]), ("rejected", F.E_LIMIT))
+        self.core.place_object(4, width=40.0, stiff=4.0)
+        ack, done = await self.c.run(4, "open", {"width": 10.0, "speed": 20.0})
+        self.assertEqual((done["status"], done["code"]), ("aborted", F.E_LIMIT))
+        v = await self.c.read(4, ["opening"])
+        self.assertGreater(v["opening"], 35.0)
+
+    async def test_vbat_drop_to_zero_triggers_safe_stop(self):
+        """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT 断力并拦截 resume 直到恢复。"""
+        self.core.set_vbat(0.0)
+        await asyncio.sleep(0.08)
+        self.assertIn("battery", self.core.safe_stop)
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
+        with self.assertRaises(CoreError) as cm:
+            await self.c.port_ctrl("resume")
+        self.assertEqual(cm.exception.code, F.E_SAFE_STOP)
+        self.core.set_vbat(12.0)
+        await asyncio.sleep(0.05)
+        await self.resume()
+        self.assertEqual(self.core.safe_stop, set())
+
+    async def test_resume_rechecks_vbat_and_preserves_host_timeout(self):
+        """B-20：按确认键时复查电压（跌压拒恢复）；且只清 S_ESTOP|S_BATT，不误清并发的 S_HOST。"""
+        self.core.set_estop(True)
+        await self.wait_event("estop_pressed")
+        self.core.set_estop(False)
+        await self.wait_event("estop_released")
+        t1 = asyncio.create_task(self.c.port_ctrl("resume"))
+        await self.wait_event("confirm_requested")
+        self.core.set_vbat(9.5)
+        await asyncio.sleep(0.05)
+        self.core.press_confirm()
+        with self.assertRaises(CoreError) as cm:
+            await t1
+        self.assertEqual(cm.exception.code, F.E_SAFE_STOP)
+        self.assertEqual(self.core.state()["out"], "000000")
+        self.core.set_vbat(12.0)
+        await asyncio.sleep(0.05)
+        n_before = len(self.events)
+        t2 = asyncio.create_task(self.c.port_ctrl("resume"))
+        while not any(e.get("event") == "confirm_requested" for e in self.events[n_before:]):
+            await asyncio.sleep(0.02)
+        self.c._tasks[1].cancel()
+        await asyncio.sleep(1.3)
+        self.assertIn("host_timeout", self.core.safe_stop)
+        self.core.press_confirm()
+        with self.assertRaises(CoreError) as cm2:
+            await asyncio.wait_for(t2, 2.0)
+        self.assertEqual(cm2.exception.code, F.E_SAFE_STOP)
+        self.assertEqual(self.core.safe_stop, {"host_timeout"})
+        self.assertEqual(self.core.state()["out"], "000000")
+
+    async def test_subscribe_rejects_nonfinite_rate_hz(self):
+        """B-20：SUBSCRIBE 传入 NaN/Inf 的 rate_hz 返回 E_PAYLOAD，不触发 UBSan。"""
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(CoreError) as cm:
+                await self.c.subscribe(1, ["q_s1"], rate_hz=bad)
+            self.assertEqual(cm.exception.code, F.E_PAYLOAD)
+
+    async def test_attach_faults_when_present_pos_unreadable(self):
+        """B-20：就绪前任一关节舵机读 PRESENT_POS 失败，口置 fault 且禁止上力。"""
+        self.core.detach(1)
+        await asyncio.sleep(0.12)
+        self.core.cmd("servodead 1 1 1")
+        self.core.attach(1, "arm-h1a")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[1]["state"], "fault")
+        self.assertIn("读位置", ports[1]["detail"])
+        self.assertEqual(self.core.state()["out"][1], "0")
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
+
+    async def test_halt_writes_wheel_stop_acc(self):
+        """B-20：底盘 halt 时写入轮舵机 ACC (0x29) 限制减速度（非 0）。"""
+        await self.c.stop_all()
+        self.assertEqual([self.core.servo_reg(3, k, 0x29) & 0xFF for k in range(4)], [73, 73, 73, 73])
+
 
 class FwLoadCell(FwCase):
     async def test_load_cell_chip_dead(self):
@@ -336,6 +460,19 @@ class FwLoadCell(FwCase):
         ack, done = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 20.0})
         self.assertEqual(done["status"], "done")
         self.assertEqual(self.core.cmd("naucal 4").strip(), "1")
+
+    async def test_load_cell_mid_grasp_failure_aborts_close_to_force(self):
+        """B-12：按力合拢中途 NAU7802 连续 3 次读失败，应中止并报 E_NOT_READY，不得继续压到 0 mm。"""
+        self.core.place_object(4, width=30.0, stiff=4.0)
+        c = await self.c.invoke(4, "close_to_force", {"force": 8.0, "speed": 10.0})
+        await asyncio.sleep(0.1)
+        self.core.nau_dead(4, True)
+        done = await asyncio.wait_for(c.done, 2.0)
+        self.assertEqual((done["status"], done["code"]), ("failed", F.E_NOT_READY))
+        v = await self.c.read(4, ["opening"])
+        self.assertGreater(v["opening"], 40.0)
+        ack, done2 = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 10.0})
+        self.assertEqual((done2["status"], done2["code"]), ("failed", F.E_NOT_READY))
 
     async def test_fingertip_kit_human_only_and_reset_on_reattach(self):
         """指尖套件只许人设；设成软指后拔下再插上，回到硬指（换了另一只夹爪也不沿用旧设置）。"""

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 
 #include "../src/hal.hpp"
@@ -76,6 +77,9 @@ class SimHal : public rwc::Hal {
   float vb = 12.0f, tilt = 0, tilt_dir = 0;
   uint64_t kicks = 0;
   uint8_t led_rgb = 0;
+  uint8_t init_wheel_mode = 1;
+  std::set<int> dead_servos;                 // bus * 256 + id：不应答总线包
+  std::set<int> lock_stuck;                  // bus * 256 + id：拒绝清零 LOCK (0x37)
   std::map<int, std::map<int, SimServo>> buses;   // 总线 → (所属口 × 256 + 舵机号) → 舵机
 
  private:

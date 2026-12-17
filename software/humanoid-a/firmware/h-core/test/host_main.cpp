@@ -146,6 +146,16 @@ int main() {
         } else if (o == "teach") {
           int on;
           if (std::sscanf(line.c_str(), "%*s %d %d", &port, &on) == 2 && (port == 1 || port == 2)) hal.teach[port] = on != 0;
+        } else if (o == "wheelmode") {
+          int m;
+          if (std::sscanf(line.c_str(), "%*s %d", &m) == 1) hal.init_wheel_mode = static_cast<uint8_t>(m & 0xFF);
+          else reply = "err";
+        } else if (o == "servodead" || o == "lockstuck") {
+          int bus, id, on;
+          if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &on) == 3) {
+            auto& st = (o == "servodead") ? hal.dead_servos : hal.lock_stuck;
+            if (on) st.insert(bus * 256 + (id & 0xFF)); else st.erase(bus * 256 + (id & 0xFF));
+          } else reply = "err";
         } else if (o == "reg" || o == "eeprom") {
           int bus, id, r;
           if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &r) == 3) {

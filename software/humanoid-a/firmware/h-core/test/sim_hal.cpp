@@ -65,7 +65,7 @@ void SimHal::make_devices(int port) {
     std::memset(s.reg, 0, sizeof(s.reg));
     s.reg[0x05] = id;
     wr16(s.reg + 0x10, 1000);                // MAX_TORQUE 100 %
-    s.reg[0x21] = wheel ? 1 : 0;
+    s.reg[0x21] = wheel ? init_wheel_mode : 0;
     s.reg[0x37] = 1;                         // LOCK
     std::memcpy(s.eeprom, s.reg, sizeof(s.eeprom));
     wr16(s.reg + 0x30, 1000);
@@ -141,8 +141,10 @@ size_t SimHal::bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_
   auto write = [&](SimServo& s, uint8_t addr, const uint8_t* d, size_t k) {
     for (size_t j = 0; j < k && addr + j < 256; ++j) {
       size_t a = addr + j;
+      if (a == 0x37 && d[j] == 0 && lock_stuck.count(bus * 256 + s.reg[0x05])) continue;
+      if (a < sizeof(s.eeprom) && s.reg[0x37] != 0) continue;   // EPROM 上锁时忽略写入（与真实 STS3215 一致）
       s.reg[a] = d[j];
-      if (a < sizeof(s.eeprom) && s.reg[0x37] == 0) s.eeprom[a] = d[j];   // 解锁时才写进 EEPROM
+      if (a < sizeof(s.eeprom)) s.eeprom[a] = d[j];             // 解锁时同步写入 EEPROM
     }
   };
   if (ins == 0x83) {                         // SYNC_WRITE：无应答
@@ -150,12 +152,12 @@ size_t SimHal::bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_
     uint8_t addr = prm[0], per = prm[1];
     for (size_t off = 2; off + 1 + per <= np; off += 1u + per) {
       SimServo* sv = servo(bus, prm[off]);
-      if (sv && powered(*sv)) write(*sv, addr, prm + off + 1, per);
+      if (sv && powered(*sv) && !dead_servos.count(bus * 256 + prm[off])) write(*sv, addr, prm + off + 1, per);
     }
     return 0;
   }
   SimServo* s = servo(bus, id);
-  if (!s || !powered(*s)) return 0;          // 不在或没电：超时
+  if (!s || !powered(*s) || dead_servos.count(bus * 256 + id)) return 0;          // 不在、没电或故障：超时
   uint8_t out[80];
   size_t m = 0;
   out[m++] = 0xFF; out[m++] = 0xFF; out[m++] = id;
