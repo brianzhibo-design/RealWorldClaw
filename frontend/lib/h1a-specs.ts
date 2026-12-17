@@ -61,14 +61,14 @@ export const H1A_SPECS = {
   },
 
   bom: {
-    totalRmb: 9465,
-    totalExactRmb: 9465.3,
+    totalRmb: 9471,
+    totalExactRmb: 9470.8,
     pagePricedRmb: 3396,
     pagePricedPct: 35.9,
-    estimatedRmb: 6070,
+    estimatedRmb: 6075,
     estimatedPct: 64.1,
     dualS3UpgradeDeltaRmb: 1176,
-    dualS3UpgradeTotalRmb: 10641,
+    dualS3UpgradeTotalRmb: 10646,
     hardwareRows: 117,
     hardwarePcs: 1134,
     hardwarePendingHoleRows: 2,
