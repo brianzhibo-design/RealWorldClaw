@@ -1,0 +1,9 @@
+[package]
+name = "rwc-proto"
+description = "Byte-exact wire protocol, COBS, CRC, MessagePack subset, and identity/manifest tables for RealWorldClaw RWC-H1A h-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

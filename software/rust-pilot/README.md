@@ -1,0 +1,178 @@
+# rwc-pilot — RealWorldClaw RWC-H1A Rust Control Stack
+
+> **Design Stage · Host Simulation Only / 设计阶段 · 仅主机仿真**
+>
+> Zero RWC-H1A hardware has been printed, assembled, or energized. Every test, protocol cross-check, and benchmark below was executed in **host simulation / protocol loopback** (built-in `SimTransport` and host-compiled `h-core` `core_host` over loopback TCP). No safety certification is claimed. Provided **"AS IS"** under [Apache-2.0](LICENSE); do not deploy to physical hardware without independent hardware verification.
+>
+> 截至目前 **尚无任何 RWC-H1A 实体样机完成打印、装配或上电测试**。下文全部测试、协议对照与基准数据均在 **主机仿真 / 协议回环** 环境下测得，不构成任何安全认证。按 Apache-2.0 协议按现状（AS IS）提供，切勿未经实机验证直接部署至实体硬件。
+
+`rwc-pilot` is a **brain-agnostic**, deterministic real-time Rust control stack (`#![forbid(unsafe_code)]` across all four crates) for **RealWorldClaw RWC-H1A**. It speaks the exact `h-core` v2.1 binary wire protocol (`COBS + 0x00 + CRC-32 + MessagePack`) defined in [RWC-H1A-PR-001](../humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md) and matches the reference kinematics in [rwc_h1a/kin.py](../humanoid-a/rwc_h1a/kin.py).
+
+---
+
+## Why Rust + Dual-Rate Hybrid? / 为什么采用双速率架构？
+
+Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round-trip). Physical robot reflexes—smooth trajectory stepping, visual-servo centering, watchdog monitoring, tilt cutoffs, and emergency stop—must run locally at **50–1000 Hz** (`1–20 ms` period, `200 Hz` default = `5 ms`).
+
+```text
++-------------------------------------------------------------------------+
+|  Slow Brain (1–5 Hz, 200–800 ms) — zero vendor lock-in                  |
+|  Skydive-UI | MCP Clients | Ollama/vLLM/llama.cpp | GPT-6.1 Terra |     |
+|  Gemini Live | Human Teleop                                             |
++------------------------------+------------------------------------------+
+                               | JSON-RPC 2.0 / FrameDiffGate / Keymap
+                               v
++-------------------------------------------------------------------------+
+|  rwc-pilot · Fast Local Reflex (200 Hz default, 50–1000 Hz)             |
+|  - Type-state SafetySupervisor (Disarmed / Armed / EStopped / Fault)    |
+|  - Jerk-limited AxisInterpolator + Trapezoidal base VelocityRamp        |
+|  - 60–200 Hz VisualServo (u,v,w,h box centering + deadband + timeout)   |
+|  - RWC-H1A FK + multi-seed DLS IK + keep-out + 4-wheel omni kinematics  |
+|  - Lock-free O(1) E-STOP bypass (zeroes wheels before relaxing outputs) |
+|  - Crash-safe JSONL EpisodeRecorder (LeRobot-friendly metadata)         |
++------------------------------+------------------------------------------+
+                               | rwc-proto (COBS + 0x00 + CRC-32 + mpack)
+                               v
++-------------------------------------------------------------------------+
+|  Transport: SimTransport | SubprocessTransport (core_host) | Serial*    |
++-------------------------------------------------------------------------+
+* Optional `serial` Cargo feature (keeps default headless CI free of libudev).
+```
+
+---
+
+## Workspace Crates / 工作区结构
+
+| Crate | `#![forbid(unsafe_code)]` | Role |
+|---|---|---|
+| `crates/rwc-proto` | Yes (zero external deps) | Byte-exact `h-core` v2.1 codec: COBS + streaming `Deframer`, IEEE CRC-32, CRC-16/CCITT-FALSE, ordered MessagePack subset (strict UTF-8, depth limit 32), 96 B identity + 32 B calibration records, all 7 verified module manifest specs & digests (`head-h1a`, `arm-h1a`, `base-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1` `0x1104`), and two-pass UTF-8-boundary `LIST_PORTS` encoder. |
+| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), jerk-limited trajectory interpolators, `VisualServo`, monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
+| `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (12 dynamic tools, token-bucket rate limiter, 64 KiB bounded request cap, `--read-only`, lock-free `stop_all` bypass), downsampled L1/MAD `FrameDiffGate`, and 4 swappable `BrainBackend` adapters. |
+| `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`), MCP mode (`--mcp`), and `--bench`. |
+
+---
+
+## Brain-Agnostic Comparison / 无厂商锁定对比
+
+| Backend | `--brain` | Typical Latency | Cost / Network | Gate Required | Status in Crate |
+|---|---|---|---|---|---|
+| Human Teleop | `human` | `5–16 ms` local | Free / offline | None | Built-in CLI + GUI keymap |
+| Desktop Vision UI (e.g. Skydive) | `skydive` | `200–800 ms` GUI loop | Zero extra API cost | None | `SkydiveBridge` (keymap + overlay + single-line OCR ribbon) |
+| Any MCP Client | `mcp` (`--mcp`) | Client-dependent | Free / stdio | None (`--read-only` optional) | Native JSON-RPC 2.0 server (12 dynamic tools) |
+| Ollama / vLLM / llama.cpp | `local` | `150–1200 ms` local GPU | Free / loopback HTTP | Loopback free; remote requires `--allow-paid-api` | `OpenAiCompatBackend` (zero-dep HTTP/1.1 client) |
+| OpenAI `gpt-6.1-terra` | `terra` | `250–900 ms` cloud | Paid API | **`--allow-paid-api` + `OPENAI_API_KEY`** | `OpenAiTerraBackend` (request builder + response parser + `FrameDiffGate` + pluggable `JsonPoster`) |
+| Google Gemini Live API | `gemini` | `200–600 ms` cloud WS | Paid API | **`--allow-paid-api` + `GEMINI_API_KEY`** | `GeminiLiveBackend` (bidirectional WebSocket JSON codec + `FrameDiffGate`) |
+
+Cloud backends **never** transmit outbound requests by default or during tests. Both `OpenAiTerraBackend` and `GeminiLiveBackend` ship complete wire-JSON codecs and strict `--allow-paid-api` + env-var gates without embedding API keys or forcing a TLS dependency tree into headless builds; attach a `JsonPoster` or WebSocket TLS transport only when explicitly enabling live cloud calls.
+
+---
+
+## Key Verified Safety & Protocol Constants
+
+Matched directly to [proto.hpp](../humanoid-a/firmware/h-core/src/proto.hpp), [core.cpp](../humanoid-a/firmware/h-core/src/core.cpp), [manifest_tables.hpp](../humanoid-a/firmware/h-core/src/manifest_tables.hpp), [kin.py](../humanoid-a/rwc_h1a/kin.py), [safety.py](../humanoid-a/rwc_h1a/safety.py), and [manifests/digests.json](../humanoid-a/manifests/digests.json):
+
+- **Framing**: `ver = 0x02`, negotiated `"2.1"` / `"2.0"`, header `9 B`, CRC-32 `4 B`, `MAX_FRAME = 1024 B`, `MAX_PAYLOAD = 1011 B`, COBS + `0x00`.
+- **Base**: 4-wheel X-omni, `BASE_R = 194.0 mm`, `WHEEL_R = 50.0 mm`, azimuths `45° / 135° / 225° / 315°`, `tilt_no_drive = 8.0°`, `tilt_no_reach = 5.0°`, agent speed cap `150 mm/s` (`80 mm/s` when loaded/extended).
+- **Arms & Neck**: `2 × 5-DOF` arms (`SHOULDER = [±176, 0, 605] mm`, `L_UPPER = 95`, `L_FORE = 90`, `L_WRIST = 96 mm`), `2-DOF` neck (`yaw ±90°`, `pitch ±35°`, `HEAD_PITCH_Z = 785 mm`).
+- **End-Effectors**: `hand-p1` (`0x1101`, `0–56 mm`, **FinRay soft-tip force cap `8.0 N`**, hard-tip agent cap `15.0 N`), `hand-v1` (`0x1102`), `tool-t1` (`0x1103`), `tool-g1` (`0x1104`).
+- **Watchdog & E-STOP**: `host_timeout_ms = 1000` (min `200`, max `5000`). `E-STOP` transitions in `O(1)` and zeroes wheel velocities **before** relaxing outputs and dropping the simulated `DET` master latch (`SYS_ARM`).
+
+---
+
+## Build & Run / 编译与运行
+
+### 1. Headless (default — Raspberry Pi 5 / Linux CI, zero GUI/X11 deps)
+
+```bash
+cargo build --release -p rwc-pilot
+./target/release/rwc-pilot --headless --sim
+```
+
+### 2. Native 60 fps Desktop GUI (macOS / Linux)
+
+```bash
+cargo build --release -p rwc-pilot --features gui
+./target/release/rwc-pilot --sim
+```
+
+### 3. Optional USB-CDC Serial Support
+
+```bash
+cargo build --release -p rwc-pilot --features serial
+./target/release/rwc-pilot --headless --serial /dev/rwc-core
+```
+
+### 4. Drive Compiled `h-core` `host_main` (`core_host`)
+
+```bash
+./target/release/rwc-pilot --headless --hcore-bin /path/to/core_host
+```
+
+### 5. Run with JSONL Episode Recording
+
+```bash
+./target/release/rwc-pilot --headless --sim --record episode.jsonl
+```
+
+### 6. Native MCP Server & Client Configuration
+
+```json
+{
+  "mcpServers": {
+    "rwc-pilot": {
+      "command": "rwc-pilot",
+      "args": ["--headless", "--sim", "--mcp"]
+    }
+  }
+}
+```
+
+Add `--read-only` to expose only `get_state`, `list_ports`, and `stop_all` (and reject all mutating calls).
+
+### 7. Verify & Cross-Check
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p rwc-pilot --features gui --all-targets -- -D warnings
+cargo test --workspace
+RWC_HCORE_BIN=/path/to/core_host cargo test -p rwc-core --test hcore_crosscheck -- --ignored
+```
+
+---
+
+## Measured Benchmarks (Host Simulation / Protocol Loopback)
+
+Measured with `./target/release/rwc-pilot --bench` on macOS arm64 (`rustc 1.100.1`, release profile with thin LTO + stripped symbols). **No physical hardware was involved.**
+
+- **Headless release binary**: `1.2 MiB` (`1,269,408` bytes)
+- **Desktop GUI release binary (`--features gui`)**: `5.4 MiB` (`5,713,072` bytes)
+
+| Benchmark | Samples | p50 (µs) | p95 (µs) | p99 (µs) | max (µs) | Throughput |
+|---|---:|---:|---:|---:|---:|---:|
+| `control_tick_compute` (safety + kin + interp + `SimTransport`) | 10,000 | 0.21 | 3.25 | 5.58 | 121.67 | 886,413 ticks/s |
+| `timer_wake_jitter` (`200 Hz`, sleep + `300 µs` spin-yield)* | 1,000 | 707.25 | 899.21 | 3,649.00 | 8,839.00 | 200.0 Hz |
+| `wire_encode_decode` (MessagePack + CRC-32 + COBS round-trip) | 100,000 | 1.42 | 2.08 | 2.38 | 1,086.83 | 580,566 ops/s |
+
+\* Standard macOS non-RT `thread::sleep` coalesces wakes by ~0.7–1 ms under concurrent host load (still maintaining `200.0 Hz` average and `p99 = 3.65 ms`). For tighter timer wake jitter on dedicated Linux controllers, use a `PREEMPT_RT` kernel or increase the spin-yield guard.
+
+---
+
+## Desktop Console Keymap (`gui` & `SkydiveBridge`)
+
+| Keys | Action |
+|---|---|
+| `[SPACE]` | Immediate **E-STOP** (lock-free bypass) |
+| `[1]` / `[2]` | Select Left / Right arm |
+| `[W][S]` / `[A][D]` / `[Q][E]` | Nudge active TCP `±Y` / `±X` / `±Z` by selected step (`5` / `20` / `50 mm`) |
+| `[I][K]` / `[J][L]` / `[U][O]` | Omni-base velocity `±Y` / `±X` / `±Yaw` (with TTL decay) |
+| `[G]` / `[F]` | Open gripper (`56 mm`) / Grip to `6 N` |
+| `[↑][↓][←][→]` | Neck pitch / yaw step |
+| `[V]` | Toggle calibrated Skydive Vision Overlay (100 mm grid + reach + keep-out) |
+| Click viewport | Set normalized visual-servo target box `(u, v, w, h)` |
+
+---
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and repository-wide [LICENSING.md](../../LICENSING.md).

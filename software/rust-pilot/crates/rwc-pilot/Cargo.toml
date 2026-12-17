@@ -1,0 +1,21 @@
+[package]
+name = "rwc-pilot"
+description = "Unified real-time robot control binary for RealWorldClaw RWC-H1A (headless, MCP, bench, and optional desktop GUI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = []
+gui = ["dep:eframe"]
+serial = ["rwc-core/serial"]
+
+[dependencies]
+rwc-proto.workspace = true
+rwc-core.workspace = true
+rwc-brain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+eframe = { workspace = true, optional = true }
