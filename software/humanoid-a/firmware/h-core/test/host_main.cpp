@@ -156,6 +156,35 @@ int main() {
             auto& st = (o == "servodead") ? hal.dead_servos : hal.lock_stuck;
             if (on) st.insert(bus * 256 + (id & 0xFF)); else st.erase(bus * 256 + (id & 0xFF));
           } else reply = "err";
+        } else if (o == "sregb") {
+          int r, v;
+          if (std::sscanf(line.c_str(), "%*s %d %d %d", &port, &r, &v) == 3 && port >= 4 && port < 6 && r >= 0 && r < 256)
+            hal.mod[port].sreg[r] = static_cast<uint8_t>(v & 0xFF);
+          else reply = "err";
+        } else if (o == "sregf") {
+          int r;
+          float v;
+          if (std::sscanf(line.c_str(), "%*s %d %d %f", &port, &r, &v) == 3 && port >= 4 && port < 6 && r >= 0 && r <= 252)
+            std::memcpy(hal.mod[port].sreg + r, &v, 4);
+          else reply = "err";
+        } else if (o == "pwr") {
+          if (std::sscanf(line.c_str(), "%*s %d", &port) == 1 && port >= 0 && port < 6) {
+            unsigned bits = 0;
+            if (port < 4) bits = (hal.p5[port] ? 1u : 0u) | (hal.p12[port] ? 2u : 0u);
+            else {
+              int par = port == 4 ? 1 : 2;
+              bits = ((hal.tca_out[par] & 0x01) ? 1u : 0u) | ((hal.tca_out[par] & 0x10) ? 2u : 0u);
+            }
+            reply = std::to_string(bits);
+          } else reply = "err";
+        } else if (o == "idstats") {
+          if (std::sscanf(line.c_str(), "%*s %299s", a1) == 1 && std::strcmp(a1, "reset") == 0) {
+            hal.id_reads_tick = hal.id_reads_max = hal.id_reads_total = 0;
+          } else {
+            char t[64];
+            std::snprintf(t, sizeof(t), "%u %u", hal.id_reads_max, hal.id_reads_total);
+            reply = t;
+          }
         } else if (o == "reg" || o == "eeprom") {
           int bus, id, r;
           if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &r) == 3) {

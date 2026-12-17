@@ -76,6 +76,7 @@ struct Port {
   uint32_t nau_t = 0;
   // 智能模块
   uint8_t smart_seq = 0;
+  int16_t smart_last_ev = -1; // 上次在 STATUS.EVT 置位期间已上报的事件序号（去重；清零后复位为 -1）
   float sp[8] = {0};          // 智能模块属性（按清单属性序号，0x80 起每个 4 字节浮点）
   uint32_t t_hb = 0, t_slow = 0;
 };
@@ -121,6 +122,7 @@ class Core {
   Sub subs_[MAX_SUBS];
   uint16_t next_sub_ = 1;
   uint8_t led_ = 0xFF;
+  int id_cursor_ = 0;                // 每拍最多 1 口阻塞 identify 的轮询游标（防饥饿）
   uint16_t sub_ids_[MAX_SUBS] = {0};
   struct Pending {
     bool used = false;
@@ -169,7 +171,7 @@ class Core {
   int caller_of(const mp::Doc& d, uint16_t ref);
   void write_limits(Port& p, uint16_t ref);
   // 口
-  void port_fsm(Port& p, uint32_t now);
+  void port_fsm(Port& p, uint32_t now, bool& can_id);
   bool det(int port);
   bool read_id(int port, uint8_t* rec);
   void power(int port, bool on5, bool on12);

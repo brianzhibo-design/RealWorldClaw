@@ -50,6 +50,9 @@ void SimHal::host_write(const uint8_t* buf, size_t n) {
 }
 
 bool SimHal::read_id(int port, int index, uint8_t out[128]) {
+  ++id_reads_tick;
+  ++id_reads_total;
+  if (id_reads_tick > id_reads_max) id_reads_max = id_reads_tick;
   int target = index == 0 ? port : (port == 1 ? 4 : (port == 2 ? 5 : -1));   // 臂的 ID 线上第 2 只是腕部模块
   if (target < 0 || !mod[target].present) return false;
   if (target < 4 && swap_ms[target]) return false;
@@ -278,6 +281,7 @@ bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, 
 }
 
 void SimHal::step(float dt) {
+  id_reads_tick = 0;
   uint32_t now = millis();
   for (int p = 0; p < 4; ++p) {
     if (swap_ms[p] && now >= swap_ms[p]) swap_ms[p] = 0;

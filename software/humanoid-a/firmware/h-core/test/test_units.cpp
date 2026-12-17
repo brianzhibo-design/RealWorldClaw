@@ -250,6 +250,47 @@ void test_batt_zero_startup() {
   core.tick();
   CHECK((core.safe_bits() & 4) != 0, "曾见有效电压后跌至 0 V 应触发 S_BATT");
 }
+
+void test_identify_stagger_and_round_robin() {
+  struct IdHal : NullHal {
+    uint32_t now_ms = 0;
+    bool present[4] = {false, false, false, false};
+    int cur = 0, mx = 0, total = 0;
+    uint32_t ts[8] = {0};
+    int ports[8] = {0};
+    uint32_t millis() override { return now_ms; }
+    bool det(int port) override { return port >= 0 && port < 4 && present[port]; }
+    bool read_id(int port, int, uint8_t*) override {
+      ++cur;
+      if (cur > mx) mx = cur;
+      if (total < 8) { ts[total] = now_ms; ports[total] = port; }
+      ++total;
+      return false;   // 返回失败同样走 identify 并进入 Fault，足够验证错拍与轮询游标
+    }
+  } hal;
+  rwc::Core core(hal);
+  for (int i = 0; i < 4; ++i) hal.present[i] = true;
+  for (uint32_t t = 0; t <= 120; t += 10) {
+    hal.now_ms = t;
+    hal.cur = 0;
+    core.tick();
+  }
+  CHECK(hal.mx == 1, "单拍最多 1 口 identify，实际 %d", hal.mx);
+  CHECK(hal.total == 4, "4 口全部应完成 identify，实际 %d", hal.total);
+  CHECK(hal.ts[0] == 50 && hal.ts[1] == 60 && hal.ts[2] == 70 && hal.ts[3] == 80, "4 口应错开在 50/60/70/80 ms");
+  CHECK(hal.ports[0] == 0 && hal.ports[1] == 1 && hal.ports[2] == 2 && hal.ports[3] == 3, "首轮顺序 0..3");
+  // 拔掉口 0 与口 2 再同时插入：游标在 4→5→0，不应饿死口 0 或口 2
+  hal.present[0] = hal.present[2] = false;
+  hal.now_ms = 130; hal.cur = 0; core.tick();
+  hal.present[0] = hal.present[2] = true;
+  for (uint32_t t = 140; t <= 220; t += 10) {
+    hal.now_ms = t;
+    hal.cur = 0;
+    core.tick();
+  }
+  CHECK(hal.mx == 1, "第二轮单拍仍最多 1 口 identify，实际 %d", hal.mx);
+  CHECK(hal.total == 6, "第二轮两口均应识别，实际 %d", hal.total);
+}
 }  // namespace
 
 int main() {
@@ -259,6 +300,7 @@ int main() {
   test_tables_and_ids();
   test_check_invoke();
   test_batt_zero_startup();
+  test_identify_stagger_and_round_robin();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

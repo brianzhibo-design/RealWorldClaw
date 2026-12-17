@@ -77,6 +77,7 @@ class SimHal : public rwc::Hal {
   float vb = 12.0f, tilt = 0, tilt_dir = 0;
   uint64_t kicks = 0;
   uint8_t led_rgb = 0;
+  uint32_t id_reads_tick = 0, id_reads_max = 0, id_reads_total = 0;
   uint8_t init_wheel_mode = 1;
   std::set<int> dead_servos;                 // bus * 256 + id：不应答总线包
   std::set<int> lock_stuck;                  // bus * 256 + id：拒绝清零 LOCK (0x37)

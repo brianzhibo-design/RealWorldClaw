@@ -209,7 +209,7 @@ def arm():
             "servos": [{"id": k + 1, "joint": j, "model": model, "steps_per_rev": 4096,
                         "sign_right": 1, "sign_left": [-1, 1, -1, -1, 1][k]} for k, (j, zh, en, rng, model) in enumerate(JOINTS)],
             "child_ports": [{"kind": "wrist", "port_offset": 3, "note": "右肩 1 → 右腕 4，左肩 2 → 左腕 5"}],
-            "i2c": [{"addr": 0x20, "part": "TCA9534", "use": "P0 腕口使能 / P1 腕口在位 / P2 示教键 / P3 腕口过流 / P4 指示灯"}],
+            "i2c": [{"addr": 0x20, "part": "TCA9534", "use": "P0 腕口 5 V 使能 / P1 腕口在位 / P2 示教键 / P3 腕口过流 / P4 腕口 12 V 使能（加 100 kΩ 下拉确保上电复位断电）"}],
             "usb": [{"role": "wrist_camera", "class": "uvc", "note": "OV2735 720p，经臂板集线器"}],
             "kinematics": {"frame": "右臂零位下垂；x 右、y 前、z 上，原点在肩俯仰轴与臂中面交点",
                            "shoulder_xyz_mm": [176.0, 0.0, 0.0], "elbow_dz_mm": -95.0, "wrist_pitch_dz_mm": -90.0,
@@ -404,10 +404,16 @@ def hand_v1():
                   "reports_current": True},
         "mechanical": {"size": "H", "fixation": "locked", "lock_means": ["h_latch"]},
         "limits": lim, "properties": props, "actions": acts, "events": evs,
-        "safe_state": {"description": zh_en("泵停、泄气阀保持关闭（真空慢慢泄掉之前东西不会立刻掉）",
-                                            "Pump off, vent valve stays closed"),
-                       "registers": [{"reg": 0x05, "write": 0x02}, {"reg": 0x05, "write": 0x00}]},
-        "x_h": {"port_kind": "wrist", "mcu": "智能型：标准寄存器块（v2 第 5.3 节），看门狗 500 ms"},
+        "safe_state": {"description": zh_en(
+                            "固件向 0x05 写 0x02（STOP）停泵，过流保护（power_off）同时切断腕口 5 V/12 V。"
+                            "当前 BOM 电磁阀为二位三通常态通大气，12 V 断电或急停时会立即泄气；"
+                            "如需断电保压须改用单向阀+常闭泄气阀（未选用）。",
+                            "Firmware writes 0x05=0x02 (STOP) to stop the pump; power_off fault also cuts wrist 5 V/12 V. "
+                            "The current BOM 3/2 valve is normally open to atmosphere and vents immediately on 12 V loss / E-stop; "
+                            "a check valve + NC vent valve (not fitted) is required to hold vacuum without power."),
+                       "registers": [{"reg": 0x05, "write": 0x02}]},
+        "x_h": {"port_kind": "wrist",
+                "mcu": "智能型：I²C 0x40（看门狗 500 ms；0x40 事件序号与 v2 草案 EVT_POP 有差异，见 PR-001 第 6.4.2 节；V1 板 MCU 固件与原理图尚未入库）"},
         "x_tool": {"tcp_offset_mm": [0.0, 0.0, 96.0], "compliance_mm": 10.0, "frame": "腕口坐标：z 沿吸盘轴朝外",
                    "mass_g": 205},
         "package_ref": "rwc-hand-v1",
