@@ -100,6 +100,7 @@ class RateLimiter:
         self.lock = threading.Lock()
 
     def check(self, who, tool):
+        """按调用方键（由 Robot 传入令牌 id）限速；超出抛 SafetyError(E_RATE)。"""
         now = time.monotonic()
         with self.lock:
             dq = self.calls.setdefault(who, deque())

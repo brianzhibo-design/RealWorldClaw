@@ -1,4 +1,4 @@
-"""模拟的模块：头、手臂、底盘、平行夹爪、吸盘手、触控笔。物理模型很粗，只为把软件和 agent 跑通，不代表真机性能。"""
+"""模拟的模块：头、手臂、底盘、平行夹爪、吸盘手、触控笔、通用腕座。物理模型很粗，只为把软件和 agent 跑通，不代表真机性能。"""
 from __future__ import annotations
 
 import math
@@ -531,5 +531,5 @@ class SuctionSim(ModSim):
 
 
 class PassiveSim(ModSim):
-    """无源工具（触控笔）：没有动作和属性。"""
+    """无源工具（触控笔、通用腕座等）：没有动作和属性。"""
     pass

@@ -314,11 +314,23 @@ def arms_too_close(q_right, q_left, tool_right=0.0, tool_left=0.0, min_gap=90.0)
 
 # ------------------------------------------------------------------ 头
 def head_look_at(point):
-    """让头部摄像头对准 point（机器人坐标）。返回 (yaw, pitch) 度，已按清单范围钳制。"""
+    """让头部摄像头对准 point（机器人坐标）。返回 (yaw, pitch) 度，已按清单范围钳制。
+
+    计入摄像头相对颈部偏航轴的横向偏置 HEAD_CAM[0]（+47 mm，在机器人右侧）：
+    偏航角 yaw（左转为正，绕 +z 右手转）满足 x*cos(yaw) + y*sin(yaw) = cx，
+    解得 yaw = atan2(-x, y) + asin(cx / r)；pitch 相对头俯仰轴高 HEAD_PITCH_Z（785 mm）计算。"""
     x, y, z = point
-    yaw = math.degrees(math.atan2(-x, y)) if (abs(x) + abs(y)) > 1e-6 else 0.0
-    dist = math.hypot(x, y)
-    pitch = math.degrees(math.atan2(z - HEAD_PITCH_Z, max(dist, 1.0)))
+    r = math.hypot(x, y)
+    if r > 1e-6:
+        ratio = max(-1.0, min(1.0, HEAD_CAM[0] / r))
+        yaw = math.degrees(math.atan2(-x, y) + math.asin(ratio))
+        if yaw > 180.0:
+            yaw -= 360.0
+        elif yaw < -180.0:
+            yaw += 360.0
+    else:
+        yaw = 0.0
+    pitch = math.degrees(math.atan2(z - HEAD_PITCH_Z, max(r, 1.0)))
     return max(-90.0, min(90.0, yaw)), max(-35.0, min(35.0, pitch))
 
 

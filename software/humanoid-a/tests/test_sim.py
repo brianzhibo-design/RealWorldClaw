@@ -338,6 +338,18 @@ class TestSimOnly(SimCase):
             await task
         self.assertEqual(cm.exception.code, F.E_CONFIRM)
 
+    async def test_tool_g1_attach_and_tcp(self):
+        """G1 通用腕座（tool-g1）可作为无源腕口模块识别，TCP z=50.0 mm，且不能插到肩口。"""
+        self.core.attach(4, "tool-g1")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[4]["state"], "ready")
+        self.assertAlmostEqual(self.core.module_at(1).tool_offset(), 50.0)
+        self.core.attach(1, "tool-g1")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[1]["state"], "fault")
+        self.core.attach(1, "arm-h1a")
+        self.core.attach(4, "hand-p1")
+
 
 if __name__ == "__main__":
     unittest.main()

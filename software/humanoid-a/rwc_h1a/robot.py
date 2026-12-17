@@ -31,7 +31,7 @@ HAND_PORT = {"right": 4, "left": 5}
 CAMERA_MODULE = {"head": 0, "right_wrist": 1, "left_wrist": 2}   # 头部摄像头在头上；腕部摄像头装在手臂模块上
 PART_ZH = {"upper": "上臂", "fore": "前臂", "wrist": "腕段", "tool": "手（工具）", "arm": "这只手臂"}
 ZONE_ZH = {"torso": "躯干", "head": "头", "base": "底盘", "spine": "腰柱", "floor": "地面", "other_arm": "另一只手臂"}
-KNOWN = {"head-h1a", "arm-h1a", "base-h1a", "hand-p1", "hand-v1", "tool-t1"}
+KNOWN = {"head-h1a", "arm-h1a", "base-h1a", "hand-p1", "hand-v1", "tool-t1", "tool-g1"}
 ROLES = {"observer": 0, "agent": 1, "operator": 2}
 BATTERY = {"warn_v": 10.8, "cutoff_v": 9.9}      # 3S 18650：3.6 V / 3.3 V 每节
 
@@ -97,7 +97,7 @@ TOOLS = [
     ("arm_pose", "Move an arm to a named pose. 手臂到命名姿态。rest=收起 ready=准备 reach=前伸 table=够桌面 "
                  "handover=递东西 hold=平举 wave=挥手 down=下垂",
      _obj({"arm": SIDE, "pose": {"type": "string", "enum": list(kin.POSES)}}, ["arm", "pose"]), "agent", True),
-    ("arm_reach", "Move the tool tip (fingertip center / suction cup / stylus tip) to a point in the robot frame. "
+    ("arm_reach", "Move the tool tip (fingertip center / suction cup / stylus tip / mount face) to a point in the robot frame. "
                   + kin.WORKSPACE_EN + " dry_run=true only checks (reach, collisions, the other arm, tilt) and moves nothing. "
                   "工具尖端到一个点；dry_run 只检查不动。" + kin.WORKSPACE_ZH,
      _obj(dict(XYZ, arm=SIDE, approach={"type": "string", "enum": ["down", "forward", "any"]}, dry_run={"type": "boolean"}),
@@ -180,6 +180,7 @@ class Robot:
             await self._refresh_locked()
 
     async def _refresh_locked(self):
+        prev_keys = {pid: m.key for pid, m in self.manifests.items()}
         r = await self.c.list_ports()
         self.core = r.get("core", {})
         self.ports = {p["port"]: p for p in r["ports"]}
@@ -199,6 +200,10 @@ class Robot:
                 pass
         self.c.subs.clear()
         self._subs = []
+        for pid in set(prev_keys) | set(self.manifests):
+            cur = self.manifests[pid].key if pid in self.manifests else None
+            if prev_keys.get(pid) != cur:
+                self.c.state.pop(pid, None)
         for pid, m in self.manifests.items():
             if m.props:
                 try:
@@ -319,7 +324,7 @@ class Robot:
             if name == "camera_snapshot" and self.is_pairing() and ROLES.get(who.get("role"), 0) < ROLES["operator"]:
                 raise ToolError("E_BUSY", "配对窗口开着，这期间不能拍照", "配对码显示在面部屏上；等配对结束（最多 120 秒）再拍。")
             if name != "stop_all":
-                self.rate.check(who.get("name", "?"), name)
+                self.rate.check(who.get("id") or f"name:{who.get('name', '?')}", name)
             if spec:
                 _validate(spec[2], args)
                 res = await getattr(self, "_t_" + name)(**args)
@@ -400,10 +405,10 @@ class Robot:
             hp = HAND_PORT[side]
             if hp in self.manifests:
                 m, s = self.manifests[hp], self.state(hp)
-                kind = {"hand-p1": "gripper", "hand-v1": "suction", "tool-t1": "stylus"}.get(m.key, m.model)
+                kind = {"hand-p1": "gripper", "hand-v1": "suction", "tool-t1": "stylus", "tool-g1": "mount"}.get(m.key, m.model)
                 h = {"type": kind, "model": m.model}
                 for k in ("opening", "grip_force", "holding", "fingertip_kit", "vacuum"):
-                    if k in s:
+                    if k in s and k in m.props:
                         h[k] = _r(s[k]) if isinstance(s[k], float) else s[k]
                 st["hands"][side] = h
         if 3 in self.manifests:
@@ -444,7 +449,7 @@ class Robot:
                 d["tools"] = [n for n, v in self.extra_tools.items() if v[0] == pid] if m.key not in KNOWN else \
                     {"head-h1a": ["look", "look_at", "camera_snapshot"], "arm-h1a": ["arm_pose", "arm_reach", "arm_joints"],
                      "base-h1a": ["move_base"], "hand-p1": ["hand_open", "hand_grasp", "hand_release"],
-                     "hand-v1": ["hand_open", "hand_grasp", "hand_release"], "tool-t1": ["tap_at"]}[m.key]
+                     "hand-v1": ["hand_open", "hand_grasp", "hand_release"], "tool-t1": ["tap_at"], "tool-g1": []}[m.key]
                 if m.key == "hand-p1":
                     d["fingertip_kit"] = self.state(pid).get("fingertip_kit", "hard")
             out.append(d)
@@ -574,7 +579,8 @@ class Robot:
             return await self._run(port, "open", {"width": float(width_mm), "speed": 30.0})
         if m.key == "hand-v1":
             return await self._run(port, "release", {})
-        raise ToolError("E_UNSUPPORTED", f"{m.model} 不是手", "腕上是触控笔：用 tap_at。")
+        hint = "腕上是触控笔：用 tap_at。" if m.key == "tool-t1" else "这个腕上工具没有张合动作；用 list_modules 查看。"
+        raise ToolError("E_UNSUPPORTED", f"{m.model} 不是手", hint)
 
     async def _t_hand_grasp(self, hand, force_n=None):
         port, m = self._hand(hand)
@@ -591,7 +597,8 @@ class Robot:
             return r
         if m.key == "hand-v1":
             return await self._run(port, "grip", {"target": -40000.0, "hold_s": 60.0})
-        raise ToolError("E_UNSUPPORTED", f"{m.model} 不能抓", "腕上是触控笔：用 tap_at。")
+        hint = "腕上是触控笔：用 tap_at。" if m.key == "tool-t1" else "这个腕上工具没有抓取动作；用 list_modules 查看。"
+        raise ToolError("E_UNSUPPORTED", f"{m.model} 不能抓", hint)
 
     async def _t_hand_release(self, hand):
         port, m = self._hand(hand)
@@ -604,7 +611,7 @@ class Robot:
         port, m = self._hand(arm)
         if m.key != "tool-t1":
             raise ToolError("E_UNSUPPORTED", f"{arm} 腕上不是触控笔（是 {m.model}）", "请人把触控笔装到这一侧腕口。")
-        press, standoff = 3.0, 15.0                    # 压进弹簧笔头 3 mm（行程 6 mm，约 1.5 N）；从 15 mm 外进来
+        press, standoff = 3.0, 15.0                    # 压进弹簧笔头 3 mm（行程 6 mm，约 2.11 N = 0.33 N/mm × (3.4 + 3.0) mm）；从 15 mm 外进来
         if surface == "flat":
             d, off = (0.0, 0.0, -1.0), (0.0, 0.0, 1.0)   # 从上往下点
         else:

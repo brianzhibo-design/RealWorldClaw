@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
@@ -604,6 +605,117 @@ class TestApi(unittest.TestCase):
             p.wait()
             p.stdin.close()
             p.stdout.close()
+
+
+    def test_17_sse_revoke_and_cap(self):
+        """SSE 并发数受 max_sse 上限约束（503 E_BUSY 且不阻塞 /v1/stop），吊销令牌后立即断开并释放槽位。"""
+        srv = ApiServer(self.s.robot, self.s.auth, self.s.loop, "127.0.0.1", 0,
+                        allow_http_localhost=True, max_sse=2, sse_heartbeat=0.15).start()
+        t1, r1 = self.s.auth.issue("sse-1", "observer")
+        t2, r2 = self.s.auth.issue("sse-2", "observer")
+        socks = []
+
+        def open_sse(tok, since):
+            sk = socket.create_connection(("127.0.0.1", srv.port), timeout=3.0)
+            sk.sendall(f"GET /v1/events?since={since} HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                       f"Authorization: Bearer {tok}\r\n\r\n".encode())
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                chunk = sk.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+            hdr, _, rest = buf.partition(b"\r\n\r\n")
+            status = int(hdr.split(b"\r\n", 1)[0].split()[1])
+            return sk, status, hdr, rest
+
+        try:
+            since = self.s.robot.ev_seq
+            s1, st1, _h1, _b1 = open_sse(t1, since)
+            socks.append(s1)
+            self.assertEqual(st1, 200)
+            s2, st2, _h2, _b2 = open_sse(t2, since)
+            socks.append(s2)
+            self.assertEqual(st2, 200)
+
+            s3, st3, _h3, b3 = open_sse(t2, since)
+            try:
+                while True:
+                    chunk = s3.recv(4096)
+                    if not chunk:
+                        break
+                    b3 += chunk
+            finally:
+                s3.close()
+            self.assertEqual(st3, 503)
+            self.assertEqual(json.loads(b3)["code"], "E_BUSY")
+
+            # 槽位占满时 /v1/stop 仍立即可用
+            self.assertTrue(RobotAPI(f"http://127.0.0.1:{srv.port}", t2).stop()["ok"])
+
+            # 吊销 t1 后，s1 立即收到 EOF 且不收到吊销后事件
+            self.assertTrue(self.operator.request("DELETE", f"/v1/tokens/{r1['id']}")["ok"])
+            self.s.on_loop(lambda: self.s.robot._push_event({"event": "after_revoke", "source": "robot"}))
+            s1.settimeout(2.0)
+            tail = b""
+            while True:
+                chunk = s1.recv(4096)
+                if not chunk:
+                    break
+                tail += chunk
+            self.assertNotIn(b"after_revoke", tail)
+
+            # 槽位释放后新 SSE 可重新接入
+            opened = False
+            for _ in range(30):
+                s4, st4, _h4, _b4 = open_sse(t2, self.s.robot.ev_seq)
+                if st4 == 200:
+                    socks.append(s4)
+                    opened = True
+                    break
+                s4.close()
+                time.sleep(0.05)
+            self.assertTrue(opened, "吊销 SSE 后未释放并发槽位")
+        finally:
+            for sk in socks:
+                try:
+                    sk.close()
+                except OSError:
+                    pass
+            with self.s.robot.cond:
+                self.s.robot.cond.notify_all()
+            srv.stop()
+            self.s.auth.revoke(r1["id"])
+            self.s.auth.revoke(r2["id"])
+
+    def test_18_error_500_sanitized(self):
+        """GET/POST 未捕获异常返回 500 E_INTERNAL 时脱敏，原始异常仅记服务端日志；CoreError 仍回 422 E_CORE。"""
+        async def boom(name, _args, _who=None):
+            if name == "core_boom":
+                e = RuntimeError("core detail")
+                e.code = 23
+                raise e
+            raise RuntimeError(f"SECRET_{name}_LEAK")
+
+        with mock.patch.object(self.s.robot, "call", boom), \
+                self.assertLogs("rwc.api", level="ERROR") as logs:
+            with self.assertRaises(ApiError) as cm_get:
+                self.agent.request("GET", "/v1/status")
+            with self.assertRaises(ApiError) as cm_post:
+                self.agent.request("POST", "/v1/tools/list_modules", {"args": {}})
+            with self.assertRaises(ApiError) as cm_core:
+                self.agent.request("POST", "/v1/tools/core_boom", {"args": {}})
+
+        for cm in (cm_get, cm_post):
+            self.assertEqual(cm.exception.status, 500)
+            self.assertEqual(cm.exception.body["code"], "E_INTERNAL")
+            self.assertEqual(cm.exception.body["message"], "服务器内部错误")
+            self.assertNotIn("SECRET_", json.dumps(cm.exception.body, ensure_ascii=False))
+        self.assertEqual(cm_core.exception.status, 422)
+        self.assertEqual(cm_core.exception.body["code"], "E_CORE")
+        joined = "\n".join(logs.output)
+        self.assertIn("SECRET_robot_status_LEAK", joined)
+        self.assertIn("SECRET_list_modules_LEAK", joined)
 
 
 if __name__ == "__main__":

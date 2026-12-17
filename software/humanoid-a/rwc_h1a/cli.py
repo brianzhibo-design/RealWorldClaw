@@ -14,6 +14,7 @@ import base64
 import getpass
 import json
 import sys
+from urllib.parse import parse_qs, urlparse
 
 from .client import ApiError, PinError, RobotAPI, api_for, load_config, save_config
 
@@ -51,7 +52,70 @@ def _hex(x):
     return "".join(ch for ch in str(x).upper() if ch in "0123456789ABCDEF")
 
 
+def parse_pair_uri(uri: str) -> dict:
+    """解析面部屏二维码里的 rwc://pair?host=...&port=...&code=...[&fp=...] 配对链接。"""
+    if not isinstance(uri, str) or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in uri):
+        raise ValueError("配对链接包含非法控制字符")
+    u = urlparse(uri.strip())
+    if u.scheme.lower() != "rwc" or u.netloc.lower() != "pair" or u.path not in ("", "/"):
+        raise ValueError("配对链接必须以 rwc://pair? 开头")
+    q = parse_qs(u.query, keep_blank_values=False)
+
+    def one(key, required=False):
+        vals = q.get(key) or []
+        if len(vals) > 1:
+            raise ValueError(f"配对链接里 {key} 重复")
+        if not vals:
+            if required:
+                raise ValueError(f"配对链接缺少 {key}")
+            return None
+        if any(ord(c) < 0x20 or ord(c) == 0x7F for c in vals[0]):
+            raise ValueError(f"配对链接里 {key} 包含非法控制字符")
+        return vals[0].strip()
+
+    host = one("host", required=True)
+    if not host or any(ord(c) <= 0x20 or ord(c) == 0x7F or c in "/\\@?#" for c in host):
+        raise ValueError(f"配对链接里的 host 无效：{host!r}")
+    port = 8443
+    port_s = one("port")
+    if port_s is not None:
+        if not port_s.isascii() or not port_s.isdigit():
+            raise ValueError(f"配对链接里的 port 无效：{port_s!r}")
+        port = int(port_s)
+        if not 1 <= port <= 65535:
+            raise ValueError(f"配对链接里的 port 超出 1–65535：{port}")
+    code = one("code")
+    if code is not None and (not code.isascii() or not code.isdigit() or not 4 <= len(code) <= 8):
+        raise ValueError("配对链接里的 code 必须是 4–8 位数字")
+    fp = one("fp")
+    if fp is not None:
+        stripped = fp.replace(":", "").strip()
+        hx = _hex(stripped)
+        if not 16 <= len(hx) <= 64 or len(hx) != len(stripped):
+            raise ValueError("配对链接里的 fp 必须是 16–64 位十六进制指纹")
+        fp = hx
+    return {"host": host, "port": port, "code": code, "fingerprint": fp}
+
+
 def cmd_pair(a):
+    if getattr(a, "uri", None):
+        try:
+            parsed = parse_pair_uri(a.uri)
+        except ValueError as e:
+            raise SystemExit(str(e)) from e
+        if a.host and a.host != parsed["host"]:
+            raise SystemExit("不能同时指定不同的 host 和 --uri")
+        a.host = parsed["host"]
+        if a.port is None:
+            a.port = parsed["port"]
+        if not a.code and parsed["code"]:
+            a.code = parsed["code"]
+        if not a.fingerprint and parsed["fingerprint"]:
+            a.fingerprint = parsed["fingerprint"]
+    if not a.host:
+        raise SystemExit("请提供机器人主机名或 IP，或使用 --uri 'rwc://pair?...'")
+    if a.port is None:
+        a.port = 8443
     scheme = "http" if a.http else "https"
     url = f"{scheme}://{a.host}:{a.port}"
     api = RobotAPI(url, insecure_no_pin=True)
@@ -90,8 +154,9 @@ def main(argv=None):
     ap.add_argument("--robot", help="用哪台（robots.json 里的名字）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pair", help="和机器人配对")
-    p.add_argument("host")
-    p.add_argument("--port", type=int, default=8443)
+    p.add_argument("host", nargs="?", help="机器人主机名或 IP（传 --uri 时可省略）")
+    p.add_argument("--uri", help="面部屏二维码配对链接（rwc://pair?host=...&port=...&code=...&fp=...）")
+    p.add_argument("--port", type=int, default=None, help="默认 8443（--uri 里带 port 时取链接值）")
     p.add_argument("--name", help="这台机器人在本机叫什么")
     p.add_argument("--as", dest="as_name", default=getpass.getuser()[:40] or "me", help="这台电脑/这个 agent 叫什么")
     p.add_argument("--role", default="agent", choices=["observer", "agent", "operator"])

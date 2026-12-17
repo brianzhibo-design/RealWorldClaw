@@ -10,7 +10,7 @@ description: 要操控 RWC-H1A 轮式人形机器人做事（看、转头、开�
 RWC-H1A 是开源的轮式人形机器人，使命是让每个 AI 拥有身体。你操控的是一台真机器人，动作会碰到真实的物体和真实的人。
 
 - 头：一只摄像头加一块面部屏，颈两轴（左右 ±90°，上下 ±35°）。
-- 两条五自由度手臂；腕口可换手：P1 二指夹爪、V1 吸盘手、T1 触控笔。
+- 两条五自由度手臂；腕口可换手/工具：P1 二指夹爪、V1 吸盘手、T1 触控笔、G1 通用腕座（`1/4″-20` 相机/传感器无源快拆座，支持可选腕口 USB 2.0 透传，额定载荷 300 g，样机推荐持续 ≤ 150 g）。
 - 躯干：树莓派 5、核心板、电池。
 - 底盘：四轮 X 形全向轮，可前后、左右、转向同时走。
 - 面部可换面罩（F0 标准、F1 全屏、F2 隐私面、F3 开放面）。F2 的摄像头有手动遮板，合上时画面全黑。
@@ -24,7 +24,7 @@ RWC-H1A 是开源的轮式人形机器人，使命是让每个 AI 拥有身体�
 
 `robot_status`、`list_modules`、`look`、`look_at`、`camera_snapshot`、`move_base`、`arm_pose`、`arm_reach`、`arm_joints`、`hand_open`、`hand_grasp`、`hand_release`、`tap_at`、`face`、`say`、`stop_all`。
 
-- 缺模块的工具不会出现：没有吸盘或夹爪就没有 `hand_*`，没有触控笔就没有 `tap_at`，没有底盘就没有 `move_base`。
+- 缺模块的工具不会出现：没有吸盘或夹爪就没有 `hand_*`，没有触控笔就没有 `tap_at`，没有底盘就没有 `move_base`；G1 通用腕座是无源安装座，不新增工具（`list_modules` 中 `tools` 为 `[]`，`robot_status` 中 `type` 为 `mount`）。
 - 模块插拔或机器人重启后工具表会变，桥会通知你重新取（`notifications/tools/list_changed`）。收到就重新取，并重新 `list_modules`。
 - 令牌有三种角色：observer 只能看状态和 `stop_all`；agent 有全部工具；operator 另外能恢复保护停止、看审计、吊销令牌。你一般是 agent。
 - 没有 MCP 时可以用局域网 HTTPS：`POST /v1/tools/<工具名>`，请求体 `{"args": {...}}`，头里带 `Authorization: Bearer <令牌>`；`POST /v1/stop` 急停所有动作。

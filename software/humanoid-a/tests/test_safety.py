@@ -1,6 +1,7 @@
-"""安全检查、端口刷新与 B 类主机侧回归用例：禁区离开、订阅不漏、过载计时、审计轮换、say、指尖缓存、FaceLink 与 MCP 桥。"""
+"""安全检查、端口刷新与主机侧回归用例：禁区离开、订阅不漏、过载计时、审计轮换、say、指尖缓存、FaceLink、MCP 桥与安全加固。"""
 import asyncio
 import json
+import math
 import os
 import select
 import sys
@@ -9,6 +10,7 @@ import threading
 import time
 import types
 import unittest
+from collections import deque
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +18,8 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
-from rwc_h1a import kin, mcp_server, media, safety  # noqa: E402
+from rwc_h1a import cli, kin, mcp_server, media, robotd, safety  # noqa: E402
+from rwc_h1a.auth import Auth, AuthError  # noqa: E402
 from rwc_h1a.client import PinError, RobotAPI  # noqa: E402
 from rwc_h1a.core_client import CoreError  # noqa: E402
 from rwc_h1a.face import FaceLink, SimFace  # noqa: E402
@@ -623,6 +626,207 @@ class TestRetractSimCore(ts.SimCase):
         finally:
             for t in robot._bg:
                 t.cancel()
+
+    async def test_tool_g1_status_tcp_and_tools(self):
+        """G1 通用腕座：Robot 上报 type=mount、TCP=50.0 mm、tools=[]，不暴露 hand_*/tap_at 且拒绝时提示非触控笔。"""
+        reg = Registry.load_dir(default_dir())
+        robot = Robot(self.c, reg, SimFace("F1"), SimCameras(self.core), sim=True, name="t")
+        await robot.start()
+        try:
+            self.core.attach(4, "tool-g1")
+            await robot.refresh()
+            self.assertAlmostEqual(robot.tool_offset("right"), 50.0)
+            st = await robot.call("robot_status", {})
+            self.assertEqual(st["hands"]["right"], {"type": "mount", "model": "RWC-TOOL-G1"})
+            mods = {m["port"]: m for m in (await robot.call("list_modules", {}))["modules"]}
+            self.assertEqual(mods[4]["tools"], [])
+            self.assertEqual(robot.extra_tools, {})
+            # 左侧仍是夹爪时，对右侧 G1 调 hand_open / hand_grasp / hand_release 均报 E_UNSUPPORTED
+            for tool, args in (("hand_open", {"hand": "right"}), ("hand_grasp", {"hand": "right"}),
+                               ("hand_release", {"hand": "right"})):
+                with self.assertRaises(ToolError) as cm:
+                    await robot.call(tool, args)
+                self.assertEqual(cm.exception.code, "E_UNSUPPORTED")
+                self.assertNotIn("触控笔", cm.exception.hint)
+            # arm_reach dry_run 按 50.0 mm TCP 解算（hold 姿态 TCP = (176, 331, 605)）
+            dr = await robot.call("arm_reach", {"arm": "right", "x": 176, "y": 331, "z": 605,
+                                                "approach": "forward", "dry_run": True})
+            self.assertTrue(dr["reachable"], dr)
+            # 双腕均为 G1 时，工具表不含 hand_* 与 tap_at
+            self.core.attach(5, "tool-g1")
+            await robot.refresh()
+            names = {t["name"] for t in robot.tool_specs("agent")}
+            self.assertTrue(names.isdisjoint({"hand_open", "hand_grasp", "hand_release", "tap_at"}))
+        finally:
+            for t in robot._bg:
+                t.cancel()
+
+
+class TestHostHardening(unittest.IsolatedAsyncioTestCase):
+    def test_auth_name_rejects_control_chars_and_fsyncs(self):
+        """配对 name 拒绝 ASCII 控制字符与换行（不关闭窗口）；tokens.json 落盘前调用 os.fsync。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-auth-") as d:
+            auth = Auth(os.path.join(d, "tokens.json"))
+            code = auth.start_pairing(60)
+            for bad in ("a\nb", "a\rb", "a\x00b", "a\x1fb", "a\x7fb", "\tbad", "", "x" * 41):
+                with self.assertRaises(AuthError) as cm:
+                    auth.claim(code, bad, "agent")
+                self.assertEqual(cm.exception.code, "E_PAYLOAD", repr(bad))
+                self.assertTrue(auth.pairing_open(), repr(bad))
+            self.assertTrue(auth.claim(code, "laptop-01", "agent"))
+            with mock.patch.object(os, "fsync", wraps=os.fsync) as fs:
+                _tok, rec = auth.issue("laptop-01", "agent")
+                self.assertGreaterEqual(fs.call_count, 1)
+                before = fs.call_count
+                self.assertTrue(auth.revoke(rec["id"]))
+                self.assertGreater(fs.call_count, before)
+
+    async def test_rate_limit_keyed_by_token_id(self):
+        """限速按 token id 独立计数，同名不同 id 的令牌各自拥有独立额度。"""
+        robot = Robot(types.SimpleNamespace(state={}), REG, SimFace("F1"), SimCameras(None), sim=True, name="t")
+        who_a = {"id": "aaa11111", "name": "shared-name", "role": "agent"}
+        who_b = {"id": "bbb22222", "name": "shared-name", "role": "agent"}
+        for _ in range(safety.RATE["calls"]):
+            self.assertTrue((await robot.call("list_modules", {}, who=who_a))["ok"])
+        with self.assertRaises(ToolError) as cm:
+            await robot.call("list_modules", {}, who=who_a)
+        self.assertEqual(cm.exception.code, "E_RATE")
+        self.assertTrue((await robot.call("list_modules", {}, who=who_b))["ok"])
+
+        who_noid = {"name": "aaa11111", "role": "agent"}
+        self.assertTrue((await robot.call("list_modules", {}, who=who_noid))["ok"])
+
+    def test_ensure_cert_validates_cn(self):
+        """ensure_cert 校验 CN 字符集，拒绝 '/'、'='、'\\'、控制字符、空白与超长字符串。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-tls-") as d, \
+                mock.patch.object(robotd.subprocess, "run") as run:
+            for bad in ("bad/O=evil", "a\\b", "a=b", "a\nb", "a\x00b", "", "   ", "a" * 65):
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    robotd.ensure_cert(d, bad)
+            run.assert_not_called()
+
+    def test_face_history_bounded_and_redacted_wire_intact(self):
+        """SimFace/FaceLink.history 有界（maxlen=200）且脱敏 code/qr；state、入参与串口明文不受影响。"""
+        f = SimFace("F1")
+        self.assertIsInstance(f.history, deque)
+        self.assertEqual(f.history.maxlen, 200)
+        msg_code = {"cmd": "code", "code": "654321", "s": 120}
+        msg_qr = {"cmd": "qr", "data": "rwc://pair?host=x.local&code=654321", "s": 120}
+        f.send(msg_code)
+        f.send(msg_qr)
+        self.assertEqual(msg_code["code"], "654321")
+        self.assertEqual(msg_qr["data"], "rwc://pair?host=x.local&code=654321")
+        self.assertEqual(f.state["code"], "654321")
+        self.assertEqual(f.state["qr"], "rwc://pair?host=x.local&code=654321")
+        self.assertEqual(f.history[0]["code"], "<redacted>")
+        self.assertEqual(f.history[1]["data"], "<redacted>")
+        f.show_pairing("112233", "AA:BB", 60, qr="rwc://pair?host=x.local&code=112233")
+        dumped = json.dumps(list(f.history), ensure_ascii=False)
+        self.assertNotIn("112233", dumped)
+        self.assertNotIn("654321", dumped)
+        for i in range(250):
+            f.send({"cmd": "expr", "name": "happy", "i": i})
+        self.assertEqual(len(f.history), 200)
+
+        scr = _PtyScreen(saved="F1")
+        try:
+            fl = FaceLink(scr.path, "F1", timeout=0.5, reconnect_cooldown=0.0)
+            self.assertTrue(fl.send({"cmd": "code", "code": "778899", "s": 120}))
+            self.assertTrue(fl.send({"cmd": "qr", "data": "rwc://pair?host=r.local&code=778899", "s": 120}))
+            wire = json.dumps(scr.got, ensure_ascii=False)
+            self.assertIn("778899", wire)
+            self.assertNotIn("778899", json.dumps(list(fl.history), ensure_ascii=False))
+            fl.close()
+        finally:
+            scr.close()
+
+    def test_media_say_reaps_popen_without_blocking(self):
+        """media.say 通过后台守护线程调用 proc.wait() 回收子进程，且不阻塞返回。"""
+        release = threading.Event()
+        waited = threading.Event()
+        thread_info = {}
+
+        class FakeProc:
+            def wait(self):
+                t = threading.current_thread()
+                thread_info["daemon"] = t.daemon
+                thread_info["same"] = t is main_t
+                release.wait(2.0)
+                waited.set()
+                return 0
+
+        main_t = threading.current_thread()
+        with mock.patch.object(media.shutil, "which", return_value="/usr/bin/espeak-ng"), \
+                mock.patch.object(media.subprocess, "Popen", return_value=FakeProc()):
+            t0 = time.monotonic()
+            self.assertTrue(media.say("hello", sim=False))
+            self.assertLess(time.monotonic() - t0, 0.5)
+        release.set()
+        self.assertTrue(waited.wait(2.0))
+        self.assertTrue(thread_info.get("daemon"))
+        self.assertFalse(thread_info.get("same"))
+
+    def test_head_look_at_lateral_offset(self):
+        """head_look_at 计入 HEAD_CAM[0]=+47 mm 横向偏置，并安全处理 r<=47 mm 退化点。"""
+        for pt in ((0, 300, 785), (120, 400, 700), (-150, 350, 820)):
+            yaw, _pitch = kin.head_look_at(pt)
+            rad = math.radians(yaw)
+            self.assertAlmostEqual(pt[0] * math.cos(rad) + pt[1] * math.sin(rad), kin.HEAD_CAM[0], places=6)
+        self.assertAlmostEqual(kin.head_look_at((47, 400, 785))[0], 0.0, places=6)
+        y2, p2 = kin.head_look_at((0, 400, 720))
+        self.assertEqual((round(y2, 1), round(p2, 1)), (6.7, -9.2))
+        self.assertEqual(kin.head_look_at((0, 20, 785)), (90.0, 0.0))
+        self.assertEqual(kin.head_look_at((0, 0, 785)), (0.0, 0.0))
+
+    def test_parse_pair_uri_and_cli_merge(self):
+        """parse_pair_uri 解析并校验 rwc://pair?...（含百分号解码后的控制字符），cmd_pair 合并参数且显式选项优先。"""
+        full = "rwc://pair?host=rwc-h1a-1a2b.local&port=9443&code=482913&fp=aabb:ccdd:1122:3344"
+        self.assertEqual(cli.parse_pair_uri(full), {
+            "host": "rwc-h1a-1a2b.local", "port": 9443, "code": "482913", "fingerprint": "AABBCCDD11223344",
+        })
+        self.assertEqual(cli.parse_pair_uri("rwc://pair?host=192.168.1.5"), {
+            "host": "192.168.1.5", "port": 8443, "code": None, "fingerprint": None,
+        })
+        for bad in (
+            "http://pair?host=a", "rwc://other?host=a", "rwc://pair/extra?host=a",
+            "rwc://pair?port=8443", "rwc://pair?host=a&host=b", "rwc://pair?host=a/b",
+            "rwc://pair?host=a@b", "rwc://pair?host=a\nb", "rwc://pair?host=evil%0d%0ax",
+            "rwc://pair?host=evil%0a", "rwc://pair?host=evil%00x", "rwc://pair?host=a&port=0",
+            "rwc://pair?host=a&port=70000", "rwc://pair?host=a&port=abc",
+            "rwc://pair?host=a&code=12", "rwc://pair?host=a&code=abcdef",
+            "rwc://pair?host=a&fp=deadbeef", "rwc://pair?host=a&fp=zzzzzzzzzzzzzzzz",
+            "rwc://pair?host=a&fp=" + "a" * 65,
+        ):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                cli.parse_pair_uri(bad)
+
+        def ns(**kw):
+            base = {"host": None, "uri": None, "port": None, "name": None, "as_name": "me",
+                    "role": "agent", "code": None, "fingerprint": None, "http": False}
+            base.update(kw)
+            return types.SimpleNamespace(**base)
+
+        with self.assertRaises(SystemExit):
+            cli.cmd_pair(ns())
+        with self.assertRaises(SystemExit):
+            cli.cmd_pair(ns(host="other.local", uri=full))
+
+        seen = {}
+
+        class StopEarly(Exception):
+            pass
+
+        def fake_api(url, **_kw):
+            seen["url"] = url
+            raise StopEarly()
+
+        args = ns(uri=full, port=7443, code="999999")
+        with mock.patch.object(cli, "RobotAPI", side_effect=fake_api):
+            with self.assertRaises(StopEarly):
+                cli.cmd_pair(args)
+        self.assertEqual(seen["url"], "https://rwc-h1a-1a2b.local:7443")
+        self.assertEqual(args.code, "999999")
+        self.assertEqual(args.fingerprint, "AABBCCDD11223344")
 
 
 if __name__ == "__main__":
