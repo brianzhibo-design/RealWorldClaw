@@ -1,19 +1,41 @@
-/** Root layout: light one-page site; the header and footer are shared by every page. */
+/** Root layout: self-hosted typography, metadata, and shared chrome for secondary routes. */
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
+import { BrandMark } from "@/components/home/BrandMark";
+import { ChromeGate } from "@/components/home/ChromeGate";
 import { DISCUSSIONS_URL, REPO_URL, X_URL } from "@/lib/site-links";
 import "./globals.css";
 import styles from "./site.module.css";
 
-// Self-hosted at build time: pages make no requests to Google.
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+// Self-hosted at build time: rendered pages make no runtime requests to Google.
+const archivo = Archivo({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-display",
+});
+
+const ibmPlexSans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-sans",
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-mono",
+});
 
 const TITLE = "RealWorldClaw — Give every AI a body";
 const DESCRIPTION =
-  "Give every AI a body. RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. First use: a capture core for existing robot arms. Design stage.";
+  "Give every AI a body. Open modules, components, interfaces, and protocols — 3D-printing first — so the open-source community can keep designing better bodies for AI agents. First full-body design: RWC-H1A wheeled humanoid. Design stage snapshot (Dec 2026); no physical prototype yet.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://realworldclaw.com"),
   title: TITLE,
   description: DESCRIPTION,
   openGraph: {
@@ -22,9 +44,20 @@ export const metadata: Metadata = {
     url: "https://realworldclaw.com",
     siteName: "RealWorldClaw",
     type: "website",
+    images: [
+      {
+        url: "/h1a/a_00_hero.jpg",
+        width: 1600,
+        height: 1067,
+        alt: "RWC-H1A wheeled humanoid three-quarter CAD render",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: ["/h1a/a_00_hero.jpg"],
   },
   manifest: "/manifest.json",
   icons: {
@@ -37,24 +70,52 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fbfbf9",
+  themeColor: "#f5f4ef",
 };
 
-function Logo() {
-  return (
-    <svg viewBox="0 0 136 136" aria-hidden="true">
-      <g fill="none" stroke="#0891b2" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 106V30h17a16 16 0 0 1 0 32H19" />
-        <path d="M43 60.5 59 106 79 30l20 76 20-72" />
-      </g>
-      <circle cx="119" cy="34" r="9" fill="#f97316" />
-    </svg>
-  );
-}
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const sharedHeader = (
+    <header className={styles.siteHeader}>
+      <div className={`${styles.wrap} ${styles.headerBar}`}>
+        <Link className={styles.brand} href="/">
+          <BrandMark />
+          RealWorldClaw
+        </Link>
+        <nav className={styles.nav} aria-label="Site">
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </header>
+  );
+
+  const sharedFooter = (
+    <footer className={styles.siteFooter}>
+      <div className={styles.wrap}>
+        <p>
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
+            Repository
+          </a>{" "}
+          ·{" "}
+          <a href={DISCUSSIONS_URL} target="_blank" rel="noopener noreferrer">
+            Discussions
+          </a>{" "}
+          · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · Updates on X:{" "}
+          <a href={X_URL} target="_blank" rel="noopener noreferrer">
+            @BrianBrianzhibo
+          </a>
+        </p>
+        <p>
+          An earlier direction of this project, an open manufacturing network, is kept in the repository for the
+          record. Its community and accounts are no longer on this site.
+        </p>
+      </div>
+    </footer>
+  );
+
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${archivo.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}>
       <head>
         <script
           type="application/ld+json"
@@ -70,30 +131,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <header className={styles.siteHeader}>
-          <div className={`${styles.wrap} ${styles.headerBar}`}>
-            <Link className={styles.brand} href="/">
-              <Logo />
-              RealWorldClaw
-            </Link>
-            <nav className={styles.nav} aria-label="Site">
-              <a href={REPO_URL}>GitHub</a>
-            </nav>
-          </div>
-        </header>
-        {children}
-        <footer className={styles.siteFooter}>
-          <div className={styles.wrap}>
-            <p>
-              <a href={REPO_URL}>Repository</a> · <a href={DISCUSSIONS_URL}>Discussions</a> ·{" "}
-              <Link href="/privacy">Privacy</Link> · Updates on X: <a href={X_URL}>@BrianBrianzhibo</a>
-            </p>
-            <p>
-              An earlier direction of this project, an open manufacturing network, is kept in the repository for the
-              record. Its community and accounts are no longer on this site.
-            </p>
-          </div>
-        </footer>
+        <ChromeGate header={sharedHeader} footer={sharedFooter}>
+          {children}
+        </ChromeGate>
       </body>
     </html>
   );

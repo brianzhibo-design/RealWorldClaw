@@ -12,8 +12,25 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "Noto Sans SC", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
+        display: [
+          "var(--font-display)",
+          "var(--font-sans)",
+          "PingFang SC",
+          "Hiragino Sans GB",
+          "Noto Sans SC",
+          "Microsoft YaHei",
+          "sans-serif",
+        ],
+        sans: [
+          "var(--font-sans)",
+          "PingFang SC",
+          "Hiragino Sans GB",
+          "Noto Sans SC",
+          "Microsoft YaHei",
+          "system-ui",
+          "sans-serif",
+        ],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
         background: "hsl(var(--background))",
