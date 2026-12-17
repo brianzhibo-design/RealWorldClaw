@@ -1,0 +1,439 @@
+"""Independent structural verifier for RWC-H1A Head Board (stdlib only).
+
+Run:
+    python3 -B tools/verify_sch.py
+
+Checks:
+  1. Balanced KiCad 10 S-expressions & version headers (20260306 / 10.0 / 20251024 / 7), LF-only.
+  2. Unique UUIDs and unique refs; every symbol in lib/RWC_Head_H.kicad_sym is used (unused=0).
+  3. Exact geometric connectivity: zero floating pins (unless no_connect), zero no_connect on
+     connected pins, every label connects >= 2 pins, every power rail (+12V/+5V/+3V3/GND) has
+     PWR_FLAG, zero shorts between distinct rails (and USB_GND_IN != GND except via R1 0R tie).
+  4. Cross-board pin-for-pin check directly against ../port-boards-ab/exports/pinout.csv:
+     J1A (6 pins) vs JB1 (6 pins) and J1B (8 pins) vs JB2 (8 pins) (neck W20, 14 pins).
+  5. Functional invariants:
+     - USB2514B (U4) DN1 -> J3 (OV2735 W23 via U5 USBLC6, mandatory per deploy/99-rwc.rules),
+       DN2 -> J4 (ESP32-S3-Touch-LCD-2.8 W24 via U6), DN3 -> J5 (USB TO AUDIO via U7), DN4 -> NC.
+     - Single-wire 1 Mbps TTL BUS_SERVO shared J1B.4 <-> J2.3 (S7/S8 neck servos).
+     - DS28E07 (U2) populated (not DNP) on ID_1W <-> GND; R1 0R star tie on USB_GND_IN.
+     - J6, J6B (optional W25 speaker pass-through), J7 (legacy W26 LED), J8 (spare I2C), R11 DNP.
+     - H1-H4 F30 mounting holes isolated (NC).
+  6. Every TBD-PINOUT instance carries Footprint=TBD_VERIFY_BEFORE_LAYOUT.
+  7. Export CSV integrity (pinout.csv, netlist-draft.csv, bom-draft.csv, LF-only) & SVG presence.
+"""
+import csv
+import json
+import os
+import sys
+from collections import defaultdict
+
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CORE_H_TOOLS = os.path.normpath(os.path.join(HERE, "..", "..", "core-board-h", "tools"))
+if CORE_H_TOOLS not in sys.path:
+    sys.path.append(CORE_H_TOOLS)
+
+from kicadlib import load_lib_symbols_from_sch, transform  # noqa: E402
+from sexp import find, find_all, parse  # noqa: E402
+
+PROJ_DIR = os.path.normpath(os.path.join(HERE, ".."))
+PORT_AB_PINOUT = os.path.normpath(os.path.join(PROJ_DIR, "..", "port-boards-ab", "exports", "pinout.csv"))
+ROOT_SCH = "head-board.kicad_sch"
+PROJECT_NAME = "head-board"
+SYM_LIB_NAME = "RWC_Head_H"
+SCH_VERSION = "20260306"
+SYM_VERSION = "20251024"
+DRAFT_BOM_STATUS = "DRAFT - unpriced / not merged into main BOM"
+POWER_RAILS = {"+12V", "+5V", "+3V3", "GND"}
+
+
+def _pt(x, y):
+    return (round(float(x), 3), round(float(y), 3))
+
+
+def _on_seg(p, a, b):
+    if abs(a[0] - b[0]) < 1e-3 and abs(p[0] - a[0]) < 1e-3:
+        return min(a[1], b[1]) - 1e-3 <= p[1] <= max(a[1], b[1]) + 1e-3
+    if abs(a[1] - b[1]) < 1e-3 and abs(p[1] - a[1]) < 1e-3:
+        return min(a[0], b[0]) - 1e-3 <= p[0] <= max(a[0], b[0]) + 1e-3
+    return False
+
+
+class DSU:
+    def __init__(self):
+        self.p = {}
+
+    def find(self, x):
+        self.p.setdefault(x, x)
+        while self.p[x] != x:
+            self.p[x] = self.p[self.p[x]]
+            x = self.p[x]
+        return x
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            if str(ra) < str(rb):
+                self.p[rb] = ra
+            else:
+                self.p[ra] = rb
+
+
+def _props_of(node):
+    return {p[1]: p[2] for p in find_all(node, "property")}
+
+
+def _flag_yes(node, key):
+    n = find(node, key)
+    return n is not None and len(n) >= 2 and str(n[1]) == "yes"
+
+
+def _natural_key(ref):
+    out, buf = [], ""
+    for ch in ref:
+        if buf and ch.isdigit() != buf[-1].isdigit():
+            out.append((0, int(buf)) if buf.isdigit() else (1, buf))
+            buf = ch
+        else:
+            buf += ch
+    if buf:
+        out.append((0, int(buf)) if buf.isdigit() else (1, buf))
+    return out
+
+
+def flatten_project(proj_dir=PROJ_DIR):
+    txt = open(os.path.join(proj_dir, ROOT_SCH), encoding="utf-8").read()
+    tree = parse(txt)
+    root_uuid = find(tree, "uuid")[1]
+    inst_path = "/" + root_uuid
+    ls_map = load_lib_symbols_from_sch(tree)
+
+    all_uuids = []
+
+    def _collect_uuids(node):
+        for ch in node:
+            if isinstance(ch, list):
+                if ch and ch[0] == "uuid" and len(ch) >= 2:
+                    all_uuids.append((ROOT_SCH, ch[1]))
+                else:
+                    _collect_uuids(ch)
+
+    _collect_uuids(tree[1:])
+
+    dsu = DSU()
+    wires = []
+    for wn in find_all(tree, "wire"):
+        pts = [_pt(xy[1], xy[2]) for xy in find_all(find(wn, "pts"), "xy")]
+        for a, b in zip(pts, pts[1:]):
+            wires.append((a, b))
+            dsu.union(("pt", a), ("pt", b))
+
+    def _attach(pt):
+        dsu.find(("pt", pt))
+        for a, b in wires:
+            if _on_seg(pt, a, b):
+                dsu.union(("pt", pt), ("pt", a))
+
+    labels_all = []
+    for ln in find_all(tree, "label"):
+        at = find(ln, "at")
+        pt = _pt(at[1], at[2])
+        _attach(pt)
+        labels_all.append((ln[1], pt))
+        dsu.union(("pt", pt), ("lab", ln[1]))
+
+    ncs_all = []
+    for nc in find_all(tree, "no_connect"):
+        at = find(nc, "at")
+        ncs_all.append(_pt(at[1], at[2]))
+
+    components, pin_meta, power_roots = {}, {}, {}
+    flag_points, used_local_syms, dup_refs = [], set(), []
+    for sn in find_all(tree, "symbol"):
+        lib_n = find(sn, "lib_id")
+        if not lib_n:
+            continue
+        lib_id = lib_n[1]
+        ls = ls_map[lib_id]
+        if lib_id.startswith(SYM_LIB_NAME + ":"):
+            used_local_syms.add(lib_id.split(":", 1)[1])
+        props = _props_of(sn)
+        ref = props.get("Reference", "")
+        val = props.get("Value", "")
+        at = find(sn, "at")
+        sx, sy = float(at[1]), float(at[2])
+        rot = int(float(at[3])) if len(at) > 3 else 0
+        mn = find(sn, "mirror")
+        mirror = str(mn[1]) if (mn and len(mn) >= 2) else None
+        if ref in components:
+            dup_refs.append(ref)
+        components[ref] = {
+            "ref": ref, "value": val, "lib_id": lib_id, "sheet_path": "/",
+            "footprint": props.get("Footprint", ""),
+            "pin_verified": props.get("Pin_Verified", ls.props.get("Pin_Verified", ("",))[0]),
+            "description": props.get("Description", ls.props.get("Description", ("",))[0]),
+            "notes": props.get("Notes", ""),
+            "in_bom": _flag_yes(sn, "in_bom"),
+            "on_board": _flag_yes(sn, "on_board"),
+            "dnp": _flag_yes(sn, "dnp"),
+            "is_power": ls.is_power,
+        }
+        for pnum, pin in ls.pins.items():
+            px, py = transform(pin.x, pin.y, sx, sy, rot, mirror)
+            pt = _pt(px, py)
+            _attach(pt)
+            if ls.is_power:
+                if ls.name == "PWR_FLAG":
+                    flag_points.append(pt)
+                else:
+                    dsu.union(("pt", pt), ("pwr", val))
+                    power_roots.setdefault(val, []).append(pt)
+            else:
+                pin_meta[(ref, pnum)] = {
+                    "ref": ref, "pin_num": pnum, "pin_name": pin.name, "pin_type": pin.etype,
+                    "inst_path": inst_path, "sheet_path": "/", "pt": pt, "lib_id": lib_id,
+                }
+
+    nc_set = set(ncs_all)
+    root_pins = defaultdict(set)
+    for rp, pm in pin_meta.items():
+        root_pins[dsu.find(("pt", pm["pt"]))].add(rp)
+
+    root_names = {}
+    for rail in sorted(power_roots):
+        root_names[dsu.find(("pwr", rail))] = rail
+    for name, pt in sorted(labels_all):
+        root_names.setdefault(dsu.find(("pt", pt)), name)
+    for r, rps in sorted(root_pins.items(), key=lambda kv: sorted(kv[1])):
+        if r not in root_names:
+            first = sorted(rps, key=lambda x: (_natural_key(x[0]), _natural_key(x[1])))[0]
+            if len(rps) == 1 and pin_meta[first]["pt"] in nc_set:
+                root_names[r] = "NC"
+            else:
+                root_names[r] = "Net-(%s-Pad%s)" % first
+
+    pin_net, net_pins = {}, defaultdict(list)
+    for rp, pm in pin_meta.items():
+        net = root_names[dsu.find(("pt", pm["pt"]))]
+        pin_net[rp] = net
+        if net != "NC":
+            net_pins[net].append(rp)
+    for net in net_pins:
+        net_pins[net].sort(key=lambda x: (_natural_key(x[0]), _natural_key(x[1])))
+
+    flag_nets = {root_names.get(dsu.find(("pt", pt))) for pt in flag_points}
+    flag_nets.discard(None)
+
+    return {
+        "tree": tree, "raw_text": txt, "dsu": dsu, "components": components,
+        "pin_meta": pin_meta, "pin_net": pin_net, "net_pins": dict(net_pins),
+        "root_pins": dict(root_pins), "flag_nets": flag_nets, "labels_all": labels_all,
+        "ncs_all": ncs_all, "all_uuids": all_uuids, "used_local_syms": used_local_syms,
+        "dup_refs": dup_refs,
+    }
+
+
+def build_export_tables(data):
+    p_rows = []
+    for rp in sorted(data["pin_meta"], key=lambda x: (_natural_key(x[0]), _natural_key(x[1]))):
+        pm = data["pin_meta"][rp]
+        c = data["components"][rp[0]]
+        p_rows.append([
+            rp[0], c["value"], c["lib_id"], pm["sheet_path"], rp[1], pm["pin_name"],
+            pm["pin_type"], data["pin_net"][rp], c["pin_verified"], c["footprint"],
+        ])
+    n_rows = [[net, str(len(rps)), " ".join("%s.%s" % rp for rp in rps)]
+              for net, rps in sorted(data["net_pins"].items())]
+    groups = defaultdict(list)
+    for ref, c in data["components"].items():
+        if c["is_power"] or not c["in_bom"]:
+            continue
+        status = "DNP - optional / not in main BOM" if c["dnp"] else DRAFT_BOM_STATUS
+        key = (status, c["value"], c["lib_id"], c["footprint"], c["pin_verified"], c["description"], c["notes"])
+        groups[key].append(ref)
+    b_rows = []
+    for key in sorted(groups, key=lambda k: (_natural_key(sorted(groups[k], key=_natural_key)[0]), k)):
+        refs = sorted(groups[key], key=_natural_key)
+        b_rows.append([key[0], str(len(refs)), ",".join(refs), *key[1:]])
+    return p_rows, n_rows, b_rows
+
+
+def _read_csv_lf(path):
+    raw = open(path, "rb").read()
+    if b"\r" in raw:
+        raise AssertionError("CR/CRLF in %s" % path)
+    rows = list(csv.reader(raw.decode("utf-8").splitlines()))
+    return rows[0], rows[1:]
+
+
+def verify(proj_dir=PROJ_DIR):
+    errors, warnings = [], []
+    err, warn = errors.append, warnings.append
+
+    data = flatten_project(proj_dir)
+    if "\r" in data["raw_text"]:
+        err("CR/CRLF in %s" % ROOT_SCH)
+    t = data["tree"]
+    if str(find(t, "version")[1]) != SCH_VERSION:
+        err("%s version != %s" % (ROOT_SCH, SCH_VERSION))
+    if str(find(t, "generator_version")[1]) != "10.0":
+        err("%s generator_version != 10.0" % ROOT_SCH)
+
+    sym_tree = parse(open(os.path.join(proj_dir, "lib", SYM_LIB_NAME + ".kicad_sym"), encoding="utf-8").read())
+    if str(find(sym_tree, "version")[1]) != SYM_VERSION:
+        err("symbol lib version != %s" % SYM_VERSION)
+    defined_syms = {s[1] for s in find_all(sym_tree, "symbol")}
+    unused_syms = sorted(defined_syms - data["used_local_syms"])
+    if unused_syms:
+        err("unused local symbols: %s" % unused_syms)
+
+    pro = json.loads(open(os.path.join(proj_dir, PROJECT_NAME + ".kicad_pro"), encoding="utf-8").read())
+    if pro.get("meta", {}).get("filename") != PROJECT_NAME + ".kicad_pro":
+        err("kicad_pro filename mismatch")
+    slt = parse(open(os.path.join(proj_dir, "sym-lib-table"), encoding="utf-8").read())
+    if str(find(slt, "version")[1]) != "7":
+        err("sym-lib-table version != 7")
+
+    seen_u = set()
+    for _, u in data["all_uuids"]:
+        if u in seen_u:
+            err("duplicate UUID %s" % u)
+        seen_u.add(u)
+    if data["dup_refs"]:
+        err("duplicate refs: %s" % data["dup_refs"])
+
+    dsu = data["dsu"]
+    nc_set = set(data["ncs_all"])
+    pt_to_pins = defaultdict(list)
+    for rp, pm in data["pin_meta"].items():
+        pt_to_pins[pm["pt"]].append(rp)
+    for rp, pm in sorted(data["pin_meta"].items()):
+        pt = pm["pt"]
+        deg = len(data["root_pins"][dsu.find(("pt", pt))])
+        if pt in nc_set and deg > 1:
+            err("no_connect on connected pin %s.%s" % rp)
+        if pt not in nc_set and deg < 2:
+            err("floating pin %s.%s (%s)" % (rp[0], rp[1], pm["pin_name"]))
+    for pt in nc_set:
+        if pt not in pt_to_pins:
+            err("dangling no_connect at %s" % (pt,))
+
+    for name, pt in data["labels_all"]:
+        if len(data["root_pins"].get(dsu.find(("pt", pt)), set())) < 2:
+            err("label %s connects < 2 pins" % name)
+
+    for rail in sorted(POWER_RAILS):
+        if not data["net_pins"].get(rail):
+            err("power rail %s has 0 pins" % rail)
+        if rail not in data["flag_nets"]:
+            err("power rail %s missing PWR_FLAG" % rail)
+
+    rail_roots = defaultdict(list)
+    for r in sorted(POWER_RAILS):
+        rail_roots[dsu.find(("pwr", r))].append(r)
+    for rl in rail_roots.values():
+        if len(rl) > 1:
+            err("SHORT between power rails: %s" % rl)
+
+    pn = data["pin_net"]
+    if dsu.find(("lab", "USB_GND_IN")) == dsu.find(("pwr", "GND")):
+        err("USB_GND_IN directly shorted to GND (must pass through R1 0R star tie)")
+
+    # Cross-board check against port-boards-ab/exports/pinout.csv (14 pins)
+    _, pab_rows = _read_csv_lf(PORT_AB_PINOUT)
+    pab_pin = {(r[0], r[4]): r[7] for r in pab_rows}
+    cross_count = 0
+    for pnum, want_h, want_pab in (
+        ("1", "+12V", "B_12V"), ("2", "+12V", "B_12V"), ("3", "+5V", "B_5V"),
+        ("4", "GND", "B_GND"), ("5", "GND", "B_GND"), ("6", "GND", "B_GND"),
+    ):
+        cross_count += 1
+        if pn.get(("J1A", pnum)) != want_h or pab_pin.get(("JB1", pnum)) != want_pab:
+            err("W20 power J1A.%s (%s) vs JB1.%s (%s)" % (pnum, pn.get(("J1A", pnum)), pnum, pab_pin.get(("JB1", pnum))))
+    for pnum, want_h, want_pab in (
+        ("1", "USB_UP_DP_IN", "/B_Side_Module_Board/B_USB_DP"),
+        ("2", "USB_UP_DN_IN", "/B_Side_Module_Board/B_USB_DN"),
+        ("3", "USB_GND_IN", "/B_Side_Module_Board/B_USB_GND"),
+        ("4", "BUS_SERVO", "/B_Side_Module_Board/B_BUS"),
+        ("5", "ID_1W", "/B_Side_Module_Board/B_ID"),
+        ("6", "I2C_SDA", "/B_Side_Module_Board/B_SDA"),
+        ("7", "I2C_SCL", "/B_Side_Module_Board/B_SCL"),
+        ("8", "NC", "NC"),
+    ):
+        cross_count += 1
+        if pn.get(("J1B", pnum)) != want_h or pab_pin.get(("JB2", pnum)) != want_pab:
+            err("W20 sig J1B.%s (%s) vs JB2.%s (%s)" % (pnum, pn.get(("J1B", pnum)), pnum, pab_pin.get(("JB2", pnum))))
+
+    # USB2514B downstream port mapping (DN1=OV2735 mandatory per 99-rwc.rules)
+    for (p_dp, p_dn), u_esd, j_ref, dp, dn in (
+        (("11", "12"), "U5", "J3", "CAM_USB_DP", "CAM_USB_DN"),
+        (("13", "14"), "U6", "J4", "LCD_USB_DP", "LCD_USB_DN"),
+        (("15", "16"), "U7", "J5", "AUD_USB_DP", "AUD_USB_DN"),
+    ):
+        if (pn.get(("U4", p_dp)), pn.get(("U4", p_dn))) != (dp, dn):
+            err("U4 pins %s/%s expected %s/%s" % (p_dp, p_dn, dp, dn))
+        if pn.get((u_esd, "4")) != pn.get((j_ref, "3")) or pn.get((u_esd, "6")) != pn.get((j_ref, "2")):
+            err("%s -> %s USB ESD wiring mismatch" % (u_esd, j_ref))
+    if pn.get(("U4", "17")) != "NC" or pn.get(("U4", "18")) != "NC":
+        err("U4 DN4 expected NC")
+
+    # Servo bus, DS28E07, USB_GND_IN tie, DNPs, F30 holes
+    if pn.get(("J1B", "4")) != "BUS_SERVO" or pn.get(("J2", "3")) != "BUS_SERVO":
+        err("BUS_SERVO not routed J1B.4 -> J2.3")
+    if data["components"]["U2"]["dnp"]:
+        err("U2 DS28E07 must be populated (not DNP) on head board")
+    if (pn.get(("U2", "1")), pn.get(("U2", "2"))) != ("ID_1W", "GND"):
+        err("U2 DS28E07 wiring mismatch")
+    if {pn.get(("R1", "1")), pn.get(("R1", "2"))} != {"USB_GND_IN", "GND"}:
+        err("R1 0R star tie missing on USB_GND_IN")
+    for ref in ("J6", "J6B", "J7", "J8", "R11"):
+        if not data["components"][ref]["dnp"]:
+            err("%s must be DNP" % ref)
+    for h in ("H1", "H2", "H3", "H4"):
+        if pn.get((h, "1")) != "NC":
+            err("F30 mounting hole %s must be isolated (NC)" % h)
+
+    # TBD-PINOUT footprints
+    tbd_counts = defaultdict(int)
+    for ref, c in sorted(data["components"].items()):
+        if c["pin_verified"] == "TBD-PINOUT":
+            tbd_counts[c["lib_id"]] += 1
+            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
+                err("TBD-PINOUT %s footprint=%s" % (ref, c["footprint"]))
+
+    # Exports
+    exp_p, exp_n, exp_b = build_export_tables(data)
+    exp_dir = os.path.join(proj_dir, "exports")
+    for fn, want in (("pinout.csv", exp_p), ("netlist-draft.csv", exp_n), ("bom-draft.csv", exp_b)):
+        _, got = _read_csv_lf(os.path.join(exp_dir, fn))
+        if got != want:
+            err("export mismatch in exports/%s (%d vs %d)" % (fn, len(got), len(want)))
+    if not os.path.isfile(os.path.join(exp_dir, "block-diagram.svg")):
+        err("missing exports/block-diagram.svg")
+
+    warn("UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
+        len(tbd_counts), sum(tbd_counts.values())
+    ))
+
+    n_real = sum(1 for c in data["components"].values() if not c["is_power"])
+    tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))
+    print("verify_sch summary:")
+    print("  sheets=1 instances=1 uuids=%d components=%d nets=%d" % (
+        len(seen_u), n_real, len(data["net_pins"])
+    ))
+    print("  local_syms=%d (unused=%d) cross_board_pins=%d" % (
+        len(defined_syms), len(unused_syms), cross_count
+    ))
+    print("  exports: pinout=%d netlist=%d bom_lines=%d" % (len(exp_p), len(exp_n), len(exp_b)))
+    print("  TBD-PINOUT lib_ids=%d (instances=%d): %s" % (len(tbd_counts), sum(tbd_counts.values()), tbd_str))
+    for w_msg in warnings:
+        print("  WARN: " + w_msg)
+    for e_msg in errors:
+        print("  ERROR: " + e_msg)
+    print("  result: %s (%d errors, %d warnings)" % ("FAIL" if errors else "PASS", len(errors), len(warnings)))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(verify())

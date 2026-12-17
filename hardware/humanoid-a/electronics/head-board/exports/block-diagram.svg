@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="740" viewBox="0 0 1320 740">
+<title>RWC-H1A Head Board Block Diagram (Draft)</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#334155"/>
+</marker>
+<marker id="arr-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#b91c1c"/>
+</marker>
+<marker id="arr-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#15803d"/>
+</marker>
+<marker id="arr-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1d4ed8"/>
+</marker>
+<marker id="arr-o" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c2410c"/>
+</marker>
+<marker id="arr-m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#be185d"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1320" height="740" fill="#f8fafc"/>
+<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 头部板原理图方框图（草案 HD-draft-0.1 · 整机 ×1）</text>
+<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">外形 50×40 mm（F30 4× M2.5×6 PA，孔距布线前取自头内框 CAD） · 颈部舵机为 S7 偏航 / S8 俯仰（单线 1 Mbps 半双工 TTL；S6 为夹爪）</text>
+<rect x="20" y="128" width="224" height="152" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
+<path d="M 28 128 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
+<line x1="20" y1="154" x2="244" y2="154" stroke="#dc2626" stroke-width="1"/>
+<text x="30" y="145" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">颈口 B 面（W20 · 260 mm）</text>
+<text x="30" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1A Mini-Fit Jr. 6P (→JB1):</text>
+<text x="30" y="187" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1-2: +12 V (2×16 AWG)</text>
+<text x="30" y="204" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  3: +5 V (1×20 AWG)</text>
+<text x="30" y="220" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  4-6: GND (3×16 AWG)</text>
+<text x="30" y="237" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">清单输入电容: ≤ 100 µF</text>
+<text x="30" y="253" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">颈口 8 A / 1.2 A eFuse</text>
+<rect x="20" y="300" width="224" height="192" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+<path d="M 28 300 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
+<line x1="20" y1="326" x2="244" y2="326" stroke="#0284c7" stroke-width="1"/>
+<text x="30" y="317" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">颈口信号（W20 J1B）</text>
+<text x="30" y="343" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1B GH1.25-8P (→JB2 1:1):</text>
+<text x="30" y="359" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1: USB_UP_DP  2: USB_UP_DN</text>
+<text x="30" y="376" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  3: USB_GND (R1 0Ω 单点接)</text>
+<text x="30" y="392" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  4: BUS (单线半双工 TTL)</text>
+<text x="30" y="409" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  5: ID (1-Wire DS28E07)</text>
+<text x="30" y="425" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  6: I2C_SDA    7: I2C_SCL</text>
+<text x="30" y="442" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  8: SPARE (NC 未用)</text>
+<rect x="278" y="118" width="668" height="476" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" stroke-dasharray="9,5"/>
+<text x="294" y="139" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">头部板 PCB（head-board · 50×40 mm · 无板载 MCU / 屏 / 声卡 IC）</text>
+<rect x="296" y="154" width="240" height="134" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<path d="M 304 154 h 224 a 8 8 0 0 1 8 8 v 18 h -240 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
+<line x1="296" y1="180" x2="536" y2="180" stroke="#d97706" stroke-width="1"/>
+<text x="306" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">输入滤波 / ESD / ID</text>
+<text x="306" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF15A + D2 SMF5.0A</text>
+<text x="306" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">C1 47µF + C2 10µF (留裕度)</text>
+<text x="306" y="230" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 TPD4E05U06 + D3/D4</text>
+<text x="306" y="246" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07 (head-h1a)</text>
+<text x="306" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">port-boards UB2 须留 DNP</text>
+<text x="306" y="279" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 k 上拉在核心板 H</text>
+<rect x="296" y="302" width="240" height="96" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
+<path d="M 304 302 h 224 a 8 8 0 0 1 8 8 v 18 h -240 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
+<line x1="296" y1="328" x2="536" y2="328" stroke="#16a34a" stroke-width="1"/>
+<text x="306" y="319" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">3.3 V 降压（U3）</text>
+<text x="306" y="345" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">TLV62569DBVR (5V → 3.33V)</text>
+<text x="306" y="361" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 µH · 100k/22k · 最大 2 A</text>
+<text x="306" y="378" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">供 USB2514B（同核心板 H）</text>
+<rect x="296" y="418" width="240" height="154" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
+<path d="M 304 418 h 224 a 8 8 0 0 1 8 8 v 18 h -240 v -18 a 8 8 0 0 1 8 -8 z" fill="#f1f5f9"/>
+<line x1="296" y1="444" x2="536" y2="444" stroke="#64748b" stroke-width="1"/>
+<text x="306" y="435" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#334155">辅助 / 遗留预留口</text>
+<text x="306" y="461" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J2 PH2.0-3P: S7/S8 舵机总线</text>
+<text x="306" y="477" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J6B↔J6 PH2.0-2P (DNP):</text>
+<text x="306" y="494" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  可选 W25 喇叭直通</text>
+<text x="306" y="510" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7 GH1.25-3P (DNP):</text>
+<text x="306" y="527" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  遗留 W26 顶灯（无驱动/无BOM）</text>
+<text x="306" y="543" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J8 GH1.25-4P (DNP): 备用 I²C</text>
+<rect x="570" y="154" width="356" height="224" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+<path d="M 578 154 h 340 a 8 8 0 0 1 8 8 v 18 h -356 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
+<line x1="570" y1="180" x2="926" y2="180" stroke="#0284c7" stroke-width="1"/>
+<text x="580" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">USB2514B 四口集线器（U4 · 24 MHz）</text>
+<text x="580" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Y1 24 MHz + R7 12k 1% + VBUS_DET 2.5 V</text>
+<text x="580" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">上行: 核心板 H USB2514B DN1（经颈口）</text>
+<text x="580" y="230" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">DN1 → U5 USBLC6 → J3 (强制 1 口匹配 udev)</text>
+<text x="580" y="246" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN2  → U6 USBLC6 → J4 (面部屏模块)</text>
+<text x="580" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN3  → U7 USBLC6 → J5 (外置 USB 声卡)</text>
+<text x="580" y="279" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN4: NC 未用</text>
+<text x="580" y="296" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">每口标准草案线序: 1:+5V 2:D- 3:D+ 4:GND</text>
+<text x="580" y="312" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">36 脚 SQFN 占位；主 BOM 暂未单列该芯片</text>
+<rect x="570" y="404" width="356" height="168" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+<path d="M 578 404 h 340 a 8 8 0 0 1 8 8 v 18 h -356 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
+<line x1="570" y1="430" x2="926" y2="430" stroke="#7c3aed" stroke-width="1"/>
+<text x="580" y="421" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">外置成品模块说明（不自研 IC）</text>
+<text x="580" y="447" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">1. 面部屏 = 微雪 ESP32-S3-Touch-LCD-2.8</text>
+<text x="580" y="463" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">   板载 ESP32-S3 (16M/OCT PSRAM) + ST7789</text>
+<text x="580" y="480" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">   SPI2 40 MHz: SCLK40/MOSI45/CS42/DC41/RST39/BL5</text>
+<text x="580" y="496" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">   经 W24 USB-C 枚举 'RWC Face' (/dev/rwc-face)</text>
+<text x="580" y="513" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2. 声卡 = 微雪 USB TO AUDIO（板载双麦+功放）</text>
+<text x="580" y="529" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">   双麦经 T06 硅胶管对左耳孔；驱动 8Ω 3W 喇叭</text>
+<rect x="980" y="128" width="320" height="88" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
+<path d="M 988 128 h 304 a 8 8 0 0 1 8 8 v 18 h -320 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
+<line x1="980" y1="154" x2="1300" y2="154" stroke="#16a34a" stroke-width="1"/>
+<text x="990" y="145" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">头部摄像头（W23 · J3）</text>
+<text x="990" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">OV2735 2 MP 96° (面罩右端)</text>
+<text x="990" y="187" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN1 → /dev/rwc-cam-head (*.1.1:1.0)</text>
+<rect x="980" y="232" width="320" height="88" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+<path d="M 988 232 h 304 a 8 8 0 0 1 8 8 v 18 h -320 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
+<line x1="980" y1="258" x2="1300" y2="258" stroke="#0284c7" stroke-width="1"/>
+<text x="990" y="249" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">面部屏（W24 · J4）</text>
+<text x="990" y="275" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ESP32-S3-Touch-LCD-2.8 (弯头 USB-C)</text>
+<text x="990" y="291" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN2 → /dev/rwc-face (320×240 横屏)</text>
+<rect x="980" y="336" width="320" height="102" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+<path d="M 988 336 h 304 a 8 8 0 0 1 8 8 v 18 h -320 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
+<line x1="980" y1="362" x2="1300" y2="362" stroke="#7c3aed" stroke-width="1"/>
+<text x="990" y="353" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">USB 声卡 + 喇叭（J5 / W25）</text>
+<text x="990" y="379" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">微雪 USB TO AUDIO (DN3, UAC)</text>
+<text x="990" y="395" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">缺 W25b 短 USB 线（cables.csv 未列）</text>
+<text x="990" y="412" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">W25 → 8 Ω 3 W Φ40 喇叭（F31）</text>
+<rect x="980" y="456" width="320" height="92" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<path d="M 988 456 h 304 a 8 8 0 0 1 8 8 v 18 h -320 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
+<line x1="980" y1="482" x2="1300" y2="482" stroke="#d97706" stroke-width="1"/>
+<text x="990" y="473" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">颈部舵机（W21 → W22 · J2）</text>
+<text x="990" y="499" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">PH2.0-3P (核对 1:GND / 3:BUS):</text>
+<text x="990" y="515" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  S7 偏航 (ID 7) → S8 俯仰 (ID 8)</text>
+<path d="M 244.0 198.0 L 296.0 198.0" fill="none" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#arr-r)"/>
+<path d="M 244.0 388.0 L 262.0 388.0 L 262.0 248.0 L 296.0 248.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>
+<path d="M 536.0 218.0 L 570.0 218.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>
+<path d="M 536.0 336.0 L 570.0 336.0" fill="none" stroke="#15803d" stroke-width="1.8" marker-end="url(#arr-g)"/>
+<path d="M 926.0 200.0 L 954.0 200.0 L 954.0 172.0 L 980.0 172.0" fill="none" stroke="#15803d" stroke-width="2.0" marker-end="url(#arr-g)"/>
+<path d="M 926.0 276.0 L 980.0 276.0" fill="none" stroke="#0284c7" stroke-width="2.0" marker-end="url(#arr-b)"/>
+<path d="M 926.0 348.0 L 954.0 348.0 L 954.0 386.0 L 980.0 386.0" fill="none" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arr)"/>
+<path d="M 536.0 480.0 L 554.0 480.0 L 554.0 584.0 L 954.0 584.0 L 954.0 502.0 L 980.0 502.0" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#arr)"/>
+<rect x="260.2" y="179.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="270.0" y="190.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">6P</text>
+<rect x="252.2" y="311.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="262.0" y="322.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#0284c7">8P</text>
+<rect x="543.2" y="199.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="553.0" y="210.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#0284c7">UP</text>
+<rect x="540.3" y="317.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="553.0" y="328.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#15803d">3V3</text>
+<rect x="941.3" y="153.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="954.0" y="164.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#15803d">DN1</text>
+<rect x="941.3" y="257.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="954.0" y="268.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#0284c7">DN2</text>
+<rect x="941.3" y="367.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="954.0" y="378.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#6d28d9">DN3</text>
+<rect x="944.2" y="483.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="954.0" y="494.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">3P</text>
+<rect x="20" y="618" width="1280" height="102" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+<text x="34" y="640" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">重要澄清：颈部舵机为 S7（偏航）/ S8（俯仰），非 S6/S7（S6 为 P1 夹爪）；面部屏与声卡均为外购成品 USB 模块，非本板直驱。</text>
+<text x="34" y="660" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">5 V 功耗提醒：head-h1a 清单 5 V 900 mA 稳态 / 1100 mA 峰值，逼近核心板 H 颈口 1.2 A eFuse（屏满亮 + 3 W 喇叭峰值须首台实测）。</text>
+<text x="34" y="680" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">线束/BOM 缺口：cables.csv 尚未列出头部板 J5 至 USB TO AUDIO 的短 USB 线（建议补 W25b）；W26 顶部指示灯无 BOM 料与固件驱动，</text>
+<text x="34" y="700" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">暂留 DNP（可参照 W10 取消）。4 个 TBD-PINOUT 符号（4 实例）待按原厂 PDF 核对；H1–H4 F30 精确孔距待从头内框 CAD 提取。</text>
+</svg>
