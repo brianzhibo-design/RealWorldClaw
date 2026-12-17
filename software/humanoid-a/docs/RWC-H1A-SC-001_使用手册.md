@@ -11,7 +11,7 @@
 | 状态 | 2026-12 设计快照（暂停主动开发）；草案：软件仅在电脑端测通，整机未打样、未实测 |
 | 适用对象 | 组装和使用 RWC-H1A 机器人的人 |
 
-相关文件：RWC-H1A-FH-001《可换面部与手部》；RWC-H1A-API-001（局域网接口）；RWC-H1A-NET-001（配对和令牌）；RWC-H1A-PR-001（模块协议）；RWC-H1A-JS-001《计算书》。给 agent 用的操控技能见软件包里的 `skill/SKILL.md`。
+相关文件：RWC-H1A-FH-001《可换面部与手部》；RWC-H1A-API-001（局域网接口）；RWC-H1A-NET-001（配对和令牌）；RWC-H1A-PR-001（模块协议）；RWC-H1A-JS-001《计算书》；首机试印、制板门禁与分阶段上电装调见 [RWC-H1A-BRINGUP-001《首机上电与装调指南》](../../../hardware/humanoid-a/docs/RWC-H1A-BRINGUP-001_首机上电与装调指南.md)。给 agent 用的操控技能见软件包里的 `skill/SKILL.md`。
 
 本手册的数字来自软件包源码、模块清单（`manifests/*.json`）、物料清单（`bom.md`）和计算书。没有实测过的写"未实测"，没有定的写"待定"。
 

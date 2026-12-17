@@ -49,7 +49,7 @@ python3 -B hardware/humanoid-a/electronics/verify_all.py
 
 ## 跨板互连参考（已核对草案）
 
-完整的全机针到针线束矩阵（覆盖 `bom/cables.csv` 全部 39 行 / 53 件，含线规、长度、保守载流参考、防呆风险与待补缺口）见 **[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md)**。以下为各子板 `verify_sch.py` 自动逐脚校验摘要：
+完整的全机针到针线束矩阵（覆盖 `bom/cables.csv` 全部 39 行 / 53 件，含线规、长度、保守载流参考、防呆风险与待补缺口）见 **[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md)**；首机分阶段上电与装调顺序见 **[`RWC-H1A-BRINGUP-001_首机上电与装调指南.md`](../docs/RWC-H1A-BRINGUP-001_首机上电与装调指南.md)**。以下为各子板 `verify_sch.py` 自动逐脚校验摘要：
 
 - **核心板 H ↔ 电源板**（4 根直连线束，11 针由 `power-board/tools/verify_sch.py` 逐脚校验）：
   - `W05`（12 V 受控，`XT30`）：`power-board J5` ↔ `core-board-h J1`
