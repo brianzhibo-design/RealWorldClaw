@@ -1,0 +1,48 @@
+# RWC-H1A A/B 面 15 针 H 型接口板（最小 KiCad 原理图草案）
+
+> **DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
+
+> **Summary.** Minimal 3-sheet KiCad 10 schematic draft (`AB-draft-0.1`) for one mated pair of RWC-H1A 15-pin H-interface port boards: the **A-side host port board** (`port_a_host.kicad_sch`, 1.6 mm, 4-layer 2 oz ENIG assumption, 6 pcs/robot + 4 spare) and the **B-side module 3-piece pad board set** (`port_b_module.kicad_sch`, 1.0 mm signal + 1.6 mm 2 oz power + 0.4 mm ENIG rim, 6 sets/robot). The two boards stay strictly isolated as separate net domains (`A_*` vs `B_*`), and `USB_GND` stays isolated from power `GND` on both boards. The `1–15` contact numbering is **PROVISIONAL** (`PR-001` §3.1 leaves pins unnumbered). **Building 1 mated A/B pair is the #1 physical bring-up prototype priority** to test high-current thermal rise, magnetic/latch mating, and 15-pin coaxial alignment before fabricating the rest of the robot. Licensed under CERN-OHL-W-2.0, except `lib/RWC_Port_AB.kicad_sym` (CC BY-SA 4.0; see [`lib/README.md`](lib/README.md)).
+
+最后更新：2026-12-18。全套电路板索引见 [`../README.md`](../README.md)；完整设计、4 层 2 oz 叠层假设、临时 15 针映射与首对试制清单见 [`设计说明.md`](设计说明.md)。
+
+## 首台打样最高优先级
+
+在打样整机其余电路板或打印全套 507 小时结构件之前，**建议最先试制并实测 1 对 A/B 面 15 针接口板**（配合 1 组插座/插头打印件、4 对磁铁、`P01/P01s/P01d` 弹簧顶针、`P07` 预断开关与 `P08` 铜靶），重点验证：
+1. 15 针同轴对中、定位销（`P06`）导向与 4 颗止位铜柱（`P05` `6.0 mm`）压紧高度；
+2. 4 层 2 oz 铜厚下 `12 V` 通道 `8 A`（及 `10.5 A` 叠加风险点）连续通流温升；
+3. 释放钮 `P07` 预断微动开关早于触点分离的断开时序，以及短针 `DET` 的第二道断电保护；
+4. 舵机 `1 Mbps` 单线半双工总线与 `USB 2.0` 经弹簧顶针后的眼图/误码率。
+
+## 目录结构
+
+| 路径 | 说明 |
+|---|---|
+| `port-boards-ab.kicad_pro` | KiCad 工程文件（version 1） |
+| `port-boards-ab.kicad_sch` | 第 1 页（A3）：对插总览与临时 15 针对接映射表（无跨空气隙连线） |
+| `port_a_host.kicad_sch` | 第 2 页（A3）：A 面主机口板（`JA1` 6P 背面焊盘、`JA2` `GH1.25-10P`、`SWA1` 预断微动、`RA1` `DNP` 跳线、`PA1` 15 针顶针阵列、本地 ESD/TVS、`HA1–HA4` 悬空止位铜柱） |
+| `port_b_module.kicad_sch` | 第 3 页（A3）：B 面模块三件套（`PB1` 15 针沉金焊盘、`DET` 直接地、`JB1` 6P 电源焊盘、`JB2` 8P 信号焊盘、`UB2` 可选 `DNP` `DS28E07`、本地 ESD/TVS；B3 凸边板无电气网络） |
+| `sym-lib-table`、`lib/` | 项目符号库 `RWC_Port_AB.kicad_sym`（14 个符号，全部使用，`unused=0`）与来源/许可说明 |
+| `tools/` | 仅依赖 Python 3 标准库的确定性生成器（`build.py`、`build_lib.py`、`draw_svg.py`）与独立校验器（`verify_sch.py`），只读复用 `../core-board-h/tools/` 与 `hardware/core-board/` |
+| `exports/pinout.csv` | 全部 119 个引脚的展平引脚表（含 `pin_verified` 列，LF 换行） |
+| `exports/netlist-draft.csv` | 展平网络表（22 条网络，A/B 严格分离，LF 换行） |
+| `exports/bom-draft.csv` | 草案物料表（15 行：19 件贴装 + 2 件 `DNP` [`RA1`/`UB2`] = 21 件；不含 `HA1–HA4` 与 7 个测试点；**未定价，未并入 `hardware/humanoid-a/bom/`**） |
+| `exports/block-diagram.svg` | A/B 面方框图与四级插合/拔出保护时序图 |
+
+## 如何运行结构校验与重新生成
+
+```bash
+cd hardware/humanoid-a/electronics/port-boards-ab
+python3 -B tools/verify_sch.py   # 独立解析 3 页 .kicad_sch 并校验（0 错误退出 0）
+python3 -B tools/build.py        # 确定性重新生成全部原理图、CSV 与 SVG
+```
+
+`verify_sch.py` 检查 S 表达式平衡、版本头、UUID/位号唯一、本地符号零冗余、A/B 严格隔离与 `USB_GND` 防短接、与 `../core-board-h/exports/pinout.csv` 的 **68 针跨板逐脚对照**（`J10A/B` 17 针 × 4 口 `J10–J13` 对称核对）、**A→B 15 针对插连通性**、`SWA1` 预断与 `PB1.10` `DET` 接地、18 项 ESD/TVS 覆盖、`HA1–HA4` 悬空 `NC`、`RA1`/`UB2` `DNP` 标记、以及 `TBD-PINOUT` 封装占位。**不能替代 KiCad ERC 或人工原理图评审**。
+
+## 如何在 KiCad 中打开并运行 ERC
+
+请使用 **KiCad 10 或更高版本**（KiCad 8/9 无法打开 `20260306` 格式）：
+
+```bash
+kicad-cli sch erc --severity-all --exit-code-violations -o exports/port-boards-ab_erc.rpt port-boards-ab.kicad_sch
+```

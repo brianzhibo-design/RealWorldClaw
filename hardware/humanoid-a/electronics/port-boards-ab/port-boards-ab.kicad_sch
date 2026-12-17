@@ -1,0 +1,468 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "26268a0a-b165-5f2f-b0c9-9f8bddec0a3f")
+	(paper "A3")
+	(title_block
+		(title "RealWorldClaw RWC-H1A A/B 15-Pin Port Boards")
+		(date "2026-12-18")
+		(rev "AB-draft-0.1")
+		(company "RealWorldClaw")
+		(comment 1 "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
+		(comment 2 "Page 1: Mated pair overview & provisional 15-pin H-interface mapping")
+	)
+	(lib_symbols)
+	(rectangle
+		(start 15.24 15.24)
+		(end 403.86 236.22)
+		(stroke
+			(width 0.1524)
+			(type dash)
+		)
+		(fill
+			(type none)
+		)
+		(uuid "114be08b-39c8-51a4-a595-c8bfb022d5fa")
+	)
+	(text "RWC-H1A A/B 15-Pin H-Interface Port Boards — Mated Pair Overview"
+		(exclude_from_sim no)
+		(at 16.51 16.51 0)
+		(effects
+			(font
+				(size 1.9 1.9)
+				(bold yes)
+			)
+			(justify left top)
+		)
+		(uuid "93ec1938-fcb4-5833-8756-2f5360a32db1")
+	)
+	(text "HOST SIDE (1.6 mm, 4L 2 oz ENIG)"
+		(exclude_from_sim no)
+		(at 35.56 175.26 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "b7167a5b-5414-5d99-a0b4-c2119a9fe32d")
+	)
+	(text "6 pcs/robot + 4 spare"
+		(exclude_from_sim no)
+		(at 35.56 177.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "f9f251d1-329d-5a08-b7ab-e19098e4b03e")
+	)
+	(text "Matches Core Board H J10A/B-J13A/B"
+		(exclude_from_sim no)
+		(at 35.56 180.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "917177de-29bf-535c-8584-dfc6743a7bc9")
+	)
+	(text "W11-W13 (or wrist W36)"
+		(exclude_from_sim no)
+		(at 35.56 182.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "edb683b4-01e5-5f1e-bc66-331ba7c8f474")
+	)
+	(text "MODULE SIDE (3-piece pad set)"
+		(exclude_from_sim no)
+		(at 287.02 175.26 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "6419dcd6-865b-5f10-a558-620674776d05")
+	)
+	(text "B1: 1.0 mm signal pad board"
+		(exclude_from_sim no)
+		(at 287.02 177.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "7cfec6c5-86c7-5b35-b1c6-7afddcf89c90")
+	)
+	(text "B2: 1.6 mm 2 oz power pad board"
+		(exclude_from_sim no)
+		(at 287.02 180.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "74f1460d-5411-5ba9-8ead-c6d6c8433b70")
+	)
+	(text "B3: 0.4 mm ENIG rim (0 nets)"
+		(exclude_from_sim no)
+		(at 287.02 182.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "924252a0-11fe-57f1-9415-33ce84a56cf3")
+	)
+	(text "AIR GAP — 15-PIN MATING PLANE (PROVISIONAL)"
+		(exclude_from_sim no)
+		(at 144.78 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "e1679e38-bf38-5953-8f35-871166674692")
+	)
+	(text "PR-001 3.1 unnumbered; freeze w/ PCB/CAD:"
+		(exclude_from_sim no)
+		(at 144.78 48.26 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "9e6397be-e6b9-5510-9f7b-e6290fa4abcd")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 144.78 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "a6d7a6e3-543d-5b62-8567-4b1d00005435")
+	)
+	(text "  Pin  1 : P12V_1   (Tier2 mid-mate, Mill-Max 0853-0)"
+		(exclude_from_sim no)
+		(at 144.78 53.34 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "0854bfc6-0345-5d87-99d2-2b3fd237b296")
+	)
+	(text "  Pin  2 : P12V_2   (Tier2 mid-mate, Mill-Max 0853-0)"
+		(exclude_from_sim no)
+		(at 144.78 55.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "b5722c56-1887-55b9-b607-729b74e3f069")
+	)
+	(text "  Pin  3 : P5V      (Tier2 mid-mate, Mill-Max 0853-0)"
+		(exclude_from_sim no)
+		(at 144.78 58.42 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "f85a3a13-a822-5e15-9ae9-dbb47e473b1b")
+	)
+	(text "  Pin  4 : GND_1    (Tier1 first-mate, 0853-0 + P08 0.5 mm target)"
+		(exclude_from_sim no)
+		(at 144.78 60.96 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "fe918be2-fb9c-5b9a-bfae-38322cf586ed")
+	)
+	(text "  Pin  5 : GND_2    (Tier1 first-mate, 0853-0 + P08 0.5 mm target)"
+		(exclude_from_sim no)
+		(at 144.78 63.5 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "1772bb23-810a-5b3e-83af-4bd344449113")
+	)
+	(text "  Pin  6 : GND_3    (Tier1 first-mate, 0853-0 + P08 0.5 mm target)"
+		(exclude_from_sim no)
+		(at 144.78 66.04 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "8b698db6-29a4-5156-bd85-a216aaf47b1e")
+	)
+	(text "  Pin  7 : BUS      (Tier2, 0907-1 long (1-wire 1 Mbps TTL servo bus))"
+		(exclude_from_sim no)
+		(at 144.78 68.58 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "c017c52f-41e7-5ac1-9774-6276faca53f8")
+	)
+	(text "  Pin  8 : SPARE    (Tier2, 0907-1 long (unused NC per PR-001 3.1))"
+		(exclude_from_sim no)
+		(at 144.78 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "40b4790d-0ee5-5a24-98a2-941d820bc68e")
+	)
+	(text "  Pin  9 : ID       (Tier2, 0907-1 long (1-Wire DS28E07))"
+		(exclude_from_sim no)
+		(at 144.78 73.66 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "ee7bb012-85d9-5353-a66d-e001ef3e70ed")
+	)
+	(text "  Pin 10 : DET      (Tier3 last-mate/first-break, 0907-0 short)"
+		(exclude_from_sim no)
+		(at 144.78 76.2 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "a19236d9-8cb1-5bad-b8ec-c3ce40028c7d")
+	)
+	(text "  Pin 11 : I2C_SDA  (Tier2, 0907-1 long)"
+		(exclude_from_sim no)
+		(at 144.78 78.74 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "079227a6-458b-5e85-a5d2-fa069daf3382")
+	)
+	(text "  Pin 12 : I2C_SCL  (Tier2, 0907-1 long)"
+		(exclude_from_sim no)
+		(at 144.78 81.28 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "25ca6cb3-a2ff-5cd2-8a5f-d1f35ee71442")
+	)
+	(text "  Pin 13 : USB_DP   (Tier2, 0907-1 long)"
+		(exclude_from_sim no)
+		(at 144.78 83.82 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "aafe0f96-04a5-55ac-b5a3-bbfd1d808e26")
+	)
+	(text "  Pin 14 : USB_DN   (Tier2, 0907-1 long)"
+		(exclude_from_sim no)
+		(at 144.78 86.36 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "19118cf5-e96b-5349-ace5-3a3e5002ed07")
+	)
+	(text "  Pin 15 : USB_GND  (Tier2, 0907-1 long (isolated from GND))"
+		(exclude_from_sim no)
+		(at 144.78 88.9 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "8c6746af-a6b8-557e-842f-267729afe8e5")
+	)
+	(text ""
+		(exclude_from_sim no)
+		(at 144.78 91.44 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "c85fbb06-01fb-5c1f-8bba-f68f4ddfbe15")
+	)
+	(text "Two separate PCBs (A_* and B_* are disjoint nets)."
+		(exclude_from_sim no)
+		(at 144.78 93.98 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "3d5889df-e8d9-5d34-9c8f-e9d267b215a3")
+	)
+	(text "USB_GND is strictly isolated from GND on both PCBs."
+		(exclude_from_sim no)
+		(at 144.78 96.52 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "734bf35d-24aa-5c3b-a3e5-3865e0cc9039")
+	)
+	(text "Servo BUS = 1-wire 1 Mbps half-duplex TTL (NOT RS485 A/B)."
+		(exclude_from_sim no)
+		(at 144.78 99.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "5c96f068-fb69-5153-a736-a9414fd958b9")
+	)
+	(sheet
+		(at 33.02 50.8)
+		(size 101.6 114.3)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "acff9878-9c49-525b-85fe-480e704e1ffb")
+		(property "Sheetname" "A_Side_Host_Board"
+			(at 33.02 50.0884 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "port_a_host.kicad_sch"
+			(at 33.02 165.6884 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "port-boards-ab"
+				(path "/26268a0a-b165-5f2f-b0c9-9f8bddec0a3f"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 284.48 50.8)
+		(size 101.6 114.3)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0000)
+		)
+		(uuid "c99caaed-e724-5771-bc2b-36c6332855fe")
+		(property "Sheetname" "B_Side_Module_Board"
+			(at 284.48 50.0884 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "port_b_module.kicad_sch"
+			(at 284.48 165.6884 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "port-boards-ab"
+				(path "/26268a0a-b165-5f2f-b0c9-9f8bddec0a3f"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

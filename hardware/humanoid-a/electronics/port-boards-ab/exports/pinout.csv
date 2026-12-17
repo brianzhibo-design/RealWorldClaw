@@ -1,0 +1,120 @@
+ref,value,lib_id,sheet_path,pin_num,pin_name,pin_type,net,pin_verified,footprint
+DA1,SMF15A (TBD-PINOUT),RWC_Port_AB:SMF15A,/A_Side_Host_Board,1,A1,passive,A_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+DA1,SMF15A (TBD-PINOUT),RWC_Port_AB:SMF15A,/A_Side_Host_Board,2,A2,passive,A_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+DA2,SMF5.0A,Diode:SMF5V0A,/A_Side_Host_Board,1,A1,passive,A_5V,verified-core-board-lib,Diode_SMD:D_SOD-123F
+DA2,SMF5.0A,Diode:SMF5V0A,/A_Side_Host_Board,2,A2,passive,A_GND,verified-core-board-lib,Diode_SMD:D_SOD-123F
+DA3,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,1,K,passive,/A_Side_Host_Board/A_BUS,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA3,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,2,A,passive,A_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA4,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,1,K,passive,/A_Side_Host_Board/A_ID,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA4,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,2,A,passive,A_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA5,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,1,K,passive,/A_Side_Host_Board/A_DET,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA5,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,2,A,passive,A_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA6,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,1,K,passive,/A_Side_Host_Board/A_PREBREAK,verified-core-board-lib,Diode_SMD:D_SOD-523
+DA6,ESD5Z6.0T1G,Diode:ESD5Zxx,/A_Side_Host_Board,2,A,passive,A_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+DB1,SMF15A (TBD-PINOUT),RWC_Port_AB:SMF15A,/B_Side_Module_Board,1,A1,passive,B_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+DB1,SMF15A (TBD-PINOUT),RWC_Port_AB:SMF15A,/B_Side_Module_Board,2,A2,passive,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+DB2,SMF5.0A,Diode:SMF5V0A,/B_Side_Module_Board,1,A1,passive,B_5V,verified-core-board-lib,Diode_SMD:D_SOD-123F
+DB2,SMF5.0A,Diode:SMF5V0A,/B_Side_Module_Board,2,A2,passive,B_GND,verified-core-board-lib,Diode_SMD:D_SOD-123F
+DB3,ESD5Z6.0T1G,Diode:ESD5Zxx,/B_Side_Module_Board,1,K,passive,/B_Side_Module_Board/B_BUS,verified-core-board-lib,Diode_SMD:D_SOD-523
+DB3,ESD5Z6.0T1G,Diode:ESD5Zxx,/B_Side_Module_Board,2,A,passive,B_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+DB4,ESD5Z6.0T1G,Diode:ESD5Zxx,/B_Side_Module_Board,1,K,passive,/B_Side_Module_Board/B_ID,verified-core-board-lib,Diode_SMD:D_SOD-523
+DB4,ESD5Z6.0T1G,Diode:ESD5Zxx,/B_Side_Module_Board,2,A,passive,B_GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+HA1,P05_6mm,Mechanical:MountingHole_Pad,/A_Side_Host_Board,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+HA2,P05_6mm,Mechanical:MountingHole_Pad,/A_Side_Host_Board,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+HA3,P05_6mm,Mechanical:MountingHole_Pad,/A_Side_Host_Board,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+HA4,P05_6mm,Mechanical:MountingHole_Pad,/A_Side_Host_Board,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,1,Pin_1,passive,A_12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,2,Pin_2,passive,A_12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,3,Pin_3,passive,A_5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,4,Pin_4,passive,A_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,5,Pin_5,passive,A_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA1,PAD_6P_W11,RWC_Port_AB:Conn_02x03,/A_Side_Host_Board,6,Pin_6,passive,A_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,1,Pin_1,passive,/A_Side_Host_Board/A_USB_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,2,Pin_2,passive,/A_Side_Host_Board/A_USB_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,3,Pin_3,passive,/A_Side_Host_Board/A_USB_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,4,Pin_4,passive,/A_Side_Host_Board/A_BUS,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,5,Pin_5,passive,/A_Side_Host_Board/A_ID,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,6,Pin_6,passive,/A_Side_Host_Board/A_DET,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,7,Pin_7,passive,/A_Side_Host_Board/A_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,8,Pin_8,passive,/A_Side_Host_Board/A_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,9,Pin_9,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,10,Pin_10,passive,/A_Side_Host_Board/A_PREBREAK,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JA2,GH1.25-10P_W11,RWC_Port_AB:Conn_01x10_MountingPin,/A_Side_Host_Board,MP,MountPin,passive,A_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,1,Pin_1,passive,B_12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,2,Pin_2,passive,B_12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,3,Pin_3,passive,B_5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,4,Pin_4,passive,B_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,5,Pin_5,passive,B_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB1,PAD_6P_B2,RWC_Port_AB:Conn_02x03,/B_Side_Module_Board,6,Pin_6,passive,B_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,1,Pin_1,passive,/B_Side_Module_Board/B_USB_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,2,Pin_2,passive,/B_Side_Module_Board/B_USB_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,3,Pin_3,passive,/B_Side_Module_Board/B_USB_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,4,Pin_4,passive,/B_Side_Module_Board/B_BUS,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,5,Pin_5,passive,/B_Side_Module_Board/B_ID,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,6,Pin_6,passive,/B_Side_Module_Board/B_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,7,Pin_7,passive,/B_Side_Module_Board/B_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+JB2,PAD_8P_B1,RWC_Port_AB:Conn_01x08,/B_Side_Module_Board,8,Pin_8,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,1,P12V_1,passive,A_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,2,P12V_2,passive,A_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,3,P5V,passive,A_5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,4,GND_1,passive,A_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,5,GND_2,passive,A_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,6,GND_3,passive,A_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,7,BUS,passive,/A_Side_Host_Board/A_BUS,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,8,SPARE,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,9,ID,passive,/A_Side_Host_Board/A_ID,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,10,DET,passive,/A_Side_Host_Board/A_DET,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,11,I2C_SDA,passive,/A_Side_Host_Board/A_SDA,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,12,I2C_SCL,passive,/A_Side_Host_Board/A_SCL,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,13,USB_DP,passive,/A_Side_Host_Board/A_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,14,USB_DN,passive,/A_Side_Host_Board/A_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PA1,H_POGO_15P (TBD-PINOUT),RWC_Port_AB:H_Pogo_15P_A,/A_Side_Host_Board,15,USB_GND,passive,/A_Side_Host_Board/A_USB_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,1,P12V_1,passive,B_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,2,P12V_2,passive,B_12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,3,P5V,passive,B_5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,4,GND_1,passive,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,5,GND_2,passive,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,6,GND_3,passive,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,7,BUS,passive,/B_Side_Module_Board/B_BUS,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,8,SPARE,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,9,ID,passive,/B_Side_Module_Board/B_ID,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,10,DET,passive,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,11,I2C_SDA,passive,/B_Side_Module_Board/B_SDA,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,12,I2C_SCL,passive,/B_Side_Module_Board/B_SCL,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,13,USB_DP,passive,/B_Side_Module_Board/B_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,14,USB_DN,passive,/B_Side_Module_Board/B_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+PB1,H_PAD_15P (TBD-PINOUT),RWC_Port_AB:H_Pad_15P_B,/B_Side_Module_Board,15,USB_GND,passive,/B_Side_Module_Board/B_USB_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+RA1,0R_DNP,Device:R,/A_Side_Host_Board,1,,passive,/A_Side_Host_Board/A_PREBREAK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+RA1,0R_DNP,Device:R,/A_Side_Host_Board,2,,passive,A_GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+SWA1,D2F_NC (TBD-PINOUT),RWC_Port_AB:SW_Micro_NC_D2F,/A_Side_Host_Board,1,COM,passive,/A_Side_Host_Board/A_PREBREAK,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+SWA1,D2F_NC (TBD-PINOUT),RWC_Port_AB:SW_Micro_NC_D2F,/A_Side_Host_Board,2,NC,passive,A_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+SWA1,D2F_NC (TBD-PINOUT),RWC_Port_AB:SW_Micro_NC_D2F,/A_Side_Host_Board,3,NO,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+TPA1,A_12V,Connector:TestPoint,/A_Side_Host_Board,1,1,passive,A_12V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPA2,A_5V,Connector:TestPoint,/A_Side_Host_Board,1,1,passive,A_5V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPA3,A_DET,Connector:TestPoint,/A_Side_Host_Board,1,1,passive,/A_Side_Host_Board/A_DET,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPA4,A_PREBREAK,Connector:TestPoint,/A_Side_Host_Board,1,1,passive,/A_Side_Host_Board/A_PREBREAK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPB1,B_12V,Connector:TestPoint,/B_Side_Module_Board,1,1,passive,B_12V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPB2,B_5V,Connector:TestPoint,/B_Side_Module_Board,1,1,passive,B_5V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TPB3,B_GND,Connector:TestPoint,/B_Side_Module_Board,1,1,passive,B_GND,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,1,D1+,passive,/A_Side_Host_Board/A_USB_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,2,D1-,passive,/A_Side_Host_Board/A_USB_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,3,GND,power_in,A_GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,4,D2+,passive,/A_Side_Host_Board/A_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,5,D2-,passive,/A_Side_Host_Board/A_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,8,GND,passive,A_GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UA1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/A_Side_Host_Board,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,1,D1+,passive,/B_Side_Module_Board/B_USB_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,2,D1-,passive,/B_Side_Module_Board/B_USB_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,3,GND,power_in,B_GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,4,D2+,passive,/B_Side_Module_Board/B_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,5,D2-,passive,/B_Side_Module_Board/B_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,8,GND,passive,B_GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/B_Side_Module_Board,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+UB2,DS28E07 (TBD-PINOUT),RWC_Port_AB:DS28E07,/B_Side_Module_Board,1,IO,bidirectional,/B_Side_Module_Board/B_ID,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+UB2,DS28E07 (TBD-PINOUT),RWC_Port_AB:DS28E07,/B_Side_Module_Board,2,GND,power_in,B_GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
