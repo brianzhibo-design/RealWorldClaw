@@ -35,7 +35,7 @@ const char* const SEV[3] = {"info", "warning", "critical"};
 enum : uint8_t { S_HOST = 1, S_ESTOP = 2, S_BATT = 4 };
 constexpr uint8_t TCA = 0x20, NAU = 0x2A, SMART = 0x40, IMU = 0x6A;
 constexpr float PI_F = 3.14159265f;
-constexpr float BASE_R = 175.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
+constexpr float BASE_R = 194.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
 constexpr float BATT_WARN = 10.8f, BATT_CUT = 9.9f;
 // 夹爪舵机 EEPROM 力矩上限（0.1 % 额定）：15.0 % × 2.94 N·m = 0.441 N·m；
 // 一只齿轮（节圆半径 10 mm）推两根齿条：每指夹持力 ≤ 0.441 / (2 × 0.010) ≈ 22 N（齿条效率按 1 计；压低对 2 kg 称重梁过载，仍高于 20 N 软件上限）。
