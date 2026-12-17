@@ -105,7 +105,11 @@ async def amain(a):
     scheme = "http" if a.http else "https"
     print(f"rwc-robotd 就绪：{scheme}://{a.bind}:{api.port}  名字 {a.name}"
           + (f"  证书指纹 {api.fingerprint[:23]}…" if api.fingerprint else "") + ("  （模拟）" if a.sim else ""), flush=True)
-    await asyncio.Event().wait()
+    try:
+        await asyncio.Event().wait()
+    finally:
+        api.stop()
+        robot.close()
 
 
 def main():

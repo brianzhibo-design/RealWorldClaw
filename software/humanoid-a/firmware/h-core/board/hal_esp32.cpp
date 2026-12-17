@@ -13,7 +13,6 @@
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/task.h"
-#include "proto.hpp"
 #include "tinyusb.h"
 #include "tusb.h"
 #include "tusb_cdc_acm.h"
@@ -35,10 +34,6 @@ uint8_t crc8_maxim(const uint8_t* p, size_t n) {    // 单线 ROM 号校验（x^
     }
   }
   return c;
-}
-
-bool record_crc_ok(const uint8_t* m) {
-  return rwc::crc16_ccitt_false(m, 0x5E) == static_cast<uint16_t>(m[0x5E] | (m[0x5F] << 8));
 }
 
 void uart_setup(int num, int tx, int rx, int rts) {
@@ -364,72 +359,76 @@ uint8_t HalEsp32::ow_read(int pin) {
   return v;
 }
 
-int HalEsp32::ow_search(int pin, uint8_t roms[][8], int max) {   // Maxim 应用笔记 187 的搜索算法
-  int found = 0, last_disc = 0;
-  uint8_t rom[8] = {0};
-  for (;;) {
-    if (found >= max || !ow_reset(pin)) return found;
-    ow_write(pin, 0xF0);
-    int last_zero = 0;
-    for (int bit = 1; bit <= 64; ++bit) {
-      bool a = ow_read_bit(pin), b = ow_read_bit(pin);
-      if (a && b) return found;                       // 没有器件应答（搜索中途被拔出）
-      int byte = (bit - 1) / 8;
-      uint8_t mask = static_cast<uint8_t>(1u << ((bit - 1) % 8));
-      bool dir;
-      if (a != b) {
-        dir = a;
-      } else {
-        dir = bit < last_disc ? (rom[byte] & mask) != 0 : bit == last_disc;
-        if (!dir) last_zero = bit;
-      }
-      rom[byte] = dir ? static_cast<uint8_t>(rom[byte] | mask) : static_cast<uint8_t>(rom[byte] & ~mask);
-      ow_write_bit(pin, dir);
-    }
-    if (crc8_maxim(rom, 7) != rom[7]) return found;   // 线上有干扰：这次只认已经读对的
-    std::memcpy(roms[found++], rom, 8);
-    last_disc = last_zero;
-    if (!last_disc) return found;
-  }
+// 单线非阻塞分片原语（Maxim 应用笔记 187 搜索算法 + DS28E07 读存储器；由 Core::ow_step 每拍推进 1 步）。
+// 1-Wire 标准速度（1 bit 70 µs、reset 960 µs，未实测）位时隙之间总线靠上拉保持高电平空闲，无间隔上限：
+//   - 搜索首拍（reset + 0xF0 + 32 位 × 3 时隙）：960 + 560 + 6720 = 8.24 ms
+//   - 搜索次拍（32 位 × 3 时隙 + CRC-8）：6.72 ms
+//   - 读建立（reset + 0x55 + 8 B ROM + 0xF0 + 2 B 地址）：960 + 12 × 560 = 7.68 ms
+//   - 读数据分片（16 B × 8 × 70 µs）：8.96 ms（最坏单拍占线 < 15 ms）
+bool HalEsp32::ow_search_begin(int bus_port) {
+  if (bus_port < 0 || bus_port > 3) { ow_abort(); return false; }
+  ow_pin_ = board::ID_PIN[bus_port];
+  std::memset(ow_rom_, 0, sizeof(ow_rom_));
+  ow_last_disc_ = ow_last_zero_ = ow_bit_ = 0;
+  ow_done_ = false;
+  return true;
 }
 
-bool HalEsp32::ow_read_mem(int pin, const uint8_t rom[8], uint8_t out[128]) {
+rwc::OwSearch HalEsp32::ow_search_step(uint8_t rom[8], uint8_t max_bits) {
+  if (ow_pin_ < 0 || ow_done_) return rwc::OwSearch::Done;
+  if (ow_bit_ == 0) {
+    if (!ow_reset(ow_pin_)) { ow_done_ = true; return rwc::OwSearch::Done; }
+    ow_write(ow_pin_, 0xF0);
+    ow_last_zero_ = 0;
+    ow_bit_ = 1;
+  }
+  uint8_t steps = (max_bits == 0 || max_bits > rwc::OW_SEARCH_BITS) ? rwc::OW_SEARCH_BITS : max_bits;
+  while (steps-- > 0 && ow_bit_ <= 64) {
+    bool a = ow_read_bit(ow_pin_), b = ow_read_bit(ow_pin_);
+    if (a && b) { ow_done_ = true; return rwc::OwSearch::Done; }   // 没有器件应答（搜索中途被拔出）
+    int byte = (ow_bit_ - 1) / 8;
+    uint8_t mask = static_cast<uint8_t>(1u << ((ow_bit_ - 1) % 8));
+    bool dir;
+    if (a != b) {
+      dir = a;
+    } else {
+      dir = ow_bit_ < ow_last_disc_ ? (ow_rom_[byte] & mask) != 0 : ow_bit_ == ow_last_disc_;
+      if (!dir) ow_last_zero_ = ow_bit_;
+    }
+    ow_rom_[byte] = dir ? static_cast<uint8_t>(ow_rom_[byte] | mask) : static_cast<uint8_t>(ow_rom_[byte] & ~mask);
+    ow_write_bit(ow_pin_, dir);
+    ++ow_bit_;
+  }
+  if (ow_bit_ <= 64) return rwc::OwSearch::Busy;
+  if (crc8_maxim(ow_rom_, 7) != ow_rom_[7]) { ow_done_ = true; return rwc::OwSearch::Err; }
+  std::memcpy(rom, ow_rom_, 8);
+  ow_last_disc_ = ow_last_zero_;
+  ow_bit_ = 0;
+  if (ow_last_disc_ == 0) { ow_done_ = true; return rwc::OwSearch::FoundLast; }
+  return rwc::OwSearch::Found;
+}
+
+bool HalEsp32::ow_read_begin(int bus_port, const uint8_t rom[8], uint16_t addr) {
+  if (bus_port < 0 || bus_port > 3) return false;
+  int pin = board::ID_PIN[bus_port];
   if (!ow_reset(pin)) return false;
   ow_write(pin, 0x55);                                // 匹配 ROM
   for (int k = 0; k < 8; ++k) ow_write(pin, rom[k]);
-  ow_write(pin, 0xF0);                                // 读存储器，从地址 0 开始
-  ow_write(pin, 0x00);
-  ow_write(pin, 0x00);
-  for (int k = 0; k < 128; ++k) out[k] = ow_read(pin);
+  ow_write(pin, 0xF0);                                // 读存储器
+  ow_write(pin, static_cast<uint8_t>(addr & 0xFF));
+  ow_write(pin, static_cast<uint8_t>(addr >> 8));
   return true;
 }
 
-// 一根 ID 线上可能有：口上模块的芯片；臂上再加腕部模块的芯片（口位字节 0x42 = 4）。延长线芯片（class 0x04）跳过。
-// index 0 = 口上模块；index 1 = 腕部模块。按标准速度位时序（1 bit 70 µs、reset 960 µs，未实测）：
-// 单芯约 94.3 ms（重试 173.7 ms），双芯（臂+手）约 188.6 ms（全重试 347.4 ms），4 芯上限约 377.3 ms（全重试 694.7 ms）。
-// Core::tick 已限制每拍最多 1 口进入 identify 避免多口叠加；单口分片或移至 CPU0 异步读取留待首台上板验证。
-bool HalEsp32::read_id(int port, int index, uint8_t out[128]) {
-  if (port < 0 || port > 3) return false;
-  int pin = board::ID_PIN[port];
-  uint8_t roms[4][8];
-  static uint8_t mem[4][128];
-  int n = ow_search(pin, roms, 4);
-  int main_i = -1, wrist_i = -1, count = 0;
-  for (int k = 0; k < n; ++k) {
-    bool ok = ow_read_mem(pin, roms[k], mem[k]);
-    if (ok && !record_crc_ok(mem[k])) ok = ow_read_mem(pin, roms[k], mem[k]);   // 读错一次重读
-    if (!ok || mem[k][4] == 0x04) continue;
-    ++count;
-    if (mem[k][0x42] == 4) {
-      if (wrist_i < 0) wrist_i = k;
-    } else if (main_i < 0) {
-      main_i = k;
-    }
-  }
-  int pick = -1;
-  if (index == 0) pick = count == 1 ? (main_i >= 0 ? main_i : wrist_i) : main_i;   // 手插错到肩口时也要读出来报口位不符
-  else if (count >= 2) pick = wrist_i;
-  if (pick < 0) return false;
-  std::memcpy(out, mem[pick], 128);
+bool HalEsp32::ow_read_chunk(int bus_port, uint8_t* out, size_t n) {
+  if (bus_port < 0 || bus_port > 3 || n > rwc::OW_READ_CHUNK) return false;
+  int pin = board::ID_PIN[bus_port];
+  for (size_t k = 0; k < n; ++k) out[k] = ow_read(pin);
   return true;
+}
+
+void HalEsp32::ow_abort() {
+  ow_pin_ = -1;
+  ow_last_disc_ = ow_last_zero_ = ow_bit_ = 0;
+  ow_done_ = true;
 }

@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "../src/hal.hpp"
 
@@ -43,7 +44,11 @@ class SimHal : public rwc::Hal {
   size_t host_read(uint8_t* buf, size_t max) override;
   void host_write(const uint8_t* buf, size_t n) override;
   bool det(int port) override { return port >= 0 && port < 4 && mod[port].present && swap_ms[port] == 0; }
-  bool read_id(int port, int index, uint8_t out[128]) override;
+  bool ow_search_begin(int bus_port) override;
+  rwc::OwSearch ow_search_step(uint8_t rom[8], uint8_t max_bits) override;
+  bool ow_read_begin(int bus_port, const uint8_t rom[8], uint16_t addr) override;
+  bool ow_read_chunk(int bus_port, uint8_t* out, size_t n) override;
+  void ow_abort() override;
   void power_5v(int port, bool on) override;
   void power_12v(int port, bool on) override;
   bool efuse_fault(int port) override;
@@ -97,6 +102,13 @@ class SimHal : public rwc::Hal {
   uint64_t kicks = 0;
   uint8_t led_rgb = 0;
   uint32_t id_reads_tick = 0, id_reads_max = 0, id_reads_total = 0;
+  uint32_t ow_bytes_tick = 0, ow_bytes_max = 0;
+  uint32_t ow_bits_tick = 0, ow_bits_max = 0;
+  uint32_t ow_us_tick = 0, ow_us_max = 0;
+  uint32_t ow_reads_started = 0, ow_aborts = 0;
+  bool ow_corrupt_crc_once = false;          // 下一次非线缆芯片完整读出时翻转第 0 字节，验证 CRC-16 重试恢复
+  struct OwChip { uint8_t rom[8]; uint8_t img[128]; };
+  std::vector<OwChip> extra_ow[4];           // 测试注入的附加单线芯片（如 class 0x04 延长线芯片，验证 4 芯上限）
   uint8_t init_wheel_mode = 1;
   std::set<int> dead_servos;                 // bus * 256 + id：不应答总线包
   std::set<int> lock_stuck;                  // bus * 256 + id：拒绝清零 LOCK (0x37)
@@ -106,5 +118,14 @@ class SimHal : public rwc::Hal {
   bool powered(const SimServo& s) const;
   void sync_power();
   void make_devices(int port);
+  void ow_account(uint32_t bits, uint32_t bytes, uint32_t us);
+  int ow_bus_ = -1;
+  std::vector<OwChip> ow_chips_;
+  size_t ow_idx_ = 0;
+  uint8_t ow_bit_ = 0;
+  bool ow_done_ = true;
+  int ow_read_chip_ = -1;
+  size_t ow_read_off_ = 0;
+  bool ow_corrupt_this_ = false;
   uint64_t t0_;
 };

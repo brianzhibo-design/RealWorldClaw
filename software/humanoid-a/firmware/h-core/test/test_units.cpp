@@ -43,7 +43,11 @@ struct NullHal : rwc::Hal {
   size_t host_read(uint8_t*, size_t) override { return 0; }
   void host_write(const uint8_t*, size_t) override {}
   bool det(int) override { return false; }
-  bool read_id(int, int, uint8_t*) override { return false; }
+  bool ow_search_begin(int) override { return true; }
+  rwc::OwSearch ow_search_step(uint8_t*, uint8_t) override { return rwc::OwSearch::Done; }
+  bool ow_read_begin(int, const uint8_t*, uint16_t) override { return false; }
+  bool ow_read_chunk(int, uint8_t*, size_t) override { return false; }
+  void ow_abort() override {}
   void power_5v(int, bool) override {}
   void power_12v(int, bool) override {}
   bool efuse_fault(int) override { return false; }
@@ -263,18 +267,21 @@ void test_identify_stagger_and_round_robin() {
   struct IdHal : NullHal {
     uint32_t now_ms = 0;
     bool present[4] = {false, false, false, false};
+    int active_port = -1;
     int cur = 0, mx = 0, total = 0;
     uint32_t ts[8] = {0};
     int ports[8] = {0};
     uint32_t millis() override { return now_ms; }
     bool det(int port) override { return port >= 0 && port < 4 && present[port]; }
-    bool read_id(int port, int, uint8_t*) override {
+    bool ow_search_begin(int bus_port) override { active_port = bus_port; return true; }
+    rwc::OwSearch ow_search_step(uint8_t*, uint8_t) override {
       ++cur;
       if (cur > mx) mx = cur;
-      if (total < 8) { ts[total] = now_ms; ports[total] = port; }
+      if (total < 8) { ts[total] = now_ms; ports[total] = active_port; }
       ++total;
-      return false;   // 返回失败同样走 identify 并进入 Fault，足够验证错拍与轮询游标
+      return rwc::OwSearch::Done;   // 无芯片同样走完单拍扫描并进入 Fault，足够验证错拍与轮询游标
     }
+    void ow_abort() override { active_port = -1; }
   } hal;
   rwc::Core core(hal);
   for (int i = 0; i < 4; ++i) hal.present[i] = true;
@@ -579,7 +586,9 @@ void test_det_latch_and_arm() {
   hal.attach(0, "head-h1a", head_img);
   step_ms(40);
   CHECK(hal.latch_pulses == 0 && !hal.armed[0] && !hal.eff_5v(0), "消抖 50 ms 前不布防不上电");
-  step_ms(20);
+  step_ms(60);
+  CHECK(core.port(0).st == rwc::PState::Detect && hal.latch_pulses == 0 && !hal.armed[0], "单线分片扫描中途保持 Detect 且未提前布防");
+  step_ms(60);
   CHECK(hal.latch_pulses == 1 && hal.armed[0] && !hal.latch_rst && hal.eff_5v(0) && !hal.eff_12v(0),
         "识别后脉冲布防、LATCH_RST 回低并先开 5 V（12 V 仍关）");
   step_ms(20);
@@ -590,7 +599,7 @@ void test_det_latch_and_arm() {
   hal.attach(1, "arm-h1a", arm_img);
   hal.attach(3, "base-h1a", base_img);
   hal.attach(4, "hand-p1", p1_img);
-  step_ms(400);
+  step_ms(900);
   CHECK(core.port(1).st == rwc::PState::Ready && core.port(3).st == rwc::PState::Ready && core.port(4).st == rwc::PState::Ready,
         "口 1/3/4 均进入 Ready");
 
@@ -602,7 +611,7 @@ void test_det_latch_and_arm() {
 
   // 4) 预断开关断开：硬件立即掉电且拒绝布防，固件置 Fault 不自动重脉冲
   hal.attach(3, "base-h1a", base_img);
-  step_ms(200);
+  step_ms(300);
   CHECK(core.port(3).st == rwc::PState::Ready, "口 3 重新 Ready");
   hal.set_prebreak(3, true);
   CHECK(hal.det(3) && !hal.armed[3] && !hal.eff_5v(3) && !hal.eff_12v(3) && hal.latch_trip(3) && hal.efuse_fault(3),
@@ -615,7 +624,7 @@ void test_det_latch_and_arm() {
   CHECK(!hal.armed[3], "预断未闭合时脉冲不得布防");
   hal.set_prebreak(3, false);
   hal.push_port_ctrl(10, "reset", 3);
-  step_ms(250);
+  step_ms(300);
   CHECK(core.port(3).st == rwc::PState::Ready && hal.eff_12v(3), "闭合预断并 reset 后口 3 恢复 Ready");
 
   // 5) 瞬断弹回（< 10 ms）与 U52 跨口隔离（EN_5V_MCU=1 时封锁 LATCH_RST）
@@ -634,11 +643,11 @@ void test_det_latch_and_arm() {
         "弹回口置 Fault、清 p5/p12 后绝不盲目自动重脉冲");
   // 口 2 插入触发脉冲时，口 0 的 EN_5V_MCU=0 且状态为 Fault：即使锁存跟随置位也绝不上电
   hal.attach(2, "arm-h1a", arm_img);
-  step_ms(200);
+  step_ms(300);
   CHECK(core.port(2).st == rwc::PState::Ready && core.port(0).st == rwc::PState::Fault && !hal.eff_5v(0) && !hal.eff_12v(0),
         "口 2 正常布防时口 0 仍保持 Fault 且零供电");
   hal.push_port_ctrl(11, "reset", 0);
-  step_ms(250);
+  step_ms(300);
   CHECK(core.port(0).st == rwc::PState::Ready && hal.eff_12v(0), "reset 后口 0 恢复 Ready");
 
   // 6) 急停撤防、释放保持断开、无误报 overcurrent、resume + 确认键恢复（含腕口）
@@ -694,6 +703,248 @@ void test_det_latch_and_arm() {
   for (int k = 0; k < 5; ++k) { hal3.fake_ms += 10; core3.tick(); }
   CHECK(!hal3.sys_arm && hal3.latch_pulses == 0 && !hal3.eff_5v(0), "急停启动后松开急停仍保持撤防");
 }
+
+void test_ow_async_chunking_and_boot_estop() {
+  auto find_img = [](const char* key) -> const uint8_t* {
+    for (const auto& v : vec::ID_VECS) if (!std::strcmp(v.key, key)) return v.img;
+    return nullptr;
+  };
+  const uint8_t* head_img = find_img("head-h1a");
+  const uint8_t* arm_img = find_img("arm-h1a");
+  const uint8_t* base_img = find_img("base-h1a");
+  const uint8_t* p1_img = find_img("hand-p1");
+  SimHal::OwChip cable{};
+  cable.img[0] = 'R'; cable.img[1] = 'W'; cable.img[2] = 0x21; cable.img[3] = 96;
+  cable.img[4] = 0x04;   // 延长线芯片（class 0x04），扫描应跳过
+  uint16_t ccrc = rwc::crc16_ccitt_false(cable.img, 0x5E);
+  cable.img[0x5E] = static_cast<uint8_t>(ccrc & 0xFF);
+  cable.img[0x5F] = static_cast<uint8_t>(ccrc >> 8);
+
+  struct OwHal : SimHal {
+    std::vector<uint8_t> rx;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    size_t host_read(uint8_t* buf, size_t max) override {
+      size_t n = rx.size() < max ? rx.size() : max;
+      if (n) { std::memcpy(buf, rx.data(), n); rx.erase(rx.begin(), rx.begin() + static_cast<ptrdiff_t>(n)); }
+      return n;
+    }
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+    void push_frame(uint8_t type, uint16_t seq, const mp::Writer& w) {
+      uint8_t wire[256];
+      size_t m = rwc::frame_build(type, 0, seq, 0, w.data(), w.size(), wire, sizeof(wire));
+      rx.insert(rx.end(), wire, wire + m);
+    }
+    void push_list_ports(uint16_t seq) {
+      uint8_t pl[16];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(0);
+      push_frame(rwc::LIST_PORTS, seq, w);
+    }
+    void push_resume(uint16_t seq) {
+      uint8_t pl[64];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(2); w.kv("caller", "human"); w.kv("op", "resume");
+      push_frame(rwc::PORT_CTRL, seq, w);
+    }
+    void reset_ow_stats() {
+      id_reads_tick = id_reads_max = id_reads_total = 0;
+      ow_bytes_tick = ow_bytes_max = ow_bits_tick = ow_bits_max = 0;
+      ow_us_tick = ow_us_max = ow_reads_started = ow_aborts = 0;
+    }
+  };
+
+  auto tick_once = [](OwHal& h, rwc::Core& c) {
+    h.fake_ms += 10;
+    h.step(0.01f);
+    c.poll();
+    c.tick();
+  };
+
+  // (a) 1 芯、2 芯（臂+手）、4 芯（臂+手+2 延长线）单拍边界：≤ 16 B、≤ 32 bit、≤ 8960 µs（< 15 ms）、≤ 1 步/拍
+  {
+    OwHal hal;
+    hal.use_fake_clock = true;
+    rwc::Core core(hal);
+    core.host_timeout_ms = 60000;
+    rwc::CoreTest::set_hello(core, true);
+
+    // 1 芯（head）
+    hal.attach(0, "head-h1a", head_img);
+    for (int k = 0; k < 25; ++k) tick_once(hal, core);
+    CHECK(core.port(0).st == rwc::PState::Ready, "1 芯口 0 分片识别就绪");
+    CHECK(hal.id_reads_max == 1 && hal.id_reads_total == 11, "1 芯应正好 11 拍且每拍 ≤ 1 步，实际 total=%u max=%u",
+          hal.id_reads_total, hal.id_reads_max);
+    CHECK(hal.ow_bytes_max == 16 && hal.ow_bits_max == 32 && hal.ow_us_max == 8960,
+          "1 芯单拍上限 bytes=%u bits=%u us=%u", hal.ow_bytes_max, hal.ow_bits_max, hal.ow_us_max);
+
+    // 2 芯（arm + hand）：同时验证扫描期间串口帧与看门狗/他口运动立即响应
+    hal.reset_ow_stats();
+    uint8_t pl[128];
+    mp::Writer lw(pl, sizeof(pl));
+    lw.map(5);
+    lw.kv("call_id", "c1"); lw.kvi("port", 0); lw.kv("action", "look"); lw.kv("caller", "agent");
+    lw.str("args"); lw.map(3);
+    lw.str("yaw"); lw.f64(40.0); lw.str("pitch"); lw.f64(0.0); lw.str("speed"); lw.f64(60.0);
+    hal.push_frame(rwc::INVOKE, 1, lw);
+    tick_once(hal, core);
+    float yaw_before = core.port(0).q[0];
+    hal.attach(1, "arm-h1a", arm_img);
+    hal.attach(4, "hand-p1", p1_img);
+    bool saw_mid_detect = false;
+    bool saw_mid_serial = false;
+    bool saw_mid_motion = false;
+    for (int k = 0; k < 35; ++k) {
+      uint64_t kicks_before = hal.kicks;
+      if (core.port(1).st == rwc::PState::Detect && hal.id_reads_total == 5 && !saw_mid_serial) {
+        saw_mid_detect = true;
+        size_t fb = hal.frames.size();
+        hal.push_list_ports(2);
+        tick_once(hal, core);
+        saw_mid_serial = hal.frames.size() > fb;
+      } else {
+        tick_once(hal, core);
+      }
+      CHECK(hal.kicks == kicks_before + 1, "扫描期间每拍都喂看门狗");
+      if (core.port(1).st == rwc::PState::Detect && hal.id_reads_total > 0 && core.port(0).q[0] > yaw_before)
+        saw_mid_motion = true;
+    }
+    CHECK(core.port(1).st == rwc::PState::Ready, "2 芯口 1 分片识别就绪");
+    CHECK(saw_mid_detect && saw_mid_serial && saw_mid_motion,
+          "2 芯扫描中途串口帧与他口运动均即时推进（mid=%d ser=%d mot=%d）", saw_mid_detect, saw_mid_serial, saw_mid_motion);
+    CHECK(hal.id_reads_max == 1 && hal.ow_bytes_max <= 16 && hal.ow_us_max == 8960,
+          "2 芯单拍上限 max=%u bytes=%u us=%u", hal.id_reads_max, hal.ow_bytes_max, hal.ow_us_max);
+    for (int k = 0; k < 40; ++k) tick_once(hal, core);
+    CHECK(core.port(4).st == rwc::PState::Ready && hal.id_reads_total == 44,
+          "2 芯臂+腕两口共 44 步且腕口就绪，实际 %u", hal.id_reads_total);
+
+    // 4 芯（arm + hand + 2 颗 class 0x04 延长线芯片）
+    hal.reset_ow_stats();
+    hal.extra_ow[2].push_back(cable);
+    hal.extra_ow[2].push_back(cable);
+    hal.attach(2, "arm-h1a", arm_img);
+    hal.attach(5, "hand-p1", p1_img);
+    for (int k = 0; k < 130; ++k) tick_once(hal, core);
+    CHECK(core.port(2).st == rwc::PState::Ready && core.port(5).st == rwc::PState::Ready,
+          "4 芯（含 2 颗延长线芯片）臂与腕均正确跳过线缆并就绪");
+    CHECK(hal.id_reads_max == 1 && hal.ow_bytes_max == 16 && hal.ow_bits_max == 32 && hal.ow_us_max == 8960,
+          "4 芯单拍上限 max=%u bytes=%u bits=%u us=%u", hal.id_reads_max, hal.ow_bytes_max, hal.ow_bits_max, hal.ow_us_max);
+    CHECK(hal.id_reads_total == 88, "4 芯臂+腕各 44 步合计 88 步，实际 %u", hal.id_reads_total);
+  }
+
+  // (b) CRC-16 错误自动重读 1 次恢复，单拍仍不阻塞
+  {
+    OwHal hal;
+    hal.use_fake_clock = true;
+    rwc::Core core(hal);
+    hal.ow_corrupt_crc_once = true;
+    hal.attach(3, "base-h1a", base_img);
+    for (int k = 0; k < 40; ++k) tick_once(hal, core);
+    CHECK(core.port(3).st == rwc::PState::Ready, "CRC-16 重试 1 次后口 3 恢复 Ready");
+    CHECK(hal.ow_reads_started == 2 && hal.id_reads_total == 20 && hal.id_reads_max == 1 && hal.ow_us_max == 8960,
+          "CRC 重试应启动 2 次读、共 20 步且单拍 ≤ 8960 µs（reads=%u total=%u max=%u us=%u）",
+          hal.ow_reads_started, hal.id_reads_total, hal.id_reads_max, hal.ow_us_max);
+  }
+
+  // (c) Detect 中途拔出主口与父口：干净中止回 Empty 且不阻塞等待口
+  {
+    OwHal hal;
+    hal.use_fake_clock = true;
+    rwc::Core core(hal);
+    hal.attach(0, "head-h1a", head_img);
+    hal.attach(3, "base-h1a", base_img);
+    for (int k = 0; k < 9; ++k) tick_once(hal, core);        // 消抖后口 0 扫描约 3 步
+    CHECK(core.port(0).st == rwc::PState::Detect && hal.id_reads_total > 0 && hal.latch_pulses == 0,
+          "口 0 处于分片扫描中途");
+    uint32_t aborts_before = hal.ow_aborts;
+    hal.detach(0);
+    tick_once(hal, core);
+    CHECK(core.port(0).st == rwc::PState::Empty && hal.ow_aborts > aborts_before && !hal.eff_5v(0) && hal.latch_pulses == 0,
+          "中途拔出口 0 立即中止回 Empty 且不误布防");
+    for (int k = 0; k < 25; ++k) tick_once(hal, core);
+    CHECK(core.port(3).st == rwc::PState::Ready && core.port(0).st == rwc::PState::Empty,
+          "口 0 中止后等待中的口 3 顺利就绪");
+
+    // 腕口 4 分片扫描中途拔出父臂口 1
+    hal.attach(1, "arm-h1a", arm_img);
+    for (int k = 0; k < 25; ++k) tick_once(hal, core);
+    CHECK(core.port(1).st == rwc::PState::Ready, "父臂口 1 先就绪");
+    hal.attach(4, "hand-p1", p1_img);
+    for (int k = 0; k < 9; ++k) tick_once(hal, core);
+    CHECK(core.port(4).st == rwc::PState::Detect, "腕口 4 处于分片扫描中途");
+    hal.detach(1);
+    tick_once(hal, core);
+    CHECK(core.port(1).st == rwc::PState::Empty && core.port(4).st == rwc::PState::Empty,
+          "父臂中途拔出后腕口 4 立即中止并回 Empty");
+  }
+
+  // (d) Detect 中途按下急停：当拍中止扫描、保持撤防、不发脉冲
+  {
+    OwHal hal;
+    hal.use_fake_clock = true;
+    rwc::Core core(hal);
+    hal.attach(0, "head-h1a", head_img);
+    for (int k = 0; k < 9; ++k) tick_once(hal, core);
+    uint32_t steps_at_estop = hal.id_reads_total;
+    hal.set_estop(true);
+    for (int k = 0; k < 5; ++k) tick_once(hal, core);
+    CHECK(core.safe_bits() == 2 && !hal.sys_arm && hal.latch_pulses == 0 && hal.id_reads_total == steps_at_estop,
+          "急停立即中止扫描并停止后续 1-Wire 访问（before=%u after=%u）", steps_at_estop, hal.id_reads_total);
+  }
+
+  // (e) 单口扫描超时（Busy 卡死）：1500 ms 后置 Fault 并释放游标给下一口
+  {
+    struct StallHal : NullHal {
+      uint32_t now_ms = 0;
+      bool present[4] = {true, true, false, false};
+      int active = -1;
+      bool saw_p1 = false;
+      uint32_t millis() override { return now_ms; }
+      bool det(int port) override { return port >= 0 && port < 4 && present[port]; }
+      bool ow_search_begin(int bus_port) override { active = bus_port; if (bus_port == 1) saw_p1 = true; return true; }
+      rwc::OwSearch ow_search_step(uint8_t*, uint8_t) override {
+        return active == 0 ? rwc::OwSearch::Busy : rwc::OwSearch::Done;
+      }
+      void ow_abort() override { active = -1; }
+    } hal;
+    rwc::Core core(hal);
+    for (uint32_t t = 0; t <= 1650; t += 10) { hal.now_ms = t; core.tick(); }
+    CHECK(core.port(0).st == rwc::PState::Fault && std::strstr(core.port(0).detail, "超时") != nullptr,
+          "卡死口 0 应在 1500 ms 后置 Fault 并写明超时，实际 st=%d detail=%s",
+          static_cast<int>(core.port(0).st), core.port(0).detail);
+    CHECK(hal.saw_p1 && core.port(1).st == rwc::PState::Fault, "口 0 超时后游标释放给口 1");
+  }
+
+  // (f) 构造期间急停且在首次 tick 前松开：safe_ 须保持 S_ESTOP，避免 disarmed_=true 且 safe_=0
+  {
+    OwHal hal;
+    hal.use_fake_clock = true;
+    hal.attach(0, "head-h1a", head_img);
+    hal.set_estop(true);
+    rwc::Core core(hal);
+    core.host_timeout_ms = 60000;
+    rwc::CoreTest::set_hello(core, true);
+    CHECK(core.safe_bits() == 2 && !hal.sys_arm, "急停冷启动构造结束即置 S_ESTOP 且 SYS_ARM=0");
+    hal.set_estop(false);
+    for (int k = 0; k < 10; ++k) tick_once(hal, core);
+    CHECK(core.safe_bits() == 2 && !hal.sys_arm && hal.latch_pulses == 0 && !hal.eff_5v(0),
+          "首次 tick 前松开急停仍保持 S_ESTOP 且不自动布防");
+    hal.push_resume(9);
+    tick_once(hal, core);
+    tick_once(hal, core);
+    hal.confirm_hold = true;
+    tick_once(hal, core);
+    hal.confirm_hold = false;
+    for (int k = 0; k < 30; ++k) tick_once(hal, core);
+    CHECK(core.safe_bits() == 0 && hal.sys_arm && core.port(0).st == rwc::PState::Ready,
+          "resume + 确认键后解除 S_ESTOP、布防并就绪");
+  }
+}
 }  // namespace
 
 int main() {
@@ -707,6 +958,7 @@ int main() {
   test_list_ports_max_detail_and_utf8();
   test_monitor_lower_bound_and_repeated_backoff();
   test_det_latch_and_arm();
+  test_ow_async_chunking_and_boot_estop();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

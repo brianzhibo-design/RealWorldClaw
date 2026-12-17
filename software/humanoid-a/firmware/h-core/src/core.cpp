@@ -37,6 +37,8 @@ constexpr uint8_t TCA = 0x20, NAU = 0x2A, SMART = 0x40, IMU = 0x6A;
 constexpr float PI_F = 3.14159265f;
 constexpr float BASE_R = 194.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
 constexpr float BATT_WARN = 10.8f, BATT_CUT = 9.9f;
+constexpr uint32_t OW_DETECT_TIMEOUT_MS = 1500;  // 单口分片识别超时（4 芯全重试 80 拍 ≈ 800 ms，留足节拍抖动余量）
+constexpr uint8_t OW_CRC_MAX_RETRIES = 1;        // 每颗芯片记录 CRC-16 校验失败最多重读 1 次（共 2 次尝试）
 // 夹爪舵机 EEPROM 力矩上限（0.1 % 额定）：15.0 % × 2.94 N·m = 0.441 N·m；
 // 一只齿轮（节圆半径 10 mm）推两根齿条：每指夹持力 ≤ 0.441 / (2 × 0.010) ≈ 22 N（齿条效率按 1 计；压低对 2 kg 称重梁过载，仍高于 20 N 软件上限）。
 constexpr uint16_t GRIP_TORQUE_CAP = 150;
@@ -106,6 +108,8 @@ Core::Core(Hal& hal) : hal_(hal) {
   if (!hal_.estop()) {                                       // 非急停状态下才允许后续按口脉冲布防（各口仍未布防）
     hal_.set_sys_arm(true);
     disarmed_ = false;
+  } else {
+    safe_ |= S_ESTOP;                                        // 急停冷启动同步置位，避免首次 tick 前松开急停出现 disarmed_=true 且 safe_=0
   }
 }
 
@@ -810,6 +814,7 @@ void Core::h_port_ctrl(const mp::Doc& d, uint16_t ref) {
     if (p.run.active) finish(p, "aborted", OK, "reset");
     for (int c = 4; c < NPORT; ++c)
       if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口复位");
+    ow_abort(p.id);
     power(p.id, false, false);
     p.st = PState::Empty;                                    // 下一拍重新识别、重新上电
     p.rec_ok = false;
@@ -832,12 +837,108 @@ bool Core::det(int port) {
   if (port < 4) return hal_.det(port);
   const Port& par = ports_[PARENT[port]];
   uint8_t v;
-  if (par.st != PState::Ready || !key_is(par, "arm-h1a") || !tca_read(PARENT[port], v)) return false;
+  if (par.st != PState::Ready || !hal_.det(PARENT[port]) || !key_is(par, "arm-h1a") || !tca_read(PARENT[port], v)) return false;
   return !(v & 0x02);                                        // 臂板 TCA9534 P1：腕口 DET，低 = 在位
 }
 
-bool Core::read_id(int port, uint8_t* rec) {
-  return port < 4 ? hal_.read_id(port, 0, rec) : hal_.read_id(PARENT[port], 1, rec);   // 腕部模块是臂 ID 线上的第 2 只
+void Core::ow_abort(int only_port) {
+  if (ow_.phase == OwScan::Phase::Idle) return;
+  if (only_port >= 0 && ow_.port != only_port && ow_.bus_port != only_port) return;
+  int finished = ow_.port;
+  hal_.ow_abort();
+  ow_ = OwScan();
+  if (finished >= 0) id_cursor_ = (finished + 1) % NPORT;
+}
+
+int Core::ow_finish_scan(Port& p) {
+  // 腕部模块是臂 ID 线上的第 2 只（口位字节 0x42 = 4）；线上仅 1 颗时主口取它以便报错“口位编码不符”。
+  const int index = p.id < 4 ? 0 : 1;
+  const uint8_t* chosen = nullptr;
+  if (index == 0) {
+    if (ow_.count == 1) chosen = ow_.has_main ? ow_.main_rec : (ow_.has_wrist ? ow_.wrist_rec : nullptr);
+    else if (ow_.has_main) chosen = ow_.main_rec;
+  } else if (ow_.count >= 2 && ow_.has_wrist) {
+    chosen = ow_.wrist_rec;
+  }
+  if (chosen) std::memcpy(p.rec, chosen, 128);
+  else std::memset(p.rec, 0, sizeof(p.rec));
+  hal_.ow_abort();
+  ow_ = OwScan();
+  id_cursor_ = (p.id + 1) % NPORT;
+  return chosen ? 1 : -1;
+}
+
+int Core::ow_step(Port& p, uint32_t now) {
+  if (ow_.phase == OwScan::Phase::Idle) {
+    ow_ = OwScan();
+    ow_.port = p.id;
+    ow_.bus_port = p.id < 4 ? p.id : PARENT[p.id];
+    ow_.started_ms = now;
+    if (!hal_.ow_search_begin(ow_.bus_port)) {
+      ow_ = OwScan();
+      id_cursor_ = (p.id + 1) % NPORT;
+      return -1;
+    }
+    ow_.phase = OwScan::Phase::Search;
+  }
+  if (now - ow_.started_ms >= OW_DETECT_TIMEOUT_MS) {
+    ow_abort();
+    return -2;
+  }
+  auto next_chip = [&]() -> int {
+    ++ow_.chip;
+    ow_.retries = 0;
+    if (ow_.chip < ow_.nchips) {
+      ow_.phase = OwScan::Phase::ReadBegin;
+      return 0;
+    }
+    return ow_finish_scan(p);
+  };
+  switch (ow_.phase) {
+    case OwScan::Phase::Idle:
+      return -1;
+    case OwScan::Phase::Search: {
+      OwSearch r = hal_.ow_search_step(ow_.roms[ow_.nchips], OW_SEARCH_BITS);
+      if (r == OwSearch::Busy) return 0;
+      if (r == OwSearch::Found || r == OwSearch::FoundLast) ++ow_.nchips;
+      if (r == OwSearch::Found && ow_.nchips < OW_MAX_CHIPS) return 0;
+      if (ow_.nchips == 0) return ow_finish_scan(p);
+      ow_.chip = 0;
+      ow_.retries = 0;
+      ow_.phase = OwScan::Phase::ReadBegin;
+      return 0;
+    }
+    case OwScan::Phase::ReadBegin:
+      if (!hal_.ow_read_begin(ow_.bus_port, ow_.roms[ow_.chip], 0)) return next_chip();
+      ow_.off = 0;
+      ow_.phase = OwScan::Phase::ReadData;
+      return 0;
+    case OwScan::Phase::ReadData: {
+      size_t rem = 128u - ow_.off;
+      size_t n = rem < OW_READ_CHUNK ? rem : OW_READ_CHUNK;
+      bool ok = hal_.ow_read_chunk(ow_.bus_port, ow_.buf + ow_.off, n);
+      if (!ok) return next_chip();
+      ow_.off = static_cast<uint8_t>(ow_.off + n);
+      if (ow_.off < 128) return 0;
+      bool crc_ok = crc16_ccitt_false(ow_.buf, 0x5E) == rd16(ow_.buf + 0x5E);
+      if (!crc_ok && ow_.retries < OW_CRC_MAX_RETRIES) {
+        ++ow_.retries;
+        ow_.phase = OwScan::Phase::ReadBegin;
+        return 0;
+      }
+      if (ow_.buf[4] != 0x04) {                              // 延长线芯片（class 0x04）跳过
+        ++ow_.count;
+        if (ow_.buf[0x42] == 4) {
+          if (!ow_.has_wrist) { std::memcpy(ow_.wrist_rec, ow_.buf, 128); ow_.has_wrist = true; }
+        } else if (!ow_.has_main) {
+          std::memcpy(ow_.main_rec, ow_.buf, 128);
+          ow_.has_main = true;
+        }
+      }
+      return next_chip();
+    }
+  }
+  return -1;
 }
 
 void Core::power(int port, bool on5, bool on12) {
@@ -866,10 +967,8 @@ bool Core::identify(Port& p) {
     return false;
   };
   uint8_t* r = p.rec;
-  std::memset(r, 0, sizeof(p.rec));
   p.rec_ok = false;
   p.spec = nullptr;
-  if (!read_id(p.id, r)) return fail(PState::Fault, "E_ID_INVALID：读不到识别芯片");
   if (r[0] != 'R' || r[1] != 'W' || (r[2] != 0x20 && r[2] != 0x21) || r[3] != 96) return fail(PState::Fault, "E_ID_INVALID：格式");
   if (crc16_ccitt_false(r, 0x5E) != rd16(r + 0x5E)) return fail(PState::Fault, "E_ID_INVALID：CRC");
   if (r[4] < 1 || r[4] > 6 || rd16(r + 6) == 0) return fail(PState::Fault, "E_ID_INVALID：类或厂商号");
@@ -1014,6 +1113,7 @@ void Core::detach(Port& p, const char* why) {
   if (p.run.active) finish(p, "aborted", E_NO_MODULE, why);
   for (int c = 4; c < NPORT; ++c)                            // 臂拔了，腕上的手跟着走
     if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断开");
+  ow_abort(p.id);
   power(p.id, false, false);
   for (auto& s : subs_) if (s.used && s.port == p.id) s.used = false;
   if (p.st == PState::Ready && has_event(p, "disconnected")) {   // 清单 255 号事件：由核心代模块发
@@ -1082,20 +1182,34 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
       if (present) { p.st = PState::Detect; p.t = now; }
       break;
     case PState::Detect:
-      if (!present) { p.st = PState::Empty; break; }
-      if (disarmed_) break;                                  // 急停或待恢复期间不识别、不布防
-      if (now - p.t < 50) break;                             // 插拔消抖 50 ms
-      if (!can_id) break;                                    // 每拍最多 1 口执行阻塞 identify，避免多口同时卡顿
+      if (!present) { ow_abort(p.id); p.st = PState::Empty; break; }
+      if (disarmed_) { ow_abort(p.id); break; }              // 急停或待恢复期间不识别、不布防
+      if (ow_.port != p.id && now - p.t < 50) break;         // 插拔消抖 50 ms
+      if (ow_.port >= 0 && ow_.port != p.id) break;          // 另一口正在分片扫描，待其完成
+      if (!can_id) break;                                    // 每拍最多 1 口推进 1 步 1-Wire 分片（单拍 ≤ 8.96 ms）
       can_id = false;
-      if (!identify(p)) {
-        char model[17] = "?";
-        if (p.rec_ok) std::memcpy(model, p.rec + 0x20, 16);
-        Kv kv[2] = {ks("state", pstate_name(p.st)), ks("model", model)};
-        sys_event(p.id, "port_attached", kv, 2);
-        break;
+      {
+        int sr = ow_step(p, now);
+        if (sr == 0) break;                                  // 本拍分片完成，下拍继续
+        bool ok = false;
+        if (sr > 0) {
+          ok = identify(p);
+        } else {
+          p.st = PState::Fault;
+          p.rec_ok = false;
+          p.spec = nullptr;
+          sfmt(p.detail, sizeof(p.detail), "%s", sr == -2 ? "E_ID_INVALID：识别芯片读取超时" : "E_ID_INVALID：读不到识别芯片");
+        }
+        if (!ok) {
+          char model[17] = "?";
+          if (p.rec_ok) std::memcpy(model, p.rec + 0x20, 16);
+          Kv kv[2] = {ks("state", pstate_name(p.st)), ks("model", model)};
+          sys_event(p.id, "port_attached", kv, 2);
+          break;
+        }
       }
       if (p.id < 4) {
-        poll_estop();                                        // 阻塞读 ID 期间若按下急停：立即撤防且不发脉冲
+        poll_estop();                                        // 本拍读 ID 期间若按下急停：立即撤防且不发脉冲
         if (disarmed_) { p.rec_ok = false; p.spec = nullptr; break; }
         hal_.pulse_latch_rst();                              // EN_5V_MCU 此时为 0：脉冲布防该口（U52 屏蔽所有 EN_5V_MCU=1 的口）
       }
@@ -1758,6 +1872,7 @@ void Core::poll_estop() {
   if (es && !estop_) {
     estop_ = true;
     disarmed_ = true;
+    ow_abort();
     hal_.set_sys_arm(false);                                 // 同步撤防全部 4 口硬件锁存并复位 TCA9546A
     uint32_t now = hal_.millis();
     for (int i = 0; i < 4; ++i) {
@@ -1888,16 +2003,13 @@ void Core::tick() {
   else if (cb && now - confirm_down_ >= 1000) led = 4;
   else if (!hello_) led = ((now / 500) & 1) ? 2 : 0;
   if (led != led_) { led_ = led; hal_.led(led); }
-  // 口和模块（每拍最多允许 1 个口执行阻塞 identify，轮询游标防饥饿）
+  // 口和模块（每拍最多允许 1 个口推进 1 步 1-Wire 分片扫描；优先完成当前在扫口，完成后游标轮转防饥饿）
   bool can_id = true;
-  int next_cursor = id_cursor_;
+  int start = ow_.port >= 0 ? ow_.port : id_cursor_;
   for (int off = 0; off < NPORT; ++off) {
-    int i = (id_cursor_ + off) % NPORT;
-    bool before = can_id;
+    int i = (start + off) % NPORT;
     port_fsm(ports_[i], now, can_id);
-    if (before && !can_id) next_cursor = (i + 1) % NPORT;
   }
-  id_cursor_ = next_cursor;
   for (auto& p : ports_) {
     if (p.st != PState::Ready || disarmed_) continue;        // 急停撤防期间 5 V/12 V 与 TCA9546A 断电复位，不轮询总线以免误判传感器失联
     drive(p, dt, now);

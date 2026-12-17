@@ -581,7 +581,8 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | `/dev/rwc-face` | 面部屏，USB 产品名 `RWC Face` | 按产品名，组 `dialout`，权限 0660 |
 | `/dev/rwc-cam-head` | 头部摄像头 | 按 USB 口位：核心板集线器的 1 口 |
 | `/dev/rwc-cam-rwrist` | 右腕摄像头 | 按 USB 口位：2 口 |
-| `/dev/rwc-cam-lwrist` | 左腕摄像头 | 按 USB 口位：3 口 |
+| `/dev/rwc-cam-lwrist` | 左腕摄像头 | 按 USB 口位：3 口（DN3） |
+| `/dev/rwc-cam-waist` | 腰口预留（P4，当前无标配摄像头） | 按 USB 口位：核心板集线器的 4 口（DN4，首台物理板需核对精确 `KERNELS` / `ID_PATH`） |
 
 三只摄像头是同款，只能按口位区分。规则里的 `ID_PATH` 结尾是按设计口位写的，首台机器人要核对：
 
@@ -589,7 +590,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 sh deploy/probe-usb.sh
 ```
 
-它列出摄像头和串口的口位路径，以及已经建好的 `/dev/rwc-*`。口位对不上，就改 `99-rwc.rules` 里最后三行，再 `sudo udevadm control --reload && sudo udevadm trigger`（见 `deploy/probe-usb.sh`、`deploy/99-rwc.rules`）。这一步未在真机上做过。
+它列出摄像头和串口的口位路径，以及已经建好的 `/dev/rwc-*`。口位对不上，就改 `99-rwc.rules` 里对应的口位规则行，再 `sudo udevadm control --reload && sudo udevadm trigger`（见 `deploy/probe-usb.sh`、`deploy/99-rwc.rules`）。这一步未在真机上做过。
 
 后果：
 
@@ -630,4 +631,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 160 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 162 条），明细见 API-001 附录后的“测试”一节。

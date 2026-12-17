@@ -14,7 +14,11 @@ class HalEsp32 : public rwc::Hal {
   size_t host_read(uint8_t* buf, size_t max) override;
   void host_write(const uint8_t* buf, size_t n) override;
   bool det(int port) override;
-  bool read_id(int port, int index, uint8_t out[128]) override;
+  bool ow_search_begin(int bus_port) override;
+  rwc::OwSearch ow_search_step(uint8_t rom[8], uint8_t max_bits) override;
+  bool ow_read_begin(int bus_port, const uint8_t rom[8], uint16_t addr) override;
+  bool ow_read_chunk(int bus_port, uint8_t* out, size_t n) override;
+  void ow_abort() override;
   void power_5v(int port, bool on) override;
   void power_12v(int port, bool on) override;
   bool efuse_fault(int port) override;
@@ -37,8 +41,6 @@ class HalEsp32 : public rwc::Hal {
   bool ow_read_bit(int pin);
   void ow_write(int pin, uint8_t v);
   uint8_t ow_read(int pin);
-  int ow_search(int pin, uint8_t roms[][8], int max);
-  bool ow_read_mem(int pin, const uint8_t rom[8], uint8_t out[128]);
   // I²C
   i2c_master_dev_handle_t dev(uint8_t addr);
   bool mux(int ch);
@@ -61,4 +63,10 @@ class HalEsp32 : public rwc::Hal {
   float vbat_ = 0;
   uint32_t vbat_ms_ = 0;
   portMUX_TYPE ow_lock_ = portMUX_INITIALIZER_UNLOCKED;
+  int ow_pin_ = -1;
+  uint8_t ow_rom_[8] = {0};
+  int ow_last_disc_ = 0;
+  int ow_last_zero_ = 0;
+  int ow_bit_ = 0;          // 0 = 下一颗待 reset + 0xF0；1..64 = 正在搜索第几位
+  bool ow_done_ = true;
 };
