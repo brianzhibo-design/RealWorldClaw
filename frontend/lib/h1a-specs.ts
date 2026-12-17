@@ -82,7 +82,7 @@ export const H1A_SPECS = {
     totalPrintedPcs: 168, // 123 A-rev + 45 shared base/core
     totalPrintedKinds: 75, // 50 + 25
     nozzleMm: 0.4,
-    drawingPdfCount: 18,
+    drawingPdfCount: 19,
   },
 
   electronics: {
