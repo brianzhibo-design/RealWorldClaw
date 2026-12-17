@@ -13,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import threading
 import zlib
 
 CAMERAS = {"head": "/dev/rwc-cam-head", "right_wrist": "/dev/rwc-cam-rwrist", "left_wrist": "/dev/rwc-cam-lwrist"}
@@ -114,10 +115,11 @@ def say(text, sim=False):
     if not tts:
         return False
     try:
-        subprocess.Popen(
+        proc = subprocess.Popen(
             [tts, "-v", "cmn" if any("一" <= ch <= "鿿" for ch in clean) else "en", "-s", "160", "--", clean],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        threading.Thread(target=proc.wait, name="rwc-tts-reap", daemon=True).start()
         return True
     except OSError:
         return False

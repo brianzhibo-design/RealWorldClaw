@@ -29,6 +29,8 @@ MAX_BODY = 64 * 1024
 HANDSHAKE_TIMEOUT = 5.0
 REQUEST_TIMEOUT = 30.0
 MAX_WORKERS = 64
+MAX_SSE = 16
+SSE_HEARTBEAT = 15.0
 AUTH_AUDIT_WINDOW = 60.0
 PAIR_RATE_MAX = 5
 PAIR_RATE_WINDOW = 60.0
@@ -99,9 +101,11 @@ class ApiServer:
     def __init__(self, robot: Robot, auth: Auth, loop, host="0.0.0.0", port=8443, certfile=None, keyfile=None,
                  allow_http_localhost=False, handshake_timeout=HANDSHAKE_TIMEOUT, request_timeout=REQUEST_TIMEOUT,
                  max_workers=MAX_WORKERS, pair_rate_max=PAIR_RATE_MAX, pair_rate_window=PAIR_RATE_WINDOW,
-                 pair_fail_delay=PAIR_FAIL_DELAY):
+                 pair_fail_delay=PAIR_FAIL_DELAY, max_sse=MAX_SSE, sse_heartbeat=SSE_HEARTBEAT):
         self.robot, self.auth, self.loop = robot, auth, loop
         self._rate_lock = threading.Lock()
+        self._sse_slots = threading.BoundedSemaphore(max_sse)
+        self.sse_heartbeat = sse_heartbeat
         self._authfail = {}                 # 来源地址 → 上次记审计的时间（令牌错/配对失败 60 s 只记一条，防刷爆日志）
         self._pairfail_audit = {}
         self._pair_fails = {}               # 来源地址 → 窗口内失败/进行中配对尝试的时间戳队列
@@ -253,10 +257,12 @@ class Handler(BaseHTTPRequestHandler):
             self._err(400, "E_PAYLOAD", str(e))
             return None
 
-    def _who(self, need):
+    def _bearer(self):
         h = self.headers.get("Authorization", "")
-        tok = h[7:].strip() if h.startswith("Bearer ") else None
-        who = self.api.auth.check(tok)
+        return h[7:].strip() if h.startswith("Bearer ") else None
+
+    def _who(self, need):
+        who = self.api.auth.check(self._bearer())
         if who is None:
             ip = self.client_address[0]
             if self.api.should_audit(self.api._authfail, ip):
@@ -311,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
                 since = _int_arg(q, "since", 0, 0)
                 if since is None:
                     return self._err(400, "E_PAYLOAD", "since 要是不小于 0 的整数")
-                return self._sse(since)
+                return self._sse(since, self._bearer())
             if p == "/v1/audit":
                 who = self._who("operator")
                 if not who:
@@ -326,9 +332,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._err(404, "E_NOT_FOUND", f"没有 {p}")
         except ToolError as e:
             return self._send(422, e.as_dict())
-        except Exception as e:                           # noqa: BLE001
+        except Exception:                                # noqa: BLE001
             log.exception("GET %s", p)
-            return self._err(500, "E_INTERNAL", str(e))
+            return self._err(500, "E_INTERNAL", "服务器内部错误", "请查看机器人服务端日志。")
 
     def do_POST(self):
         p = urlparse(self.path).path
@@ -420,8 +426,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(422, e.as_dict())
         except Exception as e:                           # noqa: BLE001
             log.exception("POST %s", p)
-            code = getattr(e, "code", None)
-            return self._err(422 if code is not None else 500, "E_CORE" if code is not None else "E_INTERNAL", str(e))
+            if getattr(e, "code", None) is not None:
+                return self._err(422, "E_CORE", str(e))
+            return self._err(500, "E_INTERNAL", "服务器内部错误", "请查看机器人服务端日志。")
 
     def do_DELETE(self):
         p = urlparse(self.path).path
@@ -431,6 +438,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             tid = p.rsplit("/", 1)[1]
             ok = self.api.auth.revoke(tid)
+            if ok:
+                with self.api.robot.cond:
+                    self.api.robot.cond.notify_all()
             self.api.robot.audit.write(who=who["name"], role=who["role"], tool="revoke", args={"id": tid[:16]}, ok=ok)
             return self._send(200 if ok else 404, {"ok": ok})
         return self._err(404, "E_NOT_FOUND", f"没有 {p}")
@@ -502,23 +512,34 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             finish(False)
 
-    def _sse(self, since):
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Connection", "close")
-        self.end_headers()
-        self.close_connection = True
-        last = since if since <= self.api.robot.ev_seq else 0     # 客户端的号比这里还大：机器人重启过，从头给
+    def _sse(self, since, token):
+        if not self.api._sse_slots.acquire(blocking=False):
+            self.close_connection = True
+            return self._err(503, "E_BUSY", "实时事件流连接数已达上限，请稍后再试",
+                             "关闭不再使用的事件流连接后再重连；急停与普通工具调用不受影响。")
         try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            last = since if since <= self.api.robot.ev_seq else 0     # 客户端的号比这里还大：机器人重启过，从头给
             while True:
-                evs = self.api.robot.events_since(last, timeout=15.0)
+                evs = self.api.robot.events_since(last, timeout=self.api.sse_heartbeat)
+                if not self.api.auth.check(token):
+                    return
                 if not evs:
                     self.wfile.write(b": keepalive\n\n")
-                for e in evs:
-                    last = e["id"]
-                    data = json.dumps(e, ensure_ascii=False, default=_jsonable)
-                    self.wfile.write(f"id: {e['id']}\nevent: {e.get('event', 'event')}\ndata: {data}\n\n".encode("utf-8"))
+                else:
+                    for e in evs:
+                        if not self.api.auth.check(token):
+                            return
+                        last = e["id"]
+                        data = json.dumps(e, ensure_ascii=False, default=_jsonable)
+                        self.wfile.write(f"id: {e['id']}\nevent: {e.get('event', 'event')}\ndata: {data}\n\n".encode("utf-8"))
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, ssl.SSLError, OSError):
             return
+        finally:
+            self.api._sse_slots.release()

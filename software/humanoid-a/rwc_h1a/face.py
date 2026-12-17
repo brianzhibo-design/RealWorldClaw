@@ -22,8 +22,10 @@ import os
 import select
 import threading
 import time
+from collections import deque
 
 log = logging.getLogger("rwc.face")
+HISTORY_MAX = 200
 
 EXPRESSIONS = ("neutral", "happy", "thinking", "surprised", "sad", "listening", "speaking", "sleep", "error")
 FACE_TYPES = {
@@ -34,11 +36,22 @@ FACE_TYPES = {
 }
 
 
+def _redact_history(msg):
+    if not isinstance(msg, dict):
+        return msg
+    c = msg.get("cmd")
+    if c == "code" and "code" in msg:
+        return dict(msg, code="<redacted>")
+    if c == "qr" and "data" in msg:
+        return dict(msg, data="<redacted>")
+    return dict(msg)
+
+
 class SimFace:
     def __init__(self, face_type="F0"):
         self.face_type = face_type
         self.state = {"expr": "neutral", "text": "", "code": None, "qr": None}
-        self.history = []
+        self.history = deque(maxlen=HISTORY_MAX)
         self.secret_until = 0.0          # 配对窗口开着到什么时候：这期间屏上的码和字不给 agent 看
 
     @property
@@ -46,7 +59,7 @@ class SimFace:
         return FACE_TYPES.get(self.face_type, FACE_TYPES["F0"])["caps"]
 
     def send(self, msg):
-        self.history.append(msg)
+        self.history.append(_redact_history(msg))
         c = msg.get("cmd")
         if c == "expr":
             self.state["expr"] = msg["name"]

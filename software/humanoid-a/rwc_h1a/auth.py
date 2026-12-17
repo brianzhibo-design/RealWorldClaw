@@ -50,6 +50,8 @@ class Auth:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({"tokens": self.tokens}, f, ensure_ascii=False, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, self.path)
 
     # ------------------------------------------------------------ 配对
@@ -67,8 +69,8 @@ class Auth:
         """核对配对码。对了就关窗口（一次长按只发一个令牌）；令牌由 issue() 发。"""
         if role not in ROLES:
             raise AuthError("E_PAYLOAD", f"role 只能是 {ROLES}")
-        if not isinstance(name, str) or not 1 <= len(name) <= 40:
-            raise AuthError("E_PAYLOAD", "name 要 1–40 个字符")
+        if not isinstance(name, str) or not 1 <= len(name) <= 40 or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in name):
+            raise AuthError("E_PAYLOAD", "name 要 1–40 个字符，且不能含控制字符或换行")
         with self.lock:
             p = self.pairing
             if not p or time.monotonic() >= p["expires"]:

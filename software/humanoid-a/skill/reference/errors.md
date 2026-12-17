@@ -31,7 +31,7 @@
 | 码 | 含义 | 怎么做 |
 |---|---|---|
 | E_NO_MODULE | 这个口没有就绪的模块（或摄像头不在） | `list_modules` 看状态；请人插好；该工具不能用就换方案 |
-| E_UNSUPPORTED | 这个腕上的东西不干这件事：触控笔不能抓，夹爪不能 `tap_at`；或机器人上没装 ffmpeg | 请人换工具；不要换成别的动作去凑 |
+| E_UNSUPPORTED | 这个腕上的东西不干这件事：触控笔或通用腕座 G1 不能张合/抓，夹爪不能 `tap_at`；或机器人上没装 ffmpeg | 请人换工具；不要换成别的动作去凑 |
 | E_NOT_READY | 模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；力矩上限没核实时 `hand_open` 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 `hand_open` 按宽度张合） | `list_modules` 看 `state` 和 `detail`；缺标定时请人处理，`hand_grasp` 不要再试；力矩上限没核实时 `hand_open` 仅可张开或保持 |
 | E_BUSY | 模块正在做不能打断的动作；配对窗口开着（最长 120 s）期间 `camera_snapshot` 不让 agent 用；配对窗口开着或等待背部确认键期间，所有外部 `face` 调用（含 `operator` 与 `{}`）均被锁定（HTTP 422 `E_BUSY`） | 等它做完，或 `stop_all`；配对或确认期间等结束后再拍照或调用 `face`，不要试图读或覆盖屏上的码与提示 |
 | E_ABORTED | 动作被 `stop_all` 或新指令打断（reason 可能是 superseded、deadline、reset） | 先弄清为什么被打断；确认现状后再决定是否重新下 |
@@ -67,8 +67,9 @@
 | E_NOT_FOUND | HTTP 404 | 路径不存在 | 检查工具名或路径 |
 | E_CORE | HTTP 422 | 核心板返回的错误，message 有原文 | 按上面各码处理 |
 | E_RATE | HTTP 429 | `POST /v1/pair` 触发按 IP 限流（附 `Retry-After`） | 等待冷却后由人重试 |
-| E_INTERNAL | HTTP 500 | 守护进程内部错误 | 报告用户 |
+| E_INTERNAL | HTTP 500 | 守护进程内部错误（已脱敏，原始异常仅记服务端日志） | 报告用户并请人查看服务端日志 |
 | E_NO_MODULE / E_FAILED | HTTP 503 | `POST /v1/face_type` 面部屏未连接或写入失败（`persisted: false`） | 提醒操作员检查屏连接后重试 |
+| E_BUSY | HTTP 503 | `GET /v1/events` 并发事件流达到上限（16 条） | 关闭不再使用的事件流后重连（急停不受影响） |
 | E_LINK | MCP 桥 | 连不上机器人（关机、换了网络、证书指纹对不上） | 停止下动作指令；请人检查；证书指纹对不上可能是有人冒充，不要绕过 |
 | E_PAIRING_CLOSED、E_PAIRING_CODE | 配对 | 配对窗口没开或已过期；配对码错 | 这是人要做的事：在机器人背后长按确认键 3 s。agent 不配对 |
 | E_TIMEOUT | HTTP 504 | 一次工具调用超过 120 s | 见上表 E_TIMEOUT |

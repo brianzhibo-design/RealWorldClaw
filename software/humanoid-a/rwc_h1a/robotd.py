@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import shutil
 import signal
 import socket
@@ -28,10 +29,13 @@ from .safety import Audit
 from .server import ApiServer
 
 log = logging.getLogger("rwc.robotd")
+_CN_RE = re.compile(r"^[A-Za-z0-9._ -]{1,64}$")
 
 
 def ensure_cert(tls_dir, cn):
     """没有证书就生成一张自签证书（RSA 2048，10 年）。私钥权限 600，只在本机。"""
+    if not isinstance(cn, str) or not _CN_RE.fullmatch(cn) or not cn.strip():
+        raise ValueError("证书 CN 只能是 1–64 个 ASCII 字母、数字、点、下划线、连字符或空格，且不能含 '/' 或控制字符")
     cert, key = os.path.join(tls_dir, "cert.pem"), os.path.join(tls_dir, "key.pem")
     if os.path.exists(cert) and os.path.exists(key):
         return cert, key
