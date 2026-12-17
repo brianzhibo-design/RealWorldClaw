@@ -5,16 +5,16 @@
 >
 > **Status (2026-12 design snapshot, on hold) & Safety Disclaimer.** Active development is paused. This is an experimental design draft — never printed, built, or tested on real hardware — with **no safety certification** (not CE/FCC/CCC, not an ISO collaborative robot). It involves ~9.7 kg mass, 846 mm height, a 9.5° minimum 3-point static tipping angle, a 3S3P 18650 Li-ion battery pack, high-torque servos, no human/proximity safety sensors, and **no schematics, PCB layouts, or Gerber files** for any H1A custom PCB. **Do NOT order, 3D-print the full ~489 h kit, assemble, or power on directly.** Provided "AS IS" under the repository licenses; **use at your own risk** (not legal advice).
 
-> **Summary.** RWC-H1A is the second design of the RWC wheeled humanoid: a printable "bone" exoskeleton around the H1 module core, a new head with swappable faces (F0–F3), and swappable hands on a magnetic wrist port (P1 parallel gripper with hard/soft fingertips, V1 suction hand, T1 stylus). It is a design draft: nothing has been printed or built and every number is a calculated design value. This directory holds drawings (PDF), BOM, calculation report and renders. Print files (STL/DXF) and the generator scripts are a separate release asset (see `assets/MANIFEST.md`). Robot software (daemon, firmware, MCP server, agent skill, manuals) is in [`software/humanoid-a/`](../../software/humanoid-a/). Hardware is CERN-OHL-W-2.0 (see the root `LICENSING.md`).
+> **Summary.** RWC-H1A is the second design of the RWC wheeled humanoid: a printable "bone" exoskeleton around the H1 module core, a new head with swappable faces (F0–F3), and swappable hands on a magnetic wrist port (P1 parallel gripper with hard/soft fingertips, V1 suction hand, T1 stylus, and optional G1 universal 1/4"-20 camera/sensor mount, plus an optional J1 fingertip puller jig). It is a design draft: nothing has been printed or built and every number is a calculated design value. This directory holds drawings (PDF), BOM, calculation report and renders. Print files (STL/DXF) and the generator scripts are a separate release asset (see `assets/MANIFEST.md`). Robot software (daemon, firmware, MCP server, agent skill, manuals) is in [`software/humanoid-a/`](../../software/humanoid-a/). Hardware is CERN-OHL-W-2.0 (see the root `LICENSING.md`).
 
-最后更新：2026-12-17。
+最后更新：2026-12-18。
 
 ## 是什么
 
-一台带轮底盘的人形机器人的 A 版设计。和 H1 用同一套模块核心（底盘、臂、接口），外面是可打印的骨架外壳；头部前壳可换（4 种面），腕口可换手（3 种）。
+一台带轮底盘的人形机器人的 A 版设计。和 H1 用同一套模块核心（底盘、臂、接口），外面是可打印的骨架外壳；头部前壳可换（4 种面），腕口可换末端（P1 夹爪、V1 吸盘手、T1 触控笔，以及选配 G1 1/4″-20 通用腕座），另提供选配 J1 硬指尖拔指夹具。
 
-- `drawings/`：16 张工程图 PDF（总装、模块爆炸、模块连接、工程细节、躯干、头部、可换面部、手臂、三种手、指尖口、底盘、轮腿角、PC 裁切件展开）。
-- `bom/`：物料清单（单台边际估价约 ¥9,415 / 精确 ¥9,415.3，其中页价占 36.1%，不含首台打样 NRE/MOQ）、五金、线束、打印计划、选配件打印计划。
+- `drawings/`：18 张工程图 PDF（总装、模块爆炸、模块连接、工程细节、躯干、头部、可换面部、手臂、P1/V1/T1/G1 四种腕口末端、指尖口、J1 拔指夹具、底盘、轮腿角、PC 裁切件展开）。
+- `bom/`：物料清单（单台边际估价约 ¥9,415 / 精确 ¥9,415.3，其中页价占 36.1%，不含首台打样 NRE/MOQ；选配 G1 通用腕座约 ¥39、J1 拔指夹具约 ¥0.6，均不计入整机合计）、五金、线束、打印计划、选配件打印计划。
 - `calc/`：计算书 RWC-H1A-JS-001（整机约 9.7 kg / 9,711 g，倾覆、扭矩、轮子、螺钉等）。
 - `renders/`：由三维模型渲染的效果图，不是实物照片。
 - `assets/MANIFEST.md`：发布附件里的文件清单（打印用 STL、DXF、生成脚本）。
@@ -36,6 +36,8 @@
 5. 生成脚本按作者本机的目录布局写，放进附件后没有在新布局下重跑过。
 6. 电源与电池余量（待原理图定型）：3S3P 18650 按标称 `11.1 V × 7.5 Ah = 83.25 Wh` 计（早期 81 Wh 系按 10.8 V 标称），须选 ≥ 10C 动力电芯 + ≥ 25–30 A 持续 BMS；肩口 12 V `TPS25982` 限流 8 A，而单臂峰值 8 A + P1 夹爪 2.5 A 叠加 10.5 A（须限制同时峰值 ≤ 8 A 或在原理图调高限流）；5 V 12 A 降压估算负载 11.7 A（仅余 0.3 A / 2.5%，建议为树莓派 5 拆独立 5 V/5 A 降压）；满放 9.9 V 舵机扭矩衰减未实测。
 7. 打印与 PC 下料：`sternum` 胸框打印包围盒 218.4 × 192 × 18 mm（220×220 床 X 向仅余 0.8 mm/边），建议 ≥ 250×250 热床（或 45° 对角/拆件）；烟色 PC 胸窗与面罩勿用 CO₂ 激光切割（推荐 CNC 铣削、模切或刀刻折断并打磨抛边），OV2735 隔曲面烟色 PC 成像未实测。
+
+8. 选配 G1 通用腕座（`RWC-TOOL-G1`，`04-300/301/302`，`TCP = 50.0 mm`，含插头净重 77.2 g / 含紧固件约 82 g，额定 300 g / 推荐持续 ≤ 150 g）与 J1 拔指夹具（`04-400/401`，单件 0 支撑 PETG 8.47 g / 约 ¥0.64）均为新增设计稿，尚未打样实测。G1 需验证两级顺次搭桥成型与 `1/4″-20` 螺钉伸出量（4.9 mm，须用 Φ16–18 螺钉头或加平垫圈），300 g 水平直伸时 `S1` 达 1.60–1.69× 额定、`+50 mm` 质心时 `S3` 达 1.63× 额定（仅限短时）；J1 建议轻砂 `10.43°` 斜面层阶并在拆指时用食指顶住指身 `+y` 面（详见计算书第 6.2 节与图 `04-300`、`04-400`）。
 
 ## 怎么重新生成
 

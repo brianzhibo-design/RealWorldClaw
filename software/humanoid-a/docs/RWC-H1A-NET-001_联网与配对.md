@@ -105,7 +105,7 @@ sudo sh deploy/install.sh
 - 状态目录 `/var/lib/rwc`，权限 0700（`StateDirectory=rwc`、`StateDirectoryMode=0700`）。
 - 收紧权限：`NoNewPrivileges`、`ProtectSystem=strict`（只有 `/var/lib/rwc` 可写）、`ProtectHome`、`PrivateTmp`、空的 `CapabilityBoundingSet`、只许 `AF_INET`/`AF_INET6`/`AF_UNIX`。
 
-为什么不用 `-I`：`-I`（隔离模式）会忽略 `PYTHON*` 环境变量，包括 `PYTHONPATH`，服务就找不到 `/opt/rwc` 下的 `rwc_h1a`，起不来（在电脑上对一个临时包验证过：加了 `-I` 报 `No module named ...`，去掉才找得到）。单元里改用 `-P`（不把当前目录加进搜索路径）加 `-s`（不读用户目录的包），隔离的效果一样严。这一点未在真机上实测，上机时第一件事仍是看 `systemctl status rwc-robotd`。
+为什么不用 `-I`：`-I`（隔离模式）会忽略 `PYTHON*` 环境变量，包括 `PYTHONPATH`，服务就找不到 `/opt/rwc` 下的 `rwc_h1a`，起不来（在电脑上对一个临时包验证过：加了 `-I` 报 `No module named ...`，去掉才找得到）。单元里改用 `-P`（不把当前目录加进搜索路径）加 `-s`（不读用户目录的包），隔离的效果一样严。`-P` 选项自 Python 3.11 起提供，因此按该 systemd 单元运行守护进程要求 **Python 3.11 及以上**（客户端/命令行仍为 3.9+）。这一点未在真机上实测，上机时第一件事仍是看 `systemctl status rwc-robotd`。
 
 ### 2.3 安装命令行（在电脑上）
 
@@ -151,7 +151,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 
 - 守护进程第一次启动时，如果 `/var/lib/rwc/tls/` 里没有证书，就用 `openssl` 生成一张自签名证书（见 `rwc_h1a/robotd.py` 的 `ensure_cert`）：
   - 算法 RSA 2048，有效期 3650 天（10 年）。
-  - 主体只有一项：`CN=<机器人名>.local`。
+  - 主体只有一项：`CN=<机器人名>.local`（`ensure_cert` 在调用 `openssl` 前校验 `cn`：仅允许 1–64 个 ASCII 字母、数字、点、下划线、连字符或空格，且不能全为空白或含 `/` 与控制字符）。
   - 文件：`/var/lib/rwc/tls/cert.pem`、`/var/lib/rwc/tls/key.pem`。目录权限 0700，私钥权限 0600。
 - 证书生成后不会自动更换。只要这两个文件还在，指纹就不变。
 - TLS 最低版本 TLS 1.2（见 `rwc_h1a/server.py`）。
@@ -249,6 +249,8 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 
    ```
    rwc pair rwc-h1a-1a2b.local
+   # 或直接粘贴扫码得到的二维码链接：
+   rwc pair --uri 'rwc://pair?host=rwc-h1a-1a2b.local&port=8443&code=482913&fp=<64 位十六进制指纹>'
    ```
 
    命令做的事（见 `rwc_h1a/cli.py` 的 `cmd_pair`）：
@@ -260,7 +262,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
    5. 调用 `POST /v1/pair`（请求超时 30 秒，给操作员留出按键的时间），请求里带配对码、这台电脑的名字（`--as`，默认是系统用户名，最长 40 个字符）和角色（`--role`，默认 `agent`）。这一条请求钉在第 1 步看到的证书上。
    6. 把令牌和指纹写进本机的 `robots.json`（见 4.4），打印“配对成功”。令牌只在这一次返回，不会再显示。
 
-   选项：`--port`（默认 8443）、`--name`（这台机器人在本机叫什么，默认用机器人自己的名字）、`--as`、`--role`、`--code`、`--fingerprint`（屏上指纹的前 16 位，没有终端时必填）、`--http`（仅模拟器）。
+   选项：`--uri`（解析 `rwc://pair?...` 配对链接并校验字段，拒绝控制字符与重复键；传 `--uri` 时可省略 `<主机>`，若同时给不同的 `<主机>` 与 `--uri` 会拒绝；显式 `--port`/`--code`/`--fingerprint` 优先于链接中的值）、`--port`（默认 8443，传 `--uri` 且链接带 `port` 时取链接值）、`--name`（这台机器人在本机叫什么，默认用机器人自己的名字）、`--as`、`--role`、`--code`、`--fingerprint`（屏上指纹的前 16 位，没有终端时必填）、`--http`（仅模拟器）。
 
 4. 之后直接用：`rwc status`。
 
@@ -294,7 +296,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 | 字段 | 必填 | 说明 |
 |---|---|---|
 | `code` | 是 | 屏幕上的 6 位配对码 |
-| `name` | 是 | 1–40 个字符，显示在令牌列表和审计日志里 |
+| `name` | 是 | 1–40 个字符，不能含 ASCII 控制字符或换行（`< 0x20` 或 `0x7f`），显示在令牌列表和审计日志里 |
 | `role` | 否 | `observer`、`agent` 或 `operator`，默认 `agent`。要 `operator` 还要现场按确认键，见下 |
 
 成功（200）：
@@ -308,7 +310,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 
 | HTTP | code | 含义 |
 |---|---|---|
-| 400 | `E_PAYLOAD` | 请求体 `Content-Length` 非法、不是 JSON 对象、`role` 不对、`name` 长度不对 |
+| 400 | `E_PAYLOAD` | 请求体 `Content-Length` 非法、不是 JSON 对象、`role` 不对、`name` 长度不对或含控制字符/换行 |
 | 413 | `E_PAYLOAD` | 请求体超过 64 KiB |
 | 429 | `E_RATE` | 同来源 IP 并发请求或 60 秒内失败已达 5 次（附 `Retry-After`） |
 | 403 | `E_PAIRING_CLOSED` | 窗口没开、已过期，或已输错 5 次 |
@@ -331,7 +333,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 
 - 令牌是 `rwc_` 加 32 字节随机数的 URL 安全编码（256 位随机）。
 - 机器人只存 SHA-256 哈希，不存原文。原文只在配对成功那一次返回。
-- 文件：`/var/lib/rwc/tokens.json`，权限 0600，写入时先写临时文件再替换。
+- 文件：`/var/lib/rwc/tokens.json`，权限 0600，写入时先写临时文件并 `flush` + `os.fsync`，再原子替换。
 - 每条记录的字段：`id`（8 位十六进制）、`name`、`role`、`sha256`、`created`、`last_used`。
 - 校验时用恒定时间比较。
 
@@ -381,9 +383,9 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 - `GET /v1/tokens`：返回 `{"tokens": [{"id", "name", "role", "created", "last_used"}, ...]}`，不含哈希。
 - `DELETE /v1/tokens/<id>`：成功 200 `{"ok": true}`；编号不存在 404 `{"ok": false}`。
 
-吊销立即生效：下一次用这个令牌的请求得到 401 `E_AUTH`（见 `rwc_h1a/server.py`）。已经在连着的事件流（`/v1/events`）不会被断开，要等它自己断（见 8.1，未实测）。
+吊销立即生效：下一次用这个令牌的请求得到 401 `E_AUTH`，且会立刻唤醒并关闭该令牌已建立的事件流（`/v1/events`，每次心跳或推送事件前均复查令牌有效性；见 `rwc_h1a/server.py`）。另 `/v1/events` 最多允许 16 条并发连接（`MAX_SSE`），超出回 503 `E_BUSY`，避免占满工作线程池影响 `POST /v1/stop`。
 
-注意：`last_used` 只在内存里更新，下一次写文件（配对或吊销）时才一起存盘（见 `rwc_h1a/auth.py` 的 `check` 和 `_save`）。守护进程重启后，列表里的 `last_used` 可能比实际用的时间旧。
+注意：`last_used` 每次校验在内存里更新，除配对和吊销立即落盘外，每 10 分钟（600 秒）也会自动存盘一次（见 `rwc_h1a/auth.py` 的 `check` 和 `_save`，以减少 SD 卡写入）。守护进程若在两次落盘之间异常重启，列表里的 `last_used` 可能比实际最后使用时间略旧（最多约 10 分钟）。
 
 配对和吊销都写审计日志（`tool` 为 `pair`、`revoke`，见 6.4）。
 
@@ -449,7 +451,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 
 ### 6.3 限速
 
-对每个令牌的名字（配对时的 `name`）单独计数，见 `rwc_h1a/safety.py` 的 `RATE`、`RateLimiter`：
+对每个令牌的编号（`id`，8 位十六进制）单独计数，见 `rwc_h1a/safety.py` 的 `RATE`、`RateLimiter` 与 `rwc_h1a/robot.py` 的 `call`：
 
 | 限制 | 值 |
 |---|---|
@@ -463,7 +465,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 
 - 运动类工具指 `look`、`look_at`、`move_base`、`arm_pose`、`arm_reach`、`arm_joints`、`hand_open`、`hand_grasp`、`hand_release`、`tap_at`。
 - 被拒绝的调用（参数错、没权限）同样计入次数，因为限速检查在参数检查之前。
-- 限速按名字计，不按令牌计：两个令牌如果配对时用了同一个名字，会共用一份额度。
+- 限速按令牌编号（`id`）计，不按 `name` 计：两个令牌即使配对时用了同一个名字，也各自拥有独立额度。
 
 ### 6.4 审计日志
 
@@ -557,7 +559,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | `E_PAIRING_CODE`：配对码不对 | 输错了；上一个窗口的码 | 按屏幕上最新的码；每次长按都会换码 |
 | 配对 operator 时 `E_CONFIRM` | 配对码对了，但 10 秒内没有人按背部确认键；窗口已经关了 | 重新长按 3 秒开窗口；`rwc pair --role operator`，输完码后立刻短按确认键 |
 | 按了确认键，屏幕上没有配对码 | 面部屏串口不在（没接、`/dev/rwc-face` 不存在） | 看系统日志：`journalctl -u rwc-robotd -n 5`，里面有配对码和证书指纹前 16 位（模拟器打到标准输出）。屏的串口能打开、但屏没显示时，日志里不会有码，见 8.2 |
-| 屏幕上看不到二维码，只有文字 | 面型是 F0 或 F2，没有二维码能力；或面型号没设对 | 正常，用文字上的配对码（`rwc_h1a/face.py` 的 `FACE_TYPES`）。面型号不对就 `rwc face-type`（见 2.5）。二维码内容见 4.2；目前包里也没有读二维码的程序（命令行不解析 `rwc://`） |
+| 屏幕上看不到二维码，只有文字 | 面型是 F0 或 F2，没有二维码能力；或面型号没设对 | 正常，用文字上的配对码（`rwc_h1a/face.py` 的 `FACE_TYPES`）。面型号不对就 `rwc face-type`（见 2.5）。二维码内容见 4.2；包里不内置扫码程序，但可用 `rwc pair --uri 'rwc://pair?...'` 直接解析扫码得到的链接 |
 | 401 `E_AUTH`：没有令牌或令牌无效 | 令牌被吊销；机器人上的 `tokens.json` 被删；`robots.json` 里的令牌不对；连错机器人了 | 重新配对。服务端不区分“被吊销”和“从没有过”，两种都是同一个报错 |
 | 403 `E_PERMISSION`：角色不能做这件事 | 令牌角色不够（例如 agent 去读审计或恢复保护停止） | 用 operator 令牌，或重新配对一个更高的角色 |
 | 工具调用返回 `E_PERMISSION`（HTTP 422） | observer 令牌调用了动作工具 | 同上 |
@@ -566,7 +568,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | `rwc status` 里模块是空的或状态不是 `ready` | 模块没插好；核心板串口没连上 | `rwc modules` 看每个口的状态；重新插拔模块 |
 | 守护进程反复重启 | 核心板串口 `/dev/rwc-core` 不存在 | 见 8.2 |
 | 事件流断了 | 守护进程重启；网络波动 | 重连。守护进程重启后事件编号从 1 重新开始：重连时给的 `since` 比机器人当前编号大，服务器会从 0 重给；事件里的 `boot` 变了就是重启过（见 API-001 7.1） |
-| 吊销令牌后，旧程序仍在收事件 | 已建立的事件流不会被断开 | 重启守护进程可以立刻断开（未实测） |
+| 吊销令牌后，旧事件流断开 | 服务端在 `DELETE /v1/tokens/<id>` 时立即唤醒并关闭已吊销令牌的 `/v1/events` 连接（每次心跳或推事件前也会复查） | 正常行为；如需恢复请重新配对并重连 |
 | 摄像头取图失败：`E_NO_MODULE` | `/dev/rwc-cam-*` 不存在：口位规则不对，或模块没插好 | 见 8.2 |
 
 ### 8.2 串口和摄像头的固定名（udev 规则）
@@ -628,4 +630,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 145 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 160 条），明细见 API-001 附录后的“测试”一节。

@@ -141,7 +141,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 | 1 | 右肩口 | `shoulder` | — | 臂 `arm-h1a` | B | 1 |
 | 2 | 左肩口 | `shoulder` | — | 臂 `arm-h1a` | B | 2 |
 | 3 | 腰口 | `waist` | — | 底盘 `base-h1a` | A | 3 |
-| 4 | 右腕口 | `wrist` | 1 | 夹爪 `hand-p1`、吸盘手 `hand-v1`、触控笔 `tool-t1` | B（随父口） | 1（随父口） |
+| 4 | 右腕口 | `wrist` | 1 | 夹爪 `hand-p1`、吸盘手 `hand-v1`、触控笔 `tool-t1`、通用腕座 `tool-g1` | B（随父口） | 1（随父口） |
 | 5 | 左腕口 | `wrist` | 2 | 同上 | B（随父口） | 2（随父口） |
 
 （见 `core.cpp` 的 `PARENT`、`KIND`、`KIND_NAME`；`board/board_h1a.hpp` 的 `BUS_UART`；`board/hal_esp32.cpp` 的 `PARENT_CH`。）上位机里口的名字：0 head、1 right_arm、2 left_arm、3 base、4 right_hand、5 left_hand（见 `rwc_h1a/robot.py` 的 `PORT_NAMES`）。
@@ -153,9 +153,10 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 | `head-h1a` | RWC-H1A-HEAD | 1 / 4097 (0x1001) | 颈 | `h_bus` | `671028aecb188fac` |
 | `arm-h1a` | RWC-H1A-ARM | 1 / 4098 (0x1002) | 肩 | `h_bus` | `55cdc8bef1746d0e` |
 | `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `9aec11eaaecfa401` |
-| `hand-p1` | RWC-HAND-P1 | 1 / 4353 (0x1101) | 腕 | `h_bus` | `240cdf9ed9ef6688` |
+| `hand-p1` | RWC-HAND-P1 | 1 / 4353 (0x1101) | 腕 | `h_bus` | `a3d321c492e34066` |
 | `hand-v1` | RWC-HAND-V1 | 1 / 4354 (0x1102) | 腕 | `smart`（I²C 0x40） | `228e08cb658bbc21` |
 | `tool-t1` | RWC-TOOL-T1 | 1 / 4355 (0x1103) | 腕 | `passive`（无源，只有识别芯片） | `433774ff413c7e14` |
+| `tool-g1` | RWC-TOOL-G1 | 1 / 4356 (0x1104) | 腕 | `passive`（无源，只有识别芯片；可选无源腕口 USB 2.0 透传） | `419e2daafe61b644` |
 
 （见 `manifests/*.json` 的 `identity`、`interface`；`manifests/digests.json`。）
 
@@ -280,7 +281,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 | 0x48 | 4 | `servo_mask` | 舵机号占用表：第 n 位置 1 表示该模块占用总线上的舵机号 n |
 | 0x4C–0x5D | 18 | 保留 | 写 0 |
 
-六个模块的扩展区取值（用 `ident.build_record` 逐个生成核对）：
+七个模块的扩展区取值（用 `ident.build_record` 逐个生成核对）：
 
 | 模块 | `port_kind` | `h_flags` | `servo_mask` | 占用的舵机号 | 12 V 存放值（稳态/峰值） |
 |---|---|---|---|---|---|
@@ -289,9 +290,10 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 | 底盘 | 3 | 0x0C | 0x00007800 | 11–14 | 300 / 800 |
 | 夹爪 | 4 | 0x0C | 0x00000040 | 6 | 80 / 250 |
 | 吸盘手 | 4 | 0x08 | 0x00000000 | — | 50 / 90 |
-| 触控笔 | 4 | 0x00 | 0x00000000 | — | 0 / 0 |
+| 触控笔（T1） | 4 | 0x00 | 0x00000000 | — | 0 / 0 |
+| 通用腕座（G1） | 4 | 0x00 | 0x00000000 | — | 0 / 0 |
 
-`flags` 字节（0x05）取值：头、臂、底盘、夹爪、触控笔为 0x02；吸盘手为 0x0E（智能型加自报电流）。
+`flags` 字节（0x05）取值：头、臂、底盘、夹爪、触控笔、通用腕座为 0x02；吸盘手为 0x0E（智能型加自报电流）。
 
 固件目前只核对 0x42 一个字节（口位），`h_flags`、12 V 电流和 `servo_mask` 只在上位机解码（`parse_record`）和出厂写入时用；固件不用它们做预算或舵机号冲突检查。
 
@@ -635,10 +637,10 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 9 | `len` | `payload` | MessagePack 编码的映射（`len` = 0 时按空映射处理） |
 | 9 + `len` | 4 | `crc32` | CRC-32，覆盖第 0 字节到载荷末尾 |
 
-- 头长 9 字节（`HDR_LEN`），尾 4 字节，解码后一帧最大 1024 字节（`MAX_FRAME`），所以载荷最大 1011 字节。超过时 Python 的 `to_bytes` 抛 `FrameError`，固件的 `frame_build` 返回 0 不发。
+- 头长 9 字节（`HDR_LEN`），尾 4 字节，解码后一帧最大 1024 字节（`MAX_FRAME`），所以载荷最大 1011 字节。超过时 Python 的 `to_bytes` 抛 `FrameError`，固件的 `frame_build` 返回 0 不发。对于 `LIST_PORTS`（`PORTS` 应答），若 6 口同时携带较长 `detail` 导致载荷超过 1011 字节，固件按有 `detail` 的口数均分剩余字节预算并按 UTF-8 字符边界截断（不切出半个码点；6 口全满含 16 字节 `model` 与 3 项 `safe_stop` 时单口上限 41 字节），单口/少量口报错时完整保留。
 - 固件的 `seq` 从 1 起每发一帧加 1；上位机从 1 起。应答的 `ref` 等于请求的 `seq`；事件、遥测的 `ref` 为 0。`ACTION_DONE` 的 `ref` 是对应 `INVOKE` 的 `seq`。
 - 载荷里未知的映射键应忽略（固件只按名字取需要的键）。
-- 完整的 `LIST_PORTS` 应答在模拟器默认六口满配时载荷为 605 字节（本文起草时用模拟器量得），未超过 1011 字节；固件最坏情形（六口都带长 `detail`）的大小未实测。
+- 完整的 `LIST_PORTS` 应答在模拟器默认六口满配时载荷为 605 字节（本文起草时用模拟器量得），未超过 1011 字节；固件最坏情形（六口全满且均带长 `detail`）已按上条均分预算截断至 `≤ 1006` 字节载荷（整帧 `≤ 1019` 字节）并在主机单元测试中验证（`test_units.cpp`），尚未在 ESP32-S3 真机上实测。
 
 ### 7.3 COBS 与分帧
 
@@ -756,7 +758,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 9 | E_PERMISSION | 调用者类别不被允许 | 动作或属性的 `callers` 不含该调用者；`PORT_CTRL`、`LIMITS_LOWER` 的 `caller` 不是 `human`；限值不允许人工调整 |
 | 10 | W_CLAMPED | 已执行，但参数被钳到上限（警告） | `INVOKE_ACK` 的 `code`，`status` = `clamped` |
 | 11 | E_LIMIT | 参数超上限，拒绝 | 参数超出器件范围；超上限且清单 `on_exceed.arg` 为 `reject`；属性越限中止动作；`set_host_timeout` 的 `seconds` 不在 0.2–5；智能模块拒绝 |
-| 12 | E_BUSY | 模块正在执行不可并行的动作 | 见第 7.9 节：当前六份清单里没有能触发它的动作 |
+| 12 | E_BUSY | 模块正在执行不可并行的动作 | 见第 7.9 节：当前七份清单里没有能触发它的动作 |
 | 13 | E_TIMEOUT | 模块或动作超时 | 动作超过 `deadline`；上位机失联中止动作 |
 | 14 | E_BUS | I²C 无应答或总线故障 | 未产生 |
 | 15 | E_BUDGET | 电源预算不足 | 未产生 |
@@ -787,7 +789,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 6 | 调用者在该动作的 `callers` 里 | `INVOKE_ACK`：`rejected`，`E_PERMISSION` |
 | 7 | 逐个参数按清单顺序检查（见下） | `INVOKE_ACK`：`rejected`，`E_PAYLOAD` 或 `E_LIMIT` |
 | 8 | 保护停止中且该动作的 `preconditions` 含 `output_enabled` | `INVOKE_ACK`：`rejected`，`E_SAFE_STOP`，`detail` = `保护停止中：` 加原因（逗号分隔） |
-| 9 | 动作要物理确认（`confirm: physical`） | 发事件 `confirm_requested`，等按键（第 7.16 节）。当前六份清单里没有动作要求它 |
+| 9 | 动作要物理确认（`confirm: physical`） | 发事件 `confirm_requested`，等按键（第 7.16 节）。当前七份清单里没有动作要求它 |
 | 10 | 口上有进行中的动作 | 它可被打断：旧动作先发 `ACTION_DONE`（`aborted`，码 0，`reason` = `superseded`），再继续；不可被打断：`INVOKE_ACK` `rejected`，`E_BUSY` |
 | 11 | 接受 | 发 `INVOKE_ACK`（`accepted` 或 `clamped`），开始执行 |
 
@@ -854,7 +856,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 
 #### 7.9.5 `E_BUSY`
 
-只有当口上已有动作且该动作的清单 `interruptible` 为 `false` 时才回 `E_BUSY`。六份清单里 `interruptible` 为 `false` 的只有 `stop`，而 `stop` 在第 4 步就被特殊处理，不会成为“进行中的动作”。所以按现有清单，`E_BUSY` 不会发生；它是为以后的清单留的。
+只有当口上已有动作且该动作的清单 `interruptible` 为 `false` 时才回 `E_BUSY`。七份清单里 `interruptible` 为 `false` 的只有 `stop`，而 `stop` 在第 4 步就被特殊处理，不会成为“进行中的动作”。所以按现有清单，`E_BUSY` 不会发生；它是为以后的清单留的。
 
 #### 7.9.6 各模块动作与上限
 
@@ -921,7 +923,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 
 `severity` 由固件按事件名决定：`safe_stop`、`estop_pressed`、`host_timeout`、`overcurrent` 为 `critical`；`battery_low` 为 `warning`；其余 `info`（`core.cpp` 的 `sys_event`）。模拟器只把前三个标 `critical`，没有 `overcurrent` 和 `battery_low`。
 
-另有一类由核心监测属性越限而发的事件，`source` 也是 `core`、`severity` 为 `critical`，`data` 为 `property`、`value`、`limit`：事件名按属性选——`grip_force` → `over_force`，`tilt` → `tilt_stop`，名字以 `temp` 开头 → `overheat`；若该模块清单没有声明这个事件名，则发通用的 `limit_exceeded`（索引 254；头、臂、底盘、夹爪、吸盘手的清单都声明了它，触控笔没有属性，没有）。（见 `core.cpp` 的 `monitor`。）夹爪的 `temp` 越限走 `limit_exceeded`，因为夹爪清单没有 `overheat`。这些事件的 `data` 与清单声明一致（`property`、`value`、`limit`）。
+另有一类由核心监测属性越限而发的事件，`source` 也是 `core`、`severity` 为 `critical`，`data` 为 `property`、`value`、`limit`（其中 `limit` 按实际越界方向填写 `lo` 或 `hi`）：事件名按属性选——`grip_force` → `over_force`，`tilt` → `tilt_stop`，名字以 `temp` 开头 → `overheat`；若该模块清单没有声明这个事件名，则发通用的 `limit_exceeded`（索引 254；头、臂、底盘、夹爪、吸盘手的清单都声明了它，无源工具没有属性，没有）。（见 `core.cpp` 的 `monitor`。）这些事件的 `data` 与清单声明一致（`property`、`value`、`limit`）。
 
 #### 7.11.2 各模块事件（清单声明）
 
@@ -937,14 +939,15 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 底盘 | `tilt_stop` | 1 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，倾角 > 8°） |
 | 底盘 | `overheat` | 3 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测） |
 | 底盘 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 清单声明；底盘带上限的属性只有温度和倾角，各有自己的事件，目前没有触发路径 |
-| 夹爪 | `over_force` | 0 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，夹持力超过生效上限；另外把手指松开 2 mm 卸力） |
+| 夹爪 | `over_force` | 0 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，夹持力超过生效上限；立即松开 2 mm 卸力，若持续过力每 200 ms 再松 2 mm 至全开 56 mm 或力回落，不重复刷事件） |
 | 夹爪 | `grasp_lost` | 1 | module | `warning` | `none` | `force` | 是（握住后力从 0.5 N 以上降到 0.5 N 及以下，`data` 为 `force`） |
-| 夹爪 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`temp` 越 `grip_temp_max`） |
+| 夹爪 | `overheat` | 2 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`temp` 越 `grip_temp_max`，经属性监测） |
+| 夹爪 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 清单声明；夹爪带上限的属性（`grip_force`、`temp`）各有自己的事件，目前没有触发路径 |
 | 吸盘手 | `no_seal` | 0 | module | `warning` | `none` | — | 经模块寄存器 0x40 事件序号（序号 0）发出 |
 | 吸盘手 | `seal_lost` | 1 | module | `warning` | `none` | `vacuum` | 经 0x40（序号 1） |
 | 吸盘手 | `overheat` | 2 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（泵温 `temp` 越 `pump_temp_max`，经属性监测；模块自己不发这个事件） |
 | 吸盘手 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`pump_current` 越 `pump_current_max`；该上限的反应是 `power_off`，核心会 `relax`、调用 `power(port, false, false)` 切断腕口 5 V/12 V 并置 `fault`，需拔插或 `PORT_CTRL reset` 恢复） |
-| 全部六个模块 | `disconnected` | 255 | core | `warning` | `none` | `reason` | 是（核心代模块发，第 5.4 节） |
+| 全部七个模块 | `disconnected` | 255 | core | `warning` | `none` | `reason` | 是（核心代模块发，第 5.4 节） |
 
 `core_reaction` 为 `stop` 时核心中止进行中的动作并 `halt`（保持力矩），为 `power_off` 时再 `relax`、切断该口 5 V/12 V（`power(port, false, false)`，若为主口先断开下挂腕口）并置 `fault`；`none` 不处理。清单没有声明的事件，核心不发（`mod_event`）。
 
@@ -1018,7 +1021,8 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 底盘 | `speed_max`（170 mm/s）、`yaw_rate_max`（60 °/s）、`accel_max`（800 mm/s²） | `step_max`、`turn_max`、`ttl_max`、`wheel_temp_max`、`tilt_max`（8°） |
 | 夹爪 | `force_max`（20 N）、`speed_max`（40 mm/s） | `width_range`、`grip_temp_max`（70 °C） |
 | 吸盘手 | `pump_time_max`（120 s） | `vacuum_min`、`pump_temp_max`（60 °C）、`pump_current_max`（900 mA） |
-| 触控笔 | — | — |
+| 触控笔（T1） | — | — |
+| 通用腕座（G1） | — | — |
 
 - 人工调低在口拔出或 `reset` 重新就绪后清除（`attach_ready` 清 `low[]`）；核心重启也清除（不存盘）。
 - 哪些要按确认键：`LIMITS_LOWER`、`PORT_CTRL set_host_timeout`、`PORT_CTRL resume`、`PORT_CTRL confirm`、清单里标 `confirm: physical` 的动作（目前没有）。`reset` 不要求。
@@ -1346,8 +1350,8 @@ TCA9546A（0x70）：通道 0–3 对应口 0–3，见第 6.3 节。臂板 TCA9
 | 任务 | 单任务，运行在 CPU1 | `board/main_esp32.cpp` |
 | 主循环 | 轮询 1 ms；节拍 10 ms | 同上 |
 | 看门狗 | 2 s，超时复位（panic） | `sdkconfig.defaults` |
-| USB 接收缓冲 | 256 字节 | `sdkconfig.defaults` |
-| 闪存 | 8 MB | 同上 |
+| USB 接收缓冲 | 2048 字节（覆盖最长 1030 字节 COBS 帧） | `board/hal_esp32.cpp` |
+| 闪存 | 8 MB | `sdkconfig.defaults` |
 
 ### 11.2 面部屏板
 
@@ -1372,17 +1376,17 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 
 | 项目 | 内容 | 结果 |
 |---|---|---|
-| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 805 项检查（含字符串按 UTF-8 字符边界截断 13 项、电池 0 V 开机与运行中跌零 3 项、1-Wire 单拍 1 口识别与轮询 6 项），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
+| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 832 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、1-Wire 错拍轮询 6 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
-| 上位机：安全 | `tests/test_safety.py` | 21 项通过 |
+| 上位机：安全 | `tests/test_safety.py` | 29 项通过 |
 | 上位机：面部屏链路 | `tests/test_face_link.py`（面型号读写、启动时按配置改写） | 4 项通过 |
-| 上位机：模拟器 | `tests/test_sim.py` | 24 项通过 |
-| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 48 项通过 |
-| 整套 agent 接口 | `tests/test_api.py`（接模拟器）17 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 17 项 | 全部通过 |
+| 上位机：模拟器 | `tests/test_sim.py` | 25 项通过 |
+| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 50 项通过 |
+| 整套 agent 接口 | `tests/test_api.py`（接模拟器）19 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 19 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-17）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 145 项，核心板固件 805 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
+本次修订（2026-12-18）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 160 项，核心板固件 832 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
 
 ## 附录 B 未验证项
 
