@@ -1,0 +1,13 @@
+[package]
+name = "rwc-brain"
+description = "Brain-agnostic MCP server, frame-difference gate, and swappable planner/VLM backend adapters for RWC-H1A"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rwc-proto.workspace = true
+rwc-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

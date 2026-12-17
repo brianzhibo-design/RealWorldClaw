@@ -1,0 +1,885 @@
+//! Native stdio JSON-RPC 2.0 MCP server for RWC-H1A.
+//!
+//! Features:
+//! - Dynamic tool list synced with currently seated modules (`notifications/tools/list_changed`).
+//! - Token-bucket rate limiter (bypassed unconditionally by `stop_all`).
+//! - Strict 64 KiB (`65_536` B) bounded request line reader (no unbounded allocation).
+//! - `--read-only` mode allowing inspection and `stop_all` while blocking motion/resume.
+
+use std::io::{self, BufRead, Write};
+use std::time::Instant;
+
+use rwc_core::{ControlCommand, FaceExpr, PilotHandle, RobotSnapshot, Side, TargetBox};
+use serde_json::{json, Value};
+
+use crate::backend::ToolSpec;
+
+pub const SUPPORTED_MCP_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
+pub const MAX_REQUEST_BYTES: usize = 65_536;
+
+/// Simple token-bucket rate limiter for non-urgent MCP tool calls.
+#[derive(Debug, Clone)]
+pub struct TokenBucket {
+    capacity: f64,
+    tokens: f64,
+    refill_per_sec: f64,
+    last: Instant,
+}
+
+impl TokenBucket {
+    pub fn new(capacity: f64, refill_per_sec: f64) -> Self {
+        Self {
+            capacity: capacity.max(1.0),
+            tokens: capacity.max(1.0),
+            refill_per_sec: refill_per_sec.max(0.0),
+            last: Instant::now(),
+        }
+    }
+
+    pub fn try_take(&mut self, cost: f64) -> bool {
+        let now = Instant::now();
+        let elapsed = now.saturating_duration_since(self.last).as_secs_f64();
+        self.last = now;
+        self.tokens = (self.tokens + elapsed * self.refill_per_sec).min(self.capacity);
+        if self.tokens >= cost {
+            self.tokens -= cost;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Build the dynamic tool catalog matching currently seated modules.
+pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSpec> {
+    let mut tools = vec![
+        ToolSpec {
+            name: "get_state".to_owned(),
+            description: "Return full RWC-H1A state snapshot (safety, arms, TCP, grippers, base, head, loop jitter).".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
+            name: "list_ports".to_owned(),
+            description: "List all 6 logical H-class ports, seated module manifests, digests, and latch status.".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
+            name: "stop_all".to_owned(),
+            description: "Immediate emergency stop: zeroes wheel velocities, halts trajectories, relaxes outputs. Bypasses rate limit and queue.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {"reason": {"type": "string", "description": "Optional stop reason"}},
+                "additionalProperties": false
+            }),
+            read_only: true,
+            urgent: true,
+        },
+    ];
+
+    if read_only {
+        return tools;
+    }
+
+    let has_arm = snap.has_module("arm-h1a");
+    let has_base = snap.has_module("base-h1a");
+    let has_head = snap.has_module("head-h1a");
+    let has_p1 = snap.has_module("hand-p1");
+
+    if has_arm {
+        tools.push(ToolSpec {
+            name: "move_arm".to_owned(),
+            description: "Move left or right 5-DOF arm to a named pose or joint angles (deg).".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["side"],
+                "properties": {
+                    "side": {"type": "string", "enum": ["left", "right"]},
+                    "pose": {"type": "string", "enum": ["rest","down","ready","reach","table","handover","hold","wave"]},
+                    "q_deg": {"type": "array", "items": {"type": "number"}, "minItems": 5, "maxItems": 5},
+                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": 45}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+        tools.push(ToolSpec {
+            name: "nudge_tcp".to_owned(),
+            description: "Nudge end-effector TCP by (dx, dy, dz) mm in the robot frame via damped-least-squares IK.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["side", "dx_mm", "dy_mm", "dz_mm"],
+                "properties": {
+                    "side": {"type": "string", "enum": ["left", "right"]},
+                    "dx_mm": {"type": "number"},
+                    "dy_mm": {"type": "number"},
+                    "dz_mm": {"type": "number"},
+                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": 40}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+    }
+
+    if has_base {
+        tools.push(ToolSpec {
+            name: "drive_base".to_owned(),
+            description: "Command 4-wheel omni-base velocity (mm/s, deg/s) with automatic TTL decay and tilt guard.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["vx_mm_s", "vy_mm_s", "wz_deg_s"],
+                "properties": {
+                    "vx_mm_s": {"type": "number", "minimum": -150, "maximum": 150},
+                    "vy_mm_s": {"type": "number", "minimum": -150, "maximum": 150},
+                    "wz_deg_s": {"type": "number", "minimum": -45, "maximum": 45},
+                    "ttl_ms": {"type": "integer", "minimum": 50, "maximum": 500, "default": 250}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+    }
+
+    if has_p1 {
+        tools.push(ToolSpec {
+            name: "set_gripper".to_owned(),
+            description: "Open or close the P1 parallel gripper to target width (0..56 mm)."
+                .to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["side", "width_mm"],
+                "properties": {
+                    "side": {"type": "string", "enum": ["left", "right"]},
+                    "width_mm": {"type": "number", "minimum": 0, "maximum": 56},
+                    "speed_mm_s": {"type": "number", "minimum": 2, "maximum": 40, "default": 20}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+        tools.push(ToolSpec {
+            name: "grip_until_force".to_owned(),
+            description: "Close P1 gripper until reaching force (N). Enforces 8.0 N soft-tip (finray) cap and 15.0 N hard-tip agent cap.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["side", "force_n"],
+                "properties": {
+                    "side": {"type": "string", "enum": ["left", "right"]},
+                    "force_n": {"type": "number", "minimum": 0.5, "maximum": 15},
+                    "speed_mm_s": {"type": "number", "minimum": 2, "maximum": 40, "default": 20}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+    }
+
+    if has_head {
+        tools.push(ToolSpec {
+            name: "look_at".to_owned(),
+            description: "Aim the 2-DOF neck by (yaw_deg, pitch_deg) or 3D robot-frame point (x_mm, y_mm, z_mm).".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "yaw_deg": {"type": "number", "minimum": -90, "maximum": 90},
+                    "pitch_deg": {"type": "number", "minimum": -35, "maximum": 35},
+                    "x_mm": {"type": "number"},
+                    "y_mm": {"type": "number"},
+                    "z_mm": {"type": "number"},
+                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 90, "default": 60}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+        tools.push(ToolSpec {
+            name: "set_face".to_owned(),
+            description: "Set head display expression (neutral, happy, speaking, thinking, alert, surprised, sad, listening, sleep, error).".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["expression"],
+                "properties": {
+                    "expression": {"type": "string"}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+    }
+
+    if has_head || has_arm {
+        tools.push(ToolSpec {
+            name: "track_target".to_owned(),
+            description: "Set normalized bounding box (u, v, w, h) in [0,1] for the 200 Hz visual servo, or clear=true to stop tracking.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "u": {"type": "number", "minimum": 0, "maximum": 1},
+                    "v": {"type": "number", "minimum": 0, "maximum": 1},
+                    "w": {"type": "number", "minimum": 0, "maximum": 1},
+                    "h": {"type": "number", "minimum": 0, "maximum": 1},
+                    "clear": {"type": "boolean"}
+                }
+            }),
+            read_only: false,
+            urgent: false,
+        });
+    }
+
+    tools.push(ToolSpec {
+        name: "resume".to_owned(),
+        description: "Arm from Disarmed or clear E-STOP/Fault and re-arm (requires confirmed=true; on real hardware h-core also requires physical confirm button).".to_owned(),
+        input_schema: json!({
+            "type": "object",
+            "required": ["confirmed"],
+            "properties": {
+                "confirmed": {"type": "boolean"}
+            }
+        }),
+        read_only: false,
+        urgent: false,
+    });
+
+    tools
+}
+
+pub struct McpConfig {
+    pub read_only: bool,
+    pub max_request_bytes: usize,
+    pub burst_capacity: f64,
+    pub refill_per_sec: f64,
+}
+
+impl Default for McpConfig {
+    fn default() -> Self {
+        Self {
+            read_only: false,
+            max_request_bytes: MAX_REQUEST_BYTES,
+            burst_capacity: 12.0,
+            refill_per_sec: 5.0,
+        }
+    }
+}
+
+pub struct McpServer {
+    handle: PilotHandle,
+    cfg: McpConfig,
+    bucket: TokenBucket,
+    initialized: bool,
+    last_port_sig: String,
+}
+
+impl McpServer {
+    pub fn new(handle: PilotHandle, cfg: McpConfig) -> Self {
+        let sig = port_signature(&handle.snapshot());
+        let bucket = TokenBucket::new(cfg.burst_capacity, cfg.refill_per_sec);
+        Self {
+            handle,
+            cfg,
+            bucket,
+            initialized: false,
+            last_port_sig: sig,
+        }
+    }
+
+    /// Run blocking JSON-RPC 2.0 loop over `reader` / `writer` until EOF.
+    pub fn serve<R: BufRead, W: Write>(&mut self, mut reader: R, mut writer: W) -> io::Result<()> {
+        loop {
+            match read_bounded_line(&mut reader, self.cfg.max_request_bytes)? {
+                LineRead::Eof => return Ok(()),
+                LineRead::TooLong => {
+                    let err = json!({
+                        "jsonrpc": "2.0",
+                        "id": Value::Null,
+                        "error": {"code": -32600, "message": format!("request exceeds {} bytes", self.cfg.max_request_bytes)}
+                    });
+                    writeln!(writer, "{err}")?;
+                    writer.flush()?;
+                }
+                LineRead::Line(raw) => {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let responses = self.handle_raw_line(trimmed);
+                    for resp in responses {
+                        writeln!(writer, "{resp}")?;
+                    }
+                    if let Some(notif) = self.poll_tools_changed() {
+                        writeln!(writer, "{notif}")?;
+                    }
+                    writer.flush()?;
+                }
+            }
+        }
+    }
+
+    pub fn poll_tools_changed(&mut self) -> Option<Value> {
+        if !self.initialized {
+            return None;
+        }
+        let sig = port_signature(&self.handle.snapshot());
+        if sig != self.last_port_sig {
+            self.last_port_sig = sig;
+            Some(json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}))
+        } else {
+            None
+        }
+    }
+
+    /// Parse and process one JSON-RPC line (object or batch array).
+    pub fn handle_raw_line(&mut self, line: &str) -> Vec<Value> {
+        if line.len() > self.cfg.max_request_bytes {
+            return vec![json!({
+                "jsonrpc": "2.0",
+                "id": Value::Null,
+                "error": {"code": -32600, "message": format!("request exceeds {} bytes", self.cfg.max_request_bytes)}
+            })];
+        }
+        let parsed: Value = match serde_json::from_str(line) {
+            Ok(v) => v,
+            Err(_) => {
+                return vec![json!({
+                    "jsonrpc": "2.0",
+                    "id": Value::Null,
+                    "error": {"code": -32700, "message": "parse error"}
+                })];
+            }
+        };
+        match parsed {
+            Value::Array(items) => {
+                if items.is_empty() {
+                    return vec![json!({
+                        "jsonrpc": "2.0",
+                        "id": Value::Null,
+                        "error": {"code": -32600, "message": "empty batch"}
+                    })];
+                }
+                items
+                    .iter()
+                    .filter_map(|m| self.handle_message(m))
+                    .collect()
+            }
+            Value::Object(_) => self.handle_message(&parsed).into_iter().collect(),
+            _ => vec![json!({
+                "jsonrpc": "2.0",
+                "id": Value::Null,
+                "error": {"code": -32600, "message": "request must be a JSON object"}
+            })],
+        }
+    }
+
+    pub fn handle_message(&mut self, msg: &Value) -> Option<Value> {
+        let id = msg.get("id").cloned();
+        let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
+        let params = msg.get("params").cloned().unwrap_or_else(|| json!({}));
+
+        match method {
+            "initialize" => {
+                let req_ver = params
+                    .get("protocolVersion")
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                let chosen = if SUPPORTED_MCP_VERSIONS.contains(&req_ver) {
+                    req_ver
+                } else {
+                    SUPPORTED_MCP_VERSIONS[0]
+                };
+                let snap = self.handle.snapshot();
+                Some(reply_ok(
+                    id.unwrap_or(Value::Null),
+                    json!({
+                        "protocolVersion": chosen,
+                        "capabilities": {"tools": {"listChanged": true}, "logging": {}},
+                        "serverInfo": {
+                            "name": "rwc-pilot",
+                            "title": "RealWorldClaw RWC-H1A Pilot",
+                            "version": env!("CARGO_PKG_VERSION")
+                        },
+                        "instructions": format!(
+                            "RWC-H1A control stack (simulation={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Call stop_all immediately on any unexpected event.",
+                            snap.simulation, self.cfg.read_only
+                        )
+                    }),
+                ))
+            }
+            "notifications/initialized" => {
+                self.initialized = true;
+                self.last_port_sig = port_signature(&self.handle.snapshot());
+                None
+            }
+            "ping" | "logging/setLevel" => id.map(|mid| reply_ok(mid, json!({}))),
+            "tools/list" => {
+                let snap = self.handle.snapshot();
+                self.last_port_sig = port_signature(&snap);
+                let tools: Vec<Value> = dynamic_tool_schemas(&snap, self.cfg.read_only)
+                    .into_iter()
+                    .map(|t| {
+                        json!({
+                            "name": t.name,
+                            "description": t.description,
+                            "inputSchema": t.input_schema
+                        })
+                    })
+                    .collect();
+                id.map(|mid| reply_ok(mid, json!({"tools": tools})))
+            }
+            "tools/call" => {
+                let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+                let args = params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+                let (body, is_err) = self.dispatch_tool(name, &args);
+                id.map(|mid| {
+                    reply_ok(
+                        mid,
+                        json!({
+                            "content": [{"type": "text", "text": body.to_string()}],
+                            "isError": is_err
+                        }),
+                    )
+                })
+            }
+            _ => id.map(|mid| {
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": mid,
+                    "error": {"code": -32601, "message": format!("method not found: {method}")}
+                })
+            }),
+        }
+    }
+
+    fn dispatch_tool(&mut self, name: &str, args: &Value) -> (Value, bool) {
+        // Urgent safety path: unconditionally bypasses rate limit, read-only, and queue.
+        if name == "stop_all" {
+            let reason = args
+                .get("reason")
+                .and_then(Value::as_str)
+                .unwrap_or("mcp_stop_all")
+                .to_owned();
+            self.handle.estop_now(reason.clone());
+            return (
+                json!({"ok": true, "code": "OK", "message": "emergency stop triggered", "reason": reason}),
+                false,
+            );
+        }
+
+        if !self.bucket.try_take(1.0) {
+            return (
+                json!({"ok": false, "code": "E_RATE", "message": "rate limit exceeded; stop_all always bypasses"}),
+                true,
+            );
+        }
+
+        match name {
+            "get_state" => {
+                let snap = self.handle.snapshot();
+                return (serde_json::to_value(snap).unwrap_or(Value::Null), false);
+            }
+            "list_ports" => {
+                let snap = self.handle.snapshot();
+                return (json!({"ok": true, "ports": snap.ports}), false);
+            }
+            _ => {}
+        }
+
+        if self.cfg.read_only {
+            return (
+                json!({"ok": false, "code": "E_PERMISSION", "message": format!("tool '{name}' blocked in --read-only mode")}),
+                true,
+            );
+        }
+
+        let cmd = match parse_tool_command(name, args) {
+            Ok(c) => c,
+            Err(msg) => {
+                return (
+                    json!({"ok": false, "code": "E_PAYLOAD", "message": msg}),
+                    true,
+                );
+            }
+        };
+        let outcome = self.handle.call(cmd);
+        let is_err = !outcome.ok;
+        (serde_json::to_value(outcome).unwrap_or(Value::Null), is_err)
+    }
+}
+
+fn parse_side(args: &Value) -> Result<Side, String> {
+    match args.get("side").and_then(Value::as_str) {
+        Some("left") => Ok(Side::Left),
+        Some("right") => Ok(Side::Right),
+        _ => Err("missing or invalid 'side' (expected 'left' or 'right')".to_owned()),
+    }
+}
+
+pub fn parse_tool_command(name: &str, args: &Value) -> Result<ControlCommand, String> {
+    match name {
+        "stop_all" => Ok(ControlCommand::StopAll {
+            reason: args
+                .get("reason")
+                .and_then(Value::as_str)
+                .unwrap_or("stop_all")
+                .to_owned(),
+        }),
+        "resume" => Ok(ControlCommand::Resume {
+            confirmed: args
+                .get("confirmed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        }),
+        "move_arm" => {
+            let side = parse_side(args)?;
+            let speed = args
+                .get("speed_deg_s")
+                .and_then(Value::as_f64)
+                .unwrap_or(45.0);
+            if let Some(pose) = args.get("pose").and_then(Value::as_str) {
+                Ok(ControlCommand::MoveArmPose {
+                    side,
+                    pose: pose.to_owned(),
+                    speed_deg_s: speed,
+                })
+            } else if let Some(arr) = args.get("q_deg").and_then(Value::as_array) {
+                if arr.len() != 5 {
+                    return Err("q_deg must have 5 numbers".to_owned());
+                }
+                let mut q = [0.0; 5];
+                for (i, v) in arr.iter().enumerate() {
+                    q[i] = v.as_f64().ok_or("q_deg entries must be numbers")?;
+                }
+                Ok(ControlCommand::MoveArmJoints {
+                    side,
+                    q_deg: q,
+                    speed_deg_s: speed,
+                })
+            } else {
+                Err("move_arm requires 'pose' or 'q_deg'".to_owned())
+            }
+        }
+        "nudge_tcp" => Ok(ControlCommand::NudgeTcp {
+            side: parse_side(args)?,
+            dx_mm: args
+                .get("dx_mm")
+                .and_then(Value::as_f64)
+                .ok_or("missing dx_mm")?,
+            dy_mm: args
+                .get("dy_mm")
+                .and_then(Value::as_f64)
+                .ok_or("missing dy_mm")?,
+            dz_mm: args
+                .get("dz_mm")
+                .and_then(Value::as_f64)
+                .ok_or("missing dz_mm")?,
+            speed_deg_s: args
+                .get("speed_deg_s")
+                .and_then(Value::as_f64)
+                .unwrap_or(40.0),
+        }),
+        "drive_base" => Ok(ControlCommand::DriveBase {
+            vx_mm_s: args
+                .get("vx_mm_s")
+                .and_then(Value::as_f64)
+                .ok_or("missing vx_mm_s")?,
+            vy_mm_s: args
+                .get("vy_mm_s")
+                .and_then(Value::as_f64)
+                .ok_or("missing vy_mm_s")?,
+            wz_deg_s: args
+                .get("wz_deg_s")
+                .and_then(Value::as_f64)
+                .ok_or("missing wz_deg_s")?,
+            ttl_ms: args.get("ttl_ms").and_then(Value::as_u64).unwrap_or(250) as u32,
+        }),
+        "set_gripper" => Ok(ControlCommand::SetGripper {
+            side: parse_side(args)?,
+            width_mm: args
+                .get("width_mm")
+                .and_then(Value::as_f64)
+                .ok_or("missing width_mm")?,
+            speed_mm_s: args
+                .get("speed_mm_s")
+                .and_then(Value::as_f64)
+                .unwrap_or(20.0),
+        }),
+        "grip_until_force" => Ok(ControlCommand::GripUntilForce {
+            side: parse_side(args)?,
+            force_n: args
+                .get("force_n")
+                .and_then(Value::as_f64)
+                .ok_or("missing force_n")?,
+            speed_mm_s: args
+                .get("speed_mm_s")
+                .and_then(Value::as_f64)
+                .unwrap_or(20.0),
+        }),
+        "look_at" => {
+            let speed = args
+                .get("speed_deg_s")
+                .and_then(Value::as_f64)
+                .unwrap_or(60.0);
+            if let (Some(x), Some(y), Some(z)) = (
+                args.get("x_mm").and_then(Value::as_f64),
+                args.get("y_mm").and_then(Value::as_f64),
+                args.get("z_mm").and_then(Value::as_f64),
+            ) {
+                Ok(ControlCommand::LookAtPoint {
+                    x_mm: x,
+                    y_mm: y,
+                    z_mm: z,
+                    speed_deg_s: speed,
+                })
+            } else {
+                let yaw = args
+                    .get("yaw_deg")
+                    .and_then(Value::as_f64)
+                    .ok_or("look_at requires yaw_deg/pitch_deg or x_mm/y_mm/z_mm")?;
+                let pitch = args
+                    .get("pitch_deg")
+                    .and_then(Value::as_f64)
+                    .ok_or("look_at requires pitch_deg")?;
+                Ok(ControlCommand::LookAt {
+                    yaw_deg: yaw,
+                    pitch_deg: pitch,
+                    speed_deg_s: speed,
+                })
+            }
+        }
+        "set_face" => {
+            let raw = args
+                .get("expression")
+                .and_then(Value::as_str)
+                .ok_or("missing expression")?;
+            let expr = FaceExpr::parse(raw).ok_or_else(|| format!("unknown expression '{raw}'"))?;
+            Ok(ControlCommand::SetFace { expr })
+        }
+        "track_target" => {
+            if args.get("clear").and_then(Value::as_bool) == Some(true) {
+                Ok(ControlCommand::TrackTarget { target: None })
+            } else {
+                let u = args.get("u").and_then(Value::as_f64).ok_or("missing u")?;
+                let v = args.get("v").and_then(Value::as_f64).ok_or("missing v")?;
+                let w = args.get("w").and_then(Value::as_f64).unwrap_or(0.1);
+                let h = args.get("h").and_then(Value::as_f64).unwrap_or(0.1);
+                Ok(ControlCommand::TrackTarget {
+                    target: Some(TargetBox { u, v, w, h }),
+                })
+            }
+        }
+        other => Err(format!("unknown tool '{other}'")),
+    }
+}
+
+fn reply_ok(id: Value, result: Value) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+fn port_signature(snap: &RobotSnapshot) -> String {
+    snap.ports
+        .iter()
+        .map(|p| {
+            format!(
+                "{}:{}:{}",
+                p.port,
+                p.state,
+                p.module_key.as_deref().unwrap_or("-")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+enum LineRead {
+    Eof,
+    TooLong,
+    Line(String),
+}
+
+fn read_bounded_line<R: BufRead>(reader: &mut R, limit: usize) -> io::Result<LineRead> {
+    let mut buf = Vec::new();
+    let mut too_long = false;
+    loop {
+        let avail = reader.fill_buf()?;
+        if avail.is_empty() {
+            return if too_long {
+                Ok(LineRead::TooLong)
+            } else if buf.is_empty() {
+                Ok(LineRead::Eof)
+            } else {
+                Ok(LineRead::Line(String::from_utf8_lossy(&buf).into_owned()))
+            };
+        }
+        if let Some(pos) = avail.iter().position(|&b| b == b'\n') {
+            if !too_long {
+                if buf.len() + pos <= limit {
+                    buf.extend_from_slice(&avail[..pos]);
+                } else {
+                    too_long = true;
+                }
+            }
+            reader.consume(pos + 1);
+            return if too_long {
+                Ok(LineRead::TooLong)
+            } else {
+                Ok(LineRead::Line(String::from_utf8_lossy(&buf).into_owned()))
+            };
+        }
+        let len = avail.len();
+        if !too_long {
+            if buf.len() + len <= limit {
+                buf.extend_from_slice(avail);
+            } else {
+                too_long = true;
+                buf.clear();
+            }
+        }
+        reader.consume(len);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rwc_core::{Controller, PilotRuntime, SafetyLimits, SafetyStateName, SimTransport};
+    use std::io::Cursor;
+
+    fn make_runtime() -> PilotRuntime {
+        let ctrl = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        PilotRuntime::spawn(ctrl).unwrap()
+    }
+
+    #[test]
+    fn mcp_lists_all_12_tools_and_enforces_read_only_and_rate_limit() {
+        let rt = make_runtime();
+        let h = rt.handle();
+        h.call(ControlCommand::Arm);
+
+        let mut srv = McpServer::new(
+            h.clone(),
+            McpConfig {
+                read_only: false,
+                max_request_bytes: MAX_REQUEST_BYTES,
+                burst_capacity: 2.0,
+                refill_per_sec: 0.0,
+            },
+        );
+        let init = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+        assert_eq!(init[0]["result"]["protocolVersion"], "2025-06-18");
+        assert!(srv
+            .handle_raw_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            .is_empty());
+
+        let list = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
+        let names: Vec<&str> = list[0]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        for expected in [
+            "get_state",
+            "list_ports",
+            "move_arm",
+            "nudge_tcp",
+            "drive_base",
+            "set_gripper",
+            "grip_until_force",
+            "look_at",
+            "set_face",
+            "track_target",
+            "stop_all",
+            "resume",
+        ] {
+            assert!(names.contains(&expected), "missing tool {expected}");
+        }
+
+        // Exhaust 2-token bucket.
+        let r1 = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_state"}}"#,
+        );
+        assert_eq!(r1[0]["result"]["isError"], false);
+        let r2 = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_ports"}}"#,
+        );
+        assert_eq!(r2[0]["result"]["isError"], false);
+        let r3 = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_state"}}"#,
+        );
+        assert_eq!(r3[0]["result"]["isError"], true);
+
+        // stop_all MUST bypass exhausted rate limit!
+        let stop = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"stop_all","params":{}}}"#);
+        assert_eq!(stop[0]["result"]["isError"], false);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert_eq!(h.snapshot().safety_state, SafetyStateName::EStopped);
+
+        // Read-only server blocks mutating tools, still allows stop_all.
+        let mut ro = McpServer::new(
+            h.clone(),
+            McpConfig {
+                read_only: true,
+                ..McpConfig::default()
+            },
+        );
+        let blocked = ro.handle_raw_line(r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"drive_base","arguments":{"vx_mm_s":10,"vy_mm_s":0,"wz_deg_s":0}}}"#);
+        assert_eq!(blocked[0]["result"]["isError"], true);
+        let stop_ro = ro.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"stop_all"}}"#,
+        );
+        assert_eq!(stop_ro[0]["result"]["isError"], false);
+
+        // Bounded line reader rejects oversized > 64 KiB requests cleanly.
+        let mut big = " ".repeat(MAX_REQUEST_BYTES + 128);
+        big.push('\n');
+        big.push_str(r#"{"jsonrpc":"2.0","id":9,"method":"ping"}"#);
+        big.push('\n');
+        let mut out = Vec::new();
+        ro.serve(Cursor::new(big.as_bytes()), &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let lines: Vec<Value> = text
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["error"]["code"], -32600);
+        assert_eq!(lines[1]["id"], 9);
+    }
+
+    #[test]
+    fn mcp_syncs_dynamic_tools_on_hotplug() {
+        let rt = make_runtime();
+        let h = rt.handle();
+        let mut srv = McpServer::new(h.clone(), McpConfig::default());
+        srv.handle_raw_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
+        // Swap both wrists to passive tool-g1 -> gripper tools disappear.
+        h.call(ControlCommand::SimHotplug {
+            port: 4,
+            module_key: Some("tool-g1".to_owned()),
+        });
+        h.call(ControlCommand::SimHotplug {
+            port: 5,
+            module_key: Some("tool-g1".to_owned()),
+        });
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert!(srv.poll_tools_changed().is_some());
+        let list = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+        let names: Vec<&str> = list[0]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        assert!(!names.contains(&"set_gripper"));
+        assert!(!names.contains(&"grip_until_force"));
+    }
+}

@@ -125,3 +125,24 @@ jobs:
           ruff check software/humanoid-a
       - name: Run software and firmware tests
         run: sh software/humanoid-a/tests/run_all.sh
+
+  rust-pilot:
+    name: Rust Pilot
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: software/rust-pilot
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "software/rust-pilot -> target"
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace

@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rwc-proto",
+    "crates/rwc-core",
+    "crates/rwc-brain",
+    "crates/rwc-pilot",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.81"
+
+[workspace.dependencies]
+rwc-proto = { path = "crates/rwc-proto" }
+rwc-core = { path = "crates/rwc-core" }
+rwc-brain = { path = "crates/rwc-brain" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+serialport = { version = "4", default-features = false }
+eframe = { version = "0.31" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
