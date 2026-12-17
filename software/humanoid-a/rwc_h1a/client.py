@@ -31,14 +31,15 @@ def fp_of(der: bytes) -> str:
 
 
 class RobotAPI:
-    def __init__(self, url, token=None, fingerprint=None, timeout=130.0):
+    def __init__(self, url, token=None, fingerprint=None, timeout=130.0, insecure_no_pin=False):
         u = urlparse(url)
         self.https = u.scheme == "https"
         self.host = u.hostname
         self.port = u.port or (8443 if self.https else 80)
         self.token = token
-        self.fingerprint = fingerprint
+        self.fingerprint = (fingerprint or "").strip() or None
         self.timeout = timeout
+        self.insecure_no_pin = bool(insecure_no_pin)
         self.seen_fingerprint = None
 
     def _conn(self, timeout=None):
@@ -47,9 +48,11 @@ class RobotAPI:
             if self.host not in ("127.0.0.1", "localhost", "::1"):
                 raise PinError("只有本机开发时才允许不加密的 http")
             return http.client.HTTPConnection(self.host, self.port, timeout=to)
+        if not self.fingerprint and not self.insecure_no_pin:
+            raise PinError("HTTPS 连接必须提供证书指纹（fingerprint）；若明确跳过校验，请显式启用 insecure_no_pin（不安全）。")
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE            # 不走 CA；下面自己核对指纹
+        ctx.verify_mode = ssl.CERT_NONE            # 不走 CA；下面自己核对指纹（已校验必须有指纹或显式 insecure_no_pin）
         c = http.client.HTTPSConnection(self.host, self.port, context=ctx, timeout=to)
         c.connect()
         self.seen_fingerprint = fp_of(c.sock.getpeercert(binary_form=True))
@@ -115,7 +118,8 @@ class RobotAPI:
         return self.request("GET", "/v1/tools")
 
     def call(self, name, args=None):
-        return self.request("POST", f"/v1/tools/{name}", {"args": args or {}})
+        return self.request("POST", f"/v1/tools/{name}", {"args": args or {}},
+                            timeout=5 if name == "stop_all" else None)
 
     def stop(self):
         return self.request("POST", "/v1/stop", {}, timeout=5)

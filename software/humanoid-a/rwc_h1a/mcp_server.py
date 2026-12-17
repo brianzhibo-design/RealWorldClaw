@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import threading
 import time
+from urllib.parse import urlparse
 
 from . import kin
 from .client import ApiError, PinError, RobotAPI, api_for
 
 SUPPORTED = ["2025-06-18", "2025-03-26", "2024-11-05"]
+MAX_WORKERS = 8
 
 _D, _F = kin.WORKSPACE["down"], kin.WORKSPACE["forward"]       # 可达范围只有 kin.WORKSPACE 一份，这里按它拼，不手写数字
 INSTRUCTIONS = f"""You are connected to a REAL robot (RWC-H1A: about 0.85 m tall, two 5-joint arms, swappable hands, \
@@ -41,11 +44,12 @@ steps, hand_grasp, check 'holding', lift.
 
 
 class Bridge:
-    def __init__(self, api: RobotAPI, label):
+    def __init__(self, api: RobotAPI, label, max_workers=MAX_WORKERS):
         self.api = api
         self.label = label
         self.out_lock = threading.Lock()
         self.ready = False
+        self._slots = threading.BoundedSemaphore(max_workers)
 
     def send(self, obj):
         with self.out_lock:
@@ -131,6 +135,42 @@ class Bridge:
             return self.reply(mid, error={"code": -32601, "message": f"不支持 {method}"})
         return None
 
+    def _spawn(self, msg, release):
+        def run():
+            try:
+                self.handle(msg)
+            except Exception as e:                               # noqa: BLE001
+                mid = msg.get("id")
+                if mid is not None:
+                    self.reply(mid, error={"code": -32603, "message": f"内部错误：{e}"})
+            finally:
+                if release:
+                    self._slots.release()
+        t = threading.Thread(target=run, daemon=True)
+        try:
+            t.start()
+        except BaseException:
+            if release:
+                self._slots.release()
+            raise
+
+    def _dispatch(self, msg):
+        if not isinstance(msg, dict):
+            return self.send({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "请求要是 JSON 对象"}})
+        if msg.get("method") == "tools/call":
+            params = msg.get("params")
+            urgent = isinstance(params, dict) and params.get("name") == "stop_all"
+            if not urgent and not self._slots.acquire(blocking=False):
+                mid = msg.get("id")
+                if mid is not None:
+                    body = {"ok": False, "code": "E_BUSY", "message": "并发工具调用数已达上限",
+                            "hint": "等正在执行的工具返回再发；紧急情况可直接调用 stop_all。"}
+                    self.reply(mid, {"content": [{"type": "text", "text": json.dumps(body, ensure_ascii=False)}], "isError": True})
+                return None
+            self._spawn(msg, release=not urgent)
+            return None
+        return self.handle(msg)
+
     def serve(self):
         threading.Thread(target=self.watch_events, daemon=True).start()
         for line in sys.stdin:
@@ -144,20 +184,43 @@ class Bridge:
                 continue
             if isinstance(msg, list):                          # 2025-03-26 的批量
                 for m in msg:
-                    self.handle(m)
+                    self._dispatch(m)
             else:
-                self.handle(msg)
+                self._dispatch(msg)
+
+
+def _read_token(a):
+    if a.token and a.token_file:
+        raise SystemExit("--token 和 --token-file 不能同时指定")
+    if a.token_file:
+        try:
+            with open(os.path.expanduser(a.token_file), encoding="utf-8") as f:
+                tok = f.read().strip()
+        except OSError as e:
+            raise SystemExit(f"读不到令牌文件 {a.token_file}：{e}") from e
+        if not tok:
+            raise SystemExit(f"令牌文件为空：{a.token_file}")
+        return tok
+    if a.token is not None:
+        return a.token
+    return (os.environ.get("RWC_TOKEN") or "").strip() or None
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="RWC-H1A 的 MCP 桥（标准输入输出）")
     ap.add_argument("--robot", help="robots.json 里的名字；不填用默认")
-    ap.add_argument("--url")
-    ap.add_argument("--token")
-    ap.add_argument("--fingerprint")
+    ap.add_argument("--url", help="机器人地址；给了就不读 robots.json")
+    ap.add_argument("--token", help="令牌（命令行参数可能被同机 ps 看到；优先用 --robot、--token-file 或 RWC_TOKEN）")
+    ap.add_argument("--token-file", help="从文件读取令牌（去首尾空白；优先于 --token）")
+    ap.add_argument("--fingerprint", help="HTTPS 证书指纹（--url https:// 时必填，除非加 --insecure-no-pin）")
+    ap.add_argument("--insecure-no-pin", action="store_true", help="明确跳过 HTTPS 证书指纹校验（不安全，仅调试用）")
     a = ap.parse_args(argv)
     if a.url:
-        api, label = RobotAPI(a.url, a.token, a.fingerprint), a.url
+        fp = (a.fingerprint or "").strip() or None
+        if urlparse(a.url).scheme == "https" and not fp and not a.insecure_no_pin:
+            raise SystemExit("安全检查不过：使用 https:// 时必须提供 --fingerprint；"
+                             "若明确跳过证书校验，请加 --insecure-no-pin（不安全）。")
+        api, label = RobotAPI(a.url, _read_token(a), fp, insecure_no_pin=a.insecure_no_pin), a.url
     else:
         api, label = api_for(a.robot)
     Bridge(api, label).serve()

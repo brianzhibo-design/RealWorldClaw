@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 from rwc_h1a.auth import Auth  # noqa: E402
 from rwc_h1a.client import ApiError, PinError, RobotAPI  # noqa: E402
 from rwc_h1a.core_client import CoreClient, open_tcp  # noqa: E402
-from rwc_h1a.face import SimFace  # noqa: E402
+from rwc_h1a.face import FaceLink, SimFace  # noqa: E402
 from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
 from rwc_h1a.media import SimCameras  # noqa: E402
 from rwc_h1a.robot import Robot  # noqa: E402
@@ -79,8 +79,10 @@ class Stack:
             time.sleep(0.02)
         code = self.face.state["code"]
         self.face.state["code"] = None
-        api = RobotAPI(self.url)
+        api = RobotAPI(self.url, insecure_no_pin=True)
         api.info()
+        api.fingerprint = api.seen_fingerprint
+        api.insecure_no_pin = False
         if role == "operator":                               # 操作员令牌：输完配对码后，现场的人还要短按一下确认键
             threading.Timer(0.5, lambda: self.on_loop(self.core.press_confirm)).start()
         r = api.request("POST", "/v1/pair", {"code": code, "name": name, "role": role})
@@ -96,7 +98,9 @@ class TestApi(unittest.TestCase):
         cls.operator = cls.s.pair("operator", "test-operator")
 
     def test_01_info_pinning_and_auth(self):
-        info = RobotAPI(self.s.url).info()
+        with self.assertRaises(PinError):                         # B-19：HTTPS 缺指纹拒绝静默跳过校验
+            RobotAPI(self.s.url).info()
+        info = RobotAPI(self.s.url, insecure_no_pin=True).info()
         self.assertEqual(info["fingerprint"], self.agent.fingerprint)
         with self.assertRaises(ApiError) as cm:
             RobotAPI(self.s.url, None, self.agent.fingerprint).status()
@@ -105,7 +109,7 @@ class TestApi(unittest.TestCase):
         with self.assertRaises(PinError):
             RobotAPI(self.s.url, self.agent.token, bad).status()
         with self.assertRaises(ApiError) as cm:                  # 窗口没开
-            RobotAPI(self.s.url).request("POST", "/v1/pair", {"code": "000000", "name": "x"})
+            RobotAPI(self.s.url, None, self.agent.fingerprint).request("POST", "/v1/pair", {"code": "000000", "name": "x"})
         self.assertEqual(cm.exception.body["code"], "E_PAIRING_CLOSED")
         with open(os.path.join(self.s.tmp, "tokens.json"), encoding="utf-8") as f:
             stored = f.read()
@@ -269,7 +273,13 @@ class TestApi(unittest.TestCase):
                 break
             time.sleep(0.02)
         code = self.s.face.state["code"]
-        f = self.agent.call("face", {})["face"]
+        orig_text = self.s.face.state["text"]
+        for caller, args in ((self.agent, {}), (self.agent, {"text": "伪造"}), (self.operator, {"text": "伪造"})):
+            with self.assertRaises(ApiError) as cm:
+                caller.call("face", args)
+            self.assertEqual((cm.exception.status, cm.exception.body["code"]), (422, "E_BUSY"))
+        self.assertEqual(self.s.face.state["text"], orig_text)
+        f = self.s.face.public_state()
         self.assertNotIn("code", f)
         self.assertTrue(f.get("pairing"))
         self.assertNotIn(code, json.dumps(f))
@@ -277,7 +287,7 @@ class TestApi(unittest.TestCase):
         with self.assertRaises(ApiError) as cm:
             self.agent.call("camera_snapshot", {"camera": "head"})
         self.assertEqual(cm.exception.body["code"], "E_BUSY")
-        self.assertTrue(RobotAPI(self.s.url).info()["pairing_open"])
+        self.assertTrue(RobotAPI(self.s.url, None, self.agent.fingerprint).info()["pairing_open"])
         quick = hasattr(self.s.core, "CONFIRM_S")
         if quick:
             self.s.core.CONFIRM_S = 0.3
@@ -289,8 +299,9 @@ class TestApi(unittest.TestCase):
         finally:
             if quick:
                 self.s.core.CONFIRM_S = 10.0
-        self.assertFalse(RobotAPI(self.s.url).info()["pairing_open"])   # 一次长按只配一次
+        self.assertFalse(RobotAPI(self.s.url, None, self.agent.fingerprint).info()["pairing_open"])   # 一次长按只配一次
         self.assertTrue(self.agent.call("camera_snapshot", {"camera": "head"})["ok"])
+        self.assertTrue(self.agent.call("face", {"expression": "happy"})["ok"])
         with open(os.path.join(self.s.tmp, "audit.jsonl"), encoding="utf-8") as fh:
             text = fh.read()
         self.assertIn('"tool": "pair"', text)
@@ -445,6 +456,154 @@ class TestApi(unittest.TestCase):
             self.assertTrue(RobotAPI(url, self.operator.token, self.operator.fingerprint, timeout=2.0).stop()["ok"])
         finally:
             srv.stop()
+
+    def test_14_pair_rate_limit_and_audit_throttle(self):
+        """B-13 回归：/v1/pair 按 IP 限流（并发不关窗、保留 5 次错码关窗、超限 429），失败审计 60 s 合并为 1 条。"""
+        cert = os.path.join(self.s.tmp, "tls", "cert.pem")
+        key = os.path.join(self.s.tmp, "tls", "key.pem")
+        auth = Auth(None)
+        srv = ApiServer(self.s.robot, auth, self.s.loop, "127.0.0.1", 0, cert, key,
+                        pair_rate_max=5, pair_rate_window=60.0, pair_fail_delay=0.4).start()
+        audit_path = os.path.join(self.s.tmp, "audit.jsonl")
+        with open(audit_path, encoding="utf-8") as fh:
+            before = len(fh.readlines())
+        try:
+            url = f"https://127.0.0.1:{srv.port}"
+            code = auth.start_pairing(120)
+            wrong = "000000" if code != "000000" else "999999"
+            bar = threading.Barrier(8)
+            results = []
+            lock = threading.Lock()
+
+            def attack():
+                bar.wait()
+                try:
+                    RobotAPI(url, None, srv.fingerprint, timeout=5.0).request(
+                        "POST", "/v1/pair", {"code": wrong, "name": "spam"})
+                    res = (200, None)
+                except ApiError as e:
+                    res = (e.status, e.body.get("code"))
+                with lock:
+                    results.append(res)
+
+            threads = [threading.Thread(target=attack) for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(5.0)
+            self.assertEqual(results.count((403, "E_PAIRING_CODE")), 1, results)
+            self.assertEqual(results.count((429, "E_RATE")), 7, results)
+            self.assertTrue(auth.pairing_open())                      # 并发突发未关停配对窗
+
+            cli = RobotAPI(url, None, srv.fingerprint, timeout=5.0)
+            seq_codes = []
+            for _ in range(4):
+                with self.assertRaises(ApiError) as cm:
+                    cli.request("POST", "/v1/pair", {"code": wrong, "name": "spam"})
+                seq_codes.append((cm.exception.status, cm.exception.body["code"]))
+            self.assertEqual(seq_codes, [(403, "E_PAIRING_CODE")] * 3 + [(403, "E_PAIRING_CLOSED")])
+            self.assertFalse(auth.pairing_open())                     # 5 次错码关窗契约保留
+
+            auth.start_pairing(120)                                   # 重开窗口后，已超限 IP 仍被 429 挡住
+            with self.assertRaises(ApiError) as cm:
+                cli.request("POST", "/v1/pair", {"code": wrong, "name": "spam"})
+            self.assertEqual((cm.exception.status, cm.exception.body["code"]), (429, "E_RATE"))
+            self.assertTrue(auth.pairing_open())
+        finally:
+            srv.stop()
+        with open(audit_path, encoding="utf-8") as fh:
+            added = [json.loads(ln) for ln in fh.readlines()[before:]]
+        pair_fails = [r for r in added if r.get("tool") == "pair" and not r.get("ok")]
+        self.assertEqual(len(pair_fails), 1, pair_fails)
+
+    def test_15_face_type_error_and_kit_cache(self):
+        """B-12/B-14 回归：/v1/face_type 断屏或写入失败回 503（非静默 200）；/v1/fingertip_kit 立即更新本地缓存。"""
+        class FailFace(SimFace):
+            last_error = "nvs write failed"
+
+            def send(self, msg):
+                return False
+
+        orig = self.s.robot.face
+        try:
+            self.s.robot.face = FaceLink("/nonexistent/rwc-face", "F1")
+            with self.assertRaises(ApiError) as cm:
+                self.operator.request("POST", "/v1/face_type", {"face": "F2"})
+            self.assertEqual(cm.exception.status, 503)
+            self.assertEqual(cm.exception.body["code"], "E_NO_MODULE")
+            self.assertIs(cm.exception.body["persisted"], False)
+            self.assertEqual(self.agent.status()["face"], "F1")
+
+            self.s.robot.face = FailFace("F1")
+            with self.assertRaises(ApiError) as cm:
+                self.operator.request("POST", "/v1/face_type", {"face": "F3"})
+            self.assertEqual(cm.exception.status, 503)
+            self.assertEqual(cm.exception.body["code"], "E_FAILED")
+            self.assertIs(cm.exception.body["persisted"], False)
+            self.assertIn("nvs write failed", cm.exception.body["message"])
+            self.assertEqual(self.agent.status()["face"], "F1")
+        finally:
+            self.s.robot.face = orig
+
+        r = self.operator.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "finray"})
+        self.assertEqual(r["kit"], "finray")
+        self.assertEqual(self.s.on_loop(lambda: self.s.robot.state(4).get("fingertip_kit")), "finray")
+        self.assertEqual(self.s.on_loop(self.s.robot.tool_offset, "right"), 120.0)
+        self.operator.request("POST", "/v1/fingertip_kit", {"hand": "right", "kit": "hard"})
+        self.assertEqual(self.s.on_loop(lambda: self.s.robot.state(4).get("fingertip_kit")), "hard")
+
+    def test_16_mcp_token_file_pin_and_stop_all(self):
+        """B-19 回归：MCP 桥缺指纹拒连 HTTPS；支持 --token-file；慢动作进行中 stop_all 不被阻塞。"""
+        bad_code = f"import sys; sys.path.insert(0, {ROOT!r}); from rwc_h1a.mcp_server import main; main(['--url', {self.s.url!r}])"
+        bad = subprocess.run([sys.executable, "-I", "-c", bad_code], capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("--fingerprint", bad.stderr)
+
+        tok_file = os.path.join(self.s.tmp, "mcp.token")
+        with open(tok_file, "w", encoding="utf-8") as fh:
+            fh.write(self.agent.token + "\n")
+        code = ("import sys; sys.path.insert(0, %r); from rwc_h1a.mcp_server import main; "
+                "main(['--url', %r, '--token-file', %r, '--fingerprint', %r])") % (
+            ROOT, self.s.url, tok_file, self.agent.fingerprint)
+        p = subprocess.Popen([sys.executable, "-I", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 0, "method": "initialize",
+                                      "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                 "clientInfo": {"name": "t", "version": "0"}}}) + "\n")
+            p.stdin.flush()
+            while json.loads(p.stdout.readline()).get("id") != 0:
+                pass
+            p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                      "params": {"name": "move_base",
+                                                 "arguments": {"forward_mm": 800, "left_mm": 0, "turn_deg": 0, "speed_mm_s": 50}}}) + "\n")
+            p.stdin.flush()
+            for _ in range(250):                                      # 等核心确实开始移动，再发 stop_all（避免启动竞态）
+                if self.s.on_loop(lambda: bool(self.s.robot.state(3).get("busy"))):
+                    break
+                time.sleep(0.02)
+            t0 = time.monotonic()
+            p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                      "params": {"name": "stop_all", "arguments": {}}}) + "\n")
+            p.stdin.flush()
+            got = {}
+            while 1 not in got or 2 not in got:
+                line = p.stdout.readline()
+                if not line:
+                    self.fail(f"MCP 提前退出，已收 {got}")
+                m = json.loads(line)
+                if m.get("id") in (1, 2):
+                    got[m["id"]] = (time.monotonic() - t0, m["result"])
+            stop_dt, stop_res = got[2]
+            move_res = got[1][1]
+            self.assertLess(stop_dt, 3.0)
+            self.assertFalse(stop_res["isError"], stop_res)
+            self.assertTrue(move_res["isError"], move_res)
+            self.assertEqual(json.loads(move_res["content"][0]["text"])["code"], "E_ABORTED")
+        finally:
+            p.kill()
+            p.wait()
+            p.stdin.close()
+            p.stdout.close()
 
 
 if __name__ == "__main__":

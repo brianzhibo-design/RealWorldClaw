@@ -40,8 +40,10 @@ class FwStack(ta.Stack):
             time.sleep(0.02)
         code = self.face.state["code"]
         self.face.state["code"] = None
-        api = ta.RobotAPI(self.url)
+        api = ta.RobotAPI(self.url, insecure_no_pin=True)
         api.info()
+        api.fingerprint = api.seen_fingerprint
+        api.insecure_no_pin = False
         if role == "operator":                               # 操作员令牌：现场的人还要短按一下确认键
             ta.threading.Timer(0.5, lambda: self.on_loop(self.core.press_confirm)).start()
         r = api.request("POST", "/v1/pair", {"code": code, "name": name, "role": role})

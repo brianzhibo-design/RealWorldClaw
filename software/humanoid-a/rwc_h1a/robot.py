@@ -13,6 +13,7 @@ import secrets
 import threading
 import time
 from collections import deque
+from contextlib import contextmanager
 
 from . import kin
 from .core_client import CoreClient, CoreError
@@ -147,7 +148,10 @@ class Robot:
         self.overload = Overload()
         self.retracting = set()
         self.on_long_press = None
-        self.is_pairing = lambda: False          # robotd 接到 auth.pairing_open：配对窗口开着时不给 agent 拍照
+        self.is_pairing = lambda: False          # robotd 接到 auth.pairing_open：配对窗口开着时不给 agent 拍照，并锁定 face
+        self._confirm_lock = threading.Lock()
+        self._confirming = 0                     # 正在等待物理确认（physical_confirm / resume / operator 配对）的计数
+        self._confirm_until = 0.0                # 来自外部直连的 confirm_requested 兜底锁定期
         self.boot_id = secrets.token_hex(4)      # 每次启动换一个：事件流据此知道机器人重启过
         self._seen = {}                          # 调用者 → 已经带给它的最后一个告警事件号
         self.tools_version = 0
@@ -215,12 +219,19 @@ class Robot:
         if name in ("port_attached", "port_detached", "resumed"):
             asyncio.ensure_future(self._refresh_and_notify())
         if name == "confirm_long_press" and self.on_long_press:
+            with self._confirm_lock:
+                self._confirm_until = 0.0
             self.on_long_press()
         elif name in ("estop_pressed", "safe_stop"):
             self.face.expression("error")
         elif name == "resumed":
+            with self._confirm_lock:
+                self._confirm_until = 0.0
             self.face.expression("neutral")
         elif name == "confirm_requested":
+            with self._confirm_lock:
+                if self._confirming == 0:
+                    self._confirm_until = time.monotonic() + 10.0
             self.face.text((ev.get("data") or {}).get("note") or "请按背部确认键", 10)
 
     async def _refresh_and_notify(self):
@@ -409,7 +420,7 @@ class Robot:
         if self.tilt() > AGENT["tilt_no_reach"]:
             st["warnings"].append(f"机身倾斜 {self.tilt():.1f}°：不许伸臂。")
         if self.is_pairing():
-            st["warnings"].append("配对窗口开着：这期间 agent 不能拍照。")
+            st["warnings"].append("配对窗口开着：这期间 agent 不能拍照，face 工具已锁定。")
         with self.cond:
             evs = [e for e in self.events if e.get("severity") in ("warning", "critical") and time.time() - e["ts"] < 600]
         st["recent_alerts"] = [{"event": e.get("event"), "module": e.get("module"), "severity": e.get("severity"),
@@ -598,7 +609,32 @@ class Robot:
                             f"屏幕要{where}；可以 move_base 挪近一点。")
         return await self._arm_to(arm, list(q), speed=speed)
 
+    @contextmanager
+    def confirm_guard(self):
+        """标记正在等待背部确认键：期间锁定外部 face 工具，防止覆盖屏上提示。"""
+        with self._confirm_lock:
+            self._confirming += 1
+        try:
+            yield
+        finally:
+            with self._confirm_lock:
+                self._confirming -= 1
+
+    def is_confirming(self):
+        with self._confirm_lock:
+            return self._confirming > 0 or time.monotonic() < self._confirm_until
+
+    def _face_locked(self):
+        if self.is_pairing():
+            return "配对窗口开着，这期间不能调用 face"
+        if self.is_confirming():
+            return "正在等待背部确认键，这期间不能调用 face"
+        return None
+
     async def _t_face(self, expression=None, text=None):
+        why = self._face_locked()
+        if why:
+            raise ToolError("E_BUSY", why, "屏上正在显示配对码或确认提示；等配对或确认结束后再调用。")
         if expression:
             self.face.expression(expression)
         if text is not None:
@@ -627,12 +663,14 @@ class Robot:
     # ------------------------------------------------------------ 操作员（人）
     async def resume(self):
         """恢复保护停止：核心板检查过后要人在 10 s 内按一下背部确认键（面部屏会提示）。"""
-        return await self.c.port_ctrl("resume", timeout=13.0)
+        with self.confirm_guard():
+            return await self.c.port_ctrl("resume", timeout=13.0)
 
     async def physical_confirm(self, text):
         """请机器人跟前的人短按一下背部确认键（例如发操作员令牌前）。10 s 没按抛 CoreError(E_CONFIRM)。"""
-        self.face.text(text, 10)
-        return await self.c.port_ctrl("confirm", note=text[:40], timeout=13.0)
+        with self.confirm_guard():
+            self.face.text(text, 10)
+            return await self.c.port_ctrl("confirm", note=text[:40], timeout=13.0)
 
     async def set_fingertip_kit(self, hand, kit):
         """换了 P1 的指尖后告诉机器人（操作员）：以 human 身份调夹爪的 set_fingertip_kit（agent 调不了），
@@ -643,15 +681,20 @@ class Robot:
             raise ToolError("E_NO_MODULE", f"{PORT_NAMES.get(port)} 没有就绪的 P1 夹爪",
                             "先插上 P1，等 rwc modules 里这个腕口 ready 再设。")
         await self._run(port, "set_fingertip_kit", {"kit": kit}, caller="human")
+        self.c.state.setdefault(port, {})["fingertip_kit"] = kit
         self._push_event({"event": "fingertip_kit_changed", "source": "robot", "severity": "info", "port": port,
                           "data": {"hand": hand, "kit": kit}})
         return {"hand": hand, "kit": kit}
 
     def set_face_type(self, face_type):
-        """换了前壳后告诉机器人（操作员）：存到屏板闪存，排版跟着变。"""
-        self.face.set_face(face_type)
+        """换了前壳后告诉机器人（操作员）：存到屏板闪存，排版跟着变。未连接或写入失败时抛 ToolError。"""
+        if not self.face.set_face(face_type):
+            detail = getattr(self.face, "last_error", None)
+            code = "E_NO_MODULE" if getattr(self.face, "fd", 0) is None else "E_FAILED"
+            msg = f"面部屏未保存 {face_type}：{detail or '屏未连接或未应答'}"
+            raise ToolError(code, msg, "检查头部面部屏串口（/dev/rwc-face）连接与日志后重试。")
         self._push_event({"event": "face_changed", "source": "robot", "severity": "info", "data": {"face": face_type}})
-        return {"face": face_type}
+        return {"face": face_type, "persisted": True}
 
     # ------------------------------------------------------------ 后台监督
     async def _supervise(self):
