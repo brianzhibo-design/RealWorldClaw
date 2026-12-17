@@ -1,0 +1,64 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,1,C1,470u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,25 V electrolytic bulk
+DRAFT - unpriced / not merged into main BOM,9,"C2,C4,C9,C11,C13,C16,C18,C20,C23",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C3,470u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,25 V bulk
+DRAFT - unpriced / not merged into main BOM,1,C5,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,U1 VS decoupling
+DRAFT - unpriced / not merged into main BOM,1,C6,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Differential filter across R1 shunt
+DRAFT - unpriced / not merged into main BOM,1,C7,10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C8,220u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,25 V electrolytic input bulk for 5 V bucks
+DRAFT - unpriced / not merged into main BOM,2,"C10,C17",22u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,25 V X7R ceramic
+DRAFT - unpriced / not merged into main BOM,2,"C12,C19",TBD-COMP,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,2,"C14,C21",100u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Low-ESR polymer/electrolytic
+DRAFT - unpriced / not merged into main BOM,2,"C15,C22",22u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,2,"D1,D9",SMF15A (TBD-PINOUT),RWC_Power_H:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault),
+DRAFT - unpriced / not merged into main BOM,1,D2,SS34 (TBD-PINOUT),RWC_Power_H:D_Schottky_Power,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Power Schottky diode (1=K, 2=A; verify Vrrm, If & Vf)",Blocks battery back-feed to DC5521 (~0.4 V drop)
+DRAFT - unpriced / not merged into main BOM,1,D3,BZT52C12 (TBD-PINOUT),RWC_Power_H:D_Zener_12V,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"12 V Zener gate-clamp diode (1=K, 2=A; verify Vz & power)",Clamp Q3 |VGS| <= 12 V
+DRAFT - unpriced / not merged into main BOM,1,D4,SMF15A (TBD-PINOUT),RWC_Power_H:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault),Inductive turn-off clamp on +12V_SW
+DRAFT - unpriced / not merged into main BOM,1,D5,SS34 (TBD-PINOUT),RWC_Power_H:D_Schottky_Power,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Power Schottky diode (1=K, 2=A; verify Vrrm, If & Vf)",Freewheel diode clamping negative undershoot (K=+12V_SW)
+DRAFT - unpriced / not merged into main BOM,1,D6,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,"Unidirectional 6 V ESD diode (1=K, 2=A)",
+DRAFT - unpriced / not merged into main BOM,2,"D7,D8",SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D10,BZT52C12 (TBD-PINOUT),RWC_Power_H:D_Zener_12V,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"12 V Zener gate-clamp diode (1=K, 2=A; verify Vz & power)",Clamp |VGS| <= 12 V
+DRAFT - unpriced / not merged into main BOM,1,D11,BZT52C12 (TBD-PINOUT),RWC_Power_H:D_Zener_12V,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"12 V Zener gate-clamp diode (1=K, 2=A; verify Vz & power)",Clamp Q2 |VGS| <= 12 V
+DRAFT - unpriced / not merged into main BOM,1,D12,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,"Unidirectional 6 V ESD diode (1=K, 2=A)",ESD on I2C_SCL
+DRAFT - unpriced / not merged into main BOM,1,D13,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,"Unidirectional 6 V ESD diode (1=K, 2=A)",ESD on I2C_SDA
+DRAFT - unpriced / not merged into main BOM,1,D14,SMF15A (TBD-PINOUT),RWC_Power_H:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault),ESD protection on 260 mm W03 cable
+DRAFT - unpriced / not merged into main BOM,1,F1,30A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",Matches XT60/XT30 30 A & BMS 25-30 A rating (4x 8 A eFuse sum = 32 A)
+DRAFT - unpriced / not merged into main BOM,1,F2,3A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",
+DRAFT - unpriced / not merged into main BOM,1,F3,0.2A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",Protects 28 AWG W07b while keeping VBAT_IN alive during E-STOP (<0.01% error)
+DRAFT - unpriced / not merged into main BOM,1,F4,30A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",Matches W05 XT30 30 A rating (4x 8 A eFuse sum = 32 A)
+DRAFT - unpriced / not merged into main BOM,1,F5,15A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)","Max 5 V buck input ~7.65 A @ 11.7 A, 9.0 V, eta=0.85"
+DRAFT - unpriced / not merged into main BOM,1,F6,7.5A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",
+DRAFT - unpriced / not merged into main BOM,1,F7,10A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,"Fuse (verify rating, interrupt capacity & holder)",
+DRAFT - unpriced / not merged into main BOM,1,J1,XT60_BAT_IN,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),"W01: 3S3P 18650 (9.0-12.6 V, 83.25 Wh, >=10C, 25-30 A BMS)"
+DRAFT - unpriced / not merged into main BOM,1,J2,XH2.54-2P_CHG,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),W02: DC5521 12.6 V 2 A charger (assumes common-port BMS; charges when Q2 OFF)
+DRAFT - unpriced / not merged into main BOM,1,J3,XH2.54-2P_ESTOP,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),"W03: 22 mm E-STOP NC contact (closed=RUN, open/unplugged=CUT +12V_SW)"
+DRAFT - unpriced / not merged into main BOM,1,J4,PH2.0-4P_PWRBTN,RWC_Power_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,4-pin connector (draft pin order),W04: 16 mm latching switch (1:SW_N 2:GND 3:LED_A 4:LED_K/GND)
+DRAFT - unpriced / not merged into main BOM,1,J5,XT30_12V_OUT,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),W05 -> Core Board H J1 (1:+12V_SW 2:GND); KEY/COLOR vs J6/J8 5 V XT30!
+DRAFT - unpriced / not merged into main BOM,1,J6,XT30_5V_PI,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),W06 -> Pi 5 USB-C (5 A; needs PD 5V/5A or usb_max_current_enable=1); KEY vs J5 12 V!
+DRAFT - unpriced / not merged into main BOM,1,J7,GH1.25-4P_W07,RWC_Power_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,4-pin connector (draft pin order),W07 -> Core Board H J2 (1:+3V3 2:I2C_SDA 3:I2C_SCL 4:GND); no extra I2C pull-ups
+DRAFT - unpriced / not merged into main BOM,1,J8,XT30_5V_CORE,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),W06b -> Core Board H J6 (~6.7 A max; new designator); KEY vs J5 12 V!
+DRAFT - unpriced / not merged into main BOM,1,J9,GH1.25-3P_W07b,RWC_Power_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,3-pin connector (draft pin order),W07b -> Core Board H J7 (1:ESTOP_IN 2:VBAT_IN 3:GND); new designator for cables.csv
+DNP - optional / not in main BOM,1,J10,XH2.54-2P_FAN_DNP,RWC_Power_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (draft pin order),DNP optional 5 V rear-exhaust fan header (thermal upgrade option; not in main BOM)
+DRAFT - unpriced / not merged into main BOM,1,L1,TBD-uH_10A,Device:L,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Shielded power inductor (verify saturation current & DCR),
+DRAFT - unpriced / not merged into main BOM,1,L2,TBD-uH_12A,Device:L,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Shielded power inductor (verify saturation current & DCR),
+DRAFT - unpriced / not merged into main BOM,1,Q1,PMOS_40V_60A (TBD-PINOUT),RWC_Power_H:PMOS_PWR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"High-current P-ch MOSFET (>=40 V, >=60 A, RDS(on)<=5 mohm; replace w/ PDF)","Rev-polarity protection: D=VBAT_FUSED, S=VBAT_RAW (body diode D->S)"
+DRAFT - unpriced / not merged into main BOM,1,Q2,PMOS_40V_60A (TBD-PINOUT),RWC_Power_H:PMOS_PWR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"High-current P-ch MOSFET (>=40 V, >=60 A, RDS(on)<=5 mohm; replace w/ PDF)","Main power switch: S=VBAT_RAW, D=VBAT_PRE_IN (body diode blocks forward when OFF)"
+DRAFT - unpriced / not merged into main BOM,1,Q3,PMOS_40V_60A (TBD-PINOUT),RWC_Power_H:PMOS_PWR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"High-current P-ch MOSFET (>=40 V, >=60 A, RDS(on)<=5 mohm; replace w/ PDF)","E-STOP high-side cutoff: S=VBAT_PRE, D=+12V_SW (single FET, NOT PL d / SIL 2)"
+DRAFT - unpriced / not merged into main BOM,2,"Q4,Q5",2N7002,Transistor_FET:2N7002,Package_TO_SOT_SMD:SOT-23,verified-core-board-lib,"N-channel MOSFET, 60 V (verify VGS(th) at 3.3 V; BSS138 alt)",
+DRAFT - unpriced / not merged into main BOM,1,R1,2m,Device:R,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Resistor,"1% >=2 W Kelvin shunt (60 mV @ 30 A, 0.45 W @ 15 A, 1.8 W @ 30 A)"
+DRAFT - unpriced / not merged into main BOM,1,R2,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,~0.126 mA standby at 12.6 V
+DRAFT - unpriced / not merged into main BOM,5,"R3,R8,R9,R21,R27",100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R4,2.2k,Device:R,Resistor_SMD:R_0805_2012Metric,verified-core-board-lib,Resistor,"0805, ~5.7 mA wetting current for 22 mm E-STOP NC contact at 12.6 V"
+DRAFT - unpriced / not merged into main BOM,3,"R5,R11,R13",100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R6,1k,Device:R,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Resistor,>=0.5 W bleed resistor to discharge +12V_SW on E-STOP (0.16 W @ 12.6 V)
+DRAFT - unpriced / not merged into main BOM,1,R7,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Divider 100k/100k: 9-12.6 V -> 4.5-6.3 V
+DRAFT - unpriced / not merged into main BOM,1,R10,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,High = ~3.00 V into Core Board H 100k PD
+DRAFT - unpriced / not merged into main BOM,1,R12,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,~3 mA power button LED from +5V_CORE
+DRAFT - unpriced / not merged into main BOM,2,"R16,R22",TBD-UVLO-T,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Set UVLO ~9.0 V per IC PDF
+DRAFT - unpriced / not merged into main BOM,2,"R17,R23",TBD-UVLO-B,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,2,"R18,R24",TBD-COMP,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify compensation per IC PDF
+DRAFT - unpriced / not merged into main BOM,2,"R19,R25",TBD-FB-T,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% divider for 5.05 V per IC PDF
+DRAFT - unpriced / not merged into main BOM,2,"R20,R26",TBD-FB-B,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,U1,INA219AIDCNR,Sensor_Energy:INA219AxDCN,Package_TO_SOT_SMD:SOT-23-8,verified-core-board-lib,"High-side I2C current/voltage monitor, 0-26 V, addr 0x45",Total bus monitor addr 0x45 (A0=A1=+3V3); not yet read by hal_esp32.cpp
+DRAFT - unpriced / not merged into main BOM,1,U2,BUCK_5V_6A (TBD-PINOUT),RWC_Power_H:BUCK_5V_SYNC,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Synchronous 5 V buck converter placeholder (replace w/ verified IC & PDF),
+DRAFT - unpriced / not merged into main BOM,1,U3,BUCK_5V_8A (TBD-PINOUT),RWC_Power_H:BUCK_5V_SYNC,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Synchronous 5 V buck converter placeholder (replace w/ verified IC & PDF),

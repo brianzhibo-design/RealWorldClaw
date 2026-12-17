@@ -10,6 +10,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/` (the whole directory, including the generator scripts inside it) | CERN-OHL-W-2.0 ([`hardware/LICENSE`](hardware/LICENSE)) |
 | `hardware/core-board/lib/RWC_Core.kicad_sym` | CC BY-SA 4.0; it contains modified symbols from the KiCad libraries (see [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)) |
 | `hardware/humanoid-a/electronics/core-board-h/lib/RWC_Core_H.kicad_sym` | CC BY-SA 4.0; it contains copied or derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/core-board-h/lib/README.md`](hardware/humanoid-a/electronics/core-board-h/lib/README.md)) |
+| `hardware/humanoid-a/electronics/power-board/lib/RWC_Power_H.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/power-board/lib/README.md`](hardware/humanoid-a/electronics/power-board/lib/README.md)) |
 | `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
 
@@ -27,6 +28,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/` 整个目录（含里面的生成脚本） | CERN-OHL-W-2.0（[`hardware/LICENSE`](hardware/LICENSE)） |
 | `hardware/core-board/lib/RWC_Core.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)） |
 | `hardware/humanoid-a/electronics/core-board-h/lib/RWC_Core_H.kicad_sym` | CC BY-SA 4.0；里面有复制或改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/core-board-h/lib/README.md`](hardware/humanoid-a/electronics/core-board-h/lib/README.md)） |
+| `hardware/humanoid-a/electronics/power-board/lib/RWC_Power_H.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/power-board/lib/README.md`](hardware/humanoid-a/electronics/power-board/lib/README.md)） |
 | `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
 
