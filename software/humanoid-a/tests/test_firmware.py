@@ -490,17 +490,17 @@ class FwHardware(FwCase):
         self.assertEqual(sum(1 for e in self.events if e.get("event") == "no_seal"), 2)
 
     async def test_four_ports_identify_staggered_no_host_timeout(self):
-        """B-07：4 个主口同时插入时 identify 错拍执行（每拍 ≤ 1 口），全部就绪且不触发 host_timeout。"""
+        """4 个主口同时插入时单线分片识别错拍执行（每拍 ≤ 1 步），全部就绪且不触发 host_timeout。"""
         for pid in (0, 1, 2, 3):
             self.core.detach(pid)
         await asyncio.sleep(0.15)
         self.core.cmd("idstats reset")
         for pid in (0, 1, 2, 3):
             self.core.attach(pid, LAYOUT[pid], wait=False)
-        self.core.wait_settled()
+        await asyncio.get_running_loop().run_in_executor(None, self.core.wait_settled, 5.0)
         mx, total = (int(x) for x in self.core.cmd("idstats").split())
         self.assertEqual(mx, 1)
-        self.assertGreaterEqual(total, 4)
+        self.assertGreaterEqual(total, 60)
         ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
         for pid in (0, 1, 2, 3):
             self.assertEqual(ports[pid]["state"], "ready", pid)

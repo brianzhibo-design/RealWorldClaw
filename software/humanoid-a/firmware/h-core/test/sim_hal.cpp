@@ -156,15 +156,112 @@ void SimHal::set_por(bool active) {
   update_latch();
 }
 
-bool SimHal::read_id(int port, int index, uint8_t out[128]) {
+void SimHal::ow_account(uint32_t bits, uint32_t bytes, uint32_t us) {
   ++id_reads_tick;
   ++id_reads_total;
   if (id_reads_tick > id_reads_max) id_reads_max = id_reads_tick;
-  int target = index == 0 ? port : (port == 1 ? 4 : (port == 2 ? 5 : -1));   // 臂的 ID 线上第 2 只是腕部模块
-  if (target < 0 || !mod[target].present) return false;
-  if (target < 4 && swap_ms[target]) return false;
-  std::memcpy(out, mod[target].img, 128);
+  ow_bits_tick += bits;
+  if (ow_bits_tick > ow_bits_max) ow_bits_max = ow_bits_tick;
+  ow_bytes_tick += bytes;
+  if (ow_bytes_tick > ow_bytes_max) ow_bytes_max = ow_bytes_tick;
+  ow_us_tick += us;
+  if (ow_us_tick > ow_us_max) ow_us_max = ow_us_tick;
+}
+
+bool SimHal::ow_search_begin(int bus_port) {
+  ow_chips_.clear();
+  ow_bus_ = -1;
+  ow_idx_ = 0;
+  ow_bit_ = 0;
+  ow_done_ = true;
+  ow_read_chip_ = -1;
+  if (bus_port < 0 || bus_port > 3) return false;
+  ow_bus_ = bus_port;
+  auto push_chip = [&](uint8_t tag, const uint8_t img[128]) {
+    if (static_cast<int>(ow_chips_.size()) >= rwc::OW_MAX_CHIPS) return;
+    OwChip c{};
+    c.rom[0] = 0x2D;
+    c.rom[1] = static_cast<uint8_t>(bus_port);
+    c.rom[2] = tag;
+    std::memcpy(c.img, img, 128);
+    ow_chips_.push_back(c);
+  };
+  if (mod[bus_port].present && swap_ms[bus_port] == 0) {
+    push_chip(0, mod[bus_port].img);
+    int child = bus_port == 1 ? 4 : (bus_port == 2 ? 5 : -1);
+    if (child >= 0 && mod[bus_port].key == "arm-h1a" && mod[child].present) push_chip(1, mod[child].img);
+  }
+  uint8_t etag = 2;
+  for (const auto& ec : extra_ow[bus_port]) push_chip(etag++, ec.img);
+  ow_done_ = false;
   return true;
+}
+
+rwc::OwSearch SimHal::ow_search_step(uint8_t rom[8], uint8_t max_bits) {
+  if (ow_bus_ < 0 || ow_done_) return rwc::OwSearch::Done;
+  uint8_t steps = (max_bits == 0 || max_bits > rwc::OW_SEARCH_BITS) ? rwc::OW_SEARCH_BITS : max_bits;
+  if (ow_idx_ >= ow_chips_.size() || !det(ow_bus_)) {
+    ow_account(0, 0, 960);
+    ow_done_ = true;
+    return rwc::OwSearch::Done;
+  }
+  uint32_t us = ow_bit_ == 0 ? (960u + 560u) : 0u;
+  uint8_t rem = static_cast<uint8_t>(64 - ow_bit_);
+  uint8_t take = steps < rem ? steps : rem;
+  ow_bit_ = static_cast<uint8_t>(ow_bit_ + take);
+  us += static_cast<uint32_t>(take) * 3u * 70u;
+  ow_account(take, 0, us);
+  if (ow_bit_ < 64) return rwc::OwSearch::Busy;
+  std::memcpy(rom, ow_chips_[ow_idx_].rom, 8);
+  ++ow_idx_;
+  ow_bit_ = 0;
+  if (ow_idx_ >= ow_chips_.size()) {
+    ow_done_ = true;
+    return rwc::OwSearch::FoundLast;
+  }
+  return rwc::OwSearch::Found;
+}
+
+bool SimHal::ow_read_begin(int bus_port, const uint8_t rom[8], uint16_t addr) {
+  ++ow_reads_started;
+  ow_account(0, 0, 960u + 12u * 560u);
+  ow_read_chip_ = -1;
+  ow_read_off_ = addr;
+  ow_corrupt_this_ = false;
+  if (bus_port < 0 || bus_port > 3 || bus_port != ow_bus_ || !det(bus_port) || addr >= 128) return false;
+  for (size_t i = 0; i < ow_chips_.size(); ++i) {
+    if (std::memcmp(ow_chips_[i].rom, rom, 8) == 0) {
+      ow_read_chip_ = static_cast<int>(i);
+      if (ow_corrupt_crc_once && ow_chips_[i].img[4] != 0x04) {
+        ow_corrupt_crc_once = false;
+        ow_corrupt_this_ = true;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+bool SimHal::ow_read_chunk(int bus_port, uint8_t* out, size_t n) {
+  ow_account(0, static_cast<uint32_t>(n), static_cast<uint32_t>(n) * 8u * 70u);
+  if (bus_port < 0 || bus_port > 3 || bus_port != ow_bus_ || ow_read_chip_ < 0 || !det(bus_port)) return false;
+  if (n > rwc::OW_READ_CHUNK || ow_read_off_ + n > 128) return false;
+  std::memcpy(out, ow_chips_[static_cast<size_t>(ow_read_chip_)].img + ow_read_off_, n);
+  if (ow_corrupt_this_ && ow_read_off_ == 0 && n > 0) out[0] ^= 0xFF;
+  ow_read_off_ += n;
+  return true;
+}
+
+void SimHal::ow_abort() {
+  if (ow_bus_ >= 0) ++ow_aborts;
+  ow_bus_ = -1;
+  ow_chips_.clear();
+  ow_idx_ = 0;
+  ow_bit_ = 0;
+  ow_done_ = true;
+  ow_read_chip_ = -1;
+  ow_read_off_ = 0;
+  ow_corrupt_this_ = false;
 }
 
 void SimHal::make_devices(int port) {
@@ -401,6 +498,9 @@ bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, 
 
 void SimHal::step(float dt) {
   id_reads_tick = 0;
+  ow_bytes_tick = 0;
+  ow_bits_tick = 0;
+  ow_us_tick = 0;
   uint32_t now = millis();
   for (int p = 0; p < 4; ++p) {
     if (swap_ms[p] && now >= swap_ms[p]) swap_ms[p] = 0;

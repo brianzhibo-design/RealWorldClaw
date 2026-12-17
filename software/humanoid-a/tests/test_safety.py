@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
-from rwc_h1a import cli, kin, mcp_server, media, robotd, safety  # noqa: E402
+from rwc_h1a import cli, kin, mcp_server, media, robot as robot_mod, robotd, safety  # noqa: E402
 from rwc_h1a.auth import Auth, AuthError  # noqa: E402
 from rwc_h1a.client import PinError, RobotAPI  # noqa: E402
 from rwc_h1a.core_client import CoreError  # noqa: E402
@@ -827,6 +827,117 @@ class TestHostHardening(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen["url"], "https://rwc-h1a-1a2b.local:7443")
         self.assertEqual(args.code, "999999")
         self.assertEqual(args.fingerprint, "AABBCCDD11223344")
+
+    def test_estimate_speech_s_bounds(self):
+        """estimate_speech_s 按文本长度估算播报时长并钳制在 [min_s, max_s]；空/控制字符返回 0。"""
+        self.assertEqual(media.estimate_speech_s(""), 0.0)
+        self.assertEqual(media.estimate_speech_s(" \r\n\t\x00 "), 0.0)
+        short = media.estimate_speech_s("hi")
+        self.assertEqual(short, 0.6)
+        mid_en = media.estimate_speech_s("hello world this is a test sentence")
+        mid_zh = media.estimate_speech_s("我看到前面桌子上有一个白色的杯子。")
+        self.assertGreater(mid_en, short)
+        self.assertGreater(mid_zh, short)
+        self.assertEqual(media.estimate_speech_s("字" * 200), 30.0)
+        self.assertEqual(media.estimate_speech_s("word " * 200), 30.0)
+
+    async def test_say_expression_timing_and_cancellation(self):
+        """_t_say 立即返回并按代际守护定时器保持 speaking，被新 say/face/set_face_type/stop_all/close 或早完成可靠取消。"""
+        timers = []
+        done_cbs = []
+
+        class FakeTimer:
+            def __init__(self, interval, fn, args=()):
+                self.interval = interval
+                self.fn = fn
+                self.args = args
+                self.daemon = False
+                self.name = ""
+                self.started = False
+                self.cancelled = False
+                timers.append(self)
+
+            def start(self):
+                self.started = True
+
+            def cancel(self):
+                self.cancelled = True
+
+            def fire(self):
+                if not self.cancelled:
+                    self.fn(*self.args)
+
+        def fake_tts(_text, sim=False, on_done=None):
+            done_cbs.append(on_done)
+            return not sim
+
+        async def stop_all(_caller="agent"):
+            return {"stopped": []}
+
+        face = SimFace("F1")
+        robot = Robot(types.SimpleNamespace(state={}, stop_all=stop_all), REG, face, SimCameras(None), sim=False, name="t")
+        robot._say_duration = lambda txt: 0.0 if not txt.strip() else 2.5
+
+        with mock.patch.object(robot_mod, "tts_say", side_effect=fake_tts), \
+                mock.patch.object(robot_mod.threading, "Timer", FakeTimer):
+            # 1) 正常保持 speaking，定时到期回 neutral
+            res = await robot.call("say", {"text": "你好"})
+            self.assertTrue(res["spoken"])
+            self.assertEqual(face.state["expr"], "speaking")
+            self.assertEqual(len(timers), 1)
+            self.assertTrue(timers[0].daemon and timers[0].started and timers[0].interval == 2.5)
+            timers[0].fire()
+            self.assertEqual(face.state["expr"], "neutral")
+
+            # 2) 新 say 覆盖旧定时器；即使旧回调竞态触发也不得覆盖新 speaking
+            await robot.call("say", {"text": "第一句"})
+            t1, cb1 = timers[-1], done_cbs[-1]
+            await robot.call("say", {"text": "第二句"})
+            t2 = timers[-1]
+            self.assertTrue(t1.cancelled)
+            t1.fn(*t1.args)
+            cb1()
+            self.assertEqual(face.state["expr"], "speaking")
+            t2.fire()
+            self.assertEqual(face.state["expr"], "neutral")
+
+            # 3) 显式 face 切换取消定时器，不覆盖新表情
+            await robot.call("say", {"text": "正在说"})
+            t3 = timers[-1]
+            await robot.call("face", {"expression": "happy"})
+            self.assertTrue(t3.cancelled)
+            t3.fn(*t3.args)
+            self.assertEqual(face.state["expr"], "happy")
+
+            # 4) set_face_type 取消定时器
+            await robot.call("say", {"text": "换面"})
+            t4 = timers[-1]
+            robot.set_face_type("F2")
+            self.assertTrue(t4.cancelled)
+
+            # 5) stop_all 取消定时器并把 speaking 归位 neutral
+            await robot.call("say", {"text": "急停"})
+            t5 = timers[-1]
+            await robot.call("stop_all", {})
+            self.assertTrue(t5.cancelled)
+            self.assertEqual(face.state["expr"], "neutral")
+
+            # 6) espeak-ng 提前退出（on_done）立刻归位并取消定时器
+            await robot.call("say", {"text": "早结束"})
+            t6, cb6 = timers[-1], done_cbs[-1]
+            cb6()
+            self.assertTrue(t6.cancelled)
+            self.assertEqual(face.state["expr"], "neutral")
+
+            # 7) close() 取消挂起定时器；空文本不启动定时器
+            before_blank = len(timers)
+            await robot.call("say", {"text": "   "})
+            self.assertEqual(len(timers), before_blank)
+            self.assertEqual(face.state["expr"], "neutral")
+            await robot.call("say", {"text": "关闭前"})
+            t7 = timers[-1]
+            robot.close()
+            self.assertTrue(t7.cancelled)
 
 
 if __name__ == "__main__":

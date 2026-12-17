@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from . import kin
 from .core_client import CoreClient, CoreError
 from .manifest import Registry, module_tools
-from .media import CameraError, say as tts_say
+from .media import CameraError, estimate_speech_s, say as tts_say
 from .proto import frame as F
 from .safety import AGENT, Audit, Overload, RateLimiter, SafetyError, path_check, tcp_radius, escaping
 from .face import EXPRESSIONS
@@ -162,6 +162,39 @@ class Robot:
         self._refresh_lock = asyncio.Lock()     # 插拔事件会连着来：刷新一次只跑一个，否则旧订阅会漏退
         self._arm_lock = asyncio.Lock()         # 保护双臂运动“路径检查 + 目标登记”临界区（不跨 await _run 持有）
         self._arm_plans = {}                    # side -> (token, q_start, q_target)：活动目标，防双臂并发空中相撞
+        self._say_lock = threading.Lock()
+        self._say_gen = 0                       # 说话表情代际号，防止旧定时器或旧回收回调覆盖新表情
+        self._say_timer = None
+        self._say_duration = estimate_speech_s  # 可注入时长估算函数，便于单测确定性验证
+
+    def close(self):
+        """取消后台任务与说话表情回退定时器。"""
+        self._cancel_say_timer()
+        for t in self._bg:
+            t.cancel()
+        self._bg.clear()
+
+    def _cancel_say_timer(self):
+        with self._say_lock:
+            self._say_gen += 1
+            gen = self._say_gen
+            t = self._say_timer
+            self._say_timer = None
+        if t is not None:
+            t.cancel()
+        return gen
+
+    def _finish_say(self, gen):
+        with self._say_lock:
+            if gen != self._say_gen:
+                return
+            self._say_gen += 1
+            t = self._say_timer
+            self._say_timer = None
+        if t is not None:
+            t.cancel()
+        if not self.is_pairing() and not self.is_confirming() and getattr(self.face, "state", {}).get("expr") == "speaking":
+            self.face.expression("neutral")
 
     # ------------------------------------------------------------ 启动和状态
     async def start(self):
@@ -227,12 +260,15 @@ class Robot:
         if name in ("port_attached", "port_detached", "resumed"):
             asyncio.ensure_future(self._refresh_and_notify())
         if name == "confirm_long_press" and self.on_long_press:
+            self._cancel_say_timer()
             with self._confirm_lock:
                 self._confirm_until = 0.0
             self.on_long_press()
         elif name in ("estop_pressed", "safe_stop"):
+            self._cancel_say_timer()
             self.face.expression("error")
         elif name == "resumed":
+            self._cancel_say_timer()
             with self._confirm_lock:
                 self._confirm_until = 0.0
             self.face.expression("neutral")
@@ -660,20 +696,40 @@ class Robot:
         if why:
             raise ToolError("E_BUSY", why, "屏上正在显示配对码或确认提示；等配对或确认结束后再调用。")
         if expression:
+            self._cancel_say_timer()
             self.face.expression(expression)
         if text is not None:
             self.face.text(text, 8)
         return {"face": self.face.public_state()}
 
     async def _t_say(self, text):
+        gen = self._cancel_say_timer()
         self.face.expression("speaking")
         try:
-            spoken = await asyncio.get_running_loop().run_in_executor(None, lambda: tts_say(text, sim=self.sim))
-        finally:
-            self.face.expression("neutral")          # 说完回到平常表情
+            spoken = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: tts_say(text, sim=self.sim, on_done=lambda: self._finish_say(gen)))
+        except Exception:
+            self._finish_say(gen)
+            raise
+        dur = float(self._say_duration(text))
+        if dur <= 0.0:
+            self._finish_say(gen)
+        else:
+            t = None
+            with self._say_lock:
+                if self._say_gen == gen:
+                    t = threading.Timer(dur, self._finish_say, args=(gen,))
+                    t.daemon = True
+                    t.name = "rwc-say-face"
+                    self._say_timer = t
+            if t is not None:
+                t.start()
         return {"spoken": spoken, "text": text, "note": None if spoken else "没有发声（模拟或没装 espeak-ng），只显示了表情。"}
 
     async def _t_stop_all(self):
+        self._cancel_say_timer()
+        if not self.is_pairing() and not self.is_confirming() and getattr(self.face, "state", {}).get("expr") == "speaking":
+            self.face.expression("neutral")
         r = await self.c.stop_all("agent")
         return {"stopped": [PORT_NAMES.get(p, p) for p in r.get("stopped", [])]}
 
@@ -712,6 +768,7 @@ class Robot:
 
     def set_face_type(self, face_type):
         """换了前壳后告诉机器人（操作员）：存到屏板闪存，排版跟着变。未连接或写入失败时抛 ToolError。"""
+        self._cancel_say_timer()
         if not self.face.set_face(face_type):
             detail = getattr(self.face, "last_error", None)
             code = "E_NO_MODULE" if getattr(self.face, "fd", 0) is None else "E_FAILED"

@@ -4,6 +4,11 @@
 #include <cstdint>
 
 namespace rwc {
+constexpr uint8_t OW_SEARCH_BITS = 32;  // 每拍 ROM 搜索最多推进位数（首拍 reset+0xF0+32 位 ≈ 8.24 ms，次拍 ≈ 6.72 ms）
+constexpr size_t OW_READ_CHUNK = 16;    // 每拍读存储器最多字节数（16 B × 8 × 70 µs = 8.96 ms）
+constexpr int OW_MAX_CHIPS = 4;         // 单根 ID 线上最多枚举芯片数
+enum class OwSearch : uint8_t { Busy, Found, FoundLast, Done, Err };
+
 struct Hal {
   virtual ~Hal() = default;
   virtual uint32_t millis() = 0;
@@ -12,8 +17,13 @@ struct Hal {
   virtual size_t host_read(uint8_t* buf, size_t max) = 0;
   virtual void host_write(const uint8_t* buf, size_t n) = 0;
   // 颈 0、右肩 1、左肩 2、腰 3 四个口的硬件（腕口 4、5 在臂板上，核心经肩口的 I²C 扩展口操作）
-  virtual bool det(int port) = 0;                                   // 模块在位（DET 拉低，已消抖）
-  virtual bool read_id(int port, int index, uint8_t out[128]) = 0;  // ID 线上第 index 只 DS28E07 的 128 字节
+  virtual bool det(int port) = 0;                                                    // 模块在位（DET 拉低，已消抖）
+  // 单线识别芯片非阻塞分片原语（同时最多 1 个主口 0..3 在扫；单拍占线 ≤ 8.96 ms < 15 ms，标准速度 70 µs/bit、reset 960 µs）
+  virtual bool ow_search_begin(int bus_port) = 0;                                    // 准备枚举主口 bus_port (0..3) 的 ROM（无总线 I/O）
+  virtual OwSearch ow_search_step(uint8_t rom[8], uint8_t max_bits) = 0;             // 推进 ≤ max_bits 位 ROM 搜索
+  virtual bool ow_read_begin(int bus_port, const uint8_t rom[8], uint16_t addr) = 0; // reset + Match ROM + Read Memory(addr)（≈ 7.68 ms）
+  virtual bool ow_read_chunk(int bus_port, uint8_t* out, size_t n) = 0;              // 连续读 n 字节（n ≤ OW_READ_CHUNK，≈ 8.96 ms）
+  virtual void ow_abort() = 0;                                                       // 中止当前扫描（开漏总线空闲为高，下次由 reset 重起）
   virtual void power_5v(int port, bool on) = 0;
   virtual void power_12v(int port, bool on) = 0;
   virtual bool efuse_fault(int port) = 0;

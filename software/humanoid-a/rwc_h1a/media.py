@@ -103,12 +103,31 @@ class SimCameras:
         return png_encode(w, h, rows), "image/png", {"mean_luma": 150.0, "dark": False, "simulated": True}
 
 
-def say(text, sim=False):
-    """念出来。返回是否真的发声。"""
-    if sim or not isinstance(text, str):
+def _clean_speech(text):
+    if not isinstance(text, str):
+        return ""
+    return "".join(" " if ch in "\r\n\t" else ch for ch in text
+                   if ch in "\r\n\t" or (ord(ch) >= 0x20 and ord(ch) != 0x7F)).strip()
+
+
+def estimate_speech_s(text, min_s=0.6, max_s=30.0):
+    """按 espeak-ng -s 160 粗估播报时长（秒），用于保持 speaking 表情；空文本返回 0。"""
+    clean = _clean_speech(text)
+    if not clean:
+        return 0.0
+    cjk = sum(1 for ch in clean if "\u4e00" <= ch <= "\u9fff")
+    punct = sum(1 for ch in clean if ch in "，。！？；,.!?;")
+    non_cjk = "".join(" " if ("\u4e00" <= ch <= "\u9fff" or ch in "，。！？；,.!?;") else ch for ch in clean)
+    words = len(non_cjk.split())
+    est = cjk * 0.25 + words * 0.375 + punct * 0.15 + 0.2
+    return max(min_s, min(max_s, est))
+
+
+def say(text, sim=False, on_done=None):
+    """念出来。返回是否真的发声；若提供 on_done，子进程退出后在后台回收线程中调用。"""
+    if sim:
         return False
-    clean = "".join(" " if ch in "\r\n\t" else ch for ch in text
-                    if ch in "\r\n\t" or (ord(ch) >= 0x20 and ord(ch) != 0x7F)).strip()
+    clean = _clean_speech(text)
     if not clean:
         return False
     tts = shutil.which("espeak-ng")
@@ -116,10 +135,18 @@ def say(text, sim=False):
         return False
     try:
         proc = subprocess.Popen(
-            [tts, "-v", "cmn" if any("一" <= ch <= "鿿" for ch in clean) else "en", "-s", "160", "--", clean],
+            [tts, "-v", "cmn" if any("\u4e00" <= ch <= "\u9fff" for ch in clean) else "en", "-s", "160", "--", clean],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        threading.Thread(target=proc.wait, name="rwc-tts-reap", daemon=True).start()
+
+        def _reap():
+            try:
+                proc.wait()
+            finally:
+                if on_done is not None:
+                    on_done()
+
+        threading.Thread(target=_reap, name="rwc-tts-reap", daemon=True).start()
         return True
     except OSError:
         return False

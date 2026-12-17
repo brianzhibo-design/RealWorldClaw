@@ -124,7 +124,25 @@ class Core {
   Sub subs_[MAX_SUBS];
   uint16_t next_sub_ = 1;
   uint8_t led_ = 0xFF;
-  int id_cursor_ = 0;                // 每拍最多 1 口阻塞 identify 的轮询游标（防饥饿）
+  int id_cursor_ = 0;                // 每拍最多 1 口推进单线分片扫描的轮询游标（防饥饿）
+  struct OwScan {
+    enum class Phase : uint8_t { Idle, Search, ReadBegin, ReadData };
+    Phase phase = Phase::Idle;
+    int port = -1;                   // 正在识别的逻辑口 0..5（-1 = 空闲）
+    int bus_port = -1;               // 对应的主口 ID 线 0..3
+    uint32_t started_ms = 0;
+    uint8_t roms[OW_MAX_CHIPS][8] = {{0}};
+    uint8_t nchips = 0;
+    uint8_t chip = 0;
+    uint8_t off = 0;
+    uint8_t retries = 0;
+    uint8_t buf[128] = {0};
+    uint8_t main_rec[128] = {0};
+    uint8_t wrist_rec[128] = {0};
+    bool has_main = false;
+    bool has_wrist = false;
+    uint8_t count = 0;               // 有效非线缆芯片数
+  } ow_;
   uint16_t sub_ids_[MAX_SUBS] = {0};
   struct Pending {
     bool used = false;
@@ -175,7 +193,9 @@ class Core {
   // 口
   void port_fsm(Port& p, uint32_t now, bool& can_id);
   bool det(int port);
-  bool read_id(int port, uint8_t* rec);
+  void ow_abort(int only_port = -1);
+  int ow_step(Port& p, uint32_t now);
+  int ow_finish_scan(Port& p);
   void power(int port, bool on5, bool on12);
   bool fault(int port);
   bool identify(Port& p);

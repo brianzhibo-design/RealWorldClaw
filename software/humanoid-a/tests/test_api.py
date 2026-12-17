@@ -273,8 +273,7 @@ class TestApi(unittest.TestCase):
             if self.s.face.state.get("code"):
                 break
             time.sleep(0.02)
-        code = self.s.face.state["code"]
-        orig_text = self.s.face.state["text"]
+        code, orig_text = self.s.on_loop(lambda: (self.s.face.state["code"], self.s.face.state["text"]))
         for caller, args in ((self.agent, {}), (self.agent, {"text": "伪造"}), (self.operator, {"text": "伪造"})):
             with self.assertRaises(ApiError) as cm:
                 caller.call("face", args)
