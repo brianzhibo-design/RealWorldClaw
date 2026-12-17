@@ -151,10 +151,10 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 | 清单 `key` | 型号 | 厂商号/产品号 | 口位 | 接口类型 | 摘要（0x30，8 字节） |
 |---|---|---|---|---|---|
 | `head-h1a` | RWC-H1A-HEAD | 1 / 4097 (0x1001) | 颈 | `h_bus` | `671028aecb188fac` |
-| `arm-h1a` | RWC-H1A-ARM | 1 / 4098 (0x1002) | 肩 | `h_bus` | `ba5595cf956958de` |
+| `arm-h1a` | RWC-H1A-ARM | 1 / 4098 (0x1002) | 肩 | `h_bus` | `55cdc8bef1746d0e` |
 | `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `9aec11eaaecfa401` |
 | `hand-p1` | RWC-HAND-P1 | 1 / 4353 (0x1101) | 腕 | `h_bus` | `240cdf9ed9ef6688` |
-| `hand-v1` | RWC-HAND-V1 | 1 / 4354 (0x1102) | 腕 | `smart`（I²C 0x40） | `532aca3609f74e3d` |
+| `hand-v1` | RWC-HAND-V1 | 1 / 4354 (0x1102) | 腕 | `smart`（I²C 0x40） | `228e08cb658bbc21` |
 | `tool-t1` | RWC-TOOL-T1 | 1 / 4355 (0x1103) | 腕 | `passive`（无源，只有识别芯片） | `433774ff413c7e14` |
 
 （见 `manifests/*.json` 的 `identity`、`interface`；`manifests/digests.json`。）
@@ -321,7 +321,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 
 - 臂的 ID 线上同时有臂的芯片和腕部模块的芯片。固件用单线搜索读出线上全部芯片（最多 4 颗），`class` 为 4（线缆）的记录跳过，其余按 0x42 字节分类：0x42 = 4 的是腕部模块，其他是口上的模块（见 `hal_esp32.cpp` 的 `read_id`，`hal.hpp` 的 `Hal::read_id`）。
 - 口 0–3 读“第 0 只”（口上的模块）；腕口 4、5 读父口 ID 线上的“第 1 只”（腕部模块）。线上只有一颗时，口 0–3 取它（即使它是腕部模块，这样把手插错到肩口时也能读出来并报口位不符）；腕口需要线上至少两颗非线缆芯片才有“第 1 只”。
-- 整根线读一遍约 0.1–0.2 s（代码注释；未实测），读期间主循环停顿，见附录 B。
+- 按 `hal_esp32.cpp` 标准速度位时序（1 bit 70 µs、reset 960 µs，未实测）复算：单芯约 **94.3 ms**（重试 **173.7 ms**），双芯（臂+手）约 **188.6 ms**（全重试 **347.4 ms**），4 芯上限约 **377.3 ms**（全重试 **694.7 ms**）。读期间主循环停顿；`Core::tick` 已用轮询游标限制**每拍最多 1 个口**进入阻塞 `identify`（避免上电消抖后 4 口同时叠加），单口分片或移至 CPU0 异步读取留待首台上板验证（见附录 B）。
 
 ### 4.6 标定区 0x60–0x7F
 
@@ -373,7 +373,7 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 |---|---|---|---|
 | 1 | DET 到位 | — | `port_fsm` |
 | 2 | 消抖 | 50 ms | `port_fsm` 的 `Detect` 分支 |
-| 3 | 识别（读 ID、查清单、口位和上级口检查） | 0.1–0.2 s（估，未实测） | `identify` |
+| 3 | 识别（读 ID、查清单、口位和上级口检查；每拍最多 1 口进入，轮询防饥饿） | 单芯约 94.3 ms（重试 173.7 ms）；双芯 188.6 / 347.4 ms（时序复算，未实测） | `identify`、`tick` |
 | 4 | 开 5 V | — | `power(p.id, true, false)` |
 | 5 | 等 | ≥ 20 ms | `Power5` 分支 |
 | 6 | 检查 eFuse 故障线；无故障开 12 V | — | `fault()` |
@@ -540,14 +540,14 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 
 | 脚 | 方向 | 定义（固件，见 `core.cpp` 的 `det`、`power`、`fault`、`drive`） | 清单 `x_h.i2c` 的写法 |
 |---|---|---|---|
-| P0 | 输出 | 腕口 5 V 使能 | 腕口使能 |
+| P0 | 输出 | 腕口 5 V 使能 | 腕口 5 V 使能 |
 | P1 | 输入 | 腕口 DET，低 = 在位 | 腕口在位 |
 | P2 | 输入 | 示教键，低 = 按下；20 Hz 读 | 示教键 |
 | P3 | 输入 | 腕口 eFuse 故障，低 = 故障 | 腕口过流 |
-| P4 | 输出 | 腕口 12 V 使能 | **指示灯**（与固件不一致） |
+| P4 | 输出 | 腕口 12 V 使能 | 腕口 12 V 使能（加 100 kΩ 下拉确保上电复位断电） |
 | P5–P7 | 输入 | 不用 | — |
 
-P4 的定义固件和清单不一致：固件按 12 V 使能写、配置 0xEE 也把 P4 设为输出；清单写“指示灯”。以臂板原理图为准，待定。该不一致已列入第 10.3 节。
+P4 已与清单 `manifests/arm-h1a.json` 对齐为**腕口 12 V 使能**（`attach_ready` 写配置 0xEE 将 P0、P4 设为输出）；臂板原理图需为 P4 加 100 kΩ 下拉确保上电复位断电（原理图尚未定稿）。
 
 #### 6.3.4 夹爪 NAU7802（0x2A）
 
@@ -583,7 +583,7 @@ v2 草案第 5.3 节定义标准寄存器块（8 位地址，多字节小端，�
 
 | 地址 | v2 名称 | 读写 | 固件用法 | 出处 |
 |---|---|---|---|---|
-| 0x03 | STATUS | 读 | 每 100 ms 读一次；bit4（0x10，EVT 有待读事件）为 1 时读 0x40 取事件序号 | `drive_smart` |
+| 0x03 | STATUS | 读 | 每 100 ms 读一次；bit4（0x10，EVT 有待读事件）为 1 时读 0x40 取事件序号（固件记录上次序号 `smart_last_ev` 去重，直到序号变化或 EVT 清零） | `drive_smart` |
 | 0x05 | CONTROL | 写 | 写 0x02（STOP）：`halt`、`relax`、`stop` 动作时 | `halt`、`relax` |
 | 0x07 | WDT_TIMEOUT | 写 | 就绪时写 50（单位 10 ms，即 500 ms） | `attach_ready` |
 | 0x08 | HEARTBEAT | 写 | 每 100 ms 写 1，喂模块看门狗 | `drive_smart` |
@@ -601,13 +601,13 @@ v2 草案第 5.3 节定义标准寄存器块（8 位地址，多字节小端，�
 | 项 | v2 草案 | 本机固件 |
 |---|---|---|
 | 0x40 | LIM_INDEX（写，上限序号） | 读作“事件序号”：EVT 置位时，值 = 该事件在清单 `events` 数组里的位置（0 起），不是清单里的 `index` 字段 |
-| 0x10–0x1B | EVT_POP，每读弹出一条事件 | 不用；固件也没有 EVT_COUNT（0x0F）读取，所以 EVT 位由谁清除未定义，若模块不清，核心每 100 ms 会重发一次事件（代码阅读推断，见第 10.3 节） |
+| 0x10–0x1B | EVT_POP，每读弹出一条事件 | 不用；固件也没有 EVT_COUNT（0x0F）读取。固件在 `STATUS.EVT` 持续置位期间按 `smart_last_ev` 对连续相同序号去重，待模块清零 `STATUS.EVT` 后复位重新允许上报；V1 MCU 固件仍需在读后清 EVT 或在后续版本改用 `EVT_POP`（见第 10.3 节） |
 | 0x41–0x45 | LIM_VALUE、LIM_COMMIT，核心在上电时把每个硬上限写进模块（R-C17） | 不写；上限只在核心一侧执行 |
 | 0x00–0x02 | MAGIC、REGMAP_VER | 不读；没有检查 READY |
 | 0x05 的 bit0 | OUTPUT_EN | 不写；动作靠 ACT_GO 触发 |
 | PROP | 最多 32 个 | 最多 8 个 |
 
-吸盘手的清单把 `safe_state` 写成“寄存器 0x05 写 2、再写 0”：写 2 即 STOP，再写 0 清零。固件只写 2。
+吸盘手清单 `manifests/hand-v1.json` 的 `safe_state` 已对齐固件，仅写 `0x05 = 0x02`（STOP）；当前 BOM 电磁阀为二位三通常态通大气，12 V 断电或急停时立即泄气（如需断电保压须改用单向阀+常闭泄气阀，未选用）。V1 板上 MCU 固件与原理图尚未入库。
 
 ---
 
@@ -751,7 +751,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 4 | E_PAYLOAD | 载荷缺字段或类型错 | `caller` 不是 agent/human；缺 `call_id`；`args` 不是映射；缺参数；参数类型错；非有限数；枚举值不在清单里 |
 | 5 | E_NO_PORT | 口号不存在 | 口号越界或不是整数 |
 | 6 | E_NO_MODULE | 口上没有模块，或动作执行中模块被拔出 | 口为 `empty`；拔出时的 `aborted`；`GET_IDENTITY` 没有记录；`reset` 没有记录 |
-| 7 | E_NOT_READY | 口未就绪 | 口在上电、`fault`、`unknown`、`mismatch`（`detail` 带状态名）；夹爪“按力合拢”时标定没做好、称重芯片没起来或还在校准、力矩上限没核实（先回 `INVOKE_ACK` 的 `accepted`，再由 `ACTION_DONE` 报 `failed`，`detail` 为中文原因，第 9.3 节） |
+| 7 | E_NOT_READY | 口未就绪 | 口在上电、`fault`、`unknown`、`mismatch`（`detail` 带状态名）；夹爪“按力合拢”时标定没做好、称重芯片没起来/还在校准/运行中连续 3 次读失败、力矩上限没核实，以及力矩上限未核实时 `open` **合拢**（`open` 张开或保持仍允许）（先回 `INVOKE_ACK` 的 `accepted`，再由 `ACTION_DONE` 报 `failed`，`detail` 为中文原因，第 9.3 节） |
 | 8 | E_UNKNOWN_ITEM | 清单中没有该属性、动作或事件 | 属性名、动作名、限值名不在清单里 |
 | 9 | E_PERMISSION | 调用者类别不被允许 | 动作或属性的 `callers` 不含该调用者；`PORT_CTRL`、`LIMITS_LOWER` 的 `caller` 不是 `human`；限值不允许人工调整 |
 | 10 | W_CLAMPED | 已执行，但参数被钳到上限（警告） | `INVOKE_ACK` 的 `code`，`status` = `clamped` |
@@ -943,10 +943,10 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 吸盘手 | `no_seal` | 0 | module | `warning` | `none` | — | 经模块寄存器 0x40 事件序号（序号 0）发出 |
 | 吸盘手 | `seal_lost` | 1 | module | `warning` | `none` | `vacuum` | 经 0x40（序号 1） |
 | 吸盘手 | `overheat` | 2 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（泵温 `temp` 越 `pump_temp_max`，经属性监测；模块自己不发这个事件） |
-| 吸盘手 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`pump_current` 越 `pump_current_max`；该上限的反应是 `power_off`，核心还会 `relax`） |
+| 吸盘手 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`pump_current` 越 `pump_current_max`；该上限的反应是 `power_off`，核心会 `relax`、调用 `power(port, false, false)` 切断腕口 5 V/12 V 并置 `fault`，需拔插或 `PORT_CTRL reset` 恢复） |
 | 全部六个模块 | `disconnected` | 255 | core | `warning` | `none` | `reason` | 是（核心代模块发，第 5.4 节） |
 
-`core_reaction` 为 `stop` 时核心中止进行中的动作并 `halt`（保持力矩），为 `power_off` 时再 `relax`（断力）；`none` 不处理。清单没有声明的事件，核心不发（`mod_event`）。
+`core_reaction` 为 `stop` 时核心中止进行中的动作并 `halt`（保持力矩），为 `power_off` 时再 `relax`、切断该口 5 V/12 V（`power(port, false, false)`，若为主口先断开下挂腕口）并置 `fault`；`none` 不处理。清单没有声明的事件，核心不发（`mod_event`）。
 
 ### 7.12 各动作的 result 字段
 
@@ -1270,9 +1270,9 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 1 | **已修（2026-12-14）**：`PORT_CTRL confirm` 的 `note` 原来缓冲区 48 字节、按字节截断，长中文提示会被切出半个字，上位机严格解码时整帧丢掉、收不到 `confirm_requested`。现在 `Doc::copy_str` 截断时按 UTF-8 字符边界退，`note` 缓冲区加到 124 字节（够 40 个汉字） | `mpack.cpp` 的 `Doc::copy_str`；`core.cpp` 的 `h_port_ctrl`；`test_units.cpp` 的 `test_mpack` |
 | 2 | **已修（2026-12-14）**：六个模块清单的 `disconnected` 都声明了 `data` = `reason`；吸盘手 `overheat` 改为 `source` = core、`data` 为 `property`、`value`、`limit`（只由核心属性监测发出，模块自己不发） | `manifests/build_manifests.py` |
 | 3 | **已修（2026-12-14）**：`grasp_lost` 的清单说明改成和固件一致：握住后夹持力从 0.5 N 以上掉到 0.5 N 及以下 | `manifests/hand-p1.json`；`core.cpp` 的 `drive_gripper` |
-| 4 | 臂板 TCA9534 的 P4：清单 `x_h.i2c` 写“指示灯”，固件当腕口 12 V 使能（`attach_ready` 写配置 0xEE，`power` 写输出寄存器 bit4）。**代码按 12 V 使能用**；以臂板原理图为准，原理图定之前不要在 P4 上接指示灯 | `manifests/arm-h1a.json` 的 `x_h.i2c`；`core.cpp` 的 `power`、`attach_ready` |
+| 4 | **已对齐（2026-12-17）**：臂板 TCA9534 的 P4 已在 `manifests/arm-h1a.json` 与固件统一为**腕口 12 V 使能**（`attach_ready` 写配置 0xEE，`power` 写输出 bit4）；臂板原理图需加 100 kΩ 下拉确保上电复位断电，待原理图定稿核对 | `manifests/arm-h1a.json` 的 `x_h.i2c`；`core.cpp` 的 `power`、`attach_ready` |
 | 5 | USB 上电顺序：设计说明是 5 V、12 V、USB；本板 USB 随 5 V 先通，`usb()` 是空操作。`power` 里 `usb(port, on5 && on12)` 的调用没有作用。USB 早于 12 V 接通是否影响头里 USB 设备上电，未实测 | `hardware/humanoid-v1/design-notes.md` 第 3.3 节；`board/board_h1a.hpp`、`hal_esp32.cpp` |
-| 6 | 智能模块寄存器用法与 v2 草案不同：0x40 读作事件序号（v2 为 LIM_INDEX，事件用 EVT_POP）；固件不弹事件，不写 LIM_*，不读 MAGIC/READY，不设 OUTPUT_EN。如果模块不自己清 STATUS.EVT，事件可能每 100 ms 重发一次（推断，未实测） | `core.cpp` 的 `drive_smart`；v2 草案第 5.3 节 |
+| 6 | 智能模块寄存器用法与 v2 草案不同：0x40 读作事件序号（v2 为 LIM_INDEX，事件用 EVT_POP）；固件不弹事件，不写 LIM_*，不读 MAGIC/READY，不设 OUTPUT_EN。`drive_smart` 已补 `smart_last_ev` 去重，在 `STATUS.EVT` 持续置位期间不再每 100 ms 重复上报同序号事件（清零后重新允许上报）；与 v2 草案的寄存器偏移及 V1 MCU 固件仍待后续冻结与补齐 | `core.cpp` 的 `drive_smart`；v2 草案第 5.3 节 |
 | 7 | 固件不检查 12 V 电源预算，也不检查模块之间的舵机号冲突：身份记录里的 12 V 电流和 `servo_mask` 只在上位机解码和出厂写入时用 | `core.cpp` 的 `identify`；第 4.3、6.2 节 |
 | 8 | **已修（2026-12-17）**：底盘上电先读 0x21（运行模式），不为 1 时先写 0x37 = 0 解锁、写 1、再写 0x37 = 1 上锁并读回核对；任一轮失败则口置 `fault` 且不上力（仍待首台实物核对） | `core.cpp` 的 `attach_ready`；`sts.hpp` |
 | 9 | v2 草案的 R-C14“非线缆记录恰好一条”在臂上不成立（一根 ID 线两颗非线缆芯片），H 档靠 0x42 区分；`class` 6 和 `layout_ver` 0x21 是 H 档新增，尚未写回 v2 草案。R-C14 要求的“一根 ID 线一条记录”没有被满足 | `board/hal_esp32.cpp` 的 `read_id`；v2 草案第 4.4 节 |
@@ -1302,7 +1302,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 口选择 `SEL`（口 0、1、2、3） | 15、13、14、7 | 高 = 该口接到总线 |
 | I²C SDA / SCL | 8 / 9 | 400 kHz，板上 2.2 kΩ 上拉 |
 | ID 单线（口 0、1、2、3） | 10、11、12、21 | 开漏，2.2 kΩ 上拉到 3.3 V |
-| DET（口 0、1、2、3） | 38、39、40、41 | 低 = 到位（模块侧接地），内部上拉 |
+| DET（口 0、1、2、3） | 38、39、40、41 | 低 = 到位（模块侧接地），板外上拉（`GPIO_FLOATING`，非内部上拉，见 `hal_esp32.cpp:93`；硬件锁存原理图未画） |
 | 急停检测 `ESTOP_SENSE` | 42 | 高 = 按下 |
 | 确认键 `CONFIRM_BTN` | 47 | 低 = 按下，内部上拉 |
 | 电池电压 ADC `VBAT` | 1 | 分压 100 kΩ / 22 kΩ，12.6 V 时约 2.27 V |
@@ -1372,17 +1372,17 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 
 | 项目 | 内容 | 结果 |
 |---|---|---|
-| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 799 项检查（含字符串按 UTF-8 字符边界截断的 13 项、电池 0 V 开机与运行中跌零 3 项），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
+| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 805 项检查（含字符串按 UTF-8 字符边界截断 13 项、电池 0 V 开机与运行中跌零 3 项、1-Wire 单拍 1 口识别与轮询 6 项），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
-| 上位机：安全 | `tests/test_safety.py` | 16 项通过 |
+| 上位机：安全 | `tests/test_safety.py` | 21 项通过 |
 | 上位机：面部屏链路 | `tests/test_face_link.py`（面型号读写、启动时按配置改写） | 4 项通过 |
 | 上位机：模拟器 | `tests/test_sim.py` | 24 项通过 |
-| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 44 项通过 |
+| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 48 项通过 |
 | 整套 agent 接口 | `tests/test_api.py`（接模拟器）17 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 17 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-17）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 136 项，核心板固件 799 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
+本次修订（2026-12-17）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 145 项，核心板固件 805 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
 
 ## 附录 B 未验证项
 
@@ -1391,7 +1391,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 1 | ESP32 板级代码（`firmware/h-core/board/*`、`firmware/head-display/board/*`）只做了语法检查，没有用 ESP-IDF 构建，没有上板运行 | 单线、I²C、UART、USB、ADC 的实际行为都未知 | 首台点亮（附录 C） |
 | 2 | 单线时序（复位 480 µs、采样点 70 µs、读写时隙） | 读不出识别芯片 | 首台点亮时用示波器或逻辑分析仪核对；芯片型号待定 |
 | 3 | RS485 方向脚极性和回声：固件假设 DIR 由 UART 的 RTS 自动控制、发送时接收关闭（无回声） | 舵机读不到 | 首台用逻辑分析仪看；有回声时改 `BUS_ECHO` |
-| 4 | 读识别芯片时主循环停顿约 0.1–0.2 s（代码注释的估计） | 这段时间内心跳、遥测、保护检查被推迟；失联超时默认 1 s，余量未核算 | 首台测实际停顿；必要时改成分步读 |
+| 4 | 读识别芯片的单口阻塞停顿：按标准位时序复算单芯约 94.3 ms（重试 173.7 ms）、双芯 188.6 ms（全重试 347.4 ms）、4 芯上限 377.3 ms（全重试 694.7 ms）（未实测）；`Core::tick` 已限制每拍最多 1 口进入 `identify` 消除 4 口叠加 | 调低 `host_timeout_ms` 至 0.2 s 时单口双芯/4 芯重试仍可能超时 | 首台测实际停顿；单口分片或 CPU0 异步读取留待上板验证 |
 | 5 | ST7789 的颜色反转、方向、背光极性 | 屏显示反色、倒置、不亮 | 首台点亮面部屏 |
 | 6 | 中文字库覆盖（约 1000 个常用字） | 缺字显示方框 | 使用中的文字统计 |
 | 7 | USB 信号经弹簧顶针后的质量（D+/D− 在 15 针接口中穿过一次触点） | 口内 USB 设备掉线 | 首台枚举测试；原理图阶段的信号耐压另定 |
@@ -1405,9 +1405,9 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 15 | 电池电压分压和 ADC 校准 | 低电量保护点不准 | 首台用电源核对 |
 | 16 | 硬件 DET 锁存 | 设计说明写明原理图未画 | 核心板原理图 |
 | 17 | 固件刷写、升级通道（FW_*）、Secure Boot | 未实现 | 待定，由产品化阶段决定 |
-| 18 | 臂板 TCA9534 的 P4：固件当腕口 12 V 使能，清单写“指示灯”（第 10.3 节第 4 项） | 腕口没有 12 V，或 P4 上接了别的东西被误驱动 | 臂板原理图 |
+| 18 | 臂板 TCA9534 的 P4（腕口 12 V 使能，第 10.3 节第 4 项） | — | 清单与固件**已对齐**；100 kΩ 下拉待臂板原理图核对 |
 | 19 | USB 随 5 V 先通、早于 12 V（第 3.3 节、第 10.3 节第 5 项） | 头里 USB 设备上电异常 | 首台枚举测试 |
-| 20 | 智能模块寄存器用法与 v2 草案的差别（第 6.4.2 节、第 10.3 节第 6 项） | 事件可能重发；模块上限不由模块自己执行 | 吸盘手实物，v2 草案定稿 |
+| 20 | 智能模块寄存器用法与 v2 草案的差别（第 6.4.2 节、第 10.3 节第 6 项） | 模块上限不由模块自己执行；0x40 与 EVT_POP 存在偏移（`STATUS.EVT` 重复上报**已去重**） | 吸盘手实物、V1 MCU 固件，v2 草案定稿 |
 | 21 | 底盘舵机运行模式 0x21 解锁写与 `halt` 轮加速度 0x29 = 73（100 steps/s² 假设） | — | 0x21 解锁写回读**已修**（第 10.3 节第 8 项）；0x21/0x29 实物行为待首台核对 |
 | 22 | 固件不检查 12 V 电源预算，也不检查模块之间的舵机号冲突（第 4.3 节、第 10.3 节第 7 项） | 多模块同时大电流时欠压；两个模块用了同一舵机号 | 首台，或补固件检查 |
 | 23 | R-C14（一根 ID 线一条记录）在臂上不成立，H 档靠 0x42 区分（第 10.3 节第 9 项） | 与 v2 草案不一致 | v2 草案修订 |

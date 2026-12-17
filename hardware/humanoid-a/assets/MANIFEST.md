@@ -1,6 +1,6 @@
 # RWC-H1A 发布附件清单
 
-附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-17` 归档共 `159399543` 字节，sha256 为 `067d9199fe2292ac9f6902d8871af2290648d7a8902ecc4cff38d7ddc302562f`（与下表及文末 9 项更新文件逐字节一致，总条目数 152；GitHub Release 附件上传与标签对齐在发布时执行）。
+附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-17` 归档（含紧固件补孔与 BOM/线束/DFM 同步）共 `159366498` 字节，sha256 为 `37e347fc8c03eca8ae58194fd83b1d82b8654a44943b48ee361efc745da11b5d`（与下表及文末最新 14 项更新文件逐字节一致，总条目数 152；GitHub Release 附件上传与标签对齐在发布时执行）。
 
 > **重要打印数量提示（P1 夹爪 `04-0xx`）**：`print/` 下 `RWC-H1A-04-001` 至 `RWC-H1A-04-021`（P1 夹爪及硬/软指尖）文件名末尾的 `_x1` / `_x2` 表示**单只手（per-hand）**数量；制作**完整双臂整机需全部打印 ×2**（即 `04-001/002/003/004/006/007` 各 ×2，`04-005/011/012` 各 ×4，与 `bom/print-plan.csv` 整机数量一致）。选配 `V1`（`04-101/102`）与 `T1`（`04-201/202`）同样为单只手数量。
 
@@ -8,6 +8,7 @@
 - `dxf/`：PC 裁切件展开、锁板切割文件。
 - `cad/`、`cad-base/`：生成脚本。
 - **2026-12-17 更新（P1 装配修复 + 硬指尖 r2）**：`RWC-H1A-04-001`（`p1_body`）两端增光轴轴向止位凸台（`−x` 盲孔 + `+x` `M2×12 PT` 挡钉 `A57`）；`04-003/004`（滑块 A/B）`A52i` 热熔螺母底孔改 `Φ3.15`；`04-011`（`tip_hard` r2）臂宽 `8.0 mm`、背后让位槽 `1.0 mm`（`R0.50` 切点 `z = 109.5`）、钩深 `0.70`、退出角 `57.99°` 并削平底面满宽贴床（`1.35 × 8.00 mm`）。见 README 已知问题与计算书第 16.10 节；**未打样，首件需实测**。
+- **2026-12-17 更新（紧固件补孔 + BOM/线束/DFM 同步）**：`shoulder_yoke`、`upper_arm_a/b`（`03-003/004`）、`forearm_lid`（`03-006`）6 处实心 6800 轴端补 `Φ2.5×6.0` 挡钉底孔（`F26`）；`head_frame_a`（`02-004`）屏铜柱底孔改 `Φ3.15`（`F28`）、头部板立柱孔加深至 `5.5 mm`（`F30`）；`F31` 直接复用已有喇叭托 `2×Φ2.2` 通孔（不增新 STL）；同步更新线束/电池/BOM/计算/出图脚本与 `README.md`（共 14 项，见文末明细）。
 
 | 文件 | 字节 | sha256 |
 |---|---|---|
@@ -30,7 +31,7 @@
 | print/H1-base/plug_shoulder.stl | 741584 | a6b1f06082aa19d9… |
 | print/H1-base/plug_waist.stl | 741484 | ea7857f7050421ab… |
 | print/H1-base/plug_wrist.stl | 755284 | 3b9cf4e2b681e34b… |
-| print/H1-base/shoulder_yoke.stl | 715384 | 72c6c86009888e15… |
+| print/H1-base/shoulder_yoke.stl | 740584 | f557c256b3e5bf4c… |
 | print/H1-base/socket_cap.stl | 303284 | 75686f37a13b9b56… |
 | print/H1-base/socket_neck.stl | 322684 | 54e3bc061f304510… |
 | print/H1-base/socket_shoulder.stl | 322784 | 62df94a6a2fb370c… |
@@ -57,7 +58,7 @@
 | print/RWC-H1A-01-012_bridge_a_x1.stl | 1223484 | 4c6afbea18541cab… |
 | print/RWC-H1A-02-001_head_front_a_x1.stl | 8442084 | 36dbc884b06a380d… |
 | print/RWC-H1A-02-002_head_back_a_x1.stl | 13278084 | 80daa3b9740b3d83… |
-| print/RWC-H1A-02-004_head_frame_a_x1.stl | 1215084 | b02eebe8956c200b… |
+| print/RWC-H1A-02-004_head_frame_a_x1.stl | 1246684 | 3969cf4b3edc2960… |
 | print/RWC-H1A-02-011_head_front_f1_x1.stl | 9000084 | aec51fbbaf7f0fef… |
 | print/RWC-H1A-02-021_head_front_f2_x1.stl | 9999884 | b8f62c8e877dde85… |
 | print/RWC-H1A-02-022_eyelid_u_f2_x1.stl | 1500084 | 972932595a8f955e… |
@@ -65,10 +66,10 @@
 | print/RWC-H1A-02-031_head_front_f3_x1.stl | 9000084 | 02d24e2694d9347f… |
 | print/RWC-H1A-03-001_ball_a_x2.stl | 3414084 | e7f68e87f7bacceb… |
 | print/RWC-H1A-03-002_ball_b_x2.stl | 3375084 | 63d25407a1accecd… |
-| print/RWC-H1A-03-003_upper_arm_a_x2.stl | 2737584 | 7d1d79aefe7d5ea9… |
-| print/RWC-H1A-03-004_upper_arm_b_x2.stl | 2781084 | 051da09ac794f891… |
+| print/RWC-H1A-03-003_upper_arm_a_x2.stl | 2737584 | 02da3e55cb429919… |
+| print/RWC-H1A-03-004_upper_arm_b_x2.stl | 2781084 | ae219f2557ceb72f… |
 | print/RWC-H1A-03-005_forearm_body_x2.stl | 3732084 | 008cb0b3280aa066… |
-| print/RWC-H1A-03-006_forearm_lid_x2.stl | 2266584 | 951c964da15432b4… |
+| print/RWC-H1A-03-006_forearm_lid_x2.stl | 2266584 | 557e079c488134b0… |
 | print/RWC-H1A-03-007_wrist_body_x2.stl | 3201084 | 91dc2ca0852cfce6… |
 | print/RWC-H1A-03-008_wrist_lid_x2.stl | 1678584 | ff00ca9104ace2ee… |
 | print/RWC-H1A-04-001_p1_body_x1.stl | 10000084 | 5785fcc5b52836a8… |
@@ -117,3 +118,24 @@
 | cad/calc_a.py | 33811 | `7b82b865f0f67c6bf94075df416479aee4a8b38f450f52acbb2decdcb07fbf12` | 补算肩侧摆 S2、腕俯仰 S4、腕转 S5 静力矩 |
 | cad/bom_a.py | 41587 | `0961094e2509f543cb4481f5b9322c1262263b3784c93cedd72f6d42db390b49` | `F34` 改 `模型`、更新 `B05`/`A52i`、新增 `A57`、同步选配 S3 差价说明 |
 | README.md | 6824 | `a71d127b462bd90ad49e45343d5f440ee1ec382929369e7e42ce6747f5f1b434` | 同步 `hardware/humanoid-a/README.md` |
+
+## 2026-12-17 归档更新明细（紧固件补孔与 BOM/线束/DFM 同步）
+
+相对上版 `2026-12-17` 归档，以下 14 个文件已更新并打入本 `2026-12-17` 归档（其余 138 个条目不变，归档总条目数保持 152；3 个 PC 展开 DXF 仅元数据时间戳变化，沿用原归档条目不替换）：
+
+| 归档内路径 | 字节 | 完整 sha256 | 说明 |
+|---|---|---|---|
+| print/H1-base/shoulder_yoke.stl | 740584 | `f557c256b3e5bf4c32b8ad5ed9ec32d694c101e1044a39436dbdc5678bdab137` | 肩对侧 6800 轴端补 `Φ2.5×6.0` 底孔（`F26`，原 `72c6c860…`） |
+| print/RWC-H1A-02-004_head_frame_a_x1.stl | 1246684 | `3969cf4b3edc2960d81f0be44c06126fe65148752955b83ef53f8beeb14ff0b1` | 屏铜柱底孔 `Φ3.5 → Φ3.15`（`F28`）；头部板立柱孔加深至 `5.5 mm`（`F30`）（原 `b02eebe8…`） |
+| print/RWC-H1A-03-003_upper_arm_a_x2.stl | 2737584 | `02da3e55cb429919e79621fb2452d2e126569d2f762dc5807f9b03a8bcfc6189` | 肘对侧 6800 轴端补 `Φ2.5×6.0` 底孔前半（`F26`，原 `7d1d79ae…`） |
+| print/RWC-H1A-03-004_upper_arm_b_x2.stl | 2781084 | `ae219f2557ceb72f9231c941f9db057be5e609b2d6589b0dcd0325e8b0e7e3be` | 肘对侧 6800 轴端补 `Φ2.5×6.0` 底孔后半（`F26`，原 `051da09a…`） |
+| print/RWC-H1A-03-006_forearm_lid_x2.stl | 2266584 | `557e079c488134b08b7b49e8991229c30af73a4303f8677e2a5f124eae990756` | 腕对侧 6800 轴端补 `Φ2.5×6.0` 底孔（`F26`，原 `951c964d…`） |
+| cad/arm_a.py | 16608 | `b4c951f455014c46583ac07a3ab4c1e279e828134f47300103d7f9f7b1d9ac77` | 上臂肘轴与前臂腕轴补 `F26` `Φ2.5×6.0` 底孔 |
+| cad/bridge_a.py | 5236 | `931053dbafc37bd0ddbe94eeeec48e162fa65dcdc5787309c8955aeece81089f` | `head_frame_a` 修正 `F28`（`Φ3.15`）与加深 `F30`（`5.5 mm`） |
+| cad/bom_a.py | 48692 | `b1a8e55abc340efc7a22c8102ccdef70ec5e62c60ddafbc6f43669b95865cbdb` | 补 `W08b`、升级 `W05`/`W06`/`W09`；补电池倍率/BMS/`83.25 Wh`；修正核心板 `¥180` 差额与页价占比；更新 `F24–F33` 与热床/PC 工艺说明 |
+| cad/calc_a.py | 36386 | `9d3fcc41ee73b2fb5f1c49beeca35324785e2959cdb19ed6855548f83f79bea0` | 补算 `braking_and_push`（环梁卸荷叠加制动后轮载荷与头顶推力倾覆） |
+| cad/codes_a.py | 8575 | `c6a6413a246c61353dad1ed753a3494b2cc35b98a64e49983e063b70bd538189` | `chest_pc` 备注改为 `CNC 铣削/刀裁` |
+| cad/draw_a.py | 48379 | `d6c54bce389c7b332ac7326a9124a6efd019b3d86f295fbb409cbddd2e41c0b4` | 图 `01-000` 电池名称更新为 `83.25 Wh` |
+| cad/dxf_a.py | 11932 | `5678f4d344a9a581d43203d54359efb9c6f6b8e14438c462759d93c06640bdf5` | 图 `00-004`、`02-110` 去除 PC 激光切割推荐 |
+| cad-base/h1_limbs.py | 40155 | `0fff54192e4809d139c99ca04ff89bf965ffdcc91b37cfc30dc075834c704a0d` | `shoulder_yoke` 补 `F26` `Φ2.5×6.0` 底孔 |
+| README.md | 7784 | `e99859c28828772dfe85660a78f663ab1490c51dd4eded54be30877a4c254e26` | 同步 `hardware/humanoid-a/README.md` |
