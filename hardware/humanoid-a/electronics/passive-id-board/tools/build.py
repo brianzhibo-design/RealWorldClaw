@@ -160,10 +160,10 @@ def build_sheet(sh):
     b.text("Shared 10x10 mm PCB (bom.md #81/#82).\n"
            "Wrist B-side port-boards-ab UB2 MUST stay DNP\n"
            "(or omit this board and populate UB2 directly on B1).\n\n"
-           "SAFETY NOTE (core.cpp:1216,1239):\n"
-           "  core.cpp energizes BOTH 5 V and 12 V on wrist ports\n"
-           "  even for class=6 passive_tool (T1/G1)!\n"
-           "  Keep B2 12 V pads insulated & unconnected on the plug.",
+           "SAFETY NOTE (core.cpp:75,960,1171,1248):\n"
+           "  wrist_needs_12v() keeps wrist 12 V OFF for class=6\n"
+           "  passive_tool (T1/G1) and v12_max_ma==0 (5 V stays ON).\n"
+           "  Still keep B2 12 V pads insulated & unconnected on plug.",
            22.86, 132.08)
 
     for i, (ref, net, is_rail) in enumerate((("TP1", "ID_1W", False), ("TP2", "USB_GND", False), ("TP3", "GND", True))):

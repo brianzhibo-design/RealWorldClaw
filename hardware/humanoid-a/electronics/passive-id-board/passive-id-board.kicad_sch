@@ -2245,7 +2245,7 @@
 		)
 		(uuid "83012654-4ffd-5d2c-ba71-6bfc09776295")
 	)
-	(text "SAFETY NOTE (core.cpp:1216,1239):"
+	(text "SAFETY NOTE (core.cpp:75,960,1171,1248):"
 		(exclude_from_sim no)
 		(at 22.86 142.24 0)
 		(effects
@@ -2256,7 +2256,7 @@
 		)
 		(uuid "97d96af8-e54f-5198-8ce0-8be39094ecb6")
 	)
-	(text "  core.cpp energizes BOTH 5 V and 12 V on wrist ports"
+	(text "  wrist_needs_12v() keeps wrist 12 V OFF for class=6"
 		(exclude_from_sim no)
 		(at 22.86 144.78 0)
 		(effects
@@ -2267,7 +2267,7 @@
 		)
 		(uuid "d1a12dab-8269-5c8a-94fc-2dab0a8192c6")
 	)
-	(text "  even for class=6 passive_tool (T1/G1)!"
+	(text "  passive_tool (T1/G1) and v12_max_ma==0 (5 V stays ON)."
 		(exclude_from_sim no)
 		(at 22.86 147.32 0)
 		(effects
@@ -2278,7 +2278,7 @@
 		)
 		(uuid "0418d3af-b2a7-5059-a1b0-70fc37d0b071")
 	)
-	(text "  Keep B2 12 V pads insulated & unconnected on the plug."
+	(text "  Still keep B2 12 V pads insulated & unconnected on plug."
 		(exclude_from_sim no)
 		(at 22.86 149.86 0)
 		(effects

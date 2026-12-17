@@ -17,7 +17,7 @@
 | **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | **KiCad 10 原理图草案**（`BA-draft-0.1`，单页 A2） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、I²C IMU `0x6A`（型号待定）、可选 `DNP` `DN4` USB、`DS28E07`；未跑 ERC，3 个 `TBD-PINOUT`（3 实例） |
 | **夹爪板（P1）**（Hand P1 Board） | 整机 ×2 | [`hand-p1-board/`](hand-p1-board/README.md) | **KiCad 10 原理图草案**（`P1-draft-0.1`，单页 A2） | `S6` 夹爪舵机、`NAU7802` 24 位 ADC（`0x2A`，**须接 2 kg 称重梁**）、无外部 NTC（温度读 `S6` 内部 `0x3F`）、`DS28E07`；未跑 ERC，3 个 `TBD-PINOUT`（3 实例） |
 | **V1 吸盘手控制板**（Hand V1 Board） | 选配 ×1 | [`hand-v1-board/`](hand-v1-board/README.md) | **KiCad 10 原理图草案**（`V1-draft-0.1`，单页 A2） | 智能模块 MCU（I²C `0x40`，固件未入库）、370 泵 + **常开**电磁阀低边驱动（`100 kΩ` 下拉断电泄压）、私有 I²C `INA219` `0x45` 仅测泵电流、真空传感器与 NTC、`DS28E07`；未跑 ERC，6 个 `TBD-PINOUT`（8 实例） |
-| **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`）；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；**`12 V` 焊盘仍带电须绝缘** |
+| **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`）；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；固件按 `wrist_needs_12v` 保持腕口 `12 V` 断开，仍建议对 `B2` `12 V` 焊盘物理绝缘 |
 | **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`）；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；1 个 `TBD-PINOUT`（1 实例，T1/G1 共计） |
 
 本目录下 **11/11 项自研电路板（9 个 KiCad 10 工程）**均已有原理图草案（其中 `port-boards-ab` 含 A/B 两项，`passive-id-board` 含 T1/G1 两项）。**全部草案均未跑 KiCad ERC、含 `TBD-PINOUT` 占位符号、无 PCB/Gerber/PnP，严禁制板或通电。**
@@ -41,13 +41,15 @@
 
 ## 统一校验
 
-使用纯 Python 标准库脚本一键校验全部 9 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态及本页相对链接：
+使用纯 Python 标准库脚本一键校验全部 9 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态、[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md) 对 `bom/cables.csv` 全部有效线束的覆盖率及本页与线束总表的相对链接：
 
 ```sh
 python3 -B hardware/humanoid-a/electronics/verify_all.py
 ```
 
 ## 跨板互连参考（已核对草案）
+
+完整的全机针到针线束矩阵（覆盖 `bom/cables.csv` 全部 39 行 / 53 件，含线规、长度、保守载流参考、防呆风险与待补缺口）见 **[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md)**。以下为各子板 `verify_sch.py` 自动逐脚校验摘要：
 
 - **核心板 H ↔ 电源板**（4 根直连线束，11 针由 `power-board/tools/verify_sch.py` 逐脚校验）：
   - `W05`（12 V 受控，`XT30`）：`power-board J5` ↔ `core-board-h J1`

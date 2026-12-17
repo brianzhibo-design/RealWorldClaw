@@ -143,6 +143,21 @@ jobs:
       - name: Format check
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+
+  electronics-verify:
+    name: Electronics Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install ruff and lint electronics tools
+        run: |
+          pip install ruff==0.15.10
+          ruff check hardware/humanoid-a/electronics/verify_all.py hardware/humanoid-a/electronics/*/tools
+      - name: Verify all 9 schematic drafts and harness coverage
+        run: python3 -B hardware/humanoid-a/electronics/verify_all.py

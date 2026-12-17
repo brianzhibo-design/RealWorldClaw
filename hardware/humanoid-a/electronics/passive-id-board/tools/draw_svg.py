@@ -88,7 +88,7 @@ def write_block_diagram(out_path, banner):
 
     out.append('<rect x="20" y="450" width="1160" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>')
     for i, (txt, bold) in enumerate((
-        ("安全提示（core.cpp:1216,1239）：固件对 class=6 无源工具（T1/G1）同样会开启腕口 5 V 与 12 V；插头 B2 背面 12 V 焊盘须绝缘悬空。", True),
+        ("安全提示（core.cpp:75,960,1171,1248）：wrist_needs_12v 对 class=6 无源工具（T1/G1）保持腕口 12 V 断开（仅开 5 V）；仍建议 B2 12 V 焊盘绝缘悬空。", True),
         ("可选简化：若无需独立小板，亦可直接在 port-boards-ab B1 上贴装预留的 UB2（DS28E07）并省略本板。", False),
         ("仅 1 个 TBD-PINOUT 符号（DS28E07 ×1）；RWC_Passive_ID.kicad_sym 零 KiCad 派生符号（CERN-OHL-W-2.0）；cables.csv 暂缺内部飞线行。", False),
     )):

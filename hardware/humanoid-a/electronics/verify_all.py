@@ -10,8 +10,11 @@ Checks:
   3. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
      in BOTH the English and Chinese tables of repository root LICENSING.md.
   4. Confirms hardware/humanoid-a/electronics/README.md references all 9 project directories
-     and has zero broken relative Markdown links.
+     and RWC-H1A-HARNESS-001_针到针线束总表.md, with zero broken relative Markdown links.
+  5. Confirms every qty > 0 harness code in hardware/humanoid-a/bom/cables.csv appears in
+     RWC-H1A-HARNESS-001_针到针线束总表.md and that HARNESS-001 has zero broken relative links.
 """
+import csv
 import glob
 import os
 import re
@@ -25,6 +28,9 @@ REPO_ROOT = os.path.normpath(os.path.join(ELEC_DIR, "..", "..", ".."))
 CORE_BOARD_DIR = os.path.join(REPO_ROOT, "hardware", "core-board")
 LICENSING_PATH = os.path.join(REPO_ROOT, "LICENSING.md")
 README_PATH = os.path.join(ELEC_DIR, "README.md")
+HARNESS_FILE = "RWC-H1A-HARNESS-001_针到针线束总表.md"
+HARNESS_PATH = os.path.join(ELEC_DIR, HARNESS_FILE)
+CABLES_CSV_PATH = os.path.join(REPO_ROOT, "hardware", "humanoid-a", "bom", "cables.csv")
 
 BOARDS = [
     "core-board-h",
@@ -123,6 +129,8 @@ def _check_readme():
     for board in BOARDS:
         if (board + "/") not in txt:
             issues.append("electronics/README.md missing reference to %s/" % board)
+    if HARNESS_FILE not in txt:
+        issues.append("electronics/README.md missing reference to %s" % HARNESS_FILE)
     for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", txt):
         tgt = m.group(1).split("#", 1)[0].strip()
         if not tgt or tgt.startswith(("http://", "https://", "mailto:")):
@@ -131,6 +139,36 @@ def _check_readme():
         if not os.path.exists(resolved):
             issues.append("electronics/README.md broken link: %s" % tgt)
     return issues
+
+
+def _check_harness():
+    issues = []
+    if not os.path.isfile(CABLES_CSV_PATH):
+        return ["missing hardware/humanoid-a/bom/cables.csv"], (0, 0, 0, 0, 0)
+    if not os.path.isfile(HARNESS_PATH):
+        return ["missing electronics/%s" % HARNESS_FILE], (0, 0, 0, 0, 0)
+    with open(CABLES_CSV_PATH, encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    total_rows = len(rows)
+    total_pcs = sum(int(r["数量"]) for r in rows)
+    active = [r["编号"].strip() for r in rows if int(r["数量"]) > 0]
+    txt = open(HARNESS_PATH, encoding="utf-8").read()
+    covered = 0
+    for code in active:
+        if re.search(r"(?<![0-9A-Za-z_])" + re.escape(code) + r"(?![0-9A-Za-z_])", txt):
+            covered += 1
+        else:
+            issues.append("%s missing active harness code %s (qty > 0)" % (HARNESS_FILE, code))
+    links_checked = 0
+    for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", txt):
+        tgt = m.group(1).split("#", 1)[0].strip()
+        if not tgt or tgt.startswith(("http://", "https://", "mailto:")):
+            continue
+        links_checked += 1
+        resolved = os.path.normpath(os.path.join(ELEC_DIR, tgt))
+        if not os.path.exists(resolved):
+            issues.append("%s broken link: %s" % (HARNESS_FILE, tgt))
+    return issues, (covered, len(active), total_rows, total_pcs, links_checked)
 
 
 def main():
@@ -180,6 +218,13 @@ def main():
     rm_issues = _check_readme()
     print("electronics/README.md check: %d boards indexed, %d issues" % (len(BOARDS), len(rm_issues)))
     failures.extend(rm_issues)
+
+    h_issues, (h_cov, h_act, h_rows, h_pcs, h_links) = _check_harness()
+    print(
+        "HARNESS-001 check: %d/%d active cables (cables.csv %d rows, %d pcs), %d links verified, %d issues"
+        % (h_cov, h_act, h_rows, h_pcs, h_links, len(h_issues))
+    )
+    failures.extend(h_issues)
 
     if failures:
         print("\nFAILURES:")
