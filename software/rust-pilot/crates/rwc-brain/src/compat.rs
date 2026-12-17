@@ -5,7 +5,7 @@
 //! loopback addresses (`127.0.0.1`, `localhost`, `[::1]`) unless `allow_remote = true`.
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use rwc_core::BrainKind;
@@ -20,6 +20,8 @@ use crate::terra::{openai_tool_list, parse_openai_response};
 
 pub const DEFAULT_LOCAL_BASE_URL: &str = "http://127.0.0.1:11434/v1";
 pub const DEFAULT_LOCAL_MODEL: &str = "qwen2.5vl:7b";
+pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+pub const DEFAULT_IO_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct OpenAiCompatBackend {
     pub base_url: String,
@@ -35,7 +37,7 @@ impl OpenAiCompatBackend {
             base_url: base_url.into().trim_end_matches('/').to_owned(),
             model: model.into(),
             allow_remote,
-            timeout: Duration::from_secs(10),
+            timeout: DEFAULT_IO_TIMEOUT,
             frame_gate: FrameDiffGate::new(FrameDiffConfig::default()),
         }
     }
@@ -120,7 +122,17 @@ impl BrainBackend for OpenAiCompatBackend {
     }
 }
 
+fn contains_forbidden_http_chars(s: &str) -> bool {
+    s.bytes()
+        .any(|b| b == b'\r' || b == b'\n' || b == b'\0' || b.is_ascii_whitespace())
+}
+
 fn parse_http_url(url: &str) -> Result<(&str, u16, &str), BrainError> {
+    if contains_forbidden_http_chars(url) {
+        return Err(BrainError::Http(
+            "URL must not contain CR, LF, NUL, or ASCII whitespace".to_owned(),
+        ));
+    }
     let rest = url.strip_prefix("http://").ok_or_else(|| {
         BrainError::Http("only plain http:// is supported by local compat client".to_owned())
     })?;
@@ -128,29 +140,36 @@ fn parse_http_url(url: &str) -> Result<(&str, u16, &str), BrainError> {
         Some(idx) => (&rest[..idx], &rest[idx..]),
         None => (rest, "/"),
     };
-    if let Some(inner) = authority.strip_prefix('[') {
+    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
         let end = inner
             .find(']')
             .ok_or_else(|| BrainError::Http("malformed IPv6 host".to_owned()))?;
         let host = &inner[..end];
-        let port = match inner[end + 1..].strip_prefix(':') {
-            Some(p) => p
-                .parse::<u16>()
-                .map_err(|_| BrainError::Http("invalid port".to_owned()))?,
-            None => 80,
+        let tail = &inner[end + 1..];
+        let port = if tail.is_empty() {
+            80
+        } else if let Some(p) = tail.strip_prefix(':') {
+            p.parse::<u16>()
+                .map_err(|_| BrainError::Http("invalid port".to_owned()))?
+        } else {
+            return Err(BrainError::Http("malformed IPv6 authority".to_owned()));
         };
-        Ok((host, port, path))
+        (host, port)
     } else {
         match authority.rsplit_once(':') {
-            Some((h, p)) => Ok((
+            Some((h, p)) => (
                 h,
                 p.parse::<u16>()
                     .map_err(|_| BrainError::Http("invalid port".to_owned()))?,
-                path,
-            )),
-            None => Ok((authority, 80, path)),
+            ),
+            None => (authority, 80),
         }
+    };
+    if host.is_empty() || contains_forbidden_http_chars(host) || contains_forbidden_http_chars(path)
+    {
+        return Err(BrainError::Http("invalid HTTP host or path".to_owned()));
     }
+    Ok((host, port, path))
 }
 
 fn is_loopback_host(host: &str) -> bool {
@@ -169,18 +188,46 @@ pub fn post_local_http_json(
         return Err(BrainError::RemoteHostBlocked(host.to_owned()));
     }
     let payload = serde_json::to_vec(body).map_err(|e| BrainError::Codec(e.to_string()))?;
-    let connect_addr = if host == "::1" {
-        format!("[::1]:{port}")
+    let connect_addr = if host.contains(':') {
+        format!("[{host}]:{port}")
     } else {
         format!("{host}:{port}")
     };
-    let mut stream =
-        TcpStream::connect(&connect_addr).map_err(|e| BrainError::Http(e.to_string()))?;
-    let _ = stream.set_read_timeout(Some(timeout));
-    let _ = stream.set_write_timeout(Some(timeout));
+    let addrs: Vec<_> = connect_addr
+        .to_socket_addrs()
+        .map_err(|e| BrainError::Http(e.to_string()))?
+        .collect();
+    if addrs.is_empty() {
+        return Err(BrainError::Http("no socket addresses resolved".to_owned()));
+    }
+    let connect_timeout = timeout.min(DEFAULT_CONNECT_TIMEOUT);
+    let mut last_err = None;
+    let mut connected = None;
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, connect_timeout) {
+            Ok(s) => {
+                connected = Some(s);
+                break;
+            }
+            Err(e) => last_err = Some(e),
+        }
+    }
+    let mut stream = connected.ok_or_else(|| {
+        BrainError::Http(
+            last_err
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| "connection failed".to_owned()),
+        )
+    })?;
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(|e| BrainError::Http(e.to_string()))?;
+    stream
+        .set_write_timeout(Some(timeout))
+        .map_err(|e| BrainError::Http(e.to_string()))?;
 
     let header = format!(
-        "POST {path} HTTP/1.1\r\nHost: {host}:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "POST {path} HTTP/1.1\r\nHost: {connect_addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         payload.len()
     );
     let mut full_req = Vec::with_capacity(header.len() + payload.len());
@@ -333,5 +380,47 @@ mod tests {
         server.join().unwrap();
         assert_eq!(act.tool_calls[0].name, "move_arm");
         assert_eq!(act.tool_calls[0].arguments["pose"], "wave");
+    }
+
+    #[test]
+    fn compat_rejects_crlf_nul_and_whitespace_in_url() {
+        let bad_urls = [
+            "http://127.0.0.1:11434/v1\r\nX-Injected: 1",
+            "http://127.0.0.1:11434/v1\n/chat",
+            "http://127.0.0.1:11434/v1\r/chat",
+            "http://127.0.0.1:11434/v1\0/chat",
+            "http://127.0.0.1:11434/v1 /chat",
+            "http://127.0.0.1:11434/v1\t/chat",
+            "http://127.0.0.1\r\n:11434/v1",
+            "http://127.0.0.1 :11434/v1",
+            "http://:11434/v1",
+            "http://[::1]junk/v1",
+        ];
+        for url in bad_urls {
+            let err = post_local_http_json(url, &json!({}), true, DEFAULT_IO_TIMEOUT).unwrap_err();
+            assert!(
+                matches!(err, BrainError::Http(_)),
+                "expected Http error for {url:?}, got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn compat_default_timeouts_and_timed_connect_error() {
+        let backend = OpenAiCompatBackend::new(DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL, false);
+        assert_eq!(DEFAULT_CONNECT_TIMEOUT, Duration::from_secs(5));
+        assert_eq!(backend.timeout, Duration::from_secs(15));
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let closed_addr = listener.local_addr().unwrap();
+        drop(listener);
+        let err = post_local_http_json(
+            &format!("http://{closed_addr}/v1/chat/completions"),
+            &json!({}),
+            false,
+            Duration::from_millis(200),
+        )
+        .unwrap_err();
+        assert!(matches!(err, BrainError::Http(_)), "got {err:?}");
     }
 }
