@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="680" viewBox="0 0 1280 680">
+<title>RWC-H1A Base Board A Block Diagram (Draft)</title>
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#334155"/>
+</marker>
+<marker id="arr-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#b91c1c"/>
+</marker>
+<marker id="arr-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#15803d"/>
+</marker>
+<marker id="arr-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#1d4ed8"/>
+</marker>
+<marker id="arr-o" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c2410c"/>
+</marker>
+<marker id="arr-m" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+<path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#be185d"/>
+</marker>
+</defs>
+<rect x="0" y="0" width="1280" height="680" fill="#f8fafc"/>
+<rect x="18" y="14" width="1244" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+<text x="640" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 底盘板 A 原理图方框图（草案 BA-draft-0.1 · 整机 ×1）</text>
+<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">外形 60×56 mm（A12 4× M3×6，孔距取自 CAD） · 四轮舵机 S11–S14 星形并联（单线 1 Mbps TTL，不菊链）</text>
+<rect x="20" y="130" width="224" height="150" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
+<path d="M 28 130 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
+<line x1="20" y1="156" x2="244" y2="156" stroke="#dc2626" stroke-width="1"/>
+<text x="30" y="147" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">腰口 B 面（W50 · 350 mm）</text>
+<text x="30" y="173" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1A Mini-Fit Jr. 6P (→JB1):</text>
+<text x="30" y="189" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1-2: +12 V (2×16 AWG)</text>
+<text x="30" y="206" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  3: +5 V (1×20 AWG)</text>
+<text x="30" y="222" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  4-6: GND (3×16 AWG)</text>
+<text x="30" y="239" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">清单输入电容: ≤ 220 µF</text>
+<rect x="20" y="304" width="224" height="192" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+<path d="M 28 304 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
+<line x1="20" y1="330" x2="244" y2="330" stroke="#0284c7" stroke-width="1"/>
+<text x="30" y="321" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">腰口信号（W50 J1B）</text>
+<text x="30" y="347" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1B GH1.25-8P (→JB2 1:1):</text>
+<text x="30" y="363" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1-2: WAIST_USB DP/DN</text>
+<text x="30" y="380" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  3: WAIST_USB_GND (隔离)</text>
+<text x="30" y="396" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  4: BUS_SERVO (单线 TTL)</text>
+<text x="30" y="413" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  5: ID_1W (DS28E07)</text>
+<text x="30" y="429" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  6-7: I2C_SDA / SCL</text>
+<text x="30" y="446" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  8: SPARE (NC 未用)</text>
+<rect x="278" y="120" width="644" height="416" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" stroke-dasharray="9,5"/>
+<text x="294" y="141" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">底盘板 A PCB（base-board-a · 60×56 mm）</text>
+<rect x="296" y="158" width="286" height="128" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<path d="M 304 158 h 270 a 8 8 0 0 1 8 8 v 18 h -286 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
+<line x1="296" y1="184" x2="582" y2="184" stroke="#d97706" stroke-width="1"/>
+<text x="306" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">输入滤波 / ESD / 识别</text>
+<text x="306" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF15A + D2 SMF5.0A</text>
+<text x="306" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">C1 100µF + C2 10µF (留裕度)</text>
+<text x="306" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 TPD4E05U06 + D3/D4</text>
+<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07 (base-h1a, 0x1003)</text>
+<text x="306" y="267" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">port-boards UB2 须留 DNP</text>
+<rect x="296" y="308" width="286" height="100" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
+<path d="M 304 308 h 270 a 8 8 0 0 1 8 8 v 18 h -286 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
+<line x1="296" y1="334" x2="582" y2="334" stroke="#16a34a" stroke-width="1"/>
+<text x="306" y="325" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">3.3 V 降压（U3）</text>
+<text x="306" y="351" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">TLV62569DBVR (5V → 3.33V)</text>
+<text x="306" y="367" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 µH · 100k/22k · 最大 2 A</text>
+<text x="306" y="384" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">供 IMU（同核心板 H U2）</text>
+<rect x="296" y="428" width="286" height="90" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
+<path d="M 304 428 h 270 a 8 8 0 0 1 8 8 v 18 h -286 v -18 a 8 8 0 0 1 8 -8 z" fill="#f1f5f9"/>
+<line x1="296" y1="454" x2="582" y2="454" stroke="#64748b" stroke-width="1"/>
+<text x="306" y="445" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#334155">可选 DN4 USB（J4 · DNP）</text>
+<text x="306" y="471" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">GH1.25-4P (1:+5V 2:D- 3:D+ 4:UGND)</text>
+<text x="306" y="487" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R1 0Ω (DNP 单点接 GND)</text>
+<text x="306" y="504" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">对应 99-rwc.rules rwc-cam-waist</text>
+<rect x="614" y="158" width="290" height="154" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+<path d="M 622 158 h 274 a 8 8 0 0 1 8 8 v 18 h -290 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
+<line x1="614" y1="184" x2="904" y2="184" stroke="#7c3aed" stroke-width="1"/>
+<text x="624" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">6 轴 I²C IMU（U4 · 0x6A）</text>
+<text x="624" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">SA0=GND (0x6A), CS=+3V3 (I²C)</text>
+<text x="624" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 kΩ 上拉在核心板 H</text>
+<text x="624" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">core.cpp 寄存器假设 (LSM6DSx):</text>
+<text x="624" y="250" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  0x0F WHO_AM_I ∈ {0x6A,0x6C,0x69}</text>
+<text x="624" y="267" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  0x10=0x40 (104 Hz, ±2 g), 0x28 读</text>
+<text x="624" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">型号待选 (base-h1a.json 未定)</text>
+<rect x="614" y="336" width="290" height="182" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+<path d="M 622 336 h 274 a 8 8 0 0 1 8 8 v 18 h -290 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
+<line x1="614" y1="362" x2="904" y2="362" stroke="#d97706" stroke-width="1"/>
+<text x="624" y="353" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">四路并联总线母排</text>
+<text x="624" y="379" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">4× PH2.0-3P 直接并联 (不菊链):</text>
+<text x="624" y="395" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  +12V / GND / BUS_SERVO</text>
+<text x="624" y="412" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J2A: S11 右前 (W51, 420 mm)</text>
+<text x="624" y="428" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J2B: S12 左前 (W51, 420 mm)</text>
+<text x="624" y="445" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3A: S13 左后 (W52, 470 mm)</text>
+<text x="624" y="461" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3B: S14 右后 (W52, 470 mm)</text>
+<text x="624" y="478" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">单线断不影响其余三轮</text>
+<rect x="960" y="130" width="300" height="160" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
+<path d="M 968 130 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
+<line x1="960" y1="156" x2="1260" y2="156" stroke="#dc2626" stroke-width="1"/>
+<text x="970" y="147" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">前两轮（W51 · 各 420 mm）</text>
+<text x="970" y="173" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ST3215 轮式模式 (12 V):</text>
+<text x="970" y="189" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J2A → w1_fr 右前 (ID 11, 45°)</text>
+<text x="970" y="206" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J2B → w2_fl 左前 (ID 12, 135°)</text>
+<text x="970" y="222" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">核对 PH2.0-3P 1:GND / 3:BUS</text>
+<text x="970" y="239" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">sign 首台逐轮核对</text>
+<rect x="960" y="314" width="300" height="132" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
+<path d="M 968 314 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
+<line x1="960" y1="340" x2="1260" y2="340" stroke="#dc2626" stroke-width="1"/>
+<text x="970" y="331" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">后两轮（W52 · 各 470 mm）</text>
+<text x="970" y="357" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ST3215 轮式模式 (12 V):</text>
+<text x="970" y="373" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3A → w3_rl 左后 (ID 13, 225°)</text>
+<text x="970" y="390" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3B → w4_rr 右后 (ID 14, 315°)</text>
+<text x="970" y="406" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">经摆梁留 30 mm U 弯</text>
+<rect x="960" y="466" width="300" height="70" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
+<path d="M 968 466 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#f1f5f9"/>
+<line x1="960" y1="492" x2="1260" y2="492" stroke="#64748b" stroke-width="1"/>
+<text x="970" y="483" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#334155">安装孔 A12（H1–H4）</text>
+<text x="970" y="509" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">4× M3×6 (NC 悬空)，孔距取自 CAD</text>
+<path d="M 244.0 204.0 L 296.0 204.0" fill="none" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#arr-r)"/>
+<path d="M 244.0 400.0 L 262.0 400.0 L 262.0 248.0 L 296.0 248.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>
+<path d="M 582.0 218.0 L 614.0 218.0" fill="none" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arr)"/>
+<path d="M 582.0 358.0 L 614.0 358.0" fill="none" stroke="#15803d" stroke-width="1.6" marker-end="url(#arr-g)"/>
+<path d="M 904.0 386.0 L 938.0 386.0 L 938.0 210.0 L 960.0 210.0" fill="none" stroke="#b91c1c" stroke-width="2.0" marker-end="url(#arr-r)"/>
+<path d="M 904.0 420.0 L 938.0 420.0 L 938.0 380.0 L 960.0 380.0" fill="none" stroke="#b91c1c" stroke-width="2.0" marker-end="url(#arr-r)"/>
+<rect x="260.2" y="185.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="270.0" y="196.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">6P</text>
+<rect x="252.2" y="315.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="262.0" y="326.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#0284c7">8P</text>
+<rect x="585.3" y="199.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="598.0" y="210.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#6d28d9">I2C</text>
+<rect x="585.3" y="339.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="598.0" y="350.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#15803d">3V3</text>
+<rect x="927.3" y="189.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="940.0" y="200.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">W51</text>
+<rect x="927.3" y="359.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="940.0" y="370.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">W52</text>
+<rect x="20" y="562" width="1240" height="96" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
+<text x="34" y="588" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">重要澄清：cables.csv 将 W51/W52 俗称“总线 A/B”，实际 4 路共享同一根腰口 BUS_SERVO（核心板 UART1 总线 A），非双路 UART 亦非 RS485。</text>
+<text x="34" y="610" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">信号完整性：4 支 420/470 mm 星形并联支线在 1 Mbps 下的反射与振铃须在首台用示波器实测；W53 数量为 0（已含于 W51/W52）。</text>
+<text x="34" y="632" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">未闭合项：3 个 TBD-PINOUT 符号（3 实例：DS28E07、SMF15A、IMU_6AXIS_LSM6DSX）；IMU 型号待定；H1–H4 孔距待从底盘板仓 CAD 提取。</text>
+</svg>

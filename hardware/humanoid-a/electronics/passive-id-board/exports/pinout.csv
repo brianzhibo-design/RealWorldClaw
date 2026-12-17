@@ -1,0 +1,27 @@
+ref,value,lib_id,sheet_path,pin_num,pin_name,pin_type,net,pin_verified,footprint
+D1,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,ID_1W,verified-core-board-lib,Diode_SMD:D_SOD-523
+D1,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,1,Pin_1,passive,ID_1W,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,2,Pin_2,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,3,Pin_3,passive,USB_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,4,Pin_4,passive,USB_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,5,Pin_5,passive,USB_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,/,6,Pin_6,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J2,PAD_TIP_T1,RWC_Passive_ID:Conn_01x01,/,1,Pin_1,passive,Net-(J2-Pad1),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-4P_G1,RWC_Passive_ID:Conn_01x04,/,1,Pin_1,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-4P_G1,RWC_Passive_ID:Conn_01x04,/,2,Pin_2,passive,Net-(J3-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-4P_G1,RWC_Passive_ID:Conn_01x04,/,3,Pin_3,passive,Net-(J3-Pad3),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-4P_G1,RWC_Passive_ID:Conn_01x04,/,4,Pin_4,passive,USB_GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+R1,0R_T1,Device:R,/,1,,passive,USB_GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R1,0R_T1,Device:R,/,2,,passive,Net-(J2-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+TP1,ID_1W,Connector:TestPoint,/,1,1,passive,ID_1W,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP2,USB_GND,Connector:TestPoint,/,1,1,passive,USB_GND,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP3,GND,Connector:TestPoint,/,1,1,passive,GND,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+U1,DS28E07 (TBD-PINOUT),RWC_Passive_ID:DS28E07,/,1,IO,bidirectional,ID_1W,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U1,DS28E07 (TBD-PINOUT),RWC_Passive_ID:DS28E07,/,2,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,1,I/O1,passive,USB_DN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,2,GND,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,3,I/O2,passive,USB_DP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,4,I/O2,passive,Net-(J3-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,5,VBUS,passive,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,6,I/O1,passive,Net-(J3-Pad2),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6

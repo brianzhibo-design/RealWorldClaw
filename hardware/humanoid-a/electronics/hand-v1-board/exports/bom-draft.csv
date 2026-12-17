@@ -1,0 +1,39 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,1,C1,22u/25V,Device:C,Capacitor_SMD:C_1206_3216Metric,verified-core-board-lib,Capacitor,32.1 uF total leaves margin under 47 uF hand-v1 manifest limit
+DRAFT - unpriced / not merged into main BOM,1,C2,10u/25V,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,7,"C3,C5,C8,C9,C10,C11,C12",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C4,10u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C6,4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C7,22u,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,D1,SMF15A (TBD-PINOUT),RWC_Hand_V1:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D2,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D3,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,ID_1W ESD
+DRAFT - unpriced / not merged into main BOM,1,D4,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,I2C_SDA ESD
+DRAFT - unpriced / not merged into main BOM,1,D5,SS34 (TBD-PINOUT),RWC_Hand_V1:D_FLYBACK,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Schottky flyback diode >=3 A >=40 V (part TBD),"Pump flyback diode (K->PUMP_V12, A->PUMP_SW)"
+DRAFT - unpriced / not merged into main BOM,1,D6,SS34 (TBD-PINOUT),RWC_Hand_V1:D_FLYBACK,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Schottky flyback diode >=3 A >=40 V (part TBD),"Valve flyback diode (K->+12V, A->VALVE_SW)"
+DRAFT - unpriced / not merged into main BOM,1,D7,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,I2C_SCL ESD
+DRAFT - unpriced / not merged into main BOM,1,D8,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,
+DRAFT - unpriced / not merged into main BOM,1,J1A,Mini-Fit_6P_V1,RWC_Hand_V1:Conn_02x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,Mini-Fit Jr. 6P wrist power (matches JB1),From V1 wrist B-side JB1 (add harness row to cables.csv for V1 option kit)
+DRAFT - unpriced / not merged into main BOM,1,J1B,GH1.25-8P_V1,RWC_Hand_V1:Conn_01x08,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-8P wrist signal (matches JB2),"From V1 wrist B-side JB2 1:1 (USB, BUS, SPARE unused -> NC)"
+DRAFT - unpriced / not merged into main BOM,1,J2,PH2.0-2P_PUMP,RWC_Hand_V1:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (pump / NO valve / NTC),"12 V 370 diaphragm vacuum pump (1=PUMP_V12, 2=PUMP_SW)"
+DRAFT - unpriced / not merged into main BOM,1,J3,PH2.0-2P_VALVE_NO,RWC_Hand_V1:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (pump / NO valve / NTC),"12 V 2/3-way NORMALLY-OPEN valve (vents on 12 V loss / E-stop; 1=+12V, 2=VALVE_SW)"
+DRAFT - unpriced / not merged into main BOM,1,J4,GH1.25-2P_NTC,RWC_Hand_V1:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,2-pin connector (pump / NO valve / NTC),"10 k NTC near 370 pump motor (hand-v1 prop[3] temp, pump_temp_max=60 C)"
+DRAFT - unpriced / not merged into main BOM,1,J5,GH1.25-4P_SWD,RWC_Hand_V1:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P SWD debug/flash header,"SWD debug/flash header (1=+3V3, 2=SWDIO, 3=SWCLK, 4=GND)"
+DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1008_2520Metric,verified-core-board-lib,3.3 V buck inductor,
+DRAFT - unpriced / not merged into main BOM,1,Q1,NMOS_3A (TBD-PINOUT),RWC_Hand_V1:NMOS_PWR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Logic-level N-MOSFET >=3 A >=30 V (e.g. AO3400A; part TBD),Low-side pump switch (OFF on reset via R9)
+DRAFT - unpriced / not merged into main BOM,1,Q2,NMOS_3A (TBD-PINOUT),RWC_Hand_V1:NMOS_PWR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Logic-level N-MOSFET >=3 A >=30 V (e.g. AO3400A; part TBD),Low-side NO-valve switch (de-energized=VENT on reset via R11)
+DRAFT - unpriced / not merged into main BOM,1,R1,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R2,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R3,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R4,4.7k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Private I2C pull-up (isolated from host bus)
+DRAFT - unpriced / not merged into main BOM,1,R5,4.7k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R6,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% NTC divider pull-up
+DRAFT - unpriced / not merged into main BOM,1,R7,0.1,Device:R,Resistor_SMD:R_2512_6332Metric,verified-core-board-lib,Resistor,"1% 1 W pump shunt (900 mA -> 90 mV, 81 mW; valve is ahead of shunt)"
+DRAFT - unpriced / not merged into main BOM,2,"R8,R10",100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Gate damping
+DRAFT - unpriced / not merged into main BOM,1,R9,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Keep pump OFF during MCU reset
+DRAFT - unpriced / not merged into main BOM,1,R11,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Keep NO valve de-energized (vented) on reset
+DRAFT - unpriced / not merged into main BOM,1,U2,DS28E07 (TBD-PINOUT),RWC_Hand_V1:DS28E07,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,1-Wire EEPROM (hand-v1 VID=1 PID=4354 port_kind=4),hand-v1: VID=1 PID=4354 port_kind=4 flags=0x0E i2c=0x40 digest=228e08cb658bbc21
+DRAFT - unpriced / not merged into main BOM,1,U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,5 V to 3.33 V 2 A buck,
+DRAFT - unpriced / not merged into main BOM,1,U4,MCU_0x40 (TBD-PINOUT),RWC_Hand_V1:MCU_SMART_I2C,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Smart-module MCU (I2C 0x40, 500 ms WDT; part & fw TBD)","I2C slave 0x40, 500 ms WDT (0x07/0x08), STOP=0x05<-0x02; model & fw TBD"
+DRAFT - unpriced / not merged into main BOM,1,U5,INA219AIDCNR,Sensor_Energy:INA219AxDCN,Package_TO_SOT_SMD:SOT-23-8,verified-core-board-lib,12 V pump high-side current monitor (private I2C 0x45),"Private I2C 0x45 (A0=A1=+3V3); measures 12 V pump current (0..2 A, limit 900 mA)"
+DRAFT - unpriced / not merged into main BOM,1,U6,VAC_SNS (TBD-PINOUT),RWC_Hand_V1:PRESS_VAC_SENSOR,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Gauge vacuum sensor -100..0 kPa (XGZP6847A-class; part TBD),Gauge vacuum sensor -100..0 kPa (target -70..-10 kPa; model TBD)

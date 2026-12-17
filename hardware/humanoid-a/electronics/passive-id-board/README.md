@@ -1,0 +1,26 @@
+# RWC-H1A 无源识别小板（Passive ID Board，`T1` / `G1` 共用，草案 `PID-draft-0.1`）
+
+> **DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
+
+RWC-H1A 选配 **T1 触控笔**（`tool-t1`，`0x1103`）与 **G1 通用腕座**（`tool-g1`，`0x1104`）共用的 `10 × 10 mm` 无源识别小板原理图最小草案（估重约 `0.4 g`，两款各按不同贴装变体生产并烧录各自 `DS28E07` 镜像）。默认基础贴装仅 3 件（`J1`、`U1`、`D1`）；`T1` 与 `G1` 专用选件默认均标 `DNP`。
+
+> **安全警示（`core.cpp` 实核）**：当前主控固件对 `class=6` 无源工具（`T1`/`G1`）接入腕口时**仍会同时打开 `5 V` 与 `12 V` 供电**。`T1`/`G1` 腕口插头内 B 面 `B2` 的 `12 V` 焊盘**处于带电状态**，组装时**必须保持悬空并可靠绝缘**，严禁接入本小板或金属件。
+
+## 文件清单
+
+- `passive-id-board.kicad_pro` / `passive-id-board.kicad_sch` / `sym-lib-table`：KiCad 10 单页 A3（`420 × 297 mm`）原理图（`version 20260306` / `generator_version 10.0`）。
+- [`lib/RWC_Passive_ID.kicad_sym`](lib/RWC_Passive_ID.kicad_sym) 与 [`lib/README.md`](lib/README.md)：4 个工程本地符号（含 1 个 `TBD-PINOUT` / 1 实例），**全部由本目录脚本原生生成，无 KiCad 符号库派生项**，按 **CERN-OHL-W-2.0** 发布。
+- `tools/{build_lib.py,build.py,draw_svg.py,verify_sch.py}`：纯 Python 标准库确定性生成与独立校验脚本（只读复用 `../core-board-h/tools/`）。
+- `exports/{pinout.csv,netlist-draft.csv,bom-draft.csv,block-diagram.svg}`：导出引脚表（26 行）、网表（9 网）、草案 BOM（7 行：3 贴装 + 4 `DNP` = 7 件，未计入整机主 BOM）与方框图。
+- [`设计说明.md`](设计说明.md)：`T1`/`G1` 变体贴装矩阵、腕口焊盘接线、`core.cpp` 带电警示、可选省略方案与 `TBD-PINOUT` 清单。
+
+## 重新生成与校验
+
+```sh
+python3 -B hardware/humanoid-a/electronics/passive-id-board/tools/build.py
+python3 -B hardware/humanoid-a/electronics/passive-id-board/tools/verify_sch.py
+```
+
+## 许可证
+
+- 本目录全部文件（含 `.kicad_sch`、`lib/RWC_Passive_ID.kicad_sym`、脚本、导出文件与文档）按 **CERN-OHL-W-2.0** 发布；详见 [`lib/README.md`](lib/README.md) 与仓库根目录 [`LICENSING.md`](../../../../LICENSING.md)。
