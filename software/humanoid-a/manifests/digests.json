@@ -25,7 +25,7 @@
   "product_id": 4353,
   "model": "RWC-HAND-P1",
   "manifest_version": "1.0.0",
-  "manifest_digest": "240cdf9ed9ef6688"
+  "manifest_digest": "a3d321c492e34066"
  },
  "hand-v1": {
   "vendor_id": 1,
@@ -40,5 +40,12 @@
   "model": "RWC-TOOL-T1",
   "manifest_version": "1.0.0",
   "manifest_digest": "433774ff413c7e14"
+ },
+ "tool-g1": {
+  "vendor_id": 1,
+  "product_id": 4356,
+  "model": "RWC-TOOL-G1",
+  "manifest_version": "1.0.0",
+  "manifest_digest": "419e2daafe61b644"
  }
 }

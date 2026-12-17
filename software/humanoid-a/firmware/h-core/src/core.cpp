@@ -42,6 +42,7 @@ constexpr float BATT_WARN = 10.8f, BATT_CUT = 9.9f;
 constexpr uint16_t GRIP_TORQUE_CAP = 150;
 // 软指（Fin Ray，p.kit == 1）固件侧夹持力上限（N），与 hand-p1.json x_h.finray_force_max 一致。
 constexpr double FINRAY_FORCE_MAX = 8.0;
+constexpr uint32_t OVER_FORCE_BACKOFF_MS = 200;
 constexpr uint8_t NAU_ERR_MAX = 3;
 // 底盘 halt 写入的轮舵机加速度寄存器 sts::ACC（0x29）：按 STS3215 手册 1 单位 = 100 steps/s²（未实测）。
 // 73 × 100 / 4096 × 2π × 50 mm/s² ≈ 560 mm/s²（轮缘）≈ 792 mm/s²（45° X 全向直行，≤ accel_max 800 mm/s²，避免 0 = 无限制急刹）。
@@ -285,37 +286,63 @@ void Core::h_hello(const mp::Doc& d, uint16_t ref) {
 }
 
 void Core::h_list_ports(uint16_t ref) {
-  mp::Writer w(tx_, sizeof(tx_));
-  w.map(2);
-  w.str("ports");
-  w.arr(NPORT);
-  for (auto& p : ports_) {
-    bool rec = p.rec_ok && p.st != PState::Empty && p.st != PState::Detect;
-    int n = 3 + (p.detail[0] ? 1 : 0) + (PARENT[p.id] >= 0 ? 1 : 0) + (rec ? 5 : 0);
-    w.map(static_cast<uint32_t>(n));
-    w.kvi("port", p.id);
-    w.kv("kind", KIND_NAME[KIND[p.id]]);
-    w.kv("state", pstate_name(p.st));
-    if (p.detail[0]) w.kv("detail", p.detail);
-    if (PARENT[p.id] >= 0) w.kvi("parent", PARENT[p.id]);
-    if (rec) {
-      char model[17] = {0};
-      std::memcpy(model, p.rec + 0x20, 16);
-      w.kv("model", model);
-      w.kvi("vid", rd16(p.rec + 6));
-      w.kvi("pid", rd16(p.rec + 8));
-      uint32_t serial = static_cast<uint32_t>(p.rec[12]) | (static_cast<uint32_t>(p.rec[13]) << 8) |
-                        (static_cast<uint32_t>(p.rec[14]) << 16) | (static_cast<uint32_t>(p.rec[15]) << 24);
-      w.kvi("serial", serial);
-      w.str("digest"); w.bin(p.rec + 0x30, 8);
+  constexpr size_t MAX_PAYLOAD = MAX_FRAME - HDR_LEN - 4;
+  auto encode = [&](mp::Writer& wr, bool include_detail, size_t max_detail) {
+    wr.map(2);
+    wr.str("ports");
+    wr.arr(NPORT);
+    for (auto& p : ports_) {
+      bool rec = p.rec_ok && p.st != PState::Empty && p.st != PState::Detect;
+      char dtmp[sizeof(Port::detail)] = {0};
+      if (include_detail && p.detail[0] && max_detail > 0) {
+        size_t len = std::strlen(p.detail);
+        size_t take = len < max_detail ? len : max_detail;
+        if (take >= sizeof(dtmp)) take = sizeof(dtmp) - 1;
+        std::memcpy(dtmp, p.detail, take);
+        dtmp[take] = 0;
+        utf8_trim(dtmp);
+      }
+      bool has_d = dtmp[0] != 0;
+      int n = 3 + (has_d ? 1 : 0) + (PARENT[p.id] >= 0 ? 1 : 0) + (rec ? 5 : 0);
+      wr.map(static_cast<uint32_t>(n));
+      wr.kvi("port", p.id);
+      wr.kv("kind", KIND_NAME[KIND[p.id]]);
+      wr.kv("state", pstate_name(p.st));
+      if (has_d) wr.kv("detail", dtmp);
+      if (PARENT[p.id] >= 0) wr.kvi("parent", PARENT[p.id]);
+      if (rec) {
+        char model[17] = {0};
+        std::memcpy(model, p.rec + 0x20, 16);
+        wr.kv("model", model);
+        wr.kvi("vid", rd16(p.rec + 6));
+        wr.kvi("pid", rd16(p.rec + 8));
+        uint32_t serial = static_cast<uint32_t>(p.rec[12]) | (static_cast<uint32_t>(p.rec[13]) << 8) |
+                          (static_cast<uint32_t>(p.rec[14]) << 16) | (static_cast<uint32_t>(p.rec[15]) << 24);
+        wr.kvi("serial", serial);
+        wr.str("digest"); wr.bin(p.rec + 0x30, 8);
+      }
     }
+    wr.str("core");
+    wr.map(4);
+    wr.kv("vbat", static_cast<double>(hal_.vbat()));
+    wr.kvb("estop", estop_);
+    wr.str("safe_stop"); safe_list(wr, safe_);
+    wr.kvi("frame_errors", dfr_.errors);
+  };
+  mp::Writer w(tx_, MAX_PAYLOAD);
+  encode(w, true, sizeof(Port::detail) - 1);
+  if (!w.ok()) {
+    // 多口同时带长 detail 超出 1011 B 载荷上限：按口均分剩余预算并按 UTF-8 边界截断，避免整帧静默丢弃
+    size_t ndet = 0;
+    for (const auto& p : ports_) if (p.detail[0]) ++ndet;
+    mp::Writer wb(tx_, MAX_PAYLOAD);
+    encode(wb, false, 0);
+    size_t base = wb.ok() ? wb.size() : MAX_PAYLOAD;
+    size_t per = (ndet && base < MAX_PAYLOAD) ? (MAX_PAYLOAD - base) / ndet : 0;
+    size_t cap = per > 9 ? per - 9 : 0;                      // "detail" 键 7 B + str8 头最多 2 B = 9 B
+    w = mp::Writer(tx_, MAX_PAYLOAD);
+    encode(w, cap > 0, cap);
   }
-  w.str("core");
-  w.map(4);
-  w.kv("vbat", static_cast<double>(hal_.vbat()));
-  w.kvb("estop", estop_);
-  w.str("safe_stop"); safe_list(w, safe_);
-  w.kvi("frame_errors", dfr_.errors);
   send(PORTS, w, ref);
 }
 
@@ -888,6 +915,7 @@ void Core::attach_ready(Port& p) {
   p.teach_on = p.teach_btn = false;
   p.holding = false;
   p.force = 0;
+  p.t_over_force = 0;
   p.nau_err = 0;
   p.smart_last_ev = -1;
   std::memset(p.sp, 0, sizeof(p.sp));
@@ -1594,10 +1622,13 @@ void Core::monitor(Port& p) {
     bool hl, hh;
     effective_limit(p, li, lo, hi, hl, hh);
     const double mg = p.spec->limits[li].margin + 1e-6;       // 关节角：命令可到上限，读回超过上限 + 余量才算越限
-    bool over = (hh && v > hi + mg) || (hl && v < lo - mg);
+    const bool over_hi = hh && v > hi + mg;
+    const bool over_lo = hl && v < lo - mg;
+    const bool over = over_hi || over_lo;
+    const char* id = p.spec->props[pi].id;
+    const bool is_gf = eq(id, "grip_force");
     if (over && !p.over[pi]) {
       p.over[pi] = true;
-      const char* id = p.spec->props[pi].id;
       char why[40];
       sfmt(why, sizeof(why), "%s 越限", id);
       if (p.run.active) finish(p, "aborted", E_LIMIT, why);
@@ -1609,15 +1640,16 @@ void Core::monitor(Port& p) {
           if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
         power(p.id, false, false);                           // power_off：不仅发 STOP/断力，还切断该口 5 V 与 12 V
       }
-      if (eq(id, "grip_force") && p.torque && p.output) {   // 夹爪过力：除了停，再松 2 mm 卸力
+      if (is_gf && p.torque && p.output) {                   // 夹爪过力：除了停，再松 2 mm 卸力
         p.width = clampf(p.width + 2.0f, 0.0f, OPEN_MM);
         p.wtarget = p.width;
+        p.t_over_force = hal_.millis();
         servos_goal(p);
       }
-      const char* ev = eq(id, "grip_force") ? "over_force" : eq(id, "tilt") ? "tilt_stop"
+      const char* ev = is_gf ? "over_force" : eq(id, "tilt") ? "tilt_stop"
                      : !std::strncmp(id, "temp", 4) ? "overheat" : "";
       if (!has_event(p, ev)) ev = "limit_exceeded";
-      Kv kv[3] = {ks("property", id), kf("value", v), kf("limit", hh ? hi : lo)};
+      Kv kv[3] = {ks("property", id), kf("value", v), kf("limit", over_lo ? lo : hi)};
       emit(p.id, ev, "core", "critical", kv, 3);
       if (cut) {
         p.st = PState::Fault;
@@ -1625,8 +1657,17 @@ void Core::monitor(Port& p) {
         sfmt(p.detail, sizeof(p.detail), "%s，已断电", why);
         return;
       }
+    } else if (over && is_gf && p.torque && p.output && p.width < OPEN_MM - 1e-4f) {
+      uint32_t now = hal_.millis();
+      if (now - p.t_over_force >= OVER_FORCE_BACKOFF_MS) {   // 持续过力：每 200 ms 再松 2 mm，直到全开或力回落
+        p.width = clampf(p.width + 2.0f, 0.0f, OPEN_MM);
+        p.wtarget = p.width;
+        p.t_over_force = now;
+        servos_goal(p);
+      }
     } else if (!over) {
       p.over[pi] = false;
+      if (is_gf) p.t_over_force = 0;
     }
   }
 }

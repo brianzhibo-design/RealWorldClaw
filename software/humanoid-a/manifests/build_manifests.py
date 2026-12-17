@@ -340,6 +340,8 @@ def hand_p1():
         limit_exceeded(),
         event("grasp_lost", 1, "warning", "夹着的东西滑掉了（夹持力从 0.5 N 以上掉到 0.5 N 及以下）", "Object slipped out",
               data=[num("force", "N", [0, 50], "夹持力", "Force")]),
+        event("overheat", 2, "critical", "夹爪舵机过热，已停止", "Gripper servo overheated; stopped",
+              data=over_data("°C"), reaction="stop", source="core"),
         event("disconnected", 255, "warning", "手部模块掉线或被拔出", "Hand module disconnected", data=[txt("reason", "断开原因", "Why it disconnected")], source="core"),
     ]
     return {
@@ -438,6 +440,31 @@ def tool_t1():
     }
 
 
+# ------------------------------------------------------------------ 工具：通用 1/4″-20 腕座（被动，只有识别芯片）
+def tool_g1():
+    return {
+        "rwc_manifest": "2.0",
+        "identity": identity(0x1104, "RWC-TOOL-G1", "passive_tool", "通用 1/4″-20 腕座", "Universal 1/4\"-20 wrist mount"),
+        "interface": {"type": "passive"},
+        "power": {"v5_max_ma": 0, "v5_peak_ma": 0, "v12_max_ma": 0, "v12_peak_ma": 0, "input_cap_uf": 0, "reports_current": False},
+        "mechanical": {"size": "H", "fixation": "locked", "lock_means": ["h_latch"]},
+        "limits": [], "properties": [], "actions": [], "events": [
+            event("disconnected", 255, "warning", "工具被拔出", "Tool removed", data=[txt("reason", "断开原因", "Why it disconnected")], source="core")],
+        "x_h": {"port_kind": "wrist",
+                "note": "无源：仅含 DS28E07 识别芯片（与 T1 同规格，无自研 MCU）；中心 Φ23.0 mm 过线孔支持可选无源腕口 USB 2.0 透传"},
+        "x_tool": {"tcp_offset_mm": [0.0, 0.0, 50.0],
+                   "frame": "腕口坐标：z 沿腕座朝外；50.0 mm 为硬质 PETG 顶安装面（1.5 mm TPU 防滑垫未压紧高出 0.5 mm 至 50.5 mm，锁紧后压平至 50.0 mm）",
+                   "mount": "1/4\"-20 × 1/2\"（12.7 mm，ISO 1222 螺柱伸出 4.9 mm 至 z = 54.9 mm）；2 × Φ3.1 × 5 mm 防转销孔（y = ±14.0 mm）",
+                   "envelope_mm": {"body_dia": 64.0, "body_h": 46.0, "pad_dia": 48.0, "mounted_h_uncompressed": 62.9, "bore_dia": 23.0},
+                   "mass_g": 82,
+                   "mass_note": "含腕口插头组件与 4× M3×8 + 4× M3×5.7 紧固件约 82 g（不含 M3 紧固件 77.2 g，仅模块本体 49.7 g；模型估重，未称重）",
+                   "payload_max_g": 300,
+                   "payload_recommended_g": 150,
+                   "agent_tools": []},
+        "package_ref": "rwc-tool-g1",
+    }
+
+
 def canonical(m) -> bytes:
     return json.dumps(m, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -445,7 +472,7 @@ def canonical(m) -> bytes:
 def main():
     out = {}
     for fn, name in ((head, "head-h1a"), (arm, "arm-h1a"), (base, "base-h1a"), (hand_p1, "hand-p1"), (hand_v1, "hand-v1"),
-                     (tool_t1, "tool-t1")):
+                     (tool_t1, "tool-t1"), (tool_g1, "tool-g1")):
         m = fn()
         with open(os.path.join(HERE, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(m, f, ensure_ascii=False, indent=1)

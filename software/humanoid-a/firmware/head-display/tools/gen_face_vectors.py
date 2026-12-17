@@ -11,10 +11,22 @@ from rwc_h1a.face import EXPRESSIONS, SimFace  # noqa: E402
 cases = []        # (bytes, expect, reply_prefix)
 
 
+class _CaptureFace(SimFace):
+    """捕获真正发往屏端的未脱敏载荷（SimFace.history 会脱敏 code/qr）。"""
+
+    def __init__(self, face_type="F0"):
+        super().__init__(face_type)
+        self.wire = []
+
+    def send(self, msg):
+        self.wire.append(dict(msg))
+        return super().send(msg)
+
+
 def sent(fn, face="F1"):
-    f = SimFace(face)
+    f = _CaptureFace(face)
     fn(f)
-    return [(json.dumps(m, ensure_ascii=False) + "\n").encode("utf-8") for m in f.history], f.history
+    return [(json.dumps(m, ensure_ascii=False) + "\n").encode("utf-8") for m in f.wire], f.wire
 
 
 def add_calls(fn, expects, face="F1"):
