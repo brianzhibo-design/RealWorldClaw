@@ -169,9 +169,9 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 见 `rwc_h1a/client.py`。
 
 1. 客户端不用系统的证书库，也不核对主机名（`verify_mode = CERT_NONE`、`check_hostname = False`），改为自己算对方证书的 SHA-256 指纹。
-2. 配对时，`rwc pair` 把看到的指纹记进 `robots.json` 的 `fingerprint` 字段（见 4.4）。
-3. 之后每次连接，如果记录里有指纹，就和对方证书的指纹比较（不区分大小写）。对不上就抛出 `PinError`，连接立即关闭，不发送任何请求，令牌不会发出去。
-4. 命令行遇到 `PinError` 打印“安全检查不过：…”并以退出码 3 结束；MCP 桥把它作为 `E_LINK` 错误交给 agent（见 `rwc_h1a/cli.py`、`rwc_h1a/mcp_server.py`）。
+2. 配对时，`rwc pair` 把看到的指纹记进 `robots.json` 的 `fingerprint` 字段（见 4.4）；仅首次拉取 `/v1/info` 核对指纹前临时启用 `insecure_no_pin=True`，核对通过后立即钉扎并关闭该标志。
+3. 之后每次 `https://` 连接**必须**提供 `fingerprint`（否则 `RobotAPI` 拒绝连接并抛出 `PinError`，除非显式传入 `insecure_no_pin=True`；`rwc-mcp --url https://` 同样要求 `--fingerprint`，除非显式加 `--insecure-no-pin`）。对比不区分大小写；对不上就抛出 `PinError`，连接立即关闭，不发送任何请求，令牌不会发出去。
+4. 命令行遇到 `PinError` 打印“安全检查不过：…”并以退出码 3 结束；MCP 桥把它作为 `E_LINK` 错误交给 agent（见 `rwc_h1a/cli.py`、`rwc_h1a/mcp_server.py`）。`rwc-mcp` 支持 `--token-file` 与 `RWC_TOKEN` 环境变量，避免把令牌暴露在命令行 `ps` 中（见 API-001 1.1）。
 5. 客户端用明文 `http` 的唯一例外是本机（`127.0.0.1`、`localhost`、`::1`），给模拟器用。
 
 ### 3.4 首次配对时的指纹核对
@@ -218,7 +218,8 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 | 调用 `robot_status`、`list_modules` | 是 | 是 | 是 |
 | 拍照 `GET /v1/camera/...`、`camera_snapshot` | 否 | 是（配对窗口开着时否，见 4.2） | 是 |
 | 调用动作工具（转头、移动底盘、手臂、手、触控笔） | 否 | 是 | 是 |
-| 调用 `face`、`say`、模块生成的工具 | 否 | 是 | 是 |
+| 调用 `face` | 否 | 是（配对/确认期间否，见 4.2） | 是（配对/确认期间否，见 4.2） |
+| 调用 `say`、模块生成的工具 | 否 | 是 | 是 |
 | 看审计日志 `GET /v1/audit` | 否 | 否 | 是 |
 | 列出令牌 `GET /v1/tokens` | 否 | 否 | 是 |
 | 吊销令牌 `DELETE /v1/tokens/<id>` | 否 | 否 | 是 |
@@ -270,7 +271,8 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 | 窗口时长 | 120 秒 |
 | 配对码 | 6 位数字，随机生成 |
 | 输错次数 | 最多 5 次，第 5 次错误后窗口立即关闭，要重新长按 |
-| 每次输错的延迟 | 服务器多等 0.5 秒再回复（拖慢猜码，见 `rwc_h1a/server.py`） |
+| 每次输错的延迟 | 服务器多等 0.5 秒再回复（拖慢猜码，期间占用同 IP 并发槽，见 `rwc_h1a/server.py`） |
+| 按 IP 限流 | 同一来源 IP 最多 1 个并发、60 秒内最多 5 次失败尝试；超限回 429 `E_RATE`（附 `Retry-After`），不消耗配对码重试次数，且 60 秒内只记一条失败审计 |
 | 一次长按发几个令牌 | 一个。配对码一提交且对了，窗口立即关闭（先认领，后发令牌）；要 operator 却没人按确认键，窗口也已经关了，要重新长按 |
 | 要 operator 令牌 | 配对码对了之后，现场的人还要在 10 秒内短按确认键（见 4.3） |
 | 再长按 | 重新生成配对码，旧码作废 |
@@ -278,7 +280,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 窗口开着期间的保护（最长 120 秒）：
 
 - agent 不能拍照（`camera_snapshot` 和 `/v1/camera/...` 回 `E_BUSY`）；operator 不受限。
-- `face` 工具的回复（面部状态）里不给配对码和二维码，也不给屏上的文字：`text` 为空，并多一个 `"pairing": true`。
+- 所有外部 `face` 调用（含 operator）在配对窗口开着或等待背部确认键期间均回 `E_BUSY`，防止覆盖屏上的配对码、指纹或确认提示；`public_state()` 也不给配对码、二维码和屏上文字（`text` 为空并带 `"pairing": true`）。
 - 配对码不出现在 `robot_status` 和审计日志里。`robot_status` 的 `warnings` 里会写“配对窗口开着”。
 
 ### 4.3 `POST /v1/pair`
@@ -308,6 +310,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 |---|---|---|
 | 400 | `E_PAYLOAD` | 请求体 `Content-Length` 非法、不是 JSON 对象、`role` 不对、`name` 长度不对 |
 | 413 | `E_PAYLOAD` | 请求体超过 64 KiB |
+| 429 | `E_RATE` | 同来源 IP 并发请求或 60 秒内失败已达 5 次（附 `Retry-After`） |
 | 403 | `E_PAIRING_CLOSED` | 窗口没开、已过期，或已输错 5 次 |
 | 403 | `E_PAIRING_CODE` | 配对码不对，消息里带“还能试 N 次” |
 | 403 | `E_CONFIRM` | 要 `operator`，配对码对了，但 10 秒内没有人按背部确认键；没发令牌 |
@@ -318,7 +321,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 2. 要的是 `operator`：面部屏显示“「名字」要当操作员？是就短按确认键”，机器人等现场的人在 10 秒内短按背部确认键。没按（或和核心板的链路出了问题）：403 `E_CONFIRM`，消息“10 秒内没有按背部确认键，没有发操作员令牌”，**不发令牌**，屏上的配对显示结束。要再配，就重新长按确认键开窗口。`observer`、`agent` 没有这一步。
 3. 发令牌，推一条 `paired` 事件（`data` 为 `{name, role, id}`，不含令牌和配对码），屏幕显示“配对成功：<名字前 16 个字符>”，持续 5 秒。
 
-每种结果（成功、配对码错、窗口没开、没按确认键）都写审计，`tool` 为 `pair`，不记配对码（见 6.4）。
+成功和 `E_CONFIRM` 每次都写审计；配对码错、窗口没开、参数错或被限流等失败审计按来源 IP 每 60 秒最多记一条（复用 401 审计节流机制，防刷爆日志）。`tool` 为 `pair`，不记配对码（见 6.4）。
 
 这样，已经有 agent 令牌的程序就算从别处弄到了配对码，也给不了自己 operator 权限：operator 令牌总要有人在机器人跟前按键。
 
@@ -471,9 +474,9 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 - 每次工具调用（成功或失败）记一行，字段：`ts`、`who`（令牌名）、`role`、`tool`、`args`、`ok`、`ms`；失败时多一个 `code`。
 - 其他也记（没有 `ms`）：
   - `POST /v1/resume`：`tool` 为 `resume`，成功和失败都记，失败带 `code`；`POST /v1/stop` 作为 `stop_all` 记。
-  - 配对：`tool` 为 `pair`，成功、配对码错、窗口没开、没按确认键（`E_CONFIRM`）都记；`args` 里有来源地址，成功时还有令牌编号。**不记配对码。**
+  - 配对：`tool` 为 `pair`，成功与 `E_CONFIRM` 每次都记；失败与限流（400/403/429）按来源 IP 每 60 秒最多记一条；`args` 里有来源地址，成功时还有令牌编号。**不记配对码。**
   - 吊销令牌：`tool` 为 `revoke`，`args` 里是编号，`ok` 随结果（编号不存在记 `false`）。
-  - 换面：`tool` 为 `face_type`。
+  - 换面：`tool` 为 `face_type`（屏未连接或写入失败时记 `ok: false` 与 `code`）。
   - 认证失败（401）：`tool` 为 `auth`，`who` 为 `?`，`args` 里有来源地址和路径；同一来源地址 60 秒只记一条。
 - 不记令牌，不记配对码，不记图像。
 - 没有记录的：`GET /v1/tools`、`/v1/info`、`/v1/events`、`/v1/audit`、`/v1/tokens` 这几个只读请求本身。
@@ -486,7 +489,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 能做的：
 
 - 发现机器人：服务发现里有名字和端口。
-- `GET /v1/info`：读到名字、接口版本、型号、是否模拟、证书指纹、配对窗口是否开着。不需要令牌（见 `rwc_h1a/server.py`）。
+- `GET /v1/info`：读到名字、接口版本、型号、是否模拟、证书指纹、配对窗口是否开着。不需要令牌（见 `rwc_h1a/server.py`）。`pairing_open` 为兼容 `rwc pair` 未开窗提示与既有接口契约而保留；配合 `POST /v1/pair` 按 IP 限流（1 并发、5 次失败/60 s）与失败审计合并（1 条/60 s），单 IP 无法靠并发突发关停窗口或刷爆 `audit.jsonl`。
 - 在配对窗口开着时（只有 120 秒、且有人刚长按过），猜配对码：每次错误延迟 0.5 秒，错 5 次窗口就关了，要有人再去长按。6 位码空间是 100 万，所以一个窗口内猜中的概率不超过 5/100 万（约 0.0005%）。
 - 对 8443 端口发大量连接，让它变慢。没做过抗洪泛处理（未实测）。
 - 在第一次配对之前冒充机器人（中间人）：如果使用者没有真的核对屏幕上的指纹，冒充者有可能骗到配对码和令牌。这是自签名证书加“首次信任”的固有弱点。`rwc pair` 现在在发码之前强制核对（3.4），但核对是人做的。
@@ -498,13 +501,13 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 - 冒充机器人骗走已配对电脑的令牌：电脑端会核对指纹，对不上就不发请求（3.3）。
 - 恢复保护停止、改限值、改超时：恢复要 operator 令牌加现场按键，限值和超时要物理按键（6.1、6.2）。
 - 在配对窗口里直接领到 operator 令牌：要现场的人按确认键（4.3）。
-- 从 agent 令牌这一侧读到配对码：`face` 回复、机器人状态、审计里都没有，窗口开着时也不能拍照（4.2）。
+- 从 agent 令牌这一侧读到配对码或覆盖配对/确认提示：`face` 在配对窗口和物理确认期间对所有外部调用回 `E_BUSY`，机器人状态和审计里也没有配对码，窗口开着时 agent 也不能拍照（4.2）。
 - 绕过固件的硬保护：核心板按清单独立检查每个参数，上位机挂了也有效（见 `rwc_h1a/safety.py` 文件头注释）。
 
 已知限制（待定修复）：
 
 1. 角色由配对申请方自己选。`operator` 要现场按键，但 `observer`、`agent` 不需要：拿到配对码的人可以直接申请 `agent`。所以配对窗口开着的时候，屏幕前的人要自己看住。给 agent 配对时，在命令里明确写 `--role agent`。
-2. operator 令牌在窗口开着时仍可拍照，也不受 `face` 回复的隐藏限制：它本来就是给人用的，不要交给 agent。
+2. operator 令牌在窗口开着时仍可拍照（`face` 已在配对/确认期间一并锁定）：它本来就是给人用的，不要交给 agent。
 3. 令牌没有过期时间。
 
 已经封堵的（原来的两条限制）：拿到配对码就能直接要 operator 令牌；已经有 agent 令牌的程序能从 `face` 工具的返回里读到配对码。前者现在要现场按键，后者现在读不到码（见 4.2、4.3；`tests/test_api.py` 的 `test_08_pairing_privacy` 核对过）。
@@ -625,4 +628,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 116 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 136 条），明细见 API-001 附录后的“测试”一节。
