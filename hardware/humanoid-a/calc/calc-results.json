@@ -2053,11 +2053,129 @@
    "series_eq": 47.9
   },
   "stack_height_mm": 97,
+  "Cd": 0.6,
+  "rho_kgm3": 1.18,
+  "cp_JkgK": 1005.0,
+  "T_amb_ref_K": 298.0,
+  "R_bat_ohm": 0.04,
   "P_typ_W": 8.3,
-  "P_peak_W": 13.9,
-  "dT_typ_K": 9.7,
-  "dT_peak_K": 13.8,
-  "note": "只算烟囱自然对流，不计外壳散热（偏保守）。树莓派 5 芯片本身靠官方主动散热器（自带小风扇），整机不另加风扇"
+  "P_sust_W": 20.59,
+  "P_peak_W": 46.0,
+  "P_peak_eta85_W": 49.82,
+  "dT_typ_K": 9.8,
+  "dT_typ_eta85_K": 10.3,
+  "dT_sust_K": 17.9,
+  "dT_sust_eta85_K": 19.0,
+  "dT_peak_K": 30.6,
+  "dT_peak_eta85_K": 32.2,
+  "cases": {
+   "typical": {
+    "label": "典型轻载",
+    "pi5_W": 5.0,
+    "core_board_W": 1.2,
+    "I_5v_A": 2.0,
+    "I_bat_A": 3.5,
+    "mos_efuse_W": 0.5,
+    "battery_I2R_W": 0.49,
+    "by_eta": {
+     "eta_90": {
+      "eta": 0.9,
+      "buck_5V_loss_W": 1.11,
+      "P_total_W": 8.3,
+      "dT_K": 9.8,
+      "T_air_25C": 34.8,
+      "T_air_35C": 44.8,
+      "dT_half_blocked_K": 15.5,
+      "T_air_25C_half_blocked": 40.5
+     },
+     "eta_85": {
+      "eta": 0.85,
+      "buck_5V_loss_W": 1.76,
+      "P_total_W": 8.95,
+      "dT_K": 10.3,
+      "T_air_25C": 35.3,
+      "T_air_35C": 45.3,
+      "dT_half_blocked_K": 16.3,
+      "T_air_25C_half_blocked": 41.3
+     }
+    }
+   },
+   "sustained": {
+    "label": "持续作业",
+    "pi5_W": 12.0,
+    "core_board_W": 1.5,
+    "I_5v_A": 6.0,
+    "I_bat_A": 8.0,
+    "mos_efuse_W": 1.2,
+    "battery_I2R_W": 2.56,
+    "by_eta": {
+     "eta_90": {
+      "eta": 0.9,
+      "buck_5V_loss_W": 3.33,
+      "P_total_W": 20.59,
+      "dT_K": 17.9,
+      "T_air_25C": 42.9,
+      "T_air_35C": 52.9,
+      "dT_half_blocked_K": 28.4,
+      "T_air_25C_half_blocked": 53.4
+     },
+     "eta_85": {
+      "eta": 0.85,
+      "buck_5V_loss_W": 5.29,
+      "P_total_W": 22.55,
+      "dT_K": 19.0,
+      "T_air_25C": 44.0,
+      "T_air_35C": 54.0,
+      "dT_half_blocked_K": 30.2,
+      "T_air_25C_half_blocked": 55.2
+     }
+    }
+   },
+   "peak": {
+    "label": "峰值满载",
+    "pi5_W": 25.0,
+    "core_board_W": 2.5,
+    "I_5v_A": 11.7,
+    "I_bat_A": 15.0,
+    "mos_efuse_W": 3.0,
+    "battery_I2R_W": 9.0,
+    "by_eta": {
+     "eta_90": {
+      "eta": 0.9,
+      "buck_5V_loss_W": 6.5,
+      "P_total_W": 46.0,
+      "dT_K": 30.6,
+      "T_air_25C": 55.6,
+      "T_air_35C": 65.6,
+      "dT_half_blocked_K": 48.5,
+      "T_air_25C_half_blocked": 73.5
+     },
+     "eta_85": {
+      "eta": 0.85,
+      "buck_5V_loss_W": 10.32,
+      "P_total_W": 49.82,
+      "dT_K": 32.2,
+      "T_air_25C": 57.2,
+      "T_air_35C": 67.2,
+      "dT_half_blocked_K": 51.2,
+      "T_air_25C_half_blocked": 76.2
+     }
+    }
+   }
+  },
+  "limits_C": {
+   "petg_tg_C": [
+    70,
+    80
+   ],
+   "pi5_throttle_C": [
+    80,
+    85
+   ],
+   "cell_18650_max_discharge_C": 60
+  },
+  "prev_underestimate_note": "旧版仅计 8.3/13.9 W（Pi 5 上限仅取 8 W、5 V 降压损耗 2.0 W），低估了满载工况；本版按典型/持续/峰值及 η=0.90/0.85 重算。",
+  "note": "仅算烟囱自然对流平均温升，不计外壳导热/辐射散热（偏保守），但局部热点（Pi 5、5 V 降压电感、电池包）高于平均风温；峰值或线束遮挡 50% 通风时已逼近/超过 PETG 玻璃化温度（70–80 °C）、18650 放电上限（60 °C）并易触发树莓派 5 降频（80–85 °C）。建议后背预留排气风扇/散热片升级位，且首台必须布热电偶实测。"
  },
  "dims": {
   "width_x": 485,
@@ -2065,14 +2183,53 @@
   "height_z": 846,
   "ground_clearance_mm": 18.8,
   "lowest_non_wheel": "pod_fr",
-  "note": "离地最低的非轮子零件决定能跨过的门槛和线缆高度（留 3 mm 余量）"
+  "threshold_margin_mm": 3.0,
+  "max_threshold_mm": 15.8,
+  "target_threshold_mm": 20.0,
+  "clears_20mm_threshold": false,
+  "deficit_vs_20mm_mm": 4.2,
+  "note": "离地最低的非轮子零件 pod_fr（18.8 mm）留 3 mm 余量后最大可越坎 15.8 mm；不能越过 20 mm 门槛（留余量差 4.2 mm，零余量仍差 1.2 mm）"
  },
  "estop_coast": {
   "v_ms": 0.17,
+  "c_rr": 0.04,
   "decel_ms2": 0.39,
   "dist_mm": 37,
   "time_s": 0.43,
-  "note": "急停切断舵机电源后轮子变自由轮，只靠滚动阻力减速（不算舵机齿轮的阻力，偏保守）"
+  "crit_slope_deg": 2.29,
+  "slopes": {
+   "5deg": {
+    "slope_deg": 5,
+    "sin_theta": 0.0872,
+    "c_rr_cos_theta": 0.0398,
+    "a_down_ms2": 0.464,
+    "a_down_approx_ms2": 0.463,
+    "v_1s_from_0_ms": 0.46,
+    "d_1s_from_0_m": 0.23,
+    "v_2s_from_0_ms": 0.93,
+    "d_2s_from_0_m": 0.93,
+    "v_1s_from_vmax_ms": 0.63,
+    "d_1s_from_vmax_m": 0.4,
+    "v_2s_from_vmax_ms": 1.1,
+    "d_2s_from_vmax_m": 1.27
+   },
+   "10deg": {
+    "slope_deg": 10,
+    "sin_theta": 0.1736,
+    "c_rr_cos_theta": 0.0394,
+    "a_down_ms2": 1.317,
+    "a_down_approx_ms2": 1.311,
+    "v_1s_from_0_ms": 1.32,
+    "d_1s_from_0_m": 0.66,
+    "v_2s_from_0_ms": 2.63,
+    "d_2s_from_0_m": 2.63,
+    "v_1s_from_vmax_ms": 1.49,
+    "d_1s_from_vmax_m": 0.83,
+    "v_2s_from_vmax_ms": 2.8,
+    "d_2s_from_vmax_m": 2.97
+   }
+  },
+  "note": "平地急停切断舵机电源后轮子变自由轮，只靠滚动阻力减速（不计舵机齿轮阻力，偏保守）。坡度超过 arctan(0.04)=2.29° 时滚动阻力不足以止住下滑，5° 坡净下坡加速度约 0.464 m/s²（小角近似 g(sin5°−c_rr)=0.463 m/s²）；10° 坡约 1.317 m/s²（已超软件 tilt_no_drive=8.0° 且逼近三点倾覆角）。首台必须实测 ST3215 断电齿轮反拖阻尼力矩，未验证前严禁在坡面停放或运行。"
  },
  "drag": {
   "v_ms": 0.17,
