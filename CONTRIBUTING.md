@@ -1,9 +1,12 @@
 # Contributing to RealWorldClaw
 
+> **Status (2026-12): design snapshot, on hold.** This repository is currently paused from active maintenance and development. External pull requests and issues are **not guaranteed** to be reviewed or merged.
+
 Thank you for your interest in contributing! Whether you're fixing a typo, adding a sensor module, or translating docs — every contribution matters. This guide will help you get started.
 
 ## Table of Contents
 
+- [Repository Structure](#repository-structure)
 - [Quick Start: Fork → PR](#quick-start-fork--pr)
 - [Development Environment Setup](#development-environment-setup)
 - [Code Standards](#code-standards)
@@ -12,7 +15,18 @@ Thank you for your interest in contributing! Whether you're fixing a typo, addin
 - [Pull Request Process](#pull-request-process)
 - [PR Template](#pr-template)
 - [Commit Convention](#commit-convention)
+- [Developer Certificate of Origin (DCO)](#developer-certificate-of-origin-dco)
+- [Licensing](#licensing)
 - [Code of Conduct](#code-of-conduct)
+
+## Repository Structure
+
+See [`README.md`](README.md) for the current status of each area:
+
+- `docs/specs/` — open module standard and episode format drafts
+- `hardware/` — hardware designs and generator scripts, including `hardware/core-board/`, `hardware/humanoid-v1/`, and `hardware/humanoid-a/` (RWC-H1A drawings, BOM, calc, renders)
+- `software/humanoid-a/` — RWC-H1A firmware (`h-core`, `head-display`), `rwc-robotd` daemon, protocol, MCP bridge, CLI, skill, and manuals (host/sim tests: `sh software/humanoid-a/tests/run_all.sh`)
+- `platform/`, `frontend/`, `cli/`, `sdk/`, `firmware/`, `docs-site/` — capture-core modules and earlier-direction web/platform/tooling code
 
 ## Quick Start: Fork → PR
 
@@ -33,8 +47,8 @@ git checkout -b feat/my-feature
 make lint
 make test
 
-# 6. Commit using conventional commits
-git commit -m "feat(components): add temperature sensor module"
+# 6. Commit using conventional commits with DCO sign-off
+git commit -s -m "feat(components): add temperature sensor module"
 
 # 7. Push to your fork
 git push origin feat/my-feature
@@ -151,9 +165,9 @@ Check open issues for bugs and submit fixes with regression tests.
 1. **Fork** the repository and create a feature branch from `main`
 2. **Make your changes** following the code standards above
 3. **Test** your changes: `make lint && make test`
-4. **Push** your branch and open a Pull Request against `main`
+4. **Sign off and push** your commits (`git commit -s`) and open a Pull Request against `main`
 5. **Fill out the PR template** completely (see below)
-6. **Wait for review** — maintainers will review within a few business days
+6. **Wait for review** — reviews are best-effort and are not guaranteed while the repository is paused as a 2026-12 design snapshot
 7. **Address feedback** by pushing additional commits to your branch
 8. Once approved, a maintainer will **merge** your PR
 
@@ -193,6 +207,29 @@ feat(components): add clawbie-v5 gripper component
 fix(platform): correct manifest validation for nested params
 docs: update CONTRIBUTING with adapter guidelines
 ```
+
+## Developer Certificate of Origin (DCO)
+
+Every commit submitted to this repository must include a `Signed-off-by` line (for example, `Signed-off-by: Your Name <you@example.com>`). Add it automatically with:
+
+```bash
+git commit -s -m "docs: your change"
+```
+
+By adding `Signed-off-by`, you certify that you agree to the [Developer Certificate of Origin](https://developercertificate.org/) — in short, that you wrote the contribution or otherwise have the right to submit it under the open-source license(s) that apply to the files you modify.
+
+## Licensing
+
+This repository uses multiple licenses depending on the directory; see [`LICENSING.md`](LICENSING.md) for the authoritative terms:
+
+- **Default / software** (everything not listed below, including `software/humanoid-a/`): **Apache-2.0** ([`LICENSE`](LICENSE) and [`NOTICE`](NOTICE))
+- **Hardware** (`hardware/`, the whole directory including the generator scripts inside it): **CERN-OHL-W-2.0** ([`hardware/LICENSE`](hardware/LICENSE))
+- **Specifications** (`docs/specs/`): **CC BY 4.0** ([`docs/specs/LICENSE`](docs/specs/LICENSE))
+- **Specific files under CC BY-SA 4.0**: `hardware/core-board/lib/RWC_Core.kicad_sym` (modified symbols from the KiCad libraries; see [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)) and `docs/specs/rwc-module-standard-v1.md`
+- Files and directories with their own license statement follow that statement; third-party files remain under their own licenses
+- Versions released before the license change remain under the **MIT License** they were released under
+
+By submitting a contribution, you agree that it is licensed under the applicable license above.
 
 ## Code of Conduct
 

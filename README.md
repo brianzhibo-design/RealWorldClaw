@@ -24,7 +24,9 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-> **Status (Dec 2026): design stage.** Everything in this repository is a design or a draft. No physical prototype has been built, and nothing has been tested on real hardware.
+> **Status (2026-12): design snapshot, on hold (design stage).** This repository is paused from active maintenance and development. Everything here is a design or a draft — no physical hardware has been built, printed, or tested, and nothing is safety-certified. Use at your own risk.
+>
+> **状态（2026-12）：2026-12 设计快照，暂停主动开发（设计阶段）。** 本仓库所有内容均为设计或草案，尚未制作或打印任何实物，也未在真机上测试，无任何安全认证，使用风险自担。
 
 RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. The base is one core board and an open module standard (draft v2): an 8-contact magnetic interface with electrical rules, identification and a protocol. The interface’s printed parts are designed for an ordinary desktop 3D printer (0.4 mm nozzle, PLA or PETG); the contacts are located by circuit boards and metal parts, so print tolerances do not affect them. The core is meant to be driven by an AI agent; bodies are built from swappable modules on that interface. The first body design is RWC-H1, a wheeled humanoid. Specifications are under CC BY 4.0 and hardware under CERN-OHL-W-2.0 (a few files have their own licenses; see [LICENSING.md](LICENSING.md)), so anyone can make modules and bodies of their own. Everything is a draft and may change; the [draft standard](docs/specs/rwc-module-standard-v2-draft.zh.md) (in Chinese) lists its open questions, and comments are welcome in [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions).
 
@@ -44,6 +46,8 @@ The first use needs no new body: the core mounts on an existing robot arm as a c
 | `hardware/core-board/` | Core board, draft A: KiCad schematic, ERC report, BOM | Schematic only; not routed, not fabricated |
 | `hardware/humanoid-v1/` | RWC-H1 wheeled humanoid, first design, including the H interface for load-bearing joints | Design draft; not built |
 | `hardware/humanoid-v1/arm-bench/` | Single-arm bench; the current plan uses off-the-shelf SO-101 Pro arms (not purchased) | Design draft; not built |
+| [`hardware/humanoid-a/`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid A design draft: drawings, BOM, calculations, and renders (CERN-OHL-W-2.0); STL/DXF files and generator scripts are in pre-release [`design-drafts-2026-12-h1a`](https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/design-drafts-2026-12-h1a) | Design draft; not printed, not built; custom PCB schematics not included |
+| [`software/humanoid-a/`](software/humanoid-a/README.md) | RWC-H1A firmware (`h-core`, `head-display`), daemon, protocol, MCP bridge, CLI, skill, and 5 manuals (Apache-2.0) | Host/sim tested only; never run on real hardware |
 | `platform/api/collection/`, `platform/rig/`, `docs/rig/` | Capture-core software: recording, clock sync, quality checks during recording, the agent that directs a session, export to the LeRobot dataset format | Rule-based self-tests and simulation only (the self-tests are written from the rule definitions, not blind tests); never run on a real arm |
 | `docs/specs/rwc-episode-format.zh.md` | Episode (data package) format | Draft 0.1 |
 | `platform/api/routers/collection.py` and `service.py`, `store.py`, `uploader.py`, `quality_report.py` in `platform/api/collection/` | Back-end from an earlier plan: task assignment, package upload, manual review, a ledger of valid recording hours (operators paid per valid hour) and batch export to a data recipient. Not the current direction: this project does not run a data-collection service or sell data. Kept for the record; see `platform/api/collection/README.md`. | Covered only by its own tests; never deployed |
