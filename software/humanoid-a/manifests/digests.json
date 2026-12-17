@@ -11,7 +11,7 @@
   "product_id": 4098,
   "model": "RWC-H1A-ARM",
   "manifest_version": "1.0.0",
-  "manifest_digest": "ba5595cf956958de"
+  "manifest_digest": "55cdc8bef1746d0e"
  },
  "base-h1a": {
   "vendor_id": 1,
@@ -32,7 +32,7 @@
   "product_id": 4354,
   "model": "RWC-HAND-V1",
   "manifest_version": "1.0.0",
-  "manifest_digest": "532aca3609f74e3d"
+  "manifest_digest": "228e08cb658bbc21"
  },
  "tool-t1": {
   "vendor_id": 1,

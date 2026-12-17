@@ -187,7 +187,15 @@ void Core::mod_event(Port& p, const char* ev, const Kv* kv, int n) {
   if (e->reaction) {                                      // 清单 core_reaction：stop / power_off
     if (p.run.active) finish(p, "aborted", OK, ev);
     halt(p);
-    if (e->reaction == 2) relax(p);
+    if (e->reaction == 2) {
+      relax(p);
+      for (int c = 4; c < NPORT; ++c)
+        if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
+      power(p.id, false, false);
+      p.st = PState::Fault;
+      p.output = false;
+      sfmt(p.detail, sizeof(p.detail), "%s，已断电", ev);
+    }
   }
 }
 
@@ -881,6 +889,8 @@ void Core::attach_ready(Port& p) {
   p.holding = false;
   p.force = 0;
   p.nau_err = 0;
+  p.smart_last_ev = -1;
+  std::memset(p.sp, 0, sizeof(p.sp));
   p.kit = 0;                                                 // 指尖套件每次插上都回到硬指：换了另一只夹爪也不沿用旧设置，要人重新设（rwc fingertip）
   p.nj = key_is(p, "head-h1a") ? 2 : key_is(p, "arm-h1a") ? 5 : key_is(p, "hand-p1") ? 1 : 0;
   int bus = bus_of(p.id);
@@ -969,11 +979,12 @@ void Core::detach(Port& p, const char* why) {
   p.spec = nullptr;
   p.rec_ok = false;
   p.nau_err = 0;
+  p.smart_last_ev = -1;
   p.detail[0] = 0;
   sys_event(p.id, "port_detached");
 }
 
-void Core::port_fsm(Port& p, uint32_t now) {
+void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
   bool present = det(p.id);
   switch (p.st) {
     case PState::Empty:
@@ -982,6 +993,8 @@ void Core::port_fsm(Port& p, uint32_t now) {
     case PState::Detect:
       if (!present) { p.st = PState::Empty; break; }
       if (now - p.t < 50) break;                             // 插拔消抖 50 ms
+      if (!can_id) break;                                    // 每拍最多 1 口执行阻塞 identify，避免多口同时卡顿
+      can_id = false;
       if (!identify(p)) {
         char model[17] = "?";
         if (p.rec_ok) std::memcpy(model, p.rec + 0x20, 16);
@@ -991,7 +1004,7 @@ void Core::port_fsm(Port& p, uint32_t now) {
       }
       power(p.id, true, false);                              // 先 5 V（逻辑），20 ms 后无故障再开 12 V
       p.st = PState::Power5;
-      p.t = now;
+      p.t = hal_.millis();                                   // 用识别完成后的时刻计时，保证 5 V 稳定等待足 20 ms
       break;
     case PState::Power5:
     case PState::Power12:
@@ -1463,12 +1476,20 @@ void Core::drive_smart(Port& p) {
     if (hal_.i2c_read(p.id, SMART, static_cast<uint8_t>(0x80 + 4 * k), b, 4)) std::memcpy(&p.sp[k], b, 4);
   }
   uint8_t stt = 0;
-  if (hal_.i2c_read(p.id, SMART, 0x03, &stt, 1) && (stt & 0x10)) {   // STATUS.EVT：模块有事件，0x40 是事件序号
-    uint8_t ev = 0;
-    if (hal_.i2c_read(p.id, SMART, 0x40, &ev, 1)) {
-      int n = 0;
-      while (p.spec->events[n].id) ++n;
-      if (ev < n) mod_event(p, p.spec->events[ev].id);
+  if (hal_.i2c_read(p.id, SMART, 0x03, &stt, 1)) {
+    if (stt & 0x10) {                                        // STATUS.EVT：模块有事件，0x40 是事件序号
+      uint8_t ev = 0;
+      if (hal_.i2c_read(p.id, SMART, 0x40, &ev, 1) && static_cast<int16_t>(ev) != p.smart_last_ev) {
+        p.smart_last_ev = static_cast<int16_t>(ev);
+        int n = 0;
+        while (p.spec->events[n].id) ++n;
+        if (ev < n) {
+          mod_event(p, p.spec->events[ev].id);
+          if (p.st != PState::Ready) return;
+        }
+      }
+    } else {
+      p.smart_last_ev = -1;                                  // 模块清 STATUS.EVT 后重新允许上报同一事件
     }
   }
   if (p.run.active) {
@@ -1581,7 +1602,13 @@ void Core::monitor(Port& p) {
       sfmt(why, sizeof(why), "%s 越限", id);
       if (p.run.active) finish(p, "aborted", E_LIMIT, why);
       halt(p);
-      if (p.spec->limits[li].on_prop == P_POWER_OFF) relax(p);
+      const bool cut = p.spec->limits[li].on_prop == P_POWER_OFF;
+      if (cut) {
+        relax(p);
+        for (int c = 4; c < NPORT; ++c)
+          if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
+        power(p.id, false, false);                           // power_off：不仅发 STOP/断力，还切断该口 5 V 与 12 V
+      }
       if (eq(id, "grip_force") && p.torque && p.output) {   // 夹爪过力：除了停，再松 2 mm 卸力
         p.width = clampf(p.width + 2.0f, 0.0f, OPEN_MM);
         p.wtarget = p.width;
@@ -1592,6 +1619,12 @@ void Core::monitor(Port& p) {
       if (!has_event(p, ev)) ev = "limit_exceeded";
       Kv kv[3] = {ks("property", id), kf("value", v), kf("limit", hh ? hi : lo)};
       emit(p.id, ev, "core", "critical", kv, 3);
+      if (cut) {
+        p.st = PState::Fault;
+        p.output = false;
+        sfmt(p.detail, sizeof(p.detail), "%s，已断电", why);
+        return;
+      }
     } else if (!over) {
       p.over[pi] = false;
     }
@@ -1716,8 +1749,16 @@ void Core::tick() {
   else if (cb && now - confirm_down_ >= 1000) led = 4;
   else if (!hello_) led = ((now / 500) & 1) ? 2 : 0;
   if (led != led_) { led_ = led; hal_.led(led); }
-  // 口和模块
-  for (auto& p : ports_) port_fsm(p, now);
+  // 口和模块（每拍最多允许 1 个口执行阻塞 identify，轮询游标防饥饿）
+  bool can_id = true;
+  int next_cursor = id_cursor_;
+  for (int off = 0; off < NPORT; ++off) {
+    int i = (id_cursor_ + off) % NPORT;
+    bool before = can_id;
+    port_fsm(ports_[i], now, can_id);
+    if (before && !can_id) next_cursor = (i + 1) % NPORT;
+  }
+  id_cursor_ = next_cursor;
   for (auto& p : ports_) {
     if (p.st != PState::Ready) continue;
     drive(p, dt, now);

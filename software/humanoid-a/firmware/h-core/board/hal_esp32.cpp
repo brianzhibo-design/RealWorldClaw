@@ -377,7 +377,9 @@ bool HalEsp32::ow_read_mem(int pin, const uint8_t rom[8], uint8_t out[128]) {
 }
 
 // 一根 ID 线上可能有：口上模块的芯片；臂上再加腕部模块的芯片（口位字节 0x42 = 4）。延长线芯片（class 0x04）跳过。
-// index 0 = 口上模块；index 1 = 腕部模块。整根线读一遍约 0.1–0.2 s（只在插拔时）。
+// index 0 = 口上模块；index 1 = 腕部模块。按标准速度位时序（1 bit 70 µs、reset 960 µs，未实测）：
+// 单芯约 94.3 ms（重试 173.7 ms），双芯（臂+手）约 188.6 ms（全重试 347.4 ms），4 芯上限约 377.3 ms（全重试 694.7 ms）。
+// Core::tick 已限制每拍最多 1 口进入 identify 避免多口叠加；单口分片或移至 CPU0 异步读取留待首台上板验证。
 bool HalEsp32::read_id(int port, int index, uint8_t out[128]) {
   if (port < 0 || port > 3) return false;
   int pin = board::ID_PIN[port];

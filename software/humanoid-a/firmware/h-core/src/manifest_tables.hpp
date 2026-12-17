@@ -260,10 +260,10 @@ static const EventSpec E_tool_t1[] = {
   {"disconnected", 1, 0},
   {nullptr, 0, 0}};
 static const ModuleSpec MODULES[] = {
-  {1, 4098, {0xBA, 0x55, 0x95, 0xCF, 0x95, 0x69, 0x58, 0xDE}, "arm-h1a", "RWC-H1A-ARM", 2, false, ACT_arm_h1a, P_arm_h1a, L_arm_h1a, S_arm_h1a, 5, E_arm_h1a},
+  {1, 4098, {0x55, 0xCD, 0xC8, 0xBE, 0xF1, 0x74, 0x6D, 0x0E}, "arm-h1a", "RWC-H1A-ARM", 2, false, ACT_arm_h1a, P_arm_h1a, L_arm_h1a, S_arm_h1a, 5, E_arm_h1a},
   {1, 4099, {0x9A, 0xEC, 0x11, 0xEA, 0xAE, 0xCF, 0xA4, 0x01}, "base-h1a", "RWC-H1A-BASE", 3, false, ACT_base_h1a, P_base_h1a, L_base_h1a, S_base_h1a, 4, E_base_h1a},
   {1, 4353, {0x24, 0x0C, 0xDF, 0x9E, 0xD9, 0xEF, 0x66, 0x88}, "hand-p1", "RWC-HAND-P1", 4, false, ACT_hand_p1, P_hand_p1, L_hand_p1, S_hand_p1, 1, E_hand_p1},
-  {1, 4354, {0x53, 0x2A, 0xCA, 0x36, 0x09, 0xF7, 0x4E, 0x3D}, "hand-v1", "RWC-HAND-V1", 4, true, ACT_hand_v1, P_hand_v1, L_hand_v1, S_hand_v1, 0, E_hand_v1},
+  {1, 4354, {0x22, 0x8E, 0x08, 0xCB, 0x65, 0x8B, 0xBC, 0x21}, "hand-v1", "RWC-HAND-V1", 4, true, ACT_hand_v1, P_hand_v1, L_hand_v1, S_hand_v1, 0, E_hand_v1},
   {1, 4097, {0x67, 0x10, 0x28, 0xAE, 0xCB, 0x18, 0x8F, 0xAC}, "head-h1a", "RWC-H1A-HEAD", 1, false, ACT_head_h1a, P_head_h1a, L_head_h1a, S_head_h1a, 2, E_head_h1a},
   {1, 4355, {0x43, 0x37, 0x74, 0xFF, 0x41, 0x3C, 0x7E, 0x14}, "tool-t1", "RWC-TOOL-T1", 4, false, ACT_tool_t1, P_tool_t1, L_tool_t1, S_tool_t1, 0, E_tool_t1},
 };

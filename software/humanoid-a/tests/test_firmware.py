@@ -438,6 +438,89 @@ class FwHardware(FwCase):
         await self.c.stop_all()
         self.assertEqual([self.core.servo_reg(3, k, 0x29) & 0xFF for k in range(4)], [73, 73, 73, 73])
 
+    async def test_v1_power_off_cuts_wrist_power(self):
+        """B-04：V1 泵过流触发 P_POWER_OFF 时不仅 relax，还切断腕口 5 V/12 V 并置 fault；reset 可恢复。"""
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.attach(4, "hand-v1")
+        self.assertEqual(self.core.cmd("pwr 4"), "3")                        # 5 V + 12 V 均开
+        n_before = len(self.events)
+        self.core.cmd("sregf 4 144 1200.0")                                  # 0x80 + 4*4 = 0x90 (pump_current > 900 mA)
+        t_end = time.monotonic() + 2.0
+        ev = None
+        while time.monotonic() < t_end and ev is None:
+            for e in self.events[n_before:]:
+                if e.get("event") == "limit_exceeded" and e.get("data", {}).get("property") == "pump_current":
+                    ev = e
+                    break
+            await asyncio.sleep(0.02)
+        self.assertIsNotNone(ev)
+        self.assertEqual(self.core.cmd("pwr 4"), "0")                        # 5 V 与 12 V 均已切断
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[4]["state"], "fault")
+        self.assertIn("已断电", ports[4]["detail"])
+        self.core.cmd("sregf 4 144 0.0")
+        await self.c.port_ctrl("reset", port=4)
+        self.core.wait_settled()
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual(ports[4]["state"], "ready")
+        self.assertEqual(self.core.cmd("pwr 4"), "3")
+
+    async def test_v1_smart_evt_deduplicates_until_cleared(self):
+        """B-04：V1 STATUS.EVT 持续置位时同序号事件只报一次；换序号或清除后再置位可再次上报。"""
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.attach(4, "hand-v1")
+        self.core.cmd("sregb 4 64 0")                                        # 0x40 = 0 (no_seal)
+        self.core.cmd("sregb 4 3 17")                                        # 0x03 = READY | EVT (0x10)
+        await asyncio.sleep(0.45)
+        self.assertEqual(sum(1 for e in self.events if e.get("event") == "no_seal"), 1)
+        self.core.cmd("sregb 4 64 1")                                        # 切换事件序号 → seal_lost
+        await asyncio.sleep(0.25)
+        self.assertEqual(sum(1 for e in self.events if e.get("event") == "seal_lost"), 1)
+        self.core.cmd("sregb 4 3 1")                                         # 清除 EVT 位
+        await asyncio.sleep(0.25)
+        self.core.cmd("sregb 4 64 0")
+        self.core.cmd("sregb 4 3 17")                                        # 重新置位：应再次上报
+        await asyncio.sleep(0.45)
+        self.assertEqual(sum(1 for e in self.events if e.get("event") == "no_seal"), 2)
+
+    async def test_four_ports_identify_staggered_no_host_timeout(self):
+        """B-07：4 个主口同时插入时 identify 错拍执行（每拍 ≤ 1 口），全部就绪且不触发 host_timeout。"""
+        for pid in (0, 1, 2, 3):
+            self.core.detach(pid)
+        await asyncio.sleep(0.15)
+        self.core.cmd("idstats reset")
+        for pid in (0, 1, 2, 3):
+            self.core.attach(pid, LAYOUT[pid], wait=False)
+        self.core.wait_settled()
+        mx, total = (int(x) for x in self.core.cmd("idstats").split())
+        self.assertEqual(mx, 1)
+        self.assertGreaterEqual(total, 4)
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        for pid in (0, 1, 2, 3):
+            self.assertEqual(ports[pid]["state"], "ready", pid)
+        self.assertEqual(self.core.safe_stop, set())
+
+    async def test_arm_p4_and_v1_manifest_digests(self):
+        """B-03 / B-04：arm-h1a P4 与固件一致，hand-v1 safe_state 只写 0x05=0x02，摘要与固件表同步。"""
+        import json
+        with open(os.path.join(default_dir(), "arm-h1a.json"), encoding="utf-8") as f:
+            arm = json.load(f)
+        with open(os.path.join(default_dir(), "hand-v1.json"), encoding="utf-8") as f:
+            v1 = json.load(f)
+        with open(os.path.join(default_dir(), "digests.json"), encoding="utf-8") as f:
+            dg = json.load(f)
+        p4_use = arm["x_h"]["i2c"][0]["use"]
+        self.assertIn("腕口 12 V 使能", p4_use)
+        self.assertNotIn("指示灯", p4_use)
+        self.assertEqual(v1["safe_state"]["registers"], [{"reg": 5, "write": 2}])
+        self.assertIn("单向阀+常闭泄气阀", v1["safe_state"]["description"]["zh"])
+        self.assertEqual(dg["arm-h1a"]["manifest_digest"], "55cdc8bef1746d0e")
+        self.assertEqual(dg["hand-v1"]["manifest_digest"], "228e08cb658bbc21")
+        arm_id = await self.c.identity(1)
+        self.assertEqual(arm_id["decoded"]["manifest_digest"], "55cdc8bef1746d0e")
+
 
 class FwLoadCell(FwCase):
     async def test_load_cell_chip_dead(self):
