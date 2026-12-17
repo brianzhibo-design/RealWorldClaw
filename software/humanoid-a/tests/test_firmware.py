@@ -521,6 +521,46 @@ class FwHardware(FwCase):
         arm_id = await self.c.identity(1)
         self.assertEqual(arm_id["decoded"]["manifest_digest"], "55cdc8bef1746d0e")
 
+    async def test_gripper_overheat_and_repeated_over_force_backoff(self):
+        """hand-p1 过温发 overheat（不再回退 limit_exceeded）；持续过力按 200 ms 重复回退 2 mm 直到力回落。"""
+        await self.c.run(4, "open", {"width": 40.0, "speed": 40.0})
+        self.core.place_object(4, width=48.0, stiff=60.0)                    # 22.05 N > 20 N，需多次 +2 mm 退到 ≥ 48 mm
+        await self.wait_event("over_force", timeout=2.0)
+        await asyncio.sleep(1.1)
+        v = await self.c.read(4, ["opening", "grip_force"])
+        self.assertGreaterEqual(v["opening"], 47.9)
+        self.assertLessEqual(v["grip_force"], 20.0)
+        self.assertEqual(sum(1 for e in self.events if e.get("event") == "over_force"), 1)
+        self.core.heat(4, 0, 75)                                             # grip_temp_max = 70 °C
+        ev = await self.wait_event("overheat", timeout=2.0)
+        self.assertEqual((ev["port"], ev["data"]["property"], ev["data"]["limit"]), (4, "temp", 70.0))
+
+    async def test_tool_g1_attach_and_digest(self):
+        """tool-g1（第 7 个内置模块）可在腕口正常识别、就绪与拔出，摘要与 digests.json / hand-p1 一致。"""
+        import json
+        with open(os.path.join(default_dir(), "digests.json"), encoding="utf-8") as f:
+            dg = json.load(f)
+        self.assertEqual(len(dg), 7)
+        self.assertEqual(dg["hand-p1"]["manifest_digest"], "a3d321c492e34066")
+        self.assertEqual(dg["tool-g1"]["manifest_digest"], "419e2daafe61b644")
+        with open(os.path.join(default_dir(), "tool-g1.json"), encoding="utf-8") as f:
+            g1 = json.load(f)
+        self.assertEqual(g1["identity"]["model"], "RWC-TOOL-G1")
+        self.assertEqual(g1["x_tool"]["tcp_offset_mm"], [0.0, 0.0, 50.0])
+        self.assertEqual((g1["x_tool"]["mass_g"], g1["x_tool"]["payload_max_g"]), (82, 300))
+        self.core.detach(4)
+        await asyncio.sleep(0.1)
+        self.core.attach(4, "tool-g1")
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[4]["state"], ports[4]["model"]), ("ready", "RWC-TOOL-G1"))
+        gid = await self.c.identity(4)
+        self.assertEqual(gid["decoded"]["product_id"], 0x1104)
+        self.assertEqual(gid["decoded"]["manifest_digest"], "419e2daafe61b644")
+        self.assertEqual(await self.c.read(4, []), {})
+        self.core.detach(4)
+        await asyncio.sleep(0.12)
+        self.assertTrue(any(e.get("event") == "disconnected" and e.get("port") == 4 for e in self.events))
+
 
 class FwLoadCell(FwCase):
     async def test_load_cell_chip_dead(self):

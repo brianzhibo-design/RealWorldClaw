@@ -496,6 +496,57 @@
    }
   },
   {
+   "id": "overheat",
+   "index": 2,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "property",
+     "type": "string",
+     "description": {
+      "zh": "越限的属性",
+      "en": "Property over its limit"
+     }
+    },
+    {
+     "id": "value",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "当时的值",
+      "en": "Value"
+     }
+    },
+    {
+     "id": "limit",
+     "type": "number",
+     "unit": "°C",
+     "range": [
+      -1000000000.0,
+      1000000000.0
+     ],
+     "description": {
+      "zh": "越过的上限",
+      "en": "Limit crossed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "夹爪舵机过热，已停止",
+    "en": "Gripper servo overheated; stopped"
+   }
+  },
+  {
    "id": "disconnected",
    "index": 255,
    "severity": "warning",

@@ -120,7 +120,7 @@ void HalEsp32::begin() {
   tinyusb_config_cdcacm_t ac = {};
   ac.usb_dev = TINYUSB_USBDEV_0;
   ac.cdc_port = TINYUSB_CDC_ACM_0;
-  ac.rx_unread_buf_sz = 256;
+  ac.rx_unread_buf_sz = 2048;
   ESP_ERROR_CHECK(tusb_cdc_acm_init(&ac));
   ESP_LOGI(TAG, "H Core hardware ready");
 }

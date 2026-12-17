@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "../src/core.hpp"
@@ -15,6 +16,10 @@ struct CoreTest {
                    bool& clamped, char* det, size_t n) {
     return c.check_invoke(p, a, d, args, caller, applied, clamped, det, n);
   }
+  static void set_hello(Core& c, bool on) { c.hello_ = on; }
+  static void set_safe(Core& c, uint8_t bits) { c.safe_ = bits; }
+  static void list_ports(Core& c, uint16_t ref) { c.h_list_ports(ref); }
+  static void monitor(Core& c, Port& p) { c.monitor(p); }
 };
 }  // namespace rwc
 
@@ -291,6 +296,168 @@ void test_identify_stagger_and_round_robin() {
   CHECK(hal.mx == 1, "第二轮单拍仍最多 1 口 identify，实际 %d", hal.mx);
   CHECK(hal.total == 6, "第二轮两口均应识别，实际 %d", hal.total);
 }
+
+void test_list_ports_max_detail_and_utf8() {
+  struct CapHal : NullHal {
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+  } hal;
+  rwc::Core core(hal);
+  rwc::CoreTest::set_hello(core, true);
+  rwc::CoreTest::set_safe(core, 0x07);
+  auto repeat = [](const char* pre, const char* pat, size_t cap) {
+    std::string s(pre);
+    size_t pl = std::strlen(pat);
+    while (s.size() + pl <= cap) s += pat;
+    return s;
+  };
+  const std::string details[6] = {
+      repeat("", "\xE4\xB8\xAD", 95),
+      repeat("a", "\xE4\xB8\xAD", 95),
+      repeat("ab", "\xE4\xB8\xAD", 95),
+      repeat("", "\xF0\x9F\xA4\x96", 95),
+      repeat("x", "\xF0\x9F\xA4\x96", 95),
+      repeat("", "Z", 95),
+  };
+  for (int i = 0; i < rwc::NPORT; ++i) {
+    rwc::Port& p = core.port(i);
+    p.st = rwc::PState::Mismatch;
+    p.rec_ok = true;
+    std::memset(p.rec, 0xFF, 16);
+    std::memcpy(p.rec + 0x20, "RWC-H1A-MAXMODEL", 16);
+    std::memset(p.rec + 0x30, 0xAA, 8);
+    std::memcpy(p.detail, details[i].data(), details[i].size());
+    p.detail[details[i].size()] = 0;
+  }
+  rwc::CoreTest::list_ports(core, 7);
+  CHECK(hal.frames.size() == 1, "6 口满 detail LIST_PORTS 必须成功发出 1 帧，实际 %zu", hal.frames.size());
+  if (!hal.frames.empty()) {
+    uint8_t dec[rwc::MAX_FRAME + 8];
+    size_t dn = 0;
+    CHECK(rwc::cobs_decode(hal.frames[0].data(), hal.frames[0].size(), dec, sizeof(dec), &dn), "COBS 解码成功");
+    CHECK(dn <= rwc::MAX_FRAME, "LIST_PORTS 帧长 %zu <= %zu", dn, rwc::MAX_FRAME);
+    rwc::FrameHdr h{};
+    const uint8_t* pl = nullptr;
+    CHECK(rwc::frame_parse(dec, dn, h, pl) && h.type == rwc::PORTS && h.ref == 7, "frame_parse 通过");
+    static mp::Doc doc;
+    CHECK(doc.parse(pl, h.len), "严格 UTF-8 MessagePack 解析通过（无半个码点）");
+    const mp::Val* arr = doc.get(doc.root(), "ports");
+    CHECK(arr && arr->t == mp::T::Arr && arr->n == 6, "ports 含 6 项");
+    if (arr && arr->n == 6) {
+      for (uint32_t i = 0; i < 6; ++i) {
+        const mp::Val* dv = doc.get(doc.child(arr, i), "detail");
+        CHECK(dv && dv->t == mp::T::Str && dv->n > 0 && dv->n < details[i].size(), "口 %u detail 合理截断（%u B）", i, dv ? dv->n : 0u);
+      }
+    }
+  }
+  // 单口长 detail 时不应截断
+  hal.frames.clear();
+  for (int i = 0; i < rwc::NPORT; ++i) core.port(i).detail[0] = 0;
+  const char* one = "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹";
+  std::memcpy(core.port(4).detail, one, std::strlen(one) + 1);
+  rwc::CoreTest::list_ports(core, 8);
+  CHECK(hal.frames.size() == 1, "单口长 detail 发出 1 帧");
+  if (!hal.frames.empty()) {
+    uint8_t dec[rwc::MAX_FRAME + 8];
+    size_t dn = 0;
+    rwc::cobs_decode(hal.frames[0].data(), hal.frames[0].size(), dec, sizeof(dec), &dn);
+    rwc::FrameHdr h{};
+    const uint8_t* pl = nullptr;
+    static mp::Doc doc;
+    CHECK(rwc::frame_parse(dec, dn, h, pl) && doc.parse(pl, h.len), "单口帧解析通过");
+    const mp::Val* dv = doc.get(doc.child(doc.get(doc.root(), "ports"), 4), "detail");
+    CHECK(dv && dv->t == mp::T::Str && dv->n == std::strlen(one), "单口长 detail 完整保留");
+  }
+}
+
+void test_monitor_lower_bound_and_repeated_backoff() {
+  struct EvHal : NullHal {
+    uint32_t now_ms = 1000;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    uint32_t millis() override { return now_ms; }
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+  } hal;
+  auto find_spec = [](const char* key) -> const rwc::ModuleSpec* {
+    for (int k = 0; k < rwc::N_MODULES; ++k) if (!std::strcmp(rwc::MODULES[k].key, key)) return &rwc::MODULES[k];
+    return nullptr;
+  };
+  rwc::Core core(hal);
+  rwc::CoreTest::set_hello(core, true);
+  // 下限与上限越界：limit 字段分别报 lo / hi
+  rwc::Port& arm = core.port(1);
+  arm.st = rwc::PState::Ready;
+  arm.spec = find_spec("arm-h1a");
+  arm.nj = 5;
+  arm.torque = arm.output = true;
+  arm.q[0] = -30.0f;                                         // s1_range [-20, 120], margin 3
+  rwc::CoreTest::monitor(core, arm);
+  CHECK(hal.frames.size() == 1, "下限越界发 1 条事件");
+  auto last_limit = [&](double& out) {
+    if (hal.frames.empty()) return false;
+    uint8_t dec[rwc::MAX_FRAME + 8];
+    size_t dn = 0;
+    rwc::FrameHdr h{};
+    const uint8_t* pl = nullptr;
+    static mp::Doc doc;
+    if (!rwc::cobs_decode(hal.frames.back().data(), hal.frames.back().size(), dec, sizeof(dec), &dn)) return false;
+    if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::EVENT || !doc.parse(pl, h.len)) return false;
+    return mp::Doc::num(doc.get(doc.get(doc.root(), "data"), "limit"), out);
+  };
+  double lim = 0;
+  CHECK(last_limit(lim) && lim == -20.0, "下限越界应报 -20.0，实际 %.2f", lim);
+  hal.frames.clear();
+  arm.q[0] = 0.0f;
+  rwc::CoreTest::monitor(core, arm);
+  arm.q[0] = 130.0f;
+  rwc::CoreTest::monitor(core, arm);
+  CHECK(last_limit(lim) && lim == 120.0, "上限越界应报 120.0，实际 %.2f", lim);
+  // 持续过力：每 200 ms 再退 2 mm，钳到 56 mm，力回落即停止，不重复刷 over_force
+  hal.frames.clear();
+  rwc::Port& gp = core.port(4);
+  gp.st = rwc::PState::Ready;
+  gp.spec = find_spec("hand-p1");
+  gp.nj = 1;
+  gp.torque = gp.output = true;
+  gp.width = gp.wtarget = 52.0f;
+  gp.force = 25.0f;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 54.0f && hal.frames.size() == 1, "首次过力退到 54 mm 并发 1 条事件");
+  hal.now_ms = 1100;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 54.0f && hal.frames.size() == 1, "冷却期内不再退也不刷事件");
+  hal.now_ms = 1200;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 56.0f && hal.frames.size() == 1, "200 ms 后再退到 56 mm 且不刷事件");
+  hal.now_ms = 1500;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 56.0f && hal.frames.size() == 1, "全开 56 mm 处钳制");
+  gp.force = 10.0f;
+  hal.now_ms = 1600;
+  rwc::CoreTest::monitor(core, gp);
+  gp.width = gp.wtarget = 40.0f;
+  gp.force = 25.0f;
+  hal.now_ms = 2000;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 42.0f && hal.frames.size() == 2, "重新过力退到 42 mm");
+  gp.force = 10.0f;
+  hal.now_ms = 2050;
+  rwc::CoreTest::monitor(core, gp);
+  hal.now_ms = 2300;
+  rwc::CoreTest::monitor(core, gp);
+  CHECK(gp.width == 42.0f && hal.frames.size() == 2, "力回落后停止继续回退");
+}
 }  // namespace
 
 int main() {
@@ -301,6 +468,8 @@ int main() {
   test_check_invoke();
   test_batt_zero_startup();
   test_identify_stagger_and_round_robin();
+  test_list_ports_max_detail_and_utf8();
+  test_monitor_lower_bound_and_repeated_backoff();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

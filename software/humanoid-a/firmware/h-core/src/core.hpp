@@ -60,6 +60,7 @@ struct Port {
   uint8_t gmode = 0;          // 0 空闲 1 张开 2 合拢到力
   bool holding = false;
   uint8_t kit = 0;            // 0 hard 1 finray
+  uint32_t t_over_force = 0;  // 上次过力回退 2 mm 的时刻（持续过力按冷却间隔继续退）
   // 底盘
   float v[3] = {0, 0, 0}, cmd[3] = {0, 0, 0}, accel = 400, ttl = 0, odom[3] = {0, 0, 0};
   bool braked = true, plan = false;
