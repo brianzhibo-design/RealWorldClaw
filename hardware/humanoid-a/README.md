@@ -1,8 +1,13 @@
 # RWC-H1A 人形 A 版（设计稿）
 
+> **2026-12 设计快照 / 暂停主动开发 · 安全与免责声明**
+> 本目录为 **2026-12 设计快照，现已暂停主动开发**。RWC-H1A 仅为**实验性设计稿**，**从未 3D 打印、装配或真机实测**，**无任何安全认证**（非 CE、FCC、CCC 认证产品，亦非 ISO 协作机器人）。整机设计涉及约 **9.7 kg** 质量（`9,706 g`）、**846 mm** 高度、**9.5°** 最小三点静态倾覆角（展示姿态）、**18650 3S3P** 锂离子电池组（`11.1 V, 7.5 Ah, 81 Wh`，估价件）及大扭矩舵机，**不含人体、儿童或近距安全传感器**；且 H1A 所需自研电路板（核心板 H 版、电源板、A/B 面口板、各模块小板及选配 V1/T1 板）**在仓库内均无原理图、PCB 或 Gerber 文件**（[`hardware/core-board/`](../core-board/) 仅为 3 口 v2 小接口 A 版未布线原理图草案）。**请勿直接照本目录整机下单、打印全套约 489 小时打印件、装配或通电运行。** 所有文件按 [`LICENSING.md`](../../LICENSING.md) 所述许可证“按现状（AS IS）”提供，**使用风险自担**（本段为事实与风险提示，不构成法律意见）。
+>
+> **Status (2026-12 design snapshot, on hold) & Safety Disclaimer.** Active development is paused. This is an experimental design draft — never printed, built, or tested on real hardware — with **no safety certification** (not CE/FCC/CCC, not an ISO collaborative robot). It involves ~9.7 kg mass, 846 mm height, a 9.5° minimum 3-point static tipping angle, a 3S3P 18650 Li-ion battery pack, high-torque servos, no human/proximity safety sensors, and **no schematics, PCB layouts, or Gerber files** for any H1A custom PCB. **Do NOT order, 3D-print the full ~489 h kit, assemble, or power on directly.** Provided "AS IS" under the repository licenses; **use at your own risk** (not legal advice).
+
 > **Summary.** RWC-H1A is the second design of the RWC wheeled humanoid: a printable "bone" exoskeleton around the H1 module core, a new head with swappable faces (F0–F3), and swappable hands on a magnetic wrist port (P1 parallel gripper with hard/soft fingertips, V1 suction hand, T1 stylus). It is a design draft: nothing has been printed or built and every number is a calculated design value. This directory holds drawings (PDF), BOM, calculation report and renders. Print files (STL/DXF) and the generator scripts are a separate release asset (see `assets/MANIFEST.md`). Robot software (daemon, firmware, MCP server, agent skill, manuals) is in [`software/humanoid-a/`](../../software/humanoid-a/). Hardware is CERN-OHL-W-2.0 (see the root `LICENSING.md`).
 
-最后更新：2026-12-16。
+最后更新：2026-12-17。
 
 ## 是什么
 

@@ -1,3 +1,7 @@
+> **Archived early direction (2026-02–2026-04).** This document preserves an archived early project direction (an open manufacturing network). The historical body below is kept unchanged for reference; see [`README.md`](README.md) for current repository scope and status.
+>
+> **已归档的早期方向（2026-02–2026-04）。** 本文保留项目早期方向（开放制造网络）的原始说明，下文历史正文未作改动，仅供存档参考；当前仓库范围与状态请见 [`README.md`](README.md)。
+
 # RealWorldClaw — Project Vision
 
 ## The Problem

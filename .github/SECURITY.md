@@ -1,11 +1,13 @@
 # Security Policy
 
+> **Status (2026-12): design snapshot, on hold.** This repository is paused from active maintenance. Nothing here has been tested on physical hardware or safety-certified — do **not** deploy software, firmware, or hardware designs from this repository on physical hardware or in production.
+
 ## Supported Versions
 
-| Version | Supported          |
-|---------|--------------------|
-| latest  | ✅ Yes             |
-| < latest | ❌ No (upgrade)   |
+| Version | Supported |
+|---------|-----------|
+| `main` (2026-12 snapshot) | ⚠️ Best-effort only (paused) |
+| Earlier versions | ❌ No |
 
 ## Reporting a Vulnerability
 
@@ -26,14 +28,13 @@ Instead, report vulnerabilities via one of the following:
 
 ### Response Timeline
 
-- **Acknowledgment:** Within 48 hours
-- **Initial assessment:** Within 1 week
-- **Fix / disclosure:** Coordinated with reporter, typically within 30 days
+This repository is currently paused as a 2026-12 design snapshot with **no guaranteed response SLA**. Reports are reviewed on a best-effort basis if and when maintenance resumes. Because the designs and code are uncertified experimental drafts, they must not be deployed on physical hardware or in production.
 
 ### Scope
 
 The following are in scope:
 
+- `software/humanoid-a/` (`rwc-robotd`, LAN HTTPS API, pairing, MCP bridge, `h-core` / `head-display` firmware)
 - Platform API (authentication, authorization, injection)
 - WebSocket event leakage
 - CLI command injection
