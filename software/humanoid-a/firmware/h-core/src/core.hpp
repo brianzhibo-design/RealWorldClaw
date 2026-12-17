@@ -72,6 +72,7 @@ struct Port {
   bool rec_ok = false;        // 身份记录已通过格式和 CRC 校验
   bool cap_ok = false;        // 夹爪舵机 EEPROM 力矩上限已核实（RWC-H1A-PR-001 第 9.3 节）
   uint8_t nau = 0;            // 称重芯片 NAU7802：0 没起来 1 已上电等稳定 2 校准中 3 在转换
+  uint8_t nau_err = 0;        // NAU7802 连续读失败计数（达到阈值停按力合拢）
   uint32_t nau_t = 0;
   // 智能模块
   uint8_t smart_seq = 0;
@@ -115,7 +116,7 @@ class Core {
   uint16_t seq_ = 0;
   uint32_t last_tick_ = 0;
   uint32_t confirm_down_ = 0;
-  bool confirm_prev_ = false, long_sent_ = false, batt_warned_ = false;
+  bool confirm_prev_ = false, long_sent_ = false, batt_warned_ = false, batt_seen_ = false;
   struct Sub { bool used = false; uint8_t port = 0; uint32_t period = 100, next = 0; uint8_t n = 0; uint8_t props[32] = {0}; };
   Sub subs_[MAX_SUBS];
   uint16_t next_sub_ = 1;
@@ -150,6 +151,7 @@ class Core {
   bool has_event(const Port& p, const char* ev) const;
   void write_done_result(Port& p, mp::Writer& w);
   void cap_gripper(Port& p);
+  bool batt_bad(float vb) const;
   uint64_t t_us() { return hal_.micros(); }
   // 消息
   void h_hello(const mp::Doc& d, uint16_t ref);

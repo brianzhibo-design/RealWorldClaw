@@ -137,7 +137,7 @@
     "property": "stop"
    },
    "human_adjustable": false,
-   "max": 15.0
+   "max": 8.0
   }
  ],
  "properties": [
@@ -790,8 +790,8 @@
     "human"
    ],
    "description": {
-    "zh": "车体倾角超过 15°，已停",
-    "en": "Body tilt above 15 degrees; stopped"
+    "zh": "车体倾角超过 8°，已停",
+    "en": "Body tilt above 8 degrees; stopped"
    }
   },
   {

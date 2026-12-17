@@ -37,9 +37,15 @@ constexpr uint8_t TCA = 0x20, NAU = 0x2A, SMART = 0x40, IMU = 0x6A;
 constexpr float PI_F = 3.14159265f;
 constexpr float BASE_R = 175.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
 constexpr float BATT_WARN = 10.8f, BATT_CUT = 9.9f;
-// 夹爪舵机 EEPROM 力矩上限（0.1 % 额定）：20.0 % × 2.94 N·m = 0.588 N·m；
-// 一只齿轮（节圆半径 10 mm）推两根齿条：每指夹持力 ≤ 0.588 / (2 × 0.010) ≈ 29 N（齿条效率按 1 计）。
-constexpr uint16_t GRIP_TORQUE_CAP = 200;
+// 夹爪舵机 EEPROM 力矩上限（0.1 % 额定）：15.0 % × 2.94 N·m = 0.441 N·m；
+// 一只齿轮（节圆半径 10 mm）推两根齿条：每指夹持力 ≤ 0.441 / (2 × 0.010) ≈ 22 N（齿条效率按 1 计；压低对 2 kg 称重梁过载，仍高于 20 N 软件上限）。
+constexpr uint16_t GRIP_TORQUE_CAP = 150;
+// 软指（Fin Ray，p.kit == 1）固件侧夹持力上限（N），与 hand-p1.json x_h.finray_force_max 一致。
+constexpr double FINRAY_FORCE_MAX = 8.0;
+constexpr uint8_t NAU_ERR_MAX = 3;
+// 底盘 halt 写入的轮舵机加速度寄存器 sts::ACC（0x29）：按 STS3215 手册 1 单位 = 100 steps/s²（未实测）。
+// 73 × 100 / 4096 × 2π × 50 mm/s² ≈ 560 mm/s²（轮缘）≈ 792 mm/s²（45° X 全向直行，≤ accel_max 800 mm/s²，避免 0 = 无限制急刹）。
+constexpr uint8_t WHEEL_STOP_ACC = 73;
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 float min_jerk(float s) {
@@ -507,6 +513,9 @@ void Core::start_invoke(Port& p, int ai, const double* v, bool clamped, uint16_t
 int Core::effective_limit(const Port& p, int li, double& lo, double& hi, bool& has_lo, bool& has_hi) const {
   const LimitSpec& l = p.spec->limits[li];
   lo = l.lo; hi = l.hi; has_lo = l.has_lo; has_hi = l.has_hi;
+  if (key_is(p, "hand-p1") && p.kit == 1 && eq(l.id, "force_max")) {
+    if (!has_hi || FINRAY_FORCE_MAX < hi) { hi = FINRAY_FORCE_MAX; has_hi = true; }
+  }
   if (li < MAXL && p.low[li]) {
     if (has_hi && p.low_max[li] < hi) hi = p.low_max[li];
     if (has_lo && p.low_min[li] > lo) lo = p.low_min[li];
@@ -600,6 +609,7 @@ void Core::h_subscribe(const mp::Doc& d, uint16_t ref) {
   }
   double hz = 10;
   mp::Doc::num(d.get(d.root(), "rate_hz"), hz);
+  if (!std::isfinite(hz)) return send_err(ref, E_PAYLOAD, "rate_hz 不是有限数");
   hz = hz < 0.5 ? 0.5 : (hz > 50 ? 50 : hz);
   ns.used = true;
   ns.port = static_cast<uint8_t>(p.id);
@@ -704,6 +714,10 @@ void Core::h_limits_lower(const mp::Doc& d, uint16_t ref) {
   sys_event(pp->id, "confirm_requested", kv, 2);
 }
 
+bool Core::batt_bad(float vb) const {
+  return (vb > 1.0f && vb < BATT_CUT + 0.6f) || (batt_seen_ && vb <= 1.0f);
+}
+
 void Core::h_port_ctrl(const mp::Doc& d, uint16_t ref) {
   if (!mp::Doc::is_str(d.get(d.root(), "caller"), "human")) return send_err(ref, E_PERMISSION, "只接受人工");
   const mp::Val* op = d.get(d.root(), "op");
@@ -712,7 +726,7 @@ void Core::h_port_ctrl(const mp::Doc& d, uint16_t ref) {
     // 放宽保护要人在现场：检查过了，再等 10 s 内按一下确认键（v2 第 8.6 节）。上位机超时引起的保护停止不走这里，重新握手就解除。
     poll_estop();
     if (estop_) return send_err(ref, E_SAFE_STOP, "急停还按着");
-    if (hal_.vbat() > 1.0f && hal_.vbat() < BATT_CUT + 0.6f) return send_err(ref, E_SAFE_STOP, "电量太低，先充电");
+    if (batt_bad(hal_.vbat())) return send_err(ref, E_SAFE_STOP, "电量太低或采样异常，先检查电源");
     arm_pending(4, ref);
     Kv kv[2] = {ki("ref", ref), ks("note", "请在 10 s 内按背部确认键，确认恢复")};
     sys_event(-1, "confirm_requested", kv, 2);
@@ -866,12 +880,37 @@ void Core::attach_ready(Port& p) {
   p.teach_on = p.teach_btn = false;
   p.holding = false;
   p.force = 0;
+  p.nau_err = 0;
   p.kit = 0;                                                 // 指尖套件每次插上都回到硬指：换了另一只夹爪也不沿用旧设置，要人重新设（rwc fingertip）
   p.nj = key_is(p, "head-h1a") ? 2 : key_is(p, "arm-h1a") ? 5 : key_is(p, "hand-p1") ? 1 : 0;
   int bus = bus_of(p.id);
+  auto fail_attach = [&]() {
+    p.st = PState::Fault;
+    p.output = false;
+    p.moving = false;
+    p.gmode = 0;
+    servos_torque(p, false);
+    char fm[17] = {0};
+    std::memcpy(fm, p.rec + 0x20, 16);
+    Kv fkv[2] = {ks("state", "fault"), ks("model", fm)};
+    sys_event(p.id, "port_attached", fkv, 2);
+  };
   if (key_is(p, "base-h1a")) {
-    uint8_t wheel = 1;
-    for (int k = 0; k < p.spec->nservos; ++k) servo_write(bus, p.spec->servos[k].id, sts::MODE, &wheel, 1);
+    for (int k = 0; k < p.spec->nservos; ++k) {
+      uint8_t sid = p.spec->servos[k].id, cur = 0;
+      bool ok = servo_read(bus, sid, sts::MODE, 1, &cur);
+      if (ok && cur != 1) {
+        uint8_t zero = 0, one = 1;
+        servo_write(bus, sid, sts::LOCK, &zero, 1);
+        servo_write(bus, sid, sts::MODE, &one, 1);
+        servo_write(bus, sid, sts::LOCK, &one, 1);
+        ok = servo_read(bus, sid, sts::MODE, 1, &cur) && cur == 1;
+      }
+      if (!ok) {
+        sfmt(p.detail, sizeof(p.detail), "轮舵机 %u 切轮式模式失败", sid);
+        return fail_attach();
+      }
+    }
     uint8_t who = 0;
     p.imu = hal_.i2c_read(p.id, IMU, 0x0F, &who, 1) && (who == 0x6A || who == 0x6C || who == 0x69);
     if (p.imu) { uint8_t c = 0x40; hal_.i2c_write(p.id, IMU, 0x10, &c, 1); }   // 加速度 104 Hz，±2 g
@@ -886,6 +925,7 @@ void Core::attach_ready(Port& p) {
   if (key_is(p, "hand-p1")) {
     if (!nau_init(p)) sfmt(p.detail, sizeof(p.detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
     cap_gripper(p);
+    if (!p.cap_ok && !p.detail[0]) sfmt(p.detail, sizeof(p.detail), "夹爪舵机力矩上限没核实，不能合拢");
   }
   if (p.spec->smart) {
     uint8_t wdt = 50;                                        // 模块看门狗 500 ms
@@ -895,11 +935,13 @@ void Core::attach_ready(Port& p) {
     uint8_t b[2];
     const ServoSpec& s = p.spec->servos[k];
     int sign = left(p.id) ? s.sign_l : s.sign_r;
-    if (servo_read(bus, s.id, sts::PRESENT_POS, 2, b)) {
-      float deg = sts::steps_to_deg(rd16(b), sign, p.cal.zero[k]);
-      if (key_is(p, "hand-p1")) p.width = clampf(OPEN_MM - deg * PI_F / 180.0f * s.mm_per_rad, 0.0f, OPEN_MM);
-      else p.q[k] = deg;
+    if (!servo_read(bus, s.id, sts::PRESENT_POS, 2, b)) {
+      sfmt(p.detail, sizeof(p.detail), "舵机 %u 读位置失败，禁止上力", s.id);
+      return fail_attach();
     }
+    float deg = sts::steps_to_deg(rd16(b), sign, p.cal.zero[k]);
+    if (key_is(p, "hand-p1")) p.width = clampf(OPEN_MM - deg * PI_F / 180.0f * s.mm_per_rad, 0.0f, OPEN_MM);
+    else p.q[k] = deg;
     p.q1[k] = p.q[k];
     p.dq[k] = 0;
   }
@@ -926,6 +968,7 @@ void Core::detach(Port& p, const char* why) {
   p.st = PState::Empty;
   p.spec = nullptr;
   p.rec_ok = false;
+  p.nau_err = 0;
   p.detail[0] = 0;
   sys_event(p.id, "port_detached");
 }
@@ -1022,7 +1065,15 @@ int Core::begin(Port& p, int ai, const double* v) {
     if (eq(a, "teach_mode")) { p.teach_on = v[0] != 0.0; finish(p, "done", OK, ""); return 0; }
   }
   if (key_is(p, "hand-p1")) {
-    if (eq(a, "open")) { p.gmode = 1; p.wtarget = f(0); p.gspeed = f(1); return 0; }
+    if (eq(a, "open")) {
+      float w = f(0);
+      if (w < p.width - 1e-4f && !p.cap_ok) {
+        why_ = "夹爪舵机力矩上限没核实，不能合拢";
+        return E_NOT_READY;
+      }
+      p.gmode = 1; p.wtarget = w; p.gspeed = f(1);
+      return 0;
+    }
     if (eq(a, "close_to_force")) {
       if (!p.cal.valid || !p.cal.load_ok) { why_ = "称重梁没标定，不能按力合拢；可以用 open 按宽度夹"; return E_NOT_READY; }
       if (p.nau != 3) { why_ = p.nau ? "称重芯片还在校准，稍等再试" : "称重芯片没起来，不能按力合拢"; return E_NOT_READY; }
@@ -1131,7 +1182,16 @@ void Core::halt(Port& p) {
   p.braked = true;
   if (p.spec && p.spec->smart) { uint8_t stop = 0x02; hal_.i2c_write(p.id, SMART, 0x05, &stop, 1); }
   if (p.output && p.spec && !(p.teach_on && p.teach_btn)) servos_torque(p, true);
-  if (p.st == PState::Ready) servos_goal(p);
+  if (p.st == PState::Ready) {
+    if (key_is(p, "base-h1a") && p.output && p.torque && p.spec && p.spec->nservos) {
+      uint8_t ids[4], data[4], tx[32];
+      uint8_t n = 0;
+      for (int k = 0; k < 4 && k < p.spec->nservos; ++k) { ids[n] = p.spec->servos[k].id; data[n] = WHEEL_STOP_ACC; ++n; }
+      size_t len = sts::sync_write(tx, sts::ACC, 1, ids, data, n);
+      hal_.bus_txrx(bus_of(p.id), tx, len, nullptr, 0, 0);
+    }
+    servos_goal(p);
+  }
 }
 
 void Core::relax(Port& p) {
@@ -1270,6 +1330,7 @@ bool Core::nau_init(Port& p) {
   const int port = p.id;
   auto wr = [&](uint8_t reg, uint8_t v) { return hal_.i2c_write(port, NAU, reg, &v, 1); };
   p.nau = 0;
+  p.nau_err = 0;
   if (!wr(0x00, 0x01) || !wr(0x00, 0x02)) return false;     // RR=1 复位；RR=0、PUD=1
   bool ready = false;
   for (int i = 0; i < 20 && !ready; ++i) {                   // PUR 约 200 µs 内置位；每次读 I²C 约 0.1 ms，20 次足够
@@ -1297,7 +1358,7 @@ void Core::nau_step(Port& p) {
   } else if (p.nau == 2) {
     uint8_t c = 0;
     if (!hal_.i2c_read(p.id, NAU, 0x02, &c, 1)) p.nau = 0;
-    else if (!(c & 0x04)) p.nau = (c & 0x08) ? 0 : 3;       // CALS 清零：CAL_ERR 置位算失败
+    else if (!(c & 0x04)) { p.nau = (c & 0x08) ? 0 : 3; if (p.nau == 3) p.nau_err = 0; }       // CALS 清零：CAL_ERR 置位算失败
     else if (hal_.millis() - p.nau_t > 1000) p.nau = 0;
     if (p.nau == 0) sfmt(p.detail, sizeof(p.detail), "称重芯片校准失败，只能按宽度夹");
   }
@@ -1315,18 +1376,35 @@ bool Core::nau_read(int port, int32_t& raw) {
 void Core::drive_gripper(Port& p, float dt) {
   int32_t raw;
   nau_step(p);
-  if (p.nau == 3 && p.cal.load_ok && nau_read(p.id, raw)) {
-    float fz = (raw - p.cal.load_offset) * p.cal.load_scale;
-    p.force = fz > 0 ? fz : 0;
+  if (p.nau == 3 && p.cal.load_ok) {
+    if (nau_read(p.id, raw)) {
+      p.nau_err = 0;
+      float fz = (raw - p.cal.load_offset) * p.cal.load_scale;
+      p.force = fz > 0 ? fz : 0;
+    } else if (p.nau_err < 255 && ++p.nau_err >= NAU_ERR_MAX) {
+      p.nau = 0;
+      sfmt(p.detail, sizeof(p.detail), "称重芯片连续读失败，只能按宽度夹");
+      if (p.gmode == 2) {
+        p.gmode = 0;
+        p.wtarget = p.width;
+        if (p.run.active) finish(p, "failed", E_NOT_READY, "称重芯片读失败", "detail");
+      }
+    }
   }
   if (p.gmode == 1) {
-    float d = p.wtarget - p.width, st = p.gspeed * dt;
-    p.width += clampf(d, -st, st);
-    if (std::fabs(p.wtarget - p.width) < 1e-4f) { p.gmode = 0; finish(p, "done", OK, ""); }
+    if (p.wtarget < p.width && p.kit == 1 && p.nau == 3 && p.cal.load_ok && p.force >= static_cast<float>(FINRAY_FORCE_MAX)) {
+      p.gmode = 0;
+      p.wtarget = p.width;
+      if (p.run.active) finish(p, "aborted", E_LIMIT, "软指夹持力达到 8 N 上限");
+    } else {
+      float d = p.wtarget - p.width, st = p.gspeed * dt;
+      p.width += clampf(d, -st, st);
+      if (std::fabs(p.wtarget - p.width) < 1e-4f) { p.gmode = 0; finish(p, "done", OK, ""); }
+    }
   } else if (p.gmode == 2) {
     if (p.force >= p.ftarget) { p.gmode = 0; p.holding = true; finish(p, "done", OK, ""); }
     else if (p.width <= 0.0f) { p.gmode = 0; p.holding = p.force > 0.5f; finish(p, "done", OK, ""); }
-    else {
+    else if (p.nau_err == 0) {
       float st = p.gspeed * dt;
       if (p.force > 0.3f && st > 3.0f * dt) st = 3.0f * dt;  // 碰到以后放慢到 3 mm/s
       p.width = p.width - st < 0 ? 0 : p.width - st;
@@ -1558,6 +1636,7 @@ void Core::tick() {
   // 电池
   float vb = hal_.vbat();
   if (vb > 1.0f) {
+    batt_seen_ = true;
     if (vb < BATT_WARN && !batt_warned_) { batt_warned_ = true; Kv kv[1] = {kf("vbat", vb)}; sys_event(-1, "battery_low", kv, 1); }
     if (vb > BATT_WARN + 0.2f) batt_warned_ = false;
     if (vb < BATT_CUT && !(safe_ & S_BATT)) {
@@ -1565,6 +1644,10 @@ void Core::tick() {
       Kv kv[2] = {ks("cause", "battery"), kf("vbat", vb)};
       sys_event(-1, "safe_stop", kv, 2);
     }
+  } else if (batt_seen_ && !(safe_ & S_BATT)) {
+    safe_stop_all(S_BATT, E_SAFE_STOP, "battery_sensor", true);
+    Kv kv[2] = {ks("cause", "battery"), kf("vbat", vb)};
+    sys_event(-1, "safe_stop", kv, 2);
   }
   // 确认键：短按确认待办；长按 3 s 开配对窗口（上位机收到事件后在脸上显示配对码）
   bool cb = hal_.confirm_button();
@@ -1600,17 +1683,23 @@ void Core::tick() {
       send(PORT_CTRL, w, pd.ref);
     } else if (pd.kind == 4) {
       poll_estop();
+      float rvb = hal_.vbat();
       if (estop_) send_err(pd.ref, E_SAFE_STOP, "急停还按着");       // 等按键的这 10 s 里又按了急停
+      else if (batt_bad(rvb)) send_err(pd.ref, E_SAFE_STOP, "电量太低或采样异常，先检查电源");
       else {
-        safe_ = 0;
-        for (auto& p : ports_) {
-          p.output = true;
-          if (p.st == PState::Ready) halt(p);
+        safe_ &= static_cast<uint8_t>(~(S_ESTOP | S_BATT));
+        if (safe_ != 0) {
+          send_err(pd.ref, E_SAFE_STOP, "仍有其他保护停止未解除，请重新握手");
+        } else {
+          for (auto& p : ports_) {
+            p.output = true;
+            if (p.st == PState::Ready) halt(p);
+          }
+          sys_event(-1, "resumed");
+          mp::Writer w(tx_, sizeof(tx_));
+          w.map(2); w.kv("op", "resume"); w.kvi("code", OK);
+          send(PORT_CTRL, w, pd.ref);
         }
-        sys_event(-1, "resumed");
-        mp::Writer w(tx_, sizeof(tx_));
-        w.map(2); w.kv("op", "resume"); w.kvi("code", OK);
-        send(PORT_CTRL, w, pd.ref);
       }
     }
   }

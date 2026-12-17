@@ -47,7 +47,8 @@ struct NullHal : rwc::Hal {
   bool i2c_write(int, uint8_t, uint8_t, const uint8_t*, size_t) override { return false; }
   bool estop() override { return false; }
   bool confirm_button() override { return false; }
-  float vbat() override { return 12.0f; }
+  float vb = 12.0f;
+  float vbat() override { return vb; }
   void led(uint8_t) override {}
   void watchdog_kick() override {}
 };
@@ -234,6 +235,21 @@ void test_check_invoke() {
   }
   std::printf("参数检查对照 %zu 条，不一致 %zu 条\n", n, bad);
 }
+
+void test_batt_zero_startup() {
+  NullHal hal;
+  hal.vb = 0.0f;
+  rwc::Core core(hal);
+  core.tick();
+  core.tick();
+  CHECK(core.safe_bits() == 0, "开机 0 V 无电池不应误报低电");
+  hal.vb = 12.0f;
+  core.tick();
+  CHECK(core.safe_bits() == 0, "12 V 正常供电不应触发保护停止");
+  hal.vb = 0.0f;
+  core.tick();
+  CHECK((core.safe_bits() & 4) != 0, "曾见有效电压后跌至 0 V 应触发 S_BATT");
+}
 }  // namespace
 
 int main() {
@@ -242,6 +258,7 @@ int main() {
   test_sts();
   test_tables_and_ids();
   test_check_invoke();
+  test_batt_zero_startup();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

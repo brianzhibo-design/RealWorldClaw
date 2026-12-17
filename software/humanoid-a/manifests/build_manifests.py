@@ -230,7 +230,7 @@ def base():
         limit("turn_max", 4, ["move_relative.dyaw"], {"arg": "reject"}, mx=180.0, mn=-180.0),
         limit("ttl_max", 5, ["set_velocity.ttl_ms"], {"arg": "clamp"}, mx=500.0),
         limit("wheel_temp_max", 6, ["temp_w1", "temp_w2", "temp_w3", "temp_w4"], {"property": "stop"}, mx=70.0),
-        limit("tilt_max", 7, ["tilt"], {"property": "stop"}, mx=15.0),
+        limit("tilt_max", 7, ["tilt"], {"property": "stop"}, mx=8.0),
     ]
     props = [
         prop("odom_x", 0, "mm", [-1e6, 1e6], "里程计 x（开机时为 0，向右为正）", "Odometry x"),
@@ -273,7 +273,7 @@ def base():
     evs = [
         event("tilt_warning", 0, "warning", "车体倾角超过 5°", "Body tilt above 5 degrees",
               data=[num("tilt", "deg", [0, 90], "倾角", "Tilt")]),
-        event("tilt_stop", 1, "critical", "车体倾角超过 15°，已停", "Body tilt above 15 degrees; stopped",
+        event("tilt_stop", 1, "critical", "车体倾角超过 8°，已停", "Body tilt above 8 degrees; stopped",
               data=over_data("deg"), reaction="stop", source="core"),
         event("overheat", 3, "critical", "轮舵机过热，已停止", "Wheel servo overheated; stopped",
               data=over_data("°C"), reaction="stop", source="core"),
