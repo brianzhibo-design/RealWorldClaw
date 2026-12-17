@@ -18,6 +18,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 python3 -m rwc_h1a.cli pair 127.0.0.1 --port 8765 --http --name sim --code <配对码>
 python3 -m rwc_h1a.cli status
 python3 -m rwc_h1a.cli call arm_pose arm=right pose=ready
+python3 -B -m rwc_h1a.cli doctor   # 离线自检（不联网、不碰硬件；支持 --json / --repo-root / --tls-pin）
 ```
 
 具体参数见 `docs/RWC-H1A-NET-001_联网与配对.md` 第 2.4 节和 `docs/RWC-H1A-SC-001_使用手册.md` 第 12 节。
@@ -77,7 +78,7 @@ sh tests/run_all.sh
 
 要指定 Python：`PYTHON=/path/to/python3 sh tests/run_all.sh`。需要 clang++ 或 g++（C++17）。
 包括：两块固件的单元检查（核心板 935 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条），
-上位机 162 条用例（协议、安全层、面部屏链路、模拟核心、真固件接上位机、局域网接口两种对端）。
+上位机 168 条用例（协议、安全层、面部屏链路、模拟核心、真固件接上位机、局域网接口两种对端）。
 
 ## 许可
 
