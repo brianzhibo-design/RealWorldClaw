@@ -19,10 +19,12 @@ import {
   DISCUSSIONS_URL,
   H1A_BOM_URL,
   H1A_CALC_URL,
-  H1A_CORE_BOARD_H_URL,
   H1A_DRAWINGS_URL,
+  H1A_ELECTRONICS_URL,
   H1A_FH_URL,
   H1A_HARDWARE_URL,
+  H1A_HARNESS_URL,
+  H1A_MANIFEST_URL,
   H1A_PROTOCOL_URL,
   H1A_RELEASE_URL,
   H1A_SOFTWARE_URL,
@@ -30,6 +32,7 @@ import {
   MODULE_STANDARD_V2_URL,
   RELEASES_URL,
   REPO_URL,
+  RUST_PILOT_URL,
   X_URL,
 } from "@/lib/site-links";
 import { BrandMark } from "./BrandMark";
@@ -482,12 +485,30 @@ export function HomeExperience() {
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
                   <a
-                    href={H1A_CORE_BOARD_H_URL}
+                    href={H1A_ELECTRONICS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
                   >
-                    <span>{copy.showcase.downloadCoreBoardH}</span>
+                    <span>{copy.showcase.downloadElectronics}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={H1A_HARNESS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadHarness}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={H1A_MANIFEST_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadManifest}</span>
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
                 </div>
@@ -640,9 +661,9 @@ export function HomeExperience() {
             </figure>
           </div>
 
-          {/* Mixed combo + Optional printable kits G1 & J1 */}
+          {/* Mixed combo + Optional printable kits (G1, J1 beside combo; K1, W-SHIM, M1 in balanced 3-col row) */}
           <div className="mt-14 grid items-stretch gap-7 lg:mt-20 lg:grid-cols-12 lg:gap-10">
-            <figure className="m-0 flex flex-col overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-6">
+            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-6">
               <div className="relative aspect-[3/2] w-full flex-1 bg-[#3a383b]">
                 <Image
                   src="/h1a/fh_03_combo.jpg"
@@ -660,7 +681,7 @@ export function HomeExperience() {
               </figcaption>
             </figure>
 
-            <div className="flex flex-col justify-between gap-4 lg:col-span-6">
+            <div className="flex min-w-0 flex-col justify-between gap-4 lg:col-span-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink)] pb-2.5">
                 <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em] text-[var(--ink)]">
                   {copy.modules.kitsHeading}
@@ -669,14 +690,14 @@ export function HomeExperience() {
               </div>
 
               <div className="grid flex-1 gap-4">
-                {copy.modules.kits.map((kit) => (
+                {copy.modules.kits.slice(0, 2).map((kit) => (
                   <article
                     key={kit.code}
-                    className="flex flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
+                    className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
                   >
                     <div>
                       <div className="flex items-baseline gap-2.5">
-                        <span className="rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#095a5f]">
+                        <span className="shrink-0 rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#095a5f]">
                           {kit.code}
                         </span>
                         <h4 className="font-display text-[1.1rem] font-semibold tracking-[-0.01em] text-[var(--ink)]">
@@ -686,11 +707,11 @@ export function HomeExperience() {
                       <p className="mt-2.5 text-[14px] leading-[1.58] text-[var(--ink-2)]">{kit.description}</p>
                     </div>
 
-                    <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--rule)] pt-3 sm:grid-cols-3 sm:gap-4">
+                    <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--rule)] pt-3 sm:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2">
                       {kit.metrics.map((metric) => (
-                        <div key={metric.label}>
-                          <dt className="text-[11.5px] text-[var(--ink-3)]">{metric.label}</dt>
-                          <dd className="mt-0.5 font-mono text-[12.5px] font-medium tabular-nums text-[var(--ink)]">
+                        <div key={metric.label} className="min-w-0">
+                          <dt className="text-[11.5px] text-[var(--ink-3)] sm:whitespace-nowrap">{metric.label}</dt>
+                          <dd className="mt-0.5 font-mono text-[12.5px] font-medium tabular-nums text-[var(--ink)] sm:whitespace-nowrap">
                             {metric.value}
                           </dd>
                         </div>
@@ -700,6 +721,38 @@ export function HomeExperience() {
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            {copy.modules.kits.slice(2).map((kit) => (
+              <article
+                key={kit.code}
+                className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
+              >
+                <div>
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="shrink-0 rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#095a5f]">
+                      {kit.code}
+                    </span>
+                    <h4 className="font-display text-[1.05rem] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                      {kit.name}
+                    </h4>
+                  </div>
+                  <p className="mt-2.5 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{kit.description}</p>
+                </div>
+
+                <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--rule)] pt-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-x-4 lg:gap-y-2.5 xl:grid-cols-[minmax(4.25rem,auto)_minmax(0,1fr)_auto] xl:gap-x-3">
+                  {kit.metrics.map((metric, metricIdx) => (
+                    <div key={metric.label} className={`min-w-0 ${metricIdx === 2 ? "lg:col-span-2 xl:col-span-1" : ""}`}>
+                      <dt className="text-[11px] text-[var(--ink-3)] lg:whitespace-nowrap">{metric.label}</dt>
+                      <dd className="mt-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)] lg:whitespace-nowrap">
+                        {metric.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
+            ))}
           </div>
 
           {/* Earlier v2 3-port core board A-rev archival reference */}
@@ -857,17 +910,37 @@ export function HomeExperience() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 md:col-span-2 md:flex-col md:items-end md:text-right">
-                  <span className="font-mono text-[11.5px] text-[var(--ink-3)]">{layer.license}</span>
-                  <a
-                    href={layer.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)]"
-                  >
-                    <span>{copy.stack.inspectLabel}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
+                <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-2 md:flex-col md:items-end md:gap-1.5 md:text-right">
+                  <span className="inline-flex flex-wrap gap-x-1 font-mono text-[11.5px] leading-[1.45] text-[var(--ink-3)] md:justify-end">
+                    {layer.license.split(" / ").map((token, tokenIdx, tokens) => (
+                      <span key={token} className="whitespace-nowrap">
+                        {token}
+                        {tokenIdx < tokens.length - 1 ? " /" : ""}
+                      </span>
+                    ))}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 md:flex-col md:items-end md:gap-1">
+                    <a
+                      href={layer.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)]"
+                    >
+                      <span>{copy.stack.inspectLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    {layer.secondaryLink && (
+                      <a
+                        href={layer.secondaryLink.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-[12px] text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)]"
+                      >
+                        <span>{layer.secondaryLink.label}</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -978,13 +1051,23 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
-                  <a href={H1A_CORE_BOARD_H_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
-                    {copy.footer.links.coreBoardH}
+                  <a href={H1A_ELECTRONICS_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.electronics}
+                  </a>
+                </li>
+                <li>
+                  <a href={H1A_HARNESS_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.harness}
                   </a>
                 </li>
                 <li>
                   <a href={H1A_SOFTWARE_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.software}
+                  </a>
+                </li>
+                <li>
+                  <a href={RUST_PILOT_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.rustPilot}
                   </a>
                 </li>
                 <li>

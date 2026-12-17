@@ -11,7 +11,12 @@ describe("Home page", () => {
     expect(screen.getAllByText(formatRmb(H1A_SPECS.bom.totalRmb)).length).toBeGreaterThan(0);
     expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
     expect(screen.getByText(/2×5-DOF arms · 2 grippers · 2 neck · 4 wheels/)).toBeInTheDocument();
-    expect(screen.getByText(/Core Board H schematic draft has NOT run KiCad ERC/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/11\/11/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Rust Pilot/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("K1")).toBeInTheDocument();
+    expect(screen.getByText("W-SHIM")).toBeInTheDocument();
+    expect(screen.getByText("M1")).toBeInTheDocument();
+    expect(screen.getByText(/All 9 KiCad 10\+ schematic projects are un-ERC/i)).toBeInTheDocument();
     expect(screen.getByText(/Distinct from H1A/i)).toBeInTheDocument();
   });
 

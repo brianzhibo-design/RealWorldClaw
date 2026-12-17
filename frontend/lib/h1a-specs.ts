@@ -7,8 +7,10 @@
  *   - hardware/humanoid-a/bom/bom.md
  *   - hardware/humanoid-a/calc/calc-results.json
  *   - hardware/humanoid-a/calc/calc-report.md
+ *   - hardware/humanoid-a/electronics/README.md
  *   - hardware/humanoid-a/README.md
  *   - software/humanoid-a/README.md
+ *   - software/rust-pilot/README.md
  *   - software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md
  *   - software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md
  *
@@ -73,6 +75,8 @@ export const H1A_SPECS = {
     hardwarePcs: 1134,
     hardwarePendingHoleRows: 2,
     hardwarePendingHolePcs: 12,
+    cablesRows: 39,
+    cablesPcs: 53,
   },
 
   printing: {
@@ -104,6 +108,23 @@ export const H1A_SPECS = {
     faceDisplay: "2.8″ 320×240 LCD",
     cameraCount: 3,
     cameraModel: "OV2735 2 MP",
+    boardEntriesTotal: 11,
+    boardEntriesDrafted: 11,
+    kicadProjectsCount: 9,
+    kicadComponentsCount: 855,
+    kicadNetsCount: 444,
+    tbdPinoutSymbols: 42,
+    tbdPinoutInstances: 75,
+    ccBySaH1aSymLibs: 8,
+  },
+
+  bounds: {
+    slopeRollAwayDeg: 2.29,
+    maxThresholdMm: 15.8,
+    thresholdRefMm: 20,
+    peakConvectionBlockedLowC: 73.5,
+    peakConvectionBlockedHighC: 76.2,
+    petgTgRangeC: "70–80 °C",
   },
 
   software: {
@@ -135,6 +156,20 @@ export const H1A_SPECS = {
     j1Rmb: 0.6,
     j1Hours: 1.2,
     j1MassG: 8.5,
+    k1Rmb: 1.1,
+    k1MassG: 15.3,
+    k1Hours: 1.5,
+    wShimMinRmb: 0.4,
+    wShimMaxRmb: 2.3,
+    wShimSizesCount: 5,
+    wShimWheelRangeMm: "16–35 mm",
+    wShimPrintQty: 4,
+    m1Rmb: 13.8,
+    m1MassG: 184.5,
+    m1Hours: 16.6,
+    m1Qty: 4,
+    m1StaticLiftMm: 32,
+    m1RockMinLiftMm: 26.8,
   },
 } as const;
 
