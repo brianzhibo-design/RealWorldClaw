@@ -122,6 +122,7 @@ Authorization: Bearer rwc_xxxxxxxx...
 | `rwc fingertip <left\|right> <hard\|finray>` | 换了 P1 的指尖后告诉机器人（见 2.15） | operator |
 | `rwc robots [--use 名字]` | 列出本机配过的机器人，或改默认 | 无 |
 | `rwc doctor [--json] [--repo-root 路径] [--tls-pin 指纹] [--insecure-no-pin]` | 离线自检与点亮前诊断（不联网、不碰硬件；检查 Python 版本、纯标准库、7 份清单摘要、底盘半径 `BASE_R` 一致性、内存安全冒烟、TLS 指纹格式、核心板 `pinout.csv`；无 `FAIL` 退出 0，有 `FAIL` 退出 1） | 无 |
+| `rwc base-test --wheels-lifted [--dry-run] [--speed m/s] [--yaw rad/s] [--step-s s]` | 底盘抬升安全点动自检：未传 `--wheels-lifted` 直接拒绝并退出 2（不连机）；须先将 4 轮架在 `M1` 抬升维护支架上悬空 `≥ 20 mm`。`--dry-run` 离线打印 `+x`/`-x`/`+y`/`-y`/`+yaw`/`-yaw` 六步序列；参数钳位 `speed 0.01..0.05`（默认 `0.03`，下发 `speed_mm_s` 遵守 `move_base` 下限 `20 mm/s`）、`yaw 0.05..0.20`（默认 `0.10`）、`step-s 0.1..1.0`（默认 `0.3`）；联机时 `finally` 始终调用 `stop_all`（`POST /v1/stop`） | `--dry-run` 无；联机需 `agent` / `operator` |
 | `rwc mcp` | 跑 MCP 桥 | 看令牌 |
 
 `rwc pair` 在发出配对码之前先核对证书指纹（见 NET-001 3.4）：
@@ -436,7 +437,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 | `arm_*` | 至少一条臂就绪 |
 | `hand_*` | 至少一个腕口上是夹爪（hand-p1）或吸盘手（hand-v1） |
 | `tap_at` | 至少一个腕口上是触控笔（tool-t1） |
-| （无新增工具） | 通用腕座（tool-g1，`RWC-TOOL-G1`）为无源 `1/4″-20` 快拆座（仅含识别芯片与可选腕口 USB 2.0 透传，无动作，不暴露 `hand_*` 或 `tap_at`） |
+| （无新增工具） | 通用腕座（tool-g1，`RWC-TOOL-G1`）为无源 `1/4″-20` 快拆座（仅含识别芯片与可选腕口 USB 2.0 透传，无动作，不暴露 `hand_*` 或 `tap_at`；固件对 `tool-t1`/`tool-g1` 等无源工具保持腕口 12 V 断开，仅开 5 V，硬件仍建议对 B2 12 V 焊盘做物理绝缘） |
 | 其余 | 一直有 |
 
 调用一个不在表里的工具：`E_UNKNOWN_TOOL`；调用在表里、但对应那一侧没有模块：`E_NO_MODULE`。
@@ -1320,15 +1321,15 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 168 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 172 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
-| `test_safety` | 37 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
+| `test_safety` | 41 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
 | `test_sim` | 25 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
-| `test_firmware` | 50 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载与清单摘要一致） |
+| `test_firmware` | 50 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V） |
 | `test_api` | 19 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、SSE 并发上限（503 `E_BUSY`）与吊销令牌立即断开、500 错误脱敏、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
 | `test_api_firmware` | 19 | 同上 19 条，接真固件 |
 

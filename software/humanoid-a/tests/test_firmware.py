@@ -557,6 +557,7 @@ class FwHardware(FwCase):
         self.core.attach(4, "tool-g1")
         ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
         self.assertEqual((ports[4]["state"], ports[4]["model"]), ("ready", "RWC-TOOL-G1"))
+        self.assertEqual(self.core.cmd("pwr 4"), "1")  # 无源工具：腕口仅开 5 V，12 V 保持断开
         gid = await self.c.identity(4)
         self.assertEqual(gid["decoded"]["product_id"], 0x1104)
         self.assertEqual(gid["decoded"]["manifest_digest"], "419e2daafe61b644")

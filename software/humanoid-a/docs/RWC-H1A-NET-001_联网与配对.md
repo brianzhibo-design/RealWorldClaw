@@ -553,6 +553,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | 现象 | 可能原因 | 做法 |
 |---|---|---|
 | 点亮前或配对前想先核对本机环境/清单/指纹格式 | — | 运行离线自检：`rwc doctor`（支持 `--json`、`--repo-root`、`--tls-pin`、`--insecure-no-pin`），不联网、不碰硬件 |
+| 配对后首次落地开车前想做低速轮向核对 | — | 先将机器人架上 `M1` 抬升维护支架（4 轮悬空 `≥ 20 mm`），运行 `rwc base-test --wheels-lifted --dry-run` 预览，确认无误后再去掉 `--dry-run` 执行（缺 `--wheels-lifted` 拒绝并退出 2；联机 `finally` 自动下发 `stop_all`） |
 | `rwc pair` 连不上，提示找不到主机 | 电脑不能解析 `.local`；机器人没联网；机器人和电脑不在同一个局域网 | 先在路由器里找机器人的 IP，改用 IP：`rwc pair 192.168.x.x`；确认机器人在同一个网络（访客网络通常互相隔离）；在机器人上运行 `systemctl status avahi-daemon rwc-robotd` |
 | 连接被拒绝、超时 | 守护进程没起来；端口不是 8443 | 机器人上 `systemctl status rwc-robotd`、`journalctl -u rwc-robotd`。如果日志里有 `No module named rwc_h1a`，看服务单元里的命令是不是 `python3 -P -s`（不能是 `-I`，见 2.2） |
 | “证书指纹对不上” | 机器人重装过或删过 `/var/lib/rwc/tls/`；或者有人冒充 | 见 3.5 |
@@ -632,4 +633,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 168 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 172 条），明细见 API-001 附录后的“测试”一节。
