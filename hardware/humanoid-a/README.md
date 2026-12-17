@@ -16,10 +16,10 @@
 - `drawings/`：19 张工程图 PDF（总装、模块爆炸、模块连接、工程细节、躯干、头部、可换面部、手臂、P1/V1/T1/G1 四种腕口末端、指尖口、J1 拔指夹具、K1 打印校准套件、底盘、轮腿角、PC 裁切件展开）。
 - `bom/`：物料清单（单台边际估价约 ¥9,471 / 精确 ¥9,470.8，其中页价占 35.9%，含 39 种 53 根线束，不含首台打样 NRE/MOQ；选配 G1 通用腕座约 ¥39、J1 拔指夹具约 ¥0.6、K1 打印校准套件约 ¥1.1，均不计入整机合计）、五金、线束、打印计划、选配件打印计划。
 - `calc/`：计算书 RWC-H1A-JS-001（整机约 10.0 kg / 10,042 g，倾覆、扭矩、轮子、双 6806 轴承、散热、急停坡道滑行、螺钉等）。
-- `renders/`：由三维模型渲染的效果图，不是实物照片。
-- `assets/MANIFEST.md`：发布附件里的文件清单（打印用 STL、DXF、生成脚本）。
-- **自研电路板原理图草案（`electronics/`）**：见索引 [`electronics/README.md`](electronics/README.md)（共登记 11 项 H1A 自研电路板；直接随仓库存放，未打入打印/CAD 压缩包）。目前 **4 项（3 个 KiCad 10+ 工程）**已有原理图草案：[`core-board-h/`](electronics/core-board-h/README.md)（核心板 H，9 页层次图）、[`power-board/`](electronics/power-board/README.md)（电源板，单页 A2，含双路独立 5 V 降压、`INA219` `0x45` 与 `W06b→J8`/`W07b→J9`）及 [`port-boards-ab/`](electronics/port-boards-ab/README.md)（A/B 面 15 针 H 型口板，3 页）。
-- **状态提示**：上述全部电路板草案均需 KiCad 10+ 打开，**尚未运行 KiCad ERC**，含 `TBD-PINOUT` 占位符号，无 PCB/Gerber/PnP，**严禁制板或通电**；其余 **7 项**（头部板、臂板、底盘板 A、夹爪板 P1、V1 控制板、T1 与 G1 无源识别小板）仍未绘制。
+- `renders/`：由三维模型渲染的效果图，不是实物照片。整机与底盘 6 张视图（`a_00_hero`、`a_01_front34`、`a_02_rear34`、`a_05_base34`、`a_06_baserear`、`fh_03_combo`）已于 2026-12-18 重渲染以匹配加宽后的双 `6806-2RS` 轮端（轮心距 `274.4 × 274.4 mm`）；其余 5 张局部特写保持原图。细节仍以 PDF 工程图为准。
+- `assets/MANIFEST.md`：发布附件里的文件清单（打印用 STL、DXF、生成脚本与卡扣校核脚本 `cad/snap_calc.py`，共 165 条目）。
+- **自研电路板原理图草案（`electronics/`）**：见索引 [`electronics/README.md`](electronics/README.md)（共登记 11 项 H1A 自研电路板；直接随仓库存放，未打入打印/CAD 压缩包）。目前 **6 项（5 个 KiCad 10+ 工程）**已有原理图草案：[`core-board-h/`](electronics/core-board-h/README.md)（核心板 H，9 页层次图）、[`power-board/`](electronics/power-board/README.md)（电源板，单页 A2，含双路独立 5 V 降压、`INA219` `0x45` 与 `W06b→J8`/`W07b→J9`）、[`port-boards-ab/`](electronics/port-boards-ab/README.md)（A/B 面 15 针 H 型口板，3 页）、[`arm-board/`](electronics/arm-board/README.md)（臂板，沿用肩球 `F32` `48.0 mm` 孔距）及 [`head-board/`](electronics/head-board/README.md)（头部板）。
+- **状态提示**：上述全部电路板草案均需 KiCad 10+ 打开，**尚未运行 KiCad ERC**，含 `TBD-PINOUT` 占位符号，无 PCB/Gerber/PnP，**严禁制板或通电**；其余 **5 项**（底盘板 A、夹爪板 P1、V1 控制板、T1 与 G1 无源识别小板）仍未绘制。
 
 换面换手的说明见 `software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md`。
 
@@ -33,7 +33,7 @@
 
 1. **P1 硬指尖（RWC-H1A-04-011）r2 卡扣与 P1 装配缺陷已改，待首件实测**：硬指尖 r2 保持接口 10.9 × 16.3 mm、外宽 19.0 mm、臂厚 1.35 mm 与 TCP 108.5 mm 不变，改为臂宽 8.0 mm（`x ∈ [−4.2, 3.8]`）、背后让位槽 1.0 mm（顶 R0.50 切点 `z = 109.5 mm` / 槽顶 110.0 mm）、钩深 0.70 mm（变形 0.55 mm）、退出角 57.99°，并削平底面 `z = 96.6 mm` 及取消硬指口部倒角（贴床孤岛扩至 `1.35 × 8.00 mm`）。按 PETG E = 2000 MPa、μ = 0.20–0.30 精确 P-Δ 耦合校核：插入 **8.04–9.98 N**、拔出 **15.12–18.41 N**（叠 R0.50 柔度拔出 **13.68–16.71 N**；E = 1800 MPa 下 **12.31–15.04 N**），根部内侧名义应力 18.70–18.91 MPa（过顶平段 20.15 MPa / 1.01%；乘 `Kt ≈ 1.29–1.40` 约 24.39–26.47 MPa，R0.50 约 2.5 层阶梯，直立 PETG Z 向抗拉典型 20–35 MPa）。建议直立打印、加 5 mm brim（开口插口底面单层裙边打印后沿底口刮除）、不加内部/槽内支撑，首件先单件试打并实测 20–50 次插拔（目标拔出 ≥ 15 N），详见计算书第 16.10 节与 FH-001 第 9 节。同步修正 P1 滑块 `A52i` 热熔螺母底孔 `Φ3.5 → Φ3.15`、壳体 `04-001` 光轴轴向止位（−x 盲孔留 1.9 mm 背壁 + `+x` 竖直 `A57` M2×12 PT 挡钉 ×2/只），以及 `hardware.csv` `F34`（8 件）与 `F26/F28/F30/F31/F32` 已改标 `模型`（余 **2 项 12 件** `待补`：`F24` 8 件 / `F33` 4 件，见计算书第 16 节）。
 2. 软指尖拔出力没算，首件要实测 ≥ 10 N。
-3. 效果图在零件最后几处小改之前渲染，细节可能和图纸有出入；以图纸为准。
+3. 整机与底盘 6 张效果图（`a_00_hero`、`a_01_front34`、`a_02_rear34`、`a_05_base34`、`a_06_baserear`、`fh_03_combo`）已重渲染对齐加宽双 `6806-2RS` 轮端，其余局部特写（`a_08_upper34`、`a_10_head34`、`a_11_headside`、`fh_01_faces`、`fh_02_hands`）保持早期渲染；所有尺寸与细节仍以 PDF 工程图为准。
 4. 物料清单里提到的腕口插头本体图 RWC-H1-06-002 画的是 H1 旧版（走线腔封着 1 mm 隔膜）；A 版用的是打通后的插头，打印文件在附件里。
 5. 生成脚本已改为通过 `paths_a.py` 做便携路径解析（优先 `RWC_CAD_BASE`，其次同级 `../cad-base`，回退 `../h1d/cad`），并在独立解压的 `cad/` + `cad-base/` 布局下通过 `smoke_cad.py` 冒烟检查（`cad-base/` 零改动）；但附件仅含脚本，完整复跑 `calc_a.py` / `bom_a.py` 需先生成或补齐底座/A 版预构建元数据、STL 与 H1 底座 BOM，完整 STL 重新生成另需 CAD Python 虚拟环境与 PrusaSlicer。
 6. 电源与电池余量（待原理图定型）：3S3P 18650 按标称 `11.1 V × 7.5 Ah = 83.25 Wh` 计（早期 81 Wh 系按 10.8 V 标称），须选 ≥ 10C 动力电芯 + ≥ 25–30 A 持续 BMS；肩口 12 V `TPS25982` 限流 8 A，而单臂峰值 8 A + P1 夹爪 2.5 A 叠加 10.5 A（须限制同时峰值 ≤ 8 A 或在原理图调高限流）；5 V 12 A 降压估算负载 11.7 A（仅余 0.3 A / 2.5%，建议为树莓派 5 拆独立 5 V/5 A 降压）；满放 9.9 V 舵机扭矩衰减未实测。
@@ -47,4 +47,4 @@
 
 ## 怎么重新生成
 
-附件 `RWC-H1A-print-and-cad.zip` 里有 `cad/`（A 版脚本）和 `cad-base/`（H1 底座脚本）。脚本通过 `cad/paths_a.py` 自动定位 `../cad-base`（也可用 `RWC_CAD_BASE` 环境变量覆盖，并兼容 `../h1d/cad`）。解压后可在 `cad/` 目录运行 `python3 -B smoke_cad.py` 做路径解析、全量语法编译与无副作用导入检查（补齐预构建元数据、STL 与 H1 底座 BOM 后加 `--require-full` 可复跑 `calc_a.py` 与 `bom_a.py`）。依赖：Python 3.12、build123d、numpy、scipy、trimesh、shapely、matplotlib、ezdxf、Pillow；完整重新生成打印件 STL 另需上述 CAD Python 虚拟环境，减面用 Blender，切片估算用 PrusaSlicer。
+附件 `RWC-H1A-print-and-cad.zip` 里有 `cad/`（A 版脚本）和 `cad-base/`（H1 底座脚本）。脚本通过 `cad/paths_a.py` 自动定位 `../cad-base`（也可用 `RWC_CAD_BASE` 环境变量覆盖，并兼容 `../h1d/cad`）。解压后可在 `cad/` 目录运行 `python3 -B smoke_cad.py` 做路径解析、全量语法编译与无副作用导入检查（补齐预构建元数据、STL 与 H1 底座 BOM 后加 `--require-full` 可复跑 `calc_a.py` 与 `bom_a.py`）；硬指尖 r2 耦合 P-Δ 卡扣校核脚本 `cad/snap_calc.py` 已随归档打包（共 165 条目），安装 `numpy` 后可独立运行 `python3 -B snap_calc.py` 复现计算书第 16.10 节数值。依赖：Python 3.12、build123d、numpy、scipy、trimesh、shapely、matplotlib、ezdxf、Pillow；完整重新生成打印件 STL 另需上述 CAD Python 虚拟环境，减面用 Blender，切片估算用 PrusaSlicer。
