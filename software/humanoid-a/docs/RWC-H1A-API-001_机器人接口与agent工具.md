@@ -107,7 +107,7 @@ Authorization: Bearer rwc_xxxxxxxx...
 
 | 子命令 | 作用 | 角色 |
 |---|---|---|
-| `rwc pair <主机> [--port 8443] [--name 本机叫什么] [--as 这台电脑叫什么] [--role agent] [--code 配对码] [--fingerprint 屏上指纹前 16 位] [--http]` | 配对（见 NET-001 第 4 节） | 无 |
+| `rwc pair [主机] [--uri 'rwc://pair?...'] [--port 8443] [--name 本机叫什么] [--as 这台电脑叫什么] [--role agent] [--code 配对码] [--fingerprint 屏上指纹前 16 位] [--http]` | 配对（支持直接传面部屏二维码的 `--uri`，见 NET-001 第 4 节） | 无 |
 | `rwc status` | `GET /v1/status` | observer |
 | `rwc modules` | `GET /v1/modules` | observer |
 | `rwc tools` | 打印本角色能用的工具（名字和说明） | observer |
@@ -297,7 +297,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 |---|---|
 | `since` | 只要编号大于它的事件。默认 0，即缓冲区里现有的全部（最多 500 条）。必须是不小于 0 的整数，否则 400 `E_PAYLOAD`。比机器人当前的最新编号还大（机器人重启过，编号从头算）时，服务器从 0 开始给 |
 
-服务器每 15 秒在没有新事件时发一行 `: keepalive`；连接一直开着，直到客户端断开。回复头里有 `Connection: close`。
+服务器每 15 秒在没有新事件时发一行 `: keepalive`；每次心跳或推送事件前会复查令牌是否有效，令牌被 `DELETE /v1/tokens/<id>` 吊销后会立即唤醒并关闭连接。并发事件流上限为 `16` 条（`MAX_SSE`，避免占满工作线程池影响 `POST /v1/stop`），超出回 503 `E_BUSY`。回复头里有 `Connection: close`。
 
 ### 2.9 `POST /v1/stop`
 
@@ -435,6 +435,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 | `arm_*` | 至少一条臂就绪 |
 | `hand_*` | 至少一个腕口上是夹爪（hand-p1）或吸盘手（hand-v1） |
 | `tap_at` | 至少一个腕口上是触控笔（tool-t1） |
+| （无新增工具） | 通用腕座（tool-g1，`RWC-TOOL-G1`）为无源 `1/4″-20` 快拆座（仅含识别芯片与可选腕口 USB 2.0 透传，无动作，不暴露 `hand_*` 或 `tap_at`） |
 | 其余 | 一直有 |
 
 调用一个不在表里的工具：`E_UNKNOWN_TOOL`；调用在表里、但对应那一侧没有模块：`E_NO_MODULE`。
@@ -484,7 +485,7 @@ rwc call robot_status
 | `arms.<侧>.joints` | 五个关节的当前角度（deg） |
 | `arms.<侧>.tool_tip_mm` | 工具尖端的位置，机器人坐标（mm） |
 | `arms.<侧>.load_max_pct`、`temp_max_c` | 该臂五个舵机里负载（额定的百分比）和温度（℃）的最大值。额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m |
-| `hands.<侧>.type` | `gripper`（夹爪）、`suction`（吸盘手）、`stylus`（触控笔） |
+| `hands.<侧>.type` | `gripper`（夹爪）、`suction`（吸盘手）、`stylus`（触控笔）、`mount`（通用腕座 `RWC-TOOL-G1`） |
 | `hands.<侧>` 其他 | 有就给：`opening`（mm）、`grip_force`（N）、`holding`、`fingertip_kit`、`vacuum` |
 | `base.odom` | 里程计：x、y（mm）、yaw（deg）。上电时为零，只在本次开机内有意义 |
 | `base.tilt_deg` | 机身倾斜 |
@@ -525,14 +526,14 @@ rwc call look yaw=20 pitch=-5
 
 #### 3.3.4 `look_at`
 
-让头部摄像头对准机器人坐标里的一个点（坐标系见第 4 节）。工具自己算 yaw 和 pitch，超出头部范围时钳到 ±90° 和 ±35°（`rwc_h1a/kin.py` 的 `head_look_at`，pitch 是相对头俯仰轴高 785 mm 算的）。
+让头部摄像头对准机器人坐标里的一个点（坐标系见第 4 节）。工具自己算 yaw 和 pitch，超出头部范围时钳到 ±90° 和 ±35°（`rwc_h1a/kin.py` 的 `head_look_at`：yaw 已计入摄像头相对颈偏航轴 `HEAD_CAM[0] = +47 mm` 的横向偏置，pitch 相对头俯仰轴高 785 mm 算）。
 
 ```
 rwc call look_at x=0 y=400 z=720
 ```
 
 ```json
-{"ok": true, "result": {"yaw": 0.0, "pitch": -9.2}, "head": {"yaw": 0.0, "pitch": -9.2}}
+{"ok": true, "result": {"yaw": 6.7, "pitch": -9.2}, "head": {"yaw": 6.7, "pitch": -9.2}}
 ```
 
 `head` 是实际下发的角度。注意：目标点太高或太近、角度被钳住时，镜头不会真的对着那个点；回复里的 `head` 可以用来发现这件事。
@@ -600,7 +601,7 @@ rwc call arm_pose arm=right pose=ready
 
 姿态：`rest` 待机、`down` 自然下垂（行进中最稳）、`ready` 准备抓取、`reach` 向前伸、`table` 够桌面、`handover` 递东西、`hold` 水平前伸（只用于短时，肩关节扭矩大）、`wave` 挥手。其中 `reach`、`hold` 来自设计稿，`rest` 是 2026-12-14 重新选的，其余是新增的，**未上机**（见 `rwc_h1a/kin.py` 的注释）。
 
-`rest` 现在是 (10, -6, 40, -40, 0)：前臂斜向前下、手朝下，工具尖端离机身轴线约 25 cm，夹爪、吸盘手、触控笔三种工具都不碰禁区。它是从关节空间里按“三种手都不碰机身、各关节负载最小”挑的：肘部约 0.5–0.6 倍额定，旧的胸前平端姿态约 1.08 倍。这些数是计算值，未在真机上量。
+`rest` 现在是 (10, -6, 40, -40, 0)：前臂斜向前下、手朝下，工具尖端离机身轴线约 25 cm，夹爪、吸盘手、触控笔与通用腕座 G1 都不碰禁区。它是从关节空间里按“三种手都不碰机身、各关节负载最小”挑的：肘部约 0.5–0.6 倍额定，旧的胸前平端姿态约 1.08 倍。这些数是计算值，未在真机上量。
 
 #### 3.3.8 `arm_reach`
 
@@ -664,7 +665,7 @@ rwc call arm_joints arm=right s1=40 s2=-8 s3=60 s4=-10 s5=0
 
 #### 3.3.10 `hand_open`
 
-夹爪（hand-p1）：张开到 `width_mm`（默认 56，即全开），速度 30 mm/s。当夹爪舵机力矩上限未核实（`cap_ok` 为假）时，固件拒绝合拢（目标宽度小于当前宽度，回 `E_NOT_READY`），仅允许张开或保持。吸盘手（hand-v1）：停吸，释放真空（忽略 `width_mm`）。腕口上是触控笔：`E_UNSUPPORTED`，“腕上是触控笔：用 tap_at”。
+夹爪（hand-p1）：张开到 `width_mm`（默认 56，即全开），速度 30 mm/s。当夹爪舵机力矩上限未核实（`cap_ok` 为假）时，固件拒绝合拢（目标宽度小于当前宽度，回 `E_NOT_READY`），仅允许张开或保持。吸盘手（hand-v1）：停吸，释放真空（忽略 `width_mm`）。腕口上是触控笔：`E_UNSUPPORTED`，“腕上是触控笔：用 tap_at”；腕口上是其他无源工具（如通用腕座 `tool-g1`）：`E_UNSUPPORTED`，“这个腕上工具没有张合动作；用 list_modules 查看”。
 
 ```
 rwc call hand_open hand=right
@@ -677,7 +678,7 @@ rwc call hand_open hand=right width_mm=40
 
 #### 3.3.11 `hand_grasp`
 
-夹爪：合拢到设定力（默认 8 N，agent 上限 15 N，清单硬上限 20 N），速度 20 mm/s。装的是软指（`fingertip_kit` 为 `finray`）时，夹持力按 8 N 封顶，并加 `note`。吸盘手：抽真空到密封，最长保持 60 秒。
+夹爪：合拢到设定力（默认 8 N，agent 上限 15 N，清单硬上限 20 N），速度 20 mm/s。装的是软指（`fingertip_kit` 为 `finray`）时，夹持力按 8 N 封顶，并加 `note`。吸盘手：抽真空到密封，最长保持 60 秒。触控笔或无源通用腕座（`tool-g1`）：`E_UNSUPPORTED`（`tool-g1` 提示“这个腕上工具没有抓取动作；用 list_modules 查看”）。
 
 ```
 rwc call hand_grasp hand=right force_n=8
@@ -699,7 +700,7 @@ rwc call hand_grasp hand=right force_n=8
 
 #### 3.3.12 `hand_release`
 
-松手。夹爪：在当前开度上再张开 20 mm（最大 56 mm）。吸盘手：停吸。
+松手。夹爪：在当前开度上再张开 20 mm（最大 56 mm）。吸盘手：停吸。无源工具（触控笔、通用腕座 `tool-g1`）：`E_UNSUPPORTED`（转调 `hand_open` 校验）。
 
 ```
 rwc call hand_release hand=right
@@ -784,10 +785,10 @@ rwc call stop_all
 
 ### 3.5 模块生成的工具和 `tools_changed`
 
-内置的六种模块是：`head-h1a`、`arm-h1a`、`base-h1a`、`hand-p1`、`hand-v1`、`tool-t1`。除此之外，换上一个有清单的第三方 v2 模块时，机器人按清单自动生成工具（见 `rwc_h1a/manifest.py` 的 `module_tools`、`rwc_h1a/robot.py` 的 `_refresh_locked`）：
+内置的七种模块是：`head-h1a`、`arm-h1a`、`base-h1a`、`hand-p1`、`hand-v1`、`tool-t1`、`tool-g1`（`RWC-TOOL-G1` 为无源 `1/4″-20` 通用腕座，`list_modules` 中 `tools` 为空列表 `[]`）。除此之外，换上一个有清单的第三方 v2 模块时，机器人按清单自动生成工具（见 `rwc_h1a/manifest.py` 的 `module_tools`、`rwc_h1a/robot.py` 的 `_refresh_locked`）：
 
 - 名字：`p<口号>_<型号简称>_<动作 id>`。型号简称是清单型号去掉 `RWC-` 前缀、转小写、非字母数字换成下划线。例如口 4 上型号为 `RWC-FOO-1` 的模块，动作 `open` 生成 `p4_foo_1_open`。
-- 每个清单里 `callers` 含 `agent` 的动作生成一个工具，参数就是动作的参数，范围取清单里器件范围和清单上限中更严的。清单文件名不在上面六种之列才生成。
+- 每个清单里 `callers` 含 `agent` 的动作生成一个工具，参数就是动作的参数，范围取清单里器件范围和清单上限中更严的。清单文件名不在上面七种之列才生成。
 - 需要物理确认的动作不生成工具；只许人调用的动作（例如改上限）也不生成。
 - 清单里 `callers` 含 `agent` 的属性，合起来生成一个读取工具 `p<口号>_<型号简称>_read`，参数 `props`（要读的属性名的数组，不填读全部），回复 `{"ok": true, "values": {...}}`。
 - 工具描述前缀 `[口名]`，例如 `[right_hand]`。要求 agent 角色。
@@ -832,7 +833,7 @@ rwc call stop_all
 | 头部摄像头镜头 | 相对俯仰轴中心 (47, 46, -6)（偏航、俯仰为 0 时） |
 | 轮心到底盘中心 | 175 |
 | 轮半径 | 50 |
-| 工具中心点离腕口的距离 | 夹爪 108.5（装软指 120）、吸盘手 96、触控笔 124（`manifests/*.json` 的 `x_tool.tcp_offset_mm`；清单有 `tcp_by_kit` 时按手上报的 `fingertip_kit` 取） |
+| 工具中心点离腕口的距离 | 夹爪 108.5（装软指 120）、吸盘手 96、触控笔 124、通用腕座 G1 50.0（硬质顶面安装面；TPU 防滑垫未压紧凸出 0.5 mm、拧紧后齐平；`1/4″-20` 螺柱伸出 4.9 mm；额定载荷 300 g，样机推荐持续 ≤ 150 g）。出处：`manifests/*.json` 的 `x_tool.tcp_offset_mm`（清单有 `tcp_by_kit` 时按手上报的 `fingertip_kit` 取） |
 
 ### 4.3 关节和姿态
 
@@ -905,7 +906,7 @@ rwc call stop_all
 1 清单限值        核心板，固件。上位机挂了也有效
 2 agent 限值      树莓派，比清单更严
 3 路径检查        树莓派，几何禁区、两臂间距、倾斜、起步贴着禁区只许慢速离开
-4 限速            树莓派，按令牌名字
+4 限速            树莓派，按令牌编号（id）
 5 物理急停        硬件，最高优先级
 ```
 
@@ -983,7 +984,7 @@ rwc call stop_all
 
 ### 5.4 第四层：限速
 
-见 NET-001 6.3。窗口 10 秒最多 40 次；运动类工具每秒最多 5 条；`stop_all` 不受限。超出：`E_RATE`。
+见 NET-001 6.3。按令牌编号（`id`）独立计数，窗口 10 秒最多 40 次；运动类工具每秒最多 5 条；`stop_all` 不受限。超出：`E_RATE`。
 
 ### 5.5 第五层：物理急停
 
@@ -1024,9 +1025,9 @@ rwc call stop_all
 | 409 | `/v1/resume` 没恢复成功（`E_SAFE_STOP`、`E_CONFIRM` 等，见 2.10） |
 | 413 | 请求体超过 64 KiB（`MAX_BODY`，`E_PAYLOAD`） |
 | 429 | `POST /v1/pair` 触发按 IP 限流（`E_RATE`，附 `Retry-After`，见 2.13） |
-| 500 | 守护进程内部错误 |
+| 500 | 守护进程内部错误（已脱敏，原始异常仅记入服务端日志） |
 | 501 | 不支持的 HTTP 方法（标准库默认） |
-| 503 | `POST /v1/face_type` 面部屏未连接或写入失败（`E_NO_MODULE` / `E_FAILED`，`persisted: false`，见 2.14） |
+| 503 | `POST /v1/face_type` 面部屏未连接或写入失败（`E_NO_MODULE` / `E_FAILED`，`persisted: false`，见 2.14）；或 `GET /v1/events` 并发事件流达到上限（`MAX_SSE = 16`，`E_BUSY`，见 2.8） |
 | 504 | 一次工具调用超过 120 秒还没做完（`E_TIMEOUT`） |
 
 ### 6.2 `code` 一览
@@ -1044,8 +1045,9 @@ rwc call stop_all
 | 413 | `E_PAYLOAD` | 请求体太大（超过 64 KiB） | 无 | 减小请求体 |
 | 429 | `E_RATE` | `POST /v1/pair` 触发按 IP 限流（并发或 60 秒超过 5 次失败），附 `Retry-After` | 等冷却结束再试；确认机器人背部配对窗口已打开。 | 等待冷却后重试 |
 | 404 | `E_NOT_FOUND` | 路径不存在 | 无 | 检查路径 |
-| 500 | `E_INTERNAL` | 守护进程内部出错（`/v1/status`、`/v1/modules`、`/v1/stop` 等待超时也按这个回，消息可能为空） | 无 | 看一下 `robot_status`；不要重复下动作指令，请人看日志 |
+| 500 | `E_INTERNAL` | 守护进程内部出错（响应统一返回“服务器内部错误”，原始异常仅记入服务端日志；`/v1/status`、`/v1/modules`、`/v1/stop` 等待超时也按此返回） | 请查看机器人服务端日志。 | 看一下 `robot_status`；不要重复下动作指令，请人看日志 |
 | 503 | `E_NO_MODULE` / `E_FAILED` | `POST /v1/face_type` 屏未连接（`E_NO_MODULE`）或写入失败/超时（`E_FAILED`），回复带 `persisted: false` | 检查头部面部屏串口（/dev/rwc-face）连接与日志后重试。 | 提醒操作员检查屏连接后重试 |
+| 503 | `E_BUSY` | `GET /v1/events` 并发事件流连接数已达上限（16 条） | 关闭不再使用的事件流连接后再重连；急停与普通工具调用不受影响。 | 关闭多余事件流后重连 |
 | 504 | `E_TIMEOUT` | 一次工具调用超过 120 秒还没做完，服务器不再等 | 动作可能还在进行：先 robot_status 看一眼，必要时 stop_all。 | 先看状态，不要重发同一个动作 |
 | 422 | `E_CORE` | 核心板通信抛出了未归类的错误 | 无 | 同 `E_INTERNAL` |
 | 422 | `E_UNKNOWN_TOOL` | 没有这个工具 | 先调 list_modules 或重新获取工具列表。 | 重新 `GET /v1/tools` |
@@ -1058,7 +1060,7 @@ rwc call stop_all
 | 422 | `E_UNREACHABLE` | 够不到 | 最近能到 [x, y, z]……把底盘挪近（move_base），或改 approach。 | 挪近底盘，或换朝向 |
 | 422 | `E_NO_MODULE` | 这个口上没有模块或模块没就绪（也用于摄像头设备不在） | 这个口上没有模块或模块没就绪；用 list_modules 看现在装了什么。 | 换别的做法，或请人插好模块 |
 | 422 | `E_NOT_READY` | 模块还在上电、有故障，或缺标定 | 模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；力矩上限没核实时 hand_open 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 hand_open 按宽度张合）；用 list_modules 看 detail。 | 等几秒再看；不行就请人检查（力矩上限未核实时 `hand_open` 仅可张开或保持） |
-| 422 | `E_UNSUPPORTED` | 这个模块不支持这个工具（例如对触控笔 `hand_open`），或没装 ffmpeg | 腕上是触控笔：用 tap_at。/ 请人把触控笔装到这一侧腕口。 | 换工具，或请人换模块 |
+| 422 | `E_UNSUPPORTED` | 这个模块不支持这个工具（例如对触控笔或通用腕座 `tool-g1` 调 `hand_open`），或没装 ffmpeg | 腕上是触控笔：用 tap_at。/ 这个腕上工具没有张合动作；用 list_modules 查看。/ 请人把触控笔装到这一侧腕口。 | 换工具，或请人换模块 |
 | 422 | `E_UNKNOWN_ITEM` | 摄像头名字不对（真机）等 | 可用：head、right_wrist、left_wrist | 用对名字 |
 | 422 | `E_BUSY` | 模块正在做不能打断的动作；配对窗口开着时 agent 拍照；配对或物理确认期间调用 `face`（含 operator） | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 屏上正在显示配对码或确认提示；等配对或确认结束后再调用。 | 等，或 `stop_all`；配对/确认期等结束 |
 | 422 | `E_SAFE_STOP` | 保护停止中（工具调用）。`/v1/resume` 被拒时同名，但回 409 | 机器人处在保护停止：先请人到现场检查；急停要人工旋开，再由操作员恢复（rwc resume，并在 10 秒内按一下背部确认键）。只是 host_timeout（链路刚断过）的话，重新连上会自己解除。 | 停止下指令，请人处理；只是 `host_timeout` 就稍等再看 |
@@ -1094,7 +1096,7 @@ data: {"event": "auto_retract", "source": "robot", "severity": "warning", "port"
 - `event`：事件名。
 - `data`：一行 JSON，即事件本身。
 
-这不是一问一答的长轮询，而是一条一直开着的流：服务器在没有新事件时最多等 15 秒，然后发一行 `: keepalive`；有事件就立刻发出。连接断了，客户端自己重连，把最后收到的 `id` 填进 `since`，就不会漏。缓冲区只留最近 500 条，重连得太晚会丢。如果重连时给的 `since` 比机器人当前的最新编号还大（机器人重启过），服务器从 0 开始重新给，客户端不用自己重设。
+这不是一问一答的长轮询，而是一条一直开着的流：服务器在没有新事件时最多等 15 秒，然后发一行 `: keepalive`；有事件就立刻发出。每次心跳或推送事件前会复查令牌有效性，令牌被吊销后会立即唤醒并关闭连接；同时最多允许 16 条并发事件流（超出回 503 `E_BUSY`）。连接断了，客户端自己重连，把最后收到的 `id` 填进 `since`，就不会漏。缓冲区只留最近 500 条，重连得太晚会丢。如果重连时给的 `since` 比机器人当前的最新编号还大（机器人重启过），服务器从 0 开始重新给，客户端不用自己重设。
 
 ### 7.2 事件字段
 
@@ -1317,16 +1319,16 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 145 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 160 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
-| `test_safety` | 21 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离与控制字符过滤、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
+| `test_safety` | 29 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤与后台子进程回收、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
-| `test_sim` | 24 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停） |
-| `test_firmware` | 48 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、清单摘要一致） |
-| `test_api` | 17 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
-| `test_api_firmware` | 17 | 同上 17 条，接真固件 |
+| `test_sim` | 25 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
+| `test_firmware` | 50 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载与清单摘要一致） |
+| `test_api` | 19 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、SSE 并发上限（503 `E_BUSY`）与吊销令牌立即断开、500 错误脱敏、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
+| `test_api_firmware` | 19 | 同上 19 条，接真固件 |
 
-2026-12-17 全部通过。这些都在电脑上跑，不代替真机上的首台核对。
+2026-12-18 全部通过。这些都在电脑上跑，不代替真机上的首台核对。

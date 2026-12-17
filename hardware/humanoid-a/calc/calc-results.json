@@ -1210,6 +1210,44 @@
       }
      },
      "moving_g": 522.1
+    },
+    "G1": {
+     "hand_only_g": 49.7,
+     "hand_with_plug_g": 77.2,
+     "tcp_mm": 50.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.293,
+       "kgcm": 2.99,
+       "vs_ST3215_rated_10": 0.3,
+       "vs_ST3215_stall_30": 0.1,
+       "vs_STS3250_rated_16": 0.19,
+       "vs_STS3250_peak_50": 0.06,
+       "worst_s4_deg": -88,
+       "worst_s5_deg": -150
+      },
+      "150": {
+       "Nm": 0.508,
+       "kgcm": 5.18,
+       "vs_ST3215_rated_10": 0.52,
+       "vs_ST3215_stall_30": 0.17,
+       "vs_STS3250_rated_16": 0.32,
+       "vs_STS3250_peak_50": 0.1,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "300": {
+       "Nm": 0.723,
+       "kgcm": 7.37,
+       "vs_ST3215_rated_10": 0.74,
+       "vs_ST3215_stall_30": 0.25,
+       "vs_STS3250_rated_16": 0.46,
+       "vs_STS3250_peak_50": 0.15,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      }
+     },
+     "moving_g": 408.7
     }
    }
   },
@@ -1367,6 +1405,600 @@
       }
      },
      "moving_g": 382.8
+    },
+    "G1": {
+     "hand_only_g": 49.7,
+     "hand_with_plug_g": 77.2,
+     "tcp_mm": 50.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.09
+      },
+      "150": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.39
+      },
+      "300": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.69
+      }
+     },
+     "moving_g": 269.4
+    }
+   }
+  },
+  "G1_full_arm": {
+   "note": "与 S2/S4 同一刚体 FK 口径；S1 与 S2 按单臂线束 84 g 摊入机械臂活动质量（不摊负载），另附 bare_kgcm。plus_50mm_cg 表示外接相机/传感器质心位于 G1 顶面（z=50）上方 +50 mm（腕口 z=100）。",
+   "hold_pose_deg": [
+    90,
+    0,
+    0,
+    0,
+    0
+   ],
+   "reach_pose_deg": [
+    62,
+    -6,
+    28,
+    0,
+    0
+   ],
+   "cases": {
+    "G1": {
+     "0": {
+      "hold": {
+       "S1": {
+        "Nm": 1.529,
+        "kgcm": 15.59,
+        "vs_ST3215_rated_10": 1.56,
+        "vs_ST3215_stall_30": 0.52,
+        "vs_STS3250_rated_16": 0.97,
+        "vs_STS3250_peak_50": 0.31,
+        "bare_kgcm": 14.14
+       },
+       "S3": {
+        "Nm": 0.753,
+        "kgcm": 7.67,
+        "vs_ST3215_rated_10": 0.77,
+        "vs_ST3215_stall_30": 0.26,
+        "vs_STS3250_rated_16": 0.48,
+        "vs_STS3250_peak_50": 0.15
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 1.439,
+        "kgcm": 14.66,
+        "vs_ST3215_rated_10": 1.47,
+        "vs_ST3215_stall_30": 0.49,
+        "vs_STS3250_rated_16": 0.92,
+        "vs_STS3250_peak_50": 0.29,
+        "bare_kgcm": 13.3
+       },
+       "S3": {
+        "Nm": 0.752,
+        "kgcm": 7.66,
+        "vs_ST3215_rated_10": 0.77,
+        "vs_ST3215_stall_30": 0.26,
+        "vs_STS3250_rated_16": 0.48,
+        "vs_STS3250_peak_50": 0.15
+       }
+      },
+      "S2_minus70": {
+       "Nm": 1.452,
+       "kgcm": 14.8,
+       "vs_ST3215_rated_10": 1.48,
+       "vs_ST3215_stall_30": 0.49,
+       "vs_STS3250_rated_16": 0.93,
+       "vs_STS3250_peak_50": 0.3,
+       "bare_kgcm": 13.24
+      },
+      "S4_worst": {
+       "Nm": 0.293,
+       "kgcm": 2.99,
+       "vs_ST3215_rated_10": 0.3,
+       "vs_ST3215_stall_30": 0.1,
+       "vs_STS3250_rated_16": 0.19,
+       "vs_STS3250_peak_50": 0.06,
+       "worst_s4_deg": -88,
+       "worst_s5_deg": -150
+      },
+      "plus_50mm_cg": {
+       "hold": {
+        "S1": {
+         "Nm": 1.529,
+         "kgcm": 15.59,
+         "vs_ST3215_rated_10": 1.56,
+         "vs_ST3215_stall_30": 0.52,
+         "vs_STS3250_rated_16": 0.97,
+         "vs_STS3250_peak_50": 0.31
+        },
+        "S3": {
+         "Nm": 0.753,
+         "kgcm": 7.67,
+         "vs_ST3215_rated_10": 0.77,
+         "vs_ST3215_stall_30": 0.26,
+         "vs_STS3250_rated_16": 0.48,
+         "vs_STS3250_peak_50": 0.15
+        }
+       },
+       "reach": {
+        "S1": {
+         "Nm": 1.439,
+         "kgcm": 14.66,
+         "vs_ST3215_rated_10": 1.47,
+         "vs_ST3215_stall_30": 0.49,
+         "vs_STS3250_rated_16": 0.92,
+         "vs_STS3250_peak_50": 0.29
+        },
+        "S3": {
+         "Nm": 0.752,
+         "kgcm": 7.66,
+         "vs_ST3215_rated_10": 0.77,
+         "vs_ST3215_stall_30": 0.26,
+         "vs_STS3250_rated_16": 0.48,
+         "vs_STS3250_peak_50": 0.15
+        }
+       },
+       "S2_minus70": {
+        "Nm": 1.452,
+        "kgcm": 14.8,
+        "vs_ST3215_rated_10": 1.48,
+        "vs_ST3215_stall_30": 0.49,
+        "vs_STS3250_rated_16": 0.93,
+        "vs_STS3250_peak_50": 0.3
+       },
+       "S4_worst": {
+        "Nm": 0.293,
+        "kgcm": 2.99,
+        "vs_ST3215_rated_10": 0.3,
+        "vs_ST3215_stall_30": 0.1,
+        "vs_STS3250_rated_16": 0.19,
+        "vs_STS3250_peak_50": 0.06
+       }
+      }
+     },
+     "150": {
+      "hold": {
+       "S1": {
+        "Nm": 2.016,
+        "kgcm": 20.56,
+        "vs_ST3215_rated_10": 2.06,
+        "vs_ST3215_stall_30": 0.69,
+        "vs_STS3250_rated_16": 1.28,
+        "vs_STS3250_peak_50": 0.41,
+        "bare_kgcm": 19.11
+       },
+       "S3": {
+        "Nm": 1.1,
+        "kgcm": 11.21,
+        "vs_ST3215_rated_10": 1.12,
+        "vs_ST3215_stall_30": 0.37,
+        "vs_STS3250_rated_16": 0.7,
+        "vs_STS3250_peak_50": 0.22
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 1.907,
+        "kgcm": 19.44,
+        "vs_ST3215_rated_10": 1.94,
+        "vs_ST3215_stall_30": 0.65,
+        "vs_STS3250_rated_16": 1.22,
+        "vs_STS3250_peak_50": 0.39,
+        "bare_kgcm": 18.08
+       },
+       "S3": {
+        "Nm": 1.099,
+        "kgcm": 11.2,
+        "vs_ST3215_rated_10": 1.12,
+        "vs_ST3215_stall_30": 0.37,
+        "vs_STS3250_rated_16": 0.7,
+        "vs_STS3250_peak_50": 0.22
+       }
+      },
+      "S2_minus70": {
+       "Nm": 1.91,
+       "kgcm": 19.47,
+       "vs_ST3215_rated_10": 1.95,
+       "vs_ST3215_stall_30": 0.65,
+       "vs_STS3250_rated_16": 1.22,
+       "vs_STS3250_peak_50": 0.39,
+       "bare_kgcm": 17.9
+      },
+      "S4_worst": {
+       "Nm": 0.508,
+       "kgcm": 5.18,
+       "vs_ST3215_rated_10": 0.52,
+       "vs_ST3215_stall_30": 0.17,
+       "vs_STS3250_rated_16": 0.32,
+       "vs_STS3250_peak_50": 0.1,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "plus_50mm_cg": {
+       "hold": {
+        "S1": {
+         "Nm": 2.09,
+         "kgcm": 21.31,
+         "vs_ST3215_rated_10": 2.13,
+         "vs_ST3215_stall_30": 0.71,
+         "vs_STS3250_rated_16": 1.33,
+         "vs_STS3250_peak_50": 0.43
+        },
+        "S3": {
+         "Nm": 1.174,
+         "kgcm": 11.96,
+         "vs_ST3215_rated_10": 1.2,
+         "vs_ST3215_stall_30": 0.4,
+         "vs_STS3250_rated_16": 0.75,
+         "vs_STS3250_peak_50": 0.24
+        }
+       },
+       "reach": {
+        "S1": {
+         "Nm": 1.98,
+         "kgcm": 20.19,
+         "vs_ST3215_rated_10": 2.02,
+         "vs_ST3215_stall_30": 0.67,
+         "vs_STS3250_rated_16": 1.26,
+         "vs_STS3250_peak_50": 0.4
+        },
+        "S3": {
+         "Nm": 1.172,
+         "kgcm": 11.95,
+         "vs_ST3215_rated_10": 1.19,
+         "vs_ST3215_stall_30": 0.4,
+         "vs_STS3250_rated_16": 0.75,
+         "vs_STS3250_peak_50": 0.24
+        }
+       },
+       "S2_minus70": {
+        "Nm": 1.979,
+        "kgcm": 20.17,
+        "vs_ST3215_rated_10": 2.02,
+        "vs_ST3215_stall_30": 0.67,
+        "vs_STS3250_rated_16": 1.26,
+        "vs_STS3250_peak_50": 0.4
+       },
+       "S4_worst": {
+        "Nm": 0.581,
+        "kgcm": 5.93,
+        "vs_ST3215_rated_10": 0.59,
+        "vs_ST3215_stall_30": 0.2,
+        "vs_STS3250_rated_16": 0.37,
+        "vs_STS3250_peak_50": 0.12
+       }
+      }
+     },
+     "300": {
+      "hold": {
+       "S1": {
+        "Nm": 2.504,
+        "kgcm": 25.52,
+        "vs_ST3215_rated_10": 2.55,
+        "vs_ST3215_stall_30": 0.85,
+        "vs_STS3250_rated_16": 1.6,
+        "vs_STS3250_peak_50": 0.51,
+        "bare_kgcm": 24.07
+       },
+       "S3": {
+        "Nm": 1.447,
+        "kgcm": 14.75,
+        "vs_ST3215_rated_10": 1.48,
+        "vs_ST3215_stall_30": 0.49,
+        "vs_STS3250_rated_16": 0.92,
+        "vs_STS3250_peak_50": 0.3
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 2.376,
+        "kgcm": 24.22,
+        "vs_ST3215_rated_10": 2.42,
+        "vs_ST3215_stall_30": 0.81,
+        "vs_STS3250_rated_16": 1.51,
+        "vs_STS3250_peak_50": 0.48,
+        "bare_kgcm": 22.86
+       },
+       "S3": {
+        "Nm": 1.446,
+        "kgcm": 14.74,
+        "vs_ST3215_rated_10": 1.47,
+        "vs_ST3215_stall_30": 0.49,
+        "vs_STS3250_rated_16": 0.92,
+        "vs_STS3250_peak_50": 0.29
+       }
+      },
+      "S2_minus70": {
+       "Nm": 2.367,
+       "kgcm": 24.13,
+       "vs_ST3215_rated_10": 2.41,
+       "vs_ST3215_stall_30": 0.8,
+       "vs_STS3250_rated_16": 1.51,
+       "vs_STS3250_peak_50": 0.48,
+       "bare_kgcm": 22.57
+      },
+      "S4_worst": {
+       "Nm": 0.723,
+       "kgcm": 7.37,
+       "vs_ST3215_rated_10": 0.74,
+       "vs_ST3215_stall_30": 0.25,
+       "vs_STS3250_rated_16": 0.46,
+       "vs_STS3250_peak_50": 0.15,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "plus_50mm_cg": {
+       "hold": {
+        "S1": {
+         "Nm": 2.651,
+         "kgcm": 27.02,
+         "vs_ST3215_rated_10": 2.7,
+         "vs_ST3215_stall_30": 0.9,
+         "vs_STS3250_rated_16": 1.69,
+         "vs_STS3250_peak_50": 0.54
+        },
+        "S3": {
+         "Nm": 1.594,
+         "kgcm": 16.25,
+         "vs_ST3215_rated_10": 1.63,
+         "vs_ST3215_stall_30": 0.54,
+         "vs_STS3250_rated_16": 1.02,
+         "vs_STS3250_peak_50": 0.33
+        }
+       },
+       "reach": {
+        "S1": {
+         "Nm": 2.522,
+         "kgcm": 25.71,
+         "vs_ST3215_rated_10": 2.57,
+         "vs_ST3215_stall_30": 0.86,
+         "vs_STS3250_rated_16": 1.61,
+         "vs_STS3250_peak_50": 0.51
+        },
+        "S3": {
+         "Nm": 1.592,
+         "kgcm": 16.23,
+         "vs_ST3215_rated_10": 1.62,
+         "vs_ST3215_stall_30": 0.54,
+         "vs_STS3250_rated_16": 1.01,
+         "vs_STS3250_peak_50": 0.32
+        }
+       },
+       "S2_minus70": {
+        "Nm": 2.506,
+        "kgcm": 25.54,
+        "vs_ST3215_rated_10": 2.55,
+        "vs_ST3215_stall_30": 0.85,
+        "vs_STS3250_rated_16": 1.6,
+        "vs_STS3250_peak_50": 0.51
+       },
+       "S4_worst": {
+        "Nm": 0.87,
+        "kgcm": 8.87,
+        "vs_ST3215_rated_10": 0.89,
+        "vs_ST3215_stall_30": 0.3,
+        "vs_STS3250_rated_16": 0.55,
+        "vs_STS3250_peak_50": 0.18
+       }
+      }
+     }
+    },
+    "P1:hard": {
+     "0": {
+      "hold": {
+       "S1": {
+        "Nm": 2.147,
+        "kgcm": 21.89,
+        "vs_ST3215_rated_10": 2.19,
+        "vs_ST3215_stall_30": 0.73,
+        "vs_STS3250_rated_16": 1.37,
+        "vs_STS3250_peak_50": 0.44,
+        "bare_kgcm": 20.21
+       },
+       "S3": {
+        "Nm": 1.173,
+        "kgcm": 11.96,
+        "vs_ST3215_rated_10": 1.2,
+        "vs_ST3215_stall_30": 0.4,
+        "vs_STS3250_rated_16": 0.75,
+        "vs_STS3250_peak_50": 0.24
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 2.033,
+        "kgcm": 20.72,
+        "vs_ST3215_rated_10": 2.07,
+        "vs_ST3215_stall_30": 0.69,
+        "vs_STS3250_rated_16": 1.3,
+        "vs_STS3250_peak_50": 0.41,
+        "bare_kgcm": 19.13
+       },
+       "S3": {
+        "Nm": 1.171,
+        "kgcm": 11.94,
+        "vs_ST3215_rated_10": 1.19,
+        "vs_ST3215_stall_30": 0.4,
+        "vs_STS3250_rated_16": 0.75,
+        "vs_STS3250_peak_50": 0.24
+       }
+      },
+      "S2_minus70": {
+       "Nm": 2.032,
+       "kgcm": 20.71,
+       "vs_ST3215_rated_10": 2.07,
+       "vs_ST3215_stall_30": 0.69,
+       "vs_STS3250_rated_16": 1.29,
+       "vs_STS3250_peak_50": 0.41,
+       "bare_kgcm": 18.94
+      },
+      "S4_worst": {
+       "Nm": 0.548,
+       "kgcm": 5.58,
+       "vs_ST3215_rated_10": 0.56,
+       "vs_ST3215_stall_30": 0.19,
+       "vs_STS3250_rated_16": 0.35,
+       "vs_STS3250_peak_50": 0.11,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      }
+     },
+     "150": {
+      "hold": {
+       "S1": {
+        "Nm": 2.721,
+        "kgcm": 27.73,
+        "vs_ST3215_rated_10": 2.77,
+        "vs_ST3215_stall_30": 0.92,
+        "vs_STS3250_rated_16": 1.73,
+        "vs_STS3250_peak_50": 0.55,
+        "bare_kgcm": 26.05
+       },
+       "S3": {
+        "Nm": 1.606,
+        "kgcm": 16.37,
+        "vs_ST3215_rated_10": 1.64,
+        "vs_ST3215_stall_30": 0.55,
+        "vs_STS3250_rated_16": 1.02,
+        "vs_STS3250_peak_50": 0.33
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 2.587,
+        "kgcm": 26.37,
+        "vs_ST3215_rated_10": 2.64,
+        "vs_ST3215_stall_30": 0.88,
+        "vs_STS3250_rated_16": 1.65,
+        "vs_STS3250_peak_50": 0.53,
+        "bare_kgcm": 24.78
+       },
+       "S3": {
+        "Nm": 1.604,
+        "kgcm": 16.35,
+        "vs_ST3215_rated_10": 1.64,
+        "vs_ST3215_stall_30": 0.55,
+        "vs_STS3250_rated_16": 1.02,
+        "vs_STS3250_peak_50": 0.33
+       }
+      },
+      "S2_minus70": {
+       "Nm": 2.57,
+       "kgcm": 26.2,
+       "vs_ST3215_rated_10": 2.62,
+       "vs_ST3215_stall_30": 0.87,
+       "vs_STS3250_rated_16": 1.64,
+       "vs_STS3250_peak_50": 0.52,
+       "bare_kgcm": 24.43
+      },
+      "S4_worst": {
+       "Nm": 0.848,
+       "kgcm": 8.65,
+       "vs_ST3215_rated_10": 0.86,
+       "vs_ST3215_stall_30": 0.29,
+       "vs_STS3250_rated_16": 0.54,
+       "vs_STS3250_peak_50": 0.17,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      }
+     },
+     "300": {
+      "hold": {
+       "S1": {
+        "Nm": 3.294,
+        "kgcm": 33.58,
+        "vs_ST3215_rated_10": 3.36,
+        "vs_ST3215_stall_30": 1.12,
+        "vs_STS3250_rated_16": 2.1,
+        "vs_STS3250_peak_50": 0.67,
+        "bare_kgcm": 31.89
+       },
+       "S3": {
+        "Nm": 2.04,
+        "kgcm": 20.79,
+        "vs_ST3215_rated_10": 2.08,
+        "vs_ST3215_stall_30": 0.69,
+        "vs_STS3250_rated_16": 1.3,
+        "vs_STS3250_peak_50": 0.42
+       }
+      },
+      "reach": {
+       "S1": {
+        "Nm": 3.142,
+        "kgcm": 32.02,
+        "vs_ST3215_rated_10": 3.2,
+        "vs_ST3215_stall_30": 1.07,
+        "vs_STS3250_rated_16": 2.0,
+        "vs_STS3250_peak_50": 0.64,
+        "bare_kgcm": 30.43
+       },
+       "S3": {
+        "Nm": 2.037,
+        "kgcm": 20.77,
+        "vs_ST3215_rated_10": 2.08,
+        "vs_ST3215_stall_30": 0.69,
+        "vs_STS3250_rated_16": 1.3,
+        "vs_STS3250_peak_50": 0.42
+       }
+      },
+      "S2_minus70": {
+       "Nm": 3.109,
+       "kgcm": 31.69,
+       "vs_ST3215_rated_10": 3.17,
+       "vs_ST3215_stall_30": 1.06,
+       "vs_STS3250_rated_16": 1.98,
+       "vs_STS3250_peak_50": 0.63,
+       "bare_kgcm": 29.92
+      },
+      "S4_worst": {
+       "Nm": 1.149,
+       "kgcm": 11.72,
+       "vs_ST3215_rated_10": 1.17,
+       "vs_ST3215_stall_30": 0.39,
+       "vs_STS3250_rated_16": 0.73,
+       "vs_STS3250_peak_50": 0.23,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -150
+      }
+     }
+    }
+   },
+   "s2_threshold_deg": {
+    "0": {
+     "le_10kgcm_deg": -38.9,
+     "le_15kgcm_deg": -70.0,
+     "le_16kgcm_deg": -70.0
+    },
+    "150": {
+     "le_10kgcm_deg": -28.5,
+     "le_15kgcm_deg": -46.1,
+     "le_16kgcm_deg": -50.3
+    },
+    "300": {
+     "le_10kgcm_deg": -22.6,
+     "le_15kgcm_deg": -35.4,
+     "le_16kgcm_deg": -38.2
     }
    }
   }
@@ -1450,6 +2082,172 @@
   "F_roll_N": 3.81,
   "ratio": 0.00065,
   "note": "最高速 0.17 m/s 时风阻约是滚动阻力的千分之一：外形不为风阻服务；圆角和连续面为了好擦、不挂线、不夹手"
+ },
+ "g1_j1_mechanics": {
+  "PETG_Z_tensile_MPa": 20.0,
+  "G1": {
+   "shock_g": 2.0,
+   "payload_g": 300,
+   "cg_above_tcp_mm": 50.0,
+   "pillar_section_mm": {
+    "w": 7.6,
+    "r": 2.0,
+    "A_mm2": 54.33,
+    "I_self_mm4": 238.9,
+    "lean_deg": 11.91
+   },
+   "sections": {
+    "z18.5_waist_bot": {
+     "z_mm": 18.5,
+     "rc_mm": 24.4,
+     "M_Nmm": 506.7,
+     "I_tot_mm4": 65643.2,
+     "sig_beam_MPa": 0.218,
+     "sig_portal_MPa": 0.218,
+     "sig_comb_solid_MPa": 0.436,
+     "sig_comb_fdm0p7_MPa": 0.62,
+     "SF_vs_20MPa": 32.1
+    },
+    "z34.5_waist_top": {
+     "z_mm": 34.5,
+     "rc_mm": 21.0,
+     "M_Nmm": 396.8,
+     "I_tot_mm4": 48871.6,
+     "sig_beam_MPa": 0.201,
+     "sig_portal_MPa": 0.218,
+     "sig_comb_solid_MPa": 0.42,
+     "sig_comb_fdm0p7_MPa": 0.6,
+     "SF_vs_20MPa": 33.3
+    }
+   },
+   "insert_M3_max_pull_N": 11.0,
+   "top_plate": {
+    "t_mm": 6.8,
+    "A_bear_D16_mm2": 92.7,
+    "A_bear_D12_mm2": 34.1,
+    "A_punch_D16_mm2": 341.8,
+    "preload": {
+     "F500N": {
+      "bearing_D16_MPa": 5.39,
+      "bearing_D12_MPa": 14.65,
+      "punch_shear_D16_MPa": 1.46
+     },
+     "F1000N": {
+      "bearing_D16_MPa": 10.78,
+      "bearing_D12_MPa": 29.29,
+      "punch_shear_D16_MPa": 2.93
+     }
+    },
+    "note": "z=42.2 处 7 mm 搭桥槽截出两段弓形承压面；推荐 Φ16–18 螺钉头或加 1/4\" 平垫圈（勿用无垫 Φ12 小头大力猛拧）。"
+   }
+  },
+  "J1": {
+   "ramp_deg": 10.43,
+   "lift_mm": 3.8,
+   "clear_above_hook_mm": 0.78,
+   "eccentricity_x_mm": 0.65,
+   "cocking_ey_mm": 9.5,
+   "cocking_h_sock_mm": 6.92,
+   "contact_tip_strip_mm2": 2.6,
+   "contact_fb_rail_mm2": 60.8,
+   "cases": {
+    "r2_mu0.20": {
+     "F_pull_N": 15.12,
+     "mu": 0.2,
+     "centered": {
+      "F_wedge_z_N": 16.43,
+      "H_tip_y_N": 6.55,
+      "F_push_N": 9.84,
+      "lc_x_eq_N": 0.23,
+      "lc_x_pct": 1.16
+     },
+     "cocking_worst": {
+      "jam_ratio": 0.432,
+      "F_wedge_z_N": 26.64,
+      "F_push_N": 15.95,
+      "lc_x_eq_N": 0.37,
+      "lc_x_pct": 1.88
+     }
+    },
+    "r2_mu0.30": {
+     "F_pull_N": 18.41,
+     "mu": 0.3,
+     "centered": {
+      "F_wedge_z_N": 21.75,
+      "H_tip_y_N": 11.15,
+      "F_push_N": 17.67,
+      "lc_x_eq_N": 0.3,
+      "lc_x_pct": 1.53
+     },
+     "cocking_worst": {
+      "jam_ratio": 0.563,
+      "F_wedge_z_N": 42.16,
+      "F_push_N": 34.25,
+      "lc_x_eq_N": 0.58,
+      "lc_x_pct": 2.97
+     }
+    },
+    "design_25N_mu0.20": {
+     "F_pull_N": 25.0,
+     "mu": 0.2,
+     "centered": {
+      "F_wedge_z_N": 27.17,
+      "H_tip_y_N": 10.83,
+      "F_push_N": 16.27,
+      "lc_x_eq_N": 0.38,
+      "lc_x_pct": 1.91
+     },
+     "cocking_worst": {
+      "jam_ratio": 0.432,
+      "F_wedge_z_N": 44.05,
+      "F_push_N": 26.38,
+      "lc_x_eq_N": 0.61,
+      "lc_x_pct": 3.11
+     }
+    },
+    "design_25N_mu0.25": {
+     "F_pull_N": 25.0,
+     "mu": 0.25,
+     "centered": {
+      "F_wedge_z_N": 28.21,
+      "H_tip_y_N": 12.84,
+      "F_push_N": 19.89,
+      "lc_x_eq_N": 0.39,
+      "lc_x_pct": 1.99
+     },
+     "cocking_worst": {
+      "jam_ratio": 0.507,
+      "F_wedge_z_N": 50.7,
+      "F_push_N": 35.75,
+      "lc_x_eq_N": 0.7,
+      "lc_x_pct": 3.57
+     }
+    },
+    "design_25N_mu0.30": {
+     "F_pull_N": 25.0,
+     "mu": 0.3,
+     "centered": {
+      "F_wedge_z_N": 29.54,
+      "H_tip_y_N": 15.14,
+      "F_push_N": 24.0,
+      "lc_x_eq_N": 0.41,
+      "lc_x_pct": 2.08
+     },
+     "cocking_worst": {
+      "jam_ratio": 0.563,
+      "F_wedge_z_N": 57.26,
+      "F_push_N": 46.51,
+      "lc_x_eq_N": 0.79,
+      "lc_x_pct": 4.04
+     }
+    }
+   },
+   "bearing_tip_25N_mu0p30_MPa": 11.4,
+   "bearing_fb_25N_mu0p30_MPa": 0.49,
+   "prong_splay_conservative_MPa": 7.48,
+   "prong_splay_SF": 2.7,
+   "note": "cocking_worst 假设拔出力对称在 y=0 而楔块顶在硬指后端 y=−9.5（实际 −y 卡扣先脱扣、偏心更小，为保守上限）；jam_ratio < 1 无自锁。底轨摩擦力直传指身，硬指水平分力 H_tip_y 经指尖座由称重梁 12 mm 强轴承受；操作时食指顶住指身 +y 面，避免推力传进光轴/S6。"
+  }
  },
  "braking_and_push": {
   "wheelbase_mm": 247.49,
