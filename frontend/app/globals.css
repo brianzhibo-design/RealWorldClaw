@@ -33,18 +33,38 @@
     --chart-4: 48 96% 53%;
     --chart-5: 330 81% 60%;
 
-    /* Site palette (light). Accent is one step darker than the logo teal, for 4.5:1 text contrast. */
-    --site-bg: #fbfbf9;
-    --site-ink: #15171c;
-    --site-ink-2: #474d59;
-    --site-ink-3: #646a77;
-    --site-rule: #e3e2dc;
-    --site-accent: #0e7490;
-    --site-note: #f2f0e9;
+    /* Warm studio-paper palette shared across the homepage and secondary routes. */
+    --paper: #f5f4ef;
+    --paper-raised: #fbfaf6;
+    --paper-sunk: #eceae2;
+    --ink: #16171a;
+    --ink-2: #43464d;
+    --ink-3: #5f636b;
+    --rule: #d8d5cb;
+    --rwc-accent: #0b7278;
+    --accent-bright: #2aa69e;
+    --accent-tint: #e3f0ef;
+    --caution: #7c4106;
+    --caution-dot: #b8610e;
+    --caution-tint: #f5eadb;
+
+    /* Aliases consumed by site.module.css on /privacy, /terms, /docs, 404, and error routes. */
+    --site-bg: var(--paper);
+    --site-ink: var(--ink);
+    --site-ink-2: var(--ink-2);
+    --site-ink-3: var(--ink-3);
+    --site-rule: var(--rule);
+    --site-accent: var(--rwc-accent);
+    --site-note: var(--paper-sunk);
   }
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+    background: var(--paper);
+  }
   * {
     @apply border-border;
   }
@@ -52,10 +72,11 @@
     @apply antialiased;
     background: var(--site-bg);
     color: var(--site-ink);
-    font-family: var(--font-inter), -apple-system, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB",
+    font-family: var(--font-sans), -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
       "Microsoft YaHei", sans-serif;
-    font-size: 17px;
+    font-size: 16px;
     line-height: 1.6;
+    overflow-x: clip;
   }
   a {
     color: var(--site-accent);
@@ -63,20 +84,74 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
   }
-  @media (max-width: 720px) {
-    body {
-      font-size: 16px;
-    }
+  ::selection {
+    background: #cbe5e3;
+    color: var(--ink);
   }
 }
 
 /* Accessible focus indicator */
 *:focus-visible {
-  outline: 2px solid var(--site-accent);
+  outline: 2px solid var(--rwc-accent);
   outline-offset: 2px;
 }
 
-/* Card hover lift */
+/* Authored entrance (visible default, subtle mechanical settle) & studio-plate crossfade */
+@keyframes rwc-settle {
+  from {
+    opacity: 0.92;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rwc-plate-in {
+  from {
+    opacity: 0.94;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.rwc-enter {
+  animation: rwc-settle 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rwc-enter-delay {
+  animation-delay: 0.08s;
+}
+
+.rwc-plate-enter {
+  animation: rwc-plate-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.rwc-plate-img {
+  transition:
+    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .rwc-enter,
+  .rwc-enter-delay,
+  .rwc-plate-enter {
+    animation: none;
+  }
+  .rwc-plate-img {
+    transition: none;
+  }
+}
+
+/* Card hover lift kept for archived legacy routes */
 .card-hover {
   @apply transition-all duration-300;
 }

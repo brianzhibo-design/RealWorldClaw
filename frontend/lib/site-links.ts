@@ -1,5 +1,19 @@
-/** Outbound links shared by the site header, footer and homepage. */
+/** Outbound links shared by the site header, footer, and homepage. */
 export const REPO_URL = "https://github.com/brianzhibo-design/RealWorldClaw";
 export const DISCUSSIONS_URL = `${REPO_URL}/discussions`;
 export const LICENSING_URL = `${REPO_URL}/blob/main/LICENSING.md`;
+export const RELEASES_URL = `${REPO_URL}/releases`;
+export const H1A_RELEASE_URL = `${REPO_URL}/releases/tag/design-drafts-2026-12-h1a`;
+export const H1A_HARDWARE_URL = `${REPO_URL}/tree/main/hardware/humanoid-a`;
+export const H1A_CORE_BOARD_H_URL = `${REPO_URL}/tree/main/hardware/humanoid-a/electronics/core-board-h`;
+export const H1A_DRAWINGS_URL = `${REPO_URL}/tree/main/hardware/humanoid-a/drawings`;
+export const H1A_BOM_URL = `${REPO_URL}/blob/main/hardware/humanoid-a/bom/bom.md`;
+export const H1A_CALC_URL = `${REPO_URL}/blob/main/hardware/humanoid-a/calc/calc-report.md`;
+export const H1A_SOFTWARE_URL = `${REPO_URL}/tree/main/software/humanoid-a`;
+export const H1A_FIRMWARE_URL = `${REPO_URL}/tree/main/software/humanoid-a/firmware`;
+export const H1A_HOST_URL = `${REPO_URL}/tree/main/software/humanoid-a/rwc_h1a`;
+export const H1A_PROTOCOL_URL = `${REPO_URL}/blob/main/software/humanoid-a/docs/RWC-H1A-PR-001_%E6%8E%A5%E5%8F%A3%E4%B8%8E%E9%80%9A%E4%BF%A1%E5%8D%8F%E8%AE%AE.md`;
+export const H1A_FH_URL = `${REPO_URL}/blob/main/software/humanoid-a/docs/RWC-H1A-FH-001_%E5%8F%AF%E6%8D%A2%E9%9D%A2%E9%83%A8%E4%B8%8E%E6%89%8B%E9%83%A8.md`;
+export const CORE_BOARD_V2_URL = `${REPO_URL}/tree/main/hardware/core-board`;
+export const MODULE_STANDARD_V2_URL = `${REPO_URL}/blob/main/docs/specs/rwc-module-standard-v2-draft.zh.md`;
 export const X_URL = "https://x.com/BrianBrianzhibo";
