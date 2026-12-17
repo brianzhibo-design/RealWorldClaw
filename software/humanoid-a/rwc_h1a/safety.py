@@ -36,6 +36,7 @@ AGENT = {
     "overload_pct": 150.0,          # 负载超过额定的 1.5 倍（与计算书一致：150% 持续 5 s 收臂；前伸/水平持 300 g 时 S1/S3 达额定 2.0–2.1 倍，靠时间窗和温度兜底）
     "overload_s": 5.0,              # 持续多久自动收臂
     "temp_retract": 65.0,           # °C 自动收臂（核心 70 °C 停）
+    "temp_retract_clear": 58.0,     # °C 过温锁存解除门槛（滞回 7 °C，防 0.5 s 反复触发收臂）
 }
 
 RATE = {"window_s": 10.0, "calls": 40, "motion_per_s": 5}
@@ -51,11 +52,22 @@ class SafetyError(Exception):
         self.hint = hint
 
 
-def path_check(q0, q1, side, tool_offset, other_q=None, other_tool=0.0, steps=12):
+def path_check(q0, q1, side, tool_offset, other_q=None, other_tool=0.0, steps=12, other_target=None):
     """关节空间直线插值，逐点查禁区和两臂距离。返回 None 或 (步序, 违例列表)。
 
     起点本来就在禁区余量里（例如断电或急停断力后手臂自然下垂，夹爪挨着底盘上沿）时只许“离开”：
-    路上不能碰到起点没碰的区域；起点碰着的区域一旦离开就不许再进去；终点必须完全不碰。"""
+    路上不能碰到起点没碰的区域；起点碰着的区域一旦离开就不许再进去；终点必须完全不碰。
+    当另一条臂正在运动（给出 other_target）时，逐点检查本臂路径与另一臂当前姿态、目标姿态及
+    整段插值轨迹的最小间距（复核 kin.arms_too_close），防止双臂异步并发运动空中相撞。"""
+    other_qs = []
+    if other_q is not None:
+        other_qs.append(other_q)
+        if other_target is not None and list(other_target) != list(other_q):
+            for j in range(1, steps + 1):
+                t = j / steps
+                other_qs.append([a + (b - a) * t for a, b in zip(other_q, other_target)])
+    elif other_target is not None:
+        other_qs.append(other_target)
     start = set(kin.keep_out_violations(q0, side, tool_offset))
     for i in range(1, steps + 1):
         s = i / steps
@@ -64,8 +76,8 @@ def path_check(q0, q1, side, tool_offset, other_q=None, other_tool=0.0, steps=12
         if (v - start) or (i == steps and v):
             return i, sorted(v)
         start &= v
-        if other_q is not None:
-            qr, ql = (q, other_q) if side == "right" else (other_q, q)
+        for oq in other_qs:
+            qr, ql = (q, oq) if side == "right" else (oq, q)
             tr, tl = (tool_offset, other_tool) if side == "right" else (other_tool, tool_offset)
             if kin.arms_too_close(qr, ql, tr, tl):
                 return i, [("arm", "other_arm")]
@@ -154,18 +166,29 @@ class Audit:
 
 
 class Overload:
-    """过载计时：某臂任一舵机负载超过额定的 overload_pct（150%）持续 overload_s（5 s），或温度到 temp_retract，就要求收臂。
-    负载是核心板报的“额定的百分之几”（ST3215 额定 0.98 N·m，肩部 STS3250 额定 1.57 N·m）。按计算书，前伸或水平持 300 g 时
-    S1/S3 静载达额定的 2.0–2.1 倍（S1 2.02–2.11 倍、S3 2.07 倍），仅适合短时保持；门槛保持 150% 持续 5 s 自动收臂，
+    """过载计时与过温单次锁存：某臂任一舵机负载超过额定的 overload_pct（150%）持续 overload_s（5 s），或温度到
+    temp_retract（65 °C），就要求停止并检查后收臂；过温触发后单次锁存，须降至 temp_retract_clear（58 °C）及以下
+    才解除，避免 0.5 s 反复刷收臂。
+    负载是核心板报的“额定的百分之几”（ST3215 额定 0.98 N·m，肩部 STS3250 额定 1.57 N·m）。按计算书（RWC-H1A-JS-001），
+    前伸或水平持 300 g 时 S1/S3 静载达额定的 2.0–2.1 倍（S1 2.02–2.12 倍、S3 2.08 倍），仅适合短时保持；另直臂
+    s2=-70° 持 300 g 时 S2 达 31.69 kg·cm（超 ST3215 30 kg·cm 堵转，见 §6.1）。门槛保持 150% 持续 5 s 自动收臂，
     短时更大的力（抓起、碰到东西）靠 5 s 时间窗放过，长时间靠温度兜底。"""
 
     def __init__(self):
         self.since = {}
+        self.temp_latched = set()
 
     def update(self, arm, loads, temps, now=None):
-        now = now or time.monotonic()
-        if temps and max(temps) >= AGENT["temp_retract"]:
-            return f"温度 {max(temps):.0f} °C"
+        now = time.monotonic() if now is None else now
+        if temps:
+            hi = max(temps)
+            if arm in self.temp_latched:
+                if hi <= AGENT["temp_retract_clear"]:
+                    self.temp_latched.discard(arm)
+            elif hi >= AGENT["temp_retract"]:
+                self.temp_latched.add(arm)
+                self.since.pop(arm, None)
+                return f"温度 {hi:.0f} °C"
         if loads and max(abs(x) for x in loads) > AGENT["overload_pct"]:
             t0 = self.since.setdefault(arm, now)
             if now - t0 >= AGENT["overload_s"]:

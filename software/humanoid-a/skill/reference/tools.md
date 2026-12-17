@@ -106,12 +106,12 @@
 `hand_*` 工具用参数 `hand`（right / left）；`tap_at` 和 `arm_*` 用参数 `arm`。三种腕上工具：夹爪 P1、吸盘 V1、触控笔 T1。至少有一只 P1 或 V1 时才出现 `hand_*` 工具；至少有一只 T1 时才出现 `tap_at`。
 
 ### hand_open
-- 夹爪：张开到 `width_mm`（0…56，默认 56 即全开）。吸盘：停吸、放气（不看 `width_mm`）。触控笔：`E_UNSUPPORTED`。
+- 夹爪：张开到 `width_mm`（0…56，默认 56 即全开），速度 30 mm/s。若夹爪舵机力矩上限未核实（`cap_ok` 为假），固件拒绝合拢（目标宽度小于当前宽度，返回 `E_NOT_READY`），仅允许张开或保持。吸盘：停吸、放气（不看 `width_mm`）。触控笔：`E_UNSUPPORTED`。
 - 例子：`{"hand":"right","width_mm":40}` → `result.opening = 40.0`。
 
 ### hand_grasp
 - 夹爪：合拢到设定夹持力。`force_n`：1…15，默认 8 N。装软指（finray）时封顶 8 N，并在 `note` 里说明。
-- 夹爪缺标定（称重梁标定无效、舵机力矩上限没核实，或称重芯片没起来）时核心板拒绝按力合拢（`E_NOT_READY`）。这时夹爪只能按宽度张合：用 `hand_open` 的 `width_mm`，请人处理标定；`list_modules` 的 `detail` 里有原因。
+- 夹爪缺标定（称重梁标定无效、称重芯片没起来，或舵机力矩上限没核实）时核心板拒绝按力合拢（`E_NOT_READY`）。其中仅缺称重标定/称重芯片时仍可用 `hand_open` 按 `width_mm` 张合；若力矩上限没核实（`cap_ok` 为假），`hand_open` 也禁止合拢，仅允许张开或保持。请人处理标定，`list_modules` 的 `detail` 里有原因。
 - 返回 `result.holding`。合拢到底也没碰到东西时 `holding` 为假，并带 `note`："合拢到底也没碰到东西：没抓到。看一眼腕部摄像头再调位置。"
 - 吸盘：吸到密封（目标 -40 kPa，最长保持 60 s）；2 s 内表压没到 -15 kPa 会有 `no_seal` 事件。`force_n` 对吸盘无效。
 - 触控笔：`E_UNSUPPORTED`。
@@ -141,7 +141,7 @@
 - 例子：`{"expression":"thinking","text":"请按背部确认键"}`。
 - 返回 `ok` 只说明命令发出了，不保证屏上真的显示了（屏不在时只记日志）。
 - 屏的能力随面型号：F1、F3 能显示二维码，F0、F2 只显示字。
-- 返回的 `face` 里有 `expr`、`text`、`face_type`。配对窗口开着时 `text` 是空的并带 `pairing: true`：你读不到屏上的字，配对码和二维码任何时候都不给你。
+- 返回的 `face` 里有 `expr`、`text`、`face_type`，**永远没有配对码和二维码**。配对窗口开着（最长 120 s）或正在等待背部确认键期间，所有外部 `face` 调用（含 `operator` 与空参数 `{}`）均返回 HTTP `422` `E_BUSY`，防止覆盖屏上的配对码、指纹或确认提示；底层状态 `public_state()` 仍同时隐藏 `text` 并带 `pairing: true`。
 
 ### say
 - 作用：用头里的喇叭说一句话。参数：`text`（必填，最多 200 字）。
