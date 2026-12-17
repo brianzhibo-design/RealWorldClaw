@@ -1,6 +1,6 @@
 # RWC-H1A 发布附件清单
 
-附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-18` 归档（含选配 `G1` 通用腕座与 `J1` 拔指夹具）共 `160677312` 字节，sha256 为 `dd2d388cec0f5be0e130c7cca4a86b5d03148a65d4d3593cc2250a80a5ed91b4`（与下表及文末最新 3 项新增 + 9 项更新文件逐字节一致，总条目数 155；GitHub Release 附件上传与标签对齐在发布时执行）。
+附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-18` 归档（含双 `6806-2RS` 轮端与 `F32` 臂板基准孔更新）共 `160659253` 字节，sha256 为 `67b5081442f5dc33d475b07ae301ea033a769fb264bfee4da3aa02932d9e37ac`（与下表及文末最新 3 项新增 + 16 项更新共 19 个文件逐字节一致，总条目数 158，含 153 个文件条目 + 5 个目录条目；GitHub Release 附件上传与标签对齐在发布时执行）。
 
 > **重要打印数量提示（P1 夹爪 `04-0xx`）**：`print/` 下 `RWC-H1A-04-001` 至 `RWC-H1A-04-021`（P1 夹爪及硬/软指尖）文件名末尾的 `_x1` / `_x2` 表示**单只手（per-hand）**数量；制作**完整双臂整机需全部打印 ×2**（即 `04-001/002/003/004/006/007` 各 ×2，`04-005/011/012` 各 ×4，与 `bom/print-plan.csv` 整机数量一致）。选配 `V1`（`04-101/102`）、`T1`（`04-201/202`）与 `G1`（`04-301/302`）同样为单只手数量；选配 `J1`（`04-401`）为单件拔指夹具（A/B 两指通用）。
 
@@ -11,6 +11,7 @@
 - **2026-12-17 更新（紧固件补孔 + BOM/线束/DFM 同步）**：`shoulder_yoke`、`upper_arm_a/b`（`03-003/004`）、`forearm_lid`（`03-006`）6 处实心 6800 轴端补 `Φ2.5×6.0` 挡钉底孔（`F26`）；`head_frame_a`（`02-004`）屏铜柱底孔改 `Φ3.15`（`F28`）、头部板立柱孔加深至 `5.5 mm`（`F30`）；`F31` 直接复用已有喇叭托 `2×Φ2.2` 通孔（不增新 STL）；同步更新线束/电池/BOM/计算/出图脚本与 `README.md`（共 14 项，见文末明细）。
 
 - **2026-12-18 更新（选配 G1 通用腕座与 J1 拔指夹具）**：新增 `RWC-H1A-04-301`（`g1_body`，PETG 骨白，`Φ64×46`，两级顺次搭桥免支撑出 `Φ6.8` `1/4″-20` 过孔，复用 `plug_wrist`）、`RWC-H1A-04-302`（`g1_pad`，TPU 95A 石墨防滑垫）与 `RWC-H1A-04-401`（`j1_puller`，PETG 骨白单件 0 支撑拔指夹具，`10.43°` 双叉楔面）；同步更新 8 个 `cad/` 生成脚本与 `README.md`（共 3 项新增 + 9 项更新 = 12 项，归档总条目数 `152 → 155`，见文末明细）。
+- **2026-12-18 更新（双 6806-2RS 轮端跨距与 F32 臂板基准孔）**：轮端改为每轮双 `6806-2RS`（`30×42×7`，跨距 `S = 17.0 mm`，轮心半径 `175.0 → 194.0 mm`），新增 `RWC-H1A-05-018`（内圈隔套，`×4`）、`RWC-H1A-05-019`（外圈隔套，`×4`）与 `RWC-H1A-05-020`（轮端压盖/轮宽垫片，`×4`），更新 `05-012`（`pod`，`Φ42.1×24.0` 双轴承座与轮罩延伸）与 `05-017`（`wheel_adapter`，`Φ30.00` 过渡配轴颈，取代旧版 `−0.12 mm` 过盈）；肩球前半 `03-001`（`ball_a`，`×2`）新增 2 根 `F32` 臂板基准立柱（`x = 118.0, z = 361.0/409.0`，孔距 `48.0 mm`，`M2×5 PA`）；同步更新 12 个 `cad/` 脚本与 `README.md`（共 3 项新增 + 16 项更新 = 19 项，归档总条目数 `155 → 158`，见文末明细）。
 
 | 文件 | 字节 | sha256 |
 |---|---|---|
@@ -66,7 +67,7 @@
 | print/RWC-H1A-02-022_eyelid_u_f2_x1.stl | 1500084 | 972932595a8f955e… |
 | print/RWC-H1A-02-023_eyelid_l_f2_x1.stl | 1500084 | 721f6d8c1a44ac0b… |
 | print/RWC-H1A-02-031_head_front_f3_x1.stl | 9000084 | 02d24e2694d9347f… |
-| print/RWC-H1A-03-001_ball_a_x2.stl | 3414084 | e7f68e87f7bacceb… |
+| print/RWC-H1A-03-001_ball_a_x2.stl | 4000084 | 1da649d2088b561a… |
 | print/RWC-H1A-03-002_ball_b_x2.stl | 3375084 | 63d25407a1accecd… |
 | print/RWC-H1A-03-003_upper_arm_a_x2.stl | 2737584 | 02da3e55cb429919… |
 | print/RWC-H1A-03-004_upper_arm_b_x2.stl | 2781084 | ae219f2557ceb72f… |
@@ -102,11 +103,14 @@
 | print/RWC-H1A-05-009_leg_a_x4.stl | 2083584 | e58b49e0bb929d3a… |
 | print/RWC-H1A-05-010_leg_b_x4.stl | 1989084 | 22f6c1a30df8d16a… |
 | print/RWC-H1A-05-011_peg_x8.stl | 750084 | 1b571e85834edb6e… |
-| print/RWC-H1A-05-012_pod_x4.stl | 8749984 | 472379836d21a19e… |
+| print/RWC-H1A-05-012_pod_x4.stl | 8749484 | 26ba714b8cf54793… |
 | print/RWC-H1A-05-013_pod_cover_x4.stl | 787584 | 77bdf4238c6e947a… |
 | print/RWC-H1A-05-014_brg_ring_x4.stl | 750084 | 3d9975b964b32ba1… |
 | print/RWC-H1A-05-015_ring_bar_x4.stl | 1909584 | 1c91d06156cec821… |
-| print/RWC-H1A-05-017_wheel_adapter_x4.stl | 750084 | ec5e3d8856de0419… |
+| print/RWC-H1A-05-017_wheel_adapter_x4.stl | 935884 | 5457630b2ddceb69… |
+| print/RWC-H1A-05-018_brg_spacer_in_x4.stl | 100884 | 50b119817e3ce1d6… |
+| print/RWC-H1A-05-019_brg_spacer_out_x4.stl | 100884 | a5c68d46cbf75990… |
+| print/RWC-H1A-05-020_wheel_cap_x4.stl | 303084 | 9617aa87d0a65f7c… |
 
 ## 2026-12-17 归档更新明细（P1 装配修复与硬指尖 r2）
 
@@ -163,3 +167,29 @@
 | 更新 | cad/ex_fh.py | 11661 | `6b40074c341bab3cabe8f00308319acf5946f838f19fa2c9aa82d52027669123` | 新增 `x_g1`、`x_g1_asm`、`x_j1_side`、`x_j1_front`、`x_j1_iso` 图纸视图场景 |
 | 更新 | cad/draw_a.py | 59463 | `c2478515383764fc10b01876d543a3c14d3175ec648b6f4be2c5c01f4c313f23` | 新增图 `RWC-H1A-04-300`（G1 通用腕座）与 `RWC-H1A-04-400`（J1 拔指夹具） |
 | 更新 | README.md | 8810 | `4d0f133f1910ffbf452f29d9ca8c1aef85972e6ee00cd9c52b64ea697c6d01f3` | 同步 `hardware/humanoid-a/README.md`（18 张工程图、选配 `G1`/`J1` 说明） |
+
+## 2026-12-18 归档更新明细（双 6806-2RS 轮端跨距与 F32 臂板基准孔）
+
+相对上版 `2026-12-18` 归档（155 条目，`dd2d388c…`），以下 **19 个文件**（**3 项新增 + 16 项更新**）已打入本 `2026-12-18` 归档；其余 139 个条目不变，归档总条目数为 **158**（153 个文件条目 + 5 个目录条目）：
+
+| 变更 | 归档内路径 | 字节 | 完整 sha256 | 说明 |
+|---|---|---:|---|---|
+| 新增 | print/RWC-H1A-05-018_brg_spacer_in_x4.stl | 100884 | `50b119817e3ce1d6ea5ea2c865d2ffa5e6511fc753ba157fa32acf66154ee5ab` | 6806 内圈隔套（PETG 石墨，`Φ30.2/Φ33.2×10.0`，0 支撑，`1.85 g`） |
+| 新增 | print/RWC-H1A-05-019_brg_spacer_out_x4.stl | 100884 | `a5c68d46cbf759901f58130c1cb238abc2932797c386fae4135007522643884f` | 6806 外圈隔套（PETG 石墨，`Φ38.6/Φ41.8×10.0`，0 支撑，`2.51 g`） |
+| 新增 | print/RWC-H1A-05-020_wheel_cap_x4.stl | 303084 | `9617aa87d0a65f7c13d356e6fd79c8a940378a43ea5823c0ccd65c7e5f8b823b` | 轮端压盖/轮宽垫片（PETG 石墨，`Φ34×5.0`，`Φ33×0.8` 窄唇，0 支撑，`3.85 g`） |
+| 更新 | print/RWC-H1A-03-001_ball_a_x2.stl | 4000084 | `1da649d2088b561a2d8d22b480cac08cbb3bc2658d46dcd630f688e7b6af4e08` | 肩球前半新增 2 根 `F32` 臂板基准立柱（`x=118.0, z=361.0/409.0`，45° 托筋，`Φ1.80×6.5`；原 `e7f68e87…`） |
+| 更新 | print/RWC-H1A-05-012_pod_x4.stl | 8749484 | `26ba714b8cf5479337bb9057f03cc55a1a1eb18b70b2d706ae7cb032ff403e54` | 轮舱轴承座延伸至 `u=146..170`（`Φ42.1×24.0`）、轮罩延伸至 `u=220`（原 `47237983…`） |
+| 更新 | print/RWC-H1A-05-017_wheel_adapter_x4.stl | 935884 | `5457630b2ddceb69954cc7bfb17bb335fb32c090343fb5f753c187fac3f33f61` | 双 6806 轮毂转接件（`build123d`，`Φ30.00` 过渡配轴颈，`Φ33` 内肩，两级桥接；原 `ec5e3d88…`） |
+| 更新 | cad/arm_a.py | 17863 | `4f741008649419a65d3d2898d1f130f8c5d1e5d08c6c949eefc3b30a682ac37a` | `shoulder_ball` 新增 2 根 `F32` `Φ6` 立柱、45° 托筋与 `Φ1.80×6.5` 底孔（避让插头螺母） |
+| 更新 | cad/asm_a.py | 8940 | `698f8cacea960e0f40e1c591f30a61c07739122a34af21f53ee8caaddda39574` | 每轮装配外侧 `brg6806_out`、`brg_spacer_in/out` 与 `wheel_cap` |
+| 更新 | cad/base_a.py | 42379 | `a49daccf4a687ec8a32d19c97a482957c69b14fa52b7365d77af64fb6e83b80a` | 扩展 `pod` 双轴承座、`brg_ring` 定位，新增 `build123d` `wheel_adapter`/`spacers`/`wheel_cap` |
+| 更新 | cad/bom_a.py | 51615 | `35d685078089a87f8b4c210c4eeb4b27e63437f4ebf942e8450e39864b5dc39f` | `B02` `4→8`、`A10` `M3×50`、`F07` 过孔、`F24` `24→8`、`F32` 标 `模型`、更新全向轮宽与 `F33` 说明 |
+| 更新 | cad/calc_a.py | 50129 | `63722d8837384a6134e783fd044beea6347a2542c654af68e508f7de64b2c8e3` | 新增 `wheel_bearings` 双 6806 跨距支反力（静/制动扭转/2 g 冲击/外排滚子）vs SKF `C_r/C_0` |
+| 更新 | cad/check_wheel.py | 2233 | `9747437de72d5eb2f0d8fe4d8f3b8af042e7a70295c40ff589d8f08ec1fdbc57` | 轮端干涉脚本覆盖双 `6806`、内外隔套、压盖与滚子 |
+| 更新 | cad/codes_a.py | 9196 | `cfda3a60b998dcbc84b126f3f64130efb095dbdc34d44c14278a4112f23a0754` | 登记 `RWC-H1A-05-018/019/020` 图号与材料 |
+| 更新 | cad/draw_a.py | 62727 | `529cbc1ba4c1c63e5240fc3f309da71f4a91068743c4b718122a63d071e0977a` | 更新 `00-000` 轮心距、`00-002` 螺钉、`03-000` 臂板立柱说明、`05-100` BOM 与 `1:1.25` 轮端剖面 |
+| 更新 | cad/ex_a.py | 9884 | `a4afbe00a05d9fad1728b9994794f19cb8c97e102e3611227842c97a56ec9dea` | 更新 `x_corner` 轮端爆炸序列（含双 `6806`、内外隔套与压盖） |
+| 更新 | cad/orient_a.py | 8755 | `30b1a1d55e32ae610a618d69261ec3e7e2b0338fcaeecf89cbbf71d88c788441` | 新增 4 件轮端打印朝向覆盖并合并 `build/*_parts.json` 数量 |
+| 更新 | cad/params.py | 4881 | `13af4ea816663eff60f97940f19b1cd164a324a5dbf03ee47429dc43382a90b6` | `RW = 175.0 → 194.0`、`POD` 双轴承座/跨距/隔套/压盖/轮罩参数 |
+| 更新 | cad/sect_a.py | 17430 | `757dd1a0b5f15d78de9e0ef365279dda4c8a37361316c221b563068d7ac71a87` | 优先加载较新 A 版网格，扩展 `A-A` 剖面与标注至 `u = 226` |
+| 更新 | README.md | 10675 | `e6e934b19ed34b91738736a8c87dba8a62a3b9857f031d9a1678aae2fb075fb9` | 同步 `hardware/humanoid-a/README.md`（含双 6806 轮端、`F32` 与核心板 H 原理图草案入口） |

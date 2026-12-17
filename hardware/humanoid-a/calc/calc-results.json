@@ -2,130 +2,130 @@
  "notes": "设计计算，没有称重、没有实测。打印件按有效体积×密度（有切片结果时用切片净重）；外购件按标称或估计。",
  "poses": {
   "rest": {
-   "mass_g": 9711,
+   "mass_g": 10042,
    "cog_mm": [
     0.2,
-    5.1,
-    385.9
+    4.3,
+    375.3
    ],
    "tip_square": [
     [
      "右前-左前",
-     98.6,
-     14.3,
-     2.51
+     112.9,
+     16.7,
+     2.95
     ],
     [
      "左前-左后",
-     124.0,
-     17.8,
-     3.15
+     137.4,
+     20.1,
+     3.59
     ],
     [
      "左后-右后",
-     148.9,
-     21.1,
-     3.78
+     161.5,
+     23.3,
+     4.22
     ],
     [
      "右后-右前",
-     123.5,
-     17.7,
-     3.14
+     137.0,
+     20.0,
+     3.58
     ]
    ],
    "tip_triangle": [
     [
      "右前-左前",
-     98.6,
-     14.3,
-     2.51
+     112.9,
+     16.7,
+     2.95
     ],
     [
      "左前-后轴中点",
-     66.8,
-     9.8,
-     1.7
+     72.4,
+     10.9,
+     1.89
     ],
     [
      "后轴中点-右前",
-     66.4,
-     9.8,
-     1.69
+     72.0,
+     10.9,
+     1.88
     ]
    ],
    "by_module_g": {
     "all": 190,
-    "arm_l": 1324,
-    "arm_r": 1324,
-    "base": 3301,
+    "arm_l": 1325,
+    "arm_r": 1325,
+    "base": 3630,
     "head": 764,
     "torso": 1684,
     "upper": 1123
    },
-   "printed_g": 4926,
+   "printed_g": 5149,
    "height_mm": null
   },
   "hero": {
-   "mass_g": 9711,
+   "mass_g": 10042,
    "cog_mm": [
     -0.1,
-    -3.0,
-    375.8
+    -3.6,
+    365.6
    ],
    "tip_square": [
     [
      "右前-左前",
-     106.8,
-     15.9,
-     2.79
+     120.7,
+     18.3,
+     3.24
     ],
     [
      "左前-左后",
-     123.6,
-     18.2,
-     3.23
+     137.1,
+     20.6,
+     3.68
     ],
     [
      "左后-右后",
-     140.7,
-     20.5,
-     3.67
+     153.6,
+     22.8,
+     4.12
     ],
     [
      "右后-右前",
-     123.8,
-     18.2,
-     3.23
+     137.3,
+     20.6,
+     3.68
     ]
    ],
    "tip_triangle": [
     [
      "右前-左前",
-     106.8,
-     15.9,
-     2.79
+     120.7,
+     18.3,
+     3.24
     ],
     [
      "左前-后轴中点",
-     62.9,
-     9.5,
-     1.64
+     68.6,
+     10.6,
+     1.84
     ],
     [
      "后轴中点-右前",
-     63.0,
-     9.5,
-     1.65
+     68.8,
+     10.7,
+     1.85
     ]
    ]
   },
   "reach": {
-   "mass_g": 9711,
+   "mass_g": 10042,
    "cog_mm": [
     1.2,
-    13.0,
-    396.4
+    11.9,
+    385.4
    ],
    "with_payload": {
     "payload_g": 300.0,
@@ -135,110 +135,110 @@
      561.3
     ],
     "cog_mm": [
-     7.6,
-     23.3,
-     401.3
+     7.3,
+     21.9,
+     390.5
     ],
     "tip_square": [
      [
       "右前-左前",
-      80.5,
-      11.3,
-      1.97
+      95.3,
+      13.7,
+      2.39
      ],
      [
       "左前-左后",
-      131.3,
-      18.1,
-      3.21
+      144.5,
+      20.3,
+      3.63
      ],
      [
       "左后-右后",
-      167.0,
-      22.6,
-      4.08
+      179.1,
+      24.6,
+      4.5
      ],
      [
       "右后-右前",
-      116.2,
-      16.1,
-      2.84
+      129.8,
+      18.4,
+      3.26
      ]
     ],
     "tip_triangle": [
      [
       "右前-左前",
-      80.5,
-      11.3,
-      1.97
+      95.3,
+      13.7,
+      2.39
      ],
      [
       "左前-后轴中点",
-      81.5,
-      11.5,
-      1.99
+      86.6,
+      12.5,
+      2.18
      ],
      [
       "后轴中点-右前",
-      67.9,
-      9.6,
-      1.66
+      73.5,
+      10.7,
+      1.85
      ]
     ]
    },
    "tip_square": [
     [
      "右前-左前",
-     90.8,
-     12.9,
-     2.25
+     105.3,
+     15.3,
+     2.68
     ],
     [
      "左前-左后",
-     125.0,
-     17.5,
-     3.09
+     138.4,
+     19.7,
+     3.52
     ],
     [
      "左后-右后",
-     156.7,
-     21.6,
-     3.88
+     169.1,
+     23.7,
+     4.3
     ],
     [
      "右后-右前",
-     122.5,
-     17.2,
-     3.03
+     136.0,
+     19.4,
+     3.46
     ]
    ],
    "tip_triangle": [
     [
      "右前-左前",
-     90.8,
-     12.9,
-     2.25
+     105.3,
+     15.3,
+     2.68
     ],
     [
      "左前-后轴中点",
-     71.2,
-     10.2,
-     1.76
+     76.7,
+     11.2,
+     1.95
     ],
     [
      "后轴中点-右前",
-     69.0,
-     9.9,
-     1.71
+     74.5,
+     10.9,
+     1.9
     ]
    ]
   },
   "hold": {
-   "mass_g": 9711,
+   "mass_g": 10042,
    "cog_mm": [
     -0.8,
-    12.8,
-    398.2
+    11.7,
+    387.2
    ],
    "with_payload": {
     "payload_g": 300.0,
@@ -248,127 +248,127 @@
      605.0
     ],
     "cog_mm": [
-     4.5,
-     23.5,
-     404.4
+     4.4,
+     22.1,
+     393.5
     ],
     "tip_square": [
      [
       "右前-左前",
-      80.3,
-      11.2,
-      1.95
+      95.1,
+      13.6,
+      2.37
      ],
      [
       "左前-左后",
-      128.3,
-      17.6,
-      3.11
+      141.5,
+      19.8,
+      3.53
      ],
      [
       "左后-右后",
-      167.2,
-      22.5,
-      4.06
+      179.3,
+      24.5,
+      4.47
      ],
      [
       "右后-右前",
-      119.2,
-      16.4,
-      2.89
+      132.8,
+      18.6,
+      3.31
      ]
     ],
     "tip_triangle": [
      [
       "右前-左前",
-      80.3,
-      11.2,
-      1.95
+      95.1,
+      13.6,
+      2.37
      ],
      [
       "左前-后轴中点",
-      78.8,
-      11.0,
-      1.91
+      84.1,
+      12.1,
+      2.1
      ],
      [
       "后轴中点-右前",
-      70.7,
-      9.9,
-      1.72
+      76.3,
+      11.0,
+      1.9
      ]
     ]
    },
    "tip_square": [
     [
      "右前-左前",
-     91.0,
-     12.9,
-     2.24
+     105.5,
+     15.2,
+     2.67
     ],
     [
      "左前-左后",
-     123.0,
-     17.2,
-     3.03
+     136.4,
+     19.4,
+     3.46
     ],
     [
      "左后-右后",
-     156.5,
-     21.5,
-     3.86
+     168.9,
+     23.6,
+     4.28
     ],
     [
      "右后-右前",
-     124.5,
-     17.4,
-     3.07
+     137.9,
+     19.6,
+     3.49
     ]
    ],
    "tip_triangle": [
     [
      "右前-左前",
-     91.0,
-     12.9,
-     2.24
+     105.5,
+     15.2,
+     2.67
     ],
     [
      "左前-后轴中点",
-     69.3,
-     9.9,
-     1.71
+     74.8,
+     10.9,
+     1.9
     ],
     [
      "后轴中点-右前",
-     70.7,
-     10.1,
-     1.74
+     76.2,
+     11.1,
+     1.93
     ]
    ]
   }
  },
  "wheel": {
-  "mass_kg": 9.71,
+  "mass_kg": 10.04,
   "wheel_r_m": 0.05,
   "crr": 0.04,
   "cases": {
    "加速 0.3 m/s²": {
-    "F_total_N": 6.7,
-    "F_wheel_N": 2.38,
-    "T_wheel_Nm": 0.119,
-    "T_wheel_kgcm": 1.2
+    "F_total_N": 7.0,
+    "F_wheel_N": 2.46,
+    "T_wheel_Nm": 0.123,
+    "T_wheel_kgcm": 1.3
    },
    "5° 坡上加速 0.2 m/s²": {
-    "F_total_N": 14.0,
-    "F_wheel_N": 4.96,
-    "T_wheel_Nm": 0.248,
-    "T_wheel_kgcm": 2.5
+    "F_total_N": 14.5,
+    "F_wheel_N": 5.13,
+    "T_wheel_Nm": 0.257,
+    "T_wheel_kgcm": 2.6
    },
    "10° 坡匀速": {
-    "F_total_N": 20.3,
-    "F_wheel_N": 7.18,
-    "T_wheel_Nm": 0.359,
-    "T_wheel_kgcm": 3.7
+    "F_total_N": 21.0,
+    "F_wheel_N": 7.42,
+    "T_wheel_Nm": 0.371,
+    "T_wheel_kgcm": 3.8
    }
   },
   "servo": "ST3215 12 V：堵转约 30 kg·cm（标称），空载约 45 rpm（0.222 s/60°，标称），持续用按堵转的 1/3 约 10 kg·cm 估",
@@ -376,30 +376,30 @@
   "speed_note": "X 形全向轮直行时每轮只有 cos45° 的分量往前；空载 45 rpm 时直行约 0.17 m/s，带载再低一些（估）"
  },
  "accel_limits_ms2": {
-  "三角支撑（摆梁自由）": 1.69,
-  "四轮方阵（摆梁触限位）": 2.51
+  "三角支撑（摆梁自由）": 1.88,
+  "四轮方阵（摆梁触限位）": 2.95
  },
  "support": {
   "wheels_xy": {
    "fr": [
-    123.7,
-    103.7
+    137.2,
+    117.2
    ],
    "fl": [
-    -123.7,
-    103.7
+    -137.2,
+    117.2
    ],
    "rl": [
-    -123.7,
-    -143.7
+    -137.2,
+    -157.2
    ],
    "rr": [
-    123.7,
-    -143.7
+    137.2,
+    -157.2
    ]
   },
-  "square_half": 123.7,
-  "rear_axle_mid_y": -143.7
+  "square_half": 137.2,
+  "rear_axle_mid_y": -157.2
  },
  "screw_points": 119,
  "screws": [
@@ -2017,19 +2017,19 @@
   "free_length_mm": 147.1,
   "end_offset_at_2deg_mm": 3.95,
   "strain_pct": 1.2,
-  "rear_wheel_static_N": 19.0,
+  "rear_wheel_static_N": 20.3,
   "by_modulus": {
    "E26MPa": {
     "F_per_bar_N": 4.2,
     "rocker_restoring_Nm": 0.96,
-    "rear_wheel_dN_N": 3.9,
-    "rear_wheel_dN_pct": 20
+    "rear_wheel_dN_N": 3.5,
+    "rear_wheel_dN_pct": 17
    },
    "E60MPa": {
     "F_per_bar_N": 9.8,
     "rocker_restoring_Nm": 2.21,
-    "rear_wheel_dN_N": 8.9,
-    "rear_wheel_dN_pct": 47
+    "rear_wheel_dN_N": 8.1,
+    "rear_wheel_dN_pct": 40
    }
   },
   "twist_deg": 2.0,
@@ -2061,7 +2061,7 @@
  },
  "dims": {
   "width_x": 485,
-  "depth_y": 498,
+  "depth_y": 511,
   "height_z": 846,
   "ground_clearance_mm": 18.8,
   "lowest_non_wheel": "pod_fr",
@@ -2079,8 +2079,8 @@
   "A_front_m2": 0.13,
   "Cd": 1.1,
   "F_drag_N": 0.0025,
-  "F_roll_N": 3.81,
-  "ratio": 0.00065,
+  "F_roll_N": 3.94,
+  "ratio": 0.00063,
   "note": "最高速 0.17 m/s 时风阻约是滚动阻力的千分之一：外形不为风阻服务；圆角和连续面为了好擦、不挂线、不夹手"
  },
  "g1_j1_mechanics": {
@@ -2250,92 +2250,223 @@
   }
  },
  "braking_and_push": {
-  "wheelbase_mm": 247.49,
+  "wheelbase_mm": 274.36,
   "z_push_mm": 846.3,
   "a_brk_ms2": 0.8,
   "a_estop_ms2": 0.392,
-  "dN_ring_E26_N": 3.867,
-  "dN_ring_E60_N": 8.924,
+  "dN_ring_E26_N": 3.488,
+  "dN_ring_E60_N": 8.05,
   "by_pose": {
    "rest": {
-    "mass_g": 9711,
-    "N_rear_static_N": 18.99,
-    "dN_brk_0p8_N": 6.06,
-    "rem_E26_N": 9.06,
-    "rem_E60_N": 4.0,
-    "rem_E60_estop_N": 7.09,
-    "a_crit_E60_ms2": 1.329,
-    "head_push_tri_N": 7.47,
+    "mass_g": 10042,
+    "N_rear_static_N": 20.27,
+    "dN_brk_0p8_N": 5.49,
+    "rem_E26_N": 11.28,
+    "rem_E60_N": 6.72,
+    "rem_E60_estop_N": 9.52,
+    "a_crit_E60_ms2": 1.778,
+    "head_push_tri_N": 8.38,
     "head_push_tri_edge": "后轴中点-右前",
-    "head_push_sq_N": 11.1,
+    "head_push_sq_N": 13.14,
     "head_push_sq_edge": "右前-左前"
    },
    "hero": {
-    "mass_g": 9711,
-    "N_rear_static_N": 20.54,
-    "dN_brk_0p8_N": 5.9,
-    "rem_E26_N": 10.78,
-    "rem_E60_N": 5.72,
-    "rem_E60_estop_N": 8.73,
-    "a_crit_E60_ms2": 1.576,
-    "head_push_tri_N": 7.08,
+    "mass_g": 10042,
+    "N_rear_static_N": 21.68,
+    "dN_brk_0p8_N": 5.35,
+    "rem_E26_N": 12.84,
+    "rem_E60_N": 8.28,
+    "rem_E60_estop_N": 11.01,
+    "a_crit_E60_ms2": 2.038,
+    "head_push_tri_N": 7.99,
     "head_push_tri_edge": "左前-后轴中点",
-    "head_push_sq_N": 12.01,
+    "head_push_sq_N": 14.06,
     "head_push_sq_edge": "右前-左前"
    },
    "reach": {
-    "mass_g": 9711,
-    "N_rear_static_N": 17.46,
-    "dN_brk_0p8_N": 6.22,
-    "rem_E26_N": 7.38,
-    "rem_E60_N": 2.32,
-    "rem_E60_estop_N": 5.49,
-    "a_crit_E60_ms2": 1.098,
-    "head_push_tri_N": 7.77,
+    "mass_g": 10042,
+    "N_rear_static_N": 18.9,
+    "dN_brk_0p8_N": 5.64,
+    "rem_E26_N": 9.77,
+    "rem_E60_N": 5.21,
+    "rem_E60_estop_N": 8.08,
+    "a_crit_E60_ms2": 1.538,
+    "head_push_tri_N": 8.67,
     "head_push_tri_edge": "后轴中点-右前",
-    "head_push_sq_N": 10.21,
+    "head_push_sq_N": 12.26,
     "head_push_sq_edge": "右前-左前"
    },
    "reach+300g": {
-    "mass_g": 10011,
-    "N_rear_static_N": 15.96,
-    "dN_brk_0p8_N": 6.49,
-    "rem_E26_N": 5.6,
-    "rem_E60_N": 0.54,
-    "rem_E60_estop_N": 3.85,
-    "a_crit_E60_ms2": 0.867,
-    "head_push_tri_N": 7.88,
+    "mass_g": 10342,
+    "N_rear_static_N": 17.62,
+    "dN_brk_0p8_N": 5.89,
+    "rem_E26_N": 8.24,
+    "rem_E60_N": 3.68,
+    "rem_E60_estop_N": 6.68,
+    "a_crit_E60_ms2": 1.3,
+    "head_push_tri_N": 8.82,
     "head_push_tri_edge": "后轴中点-右前",
-    "head_push_sq_N": 9.33,
+    "head_push_sq_N": 11.42,
     "head_push_sq_edge": "右前-左前"
    },
    "hold": {
-    "mass_g": 9711,
-    "N_rear_static_N": 17.5,
-    "dN_brk_0p8_N": 6.25,
-    "rem_E26_N": 7.39,
-    "rem_E60_N": 2.33,
-    "rem_E60_estop_N": 5.51,
-    "a_crit_E60_ms2": 1.098,
-    "head_push_tri_N": 7.8,
+    "mass_g": 10042,
+    "N_rear_static_N": 18.94,
+    "dN_brk_0p8_N": 5.67,
+    "rem_E26_N": 9.78,
+    "rem_E60_N": 5.22,
+    "rem_E60_estop_N": 8.11,
+    "a_crit_E60_ms2": 1.536,
+    "head_push_tri_N": 8.71,
     "head_push_tri_edge": "左前-后轴中点",
-    "head_push_sq_N": 10.23,
+    "head_push_sq_N": 12.28,
     "head_push_sq_edge": "右前-左前"
    },
    "hold+300g": {
-    "mass_g": 10011,
-    "N_rear_static_N": 15.92,
-    "dN_brk_0p8_N": 6.54,
-    "rem_E26_N": 5.51,
-    "rem_E60_N": 0.45,
-    "rem_E60_estop_N": 3.79,
-    "a_crit_E60_ms2": 0.855,
-    "head_push_tri_N": 8.22,
+    "mass_g": 10342,
+    "N_rear_static_N": 17.58,
+    "dN_brk_0p8_N": 5.93,
+    "rem_E26_N": 8.16,
+    "rem_E60_N": 3.6,
+    "rem_E60_estop_N": 6.62,
+    "a_crit_E60_ms2": 1.285,
+    "head_push_tri_N": 9.14,
     "head_push_tri_edge": "后轴中点-右前",
-    "head_push_sq_N": 9.31,
+    "head_push_sq_N": 11.4,
     "head_push_sq_edge": "右前-左前"
    }
   },
   "note": "按摆梁触满 2° 限位时两根 TPU 环梁直杆两端固定产生最大单侧卸荷（dN），叠加前向制动载荷转移（每只后轮）；头顶推力按整机总高 z_push 处水平静力 F = m*g*d/z_push（忽略局部柔性）。"
+ },
+ "wheel_bearings": {
+  "bearing": "6806-2RS（30×42×7，每轮 ×2，SKF 61806-2RS1 标称）",
+  "Cr_N": 4100.0,
+  "C0_N": 2900.0,
+  "u_brg1_center_mm": 149.5,
+  "u_brg2_center_mm": 166.5,
+  "span_S_mm": 17.0,
+  "overhang_a_nom_mm": 27.5,
+  "overhang_a_outer_row_mm": 37.0,
+  "ratio_R1_nom": 2.618,
+  "ratio_R2_nom": 1.618,
+  "ratio_R1_outer_row": 3.176,
+  "ratio_R2_outer_row": 2.176,
+  "journal_fit_mm": "Φ30.00±0.02（过渡配，首件须先打 1 只试印环微调；内圈由转接件内肩 Φ33、内隔套 10.0 与压盖 05-020 夹紧，外圈由轮舱肩、外隔套 10.0 与挡圈 05-014 夹紧）",
+  "peak_case": "hold+300g_front_brk_twist",
+  "cases": {
+   "rest_rear_static": {
+    "F_z_N": 20.27,
+    "F_tan_N": 0.0,
+    "F_r_N": 20.27,
+    "R1_outer_N": 53.1,
+    "R2_inner_N": 32.8,
+    "s0_static": 54.7,
+    "p_journal_MPa": 0.25,
+    "R1_outer_row_N": 64.4,
+    "R2_outer_row_N": 44.1,
+    "s0_outer_row": 45.0,
+    "L10h_20rpm": 384481820,
+    "L10h_45rpm": 170880809
+   },
+   "rest_front_static": {
+    "F_z_N": 28.99,
+    "F_tan_N": 0.0,
+    "F_r_N": 28.99,
+    "R1_outer_N": 75.9,
+    "R2_inner_N": 46.9,
+    "s0_static": 38.2,
+    "p_journal_MPa": 0.36,
+    "R1_outer_row_N": 92.1,
+    "R2_outer_row_N": 63.1,
+    "s0_outer_row": 31.5,
+    "L10h_20rpm": 131483647,
+    "L10h_45rpm": 58437177
+   },
+   "rest_front_brk_twist": {
+    "F_z_N": 42.53,
+    "F_tan_N": 2.84,
+    "F_r_N": 42.62,
+    "R1_outer_N": 111.6,
+    "R2_inner_N": 68.9,
+    "s0_static": 26.0,
+    "p_journal_MPa": 0.53,
+    "R1_outer_row_N": 135.4,
+    "R2_outer_row_N": 92.8,
+    "s0_outer_row": 21.4,
+    "L10h_20rpm": 41358358,
+    "L10h_45rpm": 18381493
+   },
+   "reach+300g_front_static": {
+    "F_z_N": 33.11,
+    "F_tan_N": 0.0,
+    "F_r_N": 33.11,
+    "R1_outer_N": 86.7,
+    "R2_inner_N": 53.6,
+    "s0_static": 33.5,
+    "p_journal_MPa": 0.41,
+    "R1_outer_row_N": 105.2,
+    "R2_outer_row_N": 72.1,
+    "s0_outer_row": 27.6,
+    "L10h_20rpm": 88238374,
+    "L10h_45rpm": 39217055
+   },
+   "reach+300g_front_brk_twist": {
+    "F_z_N": 47.05,
+    "F_tan_N": 2.93,
+    "F_r_N": 47.14,
+    "R1_outer_N": 123.4,
+    "R2_inner_N": 76.3,
+    "s0_static": 23.5,
+    "p_journal_MPa": 0.59,
+    "R1_outer_row_N": 149.7,
+    "R2_outer_row_N": 102.6,
+    "s0_outer_row": 19.4,
+    "L10h_20rpm": 30570630,
+    "L10h_45rpm": 13586947
+   },
+   "hold+300g_front_static": {
+    "F_z_N": 33.15,
+    "F_tan_N": 0.0,
+    "F_r_N": 33.15,
+    "R1_outer_N": 86.8,
+    "R2_inner_N": 53.6,
+    "s0_static": 33.4,
+    "p_journal_MPa": 0.41,
+    "R1_outer_row_N": 105.3,
+    "R2_outer_row_N": 72.1,
+    "s0_outer_row": 27.5,
+    "L10h_20rpm": 87919321,
+    "L10h_45rpm": 39075254
+   },
+   "hold+300g_front_brk_twist": {
+    "F_z_N": 47.13,
+    "F_tan_N": 2.93,
+    "F_r_N": 47.22,
+    "R1_outer_N": 123.6,
+    "R2_inner_N": 76.4,
+    "s0_static": 23.5,
+    "p_journal_MPa": 0.59,
+    "R1_outer_row_N": 150.0,
+    "R2_outer_row_N": 102.8,
+    "s0_outer_row": 19.3,
+    "L10h_20rpm": 30415808,
+    "L10h_45rpm": 13518137
+   },
+   "hold+300g_front_brk_twist_2g_impact": {
+    "F_z_N": 94.26,
+    "F_tan_N": 2.93,
+    "F_r_N": 94.31,
+    "R1_outer_N": 246.9,
+    "R2_inner_N": 152.6,
+    "s0_static": 11.7,
+    "p_journal_MPa": 1.18,
+    "R1_outer_row_N": 299.6,
+    "R2_outer_row_N": 205.3,
+    "s0_outer_row": 9.7,
+    "L10h_20rpm": 3817909,
+    "L10h_45rpm": 1696849
+   }
+  },
+  "note": "刚体简支悬臂梁公式 R1 = Fr*(S+a)/S（外侧靠近轮子的轴承）、R2 = Fr*a/S（内侧轴承），不含角不对中附加弯矩。钢轴承自身静/动载荷余量极大；实际薄弱环节是 FDM PETG 轴颈同轴度、过渡配合松紧与长期蠕变，而非轴承疲劳。舵盘经 4×M2（Φ2.6 过孔）仅传扭矩，不承受径向或轴向轮载。"
  }
 }

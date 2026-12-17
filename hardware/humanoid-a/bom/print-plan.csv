@@ -13,7 +13,7 @@ A 新,RWC-H1A-01-012,bridge_a,肩架（H1 改）,PETG,1,197.79,234.48,18.78,234.
 A 新,RWC-H1A-02-001,head_front_a,头壳·前,PETG,1,91.85,112.14,9.6,112.1,9.6,138×116×67.6,RWC-H1A-02-001_head_front_a_x1.stl
 A 新,RWC-H1A-02-002,head_back_a,头壳·后,PETG,1,140.07,165.25,13.85,165.2,13.8,138.5×116×100,RWC-H1A-02-002_head_back_a_x1.stl
 A 新,RWC-H1A-02-004,head_frame_a,头内框（H1 改）,PETG,1,93.1,120.36,10.23,120.4,10.2,101.2×67.5×129.5,RWC-H1A-02-004_head_frame_a_x1.stl
-A 新,RWC-H1A-03-001,ball_a,肩球·前半,PETG,2,64.44,73.49,6.18,147.0,12.4,100×50×39,RWC-H1A-03-001_ball_a_x2.stl
+A 新,RWC-H1A-03-001,ball_a,肩球·前半,PETG,2,65.44,74.74,6.37,149.5,12.7,100×50×39,RWC-H1A-03-001_ball_a_x2.stl
 A 新,RWC-H1A-03-002,ball_b,肩球·后半,PETG,2,63.09,68.75,5.98,137.5,12.0,100×39×50,RWC-H1A-03-002_ball_b_x2.stl
 A 新,RWC-H1A-03-003,upper_arm_a,上臂·前半,PETG,2,35.59,43.9,4.13,87.8,8.3,141.6×46.4×28.1,RWC-H1A-03-003_upper_arm_a_x2.stl
 A 新,RWC-H1A-03-004,upper_arm_b,上臂·后半,PETG,2,36.42,45.68,4.47,91.4,8.9,141.6×46.4×28,RWC-H1A-03-004_upper_arm_b_x2.stl
@@ -41,11 +41,14 @@ A 新,RWC-H1A-05-008,disc,椎间垫,TPU,6,1.47,1.47,0.17,8.8,1.0,36×36×2,RWC-H
 A 新,RWC-H1A-05-009,leg_a,腿·螺头半,PETG,4,31.7,35.6,3.38,142.4,13.5,111.4×51×19.1,RWC-H1A-05-009_leg_a_x4.stl
 A 新,RWC-H1A-05-010,leg_b,腿·螺母半,PETG,4,31.54,35.57,3.33,142.3,13.3,111.4×51×19.1,RWC-H1A-05-010_leg_b_x4.stl
 A 新,RWC-H1A-05-011,peg,插销,PETG,8,10.06,10.76,1.15,86.1,9.2,37×37×26,RWC-H1A-05-011_peg_x8.stl
-A 新,RWC-H1A-05-012,pod,轮舱,PETG,4,135.53,150.02,13.18,600.1,52.7,113.6×109.3×101.9,RWC-H1A-05-012_pod_x4.stl
+A 新,RWC-H1A-05-012,pod,轮舱,PETG,4,175.58,189.13,16.03,756.5,64.1,113.6×109.3×120.9,RWC-H1A-05-012_pod_x4.stl
 A 新,RWC-H1A-05-013,pod_cover,轮舱后盖,PETG,4,6.59,6.59,0.77,26.4,3.1,73×33×3,RWC-H1A-05-013_pod_cover_x4.stl
 A 新,RWC-H1A-05-014,brg_ring,轴承挡圈,PETG,4,4.31,4.31,0.42,17.2,1.7,56×56×3,RWC-H1A-05-014_brg_ring_x4.stl
 A 新,RWC-H1A-05-015,ring_bar,环梁直杆,TPU,4,75.34,75.34,4.32,301.4,17.3,171.1×22×20,RWC-H1A-05-015_ring_bar_x4.stl
-A 新,RWC-H1A-05-017,wheel_adapter,轮毂转接件,PETG,4,8.07,8.23,0.92,32.9,3.7,34×34×12.5,RWC-H1A-05-017_wheel_adapter_x4.stl
+A 新,RWC-H1A-05-017,wheel_adapter,轮毂转接件,PETG,4,15.03,15.11,1.57,60.4,6.3,33×33×26.4,RWC-H1A-05-017_wheel_adapter_x4.stl
+A 新,RWC-H1A-05-018,brg_spacer_in,轴承内圈隔套,PETG,4,1.85,1.85,0.15,7.4,0.6,33.2×33.2×10,RWC-H1A-05-018_brg_spacer_in_x4.stl
+A 新,RWC-H1A-05-019,brg_spacer_out,轴承外圈隔套,PETG,4,2.51,2.51,0.18,10.0,0.7,41.8×41.8×10,RWC-H1A-05-019_brg_spacer_out_x4.stl
+A 新,RWC-H1A-05-020,wheel_cap,轮端压盖,PETG,4,3.85,3.85,0.45,15.4,1.8,34×34×5,RWC-H1A-05-020_wheel_cap_x4.stl
 H1 沿用,H1 沿用,board_frame,电子架,PETG,1,34.4,42.65,4.23,42.6,4.2,132×104×6.4,H1 stl/board_frame.stl
 H1 沿用,H1 沿用,btn_neck,释放钮（颈）,PETG,1,2.45,2.77,0.23,2.8,0.2,24×15×8.4,H1 stl/btn_neck.stl
 H1 沿用,H1 沿用,btn_shoulder,释放钮（肩）,PETG,2,1.23,1.42,0.17,2.8,0.3,10.5×15×8.4,H1 stl/btn_shoulder.stl
