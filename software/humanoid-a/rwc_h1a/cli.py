@@ -54,7 +54,7 @@ def _hex(x):
 def cmd_pair(a):
     scheme = "http" if a.http else "https"
     url = f"{scheme}://{a.host}:{a.port}"
-    api = RobotAPI(url)
+    api = RobotAPI(url, insecure_no_pin=True)
     info = api.info()
     fp = api.seen_fingerprint
     print(f"机器人：{info['name']}（{info['model']}{'，模拟' if info.get('simulated') else ''}）")
@@ -70,6 +70,7 @@ def cmd_pair(a):
         else:
             raise SystemExit("不能交互确认指纹：请加 --fingerprint <屏上显示的指纹前 16 位>")
         api.fingerprint = fp                       # 发配对码的那条连接也钉在这张证书上
+        api.insecure_no_pin = False
     if not info.get("pairing_open"):
         print("配对窗口没开：在机器人背后长按确认键 3 秒，屏幕上出现 6 位配对码后再继续。")
     code = a.code or getpass.getpass("配对码（6 位）：").strip()

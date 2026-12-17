@@ -14,6 +14,7 @@ import logging
 import ssl
 import threading
 import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -28,6 +29,10 @@ MAX_BODY = 64 * 1024
 HANDSHAKE_TIMEOUT = 5.0
 REQUEST_TIMEOUT = 30.0
 MAX_WORKERS = 64
+AUTH_AUDIT_WINDOW = 60.0
+PAIR_RATE_MAX = 5
+PAIR_RATE_WINDOW = 60.0
+PAIR_FAIL_DELAY = 0.5
 
 
 class _BodyError(Exception):
@@ -40,6 +45,7 @@ class _Server(ThreadingHTTPServer):
     """TLS 握手放进工作线程并设超时，并发线程数设上限，避免单条静默连接卡死 accept 线程。"""
     daemon_threads = True
     block_on_close = False
+    request_queue_size = MAX_WORKERS
 
     def __init__(self, addr, handler, handshake_timeout=HANDSHAKE_TIMEOUT, request_timeout=REQUEST_TIMEOUT,
                  max_workers=MAX_WORKERS):
@@ -92,9 +98,17 @@ def _jsonable(o):
 class ApiServer:
     def __init__(self, robot: Robot, auth: Auth, loop, host="0.0.0.0", port=8443, certfile=None, keyfile=None,
                  allow_http_localhost=False, handshake_timeout=HANDSHAKE_TIMEOUT, request_timeout=REQUEST_TIMEOUT,
-                 max_workers=MAX_WORKERS):
+                 max_workers=MAX_WORKERS, pair_rate_max=PAIR_RATE_MAX, pair_rate_window=PAIR_RATE_WINDOW,
+                 pair_fail_delay=PAIR_FAIL_DELAY):
         self.robot, self.auth, self.loop = robot, auth, loop
-        self._authfail = {}                 # 来源地址 → 上次记审计的时间（令牌错一分钟只记一条，防刷爆日志）
+        self._rate_lock = threading.Lock()
+        self._authfail = {}                 # 来源地址 → 上次记审计的时间（令牌错/配对失败 60 s 只记一条，防刷爆日志）
+        self._pairfail_audit = {}
+        self._pair_fails = {}               # 来源地址 → 窗口内失败/进行中配对尝试的时间戳队列
+        self._pair_inflight = set()         # 当前正在处理 /v1/pair 的来源地址（防并发关停配对窗）
+        self.pair_rate_max = pair_rate_max
+        self.pair_rate_window = pair_rate_window
+        self.pair_fail_delay = pair_fail_delay
         self.fingerprint = cert_fingerprint(certfile) if certfile else None
         if not certfile and not (allow_http_localhost and host in ("127.0.0.1", "::1")):
             raise ValueError("没有证书时只能绑定 127.0.0.1（开发用）")
@@ -124,6 +138,46 @@ class ApiServer:
         except concurrent.futures.TimeoutError:
             fut.cancel()                    # 不再等它；动作本身由核心板的期限兜底
             raise
+
+    def should_audit(self, bucket, ip, window=AUTH_AUDIT_WINDOW):
+        """同一来源地址在 window 秒内只记一次审计，防 401 或失败 /v1/pair 刷爆 audit.jsonl。"""
+        now = time.monotonic()
+        with self._rate_lock:
+            if len(bucket) > 1024:
+                for k in [k for k, t in bucket.items() if now - t > window]:
+                    del bucket[k]
+            if now - bucket.get(ip, -1e9) > window:
+                bucket[ip] = now
+                return True
+            return False
+
+    def pair_acquire(self, ip):
+        """按来源 IP 限流 /v1/pair：同 IP 最多 1 个并发，窗口内最多 pair_rate_max 次失败尝试。返回 (允许, Retry-After)。"""
+        now = time.monotonic()
+        with self._rate_lock:
+            if ip in self._pair_inflight:
+                return False, 1
+            if len(self._pair_fails) > 1024:
+                for k in [k for k, dq in self._pair_fails.items() if not dq or now - dq[-1] >= self.pair_rate_window]:
+                    del self._pair_fails[k]
+            dq = self._pair_fails.setdefault(ip, deque())
+            while dq and now - dq[0] >= self.pair_rate_window:
+                dq.popleft()
+            if len(dq) >= self.pair_rate_max:
+                return False, max(1, int(self.pair_rate_window - (now - dq[0]) + 0.999))
+            dq.append(now)
+            self._pair_inflight.add(ip)
+            return True, 0
+
+    def pair_release(self, ip, refund=False):
+        with self._rate_lock:
+            self._pair_inflight.discard(ip)
+            if refund:
+                dq = self._pair_fails.get(ip)
+                if dq:
+                    dq.pop()
+                    if not dq:
+                        self._pair_fails.pop(ip, None)
 
 
 def _int_arg(q, name, default, lo, hi=None):
@@ -161,8 +215,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _err(self, code, ecode, message, hint=""):
-        self._send(code, {"ok": False, "code": ecode, "message": message, "hint": hint})
+    def _err(self, code, ecode, message, hint="", headers=None):
+        self._send(code, {"ok": False, "code": ecode, "message": message, "hint": hint}, headers=headers)
 
     def _body(self):
         vals = self.headers.get_all("Content-Length") or []
@@ -204,9 +258,8 @@ class Handler(BaseHTTPRequestHandler):
         tok = h[7:].strip() if h.startswith("Bearer ") else None
         who = self.api.auth.check(tok)
         if who is None:
-            ip, now = self.client_address[0], time.monotonic()
-            if now - self.api._authfail.get(ip, -1e9) > 60:
-                self.api._authfail[ip] = now
+            ip = self.client_address[0]
+            if self.api.should_audit(self.api._authfail, ip):
                 self.api.robot.audit.write(who="?", role="-", tool="auth", args={"from": ip, "path": self.path[:60]},
                                            ok=False, code="E_AUTH")
             if self.headers.get("Content-Length") is not None:
@@ -353,7 +406,12 @@ class Handler(BaseHTTPRequestHandler):
                 ft = body.get("face")
                 if ft not in FACE_TYPES:
                     return self._err(400, "E_PAYLOAD", f"face 只能是 {list(FACE_TYPES)}")
-                res = self.api.robot.set_face_type(ft)
+                try:
+                    res = self.api.robot.set_face_type(ft)
+                except ToolError as e:
+                    self.api.robot.audit.write(who=who["name"], role=who["role"], tool="face_type",
+                                               args={"face": ft}, ok=False, code=e.code)
+                    return self._send(503, dict(e.as_dict(), persisted=False))
                 self.api.robot.audit.write(who=who["name"], role=who["role"], tool="face_type", args={"face": ft}, ok=True)
                 return self._send(200, dict({"ok": True}, **res))
             self.close_connection = True
@@ -378,32 +436,71 @@ class Handler(BaseHTTPRequestHandler):
         return self._err(404, "E_NOT_FOUND", f"没有 {p}")
 
     def _pair(self, body):
-        """配对：核对配对码 →（要 operator 时）请现场的人短按确认键 → 发令牌。每一步都记审计，配对码不记。"""
+        """配对：按 IP 限流 → 核对配对码 →（要 operator 时）请现场的人短按确认键 → 发令牌。失败审计按 IP 60 s 合并，配对码不记。"""
         name, role = body.get("name", ""), body.get("role", "agent")
         audit = self.api.robot.audit
-        src = {"from": self.client_address[0]}
+        ip = self.client_address[0]
+        src = {"from": ip}
+        ok_rate, retry_after = self.api.pair_acquire(ip)
+        if not ok_rate:
+            if self.api.should_audit(self.api._pairfail_audit, ip):
+                audit.write(who=str(name)[:40], role=str(role)[:10], tool="pair", args=src, ok=False, code="E_RATE")
+            self.close_connection = True
+            return self._err(429, "E_RATE", "配对请求太频繁，请稍后再试",
+                             "等冷却结束再试；确认机器人背部配对窗口已打开。",
+                             headers={"Retry-After": str(retry_after)})
+        released = False
+        guard = None
+
+        def unlock_confirm():
+            nonlocal guard
+            if guard is not None:
+                g, guard = guard, None
+                g.__exit__(None, None, None)
+
+        def finish(do_refund=False):
+            nonlocal released
+            unlock_confirm()
+            if not released:
+                released = True
+                self.api.pair_release(ip, refund=do_refund)
+
         try:
-            self.api.auth.claim(body.get("code", ""), name, role)
-        except AuthError as e:
-            audit.write(who=str(name)[:40], role=str(role)[:10], tool="pair", args=src, ok=False, code=e.code)
-            time.sleep(0.5)                               # 拖慢猜码
-            return self._err(403 if e.code != "E_PAYLOAD" else 400, e.code, e.message)
-        if role == "operator":
+            if role == "operator" and self.api.auth.pairing_open():
+                guard = self.api.robot.confirm_guard()
+                guard.__enter__()
             try:
-                self.api.run(self.api.robot.physical_confirm(f"「{name[:10]}」要当操作员？是就短按确认键"), timeout=15)
-            except Exception:                            # noqa: BLE001 没按（E_CONFIRM）或链路问题：都不发操作员令牌
-                audit.write(who=name, role=role, tool="pair", args=src, ok=False, code="E_CONFIRM")
-                self.api.robot.face.end_pairing()
-                return self._err(403, "E_CONFIRM", "10 秒内没有按背部确认键，没有发操作员令牌",
-                                 "操作员令牌要人在机器人跟前确认：重新长按确认键开窗口，输完配对码后再短按一下。")
-        token, rec = self.api.auth.issue(name, role)
-        audit.write(who=name, role=role, tool="pair", args=dict(src, id=rec["id"]), ok=True)
-        self.api.robot.face.end_pairing()
-        self.api.robot.face.text("配对成功：" + rec["name"][:16], 5)
-        self.api.robot._push_event({"event": "paired", "source": "robot", "severity": "info",
-                                    "data": {"name": rec["name"], "role": rec["role"], "id": rec["id"]}})
-        return self._send(200, {"ok": True, "token": token, "id": rec["id"], "role": rec["role"],
-                                "fingerprint": self.api.fingerprint})
+                self.api.auth.claim(body.get("code", ""), name, role)
+            except AuthError as e:
+                unlock_confirm()
+                if self.api.should_audit(self.api._pairfail_audit, ip):
+                    audit.write(who=str(name)[:40], role=str(role)[:10], tool="pair", args=src, ok=False, code=e.code)
+                time.sleep(self.api.pair_fail_delay)          # 拖慢猜码（期间仍占用同 IP 并发槽）
+                finish(False)
+                return self._err(403 if e.code != "E_PAYLOAD" else 400, e.code, e.message)
+            if role == "operator":
+                if guard is None:
+                    guard = self.api.robot.confirm_guard()
+                    guard.__enter__()
+                try:
+                    self.api.run(self.api.robot.physical_confirm(f"「{name[:10]}」要当操作员？是就短按确认键"), timeout=15)
+                except Exception:                            # noqa: BLE001 没按（E_CONFIRM）或链路问题：都不发操作员令牌
+                    audit.write(who=name, role=role, tool="pair", args=src, ok=False, code="E_CONFIRM")
+                    self.api.robot.face.end_pairing()
+                    finish(True)
+                    return self._err(403, "E_CONFIRM", "10 秒内没有按背部确认键，没有发操作员令牌",
+                                     "操作员令牌要人在机器人跟前确认：重新长按确认键开窗口，输完配对码后再短按一下。")
+            token, rec = self.api.auth.issue(name, role)
+            audit.write(who=name, role=role, tool="pair", args=dict(src, id=rec["id"]), ok=True)
+            self.api.robot.face.end_pairing()
+            self.api.robot.face.text("配对成功：" + rec["name"][:16], 5)
+            self.api.robot._push_event({"event": "paired", "source": "robot", "severity": "info",
+                                        "data": {"name": rec["name"], "role": rec["role"], "id": rec["id"]}})
+            finish(True)
+            return self._send(200, {"ok": True, "token": token, "id": rec["id"], "role": rec["role"],
+                                    "fingerprint": self.api.fingerprint})
+        finally:
+            finish(False)
 
     def _sse(self, since):
         self.send_response(200)

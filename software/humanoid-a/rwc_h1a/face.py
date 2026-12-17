@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import select
 import threading
 import time
 
@@ -93,56 +94,247 @@ class SimFace:
     def set_face(self, face_type):
         if face_type not in FACE_TYPES:
             raise ValueError(f"面型号只能是 {list(FACE_TYPES)}")
+        prev = self.face_type
         self.face_type = face_type
-        return self.send({"cmd": "set_face", "face": face_type})
+        if not self.send({"cmd": "set_face", "face": face_type}):
+            self.face_type = prev
+            return False
+        self.face_type = face_type
+        return True
 
 
 class FaceLink(SimFace):
-    """真屏：写 JSON 行。屏不在（没插头、F3 拆了屏线）时只记日志，不影响其他功能。"""
+    """真屏：写 JSON 行并读回一行应答；断线时关闭并尝试重连。屏不在时只记日志，不影响其他功能。"""
 
-    def __init__(self, path="/dev/rwc-face", face_type=None):
+    def __init__(self, path="/dev/rwc-face", face_type=None, timeout=0.5, reconnect_cooldown=1.0):
         super().__init__(face_type or "F0")
         self.path = path
+        self._configured = face_type
+        self.timeout = timeout
+        self.reconnect_cooldown = reconnect_cooldown
         self.lock = threading.Lock()
         self.fd = None
         self.hello = {}
+        self.last_error = None
+        self._rx = b""
+        self._last_open = -1e9
         self._open(face_type)
 
+    def close(self):
+        with self.lock:
+            self._close_locked()
+
+    def _close_locked(self):
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+            self.fd = None
+        self._rx = b""
+
+    def _drain_locked(self):
+        self._rx = b""
+        if self.fd is None:
+            return
+        for _ in range(16):
+            r, _, _ = select.select([self.fd], [], [], 0)
+            if not r:
+                break
+            try:
+                chunk = os.read(self.fd, 1024)
+            except BlockingIOError:
+                break
+            if not chunk:
+                raise OSError("面部屏已断开")
+
+    def _write_all_locked(self, data: bytes):
+        view = memoryview(data)
+        deadline = time.monotonic() + self.timeout
+        while view:
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                raise OSError("写屏超时")
+            _, w, _ = select.select([], [self.fd], [], rem)
+            if not w:
+                raise OSError("写屏超时")
+            try:
+                n = os.write(self.fd, view)
+            except BlockingIOError:
+                continue
+            if n <= 0:
+                raise OSError("写屏返回 0 字节")
+            view = view[n:]
+
+    def _readline_locked(self, timeout):
+        deadline = time.monotonic() + timeout
+        while b"\n" not in self._rx:
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                return None
+            r, _, _ = select.select([self.fd], [], [], rem)
+            if not r:
+                return None
+            try:
+                chunk = os.read(self.fd, 1024)
+            except BlockingIOError:
+                continue
+            if not chunk:
+                raise OSError("面部屏已断开")
+            self._rx += chunk
+            if len(self._rx) > 4096:
+                self._rx = b""
+                raise ValueError("面部屏应答行过长")
+        raw, self._rx = self._rx.split(b"\n", 1)
+        return raw.rstrip(b"\r").decode("utf-8", "replace")
+
     def _open(self, configured=None):
+        with self.lock:
+            return self._open_locked(configured)
+
+    def _open_locked(self, configured=None):
+        self._last_open = time.monotonic()
+        self._close_locked()
         try:
             import termios
             import tty
-            self.fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY)
-            tty.setraw(self.fd)
-            attrs = termios.tcgetattr(self.fd)
-            attrs[6][termios.VMIN], attrs[6][termios.VTIME] = 0, 5
-            termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
-            os.write(self.fd, b'{"cmd":"hello"}\n')
-            buf = os.read(self.fd, 512).decode("utf-8", "replace")
-            for line in buf.splitlines():
-                if line.startswith("{"):
-                    h = json.loads(line)
-                    if h.get("hello") == "rwc-face":
-                        self.hello = h
-        except (OSError, ValueError) as e:
+        except ImportError as e:
+            self.last_error = str(e)
             log.warning("面部屏幕不可用（%s）：%s", self.path, e)
-            self.fd = None
-            return
+            return False
+        fd = None
+        try:
+            fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+            tty.setraw(fd)
+            attrs = termios.tcgetattr(fd)
+            attrs[6][termios.VMIN], attrs[6][termios.VTIME] = 0, 0
+            termios.tcsetattr(fd, termios.TCSANOW, attrs)
+            self.fd = fd
+            fd = None
+            self._drain_locked()
+            self._write_all_locked(b'{"cmd":"hello"}\n')
+            deadline = time.monotonic() + self.timeout
+            hello = None
+            while time.monotonic() < deadline:
+                line = self._readline_locked(max(0.0, deadline - time.monotonic()))
+                if line is None:
+                    break
+                s = line.strip()
+                if not s.startswith("{"):
+                    continue
+                h = json.loads(s)
+                if isinstance(h, dict) and h.get("hello") == "rwc-face":
+                    hello = h
+                    break
+            if hello is None:
+                raise OSError("握手超时")
+            self.hello = hello
+            self.last_error = None
+        except (OSError, ValueError, termios.error) as e:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            self._close_locked()
+            self.last_error = str(e)
+            log.warning("面部屏幕不可用（%s）：%s", self.path, e)
+            return False
         on_screen = self.hello.get("face")
         if configured and configured != on_screen:          # 配置文件写了面型号：以它为准，改写屏里记的
             log.info("面型号：配置 %s，屏里记的 %s，改成 %s", configured, on_screen or "（没设过）", configured)
-            self.set_face(configured)
+            try:
+                ok = self._send_once_locked({"cmd": "set_face", "face": configured})
+            except OSError as e:
+                self.last_error = str(e)
+                ok = False
+            if ok:
+                self.face_type = configured
+                self.history.append({"cmd": "set_face", "face": configured})
+            elif on_screen in FACE_TYPES:
+                self.face_type = on_screen
         elif on_screen in FACE_TYPES:
             self.face_type = on_screen
+        return True
+
+    def _send_once_locked(self, msg):
+        self._drain_locked()
+        self._write_all_locked((json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
+        try:
+            line = self._readline_locked(self.timeout)
+        except ValueError as e:
+            self.last_error = str(e)
+            log.warning("%s", self.last_error)
+            return False
+        if line is None:
+            self.last_error = "面部屏应答超时"
+            log.warning("写屏后等应答超时（%s）", msg.get("cmd"))
+            return False
+        try:
+            resp = json.loads(line)
+        except ValueError as e:
+            self.last_error = f"面部屏应答不是 JSON：{line[:80]}"
+            log.warning("%s（%s）", self.last_error, e)
+            return False
+        if not isinstance(resp, dict):
+            self.last_error = f"面部屏应答格式错误：{line[:80]}"
+            log.warning("%s", self.last_error)
+            return False
+        if "err" in resp:
+            self.last_error = str(resp["err"])
+            log.warning("面部屏拒绝 %s：%s", msg.get("cmd"), self.last_error)
+            return False
+        if resp.get("ok") is True or (msg.get("cmd") == "hello" and resp.get("hello") == "rwc-face"):
+            if msg.get("cmd") == "hello":
+                self.hello = resp
+            self.last_error = None
+            return True
+        self.last_error = f"面部屏应答异常：{line[:80]}"
+        log.warning("%s", self.last_error)
+        return False
+
+    def _restore_expr_locked(self, cmd):
+        if cmd != "expr" and self.state.get("expr"):
+            self._send_once_locked({"cmd": "expr", "name": self.state["expr"]})
 
     def send(self, msg):
         super().send(msg)
-        if self.fd is None:
-            return False
+        cmd = msg.get("cmd")
+        cfg = None if cmd == "set_face" else self._configured
         with self.lock:
+            if self.fd is None:
+                if cmd != "set_face" and time.monotonic() - self._last_open < self.reconnect_cooldown:
+                    return False
+                if not self._open_locked(cfg):
+                    return False
+                try:
+                    self._restore_expr_locked(cmd)
+                    return self._send_once_locked(msg)
+                except OSError as e:
+                    self.last_error = str(e)
+                    log.warning("重连后写屏失败：%s", e)
+                    self._close_locked()
+                    return False
             try:
-                os.write(self.fd, (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8"))
-                return True
+                return self._send_once_locked(msg)
             except OSError as e:
-                log.warning("写屏失败：%s", e)
-                return False
+                log.warning("面部屏通信断开，尝试重连：%s", e)
+                self.last_error = str(e)
+                self._close_locked()
+                if not self._open_locked(cfg):
+                    return False
+                try:
+                    self._restore_expr_locked(cmd)
+                    return self._send_once_locked(msg)
+                except OSError as e2:
+                    self.last_error = str(e2)
+                    log.warning("重连后写屏仍失败：%s", e2)
+                    self._close_locked()
+                    return False
+
+    def set_face(self, face_type):
+        if not super().set_face(face_type):
+            return False
+        if self._configured is not None:
+            self._configured = face_type
+        return True
