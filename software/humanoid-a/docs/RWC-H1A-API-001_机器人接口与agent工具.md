@@ -664,7 +664,7 @@ rwc call arm_joints arm=right s1=40 s2=-8 s3=60 s4=-10 s5=0
 
 #### 3.3.10 `hand_open`
 
-夹爪（hand-p1）：张开到 `width_mm`（默认 56，即全开），速度 30 mm/s。吸盘手（hand-v1）：停吸，释放真空（忽略 `width_mm`）。腕口上是触控笔：`E_UNSUPPORTED`，“腕上是触控笔：用 tap_at”。
+夹爪（hand-p1）：张开到 `width_mm`（默认 56，即全开），速度 30 mm/s。当夹爪舵机力矩上限未核实（`cap_ok` 为假）时，固件拒绝合拢（目标宽度小于当前宽度，回 `E_NOT_READY`），仅允许张开或保持。吸盘手（hand-v1）：停吸，释放真空（忽略 `width_mm`）。腕口上是触控笔：`E_UNSUPPORTED`，“腕上是触控笔：用 tap_at”。
 
 ```
 rwc call hand_open hand=right
@@ -954,18 +954,21 @@ rwc call stop_all
 | `reach_radius` | 260 mm | | 工具中心离机身轴线超过它算“伸出” |
 | `overload_pct` | 150 % | | 舵机负载超过额定的 1.5 倍 |
 | `overload_s` | 5 s | | 超载持续多久，自动收臂 |
-| `temp_retract` | 65 ℃ | 70 | 舵机温度到这个值，自动收臂 |
+| `temp_retract` | 65 ℃ | 70 | 舵机温度到这个值，触发过温锁存并停臂/检查后收臂 |
+| `temp_retract_clear` | 58 ℃ | | 过温锁存解除门槛（滞回 7 ℃，降至此值及以下才重新允许温度触发） |
 
-自动收臂：后台每 0.5 秒查一次。某条臂有舵机负载超过额定的 150 % 并持续 5 秒（正负方向都算），或温度达到 65 ℃，守护进程发出 `auto_retract` 事件（`severity` 为 `warning`，`data.arm`、`data.why`），并把那条臂收回 `rest` 姿态。负载低下来就重新计时。
+自动收臂：后台每 0.5 秒查一次。某条臂有舵机负载超过额定的 150 % 并持续 5 秒（正负方向都算），或温度达到 65 ℃，守护进程会先对该臂发 `stop` 停住并推 `auto_retract` 事件（`severity` 为 `warning`，`data.arm`、`data.why`），再经 `_arm_check` / `path_check` 检查回 `rest` 的路径：路径畅通时以 20 deg/s（`arm_speed_escape`）收回 `rest`（并登记活动目标，与双臂并发锁一致）；若路径受阻或执行失败，手臂**保持停止**并额外推 `auto_retract_blocked` 事件（`severity` 为 `warning`），等待人工检查处理。负载低下来就重新计时；过温触发后**单次锁存**，须降至 58 ℃ 及以下才解除（不会每 0.5 秒反复触发 `auto_retract` 或覆盖指令）。
 
-负载是核心板报的“额定的百分之几”，额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m。按计算书，前伸或水平持 300 g 时 S1/S3 静载已达额定的 2.0–2.1 倍（S1 2.02–2.11 倍、S3 2.07 倍，计算值，未在真机上量），仅适合短时保持；门槛保持 150 % 持续 5 秒自动收臂，短时更大的力靠 5 秒的时间窗放过，长时间过载靠温度兜底。
+负载是核心板报的“额定的百分之几”，额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m。按计算书（`RWC-H1A-JS-001`），前伸或水平持 300 g 时 S1/S3 静载已达额定的 2.0–2.1 倍（S1 2.02–2.12 倍、S3 2.08 倍，计算值，未在真机上量），仅适合短时保持；另直臂（`s1=s3=s4=s5=0`）外展至 `s2=-70°` 持 300 g 时 S2 达 31.69 kg·cm（超默认 ST3215 标称堵转 30 kg·cm，见 §6.1；软件/清单关节限位暂未收紧，持重请避免直臂大角度外展）。门槛保持 150 % 持续 5 秒自动收臂，短时更大的力靠 5 秒的时间窗放过，长时间过载靠温度兜底。
 
 ### 5.3 第三层：路径检查
 
-出处：`rwc_h1a/safety.py` 的 `path_check`、`escaping`，`rwc_h1a/robot.py` 的 `_arm_to`。每次手臂运动（`arm_pose`、`arm_reach`、`arm_joints`、`tap_at`）在关节空间里从当前姿态到目标姿态均分 12 步，逐步检查：
+出处：`rwc_h1a/safety.py` 的 `path_check`、`escaping`，`rwc_h1a/robot.py` 的 `_arm_to`。每次手臂运动（`arm_pose`、`arm_reach`、`arm_joints`、`tap_at` 以及自动收臂 `_retract`）在关节空间里从当前姿态到目标姿态均分 12 步，逐步检查：
 
 1. 手臂各段是否碰到 4.5 的禁区。
-2. 另一条臂也在时，两臂是否太近（小于 90 mm）。
+2. 另一条臂也在时，两臂是否太近（小于 90 mm）；若另一条臂正有在途运动，同时检查本臂路径与另一臂当前姿态、目标姿态及整段插值轨迹。
+
+双臂并发保护：`Robot` 用 `asyncio.Lock`（`_arm_lock`）保护“路径检查 + 登记活动目标（`_arm_plans`）”临界区，并在发起实际 `await _run(...)` **之前**释放锁、于 `finally` 按令牌清除登记（同臂被新指令顶替时不会误清后续目标）。这样两条并发请求不会基于过期快照同时放行而空中相撞，也不会阻塞互不碰撞的双臂并发运动或 `stop_all`。
 
 规则：
 
@@ -997,7 +1000,7 @@ rwc call stop_all
 | `E_SAFE_STOP` | 核心板 / 急停 | 机器人处在保护停止。**不要再下动作指令**。请人到现场检查；急停要人工旋开，再由 operator 恢复，恢复时现场的人要按一下背部确认键。agent 不能自己恢复。如果只是通信超时（`host_timeout`），链路恢复后会自己解除，不需要人恢复，稍等再看 `robot_status` |
 | `E_PERMISSION` | 角色 / 核心板 | 令牌角色不够，或这个操作只允许人在现场做。告诉人，不要想办法绕过 |
 | `E_BUSY` | 核心板 / 配对或确认期 | 这个模块正在做不能打断的动作：等它做完，或先 `stop_all`。拍照或 `face` 时遇到：配对窗口开着或正在等背部确认键，等结束后再调 |
-| `E_NOT_READY` | 核心板 | 模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来时不能按力合拢，但能用 `hand_open` 按宽度张合）。`list_modules` 看 `detail`；请人检查 |
+| `E_NOT_READY` | 核心板 | 模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；力矩上限没核实时 `hand_open` 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 `hand_open` 按宽度张合）。`list_modules` 看 `detail`；请人检查 |
 | `E_CONFIRM` | 核心板 | 这个操作要人在机器人跟前 10 秒内按背部确认键，没人按就不生效。告诉人，agent 不能代按 |
 | `E_ABORTED` / `E_FAILED` | 核心板 | 动作没做完。被 `stop_all` 或新指令打断，就重新下；被保护停止，先看 `robot_status` |
 | `E_UNREACHABLE` | 几何 | 够不到。看消息里“差多少”和建议里“最近能到”的点；把底盘挪近（`move_base`）或改 `approach` |
@@ -1054,7 +1057,7 @@ rwc call stop_all
 | 422 | `E_TILT` | 机身倾斜 | 请人检查地面和机器人。/ 先让底盘回到平地。 | 停下，找人 |
 | 422 | `E_UNREACHABLE` | 够不到 | 最近能到 [x, y, z]……把底盘挪近（move_base），或改 approach。 | 挪近底盘，或换朝向 |
 | 422 | `E_NO_MODULE` | 这个口上没有模块或模块没就绪（也用于摄像头设备不在） | 这个口上没有模块或模块没就绪；用 list_modules 看现在装了什么。 | 换别的做法，或请人插好模块 |
-| 422 | `E_NOT_READY` | 模块还在上电、有故障，或缺标定 | 模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来时不能按力合拢，但能用 hand_open 按宽度张合）；用 list_modules 看 detail。 | 等几秒再看；不行就请人检查，或改用 `hand_open` |
+| 422 | `E_NOT_READY` | 模块还在上电、有故障，或缺标定 | 模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；力矩上限没核实时 hand_open 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 hand_open 按宽度张合）；用 list_modules 看 detail。 | 等几秒再看；不行就请人检查（力矩上限未核实时 `hand_open` 仅可张开或保持） |
 | 422 | `E_UNSUPPORTED` | 这个模块不支持这个工具（例如对触控笔 `hand_open`），或没装 ffmpeg | 腕上是触控笔：用 tap_at。/ 请人把触控笔装到这一侧腕口。 | 换工具，或请人换模块 |
 | 422 | `E_UNKNOWN_ITEM` | 摄像头名字不对（真机）等 | 可用：head、right_wrist、left_wrist | 用对名字 |
 | 422 | `E_BUSY` | 模块正在做不能打断的动作；配对窗口开着时 agent 拍照；配对或物理确认期间调用 `face`（含 operator） | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 屏上正在显示配对码或确认提示；等配对或确认结束后再调用。 | 等，或 `stop_all`；配对/确认期等结束 |
@@ -1162,14 +1165,15 @@ data: {"event": "auto_retract", "source": "robot", "severity": "warning", "port"
 | 事件 | `severity` | `data` | 含义 |
 |---|---|---|---|
 | `tools_changed` | info | `version`：新的工具表版本号 | 工具表变了，重新 `GET /v1/tools`（见 3.5） |
-| `auto_retract` | warning | `arm`：`right`/`left`；`why`：原因文字 | 某条臂超载或过热，已自动收回 `rest` 姿态（见 5.2）。带 `port` 和 `module` |
+| `auto_retract` | warning | `arm`：`right`/`left`；`why`：原因文字 | 某条臂超载或过热，已先发 `stop` 并触发安全检查后收臂（见 5.2）。带 `port` 和 `module` |
+| `auto_retract_blocked` | warning | `arm`、`why`、`code`、`reason`、`hint` | 自动收臂路径受阻或执行失败，该臂已保持停止，等待人工处理（见 5.2）。带 `port` 和 `module` |
 | `paired` | info | `name`、`role`、`id`：新令牌的名字、角色、编号 | 有人配对成功（不含令牌和配对码） |
 | `face_changed` | info | `face`：新的面型号 | operator 调了 `POST /v1/face_type`（见 2.14） |
 
 ### 7.4 怎么用
 
 - 程序开始时订阅一条事件流，`since=0`，先把缓冲区里的旧事件读掉。同时记下 `GET /v1/info` 的 `boot`。
-- 收到 `safe_stop`、`estop_pressed`、`host_timeout`、`auto_retract`、`overheat`、`over_force`、`tilt_stop`：停下手上的计划，`robot_status`，再决定。不订阅事件流的程序，看每个工具结果里的 `alerts` 和 `robot_status` 的 `recent_alerts` 也能看到这些告警。
+- 收到 `safe_stop`、`estop_pressed`、`host_timeout`、`auto_retract`、`auto_retract_blocked`、`overheat`、`over_force`、`tilt_stop`：停下手上的计划，`robot_status`，再决定。不订阅事件流的程序，看每个工具结果里的 `alerts` 和 `robot_status` 的 `recent_alerts` 也能看到这些告警。
 - 收到 `tools_changed`：重新取工具表。
 - 收到 `confirm_requested`：有人（或你）发起的操作在等物理确认，agent 不能代替按键。
 - 命令行看实时事件：`rwc events`。
@@ -1313,15 +1317,15 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 136 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 145 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
-| `test_safety` | 16 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时、审计日志轮转、`say` 参数隔离与控制字符过滤、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all` |
+| `test_safety` | 21 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离与控制字符过滤、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
 | `test_sim` | 24 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停） |
-| `test_firmware` | 44 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`nau_read`/电池传感掉线与 `resume`/`subscribe` 边界） |
+| `test_firmware` | 48 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、清单摘要一致） |
 | `test_api` | 17 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
 | `test_api_firmware` | 17 | 同上 17 条，接真固件 |
 

@@ -653,7 +653,7 @@
   },
   "fk_check_reach_err_mm": 0.0,
   "S2_shoulder_roll": {
-   "arm_moving_g": 897.7,
+   "arm_moving_g": 897.6,
    "wiring_alloc_g": 84.0,
    "kit": "P1:hard",
    "posture": "直臂 s1=s3=s4=s5=0（S2 轴水平，最坏工况）",
@@ -776,7 +776,7 @@
        "bare_kgcm": 6.88
       },
       "300": {
-       "Nm": 0.873,
+       "Nm": 0.872,
        "kgcm": 8.89,
        "vs_ST3215_rated_10": 0.89,
        "vs_ST3215_stall_30": 0.3,
@@ -965,7 +965,7 @@
        "vs_ST3215_stall_30": 0.81,
        "vs_STS3250_rated_16": 1.51,
        "vs_STS3250_peak_50": 0.48,
-       "bare_kgcm": 22.55
+       "bare_kgcm": 22.54
       },
       "300": {
        "Nm": 2.869,
@@ -974,7 +974,7 @@
        "vs_ST3215_stall_30": 0.97,
        "vs_STS3250_rated_16": 1.83,
        "vs_STS3250_peak_50": 0.58,
-       "bare_kgcm": 27.61
+       "bare_kgcm": 27.6
       }
      }
     },
@@ -1450,5 +1450,94 @@
   "F_roll_N": 3.81,
   "ratio": 0.00065,
   "note": "最高速 0.17 m/s 时风阻约是滚动阻力的千分之一：外形不为风阻服务；圆角和连续面为了好擦、不挂线、不夹手"
+ },
+ "braking_and_push": {
+  "wheelbase_mm": 247.49,
+  "z_push_mm": 846.3,
+  "a_brk_ms2": 0.8,
+  "a_estop_ms2": 0.392,
+  "dN_ring_E26_N": 3.867,
+  "dN_ring_E60_N": 8.924,
+  "by_pose": {
+   "rest": {
+    "mass_g": 9711,
+    "N_rear_static_N": 18.99,
+    "dN_brk_0p8_N": 6.06,
+    "rem_E26_N": 9.06,
+    "rem_E60_N": 4.0,
+    "rem_E60_estop_N": 7.09,
+    "a_crit_E60_ms2": 1.329,
+    "head_push_tri_N": 7.47,
+    "head_push_tri_edge": "后轴中点-右前",
+    "head_push_sq_N": 11.1,
+    "head_push_sq_edge": "右前-左前"
+   },
+   "hero": {
+    "mass_g": 9711,
+    "N_rear_static_N": 20.54,
+    "dN_brk_0p8_N": 5.9,
+    "rem_E26_N": 10.78,
+    "rem_E60_N": 5.72,
+    "rem_E60_estop_N": 8.73,
+    "a_crit_E60_ms2": 1.576,
+    "head_push_tri_N": 7.08,
+    "head_push_tri_edge": "左前-后轴中点",
+    "head_push_sq_N": 12.01,
+    "head_push_sq_edge": "右前-左前"
+   },
+   "reach": {
+    "mass_g": 9711,
+    "N_rear_static_N": 17.46,
+    "dN_brk_0p8_N": 6.22,
+    "rem_E26_N": 7.38,
+    "rem_E60_N": 2.32,
+    "rem_E60_estop_N": 5.49,
+    "a_crit_E60_ms2": 1.098,
+    "head_push_tri_N": 7.77,
+    "head_push_tri_edge": "后轴中点-右前",
+    "head_push_sq_N": 10.21,
+    "head_push_sq_edge": "右前-左前"
+   },
+   "reach+300g": {
+    "mass_g": 10011,
+    "N_rear_static_N": 15.96,
+    "dN_brk_0p8_N": 6.49,
+    "rem_E26_N": 5.6,
+    "rem_E60_N": 0.54,
+    "rem_E60_estop_N": 3.85,
+    "a_crit_E60_ms2": 0.867,
+    "head_push_tri_N": 7.88,
+    "head_push_tri_edge": "后轴中点-右前",
+    "head_push_sq_N": 9.33,
+    "head_push_sq_edge": "右前-左前"
+   },
+   "hold": {
+    "mass_g": 9711,
+    "N_rear_static_N": 17.5,
+    "dN_brk_0p8_N": 6.25,
+    "rem_E26_N": 7.39,
+    "rem_E60_N": 2.33,
+    "rem_E60_estop_N": 5.51,
+    "a_crit_E60_ms2": 1.098,
+    "head_push_tri_N": 7.8,
+    "head_push_tri_edge": "左前-后轴中点",
+    "head_push_sq_N": 10.23,
+    "head_push_sq_edge": "右前-左前"
+   },
+   "hold+300g": {
+    "mass_g": 10011,
+    "N_rear_static_N": 15.92,
+    "dN_brk_0p8_N": 6.54,
+    "rem_E26_N": 5.51,
+    "rem_E60_N": 0.45,
+    "rem_E60_estop_N": 3.79,
+    "a_crit_E60_ms2": 0.855,
+    "head_push_tri_N": 8.22,
+    "head_push_tri_edge": "后轴中点-右前",
+    "head_push_sq_N": 9.31,
+    "head_push_sq_edge": "右前-左前"
+   }
+  },
+  "note": "按摆梁触满 2° 限位时两根 TPU 环梁直杆两端固定产生最大单侧卸荷（dN），叠加前向制动载荷转移（每只后轮）；头顶推力按整机总高 z_push 处水平静力 F = m*g*d/z_push（忽略局部柔性）。"
  }
 }
