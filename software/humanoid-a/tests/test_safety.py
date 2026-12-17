@@ -59,6 +59,20 @@ class TestPathCheck(unittest.TestCase):
         self.assertIsNotNone(safety.path_check(ready, hang, "right", GRIPPER))      # 反过来放下去不行
         self.assertFalse(kin.keep_out_violations(ready, "right", GRIPPER))
 
+    def test_other_target_catches_async_crossing(self):
+        """B-11 回归：other_target 参与插值检查，可拦截两臂异步交叉（i != j）与目标姿态碰撞。"""
+        with mock.patch.object(safety.kin, "keep_out_violations", return_value=[]):
+            # 仅当右臂 x≈2 且左臂 x≈8（异步交叉点）时判定过近
+            fake_close = lambda qr, ql, _tr, _tl: abs(qr[0] - 2.0) < 0.1 and abs(ql[0] - 8.0) < 0.1  # noqa: E731
+            with mock.patch.object(safety.kin, "arms_too_close", fake_close):
+                q0, q1 = [0, 0, 0, 0, 0], [10, 0, 0, 0, 0]
+                self.assertIsNone(safety.path_check(q0, q1, "right", 0.0, other_q=[0, 0, 0, 0, 0], steps=10))
+                self.assertIsNone(safety.path_check(q0, q1, "right", 0.0, other_q=[0, 0, 0, 0, 0],
+                                                    other_target=[5, 0, 0, 0, 0], steps=10))
+                hit = safety.path_check(q0, q1, "right", 0.0, other_q=[0, 0, 0, 0, 0],
+                                        other_target=[10, 0, 0, 0, 0], steps=10)
+                self.assertEqual(hit, (2, [("arm", "other_arm")]))
+
 
 class TestRefresh(ts.SimCase):
     async def test_concurrent_refresh_does_not_leak_subscriptions(self):
@@ -92,6 +106,26 @@ class TestOverload(unittest.TestCase):
         self.assertIsNone(o.update("right", [pct + 10], [40], now=13.0 + win - 0.5))
         self.assertIsNone(o.update("left", [pct + 10], [40], now=13.0))                 # 左右臂各算各的
         self.assertIn("°C", o.update("left", [10], [safety.AGENT["temp_retract"]], now=14.0))
+
+    def test_temp_hysteresis_single_latch(self):
+        """B-11 回归：temp >= 65 °C 单次锁存，66/65/60/58.1 °C 不重复触发，降至 <= 58 °C 才解除；过载仍正常。"""
+        o = safety.Overload()
+        hi, lo = safety.AGENT["temp_retract"], safety.AGENT["temp_retract_clear"]
+        self.assertEqual((hi, lo), (65.0, 58.0))
+        self.assertIn("65 °C", o.update("right", [10], [65.0], now=0.0))
+        for i, t in enumerate((66.0, 65.0, 62.0, 60.0, 58.1), start=1):
+            self.assertIsNone(o.update("right", [10], [t], now=i * 0.5), t)
+        self.assertIn("right", o.temp_latched)
+        self.assertIn("65 °C", o.update("left", [10], [65.0], now=3.0))              # 左臂独立
+        self.assertIsNone(o.update("right", [10], [58.0], now=3.5))                  # 降至 <= 58 °C 解除锁存
+        self.assertNotIn("right", o.temp_latched)
+        self.assertIn("66 °C", o.update("right", [10], [66.0], now=4.0))             # 再次超温可重新触发
+        # 锁存期间持续过载仍能按 5 s 窗口触发；now=0.0 不被当作 falsy
+        self.assertIsNone(o.update("right", [160.0], [62.0], now=10.0))
+        self.assertIn("150%", o.update("right", [160.0], [62.0], now=15.0))
+        o2 = safety.Overload()
+        self.assertIsNone(o2.update("right", [160.0], [40.0], now=0.0))
+        self.assertIn("150%", o2.update("right", [160.0], [40.0], now=5.0))
 
 
 class TestAudit(unittest.TestCase):
@@ -443,6 +477,152 @@ class TestMcpSecurityAndConcurrency(unittest.TestCase):
             in_f.close()
             out_f.close()
             reader.close()
+
+
+class TestRetractAndDualArmLock(unittest.IsolatedAsyncioTestCase):
+    def _make_robot(self, qr=None, ql=None):
+        qr = list(kin.POSES["ready"] if qr is None else qr)
+        ql = list(kin.POSES["ready"] if ql is None else ql)
+        st = {1: {f"q_{j}": v for j, v in zip(kin.JOINTS, qr)},
+              2: {f"q_{j}": v for j, v in zip(kin.JOINTS, ql)}}
+
+        async def stop_all(_caller="agent"):
+            return {"stopped": [1, 2]}
+
+        stub = types.SimpleNamespace(state=st, stop_all=stop_all)
+        robot = Robot(stub, REG, SimFace("F1"), SimCameras(None), sim=True, name="t")
+        robot.manifests = {1: REG.by_key["arm-h1a"], 2: REG.by_key["arm-h1a"]}
+        return robot
+
+    async def test_retract_blocked_stays_halted_and_warns_clear_retracts(self):
+        """B-11 回归：_retract 先 stop + 发 auto_retract，再查路径；受阻保持停止并发 auto_retract_blocked，畅通则慢速收回 rest。"""
+        robot = self._make_robot()
+        calls = []
+
+        async def fake_run(port, action, args, timeout=None, caller="agent"):
+            calls.append((port, action, dict(args)))
+            return {"result": {}}
+
+        robot._run = fake_run
+        robot.retracting.add("right")
+        # 路径受阻（中段碰躯干）
+        with mock.patch.object(safety.kin, "keep_out_violations",
+                               side_effect=lambda q, _s, _t: [("fore", "torso")] if 15 < q[0] < 30 else []):
+            await robot._retract("right", "温度 66 °C")
+        self.assertEqual([(p, a) for p, a, _ in calls], [(1, "stop")])
+        self.assertNotIn("right", robot.retracting)
+        evs = list(robot.events)
+        self.assertEqual([e["event"] for e in evs], ["auto_retract", "auto_retract_blocked"])
+        self.assertEqual((evs[1]["severity"], evs[1]["data"]["code"], evs[1]["data"]["arm"]),
+                         ("warning", "E_KEEP_OUT", "right"))
+
+        # 另一臂在途目标与 rest 冲突时同样保持停止
+        calls.clear()
+        robot.events.clear()
+        robot._arm_plans["left"] = (object(), list(kin.POSES["ready"]), list(kin.POSES["reach"]))
+        with mock.patch.object(safety.kin, "arms_too_close",
+                               side_effect=lambda qr, ql, _tr, _tl: abs(qr[0] - 10.0) < 1.0 and ql[0] > 50.0):
+            await robot._retract("right", "负载超过额定的 150% 已 5 s")
+        self.assertEqual([(p, a) for p, a, _ in calls], [(1, "stop")])
+        self.assertEqual([e["event"] for e in robot.events], ["auto_retract", "auto_retract_blocked"])
+        robot._arm_plans.clear()
+
+        # 路径畅通：先 stop，再以 arm_speed_escape (20 deg/s) 慢速收回 rest
+        calls.clear()
+        robot.events.clear()
+        await robot._retract("right", "温度 66 °C")
+        self.assertEqual([(p, a) for p, a, _ in calls], [(1, "stop"), (1, "move_joints")])
+        self.assertEqual(calls[1][2]["speed"], safety.AGENT["arm_speed_escape"])
+        self.assertEqual([calls[1][2][j] for j in kin.JOINTS], list(kin.POSES["rest"]))
+        self.assertEqual([e["event"] for e in robot.events], ["auto_retract"])
+        self.assertEqual(robot._arm_plans, {})
+
+    async def test_dual_arm_concurrent_reservation_and_cleanup(self):
+        """B-11 回归：双臂并发规划串行登记目标；碰撞目标被拒，无碰撞可并发执行且不阻塞 stop_all，结束/异常/顶替正确清理。"""
+        robot = self._make_robot()
+        entered = {}
+        release = {}
+        fail_with = {}
+        dispatched = []
+
+        async def fake_run(port, action, args, timeout=None, caller="agent"):
+            key = (port, round(args["s1"]))
+            dispatched.append(key)
+            entered.setdefault(key, asyncio.Event()).set()
+            ev = release.setdefault(key, asyncio.Event())
+            await ev.wait()
+            if key in fail_with:
+                raise fail_with[key]
+            return {"result": {"q": [args[j] for j in kin.JOINTS]}}
+
+        robot._run = fake_run
+        # 仅当两臂同时接近 reach (s1 >= 55) 时判定过近
+        fake_close = lambda qr, ql, _tr, _tl: qr[0] >= 55.0 and ql[0] >= 55.0  # noqa: E731
+        with mock.patch.object(safety.kin, "arms_too_close", fake_close):
+            tr = asyncio.create_task(robot.call("arm_pose", {"arm": "right", "pose": "reach"}))
+            await asyncio.wait_for(entered.setdefault((1, 62), asyncio.Event()).wait(), 1.0)
+            self.assertFalse(robot._arm_lock.locked())                               # 锁不跨 await _run 持有
+            self.assertIn("right", robot._arm_plans)
+
+            # 左臂并发去 colliding target reach → 被 E_KEEP_OUT 拒掉且不下发
+            with self.assertRaises(ToolError) as cm:
+                await robot.call("arm_pose", {"arm": "left", "pose": "reach"})
+            self.assertEqual(cm.exception.code, "E_KEEP_OUT")
+            self.assertNotIn((2, 62), dispatched)
+            self.assertNotIn("left", robot._arm_plans)
+
+            # 左臂去无碰撞的 ready → 与右臂并发进入 _run
+            tl1 = asyncio.create_task(robot.call("arm_pose", {"arm": "left", "pose": "ready"}))
+            await asyncio.wait_for(entered.setdefault((2, 35), asyncio.Event()).wait(), 1.0)
+            self.assertIn("left", robot._arm_plans)
+
+            # stop_all 不被阻塞
+            self.assertTrue((await asyncio.wait_for(robot.call("stop_all", {}), 1.0))["ok"])
+
+            # 同臂被新指令顶替（left -> rest）：旧指令 E_ABORTED 退出不得误清新目标登记
+            tl2 = asyncio.create_task(robot.call("arm_pose", {"arm": "left", "pose": "rest"}))
+            await asyncio.wait_for(entered.setdefault((2, 10), asyncio.Event()).wait(), 1.0)
+            fail_with[(2, 35)] = ToolError("E_ABORTED", "superseded")
+            release[(2, 35)].set()
+            with self.assertRaises(ToolError):
+                await tl1
+            self.assertEqual(robot._arm_plans["left"][2], list(kin.POSES["rest"]))
+
+            # 新指令失败 + 右臂完成 → 所有登记清空
+            fail_with[(2, 10)] = CoreError(F.E_BUS, "err")
+            release[(2, 10)].set()
+            release[(1, 62)].set()
+            with self.assertRaises(ToolError):
+                await tl2
+            self.assertTrue((await tr)["ok"])
+            self.assertEqual(robot._arm_plans, {})
+
+            # 清空后左臂去 reach 成功
+            release[(2, 62)] = asyncio.Event()
+            release[(2, 62)].set()
+            self.assertTrue((await robot.call("arm_pose", {"arm": "left", "pose": "reach"}))["ok"])
+            self.assertEqual(robot._arm_plans, {})
+
+
+class TestRetractSimCore(ts.SimCase):
+    async def test_retract_halts_active_move_and_returns_to_rest(self):
+        """B-11 回归（SimCore）：运动中触发 _retract 先中止原动作，再平滑回到 rest。"""
+        robot = Robot(self.c, REG, SimFace("F1"), SimCameras(self.core), sim=True, name="t")
+        await robot.start()
+        try:
+            await robot.call("arm_pose", {"arm": "right", "pose": "ready"})
+            moving = asyncio.create_task(robot.call("arm_pose", {"arm": "right", "pose": "hold"}))
+            await asyncio.sleep(0.15)
+            await robot._retract("right", "温度 65 °C")
+            with self.assertRaises(ToolError) as cm:
+                await asyncio.wait_for(moving, 2.0)
+            self.assertEqual(cm.exception.code, "E_ABORTED")
+            q = await self.c.read(1, [f"q_{j}" for j in kin.JOINTS])
+            for j, want in zip(kin.JOINTS, kin.POSES["rest"]):
+                self.assertAlmostEqual(q[f"q_{j}"], want, delta=0.5)
+        finally:
+            for t in robot._bg:
+                t.cancel()
 
 
 if __name__ == "__main__":

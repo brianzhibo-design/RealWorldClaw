@@ -32,8 +32,8 @@
 |---|---|---|
 | E_NO_MODULE | 这个口没有就绪的模块（或摄像头不在） | `list_modules` 看状态；请人插好；该工具不能用就换方案 |
 | E_UNSUPPORTED | 这个腕上的东西不干这件事：触控笔不能抓，夹爪不能 `tap_at`；或机器人上没装 ffmpeg | 请人换工具；不要换成别的动作去凑 |
-| E_NOT_READY | 模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来）：这时夹爪不能按力合拢，只能按宽度张合 | `list_modules` 看 `state` 和 `detail`；缺标定时请人处理，`hand_open` 按 `width_mm` 仍可用，`hand_grasp` 不要再试 |
-| E_BUSY | 模块正在做不能打断的动作；或配对窗口开着（最长 120 s），这期间 `camera_snapshot` 不让 agent 用 | 等它做完，或 `stop_all`；配对窗口开着就等配对结束再拍，不要去读屏上的码 |
+| E_NOT_READY | 模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；力矩上限没核实时 `hand_open` 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 `hand_open` 按宽度张合） | `list_modules` 看 `state` 和 `detail`；缺标定时请人处理，`hand_grasp` 不要再试；力矩上限没核实时 `hand_open` 仅可张开或保持 |
+| E_BUSY | 模块正在做不能打断的动作；配对窗口开着（最长 120 s）期间 `camera_snapshot` 不让 agent 用；配对窗口开着或等待背部确认键期间，所有外部 `face` 调用（含 `operator` 与 `{}`）均被锁定（HTTP 422 `E_BUSY`） | 等它做完，或 `stop_all`；配对或确认期间等结束后再拍照或调用 `face`，不要试图读或覆盖屏上的码与提示 |
 | E_ABORTED | 动作被 `stop_all` 或新指令打断（reason 可能是 superseded、deadline、reset） | 先弄清为什么被打断；确认现状后再决定是否重新下 |
 | E_FAILED | 动作没做完（message 里有状态和原因，例如过流、过热、卡住） | `robot_status`；有告警就停下报告，不要重试 |
 | E_TIMEOUT | 动作超时被中止；等核心板回应超时；或整个调用超过 120 s 没做完（局域网接口返回 HTTP 504） | 拍一张照看是不是被挡住；`robot_status` 确认链路；动作可能还在做，必要时 `stop_all`；链路断了机器人会自己保护停止 |
@@ -54,8 +54,8 @@
 
 自动保护（agent 看不到事件，只能从状态里推断）：
 
-- 臂的任一舵机负载持续超过额定的 150% 达 5 s，或温度达到 65 °C：上位机自动把该臂收回 `rest`（`auto_retract` 告警，会出现在 `alerts` 和 `recent_alerts`）。核心板在 70 °C（吸盘泵 60 °C）直接停。`load_max_pct` 是额定负载的百分比。看到臂自己动了，先 `robot_status` 读 `load_max_pct` 和 `temp_max_c`，让它凉一会儿，不要立刻再伸出去。
-- 机身倾斜：超过 5° 有 `tilt_warning`，超过 15° 底盘停（`tilt_stop`）。
+- 臂的任一舵机负载持续超过额定的 150% 达 5 s，或温度达到 65 °C：上位机先停止该臂并发 `auto_retract` 告警，再做碰撞与路径检查——路径畅通才慢速（20 deg/s）收回 `rest`，若路径受阻则保持停止并发 `auto_retract_blocked` 告警（需人工处理）。过温触发后单次锁存，须降至 **58 °C 及以下**才解除（不会每 0.5 s 反复触发）。核心板在 70 °C（吸盘泵 60 °C）直接停。`load_max_pct` 是额定负载的百分比。看到臂自己动了或报受阻，先 `robot_status` 读 `load_max_pct` 和 `temp_max_c`，让它凉一会儿，不要立刻再伸出去。
+- 机身倾斜：超过 5° 有 `tilt_warning`，超过 8° 底盘停（`tilt_stop`）。
 - 上位机卡死或网络断：核心板 1 s 后进保护停止（`host_timeout`），重新握手后这一项自动解除，但已中止的动作不会继续。急停和其他原因的保护停止不会自己解除，要人在现场恢复。
 
 ## 五、连接和接口（HTTP 与 MCP 桥）
@@ -66,7 +66,9 @@
 | E_PERMISSION | HTTP 403 | 角色不够 | 同上 |
 | E_NOT_FOUND | HTTP 404 | 路径不存在 | 检查工具名或路径 |
 | E_CORE | HTTP 422 | 核心板返回的错误，message 有原文 | 按上面各码处理 |
+| E_RATE | HTTP 429 | `POST /v1/pair` 触发按 IP 限流（附 `Retry-After`） | 等待冷却后由人重试 |
 | E_INTERNAL | HTTP 500 | 守护进程内部错误 | 报告用户 |
+| E_NO_MODULE / E_FAILED | HTTP 503 | `POST /v1/face_type` 面部屏未连接或写入失败（`persisted: false`） | 提醒操作员检查屏连接后重试 |
 | E_LINK | MCP 桥 | 连不上机器人（关机、换了网络、证书指纹对不上） | 停止下动作指令；请人检查；证书指纹对不上可能是有人冒充，不要绕过 |
 | E_PAIRING_CLOSED、E_PAIRING_CODE | 配对 | 配对窗口没开或已过期；配对码错 | 这是人要做的事：在机器人背后长按确认键 3 s。agent 不配对 |
 | E_TIMEOUT | HTTP 504 | 一次工具调用超过 120 s | 见上表 E_TIMEOUT |

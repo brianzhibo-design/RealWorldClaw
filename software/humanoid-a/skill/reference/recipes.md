@@ -93,7 +93,7 @@
    - **急停、保护停止、倾斜、过流、模块出问题、链路断**：不再下任何运动指令。恢复要人在机器人跟前：operator 发 `rwc resume`，再在 10 s 内按背部确认键；你不能恢复。只有 `host_timeout`（链路刚断过）会在链路恢复后自己解除，之后被中止的动作要重新下。用 `face` 写"需要人帮忙"，对用户说：发生了什么（错误码和 message）、机器人现在的状态（臂在哪、手里有没有东西、有没有人受影响）、需要人做什么（检查、旋开急停、让 operator 恢复）。然后等。
    - **`E_UNREACHABLE` / `E_KEEP_OUT` / `E_LIMIT` / `E_PAYLOAD`**：这是计划问题。回到 `ready`（`arm_pose ready`；如果它也被拒绝，就不动，报告），换点或换 `approach`，先 `dry_run`。
    - **`E_CONFIRM`**（10 s 内没人按确认键）：不要循环重试。用 `face` 写"请按背部确认键"，对用户说清楚要谁在哪按，等人回话。
-   - **`alerts` 里有新告警**（例如 `auto_retract`：臂过载自己收回了 `rest`）：先读 `event`、`data`，`robot_status` 看 `load_max_pct`、`temp_max_c`，让臂凉一会儿再动。
+   - **`alerts` 里有新告警**（例如 `auto_retract` / `auto_retract_blocked`：臂过载或过温已先停臂并尝试安全收回 `rest`；若报 `auto_retract_blocked` 表示路径受阻已保持停止）：先读 `event`、`data`，`robot_status` 看 `load_max_pct`、`temp_max_c`，让臂凉一会儿再动（受阻时请人现场处理）。
    - **没抓到**（`holding` 为假）：`hand_open`，看腕部照片，调位置再试一次；两次不行就告诉用户。
    - **手里拿着东西出错**：不要擅自松手；先问用户东西往哪放。
 5. 把机器人放到安全的收尾状态（只在没有保护停止、周围没人受影响时）：手里没东西，两臂 `ready` 再 `rest`（行进前用 `down`），头 `look {"yaw":0,"pitch":0}`，`face {"expression":"neutral"}`。

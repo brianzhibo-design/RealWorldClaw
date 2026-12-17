@@ -51,8 +51,9 @@ HINTS = {
                    "并在 10 秒内按一下背部确认键）。只是 host_timeout（链路刚断过）的话，重新连上会自己解除。",
     F.E_BUSY: "这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。",
     F.E_NO_MODULE: "这个口上没有模块或模块没就绪；用 list_modules 看现在装了什么。",
-    F.E_NOT_READY: "模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来时不能按力合拢，"
-                   "但能用 hand_open 按宽度张合）；用 list_modules 看 detail。",
+    F.E_NOT_READY: "模块还在上电、有故障，或缺标定（称重梁没标定、称重芯片没起来或夹爪力矩上限没核实时不能按力合拢；"
+                   "力矩上限没核实时 hand_open 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 hand_open 按宽度张合）；"
+                   "用 list_modules 看 detail。",
     F.E_PERMISSION: "这个操作只允许人在现场做。",
     F.E_TIMEOUT: "动作超时被中止；检查是不是被挡住了，看一眼摄像头。",
     F.E_CONFIRM: "要人在机器人跟前 10 秒内按一下背部确认键；没人按就不生效。",
@@ -159,6 +160,8 @@ class Robot:
         self._subs = []
         self._bg = []
         self._refresh_lock = asyncio.Lock()     # 插拔事件会连着来：刷新一次只跑一个，否则旧订阅会漏退
+        self._arm_lock = asyncio.Lock()         # 保护双臂运动“路径检查 + 目标登记”临界区（不跨 await _run 持有）
+        self._arm_plans = {}                    # side -> (token, q_start, q_target)：活动目标，防双臂并发空中相撞
 
     # ------------------------------------------------------------ 启动和状态
     async def start(self):
@@ -486,7 +489,7 @@ class Robot:
         return r
 
     def _arm_check(self, side, q1):
-        """动之前的全部检查：模块在不在、关节范围、一路上的禁区和另一只手臂、倾斜。有问题抛 ToolError。"""
+        """动之前的全部检查：模块在不在、关节范围、一路上的禁区和另一只手臂（含活动目标轨迹）、倾斜。有问题抛 ToolError。"""
         port = ARM_PORT[side]
         if port not in self.manifests:
             raise ToolError("E_NO_MODULE", f"{side} 臂不在", HINTS[F.E_NO_MODULE])
@@ -496,7 +499,10 @@ class Robot:
         tool = self.tool_offset(side)
         other = "left" if side == "right" else "right"
         other_q = self.arm_q(other) if ARM_PORT[other] in self.manifests else None
-        hit = path_check(self.arm_q(side), q1, side, tool, other_q, self.tool_offset(other))
+        plan = self._arm_plans.get(other)
+        other_target = plan[2] if (other_q is not None and plan is not None) else None
+        hit = path_check(self.arm_q(side), q1, side, tool, other_q, self.tool_offset(other),
+                         other_target=other_target)
         if hit:
             raise ToolError("E_KEEP_OUT", f"这一步会碰到：{_hits_text(hit[1])}", "换一个中间姿态（先 arm_pose ready），或换个目标点。")
         if tcp_radius(q1, side, tool) > AGENT["reach_radius"] and self.tilt() > AGENT["tilt_no_reach"]:
@@ -504,14 +510,24 @@ class Robot:
         return port, tool
 
     async def _arm_to(self, side, q1, speed=None):
-        port, tool = self._arm_check(side, q1)
-        sp = min(float(speed or AGENT["arm_speed_default"]), AGENT["arm_speed_max"])
-        if self.holding(side):
-            sp = min(sp, AGENT["arm_speed_loaded"])
-        slow = escaping(self.arm_q(side), side, tool)
-        if slow:
-            sp = min(sp, AGENT["arm_speed_escape"])
-        r = await self._run(port, "move_joints", dict(zip(kin.JOINTS, map(float, q1)), speed=sp, duration_ms=200.0))
+        q1 = [float(v) for v in q1]
+        tok = object()
+        async with self._arm_lock:
+            port, tool = self._arm_check(side, q1)
+            q0 = self.arm_q(side)
+            sp = min(float(speed or AGENT["arm_speed_default"]), AGENT["arm_speed_max"])
+            if self.holding(side):
+                sp = min(sp, AGENT["arm_speed_loaded"])
+            slow = escaping(q0, side, tool)
+            if slow:
+                sp = min(sp, AGENT["arm_speed_escape"])
+            self._arm_plans[side] = (tok, list(q0), list(q1))
+        try:
+            r = await self._run(port, "move_joints", dict(zip(kin.JOINTS, q1), speed=sp, duration_ms=200.0))
+        finally:
+            cur = self._arm_plans.get(side)
+            if cur is not None and cur[0] is tok:
+                self._arm_plans.pop(side, None)
         if slow:
             r["note"] = (r.get("note", "") + " " if r.get("note") else "") + "起步时臂贴着机身，先慢速离开。"
         return r
@@ -536,7 +552,8 @@ class Robot:
             raise err
         if dry_run:                                  # 和真动一样的检查，只是不动
             try:
-                self._arm_check(arm, list(q))
+                async with self._arm_lock:
+                    self._arm_check(arm, list(q))
             except ToolError as e:
                 return {"reachable": False, "joints": joints, "code": e.code, "problem": e.message, "hint": e.hint}
             return {"reachable": True, "joints": joints}
@@ -709,16 +726,31 @@ class Robot:
                 why = self.overload.update(side, loads, temps)
                 if why:
                     self.retracting.add(side)
-                    self._push_event({"event": "auto_retract", "source": "robot", "severity": "warning", "port": port,
-                                      "data": {"arm": side, "why": why}})
-                    asyncio.ensure_future(self._retract(side))
+                    asyncio.ensure_future(self._retract(side, why))
 
-    async def _retract(self, side):
+    async def _retract(self, side, why=""):
+        """过载/过温保护：先停臂并发告警，再走 _arm_check/path_check；路径受阻则保持停止并发告警，安全时慢速收回 rest。"""
+        port = ARM_PORT[side]
         try:
-            await self._run(ARM_PORT[side], "move_joints", dict(zip(kin.JOINTS, map(float, kin.POSES["rest"])),
-                                                                 speed=AGENT["arm_speed_loaded"], duration_ms=200.0))
-        except Exception as e:                       # 收不回去也要记下来
-            log.warning("自动收臂失败：%s", e)
+            if port in self.manifests:
+                try:
+                    await self._run(port, "stop", {}, timeout=2.0)
+                except Exception as e:
+                    log.warning("自动收臂前停止失败（%s）：%s", side, e)
+            self._push_event({"event": "auto_retract", "source": "robot", "severity": "warning", "port": port,
+                              "data": {"arm": side, "why": why}})
+            try:
+                await self._arm_to(side, list(kin.POSES["rest"]), speed=AGENT["arm_speed_escape"])
+            except ToolError as e:
+                log.warning("自动收臂路径受阻，已保持停止（%s）：%s", side, e.message)
+                self._push_event({"event": "auto_retract_blocked", "source": "robot", "severity": "warning", "port": port,
+                                  "data": {"arm": side, "why": why, "code": e.code, "reason": e.message,
+                                           "hint": "自动收臂路径受阻，手臂已保持停止；请人工检查周围环境后手动处理。"}})
+            except Exception as e:                       # 收不回去也要记下来并发告警
+                log.warning("自动收臂失败，已保持停止（%s）：%s", side, e)
+                self._push_event({"event": "auto_retract_blocked", "source": "robot", "severity": "warning", "port": port,
+                                  "data": {"arm": side, "why": why, "code": "E_FAILED", "reason": str(e),
+                                           "hint": "自动收臂未完成，手臂已保持停止；请人工检查后手动处理。"}})
         finally:
             self.retracting.discard(side)
 
