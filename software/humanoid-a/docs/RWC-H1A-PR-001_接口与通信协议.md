@@ -551,7 +551,7 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 | P4 | 输出 | 腕口 12 V 使能 | 腕口 12 V 使能（加 100 kΩ 下拉确保上电复位断电） |
 | P5–P7 | 输入 | 不用 | — |
 
-P4 已与清单 `manifests/arm-h1a.json` 对齐为**腕口 12 V 使能**（`attach_ready` 写配置 0xEE 将 P0、P4 设为输出）；固件对 `passive_tool`（`class == 0x06`，如 `T1`/`G1`）及 `v12_max_ma == 0` 的腕口模块保持 P4 断开（`core.cpp` 的 `wrist_needs_12v`），硬件侧仍建议对 `B2` 12 V 焊盘做物理绝缘，且臂板原理图需为 P4 加 100 kΩ 下拉确保上电复位断电（原理图尚未定稿）。
+P4 已与清单 `manifests/arm-h1a.json` 对齐为**腕口 12 V 使能**（`attach_ready` 写配置 0xEE 将 P0、P4 设为输出）；固件对 `passive_tool`（`class == 0x06`，如 `T1`/`G1`）及 `v12_max_ma == 0` 的腕口模块保持 P4 断开（`core.cpp` 的 `wrist_needs_12v`），硬件侧仍建议对 `B2` 12 V 焊盘做物理绝缘，且臂板原理图草案已为 P4 加 100 kΩ 下拉确保上电复位断电（见 [`hardware/humanoid-a/electronics/arm-board/`](../../../hardware/humanoid-a/electronics/arm-board/README.md) `R17`；KiCad 10+ 原理图草案，未运行 ERC，无 PCB/Gerber/PnP）。
 
 #### 6.3.4 夹爪 NAU7802（0x2A）
 
@@ -611,7 +611,7 @@ v2 草案第 5.3 节定义标准寄存器块（8 位地址，多字节小端，�
 | 0x05 的 bit0 | OUTPUT_EN | 不写；动作靠 ACT_GO 触发 |
 | PROP | 最多 32 个 | 最多 8 个 |
 
-吸盘手清单 `manifests/hand-v1.json` 的 `safe_state` 已对齐固件，仅写 `0x05 = 0x02`（STOP）；当前 BOM 电磁阀为二位三通常态通大气，12 V 断电或急停时立即泄气（如需断电保压须改用单向阀+常闭泄气阀，未选用）。V1 板上 MCU 固件与原理图尚未入库。
+吸盘手清单 `manifests/hand-v1.json` 的 `safe_state` 已对齐固件，仅写 `0x05 = 0x02`（STOP）；当前 BOM 电磁阀为二位三通常态通大气，12 V 断电或急停时立即泄气（如需断电保压须改用单向阀+常闭泄气阀，未选用）。V1 板上控制板已有 KiCad 10+ 原理图草案（见 [`hardware/humanoid-a/electronics/hand-v1-board/`](../../../hardware/humanoid-a/electronics/hand-v1-board/README.md)，未运行 ERC，无 PCB/Gerber/PnP）；V1 板上 MCU 固件尚未入库。
 
 ---
 
