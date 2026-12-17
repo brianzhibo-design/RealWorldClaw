@@ -19,6 +19,7 @@ python3 -m rwc_h1a.cli pair 127.0.0.1 --port 8765 --http --name sim --code <配�
 python3 -m rwc_h1a.cli status
 python3 -m rwc_h1a.cli call arm_pose arm=right pose=ready
 python3 -B -m rwc_h1a.cli doctor   # 离线自检（不联网、不碰硬件；支持 --json / --repo-root / --tls-pin）
+python3 -B -m rwc_h1a.cli base-test --wheels-lifted --dry-run  # 底盘抬升点动干跑预览（实测须先架在 M1 支架上悬空 ≥ 20 mm）
 ```
 
 具体参数见 `docs/RWC-H1A-NET-001_联网与配对.md` 第 2.4 节和 `docs/RWC-H1A-SC-001_使用手册.md` 第 12 节。
@@ -51,7 +52,7 @@ sudo sh deploy/install.sh
 
 | 目录 | 内容 |
 |---|---|
-| `rwc_h1a/` | 上位机：守护进程 `robotd`、机器人逻辑 `robot`、安全层 `safety`、局域网接口 `server`、配对和令牌 `auth`、MCP 桥 `mcp_server`、命令行 `cli`、运动学 `kin`、面部屏链路 `face`、协议 `proto/`、模拟核心 `sim/` |
+| `rwc_h1a/` | 上位机：守护进程 `robotd`、机器人逻辑 `robot`、安全层 `safety`、局域网接口 `server`、配对和令牌 `auth`、MCP 桥 `mcp_server`、命令行 `cli`、离线自检 `doctor`、底盘抬升点动 `bringup`、运动学 `kin`、面部屏链路 `face`、协议 `proto/`、模拟核心 `sim/` |
 | `firmware/h-core/` | 核心板固件（ESP32-S3）。`sh build.sh` 在电脑上编译并跑单元检查，另出一个“电脑上的核心板” `build-host/core_host` |
 | `firmware/head-display/` | 面部屏固件（320×240 横屏）。`sh build.sh` 在电脑上跑排版检查和协议对照 |
 | `manifests/` | 七个模块的清单（头、臂、底盘、夹爪、吸盘手、触控笔、通用腕座）。`build_manifests.py` 生成，固件表和对照向量都从这里来 |
@@ -77,8 +78,8 @@ sh tests/run_all.sh
 ```
 
 要指定 Python：`PYTHON=/path/to/python3 sh tests/run_all.sh`。需要 clang++ 或 g++（C++17）。
-包括：两块固件的单元检查（核心板 935 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条），
-上位机 168 条用例（协议、安全层、面部屏链路、模拟核心、真固件接上位机、局域网接口两种对端）。
+包括：两块固件的单元检查（核心板 948 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条），
+上位机 172 条用例（协议、安全层、面部屏链路、模拟核心、真固件接上位机、局域网接口两种对端）。
 
 ## 许可
 

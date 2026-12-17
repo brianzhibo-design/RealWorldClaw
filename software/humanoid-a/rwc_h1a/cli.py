@@ -189,11 +189,20 @@ def main(argv=None):
     doc.add_argument("--repo-root", default=None, help="指定仓库根目录或 software/humanoid-a 目录")
     doc.add_argument("--tls-pin", default=None, help="校验 TLS SHA-256 指纹格式（64 位十六进制，可选 sha256:）")
     doc.add_argument("--insecure-no-pin", action="store_true", help="标记跳过 TLS 指纹固定（输出 WARN）")
+    bt = sub.add_parser("base-test", help="底盘抬升安全点动自检（须先将 4 轮架在 M1 支架上悬空 ≥ 20 mm）")
+    bt.add_argument("--wheels-lifted", action="store_true", help="确认 4 只全向轮已悬空 ≥ 20 mm（必填）")
+    bt.add_argument("--dry-run", action="store_true", help="仅打印计划点动序列，不连接机器人")
+    bt.add_argument("--speed", type=float, default=0.03, help="线速度 m/s（钳位 0.01..0.05，默认 0.03）")
+    bt.add_argument("--yaw", type=float, default=0.10, help="角速度 rad/s（钳位 0.05..0.20，默认 0.10）")
+    bt.add_argument("--step-s", type=float, default=0.3, help="单步时长 s（钳位 0.1..1.0，默认 0.3）")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "doctor":
             from .doctor import run_cli as doctor_cli
             return doctor_cli(a)
+        if a.cmd == "base-test":
+            from .bringup import run_cli as base_test_cli
+            return base_test_cli(a, api_factory=lambda: api_for(a.robot)[0])
         if a.cmd == "pair":
             return cmd_pair(a)
         if a.cmd == "robots":

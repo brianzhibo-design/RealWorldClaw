@@ -165,4 +165,4 @@ RWC-H1A 是开源的轮式人形机器人，使命是让每个 AI 拥有身体�
 - [reference/workspace.md](reference/workspace.md)：坐标系、禁区、够得着的范围、东西怎么摆。
 - [reference/recipes.md](reference/recipes.md)：看一圈、抓杯子放下、用触控笔点屏幕、搬东西走几步、出错后收尾。
 
-人要读的使用手册是 RWC-H1A-SC-001；离线环境与清单自检可用命令行 `rwc doctor`（支持 `--json`、`--tls-pin`）。
+人要读的使用手册是 RWC-H1A-SC-001；离线环境与清单自检可用命令行 `rwc doctor`（支持 `--json`、`--tls-pin`），首次落地行进前将底盘架上 `M1` 抬升维护支架并运行 `rwc base-test --wheels-lifted`（可先 `--dry-run` 预览）。

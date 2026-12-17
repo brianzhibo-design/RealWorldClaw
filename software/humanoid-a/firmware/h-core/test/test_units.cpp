@@ -945,6 +945,126 @@ void test_ow_async_chunking_and_boot_estop() {
           "resume + 确认键后解除 S_ESTOP、布防并就绪");
   }
 }
+
+void test_wrist_passive_tool_12v_off() {
+  auto find_img = [](const char* key) -> const uint8_t* {
+    for (const auto& v : vec::ID_VECS) if (!std::strcmp(v.key, key)) return v.img;
+    return nullptr;
+  };
+  const uint8_t* arm_img = find_img("arm-h1a");
+  const uint8_t* t1_img = find_img("tool-t1");
+  const uint8_t* g1_img = find_img("tool-g1");
+  const uint8_t* p1_img = find_img("hand-p1");
+  const uint8_t* v1_img = find_img("hand-v1");
+  CHECK(arm_img && t1_img && g1_img && p1_img && v1_img, "腕口 12 V 测试所需识别向量齐全");
+  if (!arm_img || !t1_img || !g1_img || !p1_img || !v1_img) return;
+
+  struct WristHal : SimHal {
+    std::vector<uint8_t> rx;
+    size_t host_read(uint8_t* buf, size_t max) override {
+      size_t n = rx.size() < max ? rx.size() : max;
+      if (n) { std::memcpy(buf, rx.data(), n); rx.erase(rx.begin(), rx.begin() + static_cast<ptrdiff_t>(n)); }
+      return n;
+    }
+    void push_resume(uint16_t seq) {
+      uint8_t pl[64], wire[128];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(2); w.kv("caller", "human"); w.kv("op", "resume");
+      size_t m = rwc::frame_build(rwc::PORT_CTRL, 0, seq, 0, w.data(), w.size(), wire, sizeof(wire));
+      rx.insert(rx.end(), wire, wire + m);
+    }
+  };
+  auto run_ticks = [](WristHal& h, rwc::Core& c, int n) {
+    for (int k = 0; k < n; ++k) { h.fake_ms += 10; h.step(0.01f); c.poll(); c.tick(); }
+  };
+
+  WristHal hal;
+  hal.use_fake_clock = true;
+  rwc::Core core(hal);
+  core.host_timeout_ms = 60000;
+  rwc::CoreTest::set_hello(core, true);
+
+  // (a) 首次上电：双臂 + 右腕 T1 + 左腕 G1，均应仅开 5 V（P0=1, P4=0 -> 0x01）
+  hal.attach(1, "arm-h1a", arm_img);
+  hal.attach(2, "arm-h1a", arm_img);
+  run_ticks(hal, core, 60);
+  CHECK(core.port(1).st == rwc::PState::Ready && core.port(2).st == rwc::PState::Ready, "双臂就绪");
+  hal.attach(4, "tool-t1", t1_img);
+  hal.attach(5, "tool-g1", g1_img);
+  run_ticks(hal, core, 90);
+  CHECK(core.port(4).st == rwc::PState::Ready && hal.tca_out[1] == 0x01,
+        "右腕 tool-t1 首次上电仅开 5 V（tca=0x%02x）", hal.tca_out[1]);
+  CHECK(core.port(5).st == rwc::PState::Ready && hal.tca_out[2] == 0x01,
+        "左腕 tool-g1 首次上电仅开 5 V（tca=0x%02x）", hal.tca_out[2]);
+
+  // (b) 急停后 resume 复电：rearm_ports 不得把 T1/G1 的腕口 12 V 打开
+  hal.set_estop(true);
+  run_ticks(hal, core, 5);
+  CHECK(hal.tca_out[1] == 0x00 && hal.tca_out[2] == 0x00, "急停后双腕 TCA9534 清零");
+  hal.set_estop(false);
+  run_ticks(hal, core, 5);
+  hal.push_resume(1);
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = true;
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = false;
+  run_ticks(hal, core, 30);
+  CHECK(core.safe_bits() == 0 && core.port(4).st == rwc::PState::Ready && core.port(5).st == rwc::PState::Ready,
+        "resume 后双腕无源工具保持就绪");
+  CHECK(hal.tca_out[1] == 0x01 && hal.tca_out[2] == 0x01,
+        "resume 后 T1/G1 腕口仍仅开 5 V（r=0x%02x l=0x%02x）", hal.tca_out[1], hal.tca_out[2]);
+
+  // (c) 热插拔切换：hand-p1 / hand-v1 正常开 12 V（0x11），切回 tool-g1 再关 12 V（0x01），再切回 hand-p1 恢复 0x11
+  hal.detach(4);
+  run_ticks(hal, core, 10);
+  CHECK(core.port(4).st == rwc::PState::Empty && hal.tca_out[1] == 0x00, "拔出 T1 后右腕断电");
+  hal.attach(4, "hand-p1", p1_img);
+  run_ticks(hal, core, 50);
+  CHECK(core.port(4).st == rwc::PState::Ready && hal.tca_out[1] == 0x11,
+        "热插拔 hand-p1 后右腕开 5 V + 12 V（tca=0x%02x）", hal.tca_out[1]);
+  hal.detach(4);
+  run_ticks(hal, core, 10);
+  hal.attach(4, "tool-g1", g1_img);
+  run_ticks(hal, core, 50);
+  CHECK(core.port(4).st == rwc::PState::Ready && hal.tca_out[1] == 0x01,
+        "切回 tool-g1 后右腕 12 V 保持断开（tca=0x%02x）", hal.tca_out[1]);
+  hal.detach(4);
+  run_ticks(hal, core, 10);
+  hal.attach(4, "hand-v1", v1_img);
+  run_ticks(hal, core, 50);
+  CHECK(core.port(4).st == rwc::PState::Ready && hal.tca_out[1] == 0x11,
+        "热插拔 hand-v1 后右腕开 5 V + 12 V（tca=0x%02x）", hal.tca_out[1]);
+
+  // (d) 混合配置（右腕 hand-v1 + 左腕 tool-g1）急停复电：右腕 0x11、左腕 0x01
+  hal.set_estop(true);
+  run_ticks(hal, core, 5);
+  hal.set_estop(false);
+  run_ticks(hal, core, 5);
+  hal.push_resume(2);
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = true;
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = false;
+  run_ticks(hal, core, 30);
+  CHECK(hal.tca_out[1] == 0x11 && hal.tca_out[2] == 0x01,
+        "混合配置 resume 后 hand-v1=0x11、tool-g1=0x01（r=0x%02x l=0x%02x）", hal.tca_out[1], hal.tca_out[2]);
+
+  // (e) 非无源类（class=0x02 function，hand-v1）但 H 扩展 v12_max_ma == 0：同样保持 12 V 断开且正常就绪
+  uint8_t zero12[128];
+  std::memcpy(zero12, v1_img, sizeof(zero12));
+  zero12[0x44] = 0;
+  zero12[0x45] = 0;
+  uint16_t zcrc = rwc::crc16_ccitt_false(zero12, 0x5E);
+  zero12[0x5E] = static_cast<uint8_t>(zcrc & 0xFF);
+  zero12[0x5F] = static_cast<uint8_t>(zcrc >> 8);
+  hal.detach(4);
+  run_ticks(hal, core, 10);
+  hal.attach(4, "hand-v1", zero12);
+  run_ticks(hal, core, 50);
+  CHECK(zero12[4] == 0x02 && core.port(4).st == rwc::PState::Ready && hal.tca_out[1] == 0x01,
+        "class=function 且 v12_max_ma=0 仅开 5 V 且就绪（st=%d tca=0x%02x）",
+        static_cast<int>(core.port(4).st), hal.tca_out[1]);
+}
 }  // namespace
 
 int main() {
@@ -959,6 +1079,7 @@ int main() {
   test_monitor_lower_bound_and_repeated_backoff();
   test_det_latch_and_arm();
   test_ow_async_chunking_and_boot_estop();
+  test_wrist_passive_tool_12v_off();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

@@ -13,7 +13,7 @@ import time
 import types
 import unittest
 from collections import deque
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
-from rwc_h1a import cli, doctor, kin, mcp_server, media, robot as robot_mod, robotd, safety  # noqa: E402
+from rwc_h1a import bringup, cli, doctor, kin, mcp_server, media, robot as robot_mod, robotd, safety  # noqa: E402
 from rwc_h1a.auth import Auth, AuthError  # noqa: E402
 from rwc_h1a.client import PinError, RobotAPI  # noqa: E402
 from rwc_h1a.core_client import CoreError  # noqa: E402
@@ -1077,6 +1077,108 @@ class TestDoctor(unittest.TestCase):
             by_cwd = {c["name"]: c for c in rep["checks"]}
             for k in ("manifest_digests", "base_radius_parity", "electronics_pinout_index"):
                 self.assertEqual(by_cwd[k]["status"], "SKIP", by_cwd[k])
+
+
+class TestBaseTest(unittest.TestCase):
+    """rwc base-test 底盘抬升安全点动自检单元测试（无真实连接）。"""
+
+    @staticmethod
+    def _run_cli(argv):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = cli.main(argv)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_base_test_requires_wheels_lifted(self):
+        """未传 --wheels-lifted 时拒绝执行、返回 2 且不调用 api_for。"""
+        with mock.patch.object(cli, "api_for", side_effect=AssertionError("不应连接机器人")):
+            rc, out, err = self._run_cli(["base-test"])
+            self.assertEqual(rc, 2)
+            self.assertEqual(out, "")
+            self.assertIn("--wheels-lifted", err)
+            self.assertIn("20 mm", err)
+            self.assertIn("M1", err)
+            rc_dry, _, err_dry = self._run_cli(["base-test", "--dry-run"])
+            self.assertEqual(rc_dry, 2)
+            self.assertIn("--wheels-lifted", err_dry)
+
+    def test_base_test_dry_run_prints_six_steps_without_connect(self):
+        """--wheels-lifted --dry-run 返回 0，按顺序打印 +x/-x/+y/-y/+yaw/-yaw 且不调用 api_for。"""
+        with mock.patch.object(cli, "api_for", side_effect=AssertionError("干跑不应连接机器人")):
+            rc, out, err = self._run_cli(["base-test", "--wheels-lifted", "--dry-run"])
+        self.assertEqual(rc, 0, err)
+        labels = ["+x", "-x", "+y", "-y", "+yaw", "-yaw"]
+        positions = [out.index(f" {lb}") for lb in labels]
+        self.assertEqual(positions, sorted(positions), out)
+        self.assertIn("dry-run", out)
+
+    def test_base_test_clamps_bounds_and_rejects_non_finite(self):
+        """speed/yaw/step-s 越界时钳位到允许区间，非有限值拒绝；speed_mm_s 遵守 move_base 下限 20。"""
+        lo = bringup.build_base_test_plan(speed=0.001, yaw=0.01, step_s=0.01)
+        self.assertEqual((lo["speed_m_s"], lo["yaw_rad_s"], lo["step_s"]), (0.01, 0.05, 0.1))
+        self.assertEqual(lo["dist_mm"], 1.0)
+        self.assertEqual(lo["cmd_speed_mm_s"], 20.0)
+        self.assertEqual(len(lo["clamped"]), 3)
+        self.assertEqual(lo["steps"][0]["args"], {"forward_mm": 0.0, "left_mm": -1.0, "turn_deg": 0.0, "speed_mm_s": 20.0})
+
+        hi = bringup.build_base_test_plan(speed=0.5, yaw=2.0, step_s=5.0)
+        self.assertEqual((hi["speed_m_s"], hi["yaw_rad_s"], hi["step_s"]), (0.05, 0.20, 1.0))
+        self.assertEqual(hi["dist_mm"], 50.0)
+        self.assertEqual(hi["cmd_speed_mm_s"], 50.0)
+        self.assertAlmostEqual(hi["turn_deg"], round(math.degrees(0.20), 2))
+        self.assertEqual(len(hi["clamped"]), 3)
+        self.assertEqual(hi["steps"][1]["args"]["left_mm"], 50.0)
+        self.assertEqual(hi["steps"][2]["args"]["forward_mm"], 50.0)
+        self.assertEqual(hi["steps"][3]["args"]["forward_mm"], -50.0)
+
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(ValueError):
+                bringup.build_base_test_plan(speed=bad)
+        with mock.patch.object(cli, "api_for", side_effect=AssertionError("非法参数不应连接")):
+            rc, _, err = self._run_cli(["base-test", "--wheels-lifted", "--speed", "nan"])
+        self.assertEqual(rc, 2)
+        self.assertIn("有限数值", err)
+
+    def test_base_test_connected_and_finally_stop_on_error(self):
+        """联机模式顺序执行 6 步并在 finally 调 stop()；中途抛错仍必调 stop() 且不掩盖原异常。"""
+        calls = []
+        stops = []
+
+        class FakeApi:
+            def __init__(self, fail_at=None, fail_stop=False):
+                self.fail_at = fail_at
+                self.fail_stop = fail_stop
+
+            def call(self, name, args=None):
+                calls.append((name, args))
+                if self.fail_at is not None and len(calls) == self.fail_at:
+                    raise RuntimeError("boom at step")
+                return {"ok": True}
+
+            def stop(self):
+                stops.append("stop")
+                if self.fail_stop:
+                    raise RuntimeError("stop failed")
+                return {"ok": True}
+
+        with mock.patch.object(cli, "api_for", return_value=(FakeApi(), "sim")):
+            rc, out, err = self._run_cli(["base-test", "--wheels-lifted", "--speed", "0.03", "--step-s", "0.3"])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(calls), 6)
+        self.assertTrue(all(n == "move_base" for n, _ in calls))
+        self.assertEqual(stops, ["stop"])
+        self.assertIn("stop_all", out)
+
+        calls.clear()
+        stops.clear()
+        args = types.SimpleNamespace(wheels_lifted=True, dry_run=False, speed=0.03, yaw=0.10, step_s=0.3, robot=None)
+        buf_out, buf_err = io.StringIO(), io.StringIO()
+        with self.assertRaisesRegex(RuntimeError, "boom at step"):
+            bringup.run_cli(args, api_factory=lambda: FakeApi(fail_at=3, fail_stop=True),
+                            stdout=buf_out, stderr=buf_err)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(stops, ["stop"])
+        self.assertIn("stop_all 失败", buf_err.getvalue())
 
 
 if __name__ == "__main__":

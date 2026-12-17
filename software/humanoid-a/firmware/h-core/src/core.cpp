@@ -71,6 +71,13 @@ float trap_time(float dist, float vmax, float acc) {
 uint16_t rd16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
 bool eq(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 bool key_is(const Port& p, const char* k) { return p.spec && eq(p.spec->key, k); }
+// 腕口是否需要 12 V：无源工具（class == 0x06，如 T1/G1）或 H 扩展声明 v12_max_ma == 0（10 mA 单位）时保持 12 V 断开
+bool wrist_needs_12v(const Port& p) {
+  if (!p.rec_ok || !p.spec) return false;
+  if (p.rec[4] == 0x06) return false;
+  if (p.rec[2] == 0x21 && rd16(p.rec + 0x44) == 0) return false;
+  return true;
+}
 void put_f32(uint8_t* p, float v) { std::memcpy(p, &v, 4); }   // ESP32 和主机都是小端
 void fmt_num(char* out, size_t cap, double v) {                  // 和 Python 的 str(float) 大致一样
   if (std::fabs(v - std::nearbyint(v)) < 1e-9 && std::fabs(v) < 1e15) sfmt(out, cap, "%.1f", v);
@@ -950,6 +957,7 @@ void Core::power(int port, bool on5, bool on12) {
   }
   // 臂板 TCA9534：P0 开腕口 5 V，P4 开腕口 12 V（各自有 eFuse），其余输入
   if (ports_[PARENT[port]].st != PState::Ready) return;
+  if (on12 && !wrist_needs_12v(ports_[port])) on12 = false;
   tca_write(PARENT[port], 0x01, static_cast<uint8_t>((on5 ? 0x01 : 0x00) | (on12 ? 0x10 : 0x00)));
 }
 
@@ -1160,7 +1168,7 @@ void Core::rearm_ports() {
     int par = PARENT[c];
     if (ports_[par].st != PState::Ready || hal_.efuse_fault(par)) continue;
     if (!det(c)) { detach(ports_[c], "模块被拔出"); continue; }
-    power(c, true, true);
+    power(c, true, wrist_needs_12v(ports_[c]));
     if (key_is(ports_[c], "hand-p1")) {
       ports_[c].nau_err = 0;
       if (!nau_init(ports_[c])) sfmt(ports_[c].detail, sizeof(ports_[c].detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
@@ -1213,7 +1221,7 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
         if (disarmed_) { p.rec_ok = false; p.spec = nullptr; break; }
         hal_.pulse_latch_rst();                              // EN_5V_MCU 此时为 0：脉冲布防该口（U52 屏蔽所有 EN_5V_MCU=1 的口）
       }
-      power(p.id, true, false);                              // 先 5 V（逻辑），20 ms 后无故障再开 12 V
+      power(p.id, true, false);                              // 先 5 V（逻辑），20 ms 后无故障再开 12 V（腕口无源工具仅开 5 V）
       p.st = PState::Power5;
       p.t = hal_.millis();                                   // 用识别完成后的时刻计时，保证 5 V 稳定等待足 20 ms
       break;
@@ -1236,7 +1244,11 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
         sys_event(p.id, "overcurrent");
         break;
       }
-      if (p.st == PState::Power5) { power(p.id, true, true); p.st = PState::Power12; p.t = now; }
+      if (p.st == PState::Power5) {
+        power(p.id, true, p.id < 4 || wrist_needs_12v(p));
+        p.st = PState::Power12;
+        p.t = now;
+      }
       else attach_ready(p);
       break;
     case PState::Ready:
