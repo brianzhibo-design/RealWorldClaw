@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "RWC_Port_AB")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Port_AB.kicad_sym")(options "")(descr "RWC-H1A A/B 15-pin port boards draft symbols (contains TBD-PINOUT placeholders)"))
+)
