@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "RWC_Core_H")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Core_H.kicad_sym")(options "")(descr "RWC-H1A Core Board H draft symbols (contains TBD-PINOUT placeholders)"))
+)
