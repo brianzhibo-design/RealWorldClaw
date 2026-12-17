@@ -1,0 +1,39 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,1,C1,47u/25V,Device:C,Capacitor_SMD:CP_Elec_6.3x5.4,verified-core-board-lib,Capacitor,Bulk cap; 57.1 uF total leaves margin under 100 uF head-h1a manifest limit for S7/S8
+DRAFT - unpriced / not merged into main BOM,1,C2,10u/25V,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,5,"C3,C5,C8,C10,C11",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C4,10u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C6,4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C7,22u,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,2,"C9,C12",1u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,2,"C13,C14",18p,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,D1,SMF15A (TBD-PINOUT),RWC_Head_H:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max),
+DRAFT - unpriced / not merged into main BOM,1,D2,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D3,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Neck BUS_SERVO ESD
+DRAFT - unpriced / not merged into main BOM,1,D4,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Neck ID_1W ESD
+DRAFT - unpriced / not merged into main BOM,1,J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,Mini-Fit Jr. 6P neck power connector (W20; matches JB1),"W20 from neck B-side JB1 (2x16 AWG 12V, 1x20 AWG 5V, 3x16 AWG GND)"
+DRAFT - unpriced / not merged into main BOM,1,J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-8P neck signal connector (W20; matches JB2),W20 from neck B-side JB2 1:1 (pin 8 SPARE NC)
+DRAFT - unpriced / not merged into main BOM,1,J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,3-pin connector (W21 servo S7/S8 or W26 legacy LED),W21 to S7 yaw (ID 7) -> W22 S8 pitch (ID 8). Verify pin 1(GND)/3(BUS) vs ST3215!
+DRAFT - unpriced / not merged into main BOM,1,J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P USB / spare I2C connector,"W23 head OV2735 camera (DN1 -> /dev/rwc-cam-head; 1=+5V,2=D-,3=D+,4=GND)"
+DRAFT - unpriced / not merged into main BOM,1,J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P USB / spare I2C connector,"W24 ESP32-S3-Touch-LCD-2.8 (DN2 -> /dev/rwc-face; 1=+5V,2=D-,3=D+,4=GND)"
+DRAFT - unpriced / not merged into main BOM,1,J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P USB / spare I2C connector,Internal USB to Waveshare USB TO AUDIO (DN3; W25b missing from cables.csv!)
+DNP - optional / not in main BOM,1,J6,PH2.0-2P_W25,RWC_Head_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,PH2.0-2P optional speaker pass-through (W25),DNP optional pass-through for W25 8 ohm 3 W speaker (or plug into USB TO AUDIO)
+DNP - optional / not in main BOM,1,J6B,PH2.0-2P_AUD_IN,RWC_Head_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,PH2.0-2P optional speaker pass-through (W25),DNP optional pass-through from Waveshare USB TO AUDIO speaker output
+DNP - optional / not in main BOM,1,J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,3-pin connector (W21 servo S7/S8 or W26 legacy LED),"DNP legacy W26 top ID LED: NO BOM part, NO firmware driver; cancel or assign GPIO"
+DNP - optional / not in main BOM,1,J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P USB / spare I2C connector,"DNP spare neck I2C ch0 header (1=+3V3,2=SDA,3=SCL,4=GND; avoid 0x21/0x70)"
+DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1008_2520Metric,verified-core-board-lib,Power inductor for 3.3 V buck,
+DRAFT - unpriced / not merged into main BOM,1,R1,0R,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Single-point star tie at USB2514B VSS_EP; 1 ohm || 100 nF is on Core Board H
+DRAFT - unpriced / not merged into main BOM,3,"R2,R4,R5",100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R3,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,3,"R6,R8,R9",10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R7,12k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% bias resistor per DS00001692
+DRAFT - unpriced / not merged into main BOM,1,R10,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Keep J7.2 defined low when unpopulated
+DNP - optional / not in main BOM,1,R11,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,DNP: populate only if J7 drives a passive 5 V power-on indicator LED
+DRAFT - unpriced / not merged into main BOM,1,U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-ch 0.5 pF ESD array (USB D+/D- + I2C SDA/SCL),Neck port USB + I2C ESD
+DRAFT - unpriced / not merged into main BOM,1,U2,DS28E07 (TBD-PINOUT),RWC_Head_H:DS28E07,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"1-Wire 1 Kb EEPROM (head-h1a VID=1 PID=4097, port_kind=1)",head-h1a: VID=1 PID=4097 port_kind=1 h_flags=0x06 digest=671028aecb188fac
+DRAFT - unpriced / not merged into main BOM,1,U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,5 V to 3.33 V 2 A synchronous buck regulator,
+DRAFT - unpriced / not merged into main BOM,1,U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,4-port USB 2.0 hub (36-pin draft; verify DS00001692; not in main BOM),"DN1=OV2735 (99-rwc.rules *.1.1), DN2=LCD-2.8, DN3=USB TO AUDIO, DN4=NC"
+DRAFT - unpriced / not merged into main BOM,1,U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,USB 2.0 ESD protection array,J3 USB ESD
+DRAFT - unpriced / not merged into main BOM,1,U6,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,USB 2.0 ESD protection array,J4 USB ESD
+DRAFT - unpriced / not merged into main BOM,1,U7,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,USB 2.0 ESD protection array,J5 USB ESD
+DRAFT - unpriced / not merged into main BOM,1,Y1,24MHz (TBD-PINOUT),RWC_Head_H:Crystal_24MHz_GND24,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,24 MHz 4-pad crystal for USB2514B,

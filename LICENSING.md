@@ -12,6 +12,8 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/core-board-h/lib/RWC_Core_H.kicad_sym` | CC BY-SA 4.0; it contains copied or derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/core-board-h/lib/README.md`](hardware/humanoid-a/electronics/core-board-h/lib/README.md)) |
 | `hardware/humanoid-a/electronics/power-board/lib/RWC_Power_H.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/power-board/lib/README.md`](hardware/humanoid-a/electronics/power-board/lib/README.md)) |
 | `hardware/humanoid-a/electronics/port-boards-ab/lib/RWC_Port_AB.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/port-boards-ab/lib/README.md`](hardware/humanoid-a/electronics/port-boards-ab/lib/README.md)) |
+| `hardware/humanoid-a/electronics/arm-board/lib/RWC_Arm_H.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/arm-board/lib/README.md`](hardware/humanoid-a/electronics/arm-board/lib/README.md)) |
+| `hardware/humanoid-a/electronics/head-board/lib/RWC_Head_H.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/head-board/lib/README.md`](hardware/humanoid-a/electronics/head-board/lib/README.md)) |
 | `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
 
@@ -31,6 +33,8 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/core-board-h/lib/RWC_Core_H.kicad_sym` | CC BY-SA 4.0；里面有复制或改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/core-board-h/lib/README.md`](hardware/humanoid-a/electronics/core-board-h/lib/README.md)） |
 | `hardware/humanoid-a/electronics/power-board/lib/RWC_Power_H.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/power-board/lib/README.md`](hardware/humanoid-a/electronics/power-board/lib/README.md)） |
 | `hardware/humanoid-a/electronics/port-boards-ab/lib/RWC_Port_AB.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/port-boards-ab/lib/README.md`](hardware/humanoid-a/electronics/port-boards-ab/lib/README.md)） |
+| `hardware/humanoid-a/electronics/arm-board/lib/RWC_Arm_H.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/arm-board/lib/README.md`](hardware/humanoid-a/electronics/arm-board/lib/README.md)） |
+| `hardware/humanoid-a/electronics/head-board/lib/RWC_Head_H.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/head-board/lib/README.md`](hardware/humanoid-a/electronics/head-board/lib/README.md)） |
 | `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
 
