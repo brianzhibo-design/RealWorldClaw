@@ -1,9 +1,11 @@
 """安全检查、端口刷新与主机侧回归用例：禁区离开、订阅不漏、过载计时、审计轮换、say、指尖缓存、FaceLink、MCP 桥与安全加固。"""
 import asyncio
+import io
 import json
 import math
 import os
 import select
+import shutil
 import sys
 import tempfile
 import threading
@@ -11,6 +13,7 @@ import time
 import types
 import unittest
 from collections import deque
+from contextlib import redirect_stdout
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,7 +21,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 import test_sim as ts  # noqa: E402
-from rwc_h1a import cli, kin, mcp_server, media, robot as robot_mod, robotd, safety  # noqa: E402
+from rwc_h1a import cli, doctor, kin, mcp_server, media, robot as robot_mod, robotd, safety  # noqa: E402
 from rwc_h1a.auth import Auth, AuthError  # noqa: E402
 from rwc_h1a.client import PinError, RobotAPI  # noqa: E402
 from rwc_h1a.core_client import CoreError  # noqa: E402
@@ -938,6 +941,142 @@ class TestHostHardening(unittest.IsolatedAsyncioTestCase):
             t7 = timers[-1]
             robot.close()
             self.assertTrue(t7.cancelled)
+
+
+class TestDoctor(unittest.TestCase):
+    PKG_ROOT = os.path.normpath(os.path.join(HERE, ".."))
+    REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+
+    def _run_cli(self, argv):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli.main(argv)
+        return rc, buf.getvalue()
+
+    def _copy_manifests(self, dst_pkg):
+        shutil.copytree(os.path.join(self.PKG_ROOT, "manifests"), os.path.join(dst_pkg, "manifests"))
+        hpp_dst = os.path.join(dst_pkg, "firmware", "h-core", "src")
+        os.makedirs(hpp_dst, exist_ok=True)
+        shutil.copy2(os.path.join(self.PKG_ROOT, "firmware", "h-core", "src", "manifest_tables.hpp"), hpp_dst)
+
+    def test_doctor_pass_text_and_json(self):
+        """rwc doctor 在正常仓库检出中通过（文本与 JSON），并正确处理合法指纹与 Python 版本分级。"""
+        has_pinout = os.path.isfile(os.path.join(
+            self.REPO_ROOT, "hardware", "humanoid-a", "electronics", "core-board-h", "exports", "pinout.csv"))
+        root = self.REPO_ROOT if has_pinout else self.PKG_ROOT
+        rc_txt, out_txt = self._run_cli(["doctor", "--repo-root", root])
+        self.assertEqual(rc_txt, 0, out_txt)
+        self.assertIn("0 FAIL", out_txt)
+
+        pin = "sha256:" + "aB" * 32
+        rc_json, out_json = self._run_cli(["doctor", "--json", "--repo-root", root, "--tls-pin", pin])
+        self.assertEqual(rc_json, 0, out_json)
+        data = json.loads(out_json)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["summary"]["fail"], 0)
+        by_name = {c["name"]: c for c in data["checks"]}
+        self.assertEqual(set(by_name), {
+            "python_version", "stdlib_only", "manifest_digests", "base_radius_parity",
+            "sim_safety_smoke", "tls_pin_policy", "electronics_pinout_index",
+        })
+        for k in ("manifest_digests", "base_radius_parity", "sim_safety_smoke", "tls_pin_policy"):
+            self.assertEqual(by_name[k]["status"], "PASS", by_name[k])
+        self.assertEqual(by_name["electronics_pinout_index"]["status"], "PASS" if has_pinout else "SKIP")
+
+        colon_pin = ":".join(["0f"] * 32)
+        self.assertEqual(doctor.check_tls_pin_policy(tls_pin=colon_pin)["status"], "PASS")
+        self.assertEqual(doctor.check_python_version((3, 12, 0))["status"], "PASS")
+        self.assertEqual(doctor.check_python_version((3, 10, 12))["status"], "WARN")
+        self.assertEqual(doctor.check_python_version((3, 8, 18))["status"], "FAIL")
+
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-pinout-") as tmp:
+            pdir = os.path.join(tmp, "hardware", "humanoid-a", "electronics", "core-board-h", "exports")
+            os.makedirs(pdir)
+            with open(os.path.join(pdir, "pinout.csv"), "w", encoding="utf-8") as f:
+                f.write("ref,value\nC1,100n\nC2,10u\n")
+            res = doctor.check_electronics_pinout_index(tmp)
+            self.assertEqual(res["status"], "PASS")
+            self.assertEqual(res["detail"]["rows"], 2)
+
+    def test_doctor_manifest_tamper_fails(self):
+        """篡改清单 JSON 或 manifest_tables.hpp 摘要时 rwc doctor 返回 FAIL 与退出码 1。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-mf-") as tmp:
+            self._copy_manifests(tmp)
+            g1_path = os.path.join(tmp, "manifests", "tool-g1.json")
+            with open(g1_path, encoding="utf-8") as f:
+                orig = f.read()
+            with open(g1_path, "w", encoding="utf-8") as f:
+                f.write(orig.replace('"mass_g": 82', '"mass_g": 83', 1))
+            rc, out = self._run_cli(["doctor", "--json", "--repo-root", tmp])
+            self.assertEqual(rc, 1)
+            by_name = {c["name"]: c for c in json.loads(out)["checks"]}
+            self.assertEqual(by_name["manifest_digests"]["status"], "FAIL")
+            self.assertIn("tool-g1", by_name["manifest_digests"]["message"])
+
+            with open(g1_path, "w", encoding="utf-8") as f:
+                f.write(orig)
+            hpp_path = os.path.join(tmp, "firmware", "h-core", "src", "manifest_tables.hpp")
+            with open(hpp_path, encoding="utf-8") as f:
+                hpp = f.read()
+            with open(hpp_path, "w", encoding="utf-8") as f:
+                f.write(hpp.replace("0x41, 0x9E, 0x2D", "0x42, 0x9E, 0x2D", 1))
+            rc2, out2 = self._run_cli(["doctor", "--json", "--repo-root", tmp])
+            self.assertEqual(rc2, 1)
+            by_name2 = {c["name"]: c for c in json.loads(out2)["checks"]}
+            self.assertEqual(by_name2["manifest_digests"]["status"], "FAIL")
+            self.assertIn("manifest_tables.hpp", by_name2["manifest_digests"]["message"])
+
+    def test_doctor_base_radius_mismatch_fails(self):
+        """kin.py / base-h1a.json / core.cpp 的 BASE_R 不一致时返回 FAIL 与退出码 1。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-br-") as tmp:
+            os.makedirs(os.path.join(tmp, "rwc_h1a"))
+            os.makedirs(os.path.join(tmp, "manifests"))
+            os.makedirs(os.path.join(tmp, "firmware", "h-core", "src"))
+            with open(os.path.join(self.PKG_ROOT, "rwc_h1a", "kin.py"), encoding="utf-8") as f:
+                kin_txt = f.read()
+            with open(os.path.join(tmp, "rwc_h1a", "kin.py"), "w", encoding="utf-8") as f:
+                f.write(kin_txt.replace("BASE_R = 194.0", "BASE_R = 175.0", 1))
+            shutil.copy2(os.path.join(self.PKG_ROOT, "manifests", "base-h1a.json"), os.path.join(tmp, "manifests"))
+            shutil.copy2(os.path.join(self.PKG_ROOT, "firmware", "h-core", "src", "core.cpp"),
+                         os.path.join(tmp, "firmware", "h-core", "src"))
+            rc, out = self._run_cli(["doctor", "--json", "--repo-root", tmp])
+            self.assertEqual(rc, 1)
+            by_name = {c["name"]: c for c in json.loads(out)["checks"]}
+            self.assertEqual(by_name["base_radius_parity"]["status"], "FAIL")
+
+    def test_doctor_tls_pin_malformed_fails(self):
+        """格式错误的 --tls-pin 返回 FAIL 与退出码 1（即使同时传 --insecure-no-pin）。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-pin-") as empty:
+            for bad in ("not-hex", "a" * 63, "a" * 65, "sha256:zz" + "0" * 62, "aa::bb", "a" * 63 + "\n"):
+                rc, out = self._run_cli(["doctor", "--json", "--repo-root", empty, "--tls-pin", bad, "--insecure-no-pin"])
+                self.assertEqual(rc, 1, repr(bad))
+                by_name = {c["name"]: c for c in json.loads(out)["checks"]}
+                self.assertEqual(by_name["tls_pin_policy"]["status"], "FAIL", repr(bad))
+
+    def test_doctor_insecure_no_pin_warns(self):
+        """--insecure-no-pin 输出 WARN 且不导致非零退出。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-insec-") as empty:
+            rc, out = self._run_cli(["doctor", "--json", "--repo-root", empty, "--insecure-no-pin"])
+            self.assertEqual(rc, 0, out)
+            data = json.loads(out)
+            self.assertTrue(data["ok"])
+            self.assertEqual(data["summary"]["fail"], 0)
+            by_name = {c["name"]: c for c in data["checks"]}
+            self.assertEqual(by_name["tls_pin_policy"]["status"], "WARN")
+
+    def test_doctor_skip_outside_repo(self):
+        """在仓库目录外运行 rwc doctor 时，仓库相关项优雅 SKIP 且退出码为 0。"""
+        with tempfile.TemporaryDirectory(prefix="rwc-doc-empty-") as empty:
+            rc, out = self._run_cli(["doctor", "--json", "--repo-root", empty])
+            self.assertEqual(rc, 0, out)
+            data = json.loads(out)
+            by_name = {c["name"]: c for c in data["checks"]}
+            for k in ("manifest_digests", "base_radius_parity", "electronics_pinout_index", "tls_pin_policy"):
+                self.assertEqual(by_name[k]["status"], "SKIP", by_name[k])
+            rep = doctor.run_checks(cwd=empty)
+            by_cwd = {c["name"]: c for c in rep["checks"]}
+            for k in ("manifest_digests", "base_radius_parity", "electronics_pinout_index"):
+                self.assertEqual(by_cwd[k]["status"], "SKIP", by_cwd[k])
 
 
 if __name__ == "__main__":

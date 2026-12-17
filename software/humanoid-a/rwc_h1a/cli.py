@@ -184,8 +184,16 @@ def main(argv=None):
     s = sub.add_parser("snapshot", help="拍照存文件")
     s.add_argument("camera", choices=["head", "right_wrist", "left_wrist"])
     s.add_argument("-o", "--out")
+    doc = sub.add_parser("doctor", help="离线自检与点亮前诊断（不联网、不碰硬件）")
+    doc.add_argument("--json", action="store_true", help="以 JSON 格式输出")
+    doc.add_argument("--repo-root", default=None, help="指定仓库根目录或 software/humanoid-a 目录")
+    doc.add_argument("--tls-pin", default=None, help="校验 TLS SHA-256 指纹格式（64 位十六进制，可选 sha256:）")
+    doc.add_argument("--insecure-no-pin", action="store_true", help="标记跳过 TLS 指纹固定（输出 WARN）")
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "doctor":
+            from .doctor import run_cli as doctor_cli
+            return doctor_cli(a)
         if a.cmd == "pair":
             return cmd_pair(a)
         if a.cmd == "robots":
