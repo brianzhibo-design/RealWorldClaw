@@ -60,8 +60,8 @@ gpio_num_t G(int pin) { return static_cast<gpio_num_t>(pin); }
 
 void out_pin(int pin, int level) {
   gpio_reset_pin(G(pin));
-  gpio_set_direction(G(pin), GPIO_MODE_OUTPUT);
   gpio_set_level(G(pin), static_cast<uint32_t>(level));
+  gpio_set_direction(G(pin), GPIO_MODE_OUTPUT);
 }
 
 void in_pin(int pin, bool pullup) {
@@ -72,7 +72,14 @@ void in_pin(int pin, bool pullup) {
 }  // namespace
 
 void HalEsp32::begin() {
-  // 1) I²C 和扩展口先起来：四个口全部断电、灯灭
+  // 0) 硬件 DET 锁存先保持撤防（配合板上 10 kΩ 下拉），待 Core 初始化完成且非急停后再拉高 SYS_ARM
+  out_pin(board::PIN_SYS_ARM, 0);
+  gpio_set_pull_mode(G(board::PIN_SYS_ARM), GPIO_FLOATING);
+  out_pin(board::PIN_LATCH_RST, 0);
+  gpio_set_pull_mode(G(board::PIN_LATCH_RST), GPIO_FLOATING);
+  mux_ch_ = -1;
+  in1_valid_ = false;
+  // 1) I²C 和扩展口先起来：四个口全部断电、灯灭（TCA9535 在主总线侧，不受 TCA9546A 复位影响）
   i2c_master_bus_config_t bc = {};
   bc.i2c_port = I2C_NUM_0;
   bc.sda_io_num = G(board::I2C_SDA);
@@ -155,7 +162,10 @@ bool HalEsp32::det(int port) { return port >= 0 && port < 4 && gpio_get_level(G(
 void HalEsp32::power_5v(int port, bool on) {
   uint8_t bit = static_cast<uint8_t>(1u << port);
   uint8_t v = on ? static_cast<uint8_t>(out0_ | bit) : static_cast<uint8_t>(out0_ & ~bit);
-  if (v != out0_ && exp_write(board::EXP_OUT0, v)) out0_ = v;
+  if (v != out0_ && exp_write(board::EXP_OUT0, v)) {
+    out0_ = v;
+    in1_valid_ = false;                               // EN_5V_MCU 变化会改变 LATCH_TRIP，下次立即重读 ~FLT
+  }
 }
 
 void HalEsp32::power_12v(int port, bool on) {
@@ -166,10 +176,24 @@ void HalEsp32::power_12v(int port, bool on) {
 
 void HalEsp32::usb(int, bool) {}                      // 这块板上 USB 开关跟 5 V 使能走（见 board_h1a.hpp）
 
+void HalEsp32::set_sys_arm(bool on) {
+  gpio_set_level(G(board::PIN_SYS_ARM), on ? 1 : 0);
+  in1_valid_ = false;
+  if (!on) mux_ch_ = -1;                              // ~RST_SYS 同步复位 TCA9546A，下次访问须重新选通
+}
+
+void HalEsp32::pulse_latch_rst() {
+  gpio_set_level(G(board::PIN_LATCH_RST), 1);
+  esp_rom_delay_us(2);                                // 74LVC1G74 最小脉宽约 3 ns；常态必须回低，防关 EN_5V_MCU 时误出上升沿
+  gpio_set_level(G(board::PIN_LATCH_RST), 0);
+  in1_valid_ = false;
+}
+
 bool HalEsp32::efuse_fault(int port) {
   uint32_t now = millis();
-  if (now - in1_ms_ >= 5) {                           // 四个口共用一次读，5 ms 内复用
+  if (!in1_valid_ || now - in1_ms_ >= 5) {            // 四个口共用一次读，5 ms 内复用
     in1_ms_ = now;
+    in1_valid_ = true;
     uint8_t v;
     if (raw_read(board::EXP_ADDR, board::EXP_IN1, &v, 1)) in1_ = v;
     else in1_ = 0x00;                                 // 读不到扩展口：按全部故障处理（宁可断电）
@@ -269,7 +293,11 @@ bool HalEsp32::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf
 }
 
 // ------------------------------------------------------------------ 机身
-bool HalEsp32::estop() { return gpio_get_level(G(board::ESTOP_SENSE)) == 1; }
+bool HalEsp32::estop() {
+  bool es = gpio_get_level(G(board::ESTOP_SENSE)) == 1;
+  if (es) { mux_ch_ = -1; in1_valid_ = false; }       // 急停经硬件门拉低 ~RST_SYS，同步复位 TCA9546A
+  return es;
+}
 bool HalEsp32::confirm_button() { return gpio_get_level(G(board::CONFIRM_BTN)) == 0; }
 
 float HalEsp32::vbat() {

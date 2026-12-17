@@ -18,6 +18,8 @@ struct Hal {
   virtual void power_12v(int port, bool on) = 0;
   virtual bool efuse_fault(int port) = 0;
   virtual void usb(int port, bool on) = 0;
+  virtual void set_sys_arm(bool on) = 0;   // 全板 DET 硬件锁存总使能（低 = 异步清零 4 口锁存并复位 TCA9546A）
+  virtual void pulse_latch_rst() = 0;      // LATCH_RST 短脉冲（0 → 1 → 0），仅布防 EN_5V_MCU=0 且在位的口；常态保持低
   virtual size_t bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t timeout_us) = 0;
   virtual bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) = 0;
   virtual bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) = 0;

@@ -767,9 +767,12 @@ def verify():
         43: "U0TXD",
         44: "U0RXD",
         0: "IO0_BOOT",
-        2: "LATCH_RST",
-        48: "SYS_ARM",
     }
+    for key, net in (("PIN_LATCH_RST", "LATCH_RST"), ("PIN_SYS_ARM", "SYS_ARM")):
+        if key not in b_ints:
+            err("board_h1a.hpp missing required latch pin constant: %s" % key)
+        else:
+            expected_gpios[b_ints[key]] = net
     for i in range(4):
         expected_gpios[b_arrs["SEL"][i]] = "SEL_P%d" % (i + 1)
         expected_gpios[b_arrs["ID_PIN"][i]] = "ID_P%d" % (i + 1)
@@ -800,7 +803,8 @@ def verify():
     pr_path = os.path.join(REPO_ROOT, "software", "humanoid-a", "docs", "RWC-H1A-PR-001_接口与通信协议.md")
     pr_txt = open(pr_path, encoding="utf-8").read()
     for token in ("19 / 20", "43 / 44", "17 / 18 / 16", "4 / 5 / 6", "15、13、14、7",
-                  "8 / 9", "10、11、12、21", "38、39、40、41", "GPIO_FLOATING", "100 kΩ / 22 kΩ"):
+                  "8 / 9", "10、11、12、21", "38、39、40、41", "PIN_LATCH_RST", "PIN_SYS_ARM",
+                  "GPIO_FLOATING", "100 kΩ / 22 kΩ"):
         if token not in pr_txt:
             err("PR-001 missing expected pin-table token: %s" % token)
 
@@ -808,9 +812,10 @@ def verify():
     hal_txt = open(hal_path, encoding="utf-8").read()
     if "in_pin(board::DET_PIN[p], false)" not in hal_txt:
         err("hal_esp32.cpp DET_PIN pull mode changed from GPIO_FLOATING")
-    if "LATCH_RST" not in hal_txt or "SYS_ARM" not in hal_txt:
-        warn("NEW DRAFT PINS: GPIO2 (LATCH_RST) and GPIO48 (SYS_ARM) are assigned in schematic "
-             "but NOT yet present in board_h1a.hpp / hal_esp32.cpp (add before bring-up).")
+    for tok in ("out_pin(board::PIN_SYS_ARM, 0)", "out_pin(board::PIN_LATCH_RST, 0)",
+                "HalEsp32::set_sys_arm", "HalEsp32::pulse_latch_rst"):
+        if tok not in hal_txt:
+            err("hal_esp32.cpp missing required DET latch drive token: %s" % tok)
     for g in sorted(STRAPPING_GPIOS):
         pin = ESP32_GPIO_TO_PIN[g]
         warn("STRAPPING PIN GPIO%d (U1.%s): net=%s (verify boot-strap level before power-on)" % (

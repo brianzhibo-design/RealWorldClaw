@@ -191,7 +191,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 |---|---|---|
 | 12 V | TPS25982 eFuse，限流 8 A | 臂板上的 eFuse，限流 4 A |
 | 5 V | TPS2557，限流 1.2 A | 臂板上的 eFuse |
-| 使能 | TCA9535（0x21）P0.0–0.3 为 5 V 使能，P0.4–0.7 为 12 V 使能，高有效（见 `board_h1a.hpp`） | 臂板 TCA9534（0x20）P0 为 5 V 使能、P4 为 12 V 使能（见 `core.cpp` 的 `power`；清单对 P4 的写法不同，见第 6.3 节） |
+| 使能 | TCA9535（0x21）P0.0–0.3 为 5 V 使能，P0.4–0.7 为 12 V 使能，高有效（见 `board_h1a.hpp`） | 臂板 TCA9534（0x20）P0 为 5 V 使能、P4 为 12 V 使能（见 `core.cpp` 的 `power`，已与清单对齐，见第 6.3 节） |
 | 故障输入 | TCA9535 P1.0–1.3，两只 eFuse 的 FLT 线或，低 = 故障 | 臂板 TCA9534 P3，低 = 故障 |
 | 上电复位期间 | 扩展口全是输入，EN 线靠板上 100 kΩ 下拉保持断电 | 待臂板原理图定 |
 
@@ -216,7 +216,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 
 - 接通顺序靠针长：地针最先接通、最后断开；DET 针最短，最后接通、最先断开。
 - 运行中 DET 断开按故障处理：立即关断、锁住到拔出重插、记录。
-- 释放钮按下时，串在 DET 上的预断开关先断开，核心板“用硬件立即关断该口，不经软件”。核心板固件只把 DET 当 GPIO 读（`board_h1a.hpp` 的 `DET_PIN`）；核心侧的 DET 去抖、施密特与硬件锁存草案已起草于 `hardware/humanoid-a/electronics/core-board-h/`（未运行 KiCad ERC、未打样，正式实现待原理图评审与首台实测）。
+- 释放钮按下时，串在 DET（或独立 `PREBREAK_RAW`）上的预断开关先断开，核心板“用硬件立即关断该口，不经软件”。核心板固件除读取 DET（`board_h1a.hpp` 的 `DET_PIN`）外，已在 `board_h1a.hpp` / `hal_esp32.cpp` / `core.cpp` 实现 `PIN_LATCH_RST`（GPIO2）与 `PIN_SYS_ARM`（GPIO48）驱动，并在主机 `SimHal` 建模对应锁存与 `U52` 跨口隔离（未用 ESP-IDF 构建、未上板实测）；核心侧硬件锁存原理图草案见 `hardware/humanoid-a/electronics/core-board-h/`（未运行 KiCad ERC、未打样，正式实现待原理图评审与首台实测）。
 - 固件一侧的反应见第 5 节：拔出立即断电，连带腕口。
 - 防插错口：编码键按口位不同角度（肩 180°、颈 225°、腰 270°、腕 315°），插错口位在入口 4 mm 处被挡住，触点不接触；左右肩口同一规格。固件另外核对口位编码（第 4.4 节），是第二道。
 
@@ -1280,7 +1280,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 7 | 固件不检查 12 V 电源预算，也不检查模块之间的舵机号冲突：身份记录里的 12 V 电流和 `servo_mask` 只在上位机解码和出厂写入时用 | `core.cpp` 的 `identify`；第 4.3、6.2 节 |
 | 8 | **已修（2026-12-17）**：底盘上电先读 0x21（运行模式），不为 1 时先写 0x37 = 0 解锁、写 1、再写 0x37 = 1 上锁并读回核对；任一轮失败则口置 `fault` 且不上力（仍待首台实物核对） | `core.cpp` 的 `attach_ready`；`sts.hpp` |
 | 9 | v2 草案的 R-C14“非线缆记录恰好一条”在臂上不成立（一根 ID 线两颗非线缆芯片），H 档靠 0x42 区分；`class` 6 和 `layout_ver` 0x21 是 H 档新增，尚未写回 v2 草案。R-C14 要求的“一根 ID 线一条记录”没有被满足 | `board/hal_esp32.cpp` 的 `read_id`；v2 草案第 4.4 节 |
-| 10 | 设计说明里的 DET 硬件锁存原“原理图未画”；现已在 `hardware/humanoid-a/electronics/core-board-h/` 起草草案（未运行 KiCad ERC，建议占用空闲脚 GPIO2/GPIO48），`board_h1a.hpp` 暂未改动 | `hardware/humanoid-v1/design-notes.md` 第 3.3 节；`hardware/humanoid-a/electronics/core-board-h/` |
+| 10 | 设计说明里的 DET 硬件锁存原理图草案已起草于 `hardware/humanoid-a/electronics/core-board-h/`（未运行 KiCad ERC，含 `TBD-PINOUT`）；固件侧已在 `board_h1a.hpp` / `hal_esp32.cpp` / `core.cpp` 实现 `PIN_LATCH_RST`（GPIO2）与 `PIN_SYS_ARM`（GPIO48）驱动、并在急停期间清零 `EN_5V_MCU` 且屏蔽由此引起的 `LATCH_TRIP` 误报 `E_OVERCURRENT`（仅主机仿真验证；PCB 与硬件均未实测；为保持 `resume` 即刻返回就绪态的契约，`rearm_ports` 直接恢复已就绪口的 5 V/12 V，未上板验证） | `hardware/humanoid-a/electronics/core-board-h/`；`board/board_h1a.hpp`、`board/hal_esp32.cpp`、`src/core.cpp` |
 | 11 | `99-rwc.rules` 只列出口 1–3 的集线器下行口；腰口是否也有下行口待核心板原理图定 | `deploy/99-rwc.rules` |
 | 12 | 智能模块属性在固件里最多 8 个（v2 允许 32 个）；一帧载荷最多 192 个值 | `core.cpp`；`mpack.hpp` 的 `Doc::CAP` |
 | 13 | 22 N 的换算假设寄存器 0x10 的 100 % = 2.94 N·m（堵转）；没有实测，要用测力计标定 | 第 9.3 节 |
@@ -1306,12 +1306,14 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 口选择 `SEL`（口 0、1、2、3） | 15、13、14、7 | 高 = 该口接到总线 |
 | I²C SDA / SCL | 8 / 9 | 400 kHz，板上 2.2 kΩ 上拉 |
 | ID 单线（口 0、1、2、3） | 10、11、12、21 | 开漏，2.2 kΩ 上拉到 3.3 V |
-| DET（口 0、1、2、3） | 38、39、40、41 | 低 = 到位（模块侧接地），板上 10 kΩ 外部上拉（`GPIO_FLOATING`，非内部上拉，见 `hal_esp32.cpp:93`；硬件锁存草案见 `hardware/humanoid-a/electronics/core-board-h/`，未跑 KiCad ERC） |
+| DET（口 0、1、2、3） | 38、39、40、41 | 低 = 到位（模块侧接地），板上 10 kΩ 外部上拉（`GPIO_FLOATING`，非内部上拉，见 `hal_esp32.cpp:100`；硬件锁存草案见 `hardware/humanoid-a/electronics/core-board-h/`，未跑 KiCad ERC） |
+| 硬件锁存脉冲 `PIN_LATCH_RST` | 2 | 4 口共用短脉冲（`0 → 1 → 0`，2 µs），经 `U52` 仅布防 `EN_5V_MCU = 0` 且在位的口；板上 10 kΩ 下拉，启动置低、常态保持低（非启动脚；未上板实测） |
+| 锁存总使能 `PIN_SYS_ARM` | 48 | 高 = 允许布防；低 = 异步清零全部 4 口锁存并复位 `TCA9546A`；板上 10 kΩ 下拉，启动与急停保持低，非急停初始化完成后拉高（非启动脚；未上板实测） |
 | 急停检测 `ESTOP_SENSE` | 42 | 高 = 按下 |
 | 确认键 `CONFIRM_BTN` | 47 | 低 = 按下，内部上拉 |
 | 电池电压 ADC `VBAT` | 1 | 分压 100 kΩ / 22 kΩ，12.6 V 时约 2.27 V |
 | 未用 | 0、3、45、46、26–32、33–37 | 0、3、45、46 是启动或下载引脚，26–37 被模组内部闪存占用 |
-| 空闲可用 | 2、48 | 预留（核心板 H 原理图草案建议以 GPIO2 作 `LATCH_RST`、GPIO48 作 `SYS_ARM`；`board_h1a.hpp` 与 `hal_esp32.cpp` 暂未修改，首台点亮前同步） |
+| 空闲可用 | 无 | 原预留 GPIO2、48 已分配给 DET 硬件锁存（`PIN_LATCH_RST`、`PIN_SYS_ARM`） |
 
 #### 11.1.2 I²C 扩展口
 
@@ -1321,7 +1323,7 @@ TCA9535（0x21，直接挂在主总线上）：
 |---|---|---|
 | P0.0–P0.3 | 输出 | 口 0–3 的 5 V 使能（高有效） |
 | P0.4–P0.7 | 输出 | 口 0–3 的 12 V 使能（高有效） |
-| P1.0–P1.3 | 输入 | 口 0–3 的 eFuse 故障（低 = 故障） |
+| P1.0–P1.3 | 输入 | 口 0–3 的 eFuse 故障（核心板 H 草案中与 `LATCH_TRIP` 线或，低 = 故障；急停撤防期间由固件屏蔽） |
 | P1.4 | 输出 | 灯环红 |
 | P1.5 | 输出 | 灯环绿 |
 | P1.6 | 输出 | 灯环蓝 |
@@ -1376,7 +1378,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 
 | 项目 | 内容 | 结果 |
 |---|---|---|
-| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 832 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、1-Wire 错拍轮询 6 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
+| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 875 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、1-Wire 错拍轮询 6 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、DET 硬件锁存与 `GPIO2`/`GPIO48` 驱动 43 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
 | 上位机：安全 | `tests/test_safety.py` | 29 项通过 |
@@ -1386,7 +1388,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 整套 agent 接口 | `tests/test_api.py`（接模拟器）19 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 19 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-18）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 160 项，核心板固件 832 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
+本次修订（2026-12-18）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 160 项，核心板固件 875 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
 
 ## 附录 B 未验证项
 
@@ -1407,7 +1409,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 13 | eFuse 的实际限流值、故障线极性 | 过流不保护或误触发 | 首台点亮 |
 | 14 | 急停硬件直接切 12 V 的路径、固件读 GPIO42 的极性 | 急停状态与硬件不一致 | 首台 |
 | 15 | 电池电压分压和 ADC 校准 | 低电量保护点不准 | 首台用电源核对 |
-| 16 | 硬件 DET 锁存 | 核心板 H 草案已起草（见 `hardware/humanoid-a/electronics/core-board-h/`），未跑 KiCad ERC、未上板，固件暂未驱动 GPIO2/GPIO48 | 核心板原理图评审与首台测试 |
+| 16 | 硬件 DET 锁存 | 核心板 H 草案已起草（见 `hardware/humanoid-a/electronics/core-board-h/`）；固件侧已实现 `PIN_LATCH_RST`（GPIO2）/ `PIN_SYS_ARM`（GPIO48）与主机 `SimHal` 模型，但原理图未跑 KiCad ERC、固件未用 ESP-IDF 构建、均未上板实测 | 核心板原理图评审与首台测试 |
 | 17 | 固件刷写、升级通道（FW_*）、Secure Boot | 未实现 | 待定，由产品化阶段决定 |
 | 18 | 臂板 TCA9534 的 P4（腕口 12 V 使能，第 10.3 节第 4 项） | — | 清单与固件**已对齐**；100 kΩ 下拉待臂板原理图核对 |
 | 19 | USB 随 5 V 先通、早于 12 V（第 3.3 节、第 10.3 节第 5 项） | 头里 USB 设备上电异常 | 首台枚举测试 |

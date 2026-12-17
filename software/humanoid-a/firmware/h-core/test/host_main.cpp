@@ -104,7 +104,7 @@ int main() {
         } else if (o == "detach" && std::sscanf(line.c_str(), "%*s %d", &port) == 1) {
           hal.detach(port);
         } else if (o == "estop" && std::sscanf(line.c_str(), "%*s %d", &port) == 1) {
-          hal.estop_on = port != 0;
+          hal.set_estop(port != 0);
         } else if (o == "confirm") {
           hal.confirm_until = hal.millis() + 120;
         } else if (o == "long_press") {            // 先松开 60 ms（上一次长按可能还没松），再按住 3.3 s
@@ -169,11 +169,13 @@ int main() {
           else reply = "err";
         } else if (o == "pwr") {
           if (std::sscanf(line.c_str(), "%*s %d", &port) == 1 && port >= 0 && port < 6) {
+            hal.update_latch();
             unsigned bits = 0;
-            if (port < 4) bits = (hal.p5[port] ? 1u : 0u) | (hal.p12[port] ? 2u : 0u);
+            if (port < 4) bits = (hal.eff_5v(port) ? 1u : 0u) | (hal.eff_12v(port) ? 2u : 0u);
             else {
               int par = port == 4 ? 1 : 2;
-              bits = ((hal.tca_out[par] & 0x01) ? 1u : 0u) | ((hal.tca_out[par] & 0x10) ? 2u : 0u);
+              bits = ((hal.eff_5v(par) && (hal.tca_out[par] & 0x01)) ? 1u : 0u) |
+                     ((hal.eff_12v(par) && (hal.tca_out[par] & 0x10)) ? 2u : 0u);
             }
             reply = std::to_string(bits);
           } else reply = "err";

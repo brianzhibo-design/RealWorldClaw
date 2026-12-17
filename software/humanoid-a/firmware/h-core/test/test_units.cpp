@@ -8,6 +8,7 @@
 #include "../src/core.hpp"
 #include "../src/manifest_tables.hpp"
 #include "../src/sts.hpp"
+#include "sim_hal.hpp"
 #include "vectors.hpp"
 
 namespace rwc {
@@ -47,6 +48,8 @@ struct NullHal : rwc::Hal {
   void power_12v(int, bool) override {}
   bool efuse_fault(int) override { return false; }
   void usb(int, bool) override {}
+  void set_sys_arm(bool) override {}
+  void pulse_latch_rst() override {}
   size_t bus_txrx(int, const uint8_t*, size_t, uint8_t*, size_t, uint32_t) override { return 0; }
   bool i2c_read(int, uint8_t, uint8_t, uint8_t*, size_t) override { return false; }
   bool i2c_write(int, uint8_t, uint8_t, const uint8_t*, size_t) override { return false; }
@@ -458,6 +461,239 @@ void test_monitor_lower_bound_and_repeated_backoff() {
   rwc::CoreTest::monitor(core, gp);
   CHECK(gp.width == 42.0f && hal.frames.size() == 2, "力回落后停止继续回退");
 }
+
+void test_det_latch_and_arm() {
+  auto find_img = [](const char* key) -> const uint8_t* {
+    for (const auto& v : vec::ID_VECS) if (!std::strcmp(v.key, key)) return v.img;
+    return nullptr;
+  };
+  const uint8_t* head_img = find_img("head-h1a");
+  const uint8_t* arm_img = find_img("arm-h1a");
+  const uint8_t* base_img = find_img("base-h1a");
+  const uint8_t* p1_img = find_img("hand-p1");
+  CHECK(head_img && arm_img && base_img && p1_img, "身份向量齐全");
+
+  struct LatchHal : SimHal {
+    std::vector<uint8_t> rx;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    bool arm_seen_high_during_clear = false;
+    std::vector<bool> arm_seq;
+    size_t host_read(uint8_t* buf, size_t max) override {
+      size_t n = rx.size() < max ? rx.size() : max;
+      if (n) { std::memcpy(buf, rx.data(), n); rx.erase(rx.begin(), rx.begin() + static_cast<ptrdiff_t>(n)); }
+      return n;
+    }
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+    void set_sys_arm(bool on) override {
+      arm_seq.push_back(on);
+      SimHal::set_sys_arm(on);
+    }
+    void power_5v(int port, bool on) override {
+      if (!on && sys_arm) arm_seen_high_during_clear = true;
+      SimHal::power_5v(port, on);
+    }
+    void power_12v(int port, bool on) override {
+      if (!on && sys_arm) arm_seen_high_during_clear = true;
+      SimHal::power_12v(port, on);
+    }
+    void push_port_ctrl(uint16_t seq, const char* op, int port = -1) {
+      uint8_t pl[128], wire[160];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(port >= 0 ? 3u : 2u);
+      w.kv("caller", "human");
+      w.kv("op", op);
+      if (port >= 0) w.kvi("port", port);
+      size_t m = rwc::frame_build(rwc::PORT_CTRL, 0, seq, 0, pl, w.size(), wire, sizeof(wire));
+      rx.insert(rx.end(), wire, wire + m);
+    }
+    bool has_event(const char* name) const {
+      for (const auto& f : frames) {
+        uint8_t dec[1200];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc doc;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::EVENT || !doc.parse(pl, h.len)) continue;
+        if (mp::Doc::is_str(doc.get(doc.root(), "event"), name)) return true;
+      }
+      return false;
+    }
+  };
+
+  // 1) POR 撤防与到位未布防
+  {
+    SimHal sh;
+    sh.use_fake_clock = true;
+    CHECK(!sh.sys_arm && !sh.latch_rst && sh.mux_reset, "上电默认 SYS_ARM=0、LATCH_RST=0、TCA9546A 复位");
+    CHECK(!sh.armed[0] && !sh.armed[1] && !sh.armed[2] && !sh.armed[3], "上电 4 口均未布防");
+    sh.attach(0, "head-h1a", head_img);
+    sh.set_por(true);
+    sh.set_sys_arm(true);
+    sh.pulse_latch_rst();
+    sh.power_5v(0, true);
+    sh.power_12v(0, true);
+    CHECK(!sh.armed[0] && !sh.eff_5v(0) && !sh.eff_12v(0) && !sh.eff_usb(0), "POR 期间脉冲布防不得置位或上电");
+    CHECK(!sh.latch_rst && sh.mux_reset, "脉冲后 LATCH_RST 回低且 TCA9546A 保持复位");
+    sh.power_5v(0, false);
+    sh.power_12v(0, false);
+    sh.set_por(false);
+    // 到位未脉冲：即使直接置位 TCA9535 p5/p12 也无输出，且 LATCH_TRIP 拉低 ~FLT
+    sh.power_5v(0, true);
+    sh.power_12v(0, true);
+    uint8_t dummy = 0;
+    uint8_t ping[6] = {0xFF, 0xFF, 7, 2, 1, 0xF5}, rx[16];
+    CHECK(!sh.armed[0] && !sh.eff_5v(0) && !sh.eff_12v(0) && sh.latch_trip(0) && sh.efuse_fault(0), "到位未布防不得上电且报 LATCH_TRIP");
+    CHECK(sh.bus_txrx(0, ping, sizeof(ping), rx, sizeof(rx), 1000) == 0, "未布防时舵机总线缓冲器高阻");
+    sh.attach(3, "base-h1a", base_img);
+    sh.set_sys_arm(false);
+    CHECK(!sh.i2c_read(3, 0x6A, 0x0F, &dummy, 1) && sh.mux_reset, "SYS_ARM=0 时 TCA9546A 断开 I2C");
+  }
+
+  // 2) Core 初始化顺序 + 正常布防（5 V -> 20 ms -> 12 V -> Ready）
+  LatchHal hal;
+  hal.use_fake_clock = true;
+  hal.fake_ms = 0;
+  rwc::Core core(hal);
+  core.host_timeout_ms = 60000;
+  rwc::CoreTest::set_hello(core, true);
+  CHECK(!hal.arm_seen_high_during_clear && hal.arm_seq.size() == 2 && !hal.arm_seq[0] && hal.arm_seq[1] && hal.sys_arm,
+        "Core 构造须先拉低 SYS_ARM、清零 4 口使能后再拉高 SYS_ARM");
+  CHECK(hal.latch_pulses == 0 && !hal.armed[0], "无模块时初始化不发 LATCH_RST 脉冲");
+
+  auto step_ms = [&](uint32_t ms) {
+    for (uint32_t k = 0; k < ms; k += 10) {
+      hal.fake_ms += 10;
+      hal.step(0.01f);
+      core.poll();
+      core.tick();
+    }
+  };
+
+  hal.attach(0, "head-h1a", head_img);
+  step_ms(40);
+  CHECK(hal.latch_pulses == 0 && !hal.armed[0] && !hal.eff_5v(0), "消抖 50 ms 前不布防不上电");
+  step_ms(20);
+  CHECK(hal.latch_pulses == 1 && hal.armed[0] && !hal.latch_rst && hal.eff_5v(0) && !hal.eff_12v(0),
+        "识别后脉冲布防、LATCH_RST 回低并先开 5 V（12 V 仍关）");
+  step_ms(20);
+  CHECK(hal.eff_5v(0) && hal.eff_12v(0) && hal.eff_usb(0), "5 V 稳定 20 ms 后开 12 V");
+  step_ms(60);
+  CHECK(core.port(0).st == rwc::PState::Ready, "口 0 进入 Ready");
+
+  hal.attach(1, "arm-h1a", arm_img);
+  hal.attach(3, "base-h1a", base_img);
+  hal.attach(4, "hand-p1", p1_img);
+  step_ms(400);
+  CHECK(core.port(1).st == rwc::PState::Ready && core.port(3).st == rwc::PState::Ready && core.port(4).st == rwc::PState::Ready,
+        "口 1/3/4 均进入 Ready");
+
+  // 3) 运行中拔出：硬件立即掉电（无需等下一拍 tick）
+  hal.detach(3);
+  CHECK(!hal.armed[3] && !hal.eff_5v(3) && !hal.eff_12v(3) && !hal.eff_usb(3), "拔出口 3 硬件立即掉电");
+  step_ms(20);
+  CHECK(core.port(3).st == rwc::PState::Empty && !hal.p5[3] && !hal.p12[3], "固件将口 3 置 Empty 并清使能");
+
+  // 4) 预断开关断开：硬件立即掉电且拒绝布防，固件置 Fault 不自动重脉冲
+  hal.attach(3, "base-h1a", base_img);
+  step_ms(200);
+  CHECK(core.port(3).st == rwc::PState::Ready, "口 3 重新 Ready");
+  hal.set_prebreak(3, true);
+  CHECK(hal.det(3) && !hal.armed[3] && !hal.eff_5v(3) && !hal.eff_12v(3) && hal.latch_trip(3) && hal.efuse_fault(3),
+        "预断开关断开立即撤防并触发 LATCH_TRIP");
+  uint32_t pulses_pb = hal.latch_pulses;
+  step_ms(20);
+  CHECK(core.port(3).st == rwc::PState::Fault && !hal.p5[3] && hal.latch_pulses == pulses_pb,
+        "预断断开后口 3 置 Fault、清 p5 且不自动脉冲");
+  hal.pulse_latch_rst();                                     // 即使 p5=0 且收到脉冲，预断仍断开不得布防
+  CHECK(!hal.armed[3], "预断未闭合时脉冲不得布防");
+  hal.set_prebreak(3, false);
+  hal.push_port_ctrl(10, "reset", 3);
+  step_ms(250);
+  CHECK(core.port(3).st == rwc::PState::Ready && hal.eff_12v(3), "闭合预断并 reset 后口 3 恢复 Ready");
+
+  // 5) 瞬断弹回（< 10 ms）与 U52 跨口隔离（EN_5V_MCU=1 时封锁 LATCH_RST）
+  SimServo* s_head = hal.servo(0, 7);
+  CHECK(s_head && s_head->reg[0x28] == 1, "弹回前头舵机已上力");
+  hal.bounce(0);
+  CHECK(hal.det(0) && !hal.armed[0] && !hal.eff_5v(0) && !hal.eff_12v(0) && hal.latch_trip(0) && hal.efuse_fault(0),
+        "瞬断弹回后 DET 恢复但锁存保持断开并拉低 ~FLT");
+  CHECK(s_head && s_head->reg[0x28] == 0, "瞬断弹回后舵机力矩使能立即清零");
+  hal.pulse_latch_rst();                                     // 模拟他口脉冲：此时口 0 的 EN_5V_MCU 仍为 1
+  CHECK(!hal.armed[0] && !hal.eff_5v(0), "U52 跨口隔离：EN_5V_MCU=1 的弹回口不被他口脉冲误复归");
+  CHECK(hal.armed[1] && hal.eff_12v(1) && hal.armed[3] && hal.eff_12v(3), "他口脉冲不影响运行中口 1/3");
+  uint32_t pulses_b = hal.latch_pulses;
+  step_ms(200);
+  CHECK(core.port(0).st == rwc::PState::Fault && !hal.p5[0] && !hal.p12[0] && hal.latch_pulses == pulses_b,
+        "弹回口置 Fault、清 p5/p12 后绝不盲目自动重脉冲");
+  // 口 2 插入触发脉冲时，口 0 的 EN_5V_MCU=0 且状态为 Fault：即使锁存跟随置位也绝不上电
+  hal.attach(2, "arm-h1a", arm_img);
+  step_ms(200);
+  CHECK(core.port(2).st == rwc::PState::Ready && core.port(0).st == rwc::PState::Fault && !hal.eff_5v(0) && !hal.eff_12v(0),
+        "口 2 正常布防时口 0 仍保持 Fault 且零供电");
+  hal.push_port_ctrl(11, "reset", 0);
+  step_ms(250);
+  CHECK(core.port(0).st == rwc::PState::Ready && hal.eff_12v(0), "reset 后口 0 恢复 Ready");
+
+  // 6) 急停撤防、释放保持断开、无误报 overcurrent、resume + 确认键恢复（含腕口）
+  hal.frames.clear();
+  hal.set_estop(true);
+  SimServo* s_arm = hal.servo(1, 1);
+  CHECK(!hal.armed[0] && !hal.armed[1] && !hal.armed[2] && !hal.armed[3] && !hal.eff_5v(1) && !hal.eff_12v(1) && hal.mux_reset,
+        "急停立即撤防全部 4 口并复位 TCA9546A");
+  CHECK(s_arm && s_arm->reg[0x28] == 0, "急停后臂舵机力矩立即清零");
+  step_ms(100);
+  CHECK(core.safe_bits() == 2 && !hal.sys_arm && !hal.p5[0] && !hal.p5[1] && !hal.p12[1],
+        "急停后固件置 S_ESTOP、拉低 SYS_ARM 并清零 EN_5V/12V");
+  CHECK(hal.has_event("estop_pressed") && !hal.has_event("overcurrent") && !hal.has_event("port_detached"),
+        "急停期间不误报 overcurrent 也不误判腕口拔出");
+  CHECK(core.port(4).st == rwc::PState::Ready, "急停期间腕口保持 Ready");
+  hal.set_estop(false);
+  step_ms(50);
+  CHECK(hal.has_event("estop_released") && !hal.sys_arm && !hal.armed[1] && !hal.eff_12v(1) && !hal.has_event("overcurrent"),
+        "松开急停后 SYS_ARM 与锁存保持撤防，不自动上电");
+  hal.push_port_ctrl(12, "resume");
+  step_ms(20);
+  hal.confirm_hold = true;
+  step_ms(20);
+  hal.confirm_hold = false;
+  step_ms(40);
+  CHECK(core.safe_bits() == 0 && hal.has_event("resumed") && hal.sys_arm && hal.armed[0] && hal.armed[1] && hal.eff_12v(1),
+        "resume + 确认键后重新拉高 SYS_ARM、脉冲布防并恢复供电");
+  CHECK(s_arm && s_arm->reg[0x28] == 1 && (hal.tca_out[1] & 0x11) == 0x11 && core.port(4).cap_ok && !hal.has_event("overcurrent"),
+        "resume 后恢复舵机力矩、臂板 TCA9534 与腕口夹爪上限核对，且无误报 overcurrent");
+
+  // 7) MCU 软复位（SYS_ARM=0 但 TCA9535 残留 p5/p12）与重启清零
+  hal.soft_reset();
+  CHECK(!hal.sys_arm && hal.p5[0] && !hal.armed[0] && !hal.eff_5v(0) && !hal.eff_12v(0) && hal.mux_reset,
+        "软复位后即使 TCA9535 残留 p5/p12，硬件仍立即撤防并复位 TCA9546A");
+  hal.arm_seen_high_during_clear = false;
+  hal.arm_seq.clear();
+  uint32_t pulses_sr = hal.latch_pulses;
+  rwc::Core core2(hal);
+  CHECK(!hal.arm_seen_high_during_clear && !hal.p5[0] && !hal.p12[0] && hal.sys_arm && !hal.armed[0] && hal.latch_pulses == pulses_sr,
+        "重启构造在 SYS_ARM=0 下清零 TCA9535 残留后再拉高，且不提前布防");
+
+  // 8) 带急停冷启动：SYS_ARM 保持低直到释放并 resume
+  LatchHal hal3;
+  hal3.use_fake_clock = true;
+  hal3.attach(0, "head-h1a", head_img);
+  hal3.set_estop(true);
+  rwc::Core core3(hal3);
+  CHECK(!hal3.sys_arm && hal3.latch_pulses == 0 && !hal3.armed[0], "急停状态下启动保持 SYS_ARM=0");
+  for (int k = 0; k < 10; ++k) { hal3.fake_ms += 10; core3.tick(); }
+  CHECK(core3.safe_bits() == 2 && !hal3.sys_arm && hal3.latch_pulses == 0 && !hal3.eff_5v(0),
+        "急停启动后不识别不布防不上电");
+  hal3.set_estop(false);
+  for (int k = 0; k < 5; ++k) { hal3.fake_ms += 10; core3.tick(); }
+  CHECK(!hal3.sys_arm && hal3.latch_pulses == 0 && !hal3.eff_5v(0), "急停启动后松开急停仍保持撤防");
+}
 }  // namespace
 
 int main() {
@@ -470,6 +706,7 @@ int main() {
   test_identify_stagger_and_round_robin();
   test_list_ports_max_detail_and_utf8();
   test_monitor_lower_bound_and_repeated_backoff();
+  test_det_latch_and_arm();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

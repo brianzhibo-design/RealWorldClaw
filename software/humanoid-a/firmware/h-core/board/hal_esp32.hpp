@@ -19,6 +19,8 @@ class HalEsp32 : public rwc::Hal {
   void power_12v(int port, bool on) override;
   bool efuse_fault(int port) override;
   void usb(int port, bool on) override;
+  void set_sys_arm(bool on) override;
+  void pulse_latch_rst() override;
   size_t bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t timeout_us) override;
   bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) override;
   bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) override;
@@ -52,6 +54,7 @@ class HalEsp32 : public rwc::Hal {
   uint8_t out0_ = 0, out1_ = 0;
   uint8_t in1_ = 0xFF;
   uint32_t in1_ms_ = 0;
+  bool in1_valid_ = false;
   int sel_bus_[2] = {-1, -1};
   adc_oneshot_unit_handle_t adc_ = nullptr;
   adc_cali_handle_t cali_ = nullptr;

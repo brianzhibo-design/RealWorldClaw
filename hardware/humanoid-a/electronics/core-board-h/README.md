@@ -67,7 +67,7 @@ python3 -B tools/build.py        # 确定性重新生成全部原理图、CSV �
 
 如将本目录移出仓库单独运行 `build.py`，请通过环境变量 `CORE_BOARD_DIR` 指向 `hardware/core-board/`。请勿手改 `.kicad_sch`，改完脚本后重新运行 `build.py` 与 `verify_sch.py`。
 
-`verify_sch.py` 仅做脚本级静态结构校验（S 表达式平衡、版本头、UUID 唯一、展平位号唯一、层次页脚与子页 `hierarchical_label` 一一匹配、标签连通引脚数 ≥ 2、电源轨驱动与防短路、与 `board_h1a.hpp`/`hal_esp32.cpp`/`PR-001` 的 GPIO 1:1 核对、从展平网表直接提取的 `DET` 锁存 11 场景门级仿真、`exports/*.csv` 一致性），**不能替代 KiCad ERC 或人工原理图评审**。
+`verify_sch.py` 仅做脚本级静态结构校验（S 表达式平衡、版本头、UUID 唯一、展平位号唯一、层次页脚与子页 `hierarchical_label` 一一匹配、标签连通引脚数 ≥ 2、电源轨驱动与防短路、与 `board_h1a.hpp`/`hal_esp32.cpp`/`PR-001` 的 GPIO 1:1 核对（含已实现的 `PIN_LATCH_RST`/`GPIO2` 与 `PIN_SYS_ARM`/`GPIO48`）、从展平网表直接提取的 `DET` 锁存 11 场景门级仿真、`exports/*.csv` 一致性），当前应输出 `0 errors` 与 4 条 ESP32-S3 启动脚提醒警告（`GPIO0`/`3`/`45`/`46`），**不能替代 KiCad ERC、ESP-IDF 编译或人工原理图评审**。
 
 ## 如何在 KiCad 中打开并运行 ERC
 
