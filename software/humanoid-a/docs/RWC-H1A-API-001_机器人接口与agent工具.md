@@ -45,7 +45,8 @@
 ```
 rwc-mcp --robot rwc-h1a-1a2b          # 用 robots.json 里配好的这一台
 rwc mcp --robot rwc-h1a-1a2b          # 同上（命令行的子命令）
-rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --token rwc_... --fingerprint AA:BB:...
+rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --token-file ~/.config/rwc/tok --fingerprint AA:BB:...
+RWC_TOKEN=rwc_... rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --fingerprint AA:BB:...
 ```
 
 参数：
@@ -54,8 +55,11 @@ rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --token rwc_... --fingerprint AA:B
 |---|---|
 | `--robot` | `robots.json` 里的名字；不填用默认（也可用环境变量 `RWC_ROBOT`） |
 | `--url` | 机器人地址。给了 `--url` 就不读 `robots.json` |
-| `--token` | 令牌 |
-| `--fingerprint` | 证书指纹，不填就不核对（不建议） |
+| `--token` | 令牌（兼容保留；命令行参数可能被同机 `ps` 看到，优先用 `--robot`、`--token-file` 或 `RWC_TOKEN`） |
+| `--token-file` | 从文件读取令牌（去掉首尾空白；不能与 `--token` 同时指定） |
+| `RWC_TOKEN`（环境变量） | 未传 `--token` / `--token-file` 时从该环境变量读取令牌 |
+| `--fingerprint` | HTTPS 证书指纹；`--url https://` 时**必填**，缺省拒绝连接（本机 `http://` 不需要） |
+| `--insecure-no-pin` | 明确跳过 HTTPS 证书指纹校验（不安全，仅调试用） |
 
 给“支持 MCP 的 agent 客户端”的配置示例（字段名以各客户端的文档为准，下面是常见写法）：
 
@@ -80,7 +84,7 @@ rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --token rwc_... --fingerprint AA:B
 | 声明的能力 | `tools`（`listChanged` 为真）和 `logging` |
 | 支持的方法 | `initialize`、`notifications/initialized`、`ping`、`logging/setLevel`、`tools/list`、`tools/call`；其他请求回错误 `-32601`。也接受 2025-03-26 的批量（数组）。`logging/setLevel` 只回空结果，桥不按级别过滤，下面的告警通知照常转发 |
 | `tools/list` | 向机器人取 `GET /v1/tools`。返回的是这个令牌的角色能用的工具，以及当前插着的模块能提供的工具 |
-| `tools/call` | 对应 `POST /v1/tools/<name>`。返回 `content`：第 0 项是结果的 JSON 文本；如果结果带图像（`camera_snapshot`），再加一项 `type: image`。`isError` 为真表示机器人拒绝了或出错了，文本里是 `code`、`message`、`hint`。成功的结果里如果有 `alerts`（见 3.2），也在这段 JSON 里 |
+| `tools/call` | 对应 `POST /v1/tools/<name>`。在有界后台线程（默认最多 8 个并发，由 `out_lock` 串行写标准输出）中并发派发，不会阻塞后续请求；**`stop_all` 不占并发槽、总是立刻独立派发**（即使慢动作占满槽位也会立即下发，客户端超时 5 秒）。超过并发上限的普通调用回 `isError: true`（`E_BUSY`）。返回 `content`：第 0 项是结果的 JSON 文本；如果结果带图像（`camera_snapshot`），再加一项 `type: image`。`isError` 为真表示机器人拒绝了或出错了，文本里是 `code`、`message`、`hint`。成功的结果里如果有 `alerts`（见 3.2），也在这段 JSON 里 |
 | 连不上机器人 | `tools/call` 返回 `isError` 为真，`code` 为 `E_LINK`，建议是“机器人可能关机或换了网络；人工检查前不要继续下动作指令。”（桥自己生成的，不是机器人给的） |
 | 工具表变化 | 桥在后台订阅 `/v1/events`；收到 `tools_changed` 事件后（客户端已经发过 `notifications/initialized`），向客户端发 `notifications/tools/list_changed`。机器人重启过（`GET /v1/info` 的 `boot` 变了）也发一次，并把事件编号从 0 重新算起。客户端应当重新 `tools/list` |
 | 告警通知 | 事件流里 `severity` 为 `warning` 或 `critical` 的事件，转成 `notifications/message`：`level` 取事件的 `severity`，`logger` 是 `rwc-h1a`，`data` 是 `{event, module, severity, data}`（事件没有口名时 `module` 为 `null`）。同样要等客户端发过 `notifications/initialized` |
@@ -152,17 +156,17 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 
 | 成员 | 含义 |
 |---|---|
-| `RobotAPI(url, token=None, fingerprint=None, timeout=130.0)` | 构造。`fingerprint` 不为空就每次连接都核对 |
+| `RobotAPI(url, token=None, fingerprint=None, timeout=130.0, insecure_no_pin=False)` | 构造。`https://` 默认**必须**提供 `fingerprint` 并每次连接核对；缺指纹且未显式设 `insecure_no_pin=True` 时拒绝连接（`PinError`） |
 | `info()` | `GET /v1/info` |
 | `status()` | `GET /v1/status` |
 | `tools()` | `GET /v1/tools` |
-| `call(name, args=None)` | `POST /v1/tools/<name>`，返回结果字典 |
+| `call(name, args=None)` | `POST /v1/tools/<name>`，返回结果字典（`stop_all` 超时 5 秒，其余用默认 `timeout`） |
 | `stop()` | `POST /v1/stop`，超时 5 秒 |
 | `request(method, path, body=None, timeout=None, raw=False)` | 通用请求。`raw=True` 且 200 时返回 `(字节, 内容类型)`，取图像用 |
 | `events(since=0)` | 生成器，逐条产出事件字典；连接断了就结束，调用方自己重连 |
 | `seen_fingerprint` | 最近一次连接看到的证书指纹 |
 | `ApiError` | 机器人返回非 200。`.status` 是 HTTP 状态码，`.body` 是回复的 JSON（`code`、`message`、`hint`） |
-| `PinError` | 指纹对不上，或对非本机地址使用了明文 `http` |
+| `PinError` | 指纹对不上、`https://` 缺指纹（且未设 `insecure_no_pin=True`），或对非本机地址使用了明文 `http` |
 
 ---
 
@@ -185,7 +189,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
   例外：`DELETE /v1/tokens/<id>` 找不到时只回 `{"ok": false}`。
 - 成功的回复是 JSON 对象，工具调用的回复里有 `"ok": true`。
 - 动作类工具等动作做完才返回，所以一次调用可能要几秒到几十秒。服务器为一次工具调用最多等 120 秒，超过回 504 `E_TIMEOUT`（动作本身可能还在进行，先 `robot_status` 看一眼，必要时 `stop_all`）；`/v1/resume` 最多等 15 秒（超时按 409 回，见 2.10）；`/v1/stop` 最多等 5 秒，`/v1/status`、`/v1/modules` 最多等 60 秒，这两处超时按 500 `E_INTERNAL` 回，消息可能为空（读代码得出，未专门测）。
-- 认证失败（401）写一条审计（`tool` 为 `auth`，记来源地址和路径），同一来源地址 60 秒内只记一条。只记录，不锁定、不限次数。
+- 认证失败（401）写一条审计（`tool` 为 `auth`，记来源地址和路径），同一来源地址 60 秒内只记一条（不锁定、不限次数）。`POST /v1/pair` 复用同一按 IP 60 秒审计合并机制，并额外按 IP 限流（见 2.13）。
 - 不支持的方法（例如 `PUT`）由标准库回 501，回复不是 JSON（未专门测过）。
 
 ### 2.2 端点总表
@@ -226,7 +230,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 | `model` | 固定 `RWC-H1A` |
 | `simulated` | 是否是模拟器 |
 | `fingerprint` | 证书指纹；模拟器（不加密）为 `null` |
-| `pairing_open` | 配对窗口现在是否开着 |
+| `pairing_open` | 配对窗口现在是否开着（保留用于 `rwc pair` 未开窗提示与既有接口/测试契约；局域网轮询叠加 `POST /v1/pair` 按 IP 限流约束，见 NET-001 4.3、6.5） |
 | `boot` | 本次守护进程启动时随机生成的 8 位十六进制；机器人重启后会变。事件里也带它（见 7.2），客户端用它判断机器人是否重启过 |
 
 ### 2.4 `GET /v1/status`、`GET /v1/modules`
@@ -349,7 +353,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 
 ### 2.13 `POST /v1/pair`
 
-见 NET-001 4.3。要点：配对码一提交就先“认领”，窗口随即关闭（一次长按只配一次）；要 `operator` 角色时，机器人还要现场的人在 10 秒内短按确认键，没按回 403 `E_CONFIRM`，不发令牌；每种结果都写审计（不含配对码）；成功后推一条 `paired` 事件（见 7.3）。
+见 NET-001 4.3。要点：按来源 IP 限流（同 IP 最多 1 个并发、60 秒内最多 5 次失败尝试，超限回 **429** `E_RATE` 并附 `Retry-After`，防并发刷关配对窗）；失败与限流审计按 IP 每 60 秒最多记一条（防刷爆日志）；配对码一提交就先“认领”，窗口随即关闭（一次长按只配一次）；要 `operator` 角色时，机器人还要现场的人在 10 秒内短按确认键，没按回 403 `E_CONFIRM`，不发令牌（成功与 `E_CONFIRM` 均记审计，不含配对码）；成功后推一条 `paired` 事件（见 7.3）。
 
 ### 2.14 `POST /v1/face_type`
 
@@ -362,10 +366,11 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 成功（200）：
 
 ```json
-{"ok": true, "face": "F2"}
+{"ok": true, "face": "F2", "persisted": true}
 ```
 
 - `face` 不是 `F0`…`F3`：400 `E_PAYLOAD`；agent 令牌：403 `E_PERMISSION`。
+- `FaceLink` 写命令后会读回一行应答并校验（超时 0.5 秒；断线时关闭旧 fd 并尝试重连）。屏未连接或写入失败（例如 `nvs write failed`、应答超时）时**不再静默回 200**，而是回 **503**（`ok: false`、`persisted: false`、`code` 为 `E_NO_MODULE` 或 `E_FAILED`），保持原面型号不变、不推 `face_changed` 事件，并写 `ok: false` 审计。
 - 成功后推一条 `face_changed` 事件（`data.face`），并写审计（`tool` 为 `face_type`）。
 - 面型号存在屏板的闪存里，重启也记得。`/etc/rwc/robot.json` 里写了 `face_type` 时，守护进程每次启动以配置为准：和屏里记的不同就改写屏里的（见 NET-001 2.5）。
 - 命令行：`rwc face-type F2`。当前面型号在 `robot_status` 的 `face` 里。
@@ -385,7 +390,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 ```
 
 - `hand` 不是 `left` / `right`，或 `kit` 不是 `hard` / `finray`：400 `E_PAYLOAD`；agent 令牌：403 `E_PERMISSION`；这只手上没有就绪的 P1：422 `E_NO_MODULE`。
-- 生效后，`robot_status` 的 `hands.<侧>.fingertip_kit` 变成新值；抓取中心按它换算（硬指 108.5 mm，软指 120 mm），软指时 `hand_grasp` 的力按 8 N 封顶。
+- 生效后，上位机**立即**同步本地缓存（无需等 10 Hz 遥测），`robot_status` 的 `hands.<侧>.fingertip_kit` 立即变成新值；抓取中心按它换算（硬指 108.5 mm，软指 120 mm），软指时 `hand_grasp` 的力按 8 N 封顶（上位机与核心板固件双层限制）。
 - 推一条 `fingertip_kit_changed` 事件（`data.hand`、`data.kit`），并写审计（`tool` 为 `fingertip_kit`）。
 - 套件记在夹爪里（核心板侧状态）；夹爪拔下再插上，回到默认 `hard`，要重新设。
 - 命令行：`rwc fingertip right finray`。
@@ -483,7 +488,7 @@ rwc call robot_status
 | `hands.<侧>` 其他 | 有就给：`opening`（mm）、`grip_force`（N）、`holding`、`fingertip_kit`、`vacuum` |
 | `base.odom` | 里程计：x、y（mm）、yaw（deg）。上电时为零，只在本次开机内有意义 |
 | `base.tilt_deg` | 机身倾斜 |
-| `warnings` | 文字警告，没有就是空表：急停；保护停止（只是 `host_timeout` 时，说链路刚断过、重新连上会自己解除；其他原因说要人到现场检查、再由 operator 恢复，并在 10 秒内按背部确认键）；电量低；机身倾斜超过 5°；配对窗口开着（这期间 agent 不能拍照） |
+| `warnings` | 文字警告，没有就是空表：急停；保护停止（只是 `host_timeout` 时，说链路刚断过、重新连上会自己解除；其他原因说要人到现场检查、再由 operator 恢复，并在 10 秒内按背部确认键）；电量低；机身倾斜超过 5°；配对窗口开着（这期间 agent 不能拍照，且 `face` 工具锁定） |
 | `recent_alerts` | 最近 600 秒内 `severity` 为 `warning` 或 `critical` 的事件，最多 5 条，新的在后；字段同 3.2 的 `alerts`（`event`、`module`、`severity`、`data`、`age_s`） |
 
 `modules.*.state` 取值由核心板给出，`ready` 表示可用；其他值（上电中、故障等）的完整列表以固件为准，待定。
@@ -738,7 +743,7 @@ rwc call face expression=happy text=你好
 {"ok": true, "face": {"expr": "happy", "text": "你好", "face_type": "F0"}}
 ```
 
-回复里的 `face` 是屏幕当前状态，只有表情、文字和面型号，**永远没有配对码和二维码**。配对窗口开着时（最长 120 秒），文字也不给：`text` 为空，另加 `"pairing": true`（见 NET-001 4.2、6.5）。
+回复里的 `face` 是屏幕当前状态，只有表情、文字和面型号，**永远没有配对码和二维码**。配对窗口开着（最长 120 秒）或正在等待背部确认键（`operator` 配对确认、`/v1/resume`、核心板 `confirm_requested`）期间，所有外部 `face` 调用（含 `operator` 与空参数 `{}`）均回 **422 `E_BUSY`**，防止覆盖屏上配对码、指纹或确认提示；底层的 `public_state()` 仍同时隐藏文字并带 `"pairing": true`（见 NET-001 4.2、6.5）。
 
 #### 3.3.15 `say`
 
@@ -918,7 +923,7 @@ rwc call stop_all
 | 底盘转速 | 60 deg/s | 钳到上限 |
 | 底盘单次平移 | 1000 mm | 拒绝 |
 | 底盘单次转角 | 180° | 拒绝 |
-| 机身倾斜 | 15° | 底盘停（保护动作） |
+| 机身倾斜 | 8° | 底盘停（保护动作） |
 | 手臂关节速度 | 90 deg/s | 钳到上限 |
 | 夹爪夹持力 | 20 N | 拒绝并停 |
 | 头部转速 | 120 deg/s | 钳到上限 |
@@ -928,7 +933,7 @@ rwc call stop_all
 
 ### 5.2 第二层：agent 限值
 
-出处：`rwc_h1a/safety.py` 的 `AGENT`。这些数字只会比清单严，从不放宽。
+出处：`rwc_h1a/safety.py` 的 `AGENT`。这些数字不高于清单上限（更严或相等），从不放宽。
 
 | 项目 | agent 值 | 清单值 | 用在哪 |
 |---|---|---|---|
@@ -944,8 +949,8 @@ rwc call stop_all
 | `grip_force_max` | 15 N | 20 | `hand_grasp` 的 `force_n` 上限 |
 | `grip_force_default` | 8 N | | `hand_grasp` 默认 |
 | `finray_force_max` | 8 N | | 软指的封顶 |
-| `tilt_no_reach` | 5° | 15（底盘倾斜上限） | 机身倾斜超过它，不许伸臂（工具中心离机身轴线超过 `reach_radius`） |
-| `tilt_no_drive` | 8° | 15（底盘倾斜上限） | 机身倾斜超过它，不许开车 |
+| `tilt_no_reach` | 5° | 8（底盘倾斜上限） | 机身倾斜超过它，不许伸臂（工具中心离机身轴线超过 `reach_radius`） |
+| `tilt_no_drive` | 8° | 8（底盘倾斜上限） | 机身倾斜超过它，不许开车 |
 | `reach_radius` | 260 mm | | 工具中心离机身轴线超过它算“伸出” |
 | `overload_pct` | 150 % | | 舵机负载超过额定的 1.5 倍 |
 | `overload_s` | 5 s | | 超载持续多久，自动收臂 |
@@ -953,7 +958,7 @@ rwc call stop_all
 
 自动收臂：后台每 0.5 秒查一次。某条臂有舵机负载超过额定的 150 % 并持续 5 秒（正负方向都算），或温度达到 65 ℃，守护进程发出 `auto_retract` 事件（`severity` 为 `warning`，`data.arm`、`data.why`），并把那条臂收回 `rest` 姿态。负载低下来就重新计时。
 
-负载是核心板报的“额定的百分之几”，额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m。门槛放在 150 %，是因为 `ready`、`reach`、`hold` 这类姿态肘部本来就有额定的 1.1–1.2 倍（计算值，未在真机上量）；短时更大的力（抓起、碰到东西）靠 5 秒的时间窗放过，长时间过载靠温度兜底。
+负载是核心板报的“额定的百分之几”，额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m。按计算书，前伸或水平持 300 g 时 S1/S3 静载已达额定的 2.0–2.1 倍（S1 2.02–2.11 倍、S3 2.07 倍，计算值，未在真机上量），仅适合短时保持；门槛保持 150 % 持续 5 秒自动收臂，短时更大的力靠 5 秒的时间窗放过，长时间过载靠温度兜底。
 
 ### 5.3 第三层：路径检查
 
@@ -991,7 +996,7 @@ rwc call stop_all
 | `E_RATE` | 限速 | 放慢。等结果回来再发下一条；不要轮询，用 `robot_status` 一次看全 |
 | `E_SAFE_STOP` | 核心板 / 急停 | 机器人处在保护停止。**不要再下动作指令**。请人到现场检查；急停要人工旋开，再由 operator 恢复，恢复时现场的人要按一下背部确认键。agent 不能自己恢复。如果只是通信超时（`host_timeout`），链路恢复后会自己解除，不需要人恢复，稍等再看 `robot_status` |
 | `E_PERMISSION` | 角色 / 核心板 | 令牌角色不够，或这个操作只允许人在现场做。告诉人，不要想办法绕过 |
-| `E_BUSY` | 核心板 / 配对窗口 | 这个模块正在做不能打断的动作：等它做完，或先 `stop_all`。拍照时遇到：配对窗口开着，等配对结束（最多 120 秒）再拍 |
+| `E_BUSY` | 核心板 / 配对或确认期 | 这个模块正在做不能打断的动作：等它做完，或先 `stop_all`。拍照或 `face` 时遇到：配对窗口开着或正在等背部确认键，等结束后再调 |
 | `E_NOT_READY` | 核心板 | 模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来时不能按力合拢，但能用 `hand_open` 按宽度张合）。`list_modules` 看 `detail`；请人检查 |
 | `E_CONFIRM` | 核心板 | 这个操作要人在机器人跟前 10 秒内按背部确认键，没人按就不生效。告诉人，agent 不能代按 |
 | `E_ABORTED` / `E_FAILED` | 核心板 | 动作没做完。被 `stop_all` 或新指令打断，就重新下；被保护停止，先看 `robot_status` |
@@ -1015,8 +1020,10 @@ rwc call stop_all
 | 422 | 工具调用被拒绝或出错（本节表里的大多数 `code`），包括工具级的角色不够 |
 | 409 | `/v1/resume` 没恢复成功（`E_SAFE_STOP`、`E_CONFIRM` 等，见 2.10） |
 | 413 | 请求体超过 64 KiB（`MAX_BODY`，`E_PAYLOAD`） |
+| 429 | `POST /v1/pair` 触发按 IP 限流（`E_RATE`，附 `Retry-After`，见 2.13） |
 | 500 | 守护进程内部错误 |
 | 501 | 不支持的 HTTP 方法（标准库默认） |
+| 503 | `POST /v1/face_type` 面部屏未连接或写入失败（`E_NO_MODULE` / `E_FAILED`，`persisted: false`，见 2.14） |
 | 504 | 一次工具调用超过 120 秒还没做完（`E_TIMEOUT`） |
 
 ### 6.2 `code` 一览
@@ -1032,8 +1039,10 @@ rwc call stop_all
 | 403 | `E_CONFIRM` | 配对要的是 operator，但 10 秒内没人按背部确认键；没发令牌，窗口已关 | 操作员令牌要人在机器人跟前确认：重新长按确认键开窗口，输完配对码后再短按一下。 | 只有人在机器人跟前才能处理 |
 | 400 | `E_PAYLOAD` | 请求体不对：`Content-Length` 非法（负数、非整数或重复）、不完整、不是 JSON、不是对象；配对时 `role` 或 `name` 不对；`/v1/events?since` 小于 0 或不是整数；`/v1/audit?n` 不在 1–1000；`/v1/face_type` 的 `face` 不对 | 无 | 修正请求 |
 | 413 | `E_PAYLOAD` | 请求体太大（超过 64 KiB） | 无 | 减小请求体 |
+| 429 | `E_RATE` | `POST /v1/pair` 触发按 IP 限流（并发或 60 秒超过 5 次失败），附 `Retry-After` | 等冷却结束再试；确认机器人背部配对窗口已打开。 | 等待冷却后重试 |
 | 404 | `E_NOT_FOUND` | 路径不存在 | 无 | 检查路径 |
 | 500 | `E_INTERNAL` | 守护进程内部出错（`/v1/status`、`/v1/modules`、`/v1/stop` 等待超时也按这个回，消息可能为空） | 无 | 看一下 `robot_status`；不要重复下动作指令，请人看日志 |
+| 503 | `E_NO_MODULE` / `E_FAILED` | `POST /v1/face_type` 屏未连接（`E_NO_MODULE`）或写入失败/超时（`E_FAILED`），回复带 `persisted: false` | 检查头部面部屏串口（/dev/rwc-face）连接与日志后重试。 | 提醒操作员检查屏连接后重试 |
 | 504 | `E_TIMEOUT` | 一次工具调用超过 120 秒还没做完，服务器不再等 | 动作可能还在进行：先 robot_status 看一眼，必要时 stop_all。 | 先看状态，不要重发同一个动作 |
 | 422 | `E_CORE` | 核心板通信抛出了未归类的错误 | 无 | 同 `E_INTERNAL` |
 | 422 | `E_UNKNOWN_TOOL` | 没有这个工具 | 先调 list_modules 或重新获取工具列表。 | 重新 `GET /v1/tools` |
@@ -1048,7 +1057,7 @@ rwc call stop_all
 | 422 | `E_NOT_READY` | 模块还在上电、有故障，或缺标定 | 模块还在上电、有故障，或缺标定（称重梁没标定、夹爪力矩上限没核实、称重芯片没起来时不能按力合拢，但能用 hand_open 按宽度张合）；用 list_modules 看 detail。 | 等几秒再看；不行就请人检查，或改用 `hand_open` |
 | 422 | `E_UNSUPPORTED` | 这个模块不支持这个工具（例如对触控笔 `hand_open`），或没装 ffmpeg | 腕上是触控笔：用 tap_at。/ 请人把触控笔装到这一侧腕口。 | 换工具，或请人换模块 |
 | 422 | `E_UNKNOWN_ITEM` | 摄像头名字不对（真机）等 | 可用：head、right_wrist、left_wrist | 用对名字 |
-| 422 | `E_BUSY` | 模块正在做不能打断的动作；或配对窗口开着时 agent 拍照 | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 配对码显示在面部屏上；等配对结束（最多 120 秒）再拍。 | 等，或 `stop_all`；拍照就等配对结束 |
+| 422 | `E_BUSY` | 模块正在做不能打断的动作；配对窗口开着时 agent 拍照；配对或物理确认期间调用 `face`（含 operator） | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 屏上正在显示配对码或确认提示；等配对或确认结束后再调用。 | 等，或 `stop_all`；配对/确认期等结束 |
 | 422 | `E_SAFE_STOP` | 保护停止中（工具调用）。`/v1/resume` 被拒时同名，但回 409 | 机器人处在保护停止：先请人到现场检查；急停要人工旋开，再由操作员恢复（rwc resume，并在 10 秒内按一下背部确认键）。只是 host_timeout（链路刚断过）的话，重新连上会自己解除。 | 停止下指令，请人处理；只是 `host_timeout` 就稍等再看 |
 | 422 | `E_TIMEOUT` | 等核心板回应超时，或动作超时被中止（和上面服务器 120 秒的 504 不同） | 看 robot_status；如果链路断了，机器人会自己保护停止。/ 动作超时被中止；检查是不是被挡住了，看一眼摄像头。 | 看状态和摄像头，再决定 |
 | 422 | `E_ABORTED` | 动作被打断 | 被 stop_all 或新指令打断就重新下；被保护停止就先看 robot_status。 | 按提示 |
@@ -1304,16 +1313,16 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 116 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 136 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
-| `test_safety` | 10 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时、审计日志轮转、`say` 参数隔离与控制字符过滤 |
+| `test_safety` | 16 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时、审计日志轮转、`say` 参数隔离与控制字符过滤、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all` |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
 | `test_sim` | 24 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停） |
-| `test_firmware` | 36 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮） |
-| `test_api` | 14 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序与静默 TLS 不阻塞，接模拟核心 |
-| `test_api_firmware` | 14 | 同上 14 条，接真固件 |
+| `test_firmware` | 44 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`nau_read`/电池传感掉线与 `resume`/`subscribe` 边界） |
+| `test_api` | 17 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
+| `test_api_firmware` | 17 | 同上 17 条，接真固件 |
 
-2026-12-16 全部通过。这些都在电脑上跑，不代替真机上的首台核对。
+2026-12-17 全部通过。这些都在电脑上跑，不代替真机上的首台核对。

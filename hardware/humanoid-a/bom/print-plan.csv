@@ -21,14 +21,14 @@ A 新,RWC-H1A-03-005,forearm_body,前臂·主体,PETG,2,51.96,63.21,5.53,126.4,1
 A 新,RWC-H1A-03-006,forearm_lid,前臂·内侧盖,PETG,2,22.31,28.15,2.77,56.3,5.5,133×49.1×13.5,RWC-H1A-03-006_forearm_lid_x2.stl
 A 新,RWC-H1A-03-007,wrist_body,腕座·主体,PETG,2,47.66,49.48,4.17,99.0,8.3,52×47.1×86,RWC-H1A-03-007_wrist_body_x2.stl
 A 新,RWC-H1A-03-008,wrist_lid,腕座·内侧盖,PETG,2,19.65,20.99,2.12,42.0,4.2,86×52×15.5,RWC-H1A-03-008_wrist_lid_x2.stl
-A 新,RWC-H1A-04-001,p1_body,P1 壳体,PETG,2,70.38,89.29,7.5,178.6,15.0,96×63×48,RWC-H1A-04-001_p1_body_x1.stl
+A 新,RWC-H1A-04-001,p1_body,P1 壳体,PETG,2,72.01,95.23,8.18,190.5,16.4,102×63×48,RWC-H1A-04-001_p1_body_x1.stl
 A 新,RWC-H1A-04-002,p1_cover,P1 侧盖,PETG,2,8.27,8.3,0.98,16.6,2.0,69.8×41.4×8.1,RWC-H1A-04-002_p1_cover_x1.stl
-A 新,RWC-H1A-04-003,p1_carriage_a,P1 滑块 A,PETG,2,7.21,8.3,1.1,16.6,2.2,58×34.2×41.9,RWC-H1A-04-003_p1_carriage_a_x1.stl
-A 新,RWC-H1A-04-004,p1_carriage_b,P1 滑块 B,PETG,2,6.87,7.92,1.12,15.8,2.2,58×10.9×46.9,RWC-H1A-04-004_p1_carriage_b_x1.stl
+A 新,RWC-H1A-04-003,p1_carriage_a,P1 滑块 A,PETG,2,7.23,8.31,1.1,16.6,2.2,58×34.2×41.9,RWC-H1A-04-003_p1_carriage_a_x1.stl
+A 新,RWC-H1A-04-004,p1_carriage_b,P1 滑块 B,PETG,2,6.89,7.93,1.12,15.9,2.2,58×10.9×46.9,RWC-H1A-04-004_p1_carriage_b_x1.stl
 A 新,RWC-H1A-04-005,p1_finger,P1 指身,PETG,4,7.68,8.02,1.03,32.1,4.1,16×15×40.6,RWC-H1A-04-005_p1_finger_x2.stl
 A 新,RWC-H1A-04-006,p1_tip_seat_a,P1 A 指指尖座,PETG,2,1.56,2.16,0.25,4.3,0.5,16×10.6×14,RWC-H1A-04-006_p1_tip_seat_a_x1.stl
 A 新,RWC-H1A-04-007,p1_finger_bar_b,P1 B 指指梁,PETG,2,6.9,7.85,0.58,15.7,1.2,48.7×10.6×16,RWC-H1A-04-007_p1_finger_bar_b_x1.stl
-A 新,RWC-H1A-04-011,tip_hard,硬指指尖,PETG,4,3.62,4.72,0.48,18.9,1.9,19×13.8×23.8,RWC-H1A-04-011_tip_hard_x2.stl
+A 新,RWC-H1A-04-011,tip_hard,硬指指尖,PETG,4,3.64,4.81,0.5,19.2,2.0,19×13.8×23.9,RWC-H1A-04-011_tip_hard_x2.stl
 A 新,RWC-H1A-04-012,pad_hard,硬指指垫,TPU,4,0.74,0.74,0.1,3.0,0.4,19.9×14.8×2.2,RWC-H1A-04-012_pad_hard_x2.stl
 A 新,RWC-H1A-05-001,pelvis_l,骨盆·左半,PETG,1,143.89,154.02,13.87,154.0,13.9,132×74×66,RWC-H1A-05-001_pelvis_l_x1.stl
 A 新,RWC-H1A-05-002,pelvis_r,骨盆·右半,PETG,1,140.13,150.15,12.77,150.2,12.8,132×74×66,RWC-H1A-05-002_pelvis_r_x1.stl

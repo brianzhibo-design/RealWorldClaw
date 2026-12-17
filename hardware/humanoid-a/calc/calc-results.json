@@ -2,17 +2,17 @@
  "notes": "设计计算，没有称重、没有实测。打印件按有效体积×密度（有切片结果时用切片净重）；外购件按标称或估计。",
  "poses": {
   "rest": {
-   "mass_g": 9706,
+   "mass_g": 9711,
    "cog_mm": [
     0.2,
-    5.0,
+    5.1,
     385.9
    ],
    "tip_square": [
     [
      "右前-左前",
-     98.8,
-     14.4,
+     98.6,
+     14.3,
      2.51
     ],
     [
@@ -23,7 +23,7 @@
     ],
     [
      "左后-右后",
-     148.7,
+     148.9,
      21.1,
      3.78
     ],
@@ -37,58 +37,58 @@
    "tip_triangle": [
     [
      "右前-左前",
-     98.8,
-     14.4,
+     98.6,
+     14.3,
      2.51
     ],
     [
      "左前-后轴中点",
-     66.7,
+     66.8,
      9.8,
      1.7
     ],
     [
      "后轴中点-右前",
-     66.3,
-     9.7,
+     66.4,
+     9.8,
      1.69
     ]
    ],
    "by_module_g": {
     "all": 190,
-    "arm_l": 1322,
-    "arm_r": 1322,
+    "arm_l": 1324,
+    "arm_r": 1324,
     "base": 3301,
     "head": 764,
     "torso": 1684,
     "upper": 1123
    },
-   "printed_g": 4921,
+   "printed_g": 4926,
    "height_mm": null
   },
   "hero": {
-   "mass_g": 9706,
+   "mass_g": 9711,
    "cog_mm": [
     -0.1,
-    -3.1,
-    375.9
+    -3.0,
+    375.8
    ],
    "tip_square": [
     [
      "右前-左前",
-     106.9,
+     106.8,
      15.9,
      2.79
     ],
     [
      "左前-左后",
-     123.7,
+     123.6,
      18.2,
      3.23
     ],
     [
      "左后-右后",
-     140.6,
+     140.7,
      20.5,
      3.67
     ],
@@ -102,13 +102,13 @@
    "tip_triangle": [
     [
      "右前-左前",
-     106.9,
+     106.8,
      15.9,
      2.79
     ],
     [
      "左前-后轴中点",
-     62.8,
+     62.9,
      9.5,
      1.64
     ],
@@ -116,16 +116,16 @@
      "后轴中点-右前",
      63.0,
      9.5,
-     1.64
+     1.65
     ]
    ]
   },
   "reach": {
-   "mass_g": 9706,
+   "mass_g": 9711,
    "cog_mm": [
     1.2,
-    12.8,
-    396.3
+    13.0,
+    396.4
    ],
    "with_payload": {
     "payload_g": 300.0,
@@ -136,14 +136,14 @@
     ],
     "cog_mm": [
      7.6,
-     23.1,
+     23.3,
      401.3
     ],
     "tip_square": [
      [
       "右前-左前",
-      80.6,
-      11.4,
+      80.5,
+      11.3,
       1.97
      ],
      [
@@ -154,7 +154,7 @@
      ],
      [
       "左后-右后",
-      166.8,
+      167.0,
       22.6,
       4.08
      ],
@@ -168,19 +168,19 @@
     "tip_triangle": [
      [
       "右前-左前",
-      80.6,
-      11.4,
+      80.5,
+      11.3,
       1.97
      ],
      [
       "左前-后轴中点",
-      81.4,
+      81.5,
       11.5,
       1.99
      ],
      [
       "后轴中点-右前",
-      67.8,
+      67.9,
       9.6,
       1.66
      ]
@@ -189,7 +189,7 @@
    "tip_square": [
     [
      "右前-左前",
-     91.0,
+     90.8,
      12.9,
      2.25
     ],
@@ -201,9 +201,9 @@
     ],
     [
      "左后-右后",
-     156.5,
+     156.7,
      21.6,
-     3.87
+     3.88
     ],
     [
      "右后-右前",
@@ -215,29 +215,29 @@
    "tip_triangle": [
     [
      "右前-左前",
-     91.0,
+     90.8,
      12.9,
      2.25
     ],
     [
      "左前-后轴中点",
-     71.1,
+     71.2,
      10.2,
      1.76
     ],
     [
      "后轴中点-右前",
-     68.9,
+     69.0,
      9.9,
      1.71
     ]
    ]
   },
   "hold": {
-   "mass_g": 9706,
+   "mass_g": 9711,
    "cog_mm": [
     -0.8,
-    12.6,
+    12.8,
     398.2
    ],
    "with_payload": {
@@ -249,14 +249,14 @@
     ],
     "cog_mm": [
      4.5,
-     23.3,
+     23.5,
      404.4
     ],
     "tip_square": [
      [
       "右前-左前",
-      80.4,
-      11.3,
+      80.3,
+      11.2,
       1.95
      ],
      [
@@ -267,9 +267,9 @@
      ],
      [
       "左后-右后",
-      167.0,
-      22.4,
-      4.05
+      167.2,
+      22.5,
+      4.06
      ],
      [
       "右后-右前",
@@ -281,8 +281,8 @@
     "tip_triangle": [
      [
       "右前-左前",
-      80.4,
-      11.3,
+      80.3,
+      11.2,
       1.95
      ],
      [
@@ -295,16 +295,16 @@
       "后轴中点-右前",
       70.7,
       9.9,
-      1.71
+      1.72
      ]
     ]
    },
    "tip_square": [
     [
      "右前-左前",
-     91.1,
+     91.0,
      12.9,
-     2.25
+     2.24
     ],
     [
      "左前-左后",
@@ -314,9 +314,9 @@
     ],
     [
      "左后-右后",
-     156.3,
-     21.4,
-     3.85
+     156.5,
+     21.5,
+     3.86
     ],
     [
      "右后-右前",
@@ -328,19 +328,19 @@
    "tip_triangle": [
     [
      "右前-左前",
-     91.1,
+     91.0,
      12.9,
-     2.25
+     2.24
     ],
     [
      "左前-后轴中点",
-     69.2,
+     69.3,
      9.9,
      1.71
     ],
     [
      "后轴中点-右前",
-     70.6,
+     70.7,
      10.1,
      1.74
     ]
@@ -366,7 +366,7 @@
    },
    "10° 坡匀速": {
     "F_total_N": 20.3,
-    "F_wheel_N": 7.17,
+    "F_wheel_N": 7.18,
     "T_wheel_Nm": 0.359,
     "T_wheel_kgcm": 3.7
    }
@@ -617,27 +617,759 @@
  "arm_joints": {
   "cases": {
    "reach": {
-    "S1_Nm": 3.17,
-    "S1_kgcm": 32.3,
-    "arm_moving_g": 1314,
-    "S3_Nm": 2.03,
-    "S3_kgcm": 20.7,
-    "forearm_moving_g": 1051
+    "S1_Nm": 3.18,
+    "S1_kgcm": 32.4,
+    "arm_moving_g": 1316,
+    "S3_Nm": 2.04,
+    "S3_kgcm": 20.8,
+    "forearm_moving_g": 1054
    },
    "hold": {
-    "S1_Nm": 3.32,
-    "S1_kgcm": 33.8,
-    "arm_moving_g": 1314,
-    "S3_Nm": 2.03,
-    "S3_kgcm": 20.7,
-    "forearm_moving_g": 1051
+    "S1_Nm": 3.33,
+    "S1_kgcm": 33.9,
+    "arm_moving_g": 1316,
+    "S3_Nm": 2.04,
+    "S3_kgcm": 20.8,
+    "forearm_moving_g": 1054
    }
   },
   "payload_g": 300.0,
   "S1_servo": "STS3250（同 D 版：峰值 50 kg·cm，额定 16 kg·cm，标称）",
   "S3_servo": "ST3215 12 V（峰值 30 kg·cm，额定按 10 kg·cm 估）",
-  "S1_ratio_rated": 2.11,
-  "S3_ratio_rated": 2.07
+  "S1_ratio_rated": 2.12,
+  "S3_ratio_rated": 2.08
+ },
+ "arm_joints_s2_s4_s5": {
+  "method": "基于零位（zero）精确刚体质心与 h1.py ARM_AX 运动链（已与 reach 姿态 plug_wr 核对，误差 0.000 mm）。S2 按与 S1 相同口径把单臂线束 84 g（WIRING_G × 0.15）按比例摊入机械臂活动质量（不摊到负载上），同时给出不含线束 bare_kgcm。",
+  "servos": {
+   "ST3215": {
+    "rated_kgcm": 10.0,
+    "stall_kgcm": 30.0
+   },
+   "STS3250": {
+    "rated_kgcm": 16.0,
+    "peak_kgcm": 50.0
+   }
+  },
+  "fk_check_reach_err_mm": 0.0,
+  "S2_shoulder_roll": {
+   "arm_moving_g": 897.7,
+   "wiring_alloc_g": 84.0,
+   "kit": "P1:hard",
+   "posture": "直臂 s1=s3=s4=s5=0（S2 轴水平，最坏工况）",
+   "sweep": [
+    {
+     "s2_deg": 5,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.169,
+       "kgcm": 1.73,
+       "vs_ST3215_rated_10": 0.17,
+       "vs_ST3215_stall_30": 0.06,
+       "vs_STS3250_rated_16": 0.11,
+       "vs_STS3250_peak_50": 0.03,
+       "bare_kgcm": 1.58
+      },
+      "150": {
+       "Nm": 0.219,
+       "kgcm": 2.23,
+       "vs_ST3215_rated_10": 0.22,
+       "vs_ST3215_stall_30": 0.07,
+       "vs_STS3250_rated_16": 0.14,
+       "vs_STS3250_peak_50": 0.04,
+       "bare_kgcm": 2.09
+      },
+      "300": {
+       "Nm": 0.269,
+       "kgcm": 2.74,
+       "vs_ST3215_rated_10": 0.27,
+       "vs_ST3215_stall_30": 0.09,
+       "vs_STS3250_rated_16": 0.17,
+       "vs_STS3250_peak_50": 0.05,
+       "bare_kgcm": 2.6
+      }
+     }
+    },
+    {
+     "s2_deg": 0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.019,
+       "kgcm": 0.19,
+       "vs_ST3215_rated_10": 0.02,
+       "vs_ST3215_stall_30": 0.01,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "bare_kgcm": 0.17
+      },
+      "150": {
+       "Nm": 0.019,
+       "kgcm": 0.19,
+       "vs_ST3215_rated_10": 0.02,
+       "vs_ST3215_stall_30": 0.01,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "bare_kgcm": 0.17
+      },
+      "300": {
+       "Nm": 0.019,
+       "kgcm": 0.19,
+       "vs_ST3215_rated_10": 0.02,
+       "vs_ST3215_stall_30": 0.01,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "bare_kgcm": 0.17
+      }
+     }
+    },
+    {
+     "s2_deg": -10,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.393,
+       "kgcm": 4.0,
+       "vs_ST3215_rated_10": 0.4,
+       "vs_ST3215_stall_30": 0.13,
+       "vs_STS3250_rated_16": 0.25,
+       "vs_STS3250_peak_50": 0.08,
+       "bare_kgcm": 3.66
+      },
+      "150": {
+       "Nm": 0.492,
+       "kgcm": 5.02,
+       "vs_ST3215_rated_10": 0.5,
+       "vs_ST3215_stall_30": 0.17,
+       "vs_STS3250_rated_16": 0.31,
+       "vs_STS3250_peak_50": 0.1,
+       "bare_kgcm": 4.67
+      },
+      "300": {
+       "Nm": 0.592,
+       "kgcm": 6.03,
+       "vs_ST3215_rated_10": 0.6,
+       "vs_ST3215_stall_30": 0.2,
+       "vs_STS3250_rated_16": 0.38,
+       "vs_STS3250_peak_50": 0.12,
+       "bare_kgcm": 5.69
+      }
+     }
+    },
+    {
+     "s2_deg": -15,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.576,
+       "kgcm": 5.87,
+       "vs_ST3215_rated_10": 0.59,
+       "vs_ST3215_stall_30": 0.2,
+       "vs_STS3250_rated_16": 0.37,
+       "vs_STS3250_peak_50": 0.12,
+       "bare_kgcm": 5.37
+      },
+      "150": {
+       "Nm": 0.724,
+       "kgcm": 7.38,
+       "vs_ST3215_rated_10": 0.74,
+       "vs_ST3215_stall_30": 0.25,
+       "vs_STS3250_rated_16": 0.46,
+       "vs_STS3250_peak_50": 0.15,
+       "bare_kgcm": 6.88
+      },
+      "300": {
+       "Nm": 0.873,
+       "kgcm": 8.89,
+       "vs_ST3215_rated_10": 0.89,
+       "vs_ST3215_stall_30": 0.3,
+       "vs_STS3250_rated_16": 0.56,
+       "vs_STS3250_peak_50": 0.18,
+       "bare_kgcm": 8.39
+      }
+     }
+    },
+    {
+     "s2_deg": -20,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.755,
+       "kgcm": 7.69,
+       "vs_ST3215_rated_10": 0.77,
+       "vs_ST3215_stall_30": 0.26,
+       "vs_STS3250_rated_16": 0.48,
+       "vs_STS3250_peak_50": 0.15,
+       "bare_kgcm": 7.03
+      },
+      "150": {
+       "Nm": 0.951,
+       "kgcm": 9.69,
+       "vs_ST3215_rated_10": 0.97,
+       "vs_ST3215_stall_30": 0.32,
+       "vs_STS3250_rated_16": 0.61,
+       "vs_STS3250_peak_50": 0.19,
+       "bare_kgcm": 9.03
+      },
+      "300": {
+       "Nm": 1.147,
+       "kgcm": 11.69,
+       "vs_ST3215_rated_10": 1.17,
+       "vs_ST3215_stall_30": 0.39,
+       "vs_STS3250_rated_16": 0.73,
+       "vs_STS3250_peak_50": 0.23,
+       "bare_kgcm": 11.03
+      }
+     }
+    },
+    {
+     "s2_deg": -25,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.928,
+       "kgcm": 9.46,
+       "vs_ST3215_rated_10": 0.95,
+       "vs_ST3215_stall_30": 0.32,
+       "vs_STS3250_rated_16": 0.59,
+       "vs_STS3250_peak_50": 0.19,
+       "bare_kgcm": 8.65
+      },
+      "150": {
+       "Nm": 1.17,
+       "kgcm": 11.93,
+       "vs_ST3215_rated_10": 1.19,
+       "vs_ST3215_stall_30": 0.4,
+       "vs_STS3250_rated_16": 0.75,
+       "vs_STS3250_peak_50": 0.24,
+       "bare_kgcm": 11.12
+      },
+      "300": {
+       "Nm": 1.412,
+       "kgcm": 14.4,
+       "vs_ST3215_rated_10": 1.44,
+       "vs_ST3215_stall_30": 0.48,
+       "vs_STS3250_rated_16": 0.9,
+       "vs_STS3250_peak_50": 0.29,
+       "bare_kgcm": 13.59
+      }
+     }
+    },
+    {
+     "s2_deg": -30,
+     "by_payload_g": {
+      "0": {
+       "Nm": 1.094,
+       "kgcm": 11.15,
+       "vs_ST3215_rated_10": 1.11,
+       "vs_ST3215_stall_30": 0.37,
+       "vs_STS3250_rated_16": 0.7,
+       "vs_STS3250_peak_50": 0.22,
+       "bare_kgcm": 10.2
+      },
+      "150": {
+       "Nm": 1.38,
+       "kgcm": 14.07,
+       "vs_ST3215_rated_10": 1.41,
+       "vs_ST3215_stall_30": 0.47,
+       "vs_STS3250_rated_16": 0.88,
+       "vs_STS3250_peak_50": 0.28,
+       "bare_kgcm": 13.12
+      },
+      "300": {
+       "Nm": 1.667,
+       "kgcm": 16.99,
+       "vs_ST3215_rated_10": 1.7,
+       "vs_ST3215_stall_30": 0.57,
+       "vs_STS3250_rated_16": 1.06,
+       "vs_STS3250_peak_50": 0.34,
+       "bare_kgcm": 16.04
+      }
+     }
+    },
+    {
+     "s2_deg": -35,
+     "by_payload_g": {
+      "0": {
+       "Nm": 1.251,
+       "kgcm": 12.76,
+       "vs_ST3215_rated_10": 1.28,
+       "vs_ST3215_stall_30": 0.43,
+       "vs_STS3250_rated_16": 0.8,
+       "vs_STS3250_peak_50": 0.26,
+       "bare_kgcm": 11.67
+      },
+      "150": {
+       "Nm": 1.58,
+       "kgcm": 16.11,
+       "vs_ST3215_rated_10": 1.61,
+       "vs_ST3215_stall_30": 0.54,
+       "vs_STS3250_rated_16": 1.01,
+       "vs_STS3250_peak_50": 0.32,
+       "bare_kgcm": 15.02
+      },
+      "300": {
+       "Nm": 1.909,
+       "kgcm": 19.46,
+       "vs_ST3215_rated_10": 1.95,
+       "vs_ST3215_stall_30": 0.65,
+       "vs_STS3250_rated_16": 1.22,
+       "vs_STS3250_peak_50": 0.39,
+       "bare_kgcm": 18.37
+      }
+     }
+    },
+    {
+     "s2_deg": -45,
+     "by_payload_g": {
+      "0": {
+       "Nm": 1.537,
+       "kgcm": 15.67,
+       "vs_ST3215_rated_10": 1.57,
+       "vs_ST3215_stall_30": 0.52,
+       "vs_STS3250_rated_16": 0.98,
+       "vs_STS3250_peak_50": 0.31,
+       "bare_kgcm": 14.33
+      },
+      "150": {
+       "Nm": 1.942,
+       "kgcm": 19.8,
+       "vs_ST3215_rated_10": 1.98,
+       "vs_ST3215_stall_30": 0.66,
+       "vs_STS3250_rated_16": 1.24,
+       "vs_STS3250_peak_50": 0.4,
+       "bare_kgcm": 18.46
+      },
+      "300": {
+       "Nm": 2.348,
+       "kgcm": 23.93,
+       "vs_ST3215_rated_10": 2.39,
+       "vs_ST3215_stall_30": 0.8,
+       "vs_STS3250_rated_16": 1.5,
+       "vs_STS3250_peak_50": 0.48,
+       "bare_kgcm": 22.59
+      }
+     }
+    },
+    {
+     "s2_deg": -60,
+     "by_payload_g": {
+      "0": {
+       "Nm": 1.876,
+       "kgcm": 19.12,
+       "vs_ST3215_rated_10": 1.91,
+       "vs_ST3215_stall_30": 0.64,
+       "vs_STS3250_rated_16": 1.2,
+       "vs_STS3250_peak_50": 0.38,
+       "bare_kgcm": 17.49
+      },
+      "150": {
+       "Nm": 2.372,
+       "kgcm": 24.18,
+       "vs_ST3215_rated_10": 2.42,
+       "vs_ST3215_stall_30": 0.81,
+       "vs_STS3250_rated_16": 1.51,
+       "vs_STS3250_peak_50": 0.48,
+       "bare_kgcm": 22.55
+      },
+      "300": {
+       "Nm": 2.869,
+       "kgcm": 29.24,
+       "vs_ST3215_rated_10": 2.92,
+       "vs_ST3215_stall_30": 0.97,
+       "vs_STS3250_rated_16": 1.83,
+       "vs_STS3250_peak_50": 0.58,
+       "bare_kgcm": 27.61
+      }
+     }
+    },
+    {
+     "s2_deg": -70,
+     "by_payload_g": {
+      "0": {
+       "Nm": 2.032,
+       "kgcm": 20.71,
+       "vs_ST3215_rated_10": 2.07,
+       "vs_ST3215_stall_30": 0.69,
+       "vs_STS3250_rated_16": 1.29,
+       "vs_STS3250_peak_50": 0.41,
+       "bare_kgcm": 18.94
+      },
+      "150": {
+       "Nm": 2.57,
+       "kgcm": 26.2,
+       "vs_ST3215_rated_10": 2.62,
+       "vs_ST3215_stall_30": 0.87,
+       "vs_STS3250_rated_16": 1.64,
+       "vs_STS3250_peak_50": 0.52,
+       "bare_kgcm": 24.43
+      },
+      "300": {
+       "Nm": 3.109,
+       "kgcm": 31.69,
+       "vs_ST3215_rated_10": 3.17,
+       "vs_ST3215_stall_30": 1.06,
+       "vs_STS3250_rated_16": 1.98,
+       "vs_STS3250_peak_50": 0.63,
+       "bare_kgcm": 29.92
+      }
+     }
+    }
+   ],
+   "threshold_deg": {
+    "0": {
+     "le_10kgcm_deg": -26.6,
+     "le_15kgcm_deg": -42.6,
+     "le_16kgcm_deg": -46.2
+    },
+    "150": {
+     "le_10kgcm_deg": -20.7,
+     "le_15kgcm_deg": -32.2,
+     "le_16kgcm_deg": -34.7
+    },
+    "300": {
+     "le_10kgcm_deg": -17.0,
+     "le_15kgcm_deg": -26.1,
+     "le_16kgcm_deg": -28.1
+    }
+   },
+   "named_poses_kgcm": {
+    "rest": {
+     "0": 2.28,
+     "150": 2.85,
+     "300": 3.42
+    },
+    "ready": {
+     "0": 1.83,
+     "150": 2.24,
+     "300": 2.66
+    },
+    "reach": {
+     "0": 1.09,
+     "150": 1.35,
+     "300": 1.61
+    },
+    "handover": {
+     "0": 1.25,
+     "150": 1.57,
+     "300": 1.88
+    },
+    "wave": {
+     "0": 3.06,
+     "150": 3.78,
+     "300": 4.49
+    }
+   }
+  },
+  "S4_wrist_pitch": {
+   "posture": "s1=s2=s3=0，扫 s4 ∈ [-90°, 90°]、s5 ∈ [-150°, 150°] 取最大静力矩",
+   "by_kit": {
+    "P1:hard": {
+     "hand_only_g": 237.3,
+     "hand_with_plug_g": 264.8,
+     "tcp_mm": 108.5,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.548,
+       "kgcm": 5.58,
+       "vs_ST3215_rated_10": 0.56,
+       "vs_ST3215_stall_30": 0.19,
+       "vs_STS3250_rated_16": 0.35,
+       "vs_STS3250_peak_50": 0.11,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "150": {
+       "Nm": 0.848,
+       "kgcm": 8.65,
+       "vs_ST3215_rated_10": 0.86,
+       "vs_ST3215_stall_30": 0.29,
+       "vs_STS3250_rated_16": 0.54,
+       "vs_STS3250_peak_50": 0.17,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "300": {
+       "Nm": 1.149,
+       "kgcm": 11.72,
+       "vs_ST3215_rated_10": 1.17,
+       "vs_ST3215_stall_30": 0.39,
+       "vs_STS3250_rated_16": 0.73,
+       "vs_STS3250_peak_50": 0.23,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -150
+      }
+     },
+     "moving_g": 596.3
+    },
+    "P1:finray": {
+     "hand_only_g": 237.6,
+     "hand_with_plug_g": 265.1,
+     "tcp_mm": 120.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.548,
+       "kgcm": 5.59,
+       "vs_ST3215_rated_10": 0.56,
+       "vs_ST3215_stall_30": 0.19,
+       "vs_STS3250_rated_16": 0.35,
+       "vs_STS3250_peak_50": 0.11,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "150": {
+       "Nm": 0.866,
+       "kgcm": 8.83,
+       "vs_ST3215_rated_10": 0.88,
+       "vs_ST3215_stall_30": 0.29,
+       "vs_STS3250_rated_16": 0.55,
+       "vs_STS3250_peak_50": 0.18,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -140
+      },
+      "300": {
+       "Nm": 1.184,
+       "kgcm": 12.07,
+       "vs_ST3215_rated_10": 1.21,
+       "vs_ST3215_stall_30": 0.4,
+       "vs_STS3250_rated_16": 0.75,
+       "vs_STS3250_peak_50": 0.24,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -150
+      }
+     },
+     "moving_g": 596.7
+    },
+    "T1": {
+     "hand_only_g": 57.2,
+     "hand_with_plug_g": 84.8,
+     "tcp_mm": 124.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.31,
+       "kgcm": 3.16,
+       "vs_ST3215_rated_10": 0.32,
+       "vs_ST3215_stall_30": 0.11,
+       "vs_STS3250_rated_16": 0.2,
+       "vs_STS3250_peak_50": 0.06,
+       "worst_s4_deg": -88,
+       "worst_s5_deg": -150
+      },
+      "150": {
+       "Nm": 0.633,
+       "kgcm": 6.46,
+       "vs_ST3215_rated_10": 0.65,
+       "vs_ST3215_stall_30": 0.22,
+       "vs_STS3250_rated_16": 0.4,
+       "vs_STS3250_peak_50": 0.13,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -140
+      },
+      "300": {
+       "Nm": 0.957,
+       "kgcm": 9.76,
+       "vs_ST3215_rated_10": 0.98,
+       "vs_ST3215_stall_30": 0.33,
+       "vs_STS3250_rated_16": 0.61,
+       "vs_STS3250_peak_50": 0.2,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -130
+      }
+     },
+     "moving_g": 416.3
+    },
+    "V1": {
+     "hand_only_g": 163.0,
+     "hand_with_plug_g": 190.6,
+     "tcp_mm": 96.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.44,
+       "kgcm": 4.49,
+       "vs_ST3215_rated_10": 0.45,
+       "vs_ST3215_stall_30": 0.15,
+       "vs_STS3250_rated_16": 0.28,
+       "vs_STS3250_peak_50": 0.09,
+       "worst_s4_deg": -89,
+       "worst_s5_deg": -150
+      },
+      "150": {
+       "Nm": 0.723,
+       "kgcm": 7.37,
+       "vs_ST3215_rated_10": 0.74,
+       "vs_ST3215_stall_30": 0.25,
+       "vs_STS3250_rated_16": 0.46,
+       "vs_STS3250_peak_50": 0.15,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -130
+      },
+      "300": {
+       "Nm": 1.005,
+       "kgcm": 10.25,
+       "vs_ST3215_rated_10": 1.02,
+       "vs_ST3215_stall_30": 0.34,
+       "vs_STS3250_rated_16": 0.64,
+       "vs_STS3250_peak_50": 0.2,
+       "worst_s4_deg": -90,
+       "worst_s5_deg": -150
+      }
+     },
+     "moving_g": 522.1
+    }
+   }
+  },
+  "S5_wrist_roll": {
+   "posture": "s1=90°（S5 轴水平），扫 s5 ∈ [-150°, 150°] 取最大静力矩；负载默认在 TCP 轴线上，另附 +20 mm 偏心估",
+   "by_kit": {
+    "P1:hard": {
+     "hand_only_g": 237.3,
+     "hand_with_plug_g": 264.8,
+     "tcp_mm": 108.5,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.1
+      },
+      "150": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.4
+      },
+      "300": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.7
+      }
+     },
+     "moving_g": 457.0
+    },
+    "P1:finray": {
+     "hand_only_g": 237.6,
+     "hand_with_plug_g": 265.1,
+     "tcp_mm": 120.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.1
+      },
+      "150": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.4
+      },
+      "300": {
+       "Nm": 0.01,
+       "kgcm": 0.1,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -72,
+       "plus_20mm_eccentric_kgcm": 0.7
+      }
+     },
+     "moving_g": 457.4
+    },
+    "T1": {
+     "hand_only_g": 57.2,
+     "hand_with_plug_g": 84.8,
+     "tcp_mm": 124.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.09
+      },
+      "150": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.39
+      },
+      "300": {
+       "Nm": 0.009,
+       "kgcm": 0.09,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.01,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -76,
+       "plus_20mm_eccentric_kgcm": 0.69
+      }
+     },
+     "moving_g": 277.0
+    },
+    "V1": {
+     "hand_only_g": 163.0,
+     "hand_with_plug_g": 190.6,
+     "tcp_mm": 96.0,
+     "by_payload_g": {
+      "0": {
+       "Nm": 0.006,
+       "kgcm": 0.07,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.0,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -68,
+       "plus_20mm_eccentric_kgcm": 0.07
+      },
+      "150": {
+       "Nm": 0.006,
+       "kgcm": 0.07,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.0,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -68,
+       "plus_20mm_eccentric_kgcm": 0.37
+      },
+      "300": {
+       "Nm": 0.006,
+       "kgcm": 0.07,
+       "vs_ST3215_rated_10": 0.01,
+       "vs_ST3215_stall_30": 0.0,
+       "vs_STS3250_rated_16": 0.0,
+       "vs_STS3250_peak_50": 0.0,
+       "worst_s5_deg": -68,
+       "plus_20mm_eccentric_kgcm": 0.67
+      }
+     },
+     "moving_g": 382.8
+    }
+   }
+  }
  },
  "head_pitch": {
   "mass_g": 491,
@@ -696,7 +1428,7 @@
   "note": "只算烟囱自然对流，不计外壳散热（偏保守）。树莓派 5 芯片本身靠官方主动散热器（自带小风扇），整机不另加风扇"
  },
  "dims": {
-  "width_x": 479,
+  "width_x": 485,
   "depth_y": 498,
   "height_z": 846,
   "ground_clearance_mm": 18.8,

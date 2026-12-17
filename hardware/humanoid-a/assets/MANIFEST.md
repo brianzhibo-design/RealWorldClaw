@@ -1,11 +1,13 @@
 # RWC-H1A 发布附件清单
 
-附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-16` 归档共 `159354058` 字节，sha256 为 `3e024177026ebdfe62fde2cd9bdf394a5ac4583947db9a25b6164261f5af4f18`（与下表及文末 4 项更新文件逐字节一致；GitHub Release 附件上传与标签对齐在发布时执行）。
+附件：`RWC-H1A-print-and-cad.zip`（对应 GitHub 发布 `design-drafts-2026-12-h1a`），`2026-12-17` 归档共 `159399543` 字节，sha256 为 `067d9199fe2292ac9f6902d8871af2290648d7a8902ecc4cff38d7ddc302562f`（与下表及文末 9 项更新文件逐字节一致，总条目数 152；GitHub Release 附件上传与标签对齐在发布时执行）。
 
-- `print/`：A 版打印件 STL（文件名带图号和数量，已摆好打印朝向）；`print/H1-base/`：沿用 H1 底座的打印件（插头已打通走线腔）。
+> **重要打印数量提示（P1 夹爪 `04-0xx`）**：`print/` 下 `RWC-H1A-04-001` 至 `RWC-H1A-04-021`（P1 夹爪及硬/软指尖）文件名末尾的 `_x1` / `_x2` 表示**单只手（per-hand）**数量；制作**完整双臂整机需全部打印 ×2**（即 `04-001/002/003/004/006/007` 各 ×2，`04-005/011/012` 各 ×4，与 `bom/print-plan.csv` 整机数量一致）。选配 `V1`（`04-101/102`）与 `T1`（`04-201/202`）同样为单只手数量。
+
+- `print/`：A 版打印件 STL（文件名带图号和数量，已摆好打印朝向；`04-0xx` 为单只手数量，见上方提示）；`print/H1-base/`：沿用 H1 底座的打印件（插头已打通走线腔）。
 - `dxf/`：PC 裁切件展开、锁板切割文件。
 - `cad/`、`cad-base/`：生成脚本。
-- **硬指尖 RWC-H1A-04-011 已更新卡扣臂**（加长两侧开缝至 z = 109.4 mm 并在 z = 104.7 mm 以上开 0.8 mm 背后让位槽，顶 R0.4 切点 z = 109.0 mm；见 README 已知问题与计算书第 16.10 节；未打样，首件需实测）。
+- **2026-12-17 更新（P1 装配修复 + 硬指尖 r2）**：`RWC-H1A-04-001`（`p1_body`）两端增光轴轴向止位凸台（`−x` 盲孔 + `+x` `M2×12 PT` 挡钉 `A57`）；`04-003/004`（滑块 A/B）`A52i` 热熔螺母底孔改 `Φ3.15`；`04-011`（`tip_hard` r2）臂宽 `8.0 mm`、背后让位槽 `1.0 mm`（`R0.50` 切点 `z = 109.5`）、钩深 `0.70`、退出角 `57.99°` 并削平底面满宽贴床（`1.35 × 8.00 mm`）。见 README 已知问题与计算书第 16.10 节；**未打样，首件需实测**。
 
 | 文件 | 字节 | sha256 |
 |---|---|---|
@@ -69,14 +71,14 @@
 | print/RWC-H1A-03-006_forearm_lid_x2.stl | 2266584 | 951c964da15432b4… |
 | print/RWC-H1A-03-007_wrist_body_x2.stl | 3201084 | 91dc2ca0852cfce6… |
 | print/RWC-H1A-03-008_wrist_lid_x2.stl | 1678584 | ff00ca9104ace2ee… |
-| print/RWC-H1A-04-001_p1_body_x1.stl | 10000084 | 85548002672b40ba… |
+| print/RWC-H1A-04-001_p1_body_x1.stl | 10000084 | 5785fcc5b52836a8… |
 | print/RWC-H1A-04-002_p1_cover_x1.stl | 3000084 | d1f71fb957a5b82f… |
-| print/RWC-H1A-04-003_p1_carriage_a_x1.stl | 3000084 | 3eae2cd6303597ca… |
-| print/RWC-H1A-04-004_p1_carriage_b_x1.stl | 3000084 | 50b8d853307c1dd3… |
+| print/RWC-H1A-04-003_p1_carriage_a_x1.stl | 3000084 | 6d6f1de2a2645c18… |
+| print/RWC-H1A-04-004_p1_carriage_b_x1.stl | 2999984 | 5d3315ec253c5cce… |
 | print/RWC-H1A-04-005_p1_finger_x2.stl | 3000084 | 40cee31df02554ab… |
 | print/RWC-H1A-04-006_p1_tip_seat_a_x1.stl | 1999984 | 9e62dbe9ed4d7cda… |
 | print/RWC-H1A-04-007_p1_finger_bar_b_x1.stl | 2000084 | dad28a6fce340f3e… |
-| print/RWC-H1A-04-011_tip_hard_x2.stl | 2999984 | 751f5d7545913493… |
+| print/RWC-H1A-04-011_tip_hard_x2.stl | 3000084 | 0a45a556e9c58421… |
 | print/RWC-H1A-04-012_pad_hard_x2.stl | 1500084 | 5d7a3f172eb76424… |
 | print/RWC-H1A-04-021_tip_finray_x2.stl | 6000084 | c1b118f9bfe250f2… |
 | print/RWC-H1A-04-101_v1_base_x1.stl | 4999984 | a3f8b118f50f3dc2… |
@@ -100,13 +102,18 @@
 | print/RWC-H1A-05-015_ring_bar_x4.stl | 1909584 | 1c91d06156cec821… |
 | print/RWC-H1A-05-017_wheel_adapter_x4.stl | 750084 | ec5e3d8856de0419… |
 
-## 2026-12-16 归档更新明细（RWC-H1A-04-011 卡扣修复）
+## 2026-12-17 归档更新明细（P1 装配修复与硬指尖 r2）
 
-相对 `2026-12-14` 归档，以下 4 个文件已更新并打入本 `2026-12-16` 归档（其余 148 个条目不变）：
+相对 `2026-12-16` 归档，以下 9 个文件已更新并打入本 `2026-12-17` 归档（其余 143 个条目不变，归档总条目数保持 152）：
 
 | 归档内路径 | 字节 | 完整 sha256 | 说明 |
 |---|---|---|---|
-| print/RWC-H1A-04-011_tip_hard_x2.stl | 2999984 | `751f5d754591349318c60bad936cfd35639ac2c7af4fb29b3b9babc80ca89b98` | 加长卡扣臂并开 0.8 mm 让位槽（原 `03b42693…`） |
-| cad/hands_a.py | 47707 | `c71257125de400662645117aea43bb1fd1feadf626fac1f8f65a3a0cb43e8b15` | 更新 `TIP` 与 `tip_hard_local()` 及注释/打印说明 |
-| cad/draw_a.py | 47989 | `7d631fdc5e836bc5a9a913c32d9370ab996fe64c37ff0cb07c34a02d7d0a823f` | 更新图 `RWC-H1A-04-010` 硬指尖卡扣与打印注释 |
-| README.md | 4217 | `37024e6cc73e99a3f0322fc8f273b91b69b5b52c657a9db59b732d3c8f5d7f1f` | 同步 `hardware/humanoid-a/README.md` |
+| print/RWC-H1A-04-001_p1_body_x1.stl | 10000084 | `5785fcc5b52836a81a77388a4284c9314349d9cc270f0290800fd1def55df274` | 两端新增 45° 斜托光轴止位凸台（`−x` 盲孔 + `+x` `A57` 竖直挡钉孔，原 `85548002…`） |
+| print/RWC-H1A-04-003_p1_carriage_a_x1.stl | 3000084 | `6d6f1de2a2645c1841984823642733def829342b85b0184aae4d4746fd4b4325` | `A52i` M2.5 热熔螺母底孔 `Φ3.5 → Φ3.15`（原 `3eae2cd6…`） |
+| print/RWC-H1A-04-004_p1_carriage_b_x1.stl | 2999984 | `5d3315ec253c5cce31077f18ab826f2133d33ee00c20f6a6dfe11269aa8d966d` | `A52i` M2.5 热熔螺母底孔 `Φ3.5 → Φ3.15`（原 `50b8d853…`） |
+| print/RWC-H1A-04-011_tip_hard_x2.stl | 3000084 | `0a45a556e9c584212c2dcf775dc0851c08e082af11a5907de719b88844a27129` | 硬指尖 r2：底面削平满宽贴床 + 卡扣臂 r2（原 `751f5d75…`） |
+| cad/hands_a.py | 49927 | `89d7e38f8b4f78f28694cc0302ec275b3df1f150d7aceefc6cd80f75b8e84a43` | 更新 `p1_body`、`carriage`、`TIP`、`tip_socket_cut`、`tip_hard_local` 及注释 |
+| cad/draw_a.py | 48336 | `2591ab157a7d1bc5d76e046c9d793362c330798e0a25ce3997c48c440ae8b4bd` | 更新图 `04-000` 装配步骤与 `04-010` 硬指尖 r2 说明 |
+| cad/calc_a.py | 33811 | `7b82b865f0f67c6bf94075df416479aee4a8b38f450f52acbb2decdcb07fbf12` | 补算肩侧摆 S2、腕俯仰 S4、腕转 S5 静力矩 |
+| cad/bom_a.py | 41587 | `0961094e2509f543cb4481f5b9322c1262263b3784c93cedd72f6d42db390b49` | `F34` 改 `模型`、更新 `B05`/`A52i`、新增 `A57`、同步选配 S3 差价说明 |
+| README.md | 6824 | `a71d127b462bd90ad49e45343d5f440ee1ec382929369e7e42ce6747f5f1b434` | 同步 `hardware/humanoid-a/README.md` |
