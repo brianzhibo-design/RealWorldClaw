@@ -1,0 +1,67 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,4,R116 R216 R316 R416,1,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,USB GND isolation per PR-001 3.1
+DRAFT - unpriced / not merged into main BOM,9,R17 R20 R22 R23 R25 R113 R213 R313 R413,100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,39,R1 R7 R8 R18 R21 R24 R38 R103 R104 R106 R107 R114 R115 R151 R152 R203 R204 R206 R207 R214 R215 R251 R252 R303 R304 R306 R307 R314 R315 R351 R352 R403 R404 R406 R407 R414 R415 R451 R452,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R15,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% divider per board_h1a.hpp:40
+DRAFT - unpriced / not merged into main BOM,1,R14,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Open wire reads LOW; verify active-high hazard
+DRAFT - unpriced / not merged into main BOM,66,C2 C4 C8 C9 C14 C15 C17 C20 C21 C22 C23 C24 C25 C26 C102 C105 C111 C112 C113 C114 C115 C116 C117 C151 C152 C153 C154 C202 C205 C211 C212 C213 C214 C215 C216 C217 C251 C252 C253 C254 C302 C305 C311 C312 C313 C314 C315 C316 C317 C351 C352 C353 C354 C402 C405 C411 C412 C413 C414 C415 C416 C417 C451 C452 C453 C454,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,4,C110 C210 C310 C410,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,USB GND isolation per PR-001 3.1
+DRAFT - unpriced / not merged into main BOM,1,C1,100u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,F2,10A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Input fuse (verify rating & holder),
+DRAFT - unpriced / not merged into main BOM,33,R9 R11 R12 R26 R27 R28 R31 R32 R33 R34 R35 R36 R37 R105 R110 R112 R117 R118 R205 R210 R212 R217 R218 R305 R310 R312 R317 R318 R405 R410 R412 R417 R418,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,8,C109 C118 C209 C218 C309 C318 C409 C418,10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,9,C18 C101 C104 C201 C204 C301 C304 C401 C404,10u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,R10,12k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% bias resistor per DS00001692
+DRAFT - unpriced / not merged into main BOM,2,C12 C13,18p,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,9,R13 R111 R124 R211 R224 R311 R324 R411 R424,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,12,C10 C11 C16 C19 C103 C108 C203 C208 C303 C308 C403 C408,1u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,6,R29 R30 R120 R220 R320 R420,2.2k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1210_3225Metric,verified-core-board-lib,Power inductor (verify saturation >= 3 A),
+DRAFT - unpriced / not merged into main BOM,6,R5 R6 R121 R221 R321 R421,22,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R19,220,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R2,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R16,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% divider: 12.6 V -> 2.27 V
+DRAFT - unpriced / not merged into main BOM,2,C6 C7,22u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,Y1,24MHz (TBD-PINOUT),RWC_Core_H:Crystal_24MHz_GND24,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,24 MHz 4-pad crystal for USB2514B (verify padout & CL),
+DRAFT - unpriced / not merged into main BOM,7,Q1 Q2 Q3 Q101 Q201 Q301 Q401,2N7002,Transistor_FET:2N7002,Package_TO_SOT_SMD:SOT-23,verified-core-board-lib,"N-channel MOSFET, 60 V",
+DRAFT - unpriced / not merged into main BOM,1,F1,30A,Device:Fuse,TBD_VERIFY_BEFORE_LAYOUT,verified-core-board-lib,Input fuse (verify rating & holder),4x 8 A eFuse sum = 32 A > 30 A XT30; limit total peak or upgrade
+DRAFT - unpriced / not merged into main BOM,4,R119 R219 R319 R419,33,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,8,R122 R123 R222 R223 R322 R323 R422 R423,4.7k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,C5,4.7u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C3,47u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,2,R3 R4,5.1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,23,D3 D4 D5 D101 D103 D104 D105 D106 D201 D203 D204 D205 D206 D301 D303 D304 D305 D306 D401 D403 D404 D405 D406,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),
+DRAFT - unpriced / not merged into main BOM,1,U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,RF_Module:ESP32-S3-WROOM-1,verified-core-board-lib,"MCU module, 8 MB flash, no PSRAM",
+DRAFT - unpriced / not merged into main BOM,4,J10B J11B J12B J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,10-pin GH 1.25 mm port signal (draft pin order),Draft pin order; maps to J10B/J11B/J12B/J13B
+DRAFT - unpriced / not merged into main BOM,1,J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,3-pin JST GH 1.25 mm header (draft pin order),HARNESS TBD: missing from cables.csv (pre-ESTOP VBAT + ESTOP sense)
+DRAFT - unpriced / not merged into main BOM,1,J3,GH1.25-3P_W09,RWC_Core_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,3-pin JST GH 1.25 mm header (draft pin order),W09 from Pi 5 GPIO UART (debug/flash)
+DRAFT - unpriced / not merged into main BOM,1,J2,GH1.25-4P_W07,RWC_Core_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,4-pin JST GH 1.25 mm header (draft pin order),"W07 from power board J7 (I2C addr TBD, avoid 0x21/0x70)"
+DRAFT - unpriced / not merged into main BOM,1,J4,GH1.25-4P_W08,RWC_Core_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,4-pin JST GH 1.25 mm header (draft pin order),W08 from Pi 5 USB-A (hub upstream)
+DRAFT - unpriced / not merged into main BOM,1,J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,6-pin JST GH 1.25 mm header (draft pin order),HARNESS TBD: missing from cables.csv (back confirm btn + RGB ring)
+DRAFT - unpriced / not merged into main BOM,1,U8,MAX809STRG,RWC_Core_H:MAX809S,Package_TO_SOT_SMD:SOT-23,verified-core-board-lib,"2.93 V POR supervisor, push-pull ~RESET, 140 ms (from hardware/core-board)",
+DRAFT - unpriced / not merged into main BOM,4,J10A J11A J12A J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,6-pin Mini-Fit Jr. port power (draft pin order),Draft pin order; maps to J10A/J11A/J12A/J13A
+DRAFT - unpriced / not merged into main BOM,5,D1 D102 D202 D302 D402,SMF15A,RWC_Core_H:SMF15A,Diode_SMD:D_SOD-123F,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault),
+DRAFT - unpriced / not merged into main BOM,1,D2,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,21,U9 U103 U104 U105 U109 U154 U203 U204 U205 U209 U254 U303 U304 U305 U309 U354 U403 U404 U405 U409 U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,Single 2-input AND gate,
+DRAFT - unpriced / not merged into main BOM,8,U111 U112 U211 U212 U311 U312 U411 U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Single 3-state bus buffer, active-high OE (verify SOT-23-5 PDF)",
+DRAFT - unpriced / not merged into main BOM,4,U153 U253 U353 U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,Package_SO:VSSOP-8_2.3x2mm_P0.5mm,verified-core-board-lib,Single D flip-flop with async ~CLR and ~PRE (from hardware/core-board),
+DRAFT - unpriced / not merged into main BOM,21,U10 U106 U110 U113 U151 U152 U206 U210 U213 U251 U252 U306 U310 U313 U351 U352 U406 U410 U413 U451 U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,Package_TO_SOT_SMD:SOT-363_SC-70-6,verified-core-board-lib,"Configurable multi-function gate, Schmitt inputs",
+DRAFT - unpriced / not merged into main BOM,3,SW1 SW2 SW3,SW_Push,Switch:SW_Push,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT,verified-core-board-lib,Tactile push button,
+DRAFT - unpriced / not merged into main BOM,4,R101 R201 R301 R401,TBD-1.2A,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify against TPS2557 SLVS845 eq.
+DRAFT - unpriced / not merged into main BOM,4,C107 C207 C307 C407,TBD-100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Overcurrent blanking timer
+DRAFT - unpriced / not merged into main BOM,4,C106 C206 C306 C406,TBD-10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Soft-start slew for <=220 uF load
+DRAFT - unpriced / not merged into main BOM,4,R102 R202 R302 R402,TBD-8A,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify 8 A limit per SLVSEW5
+DRAFT - unpriced / not merged into main BOM,4,R108 R208 R308 R408,TBD-OVP1,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify ~14.5 V OVP per SLVSEW5
+DRAFT - unpriced / not merged into main BOM,4,R109 R209 R309 R409,TBD-OVP2,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify ~14.5 V OVP per SLVSEW5
+DRAFT - unpriced / not merged into main BOM,1,U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm,verified-core-board-lib,"16-bit I2C GPIO expander, addr 0x21 (A0=3V3, A1=A2=GND)",
+DRAFT - unpriced / not merged into main BOM,1,U7,TCA9546APWR,Interface_Expansion:TCA9546APW,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,verified-core-board-lib,"4-channel I2C switch, addr 0x70 (A0=A1=A2=GND)",
+DRAFT - unpriced / not merged into main BOM,1,U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,5V to 3.3V 2A synchronous buck converter,
+DRAFT - unpriced / not merged into main BOM,4,U108 U208 U308 U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-ch 0.5 pF ESD array (USB + I2C),
+DRAFT - unpriced / not merged into main BOM,4,U101 U201 U301 U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"5 V adjustable eFuse 0.5-5 A, target 1.2 A (verify SLVS845 PDF)",
+DRAFT - unpriced / not merged into main BOM,4,U102 U202 U302 U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"12 V 2.7-24 V 15 A eFuse, target 8 A (24-pin VQFN-RGE; verify SLVSEW5 PDF)",
+DRAFT - unpriced / not merged into main BOM,4,U107 U207 U307 U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"USB 2.0 1:2 switch, active-low ~OE (verify VSON-10 PDF)",
+DRAFT - unpriced / not merged into main BOM,1,J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12,verified-core-board-lib,"USB-C 2.0 16P receptacle (UFP device only, W08b)",W08b from Pi 5 USB-A; VBUS isolated from +5V rail
+DRAFT - unpriced / not merged into main BOM,1,U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,4-port USB 2.0 hub (36-pin SQFN; verify DS00001692 PDF),
+DRAFT - unpriced / not merged into main BOM,2,U3 U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,USB 2.0 ESD protection,
+DRAFT - unpriced / not merged into main BOM,1,J1,XT30_12V_IN,RWC_Core_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,"2-pin high-current header (XT30, 30 A)","W05 from power board J5 (14 AWG, 30 A)"
+DRAFT - unpriced / not merged into main BOM,1,J6,XT30_5V_IN,RWC_Core_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,"2-pin high-current header (XT30, 30 A)",HARNESS TBD: missing from cables.csv (~6.7 A max from power board 5 V buck)

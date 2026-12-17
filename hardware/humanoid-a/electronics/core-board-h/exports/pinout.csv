@@ -1,0 +1,1340 @@
+ref,value,lib_id,sheet_path,pin_num,pin_name,pin_type,net,pin_verified,footprint
+C1,100u,Device:C,/,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C1,100u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C2,100n,Device:C,/,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C2,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C3,47u,Device:C,/,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C3,47u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C4,100n,Device:C,/,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C4,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C5,4.7u,Device:C,/,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C5,4.7u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C6,22u,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C6,22u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C7,22u,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C7,22u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C8,100n,Device:C,/,1,1,passive,Net-(C8-Pad1),verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C8,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C9,100n,Device:C,/,1,1,passive,HUB_RST_N,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C9,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C10,1u,Device:C,/,1,1,passive,HUB_CRFILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C10,1u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C11,1u,Device:C,/,1,1,passive,Net-(C11-Pad1),verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C11,1u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C12,18p,Device:C,/,1,1,passive,HUB_XI,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C12,18p,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C13,18p,Device:C,/,1,1,passive,HUB_XO,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C13,18p,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C14,100n,Device:C,/,1,1,passive,ESTOP_SENSE,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C14,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C15,100n,Device:C,/,1,1,passive,VBAT_ADC,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C15,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C16,1u,Device:C,/,1,1,passive,EN,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C16,1u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C17,100n,Device:C,/,1,1,passive,~{CONFIRM},verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C17,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C18,10u,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C18,10u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C19,1u,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C19,1u,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C20,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C20,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C21,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C21,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C22,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C22,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C23,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C23,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C24,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C24,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C25,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C25,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C26,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C26,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C101,10u,Device:C,/P1_Port0_Neck,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C101,10u,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C102,100n,Device:C,/P1_Port0_Neck,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C102,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C103,1u,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/V5_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C103,1u,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C104,10u,Device:C,/P1_Port0_Neck,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C104,10u,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C105,100n,Device:C,/P1_Port0_Neck,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C105,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C106,TBD-10n,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EF12_DVDT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C106,TBD-10n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C107,TBD-100n,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EF12_ITMR,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C107,TBD-100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C108,1u,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/V12_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C108,1u,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C109,10n,Device:C,/P1_Port0_Neck,1,1,passive,DET_P1,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C109,10n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C110,100n,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/USB_GND_P,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C110,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C111,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C111,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C112,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C112,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C113,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C113,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C114,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C114,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C115,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C115,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C116,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C116,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C117,100n,Device:C,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C117,100n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C118,10n,Device:C,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/PB_FILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C118,10n,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C151,100n,Device:C,/P1_Port0_Neck/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C151,100n,Device:C,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C152,100n,Device:C,/P1_Port0_Neck/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C152,100n,Device:C,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C153,100n,Device:C,/P1_Port0_Neck/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C153,100n,Device:C,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C154,100n,Device:C,/P1_Port0_Neck/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C154,100n,Device:C,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C201,10u,Device:C,/P2_Port1_RShoulder,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C201,10u,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C202,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C202,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C203,1u,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/V5_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C203,1u,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C204,10u,Device:C,/P2_Port1_RShoulder,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C204,10u,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C205,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C205,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C206,TBD-10n,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EF12_DVDT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C206,TBD-10n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C207,TBD-100n,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EF12_ITMR,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C207,TBD-100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C208,1u,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/V12_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C208,1u,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C209,10n,Device:C,/P2_Port1_RShoulder,1,1,passive,DET_P2,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C209,10n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C210,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/USB_GND_P,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C210,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C211,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C211,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C212,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C212,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C213,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C213,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C214,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C214,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C215,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C215,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C216,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C216,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C217,100n,Device:C,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C217,100n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C218,10n,Device:C,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/PB_FILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C218,10n,Device:C,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C251,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C251,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C252,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C252,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C253,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C253,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C254,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C254,100n,Device:C,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C301,10u,Device:C,/P3_Port2_LShoulder,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C301,10u,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C302,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C302,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C303,1u,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/V5_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C303,1u,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C304,10u,Device:C,/P3_Port2_LShoulder,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C304,10u,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C305,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C305,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C306,TBD-10n,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EF12_DVDT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C306,TBD-10n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C307,TBD-100n,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EF12_ITMR,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C307,TBD-100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C308,1u,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/V12_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C308,1u,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C309,10n,Device:C,/P3_Port2_LShoulder,1,1,passive,DET_P3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C309,10n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C310,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/USB_GND_P,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C310,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C311,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C311,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C312,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C312,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C313,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C313,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C314,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C314,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C315,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C315,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C316,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C316,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C317,100n,Device:C,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C317,100n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C318,10n,Device:C,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/PB_FILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C318,10n,Device:C,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C351,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C351,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C352,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C352,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C353,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C353,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C354,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C354,100n,Device:C,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C401,10u,Device:C,/P4_Port3_Waist,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C401,10u,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C402,100n,Device:C,/P4_Port3_Waist,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C402,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C403,1u,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/V5_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C403,1u,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C404,10u,Device:C,/P4_Port3_Waist,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C404,10u,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C405,100n,Device:C,/P4_Port3_Waist,1,1,passive,+12V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C405,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C406,TBD-10n,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EF12_DVDT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C406,TBD-10n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C407,TBD-100n,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EF12_ITMR,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C407,TBD-100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C408,1u,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/V12_PORT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C408,1u,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C409,10n,Device:C,/P4_Port3_Waist,1,1,passive,DET_P4,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C409,10n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C410,100n,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/USB_GND_P,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C410,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C411,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C411,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C412,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C412,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C413,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C413,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C414,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C414,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C415,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C415,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C416,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C416,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C417,100n,Device:C,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C417,100n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C418,10n,Device:C,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/PB_FILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C418,10n,Device:C,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C451,100n,Device:C,/P4_Port3_Waist/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C451,100n,Device:C,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C452,100n,Device:C,/P4_Port3_Waist/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C452,100n,Device:C,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C453,100n,Device:C,/P4_Port3_Waist/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C453,100n,Device:C,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C454,100n,Device:C,/P4_Port3_Waist/DET_LATCH,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C454,100n,Device:C,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+D1,SMF15A,RWC_Core_H:SMF15A,/,1,A1,passive,+12V,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D1,SMF15A,RWC_Core_H:SMF15A,/,2,A2,passive,GND,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D2,SMF5.0A,Diode:SMF5V0A,/,1,A1,passive,+5V,verified-core-board-lib,Diode_SMD:D_SOD-123F
+D2,SMF5.0A,Diode:SMF5V0A,/,2,A2,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-123F
+D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,ESTOP_IN,verified-core-board-lib,Diode_SMD:D_SOD-523
+D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,VBAT_ADC,verified-core-board-lib,Diode_SMD:D_SOD-523
+D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D5,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,~{CONFIRM},verified-core-board-lib,Diode_SMD:D_SOD-523
+D5,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D101,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,1,K,passive,/P1_Port0_Neck/V5_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D101,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D102,SMF15A,RWC_Core_H:SMF15A,/P1_Port0_Neck,1,A1,passive,/P1_Port0_Neck/V12_PORT,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D102,SMF15A,RWC_Core_H:SMF15A,/P1_Port0_Neck,2,A2,passive,GND,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D103,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,1,K,passive,/P1_Port0_Neck/DET_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D103,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D104,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,1,K,passive,/P1_Port0_Neck/PREBREAK_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D104,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D105,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,1,K,passive,/P1_Port0_Neck/BUS_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D105,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D106,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,1,K,passive,/P1_Port0_Neck/ID_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D106,ESD5Z6.0T1G,Diode:ESD5Zxx,/P1_Port0_Neck,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D201,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,1,K,passive,/P2_Port1_RShoulder/V5_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D201,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D202,SMF15A,RWC_Core_H:SMF15A,/P2_Port1_RShoulder,1,A1,passive,/P2_Port1_RShoulder/V12_PORT,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D202,SMF15A,RWC_Core_H:SMF15A,/P2_Port1_RShoulder,2,A2,passive,GND,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D203,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,1,K,passive,/P2_Port1_RShoulder/DET_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D203,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D204,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,1,K,passive,/P2_Port1_RShoulder/PREBREAK_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D204,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D205,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,1,K,passive,/P2_Port1_RShoulder/BUS_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D205,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D206,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,1,K,passive,/P2_Port1_RShoulder/ID_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D206,ESD5Z6.0T1G,Diode:ESD5Zxx,/P2_Port1_RShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D301,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,1,K,passive,/P3_Port2_LShoulder/V5_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D301,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D302,SMF15A,RWC_Core_H:SMF15A,/P3_Port2_LShoulder,1,A1,passive,/P3_Port2_LShoulder/V12_PORT,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D302,SMF15A,RWC_Core_H:SMF15A,/P3_Port2_LShoulder,2,A2,passive,GND,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D303,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,1,K,passive,/P3_Port2_LShoulder/DET_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D303,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D304,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,1,K,passive,/P3_Port2_LShoulder/PREBREAK_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D304,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D305,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,1,K,passive,/P3_Port2_LShoulder/BUS_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D305,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D306,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,1,K,passive,/P3_Port2_LShoulder/ID_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D306,ESD5Z6.0T1G,Diode:ESD5Zxx,/P3_Port2_LShoulder,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D401,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,1,K,passive,/P4_Port3_Waist/V5_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D401,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D402,SMF15A,RWC_Core_H:SMF15A,/P4_Port3_Waist,1,A1,passive,/P4_Port3_Waist/V12_PORT,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D402,SMF15A,RWC_Core_H:SMF15A,/P4_Port3_Waist,2,A2,passive,GND,TBD-PINOUT,Diode_SMD:D_SOD-123F
+D403,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,1,K,passive,/P4_Port3_Waist/DET_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D403,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D404,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,1,K,passive,/P4_Port3_Waist/PREBREAK_RAW,verified-core-board-lib,Diode_SMD:D_SOD-523
+D404,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D405,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,1,K,passive,/P4_Port3_Waist/BUS_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D405,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+D406,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,1,K,passive,/P4_Port3_Waist/ID_PORT,verified-core-board-lib,Diode_SMD:D_SOD-523
+D406,ESD5Z6.0T1G,Diode:ESD5Zxx,/P4_Port3_Waist,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
+F1,30A,Device:Fuse,/,1,1,passive,Net-(F1-Pad1),verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+F1,30A,Device:Fuse,/,2,2,passive,+12V,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+F2,10A,Device:Fuse,/,1,1,passive,Net-(F2-Pad1),verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+F2,10A,Device:Fuse,/,2,2,passive,+5V,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
+H1,M3,Mechanical:MountingHole_Pad,/,1,1,input,GND,verified-core-board-lib,MountingHole:MountingHole_3.2mm_M3_Pad_Via
+H2,M3,Mechanical:MountingHole_Pad,/,1,1,input,GND,verified-core-board-lib,MountingHole:MountingHole_3.2mm_M3_Pad_Via
+H3,M3,Mechanical:MountingHole_Pad,/,1,1,input,GND,verified-core-board-lib,MountingHole:MountingHole_3.2mm_M3_Pad_Via
+H4,M3,Mechanical:MountingHole_Pad,/,1,1,input,GND,verified-core-board-lib,MountingHole:MountingHole_3.2mm_M3_Pad_Via
+J1,XT30_12V_IN,RWC_Core_H:Conn_01x02,/,1,Pin_1,passive,Net-(F1-Pad1),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J1,XT30_12V_IN,RWC_Core_H:Conn_01x02,/,2,Pin_2,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J2,GH1.25-4P_W07,RWC_Core_H:Conn_01x04,/,1,Pin_1,passive,+3V3,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J2,GH1.25-4P_W07,RWC_Core_H:Conn_01x04,/,2,Pin_2,passive,I2C_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J2,GH1.25-4P_W07,RWC_Core_H:Conn_01x04,/,3,Pin_3,passive,I2C_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J2,GH1.25-4P_W07,RWC_Core_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-3P_W09,RWC_Core_H:Conn_01x03,/,1,Pin_1,passive,U0TXD,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-3P_W09,RWC_Core_H:Conn_01x03,/,2,Pin_2,passive,U0RXD,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J3,GH1.25-3P_W09,RWC_Core_H:Conn_01x03,/,3,Pin_3,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J4,GH1.25-4P_W08,RWC_Core_H:Conn_01x04,/,1,Pin_1,passive,Net-(J4-Pad1),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J4,GH1.25-4P_W08,RWC_Core_H:Conn_01x04,/,2,Pin_2,passive,Net-(J4-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J4,GH1.25-4P_W08,RWC_Core_H:Conn_01x04,/,3,Pin_3,passive,Net-(J4-Pad3),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J4,GH1.25-4P_W08,RWC_Core_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A1,GND,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A4,VBUS,passive,Net-(C8-Pad1),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A5,CC1,bidirectional,USB_CC1,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A6,D+,bidirectional,Net-(J5-PadA6),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A7,D-,bidirectional,Net-(J5-PadA7),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A8,SBU1,bidirectional,NC,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A9,VBUS,passive,Net-(C8-Pad1),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B1,GND,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B4,VBUS,passive,Net-(C8-Pad1),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B5,CC2,bidirectional,USB_CC2,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B6,D+,bidirectional,Net-(J5-PadA6),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B7,D-,bidirectional,Net-(J5-PadA7),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B8,SBU2,bidirectional,NC,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B9,VBUS,passive,Net-(C8-Pad1),verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,SH,SHIELD,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A12,GND,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B12,GND,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
+J6,XT30_5V_IN,RWC_Core_H:Conn_01x02,/,1,Pin_1,passive,Net-(F2-Pad1),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J6,XT30_5V_IN,RWC_Core_H:Conn_01x02,/,2,Pin_2,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03,/,1,Pin_1,passive,ESTOP_IN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03,/,2,Pin_2,passive,VBAT_IN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03,/,3,Pin_3,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,1,Pin_1,passive,~{CONFIRM},generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,2,Pin_2,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,3,Pin_3,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,4,Pin_4,passive,LED_R_K,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,5,Pin_5,passive,LED_G_K,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J8,GH1.25-6P_UI,RWC_Core_H:Conn_01x06,/,6,Pin_6,passive,LED_B_K,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,1,Pin_1,passive,/P1_Port0_Neck/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,2,Pin_2,passive,/P1_Port0_Neck/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,3,Pin_3,passive,/P1_Port0_Neck/V5_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,5,Pin_5,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P1_Port0_Neck,6,Pin_6,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,1,Pin_1,passive,/P1_Port0_Neck/USB_P_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,2,Pin_2,passive,/P1_Port0_Neck/USB_P_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,3,Pin_3,passive,/P1_Port0_Neck/USB_GND_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,4,Pin_4,passive,/P1_Port0_Neck/BUS_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,5,Pin_5,passive,/P1_Port0_Neck/ID_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,6,Pin_6,passive,/P1_Port0_Neck/DET_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,7,Pin_7,passive,P1_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,8,Pin_8,passive,P1_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,9,Pin_9,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,10,Pin_10,passive,/P1_Port0_Neck/PREBREAK_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J10B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P1_Port0_Neck,MP,MountPin,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,1,Pin_1,passive,/P4_Port3_Waist/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,2,Pin_2,passive,/P4_Port3_Waist/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,3,Pin_3,passive,/P4_Port3_Waist/V5_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,5,Pin_5,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P4_Port3_Waist,6,Pin_6,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,1,Pin_1,passive,/P4_Port3_Waist/USB_P_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,2,Pin_2,passive,/P4_Port3_Waist/USB_P_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,3,Pin_3,passive,/P4_Port3_Waist/USB_GND_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,4,Pin_4,passive,/P4_Port3_Waist/BUS_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,5,Pin_5,passive,/P4_Port3_Waist/ID_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,6,Pin_6,passive,/P4_Port3_Waist/DET_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,7,Pin_7,passive,P4_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,8,Pin_8,passive,P4_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,9,Pin_9,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,10,Pin_10,passive,/P4_Port3_Waist/PREBREAK_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J11B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P4_Port3_Waist,MP,MountPin,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,1,Pin_1,passive,/P2_Port1_RShoulder/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,2,Pin_2,passive,/P2_Port1_RShoulder/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,3,Pin_3,passive,/P2_Port1_RShoulder/V5_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,5,Pin_5,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P2_Port1_RShoulder,6,Pin_6,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,1,Pin_1,passive,/P2_Port1_RShoulder/USB_P_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,2,Pin_2,passive,/P2_Port1_RShoulder/USB_P_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,3,Pin_3,passive,/P2_Port1_RShoulder/USB_GND_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,4,Pin_4,passive,/P2_Port1_RShoulder/BUS_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,5,Pin_5,passive,/P2_Port1_RShoulder/ID_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,6,Pin_6,passive,/P2_Port1_RShoulder/DET_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,7,Pin_7,passive,P2_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,8,Pin_8,passive,P2_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,9,Pin_9,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,10,Pin_10,passive,/P2_Port1_RShoulder/PREBREAK_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J12B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P2_Port1_RShoulder,MP,MountPin,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,1,Pin_1,passive,/P3_Port2_LShoulder/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,2,Pin_2,passive,/P3_Port2_LShoulder/V12_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,3,Pin_3,passive,/P3_Port2_LShoulder/V5_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,5,Pin_5,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13A,Mini-Fit_Jr_6P,RWC_Core_H:Conn_02x03,/P3_Port2_LShoulder,6,Pin_6,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,1,Pin_1,passive,/P3_Port2_LShoulder/USB_P_DP,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,2,Pin_2,passive,/P3_Port2_LShoulder/USB_P_DN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,3,Pin_3,passive,/P3_Port2_LShoulder/USB_GND_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,4,Pin_4,passive,/P3_Port2_LShoulder/BUS_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,5,Pin_5,passive,/P3_Port2_LShoulder/ID_PORT,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,6,Pin_6,passive,/P3_Port2_LShoulder/DET_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,7,Pin_7,passive,P3_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,8,Pin_8,passive,P3_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,9,Pin_9,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,10,Pin_10,passive,/P3_Port2_LShoulder/PREBREAK_RAW,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+J13B,GH1.25-10P,RWC_Core_H:Conn_01x10_MountingPin,/P3_Port2_LShoulder,MP,MountPin,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+L1,2.2uH,Device:L,/,1,1,passive,Net-(L1-Pad1),verified-core-board-lib,Inductor_SMD:L_1210_3225Metric
+L1,2.2uH,Device:L,/,2,2,passive,+3V3,verified-core-board-lib,Inductor_SMD:L_1210_3225Metric
+Q1,2N7002,Transistor_FET:2N7002,/,1,G,input,Net-(Q1-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q1,2N7002,Transistor_FET:2N7002,/,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q1,2N7002,Transistor_FET:2N7002,/,3,D,passive,Net-(Q1-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q2,2N7002,Transistor_FET:2N7002,/,1,G,input,Net-(Q2-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q2,2N7002,Transistor_FET:2N7002,/,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q2,2N7002,Transistor_FET:2N7002,/,3,D,passive,Net-(Q2-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q3,2N7002,Transistor_FET:2N7002,/,1,G,input,Net-(Q3-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q3,2N7002,Transistor_FET:2N7002,/,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q3,2N7002,Transistor_FET:2N7002,/,3,D,passive,Net-(Q3-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q101,2N7002,Transistor_FET:2N7002,/P1_Port0_Neck,1,G,input,Net-(Q101-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q101,2N7002,Transistor_FET:2N7002,/P1_Port0_Neck,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q101,2N7002,Transistor_FET:2N7002,/P1_Port0_Neck,3,D,passive,P1_FLT_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q201,2N7002,Transistor_FET:2N7002,/P2_Port1_RShoulder,1,G,input,Net-(Q201-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q201,2N7002,Transistor_FET:2N7002,/P2_Port1_RShoulder,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q201,2N7002,Transistor_FET:2N7002,/P2_Port1_RShoulder,3,D,passive,P2_FLT_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q301,2N7002,Transistor_FET:2N7002,/P3_Port2_LShoulder,1,G,input,Net-(Q301-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q301,2N7002,Transistor_FET:2N7002,/P3_Port2_LShoulder,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q301,2N7002,Transistor_FET:2N7002,/P3_Port2_LShoulder,3,D,passive,P3_FLT_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q401,2N7002,Transistor_FET:2N7002,/P4_Port3_Waist,1,G,input,Net-(Q401-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q401,2N7002,Transistor_FET:2N7002,/P4_Port3_Waist,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q401,2N7002,Transistor_FET:2N7002,/P4_Port3_Waist,3,D,passive,P4_FLT_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+R1,100k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R1,100k,Device:R,/,2,2,passive,Net-(R1-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R2,22k,Device:R,/,1,1,passive,Net-(R1-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R2,22k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R3,5.1k,Device:R,/,1,1,passive,USB_CC1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R3,5.1k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R4,5.1k,Device:R,/,1,1,passive,USB_CC2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R4,5.1k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R5,22,Device:R,/,1,1,passive,Net-(R5-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R5,22,Device:R,/,2,2,passive,USB_DN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R6,22,Device:R,/,1,1,passive,Net-(R6-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R6,22,Device:R,/,2,2,passive,USB_DP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R7,100k,Device:R,/,1,1,passive,Net-(J4-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R7,100k,Device:R,/,2,2,passive,HUB_VBUS_DET,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R8,100k,Device:R,/,1,1,passive,HUB_VBUS_DET,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R8,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R9,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R9,10k,Device:R,/,2,2,passive,HUB_RST_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R10,12k,Device:R,/,1,1,passive,HUB_RBIAS,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R10,12k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R11,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R11,10k,Device:R,/,2,2,passive,HUB_LPWR,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,10k,Device:R,/,1,1,passive,HUB_NREM1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k,Device:R,/,1,1,passive,ESTOP_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k,Device:R,/,2,2,passive,ESTOP_SENSE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R14,100k,Device:R,/,1,1,passive,ESTOP_SENSE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R14,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R15,100k,Device:R,/,1,1,passive,VBAT_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R15,100k,Device:R,/,2,2,passive,VBAT_ADC,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R16,22k,Device:R,/,1,1,passive,VBAT_ADC,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R16,22k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R17,100,Device:R,/,1,1,passive,LED_R,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R17,100,Device:R,/,2,2,passive,Net-(Q1-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R18,100k,Device:R,/,1,1,passive,Net-(Q1-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R18,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R19,220,Device:R,/,1,1,passive,LED_R_K,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R19,220,Device:R,/,2,2,passive,Net-(Q1-Pad3),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R20,100,Device:R,/,1,1,passive,LED_G,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R20,100,Device:R,/,2,2,passive,Net-(Q2-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R21,100k,Device:R,/,1,1,passive,Net-(Q2-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R21,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R22,100,Device:R,/,1,1,passive,LED_G_K,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R22,100,Device:R,/,2,2,passive,Net-(Q2-Pad3),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R23,100,Device:R,/,1,1,passive,LED_B,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R23,100,Device:R,/,2,2,passive,Net-(Q3-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R24,100k,Device:R,/,1,1,passive,Net-(Q3-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R24,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R25,100,Device:R,/,1,1,passive,LED_B_K,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R25,100,Device:R,/,2,2,passive,Net-(Q3-Pad3),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R26,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R26,10k,Device:R,/,2,2,passive,EN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R27,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R27,10k,Device:R,/,2,2,passive,IO0_BOOT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R28,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R28,10k,Device:R,/,2,2,passive,~{CONFIRM},verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R29,2.2k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R29,2.2k,Device:R,/,2,2,passive,I2C_SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R30,2.2k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R30,2.2k,Device:R,/,2,2,passive,I2C_SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R31,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R31,10k,Device:R,/,2,2,passive,BUS_A_RX,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R32,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R32,10k,Device:R,/,2,2,passive,BUS_B_RX,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R33,10k,Device:R,/,1,1,passive,BUS_A_DIR,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R33,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R34,10k,Device:R,/,1,1,passive,BUS_B_DIR,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R34,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R35,10k,Device:R,/,1,1,passive,LATCH_RST,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R35,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R36,10k,Device:R,/,1,1,passive,SYS_ARM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R36,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R37,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R37,10k,Device:R,/,2,2,passive,~{EXP_INT},verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R38,100k,Device:R,/,1,1,passive,EXP_P17,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R38,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R101,TBD-1.2A,Device:R,/P1_Port0_Neck,1,1,passive,Net-(R101-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R101,TBD-1.2A,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R102,TBD-8A,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EF12_ILM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R102,TBD-8A,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R103,100k,Device:R,/P1_Port0_Neck,1,1,passive,P1_EN5,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R103,100k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R104,100k,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EN_5V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R104,100k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R105,10k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R105,10k,Device:R,/P1_Port0_Neck,2,2,passive,P1_FLT_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R106,100k,Device:R,/P1_Port0_Neck,1,1,passive,P1_EN12,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R106,100k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R107,100k,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EN_12V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R107,100k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R108,TBD-OVP1,Device:R,/P1_Port0_Neck,1,1,passive,+12V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R108,TBD-OVP1,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R109,TBD-OVP2,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R109,TBD-OVP2,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R110,10k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R110,10k,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R111,1k,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R111,1k,Device:R,/P1_Port0_Neck,2,2,passive,DET_P1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R112,10k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R112,10k,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R113,100,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/LATCH_TRIP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R113,100,Device:R,/P1_Port0_Neck,2,2,passive,Net-(Q101-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R114,100k,Device:R,/P1_Port0_Neck,1,1,passive,Net-(Q101-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R114,100k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R115,100k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R115,100k,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/USB_OE_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R116,1,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/USB_GND_P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R116,1,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R117,10k,Device:R,/P1_Port0_Neck,1,1,passive,SEL_P1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R117,10k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R118,10k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R118,10k,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R119,33,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R119,33,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/BUS_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R120,2.2k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R120,2.2k,Device:R,/P1_Port0_Neck,2,2,passive,ID_P1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R121,22,Device:R,/P1_Port0_Neck,1,1,passive,ID_P1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R121,22,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/ID_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R122,4.7k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R122,4.7k,Device:R,/P1_Port0_Neck,2,2,passive,P1_SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R123,4.7k,Device:R,/P1_Port0_Neck,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R123,4.7k,Device:R,/P1_Port0_Neck,2,2,passive,P1_SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R124,1k,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R124,1k,Device:R,/P1_Port0_Neck,2,2,passive,/P1_Port0_Neck/PB_FILT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R151,100k,Device:R,/P1_Port0_Neck/DET_LATCH,1,1,passive,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R151,100k,Device:R,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R152,100k,Device:R,/P1_Port0_Neck/DET_LATCH,1,1,passive,/P1_Port0_Neck/DET_LATCH/CLK_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R152,100k,Device:R,/P1_Port0_Neck/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R201,TBD-1.2A,Device:R,/P2_Port1_RShoulder,1,1,passive,Net-(R201-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R201,TBD-1.2A,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R202,TBD-8A,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EF12_ILM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R202,TBD-8A,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R203,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,P2_EN5,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R203,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R204,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EN_5V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R204,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R205,10k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R205,10k,Device:R,/P2_Port1_RShoulder,2,2,passive,P2_FLT_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R206,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,P2_EN12,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R206,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R207,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EN_12V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R207,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R208,TBD-OVP1,Device:R,/P2_Port1_RShoulder,1,1,passive,+12V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R208,TBD-OVP1,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R209,TBD-OVP2,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R209,TBD-OVP2,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R210,10k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R210,10k,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R211,1k,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R211,1k,Device:R,/P2_Port1_RShoulder,2,2,passive,DET_P2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R212,10k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R212,10k,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R213,100,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/LATCH_TRIP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R213,100,Device:R,/P2_Port1_RShoulder,2,2,passive,Net-(Q201-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R214,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,Net-(Q201-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R214,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R215,100k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R215,100k,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/USB_OE_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R216,1,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/USB_GND_P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R216,1,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R217,10k,Device:R,/P2_Port1_RShoulder,1,1,passive,SEL_P2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R217,10k,Device:R,/P2_Port1_RShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R218,10k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R218,10k,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R219,33,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R219,33,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/BUS_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R220,2.2k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R220,2.2k,Device:R,/P2_Port1_RShoulder,2,2,passive,ID_P2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R221,22,Device:R,/P2_Port1_RShoulder,1,1,passive,ID_P2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R221,22,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/ID_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R222,4.7k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R222,4.7k,Device:R,/P2_Port1_RShoulder,2,2,passive,P2_SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R223,4.7k,Device:R,/P2_Port1_RShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R223,4.7k,Device:R,/P2_Port1_RShoulder,2,2,passive,P2_SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R224,1k,Device:R,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R224,1k,Device:R,/P2_Port1_RShoulder,2,2,passive,/P2_Port1_RShoulder/PB_FILT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R251,100k,Device:R,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R251,100k,Device:R,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R252,100k,Device:R,/P2_Port1_RShoulder/DET_LATCH,1,1,passive,/P2_Port1_RShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R252,100k,Device:R,/P2_Port1_RShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R301,TBD-1.2A,Device:R,/P3_Port2_LShoulder,1,1,passive,Net-(R301-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R301,TBD-1.2A,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R302,TBD-8A,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EF12_ILM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R302,TBD-8A,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R303,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,P3_EN5,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R303,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R304,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EN_5V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R304,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R305,10k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R305,10k,Device:R,/P3_Port2_LShoulder,2,2,passive,P3_FLT_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R306,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,P3_EN12,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R306,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R307,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EN_12V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R307,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R308,TBD-OVP1,Device:R,/P3_Port2_LShoulder,1,1,passive,+12V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R308,TBD-OVP1,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R309,TBD-OVP2,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R309,TBD-OVP2,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R310,10k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R310,10k,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R311,1k,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R311,1k,Device:R,/P3_Port2_LShoulder,2,2,passive,DET_P3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R312,10k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R312,10k,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R313,100,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/LATCH_TRIP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R313,100,Device:R,/P3_Port2_LShoulder,2,2,passive,Net-(Q301-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R314,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,Net-(Q301-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R314,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R315,100k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R315,100k,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/USB_OE_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R316,1,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/USB_GND_P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R316,1,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R317,10k,Device:R,/P3_Port2_LShoulder,1,1,passive,SEL_P3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R317,10k,Device:R,/P3_Port2_LShoulder,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R318,10k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R318,10k,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R319,33,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R319,33,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/BUS_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R320,2.2k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R320,2.2k,Device:R,/P3_Port2_LShoulder,2,2,passive,ID_P3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R321,22,Device:R,/P3_Port2_LShoulder,1,1,passive,ID_P3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R321,22,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/ID_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R322,4.7k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R322,4.7k,Device:R,/P3_Port2_LShoulder,2,2,passive,P3_SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R323,4.7k,Device:R,/P3_Port2_LShoulder,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R323,4.7k,Device:R,/P3_Port2_LShoulder,2,2,passive,P3_SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R324,1k,Device:R,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R324,1k,Device:R,/P3_Port2_LShoulder,2,2,passive,/P3_Port2_LShoulder/PB_FILT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R351,100k,Device:R,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R351,100k,Device:R,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R352,100k,Device:R,/P3_Port2_LShoulder/DET_LATCH,1,1,passive,/P3_Port2_LShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R352,100k,Device:R,/P3_Port2_LShoulder/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R401,TBD-1.2A,Device:R,/P4_Port3_Waist,1,1,passive,Net-(R401-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R401,TBD-1.2A,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R402,TBD-8A,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EF12_ILM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R402,TBD-8A,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R403,100k,Device:R,/P4_Port3_Waist,1,1,passive,P4_EN5,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R403,100k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R404,100k,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EN_5V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R404,100k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R405,10k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R405,10k,Device:R,/P4_Port3_Waist,2,2,passive,P4_FLT_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R406,100k,Device:R,/P4_Port3_Waist,1,1,passive,P4_EN12,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R406,100k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R407,100k,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EN_12V_EFF,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R407,100k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R408,TBD-OVP1,Device:R,/P4_Port3_Waist,1,1,passive,+12V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R408,TBD-OVP1,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R409,TBD-OVP2,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/EF12_OVP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R409,TBD-OVP2,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R410,10k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R410,10k,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R411,1k,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/DET_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R411,1k,Device:R,/P4_Port3_Waist,2,2,passive,DET_P4,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R412,10k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R412,10k,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R413,100,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/LATCH_TRIP,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R413,100,Device:R,/P4_Port3_Waist,2,2,passive,Net-(Q401-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R414,100k,Device:R,/P4_Port3_Waist,1,1,passive,Net-(Q401-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R414,100k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R415,100k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R415,100k,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/USB_OE_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R416,1,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/USB_GND_P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R416,1,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R417,10k,Device:R,/P4_Port3_Waist,1,1,passive,SEL_P4,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R417,10k,Device:R,/P4_Port3_Waist,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R418,10k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R418,10k,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R419,33,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/BUS_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R419,33,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/BUS_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R420,2.2k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R420,2.2k,Device:R,/P4_Port3_Waist,2,2,passive,ID_P4,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R421,22,Device:R,/P4_Port3_Waist,1,1,passive,ID_P4,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R421,22,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/ID_PORT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R422,4.7k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R422,4.7k,Device:R,/P4_Port3_Waist,2,2,passive,P4_SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R423,4.7k,Device:R,/P4_Port3_Waist,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R423,4.7k,Device:R,/P4_Port3_Waist,2,2,passive,P4_SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R424,1k,Device:R,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/PREBREAK_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R424,1k,Device:R,/P4_Port3_Waist,2,2,passive,/P4_Port3_Waist/PB_FILT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R451,100k,Device:R,/P4_Port3_Waist/DET_LATCH,1,1,passive,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R451,100k,Device:R,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R452,100k,Device:R,/P4_Port3_Waist/DET_LATCH,1,1,passive,/P4_Port3_Waist/DET_LATCH/CLK_INT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R452,100k,Device:R,/P4_Port3_Waist/DET_LATCH,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+SW1,SW_Push,Switch:SW_Push,/,1,1,passive,EN,verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+SW1,SW_Push,Switch:SW_Push,/,2,2,passive,GND,verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+SW2,SW_Push,Switch:SW_Push,/,1,1,passive,IO0_BOOT,verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+SW2,SW_Push,Switch:SW_Push,/,2,2,passive,GND,verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+SW3,SW_Push,Switch:SW_Push,/,1,1,passive,~{CONFIRM},verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+SW3,SW_Push,Switch:SW_Push,/,2,2,passive,GND,verified-core-board-lib,Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT
+TP1,U0TXD,Connector:TestPoint,/,1,1,passive,U0TXD,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP2,U0RXD,Connector:TestPoint,/,1,1,passive,U0RXD,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP3,EN,Connector:TestPoint,/,1,1,passive,EN,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP4,IO0_BOOT,Connector:TestPoint,/,1,1,passive,IO0_BOOT,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP5,~{EXP_INT},Connector:TestPoint,/,1,1,passive,~{EXP_INT},verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP6,EXP_P17,Connector:TestPoint,/,1,1,passive,EXP_P17,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP7,~{RST_SYS},Connector:TestPoint,/,1,1,passive,~{RST_SYS},verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP8,+12V,Connector:TestPoint,/,1,1,passive,+12V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP9,+5V,Connector:TestPoint,/,1,1,passive,+5V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP10,+3V3,Connector:TestPoint,/,1,1,passive,+3V3,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP11,GND,Connector:TestPoint,/,1,1,passive,GND,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP101,DET_OK,Connector:TestPoint,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/DET_OK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP102,PORT_ARMED,Connector:TestPoint,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP201,DET_OK,Connector:TestPoint,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/DET_OK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP202,PORT_ARMED,Connector:TestPoint,/P2_Port1_RShoulder,1,1,passive,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP301,DET_OK,Connector:TestPoint,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/DET_OK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP302,PORT_ARMED,Connector:TestPoint,/P3_Port2_LShoulder,1,1,passive,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP401,DET_OK,Connector:TestPoint,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/DET_OK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP402,PORT_ARMED,Connector:TestPoint,/P4_Port3_Waist,1,1,passive,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,1,GND,power_in,GND,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,2,3V3,power_in,+3V3,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,3,EN,input,EN,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,4,IO4,bidirectional,BUS_B_TX,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,5,IO5,bidirectional,BUS_B_RX,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,6,IO6,bidirectional,BUS_B_DIR,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,7,IO7,bidirectional,SEL_P4,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,8,IO15,bidirectional,SEL_P1,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,9,IO16,bidirectional,BUS_A_DIR,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,10,IO17,bidirectional,BUS_A_TX,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,11,IO18,bidirectional,BUS_A_RX,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,12,IO8,bidirectional,I2C_SDA,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,13,USB_D-,bidirectional,USB_DN,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,14,USB_D+,bidirectional,USB_DP,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,15,IO3,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,16,IO46,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,17,IO9,bidirectional,I2C_SCL,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,18,IO10,bidirectional,ID_P1,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,19,IO11,bidirectional,ID_P2,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,20,IO12,bidirectional,ID_P3,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,21,IO13,bidirectional,SEL_P2,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,22,IO14,bidirectional,SEL_P3,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,23,IO21,bidirectional,ID_P4,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,24,IO47,bidirectional,~{CONFIRM},verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,25,IO48,bidirectional,SYS_ARM,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,26,IO45,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,27,IO0,bidirectional,IO0_BOOT,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,28,IO35,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,29,IO36,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,30,IO37,bidirectional,NC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,31,IO38,bidirectional,DET_P1,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,32,IO39,bidirectional,DET_P2,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,33,IO40,bidirectional,DET_P3,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,34,IO41,bidirectional,DET_P4,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,35,IO42,bidirectional,ESTOP_SENSE,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,36,RXD0,bidirectional,U0RXD,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,37,TXD0,bidirectional,U0TXD,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,38,IO2,bidirectional,LATCH_RST,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,39,IO1,bidirectional,VBAT_ADC,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,40,GND,passive,GND,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,41,GND,passive,GND,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,1,EN,input,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,3,SW,power_out,Net-(L1-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,4,VIN,power_in,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U2,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,5,FB,input,Net-(R1-Pad2),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,1,I/O1,passive,Net-(J5-PadA7),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,2,GND,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,3,I/O2,passive,Net-(J5-PadA6),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,4,I/O2,passive,Net-(R6-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,5,VBUS,passive,Net-(C8-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U3,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,6,I/O1,passive,Net-(R5-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,1,USBDP_UP,bidirectional,HUB_UP_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,2,USBDM_UP,bidirectional,HUB_UP_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,3,VBUS_DET,input,HUB_VBUS_DET,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,4,~{RESET},input,HUB_RST_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,5,XTALIN,input,HUB_XI,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,6,XTALOUT,output,HUB_XO,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,7,RBIAS,passive,HUB_RBIAS,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,8,CFG_SEL0,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,9,CFG_SEL1,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,10,LOCAL_PWR,input,HUB_LPWR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,11,USBDP_DN1,bidirectional,P1_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,12,USBDM_DN1,bidirectional,P1_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,13,USBDP_DN2,bidirectional,P2_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,14,USBDM_DN2,bidirectional,P2_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,15,USBDP_DN3,bidirectional,P3_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,16,USBDM_DN3,bidirectional,P3_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,17,USBDP_DN4,bidirectional,P4_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,18,USBDM_DN4,bidirectional,P4_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,19,NON_REM1,input,HUB_NREM1,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,20,CRFILT,passive,HUB_CRFILT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,21,VDD33,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,22,VDDA33,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,23,PLLFILT,passive,Net-(C11-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B (TBD-PINOUT),RWC_Core_H:USB2514B,/,24,VSS_EP,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,1,I/O1,passive,Net-(J4-Pad2),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,2,GND,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,3,I/O2,passive,Net-(J4-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,4,I/O2,passive,HUB_UP_DP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,5,VBUS,passive,Net-(J4-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,6,I/O1,passive,HUB_UP_DN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,1,~{INT},open_collector,~{EXP_INT},verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,2,A1,input,GND,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,3,A2,input,GND,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,4,P00,bidirectional,P1_EN5,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,5,P01,bidirectional,P2_EN5,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,6,P02,bidirectional,P3_EN5,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,7,P03,bidirectional,P4_EN5,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,8,P04,bidirectional,P1_EN12,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,9,P05,bidirectional,P2_EN12,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,10,P06,bidirectional,P3_EN12,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,11,P07,bidirectional,P4_EN12,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,12,GND,power_in,GND,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,13,P10,bidirectional,P1_FLT_N,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,14,P11,bidirectional,P2_FLT_N,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,15,P12,bidirectional,P3_FLT_N,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,16,P13,bidirectional,P4_FLT_N,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,17,P14,bidirectional,LED_R,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,18,P15,bidirectional,LED_G,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,19,P16,bidirectional,LED_B,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,20,P17,bidirectional,EXP_P17,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,21,A0,input,+3V3,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,22,SCL,input,I2C_SCL,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,23,SDA,bidirectional,I2C_SDA,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,24,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,1,A0,input,GND,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,2,A1,input,GND,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,3,~{RESET},input,~{RST_SYS},verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,4,SD0,bidirectional,P1_SDA,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,5,SC0,bidirectional,P1_SCL,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,6,SD1,bidirectional,P2_SDA,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,7,SC1,bidirectional,P2_SCL,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,8,GND,power_in,GND,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,9,SD2,bidirectional,P3_SDA,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,10,SC2,bidirectional,P3_SCL,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,11,SD3,bidirectional,P4_SDA,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,12,SC3,bidirectional,P4_SCL,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,13,A2,input,GND,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,14,SCL,bidirectional,I2C_SCL,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,15,SDA,bidirectional,I2C_SDA,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U7,TCA9546APWR,Interface_Expansion:TCA9546APW,/,16,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U8,MAX809STRG,RWC_Core_H:MAX809S,/,1,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+U8,MAX809STRG,RWC_Core_H:MAX809S,/,2,~{RESET},output,POR_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+U8,MAX809STRG,RWC_Core_H:MAX809S,/,3,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,1,1,input,POR_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,2,2,input,SYS_ARM,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,4,4,output,RST_A,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,1,IN1,input,RST_A,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,4,Y,output,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,6,IN2,input,ESTOP_SENSE,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,1,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,2,IN,power_in,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,3,IN,passive,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,4,EN,input,/P1_Port0_Neck/EN_5V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,5,ILIM,passive,Net-(R101-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,6,OUT,power_out,/P1_Port0_Neck/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,7,OUT,passive,/P1_Port0_Neck/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,8,~{FAULT},open_collector,P1_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U101,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,9,PAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,1,IN,power_in,+12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,2,EN/UVLO,input,/P1_Port0_Neck/EN_12V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,3,OVP,input,/P1_Port0_Neck/EF12_OVP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,4,ILM,passive,/P1_Port0_Neck/EF12_ILM,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,5,DVDT,passive,/P1_Port0_Neck/EF12_DVDT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,6,ITIMER,passive,/P1_Port0_Neck/EF12_ITMR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,7,OUT,power_out,/P1_Port0_Neck/V12_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,8,~{FLT},open_collector,P1_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,9,PGTH,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,10,IMON,output,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,11,SWEN,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,12,TMP,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,13,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U102,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P1_Port0_Neck,14,EPAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U103,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,1,1,input,P1_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U103,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,2,2,input,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U103,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U103,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,4,4,output,/P1_Port0_Neck/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U103,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U104,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,1,1,input,P1_EN12,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U104,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,2,2,input,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U104,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U104,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,4,4,output,/P1_Port0_Neck/EN_12V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U104,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U105,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,1,1,input,SEL_P1,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U105,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,2,2,input,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U105,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U105,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,4,4,output,/P1_Port0_Neck/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U105,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,1,IN1,input,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,4,Y,output,/P1_Port0_Neck/USB_OE_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U106,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,6,IN2,input,/P1_Port0_Neck/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,1,1D+,bidirectional,/P1_Port0_Neck/USB_P_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,2,1D-,bidirectional,/P1_Port0_Neck/USB_P_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,3,2D+,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,4,2D-,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,5,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,6,~{OE},input,/P1_Port0_Neck/USB_OE_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,7,D-,bidirectional,P1_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,8,D+,bidirectional,P1_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,9,S,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U107,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P1_Port0_Neck,10,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,1,D1+,passive,/P1_Port0_Neck/USB_P_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,2,D1-,passive,/P1_Port0_Neck/USB_P_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,3,GND,power_in,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,4,D2+,passive,P1_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,5,D2-,passive,P1_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U108,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P1_Port0_Neck,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U109,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,1,1,input,/P1_Port0_Neck/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U109,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,2,2,input,BUS_A_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U109,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U109,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,4,4,output,/P1_Port0_Neck/TX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U109,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,1,IN1,input,/P1_Port0_Neck/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,4,Y,output,/P1_Port0_Neck/RX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U110,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,6,IN2,input,BUS_A_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U111,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,1,OE,input,/P1_Port0_Neck/TX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U111,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,2,A,input,BUS_A_TX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U111,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U111,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,4,Y,tri_state,/P1_Port0_Neck/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U111,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U112,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,1,OE,input,/P1_Port0_Neck/RX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U112,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,2,A,input,/P1_Port0_Neck/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U112,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U112,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,4,Y,tri_state,BUS_A_RX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U112,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P1_Port0_Neck,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,1,IN1,input,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,4,Y,output,/P1_Port0_Neck/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U113,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck,6,IN2,input,/P1_Port0_Neck/PB_FILT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,1,IN1,input,/P1_Port0_Neck/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,4,Y,output,/P1_Port0_Neck/DET_OK,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U151,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,6,IN2,input,DET_P1,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,1,IN1,input,LATCH_RST,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,4,Y,output,/P1_Port0_Neck/DET_LATCH/CLK_INT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U152,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P1_Port0_Neck/DET_LATCH,6,IN2,input,P1_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,1,C,input,/P1_Port0_Neck/DET_LATCH/CLK_INT,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,2,D,input,/P1_Port0_Neck/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,3,~{Q},output,Net-(U153-Pad3),verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,4,GND,power_in,GND,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,5,Q,output,/P1_Port0_Neck/PORT_ARMED,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,6,~{CLR},input,/P1_Port0_Neck/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,7,~{PRE},input,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U153,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P1_Port0_Neck/DET_LATCH,8,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U154,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck/DET_LATCH,1,1,input,P1_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U154,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck/DET_LATCH,2,2,input,Net-(U153-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U154,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck/DET_LATCH,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U154,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck/DET_LATCH,4,4,output,/P1_Port0_Neck/LATCH_TRIP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U154,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P1_Port0_Neck/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,1,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,2,IN,power_in,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,3,IN,passive,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,4,EN,input,/P2_Port1_RShoulder/EN_5V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,5,ILIM,passive,Net-(R201-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,6,OUT,power_out,/P2_Port1_RShoulder/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,7,OUT,passive,/P2_Port1_RShoulder/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,8,~{FAULT},open_collector,P2_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U201,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P2_Port1_RShoulder,9,PAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,1,IN,power_in,+12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,2,EN/UVLO,input,/P2_Port1_RShoulder/EN_12V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,3,OVP,input,/P2_Port1_RShoulder/EF12_OVP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,4,ILM,passive,/P2_Port1_RShoulder/EF12_ILM,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,5,DVDT,passive,/P2_Port1_RShoulder/EF12_DVDT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,6,ITIMER,passive,/P2_Port1_RShoulder/EF12_ITMR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,7,OUT,power_out,/P2_Port1_RShoulder/V12_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,8,~{FLT},open_collector,P2_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,9,PGTH,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,10,IMON,output,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,11,SWEN,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,12,TMP,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,13,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U202,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P2_Port1_RShoulder,14,EPAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U203,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,1,1,input,P2_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U203,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,2,2,input,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U203,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U203,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,4,4,output,/P2_Port1_RShoulder/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U203,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U204,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,1,1,input,P2_EN12,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U204,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,2,2,input,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U204,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U204,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,4,4,output,/P2_Port1_RShoulder/EN_12V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U204,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U205,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,1,1,input,SEL_P2,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U205,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,2,2,input,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U205,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U205,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,4,4,output,/P2_Port1_RShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U205,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,1,IN1,input,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,4,Y,output,/P2_Port1_RShoulder/USB_OE_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U206,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,6,IN2,input,/P2_Port1_RShoulder/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,1,1D+,bidirectional,/P2_Port1_RShoulder/USB_P_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,2,1D-,bidirectional,/P2_Port1_RShoulder/USB_P_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,3,2D+,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,4,2D-,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,5,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,6,~{OE},input,/P2_Port1_RShoulder/USB_OE_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,7,D-,bidirectional,P2_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,8,D+,bidirectional,P2_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,9,S,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U207,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P2_Port1_RShoulder,10,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,1,D1+,passive,/P2_Port1_RShoulder/USB_P_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,2,D1-,passive,/P2_Port1_RShoulder/USB_P_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,4,D2+,passive,P2_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,5,D2-,passive,P2_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U208,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P2_Port1_RShoulder,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U209,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,1,1,input,/P2_Port1_RShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U209,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,2,2,input,BUS_B_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U209,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U209,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,4,4,output,/P2_Port1_RShoulder/TX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U209,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,1,IN1,input,/P2_Port1_RShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,4,Y,output,/P2_Port1_RShoulder/RX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U210,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,6,IN2,input,BUS_B_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U211,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,1,OE,input,/P2_Port1_RShoulder/TX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U211,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,2,A,input,BUS_B_TX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U211,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U211,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,4,Y,tri_state,/P2_Port1_RShoulder/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U211,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U212,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,1,OE,input,/P2_Port1_RShoulder/RX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U212,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,2,A,input,/P2_Port1_RShoulder/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U212,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U212,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,4,Y,tri_state,BUS_B_RX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U212,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,1,IN1,input,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,4,Y,output,/P2_Port1_RShoulder/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U213,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder,6,IN2,input,/P2_Port1_RShoulder/PB_FILT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,1,IN1,input,/P2_Port1_RShoulder/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,4,Y,output,/P2_Port1_RShoulder/DET_OK,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U251,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,6,IN2,input,DET_P2,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,1,IN1,input,LATCH_RST,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,4,Y,output,/P2_Port1_RShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U252,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P2_Port1_RShoulder/DET_LATCH,6,IN2,input,P2_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,1,C,input,/P2_Port1_RShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,2,D,input,/P2_Port1_RShoulder/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,3,~{Q},output,Net-(U253-Pad3),verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,4,GND,power_in,GND,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,5,Q,output,/P2_Port1_RShoulder/PORT_ARMED,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,6,~{CLR},input,/P2_Port1_RShoulder/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,7,~{PRE},input,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U253,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P2_Port1_RShoulder/DET_LATCH,8,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U254,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder/DET_LATCH,1,1,input,P2_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U254,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder/DET_LATCH,2,2,input,Net-(U253-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U254,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder/DET_LATCH,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U254,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder/DET_LATCH,4,4,output,/P2_Port1_RShoulder/LATCH_TRIP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U254,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P2_Port1_RShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,1,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,2,IN,power_in,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,3,IN,passive,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,4,EN,input,/P3_Port2_LShoulder/EN_5V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,5,ILIM,passive,Net-(R301-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,6,OUT,power_out,/P3_Port2_LShoulder/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,7,OUT,passive,/P3_Port2_LShoulder/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,8,~{FAULT},open_collector,P3_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U301,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P3_Port2_LShoulder,9,PAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,1,IN,power_in,+12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,2,EN/UVLO,input,/P3_Port2_LShoulder/EN_12V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,3,OVP,input,/P3_Port2_LShoulder/EF12_OVP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,4,ILM,passive,/P3_Port2_LShoulder/EF12_ILM,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,5,DVDT,passive,/P3_Port2_LShoulder/EF12_DVDT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,6,ITIMER,passive,/P3_Port2_LShoulder/EF12_ITMR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,7,OUT,power_out,/P3_Port2_LShoulder/V12_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,8,~{FLT},open_collector,P3_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,9,PGTH,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,10,IMON,output,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,11,SWEN,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,12,TMP,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,13,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U302,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P3_Port2_LShoulder,14,EPAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U303,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,1,1,input,P3_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U303,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,2,2,input,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U303,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U303,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,4,4,output,/P3_Port2_LShoulder/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U303,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U304,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,1,1,input,P3_EN12,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U304,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,2,2,input,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U304,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U304,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,4,4,output,/P3_Port2_LShoulder/EN_12V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U304,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U305,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,1,1,input,SEL_P3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U305,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,2,2,input,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U305,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U305,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,4,4,output,/P3_Port2_LShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U305,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,1,IN1,input,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,4,Y,output,/P3_Port2_LShoulder/USB_OE_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U306,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,6,IN2,input,/P3_Port2_LShoulder/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,1,1D+,bidirectional,/P3_Port2_LShoulder/USB_P_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,2,1D-,bidirectional,/P3_Port2_LShoulder/USB_P_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,3,2D+,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,4,2D-,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,5,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,6,~{OE},input,/P3_Port2_LShoulder/USB_OE_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,7,D-,bidirectional,P3_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,8,D+,bidirectional,P3_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,9,S,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U307,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P3_Port2_LShoulder,10,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,1,D1+,passive,/P3_Port2_LShoulder/USB_P_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,2,D1-,passive,/P3_Port2_LShoulder/USB_P_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,4,D2+,passive,P3_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,5,D2-,passive,P3_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U308,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P3_Port2_LShoulder,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U309,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,1,1,input,/P3_Port2_LShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U309,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,2,2,input,BUS_B_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U309,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U309,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,4,4,output,/P3_Port2_LShoulder/TX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U309,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,1,IN1,input,/P3_Port2_LShoulder/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,4,Y,output,/P3_Port2_LShoulder/RX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U310,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,6,IN2,input,BUS_B_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U311,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,1,OE,input,/P3_Port2_LShoulder/TX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U311,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,2,A,input,BUS_B_TX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U311,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U311,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,4,Y,tri_state,/P3_Port2_LShoulder/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U311,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U312,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,1,OE,input,/P3_Port2_LShoulder/RX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U312,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,2,A,input,/P3_Port2_LShoulder/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U312,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U312,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,4,Y,tri_state,BUS_B_RX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U312,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,1,IN1,input,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,4,Y,output,/P3_Port2_LShoulder/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U313,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder,6,IN2,input,/P3_Port2_LShoulder/PB_FILT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,1,IN1,input,/P3_Port2_LShoulder/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,4,Y,output,/P3_Port2_LShoulder/DET_OK,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U351,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,6,IN2,input,DET_P3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,1,IN1,input,LATCH_RST,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,4,Y,output,/P3_Port2_LShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U352,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P3_Port2_LShoulder/DET_LATCH,6,IN2,input,P3_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,1,C,input,/P3_Port2_LShoulder/DET_LATCH/CLK_INT,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,2,D,input,/P3_Port2_LShoulder/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,3,~{Q},output,Net-(U353-Pad3),verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,4,GND,power_in,GND,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,5,Q,output,/P3_Port2_LShoulder/PORT_ARMED,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,6,~{CLR},input,/P3_Port2_LShoulder/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,7,~{PRE},input,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U353,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P3_Port2_LShoulder/DET_LATCH,8,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U354,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder/DET_LATCH,1,1,input,P3_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U354,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder/DET_LATCH,2,2,input,Net-(U353-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U354,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder/DET_LATCH,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U354,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder/DET_LATCH,4,4,output,/P3_Port2_LShoulder/LATCH_TRIP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U354,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P3_Port2_LShoulder/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,1,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,2,IN,power_in,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,3,IN,passive,+5V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,4,EN,input,/P4_Port3_Waist/EN_5V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,5,ILIM,passive,Net-(R401-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,6,OUT,power_out,/P4_Port3_Waist/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,7,OUT,passive,/P4_Port3_Waist/V5_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,8,~{FAULT},open_collector,P4_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U401,TPS2557DRB (TBD-PINOUT),RWC_Core_H:TPS2557DRB,/P4_Port3_Waist,9,PAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,1,IN,power_in,+12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,2,EN/UVLO,input,/P4_Port3_Waist/EN_12V_EFF,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,3,OVP,input,/P4_Port3_Waist/EF12_OVP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,4,ILM,passive,/P4_Port3_Waist/EF12_ILM,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,5,DVDT,passive,/P4_Port3_Waist/EF12_DVDT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,6,ITIMER,passive,/P4_Port3_Waist/EF12_ITMR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,7,OUT,power_out,/P4_Port3_Waist/V12_PORT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,8,~{FLT},open_collector,P4_FLT_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,9,PGTH,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,10,IMON,output,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,11,SWEN,input,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,12,TMP,passive,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,13,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U402,TPS25982 (TBD-PINOUT),RWC_Core_H:TPS25982,/P4_Port3_Waist,14,EPAD,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U403,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,1,1,input,P4_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U403,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,2,2,input,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U403,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U403,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,4,4,output,/P4_Port3_Waist/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U403,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U404,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,1,1,input,P4_EN12,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U404,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,2,2,input,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U404,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U404,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,4,4,output,/P4_Port3_Waist/EN_12V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U404,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U405,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,1,1,input,SEL_P4,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U405,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,2,2,input,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U405,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U405,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,4,4,output,/P4_Port3_Waist/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U405,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,1,IN1,input,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,4,Y,output,/P4_Port3_Waist/USB_OE_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U406,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,6,IN2,input,/P4_Port3_Waist/EN_5V_EFF,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,1,1D+,bidirectional,/P4_Port3_Waist/USB_P_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,2,1D-,bidirectional,/P4_Port3_Waist/USB_P_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,3,2D+,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,4,2D-,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,5,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,6,~{OE},input,/P4_Port3_Waist/USB_OE_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,7,D-,bidirectional,P4_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,8,D+,bidirectional,P4_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,9,S,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U407,TS3USB221DRC (TBD-PINOUT),RWC_Core_H:TS3USB221DRC,/P4_Port3_Waist,10,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,1,D1+,passive,/P4_Port3_Waist/USB_P_DP,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,2,D1-,passive,/P4_Port3_Waist/USB_P_DN,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,3,GND,power_in,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,4,D2+,passive,P4_SDA,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,5,D2-,passive,P4_SCL,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U408,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/P4_Port3_Waist,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+U409,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,1,1,input,/P4_Port3_Waist/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U409,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,2,2,input,BUS_A_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U409,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U409,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,4,4,output,/P4_Port3_Waist/TX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U409,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,1,IN1,input,/P4_Port3_Waist/SEL_ACT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,4,Y,output,/P4_Port3_Waist/RX_EN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U410,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,6,IN2,input,BUS_A_DIR,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U411,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,1,OE,input,/P4_Port3_Waist/TX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U411,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,2,A,input,BUS_A_TX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U411,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U411,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,4,Y,tri_state,/P4_Port3_Waist/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U411,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,1,OE,input,/P4_Port3_Waist/RX_EN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,2,A,input,/P4_Port3_Waist/BUS_INT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,3,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,4,Y,tri_state,BUS_A_RX,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U412,SN74LVC1G126 (TBD-PINOUT),RWC_Core_H:SN74LVC1G126,/P4_Port3_Waist,5,VCC,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,1,IN1,input,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,4,Y,output,/P4_Port3_Waist/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U413,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist,6,IN2,input,/P4_Port3_Waist/PB_FILT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,1,IN1,input,/P4_Port3_Waist/RST_PB_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,4,Y,output,/P4_Port3_Waist/DET_OK,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U451,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,6,IN2,input,DET_P4,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,1,IN1,input,LATCH_RST,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,4,Y,output,/P4_Port3_Waist/DET_LATCH/CLK_INT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U452,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/P4_Port3_Waist/DET_LATCH,6,IN2,input,P4_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,1,C,input,/P4_Port3_Waist/DET_LATCH/CLK_INT,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,2,D,input,/P4_Port3_Waist/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,3,~{Q},output,Net-(U453-Pad3),verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,4,GND,power_in,GND,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,5,Q,output,/P4_Port3_Waist/PORT_ARMED,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,6,~{CLR},input,/P4_Port3_Waist/DET_OK,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,7,~{PRE},input,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U453,SN74LVC1G74DCUR,RWC_Core_H:74LVC1G74,/P4_Port3_Waist/DET_LATCH,8,VCC,power_in,+3V3,verified-core-board-lib,Package_SO:VSSOP-8_2.3x2mm_P0.5mm
+U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist/DET_LATCH,1,1,input,P4_EN5,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist/DET_LATCH,2,2,input,Net-(U453-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist/DET_LATCH,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist/DET_LATCH,4,4,output,/P4_Port3_Waist/LATCH_TRIP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+U454,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/P4_Port3_Waist/DET_LATCH,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
+Y1,24MHz (TBD-PINOUT),RWC_Core_H:Crystal_24MHz_GND24,/,1,X1,passive,HUB_XI,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+Y1,24MHz (TBD-PINOUT),RWC_Core_H:Crystal_24MHz_GND24,/,2,GND,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+Y1,24MHz (TBD-PINOUT),RWC_Core_H:Crystal_24MHz_GND24,/,3,X2,passive,HUB_XO,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+Y1,24MHz (TBD-PINOUT),RWC_Core_H:Crystal_24MHz_GND24,/,4,GND,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
