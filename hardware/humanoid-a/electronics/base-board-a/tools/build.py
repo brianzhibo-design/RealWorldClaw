@@ -1,0 +1,586 @@
+"""Generate RWC-H1A Base Board A KiCad 10 minimal schematic draft (stdlib only)."""
+
+import csv
+import json
+import os
+import sys
+import uuid
+
+sys.dont_write_bytecode = True
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CORE_H_TOOLS = os.path.normpath(os.path.join(HERE, "..", "..", "core-board-h", "tools"))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+if CORE_H_TOOLS not in sys.path:
+    sys.path.append(CORE_H_TOOLS)
+
+import build_lib  # noqa: E402
+import draw_svg  # noqa: E402
+import schgen  # noqa: E402
+from kicadlib import load_from_embedded, load_from_sym_lib  # noqa: E402
+from schgen import Project, Sheet, lint  # noqa: E402
+
+schgen.NS = uuid.UUID("5a17e3c4-8f29-51b6-a403-2d7f9b1c4e82")
+OUT = os.path.normpath(os.path.join(HERE, ".."))
+CORE_BOARD_DIR = os.environ.get("CORE_BOARD_DIR", os.path.normpath(os.path.join(OUT, "..", "..", "..", "core-board")))
+SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Base_A.kicad_sym")
+PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "base-board-a", "RWC_Base_A", "2026-12-18", "BA-draft-0.1", "RealWorldClaw"
+TITLE = "RealWorldClaw RWC-H1A Base Board A (60x56 mm, A12)"
+BANNER = (
+    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
+)
+
+CATALOG = {
+    "R": ("emb", "Device:R", "10k", "Resistor_SMD:R_0402_1005Metric", "verified-core-board-lib", "Resistor"),
+    "C": ("emb", "Device:C", "100n", "Capacitor_SMD:C_0402_1005Metric", "verified-core-board-lib", "Capacitor"),
+    "L": (
+        "emb",
+        "Device:L",
+        "2.2uH",
+        "Inductor_SMD:L_1008_2520Metric",
+        "verified-core-board-lib",
+        "3.3 V buck inductor",
+    ),
+    "TP": ("emb", "Connector:TestPoint", "TP", "TestPoint:TestPoint_Pad_D1.0mm", "verified-core-board-lib", "Test pad"),
+    "HOLE": (
+        "emb",
+        "Mechanical:MountingHole_Pad",
+        "M3_A12",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "verified-core-board-lib",
+        "A12 mounting hole (M3x6, pitch from CAD, NC)",
+    ),
+    "SMF5V": ("emb", "Diode:SMF5V0A", "SMF5.0A", "Diode_SMD:D_SOD-123F", "verified-core-board-lib", "5 V TVS diode"),
+    "ESD5Z": ("emb", "Diode:ESD5Zxx", "ESD5Z6.0T1G", "Diode_SMD:D_SOD-523", "verified-core-board-lib", "6 V ESD diode"),
+    "TPD4E": (
+        "emb",
+        "Power_Protection:TPD4E05U06DQA",
+        "TPD4E05U06DQAR",
+        "Package_SON:USON-10_2.5x1.0mm_P0.5mm",
+        "verified-core-board-lib",
+        "4-ch ESD (USB + I2C)",
+    ),
+    "TLV62569": (
+        "emb",
+        "Regulator_Switching:TLV62569DBV",
+        "TLV62569DBVR",
+        "Package_TO_SOT_SMD:SOT-23-5",
+        "verified-core-board-lib",
+        "5 V to 3.33 V 2 A buck",
+    ),
+    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT", "15 V TVS diode"),
+    "DS28E07": (
+        "loc",
+        "DS28E07",
+        "DS28E07 (TBD-PINOUT)",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "TBD-PINOUT",
+        "1-Wire EEPROM (base-h1a VID=1 PID=4099 port_kind=3)",
+    ),
+    "IMU": (
+        "loc",
+        "IMU_6AXIS_LSM6DSX",
+        "IMU_0x6A (TBD-PINOUT)",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "TBD-PINOUT",
+        "6-axis I2C IMU 0x6A (part TBD; LSM6DS3/L/O reg map per core.cpp)",
+    ),
+    "J03": (
+        "loc",
+        "Conn_01x03",
+        "PH2.0-3P",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "generic-connector-draft",
+        "PH2.0-3P parallel wheel servo connector (verify pin 1/3)",
+    ),
+    "J04": (
+        "loc",
+        "Conn_01x04",
+        "GH1.25-4P",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "generic-connector-draft",
+        "GH1.25-4P optional DN4 waist USB passthrough",
+    ),
+    "J2X3": (
+        "loc",
+        "Conn_02x03",
+        "Mini-Fit_Jr_6P",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "generic-connector-draft",
+        "Mini-Fit Jr. 6P waist power (W50; matches JB1)",
+    ),
+    "J08": (
+        "loc",
+        "Conn_01x08",
+        "GH1.25-8P",
+        "TBD_VERIFY_BEFORE_LAYOUT",
+        "generic-connector-draft",
+        "GH1.25-8P waist signal (W50; matches JB2)",
+    ),
+}
+_CACHE = {}
+
+
+def get_lib(k):
+    if k not in _CACHE:
+        src, sid, *_ = CATALOG[k]
+        _CACHE[k] = (
+            load_from_embedded(CORE_BOARD_DIR, sid)
+            if src == "emb"
+            else load_from_sym_lib(SYM_LIB_PATH, SYM_LIB_NAME, sid)
+        )
+    return _CACHE[k]
+
+
+def get_power(name):
+    k = "P:" + name
+    if k not in _CACHE:
+        _CACHE[k] = (
+            load_from_sym_lib(SYM_LIB_PATH, SYM_LIB_NAME, "+12V")
+            if name == "+12V"
+            else load_from_embedded(CORE_BOARD_DIR, "power:" + name)
+        )
+    return _CACHE[k]
+
+
+class SB:
+    def __init__(self, sh):
+        self.s = sh
+
+    def _add(
+        self, k, ref, x, y, rot=0, mirror=None, value=None, footprint=None, in_bom=True, dnp=False, note=None, f="r"
+    ):
+        _, _, dval, dfp, pv, desc = CATALOG[k]
+        lib = get_lib(k)
+        props = {"Pin_Verified": pv, "Description": desc}
+        if note:
+            props["Notes"] = note
+        p = self.s.add(
+            lib,
+            ref,
+            value or dval,
+            x,
+            y,
+            rot,
+            mirror,
+            footprint=footprint or dfp,
+            props=props,
+            in_bom=in_bom,
+            on_board=True,
+            dnp=dnp,
+            datasheet=lib.props.get("Datasheet", ("",))[0],
+        )
+        kind = f[0] if isinstance(f, tuple) else f
+        {"r": p.fields_right, "l": p.fields_left, "a": p.fields_above, "b": p.fields_below}.get(
+            kind, lambda: p.fields_ic(kind)
+        )()
+        return p
+
+    def U(self, k, ref, x, y, rot=0, mirror=None, value=None, f="top", note=None, in_bom=True, dnp=False):
+        return self._add(k, ref, x, y, rot, mirror, value=value, note=note, f=f, in_bom=in_bom, dnp=dnp)
+
+    def Rv(self, ref, val, x, yt, f="r", note=None, dnp=False):
+        return self._add("R", ref, x, yt + 3.81, 0, value=val, note=note, f=f, dnp=dnp)
+
+    def Cv(self, ref, val, x, yt, f="r", note=None, footprint=None):
+        return self._add("C", ref, x, yt + 3.81, 0, value=val, footprint=footprint, note=note, f=f)
+
+    def Dv(self, k, ref, x, yt, f="r", note=None):
+        return self._add(k, ref, x, yt + 3.81, 270, note=note, f=f)
+
+    def pwr(self, name, x, y, rot=0):
+        return self.s.power(get_power(name), x, y, rot, True)
+
+    def v12(self, x, y, r=0):
+        return self.pwr("+12V", x, y, r)
+
+    def v5(self, x, y, r=0):
+        return self.pwr("+5V", x, y, r)
+
+    def v33(self, x, y, r=0):
+        return self.pwr("+3V3", x, y, r)
+
+    def gnd(self, x, y, r=0):
+        return self.pwr("GND", x, y, r)
+
+    def flag(self, x, y):
+        return self.pwr("PWR_FLAG", x, y, 0)
+
+    def w(self, *pts):
+        self.s.wire(*pts)
+
+    def lab(self, n, x, y, d="R"):
+        self.s.label(n, x, y, {"R": 0, "L": 180, "U": 90, "D": 270}[d])
+
+    def nc(self, sym, pin):
+        self.s.nc_pin(sym, pin)
+
+    def stub_lab(self, sym, pin, n, ln=5.08):
+        x, y = sym.P(pin)
+        dx, dy = sym.out(pin)
+        ex, ey = round(x + dx * ln, 4), round(y + dy * ln, 4)
+        self.w((x, y), (ex, ey))
+        self.lab(n, ex, ey, {(1, 0): "R", (-1, 0): "L", (0, -1): "U", (0, 1): "D"}[(dx, dy)])
+
+    def text(self, s, x, y, sz=1.27):
+        for i, ln in enumerate(s.split("\n")):
+            self.s.text(ln, x, y + i * 2.0 * sz, sz, "left top", False)
+
+    def block(self, x0, y0, x1, y1, title):
+        self.s.rect(x0, y0, x1, y1, True)
+        self.s.text(title, x0 + 1.27, y0 + 1.27, 1.9, "left top", True)
+
+    def tp(self, ref, net, x, y, is_rail=False):
+        self.U("TP", ref, x, y, value=net, f="a", in_bom=False)
+        self.w((x, y), (x, y + 3.81))
+        if is_rail:
+            self.pwr(net, x, y + 3.81, rot=0 if net == "GND" else 180)
+        else:
+            self.lab(net, x, y + 3.81, "D")
+
+
+def build_sheet(sh):
+    b = SB(sh)
+    # 1: Waist Input (W50), ESD, DS28E07
+    b.block(15.24, 15.24, 195.58, 190.5, "1  Waist Port (W50 -> JB1/JB2), ESD & DS28E07")
+    j1a = b.U(
+        "J2X3",
+        "J1A",
+        30.48,
+        40.64,
+        mirror="y",
+        value="Mini-Fit_6P_W50",
+        f="a",
+        note="W50 from waist B-side JB1 (2x16 AWG 12V, 1x20 AWG 5V, 3x16 AWG GND)",
+    )
+    for pin in (1, 2):
+        b.w(j1a.P(pin), (j1a.P(pin)[0] + 7.62, j1a.P(pin)[1]))
+    b.w((j1a.P(1)[0] + 7.62, j1a.P(1)[1]), (j1a.P(2)[0] + 7.62, j1a.P(2)[1]))
+    b.w((j1a.P(1)[0] + 7.62, j1a.P(1)[1]), (91.44, j1a.P(1)[1]))
+    b.v12(48.26, j1a.P(1)[1])
+    b.flag(50.8, j1a.P(1)[1])
+    b.Dv("SMF15", "D1", 55.88, j1a.P(1)[1])
+    b.gnd(55.88, j1a.P(1)[1] + 7.62)
+    b.Cv(
+        "C1",
+        "100u/25V",
+        68.58,
+        j1a.P(1)[1],
+        footprint="Capacitor_SMD:CP_Elec_6.3x7.7",
+        note="110.1 uF total leaves margin under 220 uF base-h1a manifest limit for S11-S14",
+    )
+    b.gnd(68.58, j1a.P(1)[1] + 7.62)
+    b.Cv("C2", "10u/25V", 81.28, j1a.P(1)[1], footprint="Capacitor_SMD:C_0805_2012Metric")
+    b.gnd(81.28, j1a.P(1)[1] + 7.62)
+    b.Cv("C3", "100n", 91.44, j1a.P(1)[1])
+    b.gnd(91.44, j1a.P(1)[1] + 7.62)
+
+    y5 = 60.96
+    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (86.36, y5))
+    b.v5(50.8, y5)
+    b.flag(53.34, y5)
+    b.Dv("SMF5V", "D2", 58.42, y5)
+    b.gnd(58.42, y5 + 7.62)
+    b.Cv("C4", "10u", 71.12, y5, footprint="Capacitor_SMD:C_0603_1608Metric")
+    b.gnd(71.12, y5 + 7.62)
+    b.Cv("C5", "100n", 83.82, y5)
+    b.gnd(83.82, y5 + 7.62)
+
+    for pin in (4, 5, 6):
+        b.w(j1a.P(pin), (j1a.P(pin)[0] + 7.62, j1a.P(pin)[1]))
+    b.w((j1a.P(4)[0] + 7.62, j1a.P(4)[1]), (j1a.P(6)[0] + 7.62, j1a.P(6)[1]))
+    b.gnd(j1a.P(6)[0] + 7.62, j1a.P(6)[1])
+    b.w((j1a.P(6)[0] + 7.62, j1a.P(6)[1]), (j1a.P(6)[0] + 10.16, j1a.P(6)[1]))
+    b.flag(j1a.P(6)[0] + 10.16, j1a.P(6)[1])
+
+    j1b = b.U(
+        "J08",
+        "J1B",
+        30.48,
+        104.14,
+        mirror="y",
+        value="GH1.25-8P_W50",
+        f="a",
+        note="W50 from waist B-side JB2 1:1 (pin 8 SPARE NC)",
+    )
+    for pin, net in (
+        (1, "WAIST_USB_DP"),
+        (2, "WAIST_USB_DN"),
+        (3, "WAIST_USB_GND"),
+        (4, "BUS_SERVO"),
+        (5, "ID_1W"),
+        (6, "I2C_SDA"),
+        (7, "I2C_SCL"),
+    ):
+        b.stub_lab(j1b, pin, net, 7.62)
+    b.nc(j1b, 8)
+
+    u1 = b.U("TPD4E", "U1", 104.14, 106.68, note="Waist USB (DN4) + I2C ESD")
+    for pin, net in ((1, "WAIST_USB_DP"), (2, "WAIST_USB_DN"), (4, "I2C_SDA"), (5, "I2C_SCL")):
+        b.stub_lab(u1, pin, net)
+    b.gnd(*u1.P(3))
+    for pin in (6, 7, 9, 10):
+        b.nc(u1, pin)
+
+    b.Dv("ESD5Z", "D3", 55.88, 134.62, note="BUS_SERVO ESD")
+    b.lab("BUS_SERVO", 55.88, 134.62, "U")
+    b.gnd(55.88, 142.24)
+    b.Dv("ESD5Z", "D4", 78.74, 134.62, note="ID_1W ESD")
+    b.lab("ID_1W", 78.74, 134.62, "U")
+    b.gnd(78.74, 142.24)
+
+    u2 = b.U(
+        "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x0C digest=67d172116350932b"
+    )
+    b.stub_lab(u2, 1, "ID_1W")
+    b.gnd(*u2.P(2))
+
+    b.text(
+        "PCB outline: 60x56 mm (bom.md #20, A12 4x M3x6).\n"
+        "Manifest: 5 V 300/500 mA, 12 V 3/8 A, <=220 uF.\n"
+        "Waist B-side port-boards-ab UB2 must stay DNP.\n"
+        "2.2 k 1-Wire & I2C pull-ups reside on Core Board H.",
+        20.32,
+        160.02,
+    )
+
+    # 2: 5 V -> 3.3 V Buck (TLV62569)
+    b.block(15.24, 195.58, 195.58, 368.3, "2  5 V -> 3.3 V Buck (TLV62569)")
+    u3 = b.U("TLV62569", "U3", 73.66, 241.3)
+    b.v5(40.64, u3.P(4)[1])
+    b.w((40.64, u3.P(4)[1]), u3.P(4))
+    b.Cv("C6", "4.7u", 48.26, u3.P(4)[1], footprint="Capacitor_SMD:C_0603_1608Metric")
+    b.gnd(48.26, u3.P(4)[1] + 7.62)
+    b.w(u3.P(1), (60.96, u3.P(1)[1]), (60.96, u3.P(4)[1]))
+    b.gnd(*u3.P(2))
+    l1 = b.U("L", "L1", 88.9, u3.P(3)[1], 90, value="2.2uH", f="a")
+    b.w(u3.P(3), l1.P(1))
+    b.w(l1.P(2), (129.54, u3.P(3)[1]))
+    b.Rv("R2", "100k", 101.6, u3.P(3)[1])
+    b.Rv("R3", "22k", 101.6, u3.P(3)[1] + 7.62)
+    b.gnd(101.6, u3.P(3)[1] + 15.24)
+    b.w(u3.P(5), (86.36, u3.P(5)[1]), (86.36, u3.P(3)[1] + 7.62), (101.6, u3.P(3)[1] + 7.62))
+    b.Cv("C7", "22u", 111.76, u3.P(3)[1], footprint="Capacitor_SMD:C_0805_2012Metric")
+    b.gnd(111.76, u3.P(3)[1] + 7.62)
+    b.Cv("C8", "100n", 121.92, u3.P(3)[1])
+    b.gnd(121.92, u3.P(3)[1] + 7.62)
+    b.flag(127.0, u3.P(3)[1])
+    b.v33(129.54, u3.P(3)[1])
+    b.text("V_3V3 = 0.6 V * (1 + 100k/22k) = 3.33 V, max 2 A\n(same BOM circuit as core-board-h U2).", 22.86, 289.56)
+
+    # 3: 6-Axis I2C IMU (0x6A) & Optional DN4 USB
+    b.block(200.66, 15.24, 386.08, 368.3, "3  6-Axis I2C IMU (0x6A) & Optional DN4 USB")
+    u4 = b.U(
+        "IMU",
+        "U4",
+        292.1,
+        76.2,
+        note="base-h1a.json: IMU model TBD. core.cpp reads 0x0F (0x6A/0x6C/0x69), writes 0x10=0x40",
+    )
+    b.stub_lab(u4, 1, "I2C_SCL", 7.62)
+    b.stub_lab(u4, 2, "I2C_SDA", 7.62)
+    b.gnd(*u4.P(3), 270)  # SA0 = 0 -> 0x6A
+    b.v33(*u4.P(4), 90)  # CS = 1 -> I2C mode
+    for pin in (5, 6, 7, 8):
+        b.nc(u4, pin)
+    b.w(u4.P(9), (u4.P(9)[0], u4.P(9)[1] - 2.54), (u4.P(10)[0], u4.P(10)[1] - 2.54), u4.P(10))
+    b.v33(u4.P(9)[0], u4.P(9)[1] - 2.54)
+    b.Cv("C9", "100n", 317.5, 48.26)
+    b.v33(317.5, 48.26)
+    b.gnd(317.5, 55.88)
+    b.gnd(*u4.P(11))
+    b.text(
+        "IMU registers used by core.cpp:\n"
+        "  0x0F WHO_AM_I in {0x6A, 0x6C, 0x69}\n"
+        "  0x10 CTRL1_XL = 0x40 (104 Hz, +/-2 g)\n"
+        "  0x28..0x2D 6-byte accel (int16 x3)\n"
+        "Tilt limits: warn > 5 deg, stop > 8 deg.\n"
+        "Matches ST LSM6DS3/L/O family (model TBD).",
+        213.36,
+        119.38,
+    )
+
+    # Optional DN4 waist USB passthrough (J4, DNP — 99-rwc.rules *-usb-0:*.4:1.0)
+    j4 = b.U(
+        "J04",
+        "J4",
+        317.5,
+        223.52,
+        value="GH1.25-4P_DN4",
+        f="a",
+        dnp=True,
+        note="DNP optional waist DN4 USB passthrough (core-board-h DN4 -> rwc-cam-waist)",
+    )
+    b.v5(*j4.P(1), 90)
+    b.stub_lab(j4, 2, "WAIST_USB_DN", 10.16)
+    b.stub_lab(j4, 3, "WAIST_USB_DP", 10.16)
+    b.stub_lab(j4, 4, "WAIST_USB_GND", 10.16)
+    b.Rv(
+        "R1",
+        "0R",
+        264.16,
+        226.06,
+        dnp=True,
+        note="DNP star tie: populate only if DN4 USB device shares board GND; 1R||100n on core",
+    )
+    b.lab("WAIST_USB_GND", 264.16, 226.06, "U")
+    b.gnd(264.16, 233.68)
+    b.text(
+        "DN4 USB passthrough (J4, DNP):\n"
+        "  No standard USB device in base-h1a.json.\n"
+        "  Reserved for future waist sensor/LiDAR\n"
+        "  (shares waist 1.2 A 5 V eFuse).\n"
+        "  Verify ID_PATH via deploy/probe-usb.sh.",
+        213.36,
+        259.08,
+    )
+
+    # 4: 4x Parallel Omni-Wheel Servo Ports (W51/W52) + Holes + TPs
+    b.block(391.16, 15.24, 578.76, 368.3, "4  4x Parallel Wheel Servos (W51/W52), A12 & TPs")
+    for ref, val, y, note in (
+        ("J2A", "PH2.0-3P_S11_FR", 55.88, "W51 front-right w1_fr (ST3215 ID 11, wheel mode, 420 mm)"),
+        ("J2B", "PH2.0-3P_S12_FL", 101.6, "W51 front-left w2_fl (ST3215 ID 12, wheel mode, 420 mm)"),
+        ("J3A", "PH2.0-3P_S13_RL", 147.32, "W52 rear-left w3_rl (ST3215 ID 13, wheel mode, 470 mm)"),
+        ("J3B", "PH2.0-3P_S14_RR", 193.04, "W52 rear-right w4_rr (ST3215 ID 14, wheel mode, 470 mm)"),
+    ):
+        j = b.U("J03", ref, 495.3, y, value=val, f="a", note=note)
+        b.gnd(*j.P(1), 90)
+        b.v12(*j.P(2), 90)
+        b.stub_lab(j, 3, "BUS_SERVO", 12.7)
+        b.text(note.split("(")[0].strip() + "\n" + "(" + note.split("(")[1], 510.54, y - 5.08)
+
+    b.text(
+        "Star-parallel topology (NOT daisy-chained, bom.md #57).\n"
+        "All 4 ports share single waist BUS_SERVO (1 Mbps TTL,\n"
+        "core UART1 Bus A; NOT RS485 A/B). Verify ST3215 pin 1/3!\n"
+        "Check 420/470 mm 4-branch stub reflections on first bring-up.",
+        401.32,
+        223.52,
+    )
+
+    for i, ref in enumerate(("H1", "H2", "H3", "H4")):
+        hm = b.U(
+            "HOLE",
+            ref,
+            408.94 + i * 33.02,
+            274.32,
+            value="M3_A12",
+            f="r",
+            in_bom=False,
+            note="A12 M3x6 into bay insert A12i (exact pitch from CAD before layout)",
+        )
+        b.nc(hm, 1)
+
+    for i, (ref, net, is_rail) in enumerate(
+        (
+            ("TP1", "+12V", True),
+            ("TP2", "+5V", True),
+            ("TP3", "+3V3", True),
+            ("TP4", "BUS_SERVO", False),
+            ("TP5", "ID_1W", False),
+            ("TP6", "GND", True),
+        )
+    ):
+        b.tp(ref, net, 408.94 + i * 25.4, 314.96, is_rail=is_rail)
+
+
+def renumber_power(sh):
+    n = 0
+    for s in sh.symbols:
+        if s.base_ref.startswith("#"):
+            n += 1
+            s.ref = "%s%04d" % ("#FLG" if s.lib.name == "PWR_FLAG" else "#PWR", n)
+            s.fields["Reference"].value = s.ref
+
+
+def write_project():
+    pro = {
+        "board": {
+            "design_settings": {
+                "defaults": {},
+                "diff_pair_dimensions": [],
+                "drc_exclusions": [],
+                "rules": {},
+                "track_widths": [],
+                "via_dimensions": [],
+            }
+        },
+        "boards": [],
+        "libraries": {"pinned_footprint_libs": [], "pinned_symbol_libs": []},
+        "meta": {"filename": PROJECT + ".kicad_pro", "version": 1},
+        "net_settings": {"classes": [], "meta": {"version": 0}},
+        "pcbnew": {"page_layout_descr_file": ""},
+        "sheets": [],
+        "text_variables": {},
+    }
+    with open(os.path.join(OUT, PROJECT + ".kicad_pro"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(pro, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    with open(os.path.join(OUT, "sym-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
+            '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
+            '(descr "RWC-H1A Base Board A draft symbols"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+        )
+
+
+def write_csv(path, header, rows):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(header)
+        w.writerows(rows)
+
+
+def main():
+    lib_syms = build_lib.build(SYM_LIB_PATH, CORE_BOARD_DIR)
+    _CACHE.clear()
+    pr = Project(PROJECT, DATE, REV, COMPANY)
+    root = Sheet(
+        pr,
+        PROJECT + ".kicad_sch",
+        TITLE,
+        "A2",
+        {
+            1: BANNER,
+            2: "Waist H-port + 4x parallel ST3215 wheel servos (S11-S14) + I2C IMU 0x6A + DS28E07",
+        },
+    )
+    pr.root = root
+    pr.paths[root.file] = "/" + root.uuid
+    build_sheet(root)
+    renumber_power(root)
+    with open(os.path.join(OUT, root.file), "w", encoding="utf-8", newline="\n") as f:
+        f.write(root.to_text())
+    probs = lint(root)
+    print("sheet %-26s lint=%d" % (root.file, len(probs)))
+    for p in probs:
+        print("  LINT: " + p)
+    write_project()
+    exp = os.path.join(OUT, "exports")
+    os.makedirs(exp, exist_ok=True)
+    draw_svg.write_block_diagram(os.path.join(exp, "block-diagram.svg"), BANNER)
+    import verify_sch  # noqa: E402
+
+    data = verify_sch.flatten_project(OUT)
+    pr_, nr_, br_ = verify_sch.build_export_tables(data)
+    write_csv(
+        os.path.join(exp, "pinout.csv"),
+        ["ref", "value", "lib_id", "sheet_path", "pin_num", "pin_name", "pin_type", "net", "pin_verified", "footprint"],
+        pr_,
+    )
+    write_csv(os.path.join(exp, "netlist-draft.csv"), ["net", "pin_count", "pins"], nr_)
+    write_csv(
+        os.path.join(exp, "bom-draft.csv"),
+        ["status", "qty", "designators", "value", "lib_id", "footprint", "pin_verified", "description", "notes"],
+        br_,
+    )
+    print(
+        "built lib_syms=%d pinout=%d netlist=%d bom_lines=%d total_lint=%d"
+        % (len(lib_syms), len(pr_), len(nr_), len(br_), len(probs))
+    )
+    return 1 if probs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

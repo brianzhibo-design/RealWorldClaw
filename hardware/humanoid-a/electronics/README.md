@@ -14,13 +14,38 @@
 | B 面三件套（焊盘板、电源焊盘板、凸边板） | 整机 ×6 套 | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10 原理图草案**（`AB-draft-0.1`，第 3 页） | 1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边（0 网络）；`DET` 直接地；含可选 `DNP` `DS28E07`；5 个 `TBD-PINOUT`（6 实例，含 A/B 合集） |
 | **头部板**（Head Board） | 整机 ×1 | [`head-board/`](head-board/README.md) | **KiCad 10 原理图草案**（`HD-draft-0.1`，单页 A2） | `50×40 mm`（`F30`）；`USB2514B`（`DN1=OV2735`、`DN2=LCD-2.8`、`DN3=USB TO AUDIO`）、`S7/S8` 总线、`DS28E07`；未跑 ERC，4 个 `TBD-PINOUT`（4 实例） |
 | **臂板**（Arm Board） | 整机 ×2 | [`arm-board/`](arm-board/README.md) | **KiCad 10 原理图草案**（`A-draft-0.1`，单页 A2） | `30×56 mm`（冻结 `F32` `48.0 mm` 孔距）；腕口 `TPS25982`（4 A）/`TPS2557`（1.2 A）/`TS3USB221`、组合预断门控、`TCA9534`（`0x20`）、`USB2514B`（`DN1=OV2735`）、`DS28E07`；未跑 ERC，8 个 `TBD-PINOUT`（9 实例） |
-| 底盘板 A | 整机 ×1 | — | 未绘制 | 四路并联轮舵机总线、IMU、`DS28E07` |
-| 夹爪板（P1） | 整机 ×2 | — | 未绘制 | `NAU7802` 称重 ADC、`DS28E07` |
-| V1 吸盘手控制板 | 选配 ×1 | — | 未绘制 | 智能模块（I²C `0x40`）、气泵/电磁阀驱动、`DS28E07` |
-| T1 触控笔无源识别小板 | 选配 ×1 | — | 未绘制 | 仅 `DS28E07` 识别芯片（无供电） |
-| G1 通用腕座无源识别小板 | 选配 ×1 | — | 未绘制 | 仅 `DS28E07` 识别芯片（无供电） |
+| **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | **KiCad 10 原理图草案**（`BA-draft-0.1`，单页 A2） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、I²C IMU `0x6A`（型号待定）、可选 `DNP` `DN4` USB、`DS28E07`；未跑 ERC，3 个 `TBD-PINOUT`（3 实例） |
+| **夹爪板（P1）**（Hand P1 Board） | 整机 ×2 | [`hand-p1-board/`](hand-p1-board/README.md) | **KiCad 10 原理图草案**（`P1-draft-0.1`，单页 A2） | `S6` 夹爪舵机、`NAU7802` 24 位 ADC（`0x2A`，**须接 2 kg 称重梁**）、无外部 NTC（温度读 `S6` 内部 `0x3F`）、`DS28E07`；未跑 ERC，3 个 `TBD-PINOUT`（3 实例） |
+| **V1 吸盘手控制板**（Hand V1 Board） | 选配 ×1 | [`hand-v1-board/`](hand-v1-board/README.md) | **KiCad 10 原理图草案**（`V1-draft-0.1`，单页 A2） | 智能模块 MCU（I²C `0x40`，固件未入库）、370 泵 + **常开**电磁阀低边驱动（`100 kΩ` 下拉断电泄压）、私有 I²C `INA219` `0x45` 仅测泵电流、真空传感器与 NTC、`DS28E07`；未跑 ERC，6 个 `TBD-PINOUT`（8 实例） |
+| **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`）；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；**`12 V` 焊盘仍带电须绝缘** |
+| **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`）；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；1 个 `TBD-PINOUT`（1 实例，T1/G1 共计） |
 
-本目录下 11 项自研电路板中，上述 **6 项（5 个 KiCad 10 工程：`core-board-h`、`power-board`、`port-boards-ab`、`head-board`、`arm-board`）**已有原理图草案，其余 **5 项**（底盘板 A、夹爪板 P1、V1 吸盘手控制板、T1/G1 无源识别小板）仍**未绘制**。
+本目录下 **11/11 项自研电路板（9 个 KiCad 10 工程）**均已有原理图草案（其中 `port-boards-ab` 含 A/B 两项，`passive-id-board` 含 T1/G1 两项）。**全部草案均未跑 KiCad ERC、含 `TBD-PINOUT` 占位符号、无 PCB/Gerber/PnP，严禁制板或通电。**
+
+## `TBD-PINOUT` 汇总（9 个工程）
+
+| 工程 | 器件数 | 网络数 | `TBD-PINOUT`（符号 / 实例） | 错误 | 警告 |
+|---|---:|---:|---:|---:|---:|
+| `core-board-h` | 416 | 223 | 7 / 27 | 0 | 4 |
+| `power-board` | 103 | 43 | 5 / 14 | 0 | 1 |
+| `port-boards-ab` | 32 | 22 | 5 / 6 | 0 | 1 |
+| `arm-board` | 103 | 56 | 8 / 9 | 0 | 1 |
+| `head-board` | 58 | 37 | 4 / 4 | 0 | 1 |
+| `base-board-a` | 38 | 13 | 3 / 3 | 0 | 1 |
+| `hand-p1-board` | 42 | 18 | 3 / 3 | 0 | 1 |
+| `hand-v1-board` | 53 | 23 | 6 / 8 | 0 | 1 |
+| `passive-id-board` | 10 | 9 | 1 / 1 | 0 | 1 |
+| **合计** | **855** | **444** | **42 / 75** | **0** | **12** |
+
+> 注：上表 `TBD-PINOUT` 符号数按**各工程本地符号库条目相加**（如 `SMF15A`、`DS28E07` 等在多个工程中各自计入一次），实例数为全部原理图实例总数。
+
+## 统一校验
+
+使用纯 Python 标准库脚本一键校验全部 9 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态及本页相对链接：
+
+```sh
+python3 -B hardware/humanoid-a/electronics/verify_all.py
+```
 
 ## 跨板互连参考（已核对草案）
 
@@ -37,7 +62,15 @@
   - 腕口下行（`W36`）：`arm-board J3A`（`Mini-Fit Jr. 4P`）↔ `port-boards-ab JA1` 电源极性、`arm-board J3B`（`GH1.25-10P+MP`）↔ `port-boards-ab JA2`（`11` 针 1:1；`W_USB_GND` 经 `1 Ω || 100 nF` 接地）
 - **A/B 面口板 ↔ 头部板**（`W20` 14 针由 `head-board/tools/verify_sch.py` 逐脚校验）：
   - 颈口上行（`W20`）：`port-boards-ab JB1/JB2` ↔ `head-board J1A/J1B`（`14` 针；`DN1` 固定接 `OV2735` 匹配 `deploy/99-rwc.rules`）
+- **A/B 面口板 ↔ 底盘板 A**（`W50` 14 针由 `base-board-a/tools/verify_sch.py` 逐脚校验）：
+  - 腰口上行（`W50`）：`port-boards-ab JB1/JB2` ↔ `base-board-a J1A/J1B`（`14` 针；4 路轮舵机星形并联同一条 `BUS_SERVO`）
+- **A/B 面口板 / 臂板腕口 ↔ 夹爪板 P1**（29 针由 `hand-p1-board/tools/verify_sch.py` 逐脚校验）：
+  - 腕口上行（`W40`）：`port-boards-ab JB1/JB2` ↔ `hand-p1-board J1A/J1B`（`14` 针）+ `arm-board J3A/J3B` 腕口链路（`15` 针）
+- **A/B 面口板 / 臂板腕口 ↔ V1 吸盘手控制板**（29 针由 `hand-v1-board/tools/verify_sch.py` 逐脚校验）：
+  - 腕口上行：`port-boards-ab JB1/JB2` ↔ `hand-v1-board J1A/J1B`（`14` 针）+ `arm-board J3A/J3B` 腕口链路（`15` 针）
+- **A/B 面口板 / 臂板腕口 ↔ 无源识别小板（T1/G1）**（12 针由 `passive-id-board/tools/verify_sch.py` 逐脚校验）：
+  - 腕口飞线：`passive-id-board J1` ↔ `port-boards-ab JB1/JB2`（`6` 针）+ `arm-board J3A/J3B`（`6` 针；`12 V` / `BUS` / `I²C` 不接）
 
 ## 许可证
 
-本目录下 `.kicad_sch`、脚本、导出文件与文档按 **CERN-OHL-W-2.0** 发布；派生自 KiCad 符号库的 `core-board-h/lib/RWC_Core_H.kicad_sym`、`power-board/lib/RWC_Power_H.kicad_sym`、`port-boards-ab/lib/RWC_Port_AB.kicad_sym`、`arm-board/lib/RWC_Arm_H.kicad_sym` 与 `head-board/lib/RWC_Head_H.kicad_sym` 按 **CC BY-SA 4.0** 发布。详见仓库根目录 [`../../../LICENSING.md`](../../../LICENSING.md)。
+本目录下 `.kicad_sch`、脚本、导出文件、文档以及不含任何 KiCad 符号库派生项的 `passive-id-board/lib/RWC_Passive_ID.kicad_sym` 按 **CERN-OHL-W-2.0** 发布；其余 **8 个**含 KiCad 符号库派生符号的本地符号库（`core-board-h/lib/RWC_Core_H.kicad_sym`、`power-board/lib/RWC_Power_H.kicad_sym`、`port-boards-ab/lib/RWC_Port_AB.kicad_sym`、`arm-board/lib/RWC_Arm_H.kicad_sym`、`head-board/lib/RWC_Head_H.kicad_sym`、`base-board-a/lib/RWC_Base_A.kicad_sym`、`hand-p1-board/lib/RWC_Hand_P1.kicad_sym`、`hand-v1-board/lib/RWC_Hand_V1.kicad_sym`）按 **CC BY-SA 4.0** 发布。详见仓库根目录 [`../../../LICENSING.md`](../../../LICENSING.md)。

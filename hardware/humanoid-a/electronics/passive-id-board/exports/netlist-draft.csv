@@ -1,0 +1,10 @@
+net,pin_count,pins
++5V,3,J1.6 J3.1 U2.5
+GND,5,D1.2 J1.2 TP3.1 U1.2 U2.2
+ID_1W,4,D1.1 J1.1 TP1.1 U1.1
+Net-(J2-Pad1),2,J2.1 R1.2
+Net-(J3-Pad2),2,J3.2 U2.6
+Net-(J3-Pad3),2,J3.3 U2.4
+USB_DN,2,J1.4 U2.1
+USB_DP,2,J1.3 U2.3
+USB_GND,4,J1.5 J3.4 R1.1 TP2.1

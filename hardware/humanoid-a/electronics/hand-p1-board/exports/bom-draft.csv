@@ -1,0 +1,30 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,1,C1,22u/25V,Device:C,Capacitor_SMD:C_1206_3216Metric,verified-core-board-lib,Capacitor,32.1 uF total leaves margin under 47 uF hand-p1 manifest limit for S6
+DRAFT - unpriced / not merged into main BOM,1,C2,10u/25V,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,5,"C3,C5,C8,C9,C11",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C4,10u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C6,4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C7,22u,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C10,1u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Internal 3.0 V LDO output cap
+DRAFT - unpriced / not merged into main BOM,1,C12,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Bandgap bypass cap
+DRAFT - unpriced / not merged into main BOM,1,C13,330p,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,PGA bypass cap across VIN2P/VIN2N (0x1C bit7 PGA_CAP_EN)
+DRAFT - unpriced / not merged into main BOM,1,C14,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Differential anti-alias cap across ADC_IN1N/IN1P
+DRAFT - unpriced / not merged into main BOM,1,D1,SMF15A (TBD-PINOUT),RWC_Hand_P1:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D2,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
+DRAFT - unpriced / not merged into main BOM,1,D3,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,BUS_SERVO ESD
+DRAFT - unpriced / not merged into main BOM,1,D4,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,ID_1W ESD
+DRAFT - unpriced / not merged into main BOM,1,D5,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,I2C_SDA ESD
+DRAFT - unpriced / not merged into main BOM,1,D6,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,I2C_SCL ESD
+DRAFT - unpriced / not merged into main BOM,2,"D7,D8",ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,
+DRAFT - unpriced / not merged into main BOM,1,J1A,Mini-Fit_6P_W40,RWC_Hand_P1:Conn_02x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,Mini-Fit Jr. 6P wrist power (W40; matches JB1),W40 from wrist B-side JB1 (50 mm)
+DRAFT - unpriced / not merged into main BOM,1,J1B,GH1.25-8P_W40,RWC_Hand_P1:Conn_01x08,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-8P wrist signal (W40; matches JB2),W40 from wrist B-side JB2 1:1 (USB & SPARE unused -> NC)
+DRAFT - unpriced / not merged into main BOM,1,J2,PH2.0-3P_W41,RWC_Hand_P1:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,PH2.0-3P S6 gripper servo (W41; verify pin 1/3),"W41 to S6 gripper servo (ST3215 ID 6, 80 mm; verify pin 1/3 polarity!)"
+DRAFT - unpriced / not merged into main BOM,1,J3,GH1.25-4P_W42,RWC_Hand_P1:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P 2 kg load cell bridge (W42; MUST be 2 kg),"W42 2 kg parallel-beam load cell (1=E+/Red, 2=E-/Blk, 3=S-/Wht, 4=S+/Grn; NOT 1 kg!)"
+DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1008_2520Metric,verified-core-board-lib,3.3 V buck inductor,
+DRAFT - unpriced / not merged into main BOM,1,R1,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R2,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R3,100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Anti-alias RC
+DRAFT - unpriced / not merged into main BOM,1,R4,100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,U2,DS28E07 (TBD-PINOUT),RWC_Hand_P1:DS28E07,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,1-Wire EEPROM (hand-p1 VID=1 PID=4353 port_kind=4),hand-p1: VID=1 PID=4353 port_kind=4 h_flags=0x0C digest=a3d321c492e34066
+DRAFT - unpriced / not merged into main BOM,1,U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,5 V to 3.33 V 2 A buck,
+DRAFT - unpriced / not merged into main BOM,1,U4,NAU7802 (TBD-PINOUT),RWC_Hand_P1:NAU7802,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"24-bit ADC I2C 0x2A, 80 SPS gain 128 internal 3.0 V LDO","I2C 0x2A fixed; CTRL1=0x2F (3.0V LDO, gain 128), CTRL2=0x30 (80 SPS), 0x1C bit7 PGA_CAP_EN"

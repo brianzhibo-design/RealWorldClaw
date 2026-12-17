@@ -1,0 +1,194 @@
+"""Unified CI-ready verifier for all 9 RWC-H1A KiCad 10 schematic projects (stdlib only).
+
+Run:
+    python3 -B hardware/humanoid-a/electronics/verify_all.py
+
+Checks:
+  1. Executes tools/verify_sch.py across all 9 H1A board projects via `sys.executable -B`.
+  2. Confirms zero __pycache__ / *.pyc files under hardware/humanoid-a/electronics/ and
+     hardware/core-board/ (if present).
+  3. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
+     in BOTH the English and Chinese tables of repository root LICENSING.md.
+  4. Confirms hardware/humanoid-a/electronics/README.md references all 9 project directories
+     and has zero broken relative Markdown links.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+
+ELEC_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.normpath(os.path.join(ELEC_DIR, "..", "..", ".."))
+CORE_BOARD_DIR = os.path.join(REPO_ROOT, "hardware", "core-board")
+LICENSING_PATH = os.path.join(REPO_ROOT, "LICENSING.md")
+README_PATH = os.path.join(ELEC_DIR, "README.md")
+
+BOARDS = [
+    "core-board-h",
+    "power-board",
+    "port-boards-ab",
+    "arm-board",
+    "head-board",
+    "base-board-a",
+    "hand-p1-board",
+    "hand-v1-board",
+    "passive-id-board",
+]
+
+
+def _run_board(board):
+    script = os.path.join(ELEC_DIR, board, "tools", "verify_sch.py")
+    if not os.path.isfile(script):
+        return {"board": board, "ok": False, "err": "missing tools/verify_sch.py", "out": ""}
+    proc = subprocess.run(
+        [sys.executable, "-B", script],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    out = (proc.stdout or "") + (proc.stderr or "")
+    m_cnt = re.search(r"components=(\d+)\s+nets=(\d+)", out)
+    m_tbd = re.search(r"TBD-PINOUT lib_ids=(\d+)\s+\(instances=(\d+)\)", out)
+    m_res = re.search(r"result:\s+(PASS|FAIL)\s+\((\d+)\s+errors,\s+(\d+)\s+warnings\)", out)
+    return {
+        "board": board,
+        "ok": proc.returncode == 0 and bool(m_res) and m_res.group(1) == "PASS",
+        "components": int(m_cnt.group(1)) if m_cnt else 0,
+        "nets": int(m_cnt.group(2)) if m_cnt else 0,
+        "tbd_syms": int(m_tbd.group(1)) if m_tbd else 0,
+        "tbd_insts": int(m_tbd.group(2)) if m_tbd else 0,
+        "errors": int(m_res.group(2)) if m_res else -1,
+        "warnings": int(m_res.group(3)) if m_res else -1,
+        "rc": proc.returncode,
+        "out": out,
+    }
+
+
+def _check_pycache():
+    bad = []
+    for root in (ELEC_DIR, CORE_BOARD_DIR):
+        if not os.path.isdir(root):
+            continue
+        for dp, dns, fns in os.walk(root):
+            for d in sorted(dns):
+                if d == "__pycache__":
+                    bad.append(os.path.relpath(os.path.join(dp, d), REPO_ROOT))
+            for fn in sorted(fns):
+                if fn.endswith(".pyc") or fn == ".DS_Store":
+                    bad.append(os.path.relpath(os.path.join(dp, fn), REPO_ROOT))
+    return bad
+
+
+def _check_licensing():
+    if not os.path.isfile(LICENSING_PATH):
+        return ["missing root LICENSING.md"]
+    txt = open(LICENSING_PATH, encoding="utf-8").read()
+    m_en = re.search(r"^##\s+English\b(.*?)(?=^##\s+|\Z)", txt, re.M | re.S)
+    m_zh = re.search(r"^##\s+中文\b(.*?)(?=^##\s+|\Z)", txt, re.M | re.S)
+    if not m_en or not m_zh:
+        return ["LICENSING.md missing '## English' or '## 中文' section"]
+    en_sec, zh_sec = m_en.group(1), m_zh.group(1)
+    issues = []
+    checked = 0
+    for board in BOARDS:
+        lib_readme = os.path.join(ELEC_DIR, board, "lib", "README.md")
+        if not os.path.isfile(lib_readme):
+            issues.append("missing %s/lib/README.md" % board)
+            continue
+        if "CC BY-SA 4.0" not in open(lib_readme, encoding="utf-8").read():
+            continue
+        syms = sorted(glob.glob(os.path.join(ELEC_DIR, board, "lib", "*.kicad_sym")))
+        if not syms:
+            issues.append("%s/lib/README.md cites CC BY-SA 4.0 but no .kicad_sym found" % board)
+            continue
+        for sp in syms:
+            rel = os.path.relpath(sp, REPO_ROOT).replace(os.sep, "/")
+            checked += 1
+            if rel not in en_sec:
+                issues.append("LICENSING.md English table missing %s" % rel)
+            if rel not in zh_sec:
+                issues.append("LICENSING.md 中文 table missing %s" % rel)
+    return issues, checked
+
+
+def _check_readme():
+    if not os.path.isfile(README_PATH):
+        return ["missing electronics/README.md"]
+    txt = open(README_PATH, encoding="utf-8").read()
+    issues = []
+    for board in BOARDS:
+        if (board + "/") not in txt:
+            issues.append("electronics/README.md missing reference to %s/" % board)
+    for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", txt):
+        tgt = m.group(1).split("#", 1)[0].strip()
+        if not tgt or tgt.startswith(("http://", "https://", "mailto:")):
+            continue
+        resolved = os.path.normpath(os.path.join(ELEC_DIR, tgt))
+        if not os.path.exists(resolved):
+            issues.append("electronics/README.md broken link: %s" % tgt)
+    return issues
+
+
+def main():
+    results = [_run_board(b) for b in BOARDS]
+    print("%-18s %5s %5s %10s %4s %5s  %s" % ("Board", "Comp", "Nets", "TBD(s/i)", "Err", "Warn", "Status"))
+    print("-" * 64)
+    tot_c = tot_n = tot_ts = tot_ti = tot_e = tot_w = 0
+    for r in results:
+        if "err" in r:
+            print("%-18s %5s %5s %10s %4s %5s  FAIL (%s)" % (r["board"], "-", "-", "-", "-", "-", r["err"]))
+            continue
+        tot_c += r["components"]
+        tot_n += r["nets"]
+        tot_ts += r["tbd_syms"]
+        tot_ti += r["tbd_insts"]
+        tot_e += max(r["errors"], 0)
+        tot_w += max(r["warnings"], 0)
+        print("%-18s %5d %5d %4d / %-4d %4d %5d  %s" % (
+            r["board"], r["components"], r["nets"], r["tbd_syms"], r["tbd_insts"],
+            r["errors"], r["warnings"], "PASS" if r["ok"] else "FAIL",
+        ))
+    print("-" * 64)
+    passed = sum(1 for r in results if r["ok"])
+    print("%-18s %5d %5d %4d / %-4d %4d %5d  %d/%d PASS" % (
+        "TOTAL", tot_c, tot_n, tot_ts, tot_ti, tot_e, tot_w, passed, len(BOARDS),
+    ))
+    print("NOTE: TBD(s/i) sums per-board symbol-library definitions and total schematic instances.")
+
+    failures = []
+    for r in results:
+        if not r["ok"]:
+            failures.append("board %s failed:\n%s" % (r["board"], r.get("out", r.get("err", "")).strip()))
+
+    stray = _check_pycache()
+    print("pycache/stray: %d" % len(stray))
+    for s in stray:
+        failures.append("stray file/dir: %s" % s)
+
+    lic_res = _check_licensing()
+    if isinstance(lic_res, tuple):
+        lic_issues, lic_checked = lic_res
+    else:
+        lic_issues, lic_checked = lic_res, 0
+    print("licensing CC BY-SA 4.0 check: %d .kicad_sym verified, %d issues" % (lic_checked, len(lic_issues)))
+    failures.extend(lic_issues)
+
+    rm_issues = _check_readme()
+    print("electronics/README.md check: %d boards indexed, %d issues" % (len(BOARDS), len(rm_issues)))
+    failures.extend(rm_issues)
+
+    if failures:
+        print("\nFAILURES:")
+        for f in failures:
+            print("  - " + f)
+        return 1
+    print("\nALL CHECKS PASSED (%d/%d boards, 0 errors)." % (passed, len(BOARDS)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

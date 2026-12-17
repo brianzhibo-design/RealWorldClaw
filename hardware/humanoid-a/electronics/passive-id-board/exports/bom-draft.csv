@@ -1,0 +1,8 @@
+status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
+DRAFT - unpriced / not merged into main BOM,1,D1,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,6 V ESD diode,"ID_1W ESD (COMMON, POP on T1 & G1)"
+DRAFT - unpriced / not merged into main BOM,1,J1,PAD_6P_B1,RWC_Passive_ID:Conn_01x06,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,6-pad solder edge to wrist B-side JB1/JB2 (fits 10x10 mm),Direct wire pads to wrist B-side JB1/JB2 (10x10 mm; 12V/BUS/I2C NOT connected!)
+DNP - variant option / not in main BOM,1,J2,PAD_TIP_T1,RWC_Passive_ID:Conn_01x01,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,T1 stylus conductive-tip ground solder pad,T1 VARIANT: solder wire to Phi6 brass rod / conductive tip (DNP on G1)
+DNP - variant option / not in main BOM,1,J3,GH1.25-4P_G1,RWC_Passive_ID:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,"G1 optional USB 2.0 passthrough (1=+5V,2=D-,3=D+,4=USB_GND)","G1 VARIANT: optional USB 2.0 out (1=+5V,2=D-,3=D+,4=USB_GND; DNP on T1)"
+DNP - variant option / not in main BOM,1,R1,0R_T1,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,0 ohm variant jumper,T1 VARIANT: POP on T1 (ties conductive tip to wrist USB_GND); DNP on G1
+DRAFT - unpriced / not merged into main BOM,1,U1,DS28E07 (TBD-PINOUT),RWC_Passive_ID:DS28E07,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,1-Wire EEPROM (flash tool-t1 0x1103 OR tool-g1 0x1104),COMMON (POP on T1 & G1): flash tool-t1 (0x1103) OR tool-g1 (0x1104)
+DNP - variant option / not in main BOM,1,U2,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,G1 optional USB 2.0 ESD,G1 VARIANT: POP only when USB 2.0 passthrough is used (DNP on T1)
