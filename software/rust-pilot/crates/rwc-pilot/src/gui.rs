@@ -14,7 +14,7 @@ use rwc_brain::format_status_ribbon;
 use rwc_core::{
     kin::{self, BASE_R, HEAD_PITCH_Z, L_FORE, L_UPPER, L_WRIST, SHOULDER},
     BrainKind, ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotSnapshot, SafetyStateName,
-    Side, TargetBox,
+    SceneBlockSnapshot, Side, TargetBox,
 };
 
 const BG_GROUND: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
@@ -309,6 +309,37 @@ impl PilotApp {
                                         BG_CARD,
                                         ACCENT_TEAL,
                                     );
+                                    let (bin_txt, bin_bg, bin_fg) = if snap.scene.task_complete {
+                                        (
+                                            format!(
+                                                "{}/{} COMPLETE",
+                                                snap.scene.blocks_in_bin, snap.scene.total_blocks
+                                            ),
+                                            Color32::from_rgb(0x11, 0x3A, 0x37),
+                                            ACCENT_TEAL,
+                                        )
+                                    } else {
+                                        (
+                                            format!(
+                                                "{}/{} IN BIN",
+                                                snap.scene.blocks_in_bin, snap.scene.total_blocks
+                                            ),
+                                            BG_CARD,
+                                            CAUTION_AMBER,
+                                        )
+                                    };
+                                    pill(ui, &bin_txt, bin_bg, bin_fg);
+                                    if snap.scene.demo_phase.is_running() {
+                                        pill(
+                                            ui,
+                                            &format!(
+                                                "DEMO: {}",
+                                                snap.scene.demo_phase.as_str().to_ascii_uppercase()
+                                            ),
+                                            Color32::from_rgb(0x16, 0x4A, 0x46),
+                                            ACCENT_TEAL,
+                                        );
+                                    }
                                 },
                             );
                         });
@@ -503,6 +534,86 @@ impl PilotApp {
                             }
                         }
                     });
+
+                    section_header(ui, "TABLETOP SANDBOX (PICK & PLACE)");
+                    ui.horizontal(|ui| {
+                        let hw = (ui.available_width() - 6.0) * 0.5;
+                        let running = snap.scene.demo_phase.is_running();
+                        let (demo_lbl, demo_fill, demo_stroke) = if running {
+                            (
+                                "CANCEL DEMO",
+                                Color32::from_rgb(0x52, 0x3A, 0x14),
+                                CAUTION_AMBER,
+                            )
+                        } else {
+                            (
+                                "DEMO PICK",
+                                Color32::from_rgb(0x16, 0x52, 0x4E),
+                                ACCENT_TEAL,
+                            )
+                        };
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new(demo_lbl)
+                                        .size(12.5)
+                                        .strong()
+                                        .color(INK_PRIMARY),
+                                )
+                                .fill(demo_fill)
+                                .stroke(Stroke::new(1.2_f32, demo_stroke))
+                                .min_size(Vec2::new(hw, 34.0)),
+                            )
+                            .clicked()
+                        {
+                            if running {
+                                self.dispatch(ControlCommand::CancelDemo);
+                            } else {
+                                self.dispatch(ControlCommand::StartDemoPick {
+                                    block_id: None,
+                                    finray_soft_tip: true,
+                                });
+                            }
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("RESET SCENE")
+                                        .size(12.5)
+                                        .strong()
+                                        .color(INK_PRIMARY),
+                                )
+                                .fill(BG_CARD)
+                                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                                .min_size(Vec2::new(hw, 34.0)),
+                            )
+                            .clicked()
+                        {
+                            self.dispatch(ControlCommand::ResetScene);
+                        }
+                    });
+                    ui.add_space(3.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "BIN A: {}/{} {}  |  DEMO: {}  |  E-STOP DROPS: {}",
+                            snap.scene.blocks_in_bin,
+                            snap.scene.total_blocks,
+                            if snap.scene.task_complete {
+                                "COMPLETE"
+                            } else {
+                                "ACTIVE"
+                            },
+                            snap.scene.demo_phase.as_str().to_ascii_uppercase(),
+                            snap.scene.drops_on_estop,
+                        ))
+                        .size(10.5)
+                        .monospace()
+                        .color(if snap.scene.task_complete {
+                            ACCENT_TEAL
+                        } else {
+                            INK_MUTED
+                        }),
+                    );
 
                     section_header(ui, "ACTIVE ARM & STEP");
                     ui.horizontal(|ui| {
@@ -901,14 +1012,18 @@ impl PilotApp {
                             .size(12.0)
                             .color(INK_PRIMARY),
                     );
-                    if snap.servo_target.is_some() && ui.button("Clear Target Box").clicked() {
-                        self.dispatch(ControlCommand::TrackTarget { target: None });
+                    if (snap.servo_target.is_some() || snap.scene.locked_block.is_some())
+                        && ui.button("Clear Target Box").clicked()
+                    {
+                        self.dispatch(ControlCommand::LockSceneBlock { block_id: None });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
-                            RichText::new("Click either canvas to set visual-servo target (u, v)")
-                                .size(11.5)
-                                .color(INK_MUTED),
+                            RichText::new(
+                                "Click cube (R/T/A) to lock VisualServo, or empty space for manual (u, v)",
+                            )
+                            .size(11.5)
+                            .color(INK_MUTED),
                         );
                     });
                 });
@@ -1020,6 +1135,76 @@ impl PilotApp {
         );
         painter.add(cone);
 
+        // Tabletop workspace & BIN A drop zone (top-down X-Y).
+        let tbl = snap.scene.table;
+        let table_rect = Rect::from_two_pos(
+            to_px(tbl.x_min_mm, tbl.y_max_mm),
+            to_px(tbl.x_max_mm, tbl.y_min_mm),
+        );
+        painter.rect(
+            table_rect,
+            CornerRadius::same(4),
+            Color32::from_rgba_unmultiplied(0x28, 0x2D, 0x37, 0xCC),
+            Stroke::new(1.2_f32, BORDER_SUBTLE),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            Pos2::new(table_rect.left() + 6.0, table_rect.top() + 4.0),
+            Align2::LEFT_TOP,
+            format!("TABLETOP (z={:.0} mm)", tbl.z_mm),
+            FontId::monospace(9.5),
+            INK_MUTED,
+        );
+
+        let bin = &snap.scene.bin;
+        let bin_outer = Rect::from_two_pos(
+            to_px(bin.x_min_mm, bin.y_max_mm),
+            to_px(bin.x_max_mm, bin.y_min_mm),
+        );
+        let (ix0, ix1, iy0, iy1) = bin.inner_xy();
+        let bin_inner = Rect::from_two_pos(to_px(ix0, iy1), to_px(ix1, iy0));
+        let bin_col = if snap.scene.task_complete {
+            ACCENT_TEAL
+        } else {
+            CAUTION_AMBER
+        };
+        painter.rect(
+            bin_outer,
+            CornerRadius::same(3),
+            Color32::from_rgba_unmultiplied(0x18, 0x26, 0x2B, 0xDD),
+            Stroke::new(1.8_f32, bin_col),
+            StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            bin_inner,
+            CornerRadius::same(2),
+            Stroke::new(
+                1.0_f32,
+                Color32::from_rgba_unmultiplied(0x9E, 0xA4, 0xB0, 0x66),
+            ),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            Pos2::new(bin_outer.center().x, bin_outer.top() - 3.0),
+            Align2::CENTER_BOTTOM,
+            format!(
+                "BIN A ({}/{})",
+                snap.scene.blocks_in_bin, snap.scene.total_blocks
+            ),
+            FontId::monospace(10.0),
+            bin_col,
+        );
+
+        let mut cube_hits: Vec<(Rect, String)> = Vec::with_capacity(snap.scene.blocks.len());
+        for blk in &snap.scene.blocks {
+            let center = to_px(blk.pos_mm[0], blk.pos_mm[1]);
+            let side_px = (blk.size_mm as f32 * scale).max(16.0_f32);
+            let cr = Rect::from_center_size(center, Vec2::splat(side_px));
+            let locked = snap.scene.locked_block.as_deref() == Some(blk.id.as_str());
+            draw_scene_cube(&painter, cr, blk, locked);
+            cube_hits.push((cr.expand(6.0_f32), blk.id.clone()));
+        }
+
         // Arms (top-down).
         draw_arm_2d(
             &painter,
@@ -1038,22 +1223,34 @@ impl PilotApp {
             self.active_side == Side::Right,
         );
 
-        // Visual-servo click & overlay box.
+        // Visual-servo click (cube hit locks VisualServo onto block; empty space sets manual box).
         if resp.clicked() {
             if let Some(pos) = resp.interact_pointer_pos() {
-                let u = f64::from((pos.x - rect.left()) / rect.width());
-                let v = f64::from((pos.y - rect.top()) / rect.height());
-                self.dispatch(ControlCommand::TrackTarget {
-                    target: Some(TargetBox {
-                        u,
-                        v,
-                        w: 0.12,
-                        h: 0.12,
-                    }),
-                });
+                if let Some((_, bid)) = cube_hits.iter().find(|(r, _)| r.contains(pos)) {
+                    self.dispatch(ControlCommand::LockSceneBlock {
+                        block_id: Some(bid.clone()),
+                    });
+                } else {
+                    let u = f64::from((pos.x - rect.left()) / rect.width());
+                    let v = f64::from((pos.y - rect.top()) / rect.height());
+                    self.dispatch(ControlCommand::TrackTarget {
+                        target: Some(TargetBox {
+                            u,
+                            v,
+                            w: 0.12,
+                            h: 0.12,
+                        }),
+                    });
+                }
             }
         }
-        draw_target_box(&painter, rect, snap.servo_target, snap.servo_active);
+        draw_target_box(
+            &painter,
+            rect,
+            snap.servo_target,
+            snap.servo_active,
+            snap.scene.locked_block.as_deref(),
+        );
 
         draw_view_title(&painter, rect, "TOP-DOWN (X-Y · +Y FWD · mm)");
         draw_tcp_badges(&painter, rect, snap);
@@ -1173,6 +1370,68 @@ impl PilotApp {
             face_col,
         );
 
+        // Tabletop slab (z = 500 mm) & BIN A U-profile walls (front elevation X-Z).
+        let tbl = snap.scene.table;
+        let table_slab = Rect::from_two_pos(
+            to_px(tbl.x_min_mm, tbl.z_mm),
+            to_px(tbl.x_max_mm, tbl.z_mm - 12.0),
+        );
+        painter.rect(
+            table_slab,
+            CornerRadius::same(2),
+            Color32::from_rgb(0x32, 0x38, 0x45),
+            Stroke::new(1.2_f32, INK_MUTED),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            Pos2::new(table_slab.left() + 4.0, table_slab.bottom() + 2.0),
+            Align2::LEFT_TOP,
+            format!("TABLE {:.0} mm", tbl.z_mm),
+            FontId::monospace(9.5),
+            INK_MUTED,
+        );
+
+        let bin = &snap.scene.bin;
+        let rim_z = bin.rim_z_mm();
+        let bin_col = if snap.scene.task_complete {
+            ACCENT_TEAL
+        } else {
+            CAUTION_AMBER
+        };
+        let bin_fill = Rect::from_two_pos(
+            to_px(bin.x_min_mm, rim_z),
+            to_px(bin.x_max_mm, bin.floor_z_mm),
+        );
+        painter.rect_filled(
+            bin_fill,
+            CornerRadius::same(2),
+            Color32::from_rgba_unmultiplied(0x18, 0x26, 0x2B, 0xBB),
+        );
+        let bin_u = vec![
+            to_px(bin.x_min_mm, rim_z),
+            to_px(bin.x_min_mm, bin.floor_z_mm),
+            to_px(bin.x_max_mm, bin.floor_z_mm),
+            to_px(bin.x_max_mm, rim_z),
+        ];
+        painter.add(Shape::line(bin_u, Stroke::new(2.0_f32, bin_col)));
+        painter.text(
+            Pos2::new(bin_fill.center().x, bin_fill.bottom() + 12.0),
+            Align2::CENTER_TOP,
+            "BIN A",
+            FontId::monospace(9.5),
+            bin_col,
+        );
+
+        let mut cube_hits: Vec<(Rect, String)> = Vec::with_capacity(snap.scene.blocks.len());
+        for blk in &snap.scene.blocks {
+            let center = to_px(blk.pos_mm[0], blk.pos_mm[2]);
+            let side_px = (blk.size_mm as f32 * scale).max(15.0_f32);
+            let cr = Rect::from_center_size(center, Vec2::splat(side_px));
+            let locked = snap.scene.locked_block.as_deref() == Some(blk.id.as_str());
+            draw_scene_cube(&painter, cr, blk, locked);
+            cube_hits.push((cr.expand(6.0_f32), blk.id.clone()));
+        }
+
         // Arms (front elevation).
         draw_arm_2d(
             &painter,
@@ -1193,19 +1452,31 @@ impl PilotApp {
 
         if resp.clicked() {
             if let Some(pos) = resp.interact_pointer_pos() {
-                let u = f64::from((pos.x - rect.left()) / rect.width());
-                let v = f64::from((pos.y - rect.top()) / rect.height());
-                self.dispatch(ControlCommand::TrackTarget {
-                    target: Some(TargetBox {
-                        u,
-                        v,
-                        w: 0.12,
-                        h: 0.12,
-                    }),
-                });
+                if let Some((_, bid)) = cube_hits.iter().find(|(r, _)| r.contains(pos)) {
+                    self.dispatch(ControlCommand::LockSceneBlock {
+                        block_id: Some(bid.clone()),
+                    });
+                } else {
+                    let u = f64::from((pos.x - rect.left()) / rect.width());
+                    let v = f64::from((pos.y - rect.top()) / rect.height());
+                    self.dispatch(ControlCommand::TrackTarget {
+                        target: Some(TargetBox {
+                            u,
+                            v,
+                            w: 0.12,
+                            h: 0.12,
+                        }),
+                    });
+                }
             }
         }
-        draw_target_box(&painter, rect, snap.servo_target, snap.servo_active);
+        draw_target_box(
+            &painter,
+            rect,
+            snap.servo_target,
+            snap.servo_active,
+            snap.scene.locked_block.as_deref(),
+        );
 
         draw_view_title(&painter, rect, "FRONT ELEVATION (X-Z · +Z UP · mm)");
     }
@@ -1296,7 +1567,64 @@ fn draw_grid(painter: &egui::Painter, rect: Rect, origin: Pos2, scale: f32, step
     }
 }
 
-fn draw_target_box(painter: &egui::Painter, rect: Rect, target: Option<TargetBox>, active: bool) {
+fn draw_scene_cube(painter: &egui::Painter, rect: Rect, blk: &SceneBlockSnapshot, locked: bool) {
+    let [r, g, b] = blk.color.rgb();
+    let fill = Color32::from_rgb(r, g, b);
+    let border = if blk.held_by.is_some() {
+        Stroke::new(2.4_f32, INK_PRIMARY)
+    } else if blk.in_bin {
+        Stroke::new(1.8_f32, ACCENT_TEAL)
+    } else {
+        Stroke::new(1.2_f32, BG_GROUND)
+    };
+    painter.rect(
+        rect,
+        CornerRadius::same(3),
+        fill,
+        border,
+        StrokeKind::Inside,
+    );
+    if blk.held_by.is_some() {
+        painter.rect_stroke(
+            rect.expand(3.0_f32),
+            CornerRadius::same(4),
+            Stroke::new(1.8_f32, INK_PRIMARY),
+            StrokeKind::Outside,
+        );
+    }
+    if locked {
+        painter.rect_stroke(
+            rect.expand(5.0_f32),
+            CornerRadius::same(4),
+            Stroke::new(1.8_f32, CAUTION_AMBER),
+            StrokeKind::Outside,
+        );
+    }
+    painter.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        &blk.label,
+        FontId::monospace(10.5),
+        BG_GROUND,
+    );
+    if blk.in_bin {
+        painter.text(
+            Pos2::new(rect.right() + 2.0, rect.top() - 1.0),
+            Align2::LEFT_BOTTOM,
+            "✓",
+            FontId::monospace(10.5),
+            ACCENT_TEAL,
+        );
+    }
+}
+
+fn draw_target_box(
+    painter: &egui::Painter,
+    rect: Rect,
+    target: Option<TargetBox>,
+    active: bool,
+    locked_block: Option<&str>,
+) {
     let Some(t) = target else { return };
     let cx = rect.left() + t.u as f32 * rect.width();
     let cy = rect.top() + t.v as f32 * rect.height();
@@ -1310,10 +1638,14 @@ fn draw_target_box(painter: &egui::Painter, rect: Rect, target: Option<TargetBox
         Stroke::new(2.0_f32, col),
         StrokeKind::Outside,
     );
+    let tag = match locked_block {
+        Some(id) => format!("LOCK:{id} ({:.2},{:.2})", t.u, t.v),
+        None => format!("TARGET ({:.2},{:.2})", t.u, t.v),
+    };
     painter.text(
         Pos2::new(b.left(), b.top() - 3.0),
         Align2::LEFT_BOTTOM,
-        format!("TARGET ({:.2},{:.2})", t.u, t.v),
+        tag,
         FontId::monospace(10.0),
         col,
     );

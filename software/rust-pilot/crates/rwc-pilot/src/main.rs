@@ -19,8 +19,9 @@ use rwc_brain::{
     DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
 };
 use rwc_core::{
-    format_report, run_benchmark, BrainKind, ControlCommand, Controller, PilotRuntime,
-    SafetyLimits, SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
+    format_report, run_benchmark, run_sim_demo_pick, BrainKind, ControlCommand, Controller,
+    DemoPickReport, PilotRuntime, SafetyLimits, SimTransport, SubprocessTransport, Transport,
+    DEFAULT_HZ,
 };
 use serde_json::json;
 
@@ -89,6 +90,10 @@ struct Cli {
     /// Run host-simulation & protocol-loopback latency benchmark and exit.
     #[arg(long)]
     bench: bool,
+
+    /// Run a deterministic 200 Hz headless FinRay (<= 8.0 N) tabletop pick-and-place cycle in host simulation and exit 0 only if the cube settles in bin_a.
+    #[arg(long)]
+    sim_demo_pick: bool,
 
     /// Compute ticks for `--bench`.
     #[arg(long, default_value_t = 10_000)]
@@ -202,12 +207,78 @@ fn print_brain_gate(cli: &Cli) {
     );
 }
 
+fn format_demo_pick_report(r: &DemoPickReport) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "rwc-pilot --sim-demo-pick — host simulation only (no physical hardware)"
+    );
+    let _ = writeln!(
+        out,
+        "block={}  hz={}  ticks={}  elapsed={:.2}s  peak_force={:.2}/{:.1}N  blocks_in_bin={}/{}  status={}",
+        r.block_id,
+        r.hz,
+        r.ticks,
+        r.elapsed_s,
+        r.peak_force_n,
+        r.force_cap_n,
+        r.blocks_in_bin,
+        r.total_blocks,
+        if r.success { "PASS" } else { "FAIL" }
+    );
+    if !r.abort_reason.is_empty() {
+        let _ = writeln!(out, "abort_reason: {}", r.abort_reason);
+    }
+    let _ = writeln!(
+        out,
+        "\n| t (s) | phase | right TCP (mm) | grip (mm) | force (N) | block (mm) | held | in_bin |"
+    );
+    let _ = writeln!(out, "|---:|---|---|---:|---:|---|---|---|");
+    for s in &r.steps {
+        let _ = writeln!(
+            out,
+            "| {:.2} | {} | ({:+.1}, {:+.1}, {:+.1}) | {:.1} | {:.2} | ({:+.1}, {:+.1}, {:+.1}) | {} | {} |",
+            s.t_s,
+            s.phase.as_str(),
+            s.tcp_mm[0],
+            s.tcp_mm[1],
+            s.tcp_mm[2],
+            s.grip_width_mm,
+            s.grip_force_n,
+            s.block_pos_mm[0],
+            s.block_pos_mm[1],
+            s.block_pos_mm[2],
+            if s.held { "yes" } else { "no" },
+            if s.in_bin { "yes" } else { "no" },
+        );
+    }
+    out
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
     if cli.check_brain_gate {
         print_brain_gate(&cli);
         return ExitCode::SUCCESS;
+    }
+
+    if cli.sim_demo_pick {
+        let report = run_sim_demo_pick(cli.hz);
+        if cli.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("serialize demo pick report")
+            );
+        } else {
+            print!("{}", format_demo_pick_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
 
     if cli.bench {
@@ -342,5 +413,9 @@ mod tests {
             Cli::try_parse_from(["rwc-pilot", "--bench", "--ticks", "100", "--json"]).unwrap();
         assert!(bench.bench && bench.json);
         assert_eq!(bench.ticks, 100);
+
+        let demo = Cli::try_parse_from(["rwc-pilot", "--sim-demo-pick", "--json"]).unwrap();
+        assert!(demo.sim_demo_pick && demo.json);
+        assert_eq!(demo.hz, DEFAULT_HZ);
     }
 }

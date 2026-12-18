@@ -68,6 +68,13 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
             urgent: false,
         },
         ToolSpec {
+            name: "get_scene_objects".to_owned(),
+            description: "Return tabletop sandbox state: table and bin_a bounds, all 3 blocks' (x,y,z) mm positions, held state, in_bin status, normalized camera (u,v,w,h) boxes, and goal progress.".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
             name: "stop_all".to_owned(),
             description: "Immediate emergency stop: zeroes wheel velocities, halts trajectories, relaxes outputs. Bypasses rate limit and queue.".to_owned(),
             input_schema: json!({
@@ -229,6 +236,14 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
             urgent: false,
         });
     }
+
+    tools.push(ToolSpec {
+        name: "reset_scene".to_owned(),
+        description: "Reset the tabletop pick-and-place physics sandbox, restoring all 3 colored blocks to their initial positions and clearing progress.".to_owned(),
+        input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+        read_only: false,
+        urgent: false,
+    });
 
     tools.push(ToolSpec {
         name: "resume".to_owned(),
@@ -486,6 +501,13 @@ impl McpServer {
                 let snap = self.handle.snapshot();
                 return (json!({"ok": true, "ports": snap.ports}), false);
             }
+            "get_scene_objects" => {
+                let snap = self.handle.snapshot();
+                return (
+                    serde_json::to_value(snap.scene).unwrap_or(Value::Null),
+                    false,
+                );
+            }
             _ => {}
         }
 
@@ -534,6 +556,7 @@ pub fn parse_tool_command(name: &str, args: &Value) -> Result<ControlCommand, St
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
         }),
+        "reset_scene" => Ok(ControlCommand::ResetScene),
         "move_arm" => {
             let side = parse_side(args)?;
             let speed = args
@@ -759,7 +782,7 @@ mod tests {
     }
 
     #[test]
-    fn mcp_lists_all_12_tools_and_enforces_read_only_and_rate_limit() {
+    fn mcp_lists_all_14_tools_and_enforces_read_only_and_rate_limit() {
         let rt = make_runtime();
         let h = rt.handle();
         h.call(ControlCommand::Arm);
@@ -769,7 +792,7 @@ mod tests {
             McpConfig {
                 read_only: false,
                 max_request_bytes: MAX_REQUEST_BYTES,
-                burst_capacity: 2.0,
+                burst_capacity: 4.0,
                 refill_per_sec: 0.0,
             },
         );
@@ -786,9 +809,11 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap())
             .collect();
+        assert_eq!(names.len(), 14, "expected 14 MCP tools, got {names:?}");
         for expected in [
             "get_state",
             "list_ports",
+            "get_scene_objects",
             "move_arm",
             "nudge_tcp",
             "drive_base",
@@ -797,13 +822,14 @@ mod tests {
             "look_at",
             "set_face",
             "track_target",
+            "reset_scene",
             "stop_all",
             "resume",
         ] {
             assert!(names.contains(&expected), "missing tool {expected}");
         }
 
-        // Exhaust 2-token bucket.
+        // Exhaust 4-token bucket with get_state, list_ports, get_scene_objects, reset_scene.
         let r1 = srv.handle_raw_line(
             r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_state"}}"#,
         );
@@ -812,6 +838,32 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_ports"}}"#,
         );
         assert_eq!(r2[0]["result"]["isError"], false);
+        let r_scene = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":41,"method":"tools/call","params":{"name":"get_scene_objects"}}"#,
+        );
+        assert_eq!(r_scene[0]["result"]["isError"], false);
+        let scene_json: Value =
+            serde_json::from_str(r_scene[0]["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(scene_json["bin"]["id"], "bin_a");
+        assert_eq!(scene_json["total_blocks"], 3);
+        let blocks = scene_json["blocks"].as_array().unwrap();
+        assert_eq!(blocks.len(), 3);
+        for blk in blocks {
+            let cb = &blk["camera_box"];
+            let u = cb["u"].as_f64().unwrap();
+            let v = cb["v"].as_f64().unwrap();
+            let w = cb["w"].as_f64().unwrap();
+            let bh = cb["h"].as_f64().unwrap();
+            assert!((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v));
+            assert!(w > 0.0 && w <= 1.0 && bh > 0.0 && bh <= 1.0);
+        }
+        let r_reset = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":42,"method":"tools/call","params":{"name":"reset_scene"}}"#,
+        );
+        assert_eq!(r_reset[0]["result"]["isError"], false);
+
+        // 5th call hits rate limit.
         let r3 = srv.handle_raw_line(
             r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_state"}}"#,
         );
@@ -823,7 +875,8 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         assert_eq!(h.snapshot().safety_state, SafetyStateName::EStopped);
 
-        // Read-only server blocks mutating tools, still allows stop_all.
+        // Read-only server exposes only 4 safe tools, allows get_scene_objects & stop_all,
+        // and blocks mutating tools including drive_base and reset_scene.
         let mut ro = McpServer::new(
             h.clone(),
             McpConfig {
@@ -831,6 +884,25 @@ mod tests {
                 ..McpConfig::default()
             },
         );
+        let ro_list = ro.handle_raw_line(r#"{"jsonrpc":"2.0","id":61,"method":"tools/list"}"#);
+        let ro_names: Vec<&str> = ro_list[0]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ro_names,
+            vec!["get_state", "list_ports", "get_scene_objects", "stop_all"]
+        );
+        let ro_scene = ro.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":62,"method":"tools/call","params":{"name":"get_scene_objects"}}"#,
+        );
+        assert_eq!(ro_scene[0]["result"]["isError"], false);
+        let ro_reset = ro.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":63,"method":"tools/call","params":{"name":"reset_scene"}}"#,
+        );
+        assert_eq!(ro_reset[0]["result"]["isError"], true);
         let blocked = ro.handle_raw_line(r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"drive_base","arguments":{"vx_mm_s":10,"vy_mm_s":0,"wz_deg_s":0}}}"#);
         assert_eq!(blocked[0]["result"]["isError"], true);
         let stop_ro = ro.handle_raw_line(

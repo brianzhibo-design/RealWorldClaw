@@ -46,9 +46,9 @@ Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round
 | Crate | `#![forbid(unsafe_code)]` | Role |
 |---|---|---|
 | `crates/rwc-proto` | Yes (zero external deps) | Byte-exact `h-core` v2.1 codec: COBS + streaming `Deframer`, IEEE CRC-32, CRC-16/CCITT-FALSE, ordered MessagePack subset (strict UTF-8, depth limit 32), 96 B identity + 32 B calibration records, all 7 verified module manifest specs & digests (`head-h1a`, `arm-h1a`, `base-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1` `0x1104`), and two-pass UTF-8-boundary `LIST_PORTS` encoder. |
-| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), jerk-limited trajectory interpolators, `VisualServo`, monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
-| `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (12 dynamic tools, token-bucket rate limiter, 64 KiB bounded request cap, `--read-only`, lock-free `stop_all` bypass), downsampled L1/MAD `FrameDiffGate`, and 4 swappable `BrainBackend` adapters. |
-| `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`), MCP mode (`--mcp`), and `--bench`. |
+| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), jerk-limited trajectory interpolators, `VisualServo`, deterministic 200 Hz tabletop pick-and-place physics sandbox (`TabletopScene` with 3 colored cubes + `bin_a` + gravity/E-STOP drop + FinRay `8.0 N` force coupling), monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
+| `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (14 dynamic tools including `get_scene_objects` and `reset_scene`, token-bucket rate limiter, 64 KiB bounded request cap, `--read-only`, lock-free `stop_all` bypass), downsampled L1/MAD `FrameDiffGate`, and 4 swappable `BrainBackend` adapters. |
+| `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`) with live tabletop canvas, MCP mode (`--mcp`), `--sim-demo-pick`, and `--bench`. |
 
 ---
 
@@ -58,7 +58,7 @@ Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round
 |---|---|---|---|---|---|
 | Human Teleop | `human` | `5–16 ms` local | Free / offline | None | Built-in CLI + GUI keymap |
 | Desktop Vision UI (e.g. Skydive) | `skydive` | `200–800 ms` GUI loop | Zero extra API cost | None | `SkydiveBridge` (keymap + overlay + single-line OCR ribbon) |
-| Any MCP Client | `mcp` (`--mcp`) | Client-dependent | Free / stdio | None (`--read-only` optional) | Native JSON-RPC 2.0 server (12 dynamic tools) |
+| Any MCP Client | `mcp` (`--mcp`) | Client-dependent | Free / stdio | None (`--read-only` optional) | Native JSON-RPC 2.0 server (14 dynamic tools) |
 | Ollama / vLLM / llama.cpp | `local` | `150–1200 ms` local GPU | Free / loopback HTTP | Loopback free; remote requires `--allow-paid-api` | `OpenAiCompatBackend` (zero-dep HTTP/1.1 client) |
 | OpenAI `gpt-6.1-terra` | `terra` | `250–900 ms` cloud | Paid API | **`--allow-paid-api` + `OPENAI_API_KEY`** | `OpenAiTerraBackend` (request builder + response parser + `FrameDiffGate` + pluggable `JsonPoster`) |
 | Google Gemini Live API | `gemini` | `200–600 ms` cloud WS | Paid API | **`--allow-paid-api` + `GEMINI_API_KEY`** | `GeminiLiveBackend` (bidirectional WebSocket JSON codec + `FrameDiffGate`) |
@@ -127,9 +127,19 @@ cargo build --release -p rwc-pilot --features serial
 }
 ```
 
-Add `--read-only` to expose only `get_state`, `list_ports`, and `stop_all` (and reject all mutating calls).
+Add `--read-only` to expose only `get_state`, `list_ports`, `get_scene_objects`, and `stop_all` (and reject all mutating calls, including `reset_scene`).
 
-### 7. Verify & Cross-Check
+### 7. Headless Tabletop Pick-and-Place Sandbox (`--sim-demo-pick`)
+
+Run a deterministic `200 Hz` FinRay soft-tip (`<= 8.0 N`) pick-and-place cycle in host simulation (zero cloud API, zero physical hardware):
+
+```bash
+./target/release/rwc-pilot --sim-demo-pick
+```
+
+Exits `0` only if `red_cube` is grasped within the `8.0 N` soft-tip force cap, lifted cleanly over `bin_a`, released under gravity, and settled inside `bin_a` (`1/3 IN BIN`). In the desktop GUI (`--features gui`), click any cube (`R`/`T`/`A`) on either viewport to lock `VisualServo`, use **DEMO PICK** (immediately cancellable by `[SPACE] E-STOP` or manual input — mid-lift E-STOP drops the held cube onto the tabletop under gravity), or **RESET SCENE** to restore all 3 blocks.
+
+### 8. Verify & Cross-Check
 
 ```bash
 cargo fmt --all -- --check
@@ -169,7 +179,8 @@ Measured with `./target/release/rwc-pilot --bench` on macOS arm64 (`rustc 1.100.
 | `[G]` / `[F]` | Open gripper (`56 mm`) / Grip to `6 N` |
 | `[↑][↓][←][→]` | Neck pitch / yaw step |
 | `[V]` | Toggle calibrated Skydive Vision Overlay (100 mm grid + reach + keep-out) |
-| Click viewport | Set normalized visual-servo target box `(u, v, w, h)` |
+| Click cube (`R`/`T`/`A`) / empty canvas | Lock `VisualServo` onto that tabletop block, or set manual normalized target box `(u, v, w, h)` |
+| **DEMO PICK** / **RESET SCENE** | Run local `200 Hz` FinRay (`<= 8.0 N`) pick-and-place state machine (zero cloud API; cancelled instantly by `[SPACE]` or manual input) / restore all 3 blocks |
 
 ---
 
