@@ -23,6 +23,16 @@ pub const HOVER_Z_MM: f64 = 588.0;
 pub const CAM_HFOV_DEG: f64 = 110.0;
 pub const CAM_VFOV_DEG: f64 = 95.0;
 
+/// Deterministic reachable tabletop XY perturbations (mm) cycled across multi-episode rollouts.
+pub const EPISODE_OFFSETS_MM: [(f64, f64); 6] = [
+    (0.0, 0.0),
+    (-8.0, 6.0),
+    (5.0, -5.0),
+    (-6.0, -5.0),
+    (4.0, 7.0),
+    (-10.0, 2.0),
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TableBounds {
     pub x_min_mm: f64,
@@ -275,7 +285,26 @@ impl TabletopScene {
     }
 
     pub fn reset(&mut self) {
+        self.reset_with_xy_offset(0.0, 0.0);
+    }
+
+    /// Reset all 3 cubes with a clamped deterministic XY offset (mm) for multi-episode rollouts.
+    pub fn reset_with_xy_offset(&mut self, dx_mm: f64, dy_mm: f64) {
+        let dx = if dx_mm.is_finite() {
+            dx_mm.clamp(-12.0, 7.0)
+        } else {
+            0.0
+        };
+        let dy = if dy_mm.is_finite() {
+            dy_mm.clamp(-8.0, 10.0)
+        } else {
+            0.0
+        };
         self.blocks = initial_blocks(self.table.z_mm);
+        for b in &mut self.blocks {
+            b.pos_mm[0] += dx;
+            b.pos_mm[1] += dy;
+        }
         self.elapsed_s = 0.0;
         self.drops_on_estop = 0;
         self.blocks_in_bin = 0;
@@ -808,6 +837,39 @@ mod tests {
                     "bin slot {slot_idx} kit {:?} keep-out {hits:?}",
                     kit
                 );
+            }
+        }
+
+        // Verify every deterministic episode offset keeps all 3 cubes IK-reachable with FinRay.
+        let mut perturbed = TabletopScene::new();
+        let toff = FingertipKit::FinRay.tcp_offset_mm();
+        for (dx, dy) in EPISODE_OFFSETS_MM {
+            perturbed.reset_with_xy_offset(dx, dy);
+            for b in perturbed.blocks() {
+                assert!(!b.in_bin);
+                assert!(
+                    b.pos_mm[0] + b.size_mm * 0.5 < perturbed.bin().x_min_mm,
+                    "perturbed cube {} touches bin wall at offset ({dx}, {dy})",
+                    b.id
+                );
+                for pt in [b.pos_mm, [b.pos_mm[0], b.pos_mm[1], HOVER_Z_MM]] {
+                    let ik = arm_ik(
+                        pt,
+                        Side::Right,
+                        None,
+                        Some(POSE_READY),
+                        toff,
+                        Some(0.0),
+                        120,
+                    );
+                    assert!(
+                        ik.pos_err_mm < 0.5,
+                        "offset ({dx},{dy}) cube {} err {:.2}",
+                        b.id,
+                        ik.pos_err_mm
+                    );
+                    assert!(keep_out_violations(ik.q, Side::Right, toff, 15.0).is_empty());
+                }
             }
         }
     }

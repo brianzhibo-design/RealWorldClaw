@@ -356,6 +356,16 @@ impl Controller {
         self.demo.peak_force_n
     }
 
+    /// Reset tabletop sandbox with a deterministic XY offset (mm) for multi-episode dataset rollouts.
+    pub fn reset_scene_with_offset(&mut self, dx_mm: f64, dy_mm: f64) {
+        self.demo.reset();
+        self.locked_block = None;
+        self.servo.clear();
+        self.manual_sim_object = false;
+        self.last_contact_width = [Some(-1.0), Some(-1.0)];
+        self.scene.reset_with_xy_offset(dx_mm, dy_mm);
+    }
+
     pub fn record_jitter_us(&mut self, jitter_us: f64, actual_hz: f64) {
         self.jitter.record_us(jitter_us);
         self.actual_hz = actual_hz;

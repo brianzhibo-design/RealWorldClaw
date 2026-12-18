@@ -10,6 +10,7 @@ pub mod camera;
 pub mod compat;
 pub mod gate;
 pub mod gemini;
+pub mod lerobot;
 pub mod loopback;
 pub mod mcp;
 pub mod skydive;
@@ -29,6 +30,13 @@ pub use gate::{DropReason, FrameDiffConfig, FrameDiffGate, GateDecision, GateRea
 pub use gemini::{
     GeminiLiveBackend, GeminiLiveSession, GeminiServerEvent, DEFAULT_GEMINI_CONNECT_TIMEOUT,
     DEFAULT_GEMINI_IO_TIMEOUT, DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_WS_URL, GEMINI_API_KEY_ENV,
+};
+pub use lerobot::{
+    export_lerobot_dataset, extract_action_vector, extract_observation_state, EpisodeExportSummary,
+    FeatureStats, LeRobotError, LeRobotExportConfig, LeRobotExportReport, LeRobotFrameRecord,
+    TaskEntry, VectorStatsAcc, ACTION_DIM, ACTION_NAMES, LEROBOT_CHUNKS_SIZE,
+    LEROBOT_CODEBASE_VERSION, LEROBOT_IMAGE_KEY, LEROBOT_ROBOT_TYPE, OBS_STATE_DIM,
+    OBS_STATE_NAMES,
 };
 pub use loopback::{run_brain_loopback_smoke, BrainLoopbackReport};
 pub use mcp::{

@@ -15,9 +15,9 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
-    run_brain_loopback_smoke, BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend,
-    McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, DEFAULT_LOCAL_BASE_URL,
-    DEFAULT_LOCAL_MODEL,
+    export_lerobot_dataset, run_brain_loopback_smoke, BrainLoopbackReport, FfmpegCameraSource,
+    GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, McpConfig, McpServer,
+    OpenAiCompatBackend, OpenAiTerraBackend, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
 };
 use rwc_core::{
     format_report, run_benchmark, run_sim_demo_pick, BrainKind, ControlCommand, Controller,
@@ -99,6 +99,22 @@ struct Cli {
     /// Run offline 127.0.0.1 loopback proof: SimCameraSource JPEG -> FrameDiffGate -> Terra HTTP + Gemini WS -> rwc-core (zero outbound paid API calls).
     #[arg(long)]
     sim_brain_loopback: bool,
+
+    /// Export a reproducible Hugging Face LeRobot v2 dataset of host-simulated tabletop pick-and-place rollouts into DIR and exit.
+    #[arg(long, value_name = "DIR")]
+    export_lerobot: Option<PathBuf>,
+
+    /// Number of deterministic tabletop episodes for `--export-lerobot` (1..=100).
+    #[arg(long, default_value_t = 2)]
+    episodes: usize,
+
+    /// Target sampling FPS for `--export-lerobot` (downsampled from `--hz` physics).
+    #[arg(long, default_value_t = 20)]
+    fps: u32,
+
+    /// Also render & write valid 320x240 SimCameraSource JPEG frames into the LeRobot v2 dataset.
+    #[arg(long)]
+    with_frames: bool,
 
     /// Opt-in external camera via ffmpeg MJPEG pipe (e.g. `avfoundation:0` on macOS or `v4l2:/dev/video0` on Linux). Omit to use built-in SimCameraSource.
     #[arg(long, value_name = "SPEC")]
@@ -287,12 +303,89 @@ fn format_brain_loopback_report(r: &BrainLoopbackReport) -> String {
     )
 }
 
+fn format_lerobot_report(r: &LeRobotExportReport) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(out, "rwc-pilot --export-lerobot — {}", r.mode);
+    let _ = writeln!(
+        out,
+        "out_dir={}  version={}  robot={}  fps={}  sim_hz={}  with_frames={}",
+        r.out_dir, r.codebase_version, r.robot_type, r.fps, r.sim_hz, r.with_frames
+    );
+    let _ = writeln!(
+        out,
+        "episodes={}  frames={}  tasks={}  jpeg_frames={} ({:.1} KiB)  status={}",
+        r.total_episodes,
+        r.total_frames,
+        r.total_tasks,
+        r.total_jpeg_frames,
+        r.total_jpeg_bytes as f64 / 1024.0,
+        if r.all_episodes_succeeded {
+            "PASS"
+        } else {
+            "FAIL"
+        }
+    );
+    let _ = writeln!(
+        out,
+        "\n| ep | block | offset (mm) | frames | peak_force (N) | in_bin | ok |"
+    );
+    let _ = writeln!(out, "|---:|---|---|---:|---:|---:|---|");
+    for ep in &r.episodes {
+        let _ = writeln!(
+            out,
+            "| {} | {} | ({:+.1}, {:+.1}) | {} | {:.2}/{:.1} | {} | {} |",
+            ep.episode_index,
+            ep.block_id,
+            ep.cube_offset_mm[0],
+            ep.cube_offset_mm[1],
+            ep.length,
+            ep.peak_force_n,
+            ep.force_cap_n,
+            ep.blocks_in_bin,
+            if ep.success { "yes" } else { "no" }
+        );
+    }
+    out
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
     if cli.check_brain_gate {
         print_brain_gate(&cli);
         return ExitCode::SUCCESS;
+    }
+
+    if let Some(out_dir) = &cli.export_lerobot {
+        let cfg = LeRobotExportConfig {
+            out_dir: out_dir.clone(),
+            episodes: cli.episodes,
+            fps: cli.fps,
+            sim_hz: cli.hz,
+            with_frames: cli.with_frames,
+        };
+        match export_lerobot_dataset(&cfg) {
+            Ok(report) => {
+                if cli.json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&report).expect("serialize lerobot report")
+                    );
+                } else {
+                    print!("{}", format_lerobot_report(&report));
+                }
+                return if report.all_episodes_succeeded {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: LeRobot export failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
     }
 
     if cli.sim_brain_loopback {
@@ -487,5 +580,22 @@ mod tests {
         .unwrap();
         assert!(lb.sim_brain_loopback);
         assert_eq!(lb.camera.as_deref(), Some("avfoundation:0"));
+
+        let lr = Cli::try_parse_from([
+            "rwc-pilot",
+            "--export-lerobot",
+            "out_ds",
+            "--episodes",
+            "4",
+            "--fps",
+            "25",
+            "--with-frames",
+            "--json",
+        ])
+        .unwrap();
+        assert_eq!(lr.export_lerobot, Some(PathBuf::from("out_ds")));
+        assert_eq!(lr.episodes, 4);
+        assert_eq!(lr.fps, 25);
+        assert!(lr.with_frames && lr.json);
     }
 }

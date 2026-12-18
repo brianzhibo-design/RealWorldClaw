@@ -32,7 +32,8 @@ pub use safety::{
 };
 pub use scene::{
     BinSpec, CubeColor, DemoPhase, GripFeedback, SceneBlock, SceneBlockSnapshot, SceneSnapshot,
-    SceneStepFeedback, TableBounds, TabletopScene, CUBE_SIZE_MM, HOVER_Z_MM, NUM_BLOCKS,
+    SceneStepFeedback, TableBounds, TabletopScene, CUBE_SIZE_MM, EPISODE_OFFSETS_MM, HOVER_Z_MM,
+    NUM_BLOCKS,
 };
 #[cfg(feature = "serial")]
 pub use serial::SerialTransport;
