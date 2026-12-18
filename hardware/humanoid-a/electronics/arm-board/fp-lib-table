@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_Arm_H")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Arm_H.pretty")(options "")(descr "RWC-H1A Arm Board project-local footprints (TPS25982 2-EP, CERN-OHL-W-2.0)"))
+)

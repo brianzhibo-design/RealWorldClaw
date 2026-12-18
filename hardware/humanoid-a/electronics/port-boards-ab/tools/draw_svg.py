@@ -24,7 +24,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        'RWC-H1A A/B 面 15 针 H 型接口板方框图与插合时序（草案 AB-draft-0.1）</text>' % FONT
+        'RWC-H1A A/B 面 15 针 H 型接口板方框图与插合时序（AB-draft-0.2 · KiCad 10.0.9 ERC PASS）</text>' % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -79,8 +79,8 @@ def write_block_diagram(out_path, banner):
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     _box(out, 294, 378, 254, 100, "预断微动开关 SWA1 (P07)", [
-        "D2F 常闭 NC (COM=A_PREBREAK)",
-        "锁定: NC 闭合→A_GND",
+        "Omron D2F-01F (1:COM 2:NO 3:NC)",
+        "锁定: NC(3) 闭合→A_GND",
         "按释放钮: 先断开→U13 撤防",
         "RA1 0Ω (DNP 调试短接跳线)",
     ], hdr_fill="#fce7f3", stroke="#be185d", hdr_text="#831843")
@@ -150,8 +150,8 @@ def write_block_diagram(out_path, banner):
         "*B_USB_GND 与 B_GND 严格隔离",
     ], hdr_fill="#dcfce7", stroke="#15803d", hdr_text="#14532d")
 
-    _box(out, 772, 394, 254, 88, "UB2 DS28E07 (可选 DNP)", [
-        "1-Wire 识别芯片 (TBD-PINOUT)",
+    _box(out, 772, 394, 254, 88, "UB2 DS28E07P+ (可选 DNP)", [
+        "1-Wire TSOC-6 (1:GND 2:IO)",
         "独立试装/无源插头时贴装",
         "!带主板的模块留 DNP 防重复挂接",
     ], hdr_fill="#ede9fe", stroke="#7c3aed", hdr_text="#4c1d95")

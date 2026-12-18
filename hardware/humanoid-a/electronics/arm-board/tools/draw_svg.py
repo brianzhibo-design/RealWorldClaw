@@ -22,7 +22,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        'RWC-H1A 臂板原理图方框图（草案 A-draft-0.1 · 整机 ×2 左右通用）</text>' % FONT
+        'RWC-H1A 臂板原理图方框图（A-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×2 左右通用）</text>' % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -71,16 +71,16 @@ def write_block_diagram(out_path, banner):
         "D1 SMF15A + D2 SMF5.0A",
         "C1 100µF + C2 10µF (留裕度)",
         "U1 TPD4E05U06 + D3/D4",
-        "U2 DS28E07 (arm-h1a)",
+        "U2 DS28E07P+ (TSOC-6)",
         "*port-boards UB2 须留 DNP",
     ], hdr_fill="#fef3c7", stroke="#d97706", hdr_text="#78350f")
 
     _box(out, 540, 154, 232, 120, "腕口 12 V / 5 V eFuse", [
-        "U14 TPS25982 (4 A 目标)",
-        "  R33=TBD-4A, D9 SMF15A",
-        "U13 TPS2557 (1.2 A 目标)",
-        "  R30=TBD-1.2A, D8 ESD5Z",
-        "~FLT 线或 → W_FLT_N (P3)",
+        "U14 TPS259824LNRGER (2-EP)",
+        "  R33=365Ω(4.01A) C25=2.2n",
+        "U13 TPS2557DRBR (R30=82.5k)",
+        "  1.20 A min / 1.35 A nom",
+        "U16/Q1 门控 PG → W_FLT_N",
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
 
     _box(out, 794, 154, 224, 120, "硬件预断门控（非锁存）", [
@@ -98,8 +98,8 @@ def write_block_diagram(out_path, banner):
         "供 USB2514B / TCA9534 / 门",
     ], hdr_fill="#dcfce7", stroke="#16a34a", hdr_text="#14532d")
 
-    _box(out, 540, 292, 232, 146, "TCA9534（U6 · 0x20）", [
-        "A2=A1=A0=GND → 0x20",
+    _box(out, 540, 292, 232, 146, "TCA9534PWR（U6 · 0x20）", [
+        "A2=A1=A0=GND → 0x20 (TSSOP-16)",
         "P0 出: 腕口 5 V 使能 (100k PD)",
         "P1 入: 腕口 DET (低=在位)",
         "P2 入: 示教键 (低=按下, 20Hz)",
@@ -109,20 +109,20 @@ def write_block_diagram(out_path, banner):
 
     _box(out, 794, 292, 224, 120, "腕口 USB 开关（U12）", [
         "U11 '1G97: ~OE = ~W_EN_5V",
-        "U12 TS3USB221 (DN2 → 腕口)",
+        "U12 TS3USB221DRCR (EPAD=GND)",
         "W_USB_GND: 1Ω || 100nF",
         "  (R29/C19，主机侧隔离)",
         "U15 TPD4E05U06 本地 ESD",
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     # Bottom row inside PCB
-    _box(out, 294, 416, 224, 174, "USB2514B（U4 · 24 MHz）", [
-        "Y1 24 MHz + R9 12k 1%",
-        "VBUS_DET 100k/100k (2.5 V)",
+    _box(out, 294, 416, 224, 174, "USB2514B-AEZC（U4 · 24 MHz）", [
+        "Y1 ABM8 24 MHz (27p) + 12k 1%",
+        "VBUS_DET 2.5V · ~OCS1..4 10k PU",
         "*DN1 → J5 腕部 OV2735",
         "  (强制 1 口匹配 udev 规则)",
         "DN2 → U12 腕口 (G1 可选)",
-        "DN3 / DN4: NC 未用",
+        "DN3 / DN4 / PRTPWR: NC",
         "!主 BOM 暂未单列该芯片",
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
@@ -192,8 +192,8 @@ def write_block_diagram(out_path, banner):
     notes = [
         ("供电余量提示（bom.md）：单臂峰值 8 A + P1 夹爪峰值 2.5 A = 10.5 A，超过核心板肩口 8 A eFuse；须在控制侧限峰。", True),
         ("腕口 5 V（1.2 A eFuse）与臂板自身（USB2514B + OV2735 + 3.3 V 降压）共用肩口上游 1.2 A eFuse；G1 外接高功耗 USB 设备需另供电。", False),
-        ("未闭合项：8 个 TBD-PINOUT 符号（9 实例）待按原厂 PDF 核对；腕口预断门控为组合逻辑（非锁存），后续可用 TCA9534 P5 扩展锁存；", False),
-        ("腕口总线 520 mm 无独立缓冲器，6 V 级 ESD 对 14 V 故障耐压待评审；首台须核对 30×56 mm 器件布局密度（双面贴片）。", False),
+        ("已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w；U16/Q1 门控 TPS25982 PG，确保 Power5 及无源 T1/G1 工具不会误报 W_FLT_N。", False),
+        ("仍未闭合：腕口预断为组合逻辑（非锁存），后续可用 TCA9534 P5 扩展锁存；520 mm 无缓冲总线与 30×56 mm 双面布板密度待评审。", False),
     ]
     yy = 658
     for txt, bold in notes:

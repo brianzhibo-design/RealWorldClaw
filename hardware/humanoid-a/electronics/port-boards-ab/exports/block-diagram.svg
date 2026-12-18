@@ -22,9 +22,9 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1320" height="740" fill="#f8fafc"/>
-<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A A/B 面 15 针 H 型接口板方框图与插合时序（草案 AB-draft-0.1）</text>
+<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT; 15-pin XY/order provisional) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A A/B 面 15 针 H 型接口板方框图与插合时序（AB-draft-0.2 · KiCad 10.0.9 ERC PASS）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">A 面主机口板（4 层 2 oz 沉金，6 片/机）↔ B 面模块三件套（1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边） · 注：1–15 脚位编号为临时草案（PR-001 第 3.1 节未编号）</text>
 <rect x="20" y="128" width="224" height="152" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 28 128 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
@@ -71,8 +71,8 @@
 <path d="M 302 378 h 238 a 8 8 0 0 1 8 8 v 18 h -254 v -18 a 8 8 0 0 1 8 -8 z" fill="#fce7f3"/>
 <line x1="294" y1="404" x2="548" y2="404" stroke="#be185d" stroke-width="1"/>
 <text x="304" y="395" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#831843">预断微动开关 SWA1 (P07)</text>
-<text x="304" y="421" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D2F 常闭 NC (COM=A_PREBREAK)</text>
-<text x="304" y="437" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">锁定: NC 闭合→A_GND</text>
+<text x="304" y="421" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Omron D2F-01F (1:COM 2:NO 3:NC)</text>
+<text x="304" y="437" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">锁定: NC(3) 闭合→A_GND</text>
 <text x="304" y="454" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">按释放钮: 先断开→U13 撤防</text>
 <text x="304" y="470" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">RA1 0Ω (DNP 调试短接跳线)</text>
 <rect x="294" y="488" width="254" height="66" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
@@ -154,8 +154,8 @@
 <rect x="772" y="394" width="254" height="88" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 780 394 h 238 a 8 8 0 0 1 8 8 v 18 h -254 v -18 a 8 8 0 0 1 8 -8 z" fill="#ede9fe"/>
 <line x1="772" y1="420" x2="1026" y2="420" stroke="#7c3aed" stroke-width="1"/>
-<text x="782" y="411" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">UB2 DS28E07 (可选 DNP)</text>
-<text x="782" y="437" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">1-Wire 识别芯片 (TBD-PINOUT)</text>
+<text x="782" y="411" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">UB2 DS28E07P+ (可选 DNP)</text>
+<text x="782" y="437" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">1-Wire TSOC-6 (1:GND 2:IO)</text>
 <text x="782" y="453" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">独立试装/无源插头时贴装</text>
 <text x="782" y="470" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">带主板的模块留 DNP 防重复挂接</text>
 <rect x="772" y="494" width="254" height="58" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>

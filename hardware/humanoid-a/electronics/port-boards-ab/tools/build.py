@@ -45,11 +45,11 @@ SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Port_AB.kicad_sym")
 PROJECT = "port-boards-ab"
 SYM_LIB_NAME = "RWC_Port_AB"
 DATE = "2026-12-18"
-REV = "AB-draft-0.1"
+REV = "AB-draft-0.2"
 COMPANY = "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A A/B 15-Pin Port Boards"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; "
+    "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT; 15-pin XY/order provisional) — "
     "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
@@ -61,7 +61,7 @@ CATALOG = {
           "verified-core-board-lib", "Resistor / jumper"),
     "TP": ("emb", "Connector:TestPoint", "TP", "TestPoint:TestPoint_Pad_D1.0mm",
            "verified-core-board-lib", "Test pad"),
-    "HOLE": ("emb", "Mechanical:MountingHole_Pad", "P05_6mm", "TBD_VERIFY_BEFORE_LAYOUT",
+    "HOLE": ("emb", "Mechanical:MountingHole_Pad", "P05_6mm", "MountingHole:MountingHole_3.2mm_M3_Pad",
              "verified-core-board-lib", "Stop standoff pad (SMTSO3060 6.0 mm, electrically isolated)"),
     "SMF5V": ("emb", "Diode:SMF5V0A", "SMF5.0A", "Diode_SMD:D_SOD-123F",
               "verified-core-board-lib", "5 V TVS diode"),
@@ -71,21 +71,27 @@ CATALOG = {
               "Package_SON:USON-10_2.5x1.0mm_P0.5mm", "verified-core-board-lib",
               "4-ch 0.5 pF ESD array (USB D+/D- + I2C SDA/SCL)"),
     # Project-local symbols (lib/RWC_Port_AB.kicad_sym)
-    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-              "TBD-PINOUT", "15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault)"),
-    "POGO15": ("loc", "H_Pogo_15P_A", "H_POGO_15P (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-               "TBD-PINOUT", "6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET (PROVISIONAL)"),
-    "PAD15": ("loc", "H_Pad_15P_B", "H_PAD_15P (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-              "TBD-PINOUT", "15x ENIG pads + 3x P08 0.5 mm copper target on GND_1..3 (PROVISIONAL)"),
-    "SW_PB": ("loc", "SW_Micro_NC_D2F", "D2F_NC (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-              "TBD-PINOUT", "P07 release pre-break NC microswitch (5.8x12.8, verify terminals)"),
-    "DS28E07": ("loc", "DS28E07", "DS28E07 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-                "TBD-PINOUT", "Optional 1-Wire 1 Kb EEPROM (DNP on active module boards)"),
-    "J2X3": ("loc", "Conn_02x03", "PAD_6P_PWR", "TBD_VERIFY_BEFORE_LAYOUT",
+    "SMF15": ("loc", "SMF15A", "SMF15A", "Diode_SMD:D_SOD-123F",
+              "verified-datasheet", "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)"),
+    "POGO15": ("loc", "H_Pogo_15P_A", "H_POGO_15P",
+               build_lib.FP_LIB + ":" + build_lib.FP_POGO_15P,
+               "provisional-mech-interface", "6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET (provisional XY/numbering)"),
+    "PAD15": ("loc", "H_Pad_15P_B", "H_PAD_15P",
+              build_lib.FP_LIB + ":" + build_lib.FP_PAD_15P,
+              "provisional-mech-interface", "15x ENIG pads + 3x P08 0.5 mm copper target on GND_1..3 (provisional XY/numbering)"),
+    "SW_PB": ("loc", "SW_Micro_NC_D2F", "D2F-01F",
+              build_lib.FP_LIB + ":" + build_lib.FP_SW_D2F,
+              "verified-datasheet", "Omron D2F-01F pre-break NC microswitch (0.1 A 30 VDC gold crossbar, 1=COM 2=NO 3=NC)"),
+    "DS28E07": ("loc", "DS28E07", "DS28E07P+", "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+                "verified-datasheet", "Optional 1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; DNP on active module boards)"),
+    "J2X3": ("loc", "Conn_02x03", "PAD_6P_PWR",
+             build_lib.FP_LIB + ":" + build_lib.FP_REAR_6P,
              "generic-connector-draft", "6-pin rear power solder-pad bank (matches Mini-Fit Jr. 6P)"),
-    "J08": ("loc", "Conn_01x08", "PAD_8P_SIG", "TBD_VERIFY_BEFORE_LAYOUT",
+    "J08": ("loc", "Conn_01x08", "PAD_8P_SIG",
+            build_lib.FP_LIB + ":" + build_lib.FP_REAR_8P,
             "generic-connector-draft", "8-pin rear signal solder-pad bank (matches GH1.25-8P)"),
-    "J10M": ("loc", "Conn_01x10_MountingPin", "GH1.25-10P", "TBD_VERIFY_BEFORE_LAYOUT",
+    "J10M": ("loc", "Conn_01x10_MountingPin", "GH1.25-10P",
+             "Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical",
              "generic-connector-draft", "GH1.25-10P signal connector (matches Core Board H J10B-J13B)"),
 }
 
@@ -268,13 +274,13 @@ def build_a_side(sh):
     b.pwr("A_GND", *ua1.P(3))
     b.pwr("A_GND", *ua1.P(8), rot=180)
 
-    # Pre-break NC microswitch SWA1 + DNP bypass jumper RA1
+    # Pre-break NC microswitch SWA1 (Omron D2F-01F: 1=COM, 2=NO NC, 3=NC->A_GND) + DNP bypass jumper RA1
     swa = b.U("SW_PB", "SWA1", 167.64, 165.1, f="top",
-              note="P07 D2F NC: closed when locked, opens BEFORE unlatching on release press")
+              note="P07 Omron D2F-01F (1=COM, 2=NO unused, 3=NC): closed when locked, opens BEFORE unlatching")
     b.stub_lab(swa, 1, "A_PREBREAK", 7.62)
-    b.w(swa.P(2), (swa.P(2)[0] + 5.08, swa.P(2)[1]))
-    b.pwr("A_GND", swa.P(2)[0] + 5.08, swa.P(2)[1])
-    b.nc(swa, 3)
+    b.nc(swa, 2)
+    b.w(swa.P(3), (swa.P(3)[0] + 5.08, swa.P(3)[1]))
+    b.pwr("A_GND", swa.P(3)[0] + 5.08, swa.P(3)[1])
     b.Rv("RA1", "0R_DNP", 218.44, 160.02, f="r", dnp=True,
          note="DNP bypass jumper for bench testing without P07 switch")
     b.lab("A_PREBREAK", 218.44, 160.02, "U")
@@ -362,10 +368,12 @@ def build_b_side(sh):
     b.pwr("B_GND", *ub1.P(3))
     b.pwr("B_GND", *ub1.P(8), rot=180)
 
-    ub2 = b.U("DS28E07", "UB2", 187.96, 165.1, f="top", dnp=True,
-              note="DNP on active modules (head/arm/base/P1/V1 carry DS28E07); populate only on standalone plug")
-    b.stub_lab(ub2, 1, "B_ID", 7.62)
-    b.pwr("B_GND", *ub2.P(2))
+    ub2 = b.U("DS28E07", "UB2", 187.96, 167.64, f="top", dnp=True,
+              note="DNP on active modules (head/arm/base/P1/V1 carry DS28E07P+); populate only on standalone plug")
+    b.pwr("B_GND", *ub2.P(1))
+    b.stub_lab(ub2, 2, "B_ID", 7.62)
+    for pin in (3, 4, 5, 6):
+        b.nc(ub2, pin)
 
     for i, (ref, net) in enumerate((("TPB1", "B_12V"), ("TPB2", "B_5V"), ("TPB3", "B_GND"))):
         b.tp(ref, net, 223.52 + i * 17.78, 195.58, is_rail=True)
@@ -432,7 +440,16 @@ def write_project():
             '  (version 7)\n'
             '  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A A/B 15-pin port boards draft symbols (contains TBD-PINOUT placeholders)"))\n'
+            '(descr "RWC-H1A A/B 15-pin port boards symbols (0 TBD-PINOUT; 15-pin XY/order provisional)"))\n'
+            ')\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+        )
+    with open(os.path.join(OUT, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            '(fp_lib_table\n'
+            '  (version 7)\n'
+            '  (lib (name "%s")(type "KiCad")'
+            '(uri "${KIPRJMOD}/lib/%s.pretty")(options "")'
+            '(descr "RWC-H1A A/B 15-pin port boards original CERN-OHL-W-2.0 footprints"))\n'
             ')\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 

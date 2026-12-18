@@ -1,19 +1,20 @@
 # RWC_Head_H 符号库：来源与许可证
 
-> **Summary.** `RWC_Head_H.kicad_sym` holds the 10 project-local schematic symbols actually used by the RWC-H1A Head Board draft. Because two of them (`+12V`, `SMF15A`) are derived from KiCad 10 symbol libraries (via `hardware/core-board/`), this file is licensed under **CC BY-SA 4.0** instead of CERN-OHL-W-2.0. Four symbols (`4` instances) are marked **`TBD-PINOUT`** with `Footprint=TBD_VERIFY_BEFORE_LAYOUT` and MUST NOT be used for PCB layout or fabrication until verified against official PDF datasheets.
+> **Summary.** `RWC_Head_H.kicad_sym` holds the 11 project-local schematic symbols actually used by the RWC-H1A Head Board (`HD-draft-0.2`, **`0 TBD-PINOUT`**, KiCad 10.0.9 ERC `0 errors, 0 warnings`). Because two of them (`+12V`, `SMF15A`) are derived from KiCad 10 symbol libraries (via `hardware/core-board/`), this file is licensed under **CC BY-SA 4.0** instead of CERN-OHL-W-2.0. All PCB footprints resolve directly to standard KiCad 10 footprint libraries.
 
-## 符号清单与核对状态
+## 符号清单与核对状态（`0 TBD-PINOUT`）
 
-| 符号 | `pin_verified` | 来源 | 说明 |
-|---|---|---|---|
-| `+12V` | `verified-core-board-lib` | 改自 `hardware/core-board/` 内嵌 `power:+5V` | 头部板 12 V 电源轨符号 |
-| `SMF15A` | `TBD-PINOUT` | 改自 `hardware/core-board/` 内嵌 `Diode:SMF5V0A` | 15 V TVS 占位；按 PDF 核对击穿/钳位电压与极性 |
-| `USB2514B` | `TBD-PINOUT` | 只读复制自 `core-board-h/lib/RWC_Core_H.kicad_sym` | 4 口 USB 2.0 集线器 36 脚功能占位；按 Microchip `DS00001692` 替换 |
-| `Crystal_24MHz_GND24` | `TBD-PINOUT` | 同上 | 4 焊盘 24 MHz 晶振占位 |
-| `DS28E07` | `TBD-PINOUT` | 只读复制自 `port-boards-ab/lib/RWC_Port_AB.kicad_sym` | 1-Wire 1 Kb EEPROM 占位；按实选封装 PDF 替换 |
-| `Conn_01x02` / `01x03` / `01x04` / `02x03` / `01x08` | `generic-connector-draft` | 本目录 `tools/build_lib.py` 自建通用符号 | 通用接插件草案（`PH2.0` / `GH1.25` / `Mini-Fit Jr.`） |
+| 符号 | `pin_verified` | 封装 | 来源 / 数据手册 | 说明 |
+|---|---|---|---|---|
+| `+12V` | `verified-core-board-lib` | — | 改自 `hardware/core-board/` 内嵌 `power:+5V` | 头部板 12 V 电源轨符号 |
+| `SMF15A` | `verified-datasheet` | `Diode_SMD:D_SOD-123F` | 改自 `Diode:SMF5V0A`；核对 **Vishay Doc `85881`** | 15 V 单向 TVS（`VRWM=15 V, VBR=16.7–18.5 V, VC=24.4 V`），SOD-123FL |
+| `USB2514B` | `verified-datasheet` | `Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm` | 复制自 `core-board-h`；核对 **Microchip `DS00001692C`** | `USB2514B-AEZC` 4 口 USB 2.0 集线器完整 37 脚（`DN1=2/1, DN2=4/3, DN3=7/6, DN4=9/8 NC, TEST=11, ~OCS1..4` 经 `R12` 上拉） |
+| `Crystal_24MHz_GND24` | `verified-datasheet` | `Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm` | 复制自 `core-board-h`；核对 **Abracon `ABM8`** | `ABM8-24.000MHZ-B2-T`（`CL=18 pF`，配 `27 pF` C0G 负载电容） |
+| `DS28E07` | `verified-datasheet` | `Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm` | 复制自 `port-boards-ab`；核对 **Maxim Doc `19-5788`** | `DS28E07P+` 1-Wire 1 Kb EEPROM，TSOC-6：`1=GND, 2=IO, 3–6=NC` |
+| `Conn_01x03_MountingPin` / `01x04_MountingPin` / `01x08_MountingPin` | `generic-connector-draft` | KiCad 10 标准 `Connector_JST:JST_GH_BM*B-GHS-TBT_1x*-1MP_P1.25mm_Vertical` | 自建符号 + KiCad 10 标准 JST GH 封装（`MP` 接地） | `GH1.25` 颈口信号 / USB / 备用 I²C / 遗留 W26 接插件（线序草案） |
+| `Conn_01x02` / `Conn_01x03` / `Conn_02x03` | `generic-connector-draft` | `JST_PH_B2B-PH-K` / `JST_PH_B3B-PH-K` / `Molex_Mini-Fit_Jr_5566-06A2` | 自建符号 + KiCad 10 标准封装 | `PH2.0-2P/3P`（喇叭直通 / `S7–S8` 舵机）与 `Mini-Fit Jr. 6P` 颈口电源座（线序草案） |
 
-其余标准符号（`Device:R/C/L`、`Diode:SMF5V0A/ESD5Zxx`、`Power_Protection:TPD4E05U06DQA/USBLC6-2SC6`、`Regulator_Switching:TLV62569DBV`、`Connector:TestPoint`、`Mechanical:MountingHole_Pad`、`power:+3V3/+5V/GND/PWR_FLAG`）由 `tools/build.py` 只读提取自 `hardware/core-board/*.kicad_sch` 的内嵌 `lib_symbols`。
+其余标准符号（`Device:R/C/L`、`Diode:SMF5V0A/ESD5Zxx`、`Power_Protection:TPD4E05U06DQA/USBLC6-2SC6`、`Regulator_Switching:TLV62569DBV`、`Connector:TestPoint`、`Mechanical:MountingHole_Pad` [`MountingHole_2.7mm_M2.5_Pad`]、`power:+3V3/+5V/GND/PWR_FLAG`）由 `tools/build.py` 只读提取自 `hardware/core-board/*.kicad_sch` 的内嵌 `lib_symbols`。
 
 ## 许可证
 

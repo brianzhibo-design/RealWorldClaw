@@ -276,7 +276,7 @@ def _read_csv_lf(path):
 
 def verify(proj_dir=PROJ_DIR):
     errors, warnings = [], []
-    err, warn = errors.append, warnings.append
+    err = errors.append
 
     data = flatten_project(proj_dir)
     if "\r" in data["raw_text"]:
@@ -301,6 +301,19 @@ def verify(proj_dir=PROJ_DIR):
     slt = parse(open(os.path.join(proj_dir, "sym-lib-table"), encoding="utf-8").read())
     if str(find(slt, "version")[1]) != "7":
         err("sym-lib-table version != 7")
+    flt_path = os.path.join(proj_dir, "fp-lib-table")
+    if not os.path.isfile(flt_path):
+        err("missing fp-lib-table for TPS25982 2-EP local footprint")
+    else:
+        flt = parse(open(flt_path, encoding="utf-8").read())
+        if str(find(flt, "version")[1]) != "7":
+            err("fp-lib-table version != 7")
+    tps_fp = os.path.join(
+        proj_dir, "lib", SYM_LIB_NAME + ".pretty",
+        "Texas_RGE0024_TPS25982_VQFN-24-2EP_4x4mm.kicad_mod",
+    )
+    if not os.path.isfile(tps_fp):
+        err("missing local TPS25982 2-EP footprint: %s" % tps_fp)
 
     seen_u = set()
     for _, u in data["all_uuids"]:
@@ -416,19 +429,35 @@ def verify(proj_dir=PROJ_DIR):
     if {pn.get(("R17", "1")), pn.get(("R17", "2"))} != {"W_EN_12V_MCU", "GND"}:
         err("R17 100k pulldown missing on W_EN_12V_MCU")
 
-    # USB2514B DN1 -> OV2735 (J5 via U5 USBLC6) per deploy/99-rwc.rules; DN2 -> U12 TS3USB221
-    if (pn.get(("U4", "11")), pn.get(("U4", "12"))) != ("CAM_USB_DP", "CAM_USB_DN"):
-        err("U4 DN1 must drive CAM_USB_DP/DN for 99-rwc.rules")
+    # USB2514B-AEZC (DS00001692C) DN1(2/1) -> OV2735 (J5 via U5 USBLC6) per deploy/99-rwc.rules;
+    # DN2(4/3) -> U12 TS3USB221DRCR; ~OCS1..4 pulled HIGH; TEST(11)=GND
+    if (pn.get(("U4", "2")), pn.get(("U4", "1"))) != ("CAM_USB_DP", "CAM_USB_DN"):
+        err("U4 DN1 (2/1) must drive CAM_USB_DP/DN for 99-rwc.rules")
     if pn.get(("U5", "4")) != pn.get(("J5", "3")) or pn.get(("U5", "6")) != pn.get(("J5", "2")):
         err("U5 USBLC6 -> J5 OV2735 wiring mismatch")
-    if (pn.get(("U4", "13")), pn.get(("U4", "14"))) != ("W_HUB_DP", "W_HUB_DN"):
-        err("U4 DN2 must drive W_HUB_DP/DN to TS3USB221")
+    if (pn.get(("U4", "4")), pn.get(("U4", "3"))) != ("W_HUB_DP", "W_HUB_DN"):
+        err("U4 DN2 (4/3) must drive W_HUB_DP/DN to TS3USB221DRCR")
+    if pn.get(("U4", "11")) != "GND":
+        err("U4 USB2514B TEST (pin 11) must be tied to GND")
+    for ocs_pin in ("13", "17", "19", "21"):
+        if pn.get(("U4", ocs_pin)) != "HUB_OCS_N":
+            err("U4 USB2514B ~OCS pin %s must connect to HUB_OCS_N" % ocs_pin)
     if (pn.get(("U12", "8")), pn.get(("U12", "7")), pn.get(("U12", "1")), pn.get(("U12", "2"))) != (
         "W_HUB_DP", "W_HUB_DN", "W_USB_DP", "W_USB_DN"
     ):
-        err("U12 TS3USB221 wiring mismatch")
+        err("U12 TS3USB221DRCR wiring mismatch")
+    if pn.get(("U12", "11")) != "GND":
+        err("U12 TS3USB221DRCR EPAD (pin 11) must be GND")
 
-    # Gate-level truth table verification of wrist pre-break/DET cutoff (16 states)
+    # TPS259824LNRGER 2-EP isolation check (Pad 25 = +12V IN, Pad 26 = GND) + PG gate check
+    if pn.get(("U14", "25")) != "+12V" or pn.get(("U14", "26")) != "GND":
+        err("U14 TPS259824LNRGER 2-EP mismatch: Pad 25=%s Pad 26=%s" % (pn.get(("U14", "25")), pn.get(("U14", "26"))))
+    if pn.get(("U14", "13")) != "WEF_PG":
+        err("U14 TPS259824LNRGER PG (pin 13) must drive WEF_PG (gated via U16/Q1, never direct to W_FLT_N)")
+    if pn.get(("Q1", "3")) != "W_FLT_N" or pn.get(("Q1", "2")) != "GND":
+        err("Q1 open-drain 12 V fault driver mismatch")
+
+    # Gate-level truth table verification of wrist pre-break/DET cutoff & PG fault gate (32 states)
     def _eval_1g97(ref, env):
         in0 = env[pn[(ref, "3")]]
         in1 = env[pn[(ref, "1")]]
@@ -443,29 +472,38 @@ def verify(proj_dir=PROJ_DIR):
         for pb_n in (0, 1):
             for en5 in (0, 1):
                 for en12 in (0, 1):
-                    gate_states += 1
-                    env = {"GND": 0, "+3V3": 1, "W_DET_FILT": det_n, "W_PB_FILT": pb_n,
-                           "W_EN_5V_MCU": en5, "W_EN_12V_MCU": en12}
-                    env[pn[("U7", "4")]] = _eval_1g97("U7", env)
-                    env[pn[("U8", "4")]] = _eval_1g97("U8", env)
-                    env[pn[("U9", "4")]] = _eval_1g08("U9", env)
-                    env[pn[("U10", "4")]] = _eval_1g08("U10", env)
-                    env[pn[("U11", "4")]] = _eval_1g97("U11", env)
-                    ok = 1 if (det_n == 0 and pb_n == 0) else 0
-                    if env[pn[("U13", "4")]] != (en5 & ok):
-                        err("gate sim 5V mismatch state=%s" % ((det_n, pb_n, en5, en12),))
-                    if env[pn[("U14", "2")]] != (en12 & ok):
-                        err("gate sim 12V mismatch state=%s" % ((det_n, pb_n, en5, en12),))
-                    if env[pn[("U12", "6")]] != (1 - (en5 & ok)):
-                        err("gate sim USB ~OE mismatch state=%s" % ((det_n, pb_n, en5, en12),))
+                    for pg in (0, 1):
+                        gate_states += 1
+                        env = {"GND": 0, "+3V3": 1, "W_DET_FILT": det_n, "W_PB_FILT": pb_n,
+                               "W_EN_5V_MCU": en5, "W_EN_12V_MCU": en12, "WEF_PG": pg}
+                        env[pn[("U7", "4")]] = _eval_1g97("U7", env)
+                        env[pn[("U8", "4")]] = _eval_1g97("U8", env)
+                        env[pn[("U9", "4")]] = _eval_1g08("U9", env)
+                        env[pn[("U10", "4")]] = _eval_1g08("U10", env)
+                        env[pn[("U11", "4")]] = _eval_1g97("U11", env)
+                        env[pn[("U16", "4")]] = _eval_1g97("U16", env)
+                        ok = 1 if (det_n == 0 and pb_n == 0) else 0
+                        en12_eff = en12 & ok
+                        if env[pn[("U13", "4")]] != (en5 & ok):
+                            err("gate sim 5V mismatch state=%s" % ((det_n, pb_n, en5, en12, pg),))
+                        if env[pn[("U14", "6")]] != en12_eff:
+                            err("gate sim 12V EN/UVLO mismatch state=%s" % ((det_n, pb_n, en5, en12, pg),))
+                        if env[pn[("U12", "6")]] != (1 - (en5 & ok)):
+                            err("gate sim USB ~OE mismatch state=%s" % ((det_n, pb_n, en5, en12, pg),))
+                        want_flt = 1 if (en12_eff == 1 and pg == 0) else 0
+                        if env[pn[("U16", "4")]] != want_flt:
+                            err("gate sim PG->WEF_FLT mismatch state=%s" % ((det_n, pb_n, en5, en12, pg),))
 
-    # Shared single-wire BUS, DS28E07, USB_GND RC, DNPs, F32 holes
+    # Shared single-wire BUS, DS28E07P+ (1=GND, 2=IO, 3-6=NC), USB_GND RC, DNPs, F32 holes
     if not (pn.get(("J1B", "4")) == pn.get(("J2", "3")) == pn.get(("J3B", "4")) == "BUS_SERVO"):
         err("BUS_SERVO not shared J1B.4 <-> J2.3 <-> J3B.4")
     if data["components"]["U2"]["dnp"]:
-        err("U2 DS28E07 must be populated (not DNP) on arm board")
-    if not (pn.get(("J1B", "5")) == pn.get(("U2", "1")) == pn.get(("J3B", "5")) == "ID_1W"):
-        err("ID_1W not shared J1B.5 <-> U2.1 <-> J3B.5")
+        err("U2 DS28E07P+ must be populated (not DNP) on arm board")
+    if pn.get(("U2", "1")) != "GND" or not (pn.get(("J1B", "5")) == pn.get(("U2", "2")) == pn.get(("J3B", "5")) == "ID_1W"):
+        err("U2 DS28E07P+ TSOC-6 wiring mismatch (1=GND, 2=ID_1W shared w/ J1B.5 & J3B.5)")
+    for nc_pin in ("3", "4", "5", "6"):
+        if pn.get(("U2", nc_pin)) != "NC":
+            err("U2 DS28E07P+ pin %s must be NC, got %s" % (nc_pin, pn.get(("U2", nc_pin))))
     if {pn.get(("R29", "1")), pn.get(("R29", "2"))} != {"W_USB_GND", "GND"}:
         err("R29 1 ohm missing on W_USB_GND")
     if {pn.get(("C19", "1")), pn.get(("C19", "2"))} != {"W_USB_GND", "GND"}:
@@ -479,13 +517,16 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get((h, "1")) != "NC":
             err("F32 mounting hole %s must be isolated (NC)" % h)
 
-    # TBD-PINOUT footprints
+    # Zero TBD-PINOUT / TBD_VERIFY_BEFORE_LAYOUT assertions
     tbd_counts = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd_counts[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD-PINOUT %s footprint=%s" % (ref, c["footprint"]))
+            err("unexpected TBD-PINOUT on %s (%s)" % (ref, c["lib_id"]))
+        if not c["footprint"] or "TBD" in c["footprint"]:
+            err("unresolved footprint on %s: %s" % (ref, c["footprint"]))
 
     # Exports
     exp_p, exp_n, exp_b = build_export_tables(data)
@@ -496,10 +537,6 @@ def verify(proj_dir=PROJ_DIR):
             err("export mismatch in exports/%s (%d vs %d)" % (fn, len(got), len(want)))
     if not os.path.isfile(os.path.join(exp_dir, "block-diagram.svg")):
         err("missing exports/block-diagram.svg")
-
-    warn("UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd_counts), sum(tbd_counts.values())
-    ))
 
     n_real = sum(1 for c in data["components"].values() if not c["is_power"])
     tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))

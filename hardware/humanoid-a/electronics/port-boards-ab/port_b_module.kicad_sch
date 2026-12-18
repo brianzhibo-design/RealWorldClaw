@@ -7,9 +7,9 @@
 	(title_block
 		(title "RealWorldClaw RWC-H1A A/B 15-Pin Port Boards — B-Side Module")
 		(date "2026-12-18")
-		(rev "AB-draft-0.1")
+		(rev "AB-draft-0.2")
 		(company "RealWorldClaw")
-		(comment 1 "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
+		(comment 1 "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT; 15-pin XY/order provisional) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
 		(comment 2 "Page 3: B-side module 3-piece pad board set (1.0 + 1.6 + 0.4 mm)")
 	)
 	(lib_symbols
@@ -1688,7 +1688,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:H_RearPad_8P_SIG"
 				(at 0 -16.51 0)
 				(effects
 					(font
@@ -1706,7 +1706,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "8-pin signal solder-pad bank matching GH1.25-8P module harness M (draft pin order)"
+			(property "Description" "8-pin rear signal solder-pad bank matching GH1.25-8P module harness M (draft pin order)"
 				(at 0 -16.51 0)
 				(effects
 					(font
@@ -1911,7 +1911,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:H_RearPad_6P_PWR"
 				(at 0 -13.97 0)
 				(effects
 					(font
@@ -1929,7 +1929,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "6-pin power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)"
+			(property "Description" "6-pin rear power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)"
 				(at 0 -13.97 0)
 				(effects
 					(font
@@ -2081,7 +2081,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "U"
-				(at -6.35 6.35 0)
+				(at -7.62 7.62 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2090,7 +2090,7 @@
 				)
 			)
 			(property "Value" "DS28E07"
-				(at -6.35 -7.62 0)
+				(at -7.62 -8.89 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2098,8 +2098,8 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
-				(at 0 -10.16 0)
+			(property "Footprint" "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm"
+				(at 0 -11.43 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2107,8 +2107,8 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" ""
-				(at 0 -10.16 0)
+			(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/DS28E07.pdf"
+				(at 0 -11.43 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2116,8 +2116,8 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "1-Wire 1 Kb EEPROM functional placeholder (TBD-PINOUT: select TSOC-6/TDFN-6/TO-92 PDF)"
-				(at 0 -10.16 0)
+			(property "Description" "1024-bit 1-Wire EEPROM, TSOC-6 (Analog Devices / Maxim DS28E07P+, Doc 19-5788: 1=GND, 2=IO, 3-6=NC)"
+				(at 0 -11.43 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2125,8 +2125,8 @@
 					(hide yes)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
-				(at 0 -10.16 0)
+			(property "Pin_Verified" "verified-datasheet"
+				(at 0 -11.43 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -2136,8 +2136,8 @@
 			)
 			(symbol "DS28E07_0_1"
 				(rectangle
-					(start -6.35 5.08)
-					(end 6.35 -5.08)
+					(start -7.62 6.35)
+					(end 7.62 -6.35)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -2149,7 +2149,7 @@
 			)
 			(symbol "DS28E07_1_1"
 				(pin bidirectional line
-					(at -8.89 0.00 0)
+					(at -10.16 0.00 0)
 					(length 2.54)
 					(name "IO"
 						(effects
@@ -2158,7 +2158,79 @@
 							)
 						)
 					)
-					(number "1"
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 3.81 180)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 1.27 180)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -1.27 180)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -3.81 180)
+					(length 2.54)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2167,7 +2239,7 @@
 					)
 				)
 				(pin power_in line
-					(at 0.00 -7.62 90)
+					(at 0.00 -8.89 90)
 					(length 2.54)
 					(name "GND"
 						(effects
@@ -2176,7 +2248,7 @@
 							)
 						)
 					)
-					(number "2"
+					(number "1"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2213,7 +2285,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:H_Pad_15P_B_Provisional"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2231,7 +2303,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "B-side 15-pin H-interface ENIG pad array (+0.5 mm P08 copper target on GND_1..3; PROVISIONAL)"
+			(property "Description" "B-side 15-pin H-interface ENIG pad array (+0.5 mm P08 copper target on GND_1..3; provisional XY/numbering)"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2240,7 +2312,7 @@
 					(hide yes)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
+			(property "Pin_Verified" "provisional-mech-interface"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2568,7 +2640,7 @@
 					)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "Diode_SMD:D_SOD-123F"
 				(at 0 -5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2579,7 +2651,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://www.vishay.com/doc?85881"
+			(property "Datasheet" "https://www.vishay.com/docs/85881/smfseries.pdf"
 				(at -1.27 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2590,7 +2662,7 @@
 					)
 				)
 			)
-			(property "Description" "15 V unidirectional TVS diode placeholder (TBD-PINOUT: verify standoff/clamping & polarity)"
+			(property "Description" "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2623,7 +2695,7 @@
 					)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
+			(property "Pin_Verified" "verified-datasheet"
 				(at 0 0 0)
 				(effects
 					(font
@@ -2917,8 +2989,24 @@
 		(uuid "e671a65b-f378-5e85-a530-4848ab937021")
 	)
 	(no_connect
-		(at 359.41 143.51)
+		(at 198.12 163.83)
 		(uuid "e6ae39f8-ffeb-575d-8005-45ea76656861")
+	)
+	(no_connect
+		(at 198.12 166.37)
+		(uuid "2722b4e2-3b13-5c7a-9421-7b3e8c91086f")
+	)
+	(no_connect
+		(at 198.12 168.91)
+		(uuid "7db5f044-15ec-55d9-a97c-ab8d9a294322")
+	)
+	(no_connect
+		(at 198.12 171.45)
+		(uuid "e73c4e6a-5835-5e5d-9a68-9f27cbd7b50f")
+	)
+	(no_connect
+		(at 359.41 143.51)
+		(uuid "1f1534a2-1e37-5a10-b8ee-b8d57d8ebd42")
 	)
 	(wire
 		(pts
@@ -2929,7 +3017,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "87ae16be-3d73-526c-9d16-788b87a60359")
+		(uuid "e56d76d8-98ef-5f17-8e97-f8f22d455c94")
 	)
 	(wire
 		(pts
@@ -2940,7 +3028,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7edc8a0d-7dd4-5da9-9f8d-efff895b0681")
+		(uuid "ba64ef9c-dacd-5dd2-9ac5-2f12f8eee599")
 	)
 	(wire
 		(pts
@@ -2951,7 +3039,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "376d56ff-9082-55da-92d7-d9361bcf13ed")
+		(uuid "ca62206b-eec0-51d6-aa0e-5b0518924407")
 	)
 	(wire
 		(pts
@@ -2962,7 +3050,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9365a5ab-b319-5f61-8dfb-4aefcc3b01ba")
+		(uuid "45a95dda-1f0e-58db-b672-d296c8067e82")
 	)
 	(wire
 		(pts
@@ -2973,7 +3061,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e56d76d8-98ef-5f17-8e97-f8f22d455c94")
+		(uuid "8634d4f4-8ac9-5e8c-a88f-324c0c4a1525")
 	)
 	(wire
 		(pts
@@ -2984,7 +3072,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ba64ef9c-dacd-5dd2-9ac5-2f12f8eee599")
+		(uuid "8c36264d-22a1-50da-8977-1231a428542d")
 	)
 	(wire
 		(pts
@@ -2995,7 +3083,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ca62206b-eec0-51d6-aa0e-5b0518924407")
+		(uuid "18342183-88b3-5378-8d5c-2678a9638cc7")
 	)
 	(wire
 		(pts
@@ -3006,7 +3094,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "45a95dda-1f0e-58db-b672-d296c8067e82")
+		(uuid "430ca328-fada-530d-be67-7e2c30ef87de")
 	)
 	(wire
 		(pts
@@ -3017,7 +3105,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8634d4f4-8ac9-5e8c-a88f-324c0c4a1525")
+		(uuid "7db9f819-01fc-5502-89c0-a764204db687")
 	)
 	(wire
 		(pts
@@ -3028,7 +3116,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8c36264d-22a1-50da-8977-1231a428542d")
+		(uuid "40fe6845-f429-5f11-a249-7713a6d76c83")
 	)
 	(wire
 		(pts
@@ -3039,7 +3127,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "18342183-88b3-5378-8d5c-2678a9638cc7")
+		(uuid "9ce016da-4875-5743-ac26-9dff3f3e7664")
 	)
 	(wire
 		(pts
@@ -3050,7 +3138,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "430ca328-fada-530d-be67-7e2c30ef87de")
+		(uuid "cfe2f874-d176-5528-bff1-c2444ef78742")
 	)
 	(wire
 		(pts
@@ -3061,7 +3149,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7db9f819-01fc-5502-89c0-a764204db687")
+		(uuid "98d02fd7-974c-5791-9409-d70eebc1e4ad")
 	)
 	(wire
 		(pts
@@ -3072,7 +3160,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "40fe6845-f429-5f11-a249-7713a6d76c83")
+		(uuid "7c36cea0-5b23-57bb-ab51-337378ed6693")
 	)
 	(wire
 		(pts
@@ -3083,7 +3171,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9ce016da-4875-5743-ac26-9dff3f3e7664")
+		(uuid "edbc86d7-8d75-520b-aa7d-95fe4c7bddba")
 	)
 	(wire
 		(pts
@@ -3094,7 +3182,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cfe2f874-d176-5528-bff1-c2444ef78742")
+		(uuid "f3e1a999-1255-51ed-bd66-83ebf4937811")
 	)
 	(wire
 		(pts
@@ -3105,7 +3193,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "98d02fd7-974c-5791-9409-d70eebc1e4ad")
+		(uuid "5e98847b-9ef3-5fac-bd7d-f68621217e01")
 	)
 	(wire
 		(pts
@@ -3116,7 +3204,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7c36cea0-5b23-57bb-ab51-337378ed6693")
+		(uuid "3c63fe14-879d-5ec3-9710-f013867da499")
 	)
 	(wire
 		(pts
@@ -3127,7 +3215,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "edbc86d7-8d75-520b-aa7d-95fe4c7bddba")
+		(uuid "65b6eeb0-040a-53fd-b39e-efcbf16b8973")
 	)
 	(wire
 		(pts
@@ -3138,7 +3226,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f3e1a999-1255-51ed-bd66-83ebf4937811")
+		(uuid "713b8c60-ff1e-5cf8-bcc3-9f0e23d723f5")
 	)
 	(wire
 		(pts
@@ -3149,18 +3237,18 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5e98847b-9ef3-5fac-bd7d-f68621217e01")
+		(uuid "65a39472-2f36-55ab-a742-27af9b3680de")
 	)
 	(wire
 		(pts
-			(xy 179.07 165.1)
-			(xy 171.45 165.1)
+			(xy 177.8 167.64)
+			(xy 170.18 167.64)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "3c63fe14-879d-5ec3-9710-f013867da499")
+		(uuid "7e0cd4a0-fb6c-5798-8f75-79292ecda701")
 	)
 	(wire
 		(pts
@@ -3171,7 +3259,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "65b6eeb0-040a-53fd-b39e-efcbf16b8973")
+		(uuid "b1950d23-e87d-504b-bd1f-ed549f5de226")
 	)
 	(wire
 		(pts
@@ -3182,7 +3270,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "713b8c60-ff1e-5cf8-bcc3-9f0e23d723f5")
+		(uuid "e0e2b6a1-8431-53b4-9897-f556debce97a")
 	)
 	(wire
 		(pts
@@ -3193,7 +3281,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "65a39472-2f36-55ab-a742-27af9b3680de")
+		(uuid "748e080d-ae7a-51c9-a71b-1b0dc80150a7")
 	)
 	(wire
 		(pts
@@ -3204,7 +3292,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7e0cd4a0-fb6c-5798-8f75-79292ecda701")
+		(uuid "a7151442-37cd-59a4-b12a-a50e24ae07de")
 	)
 	(wire
 		(pts
@@ -3215,7 +3303,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b1950d23-e87d-504b-bd1f-ed549f5de226")
+		(uuid "4091915d-2bd7-5e60-9cc2-e216843f6f70")
 	)
 	(wire
 		(pts
@@ -3226,7 +3314,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e0e2b6a1-8431-53b4-9897-f556debce97a")
+		(uuid "c23f200e-18af-56fc-b702-b48dae11ced4")
 	)
 	(wire
 		(pts
@@ -3237,7 +3325,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "748e080d-ae7a-51c9-a71b-1b0dc80150a7")
+		(uuid "96b44696-ac22-5cc5-b7a1-79aaab509bb8")
 	)
 	(wire
 		(pts
@@ -3248,7 +3336,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a7151442-37cd-59a4-b12a-a50e24ae07de")
+		(uuid "52b161d9-e891-5c82-9f20-02ef2284767d")
 	)
 	(wire
 		(pts
@@ -3259,7 +3347,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4091915d-2bd7-5e60-9cc2-e216843f6f70")
+		(uuid "6eb40647-7312-5ba0-b06c-d6827ce619c5")
 	)
 	(wire
 		(pts
@@ -3270,7 +3358,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c23f200e-18af-56fc-b702-b48dae11ced4")
+		(uuid "d51af9a2-e2d8-529f-a303-dcfc8837d007")
 	)
 	(wire
 		(pts
@@ -3281,7 +3369,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "96b44696-ac22-5cc5-b7a1-79aaab509bb8")
+		(uuid "8912a99e-ef58-5d83-8419-157cea87a078")
 	)
 	(wire
 		(pts
@@ -3292,7 +3380,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "52b161d9-e891-5c82-9f20-02ef2284767d")
+		(uuid "f8894870-da99-5886-91a6-4049d4de0965")
 	)
 	(wire
 		(pts
@@ -3303,7 +3391,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6eb40647-7312-5ba0-b06c-d6827ce619c5")
+		(uuid "547e2aa6-3165-5a11-ae5e-cb2f4503c65f")
 	)
 	(wire
 		(pts
@@ -3314,7 +3402,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d51af9a2-e2d8-529f-a303-dcfc8837d007")
+		(uuid "02199bfc-480b-5cda-9f5a-6b167cccf752")
 	)
 	(wire
 		(pts
@@ -3325,7 +3413,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8912a99e-ef58-5d83-8419-157cea87a078")
+		(uuid "ecde0ae8-6f2c-5c6c-b66c-2cee73e4a3dd")
 	)
 	(wire
 		(pts
@@ -3336,7 +3424,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f8894870-da99-5886-91a6-4049d4de0965")
+		(uuid "22efe325-13c6-5be4-8baa-017e581ff9ae")
 	)
 	(wire
 		(pts
@@ -3347,7 +3435,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "547e2aa6-3165-5a11-ae5e-cb2f4503c65f")
+		(uuid "30eebbd3-b3fb-5547-8f59-bf60cf8be11c")
 	)
 	(wire
 		(pts
@@ -3358,7 +3446,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "02199bfc-480b-5cda-9f5a-6b167cccf752")
+		(uuid "ac8e8ff5-6ab6-511e-979d-0b2f7d196417")
 	)
 	(wire
 		(pts
@@ -3369,7 +3457,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ecde0ae8-6f2c-5c6c-b66c-2cee73e4a3dd")
+		(uuid "6f0f1908-1b52-5732-915f-1800e6e5dd85")
 	)
 	(text "1  15-Pin ENIG Pad Array PB1 (PROVISIONAL)"
 		(exclude_from_sim no)
@@ -3381,7 +3469,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "40c7394f-dcfc-5971-a286-446001792af9")
+		(uuid "b25601a1-1571-5803-ad85-75c96b590fc1")
 	)
 	(text "PB1.10 (DET) tied directly to B_GND"
 		(exclude_from_sim no)
@@ -3392,7 +3480,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "3a40a4d4-be27-5af5-a099-cfcc87f39db5")
+		(uuid "e0cff333-efd5-5758-8272-75251bf9619c")
 	)
 	(text "on B1 pad board (no wire in W20)."
 		(exclude_from_sim no)
@@ -3403,7 +3491,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "e526a1ae-9c4c-5231-9278-2e48f5e690e8")
+		(uuid "4f64c883-79b2-5b17-a464-336900d2e759")
 	)
 	(text "PB1.4-6 carry P08 Phi2.8x0.5 target."
 		(exclude_from_sim no)
@@ -3414,7 +3502,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "d202a4cf-9799-5ff3-b04c-73df3da3db20")
+		(uuid "54b28bc6-4ec1-58ba-8a36-19dae84e7a9c")
 	)
 	(text "2  Local ESD/TVS & Opt DS28E07 (DNP)"
 		(exclude_from_sim no)
@@ -3426,7 +3514,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "b25601a1-1571-5803-ad85-75c96b590fc1")
+		(uuid "3ba20ce5-e3c6-5269-b4c1-d758df1032ee")
 	)
 	(text "B3 rim/collar PCB (0.4 mm ENIG): 0 nets."
 		(exclude_from_sim no)
@@ -3437,7 +3525,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "e0cff333-efd5-5758-8272-75251bf9619c")
+		(uuid "97aab1a0-63c8-5bdd-8445-a73a9e52a116")
 	)
 	(text "P10 0.1 mm PI film bonds B1 & B2."
 		(exclude_from_sim no)
@@ -3448,7 +3536,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "4f64c883-79b2-5b17-a464-336900d2e759")
+		(uuid "57d667b7-0c34-5324-aa39-d89ec446506e")
 	)
 	(text "B_USB_GND strictly isolated from B_GND."
 		(exclude_from_sim no)
@@ -3459,7 +3547,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "54b28bc6-4ec1-58ba-8a36-19dae84e7a9c")
+		(uuid "34d83c83-b3aa-59c7-bbce-b6747e5d926d")
 	)
 	(text "3  Module Harness M Pads (W20/30/40/50)"
 		(exclude_from_sim no)
@@ -3471,7 +3559,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "3ba20ce5-e3c6-5269-b4c1-d758df1032ee")
+		(uuid "1502a318-761b-5272-a17c-f8bdd6ade4c5")
 	)
 	(text "JB1: 1-2=12V, 3=5V, 4-6=GND"
 		(exclude_from_sim no)
@@ -3482,7 +3570,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "97aab1a0-63c8-5bdd-8445-a73a9e52a116")
+		(uuid "a1377f8b-e4b3-50a9-8977-d3572c9131a2")
 	)
 	(text "JB2: 1-3=USB, 4=BUS, 5=ID,"
 		(exclude_from_sim no)
@@ -3493,7 +3581,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "57d667b7-0c34-5324-aa39-d89ec446506e")
+		(uuid "71441be8-66ea-5625-a731-d8f58a818b59")
 	)
 	(text "6-7=I2C, 8=SPARE (NC)."
 		(exclude_from_sim no)
@@ -3504,7 +3592,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "34d83c83-b3aa-59c7-bbce-b6747e5d926d")
+		(uuid "12d0eafb-8b97-56fe-a292-259ca345a952")
 	)
 	(text "DET not routed in harness M."
 		(exclude_from_sim no)
@@ -3515,7 +3603,7 @@
 			)
 			(justify left top)
 		)
-		(uuid "1502a318-761b-5272-a17c-f8bdd6ade4c5")
+		(uuid "2eb65096-1a72-5f27-b132-8335fdbf701d")
 	)
 	(label "B_BUS"
 		(at 88.9 102.87 0)
@@ -3525,7 +3613,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b8e28814-6d1d-5e32-8645-470b288a5250")
+		(uuid "a6667d46-bec2-5339-b914-bf90b5416586")
 	)
 	(label "B_ID"
 		(at 88.9 110.49 0)
@@ -3535,7 +3623,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "ec1a7493-ac75-5839-b971-cfcb47c099ee")
+		(uuid "7765fa09-1c4d-5ad5-bdc3-404037f9cbef")
 	)
 	(label "B_SDA"
 		(at 88.9 118.11 0)
@@ -3545,7 +3633,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "548e3983-c2a4-5e0c-a09a-e5546a115ceb")
+		(uuid "a4bbe595-d81f-5c4c-8e58-34472486b155")
 	)
 	(label "B_SCL"
 		(at 88.9 121.92 0)
@@ -3555,7 +3643,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d34eab4e-2752-5166-bf11-1eddb4dfef2f")
+		(uuid "2ebdf6ce-dac5-5c57-87c2-735d709db09e")
 	)
 	(label "B_USB_DP"
 		(at 88.9 125.73 0)
@@ -3565,7 +3653,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "78659f9a-d451-5103-ab35-2bc6dee84dbd")
+		(uuid "b396ea03-bc21-58f6-a841-8923b2cea73f")
 	)
 	(label "B_USB_DN"
 		(at 88.9 129.54 0)
@@ -3575,7 +3663,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "007d70e6-e0a8-5a6c-8ea1-1dadfd99874d")
+		(uuid "ba0e11da-c402-5656-a7b4-f614af843604")
 	)
 	(label "B_USB_GND"
 		(at 88.9 133.35 0)
@@ -3585,7 +3673,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "4d660fa7-0d6c-5657-915d-1b91deaca7c4")
+		(uuid "ad09a4d8-33fe-5ba3-9fce-c4c84eea85e8")
 	)
 	(label "B_BUS"
 		(at 172.72 78.74 90)
@@ -3595,7 +3683,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "0ce83819-0bc8-5b69-b710-f1c606112cb8")
+		(uuid "81449e4e-427b-53ed-a5f3-e61e25534405")
 	)
 	(label "B_ID"
 		(at 205.74 78.74 90)
@@ -3605,7 +3693,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "0516d638-95c8-5c67-93f5-752fe3dce02b")
+		(uuid "64c69be4-f364-55da-a309-95f8d3763211")
 	)
 	(label "B_USB_DP"
 		(at 175.26 119.38 180)
@@ -3615,7 +3703,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "34d14c5f-7d95-518a-8f70-aef64c05db58")
+		(uuid "5b0a5aa4-fea1-5fea-8d0d-9dbf4ff3ed09")
 	)
 	(label "B_USB_DN"
 		(at 175.26 124.46 180)
@@ -3625,7 +3713,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "fa72d445-8235-5746-9cfe-eeac06d16bf4")
+		(uuid "af3704ed-0822-5c0b-86e4-c5e48f4df6af")
 	)
 	(label "B_SDA"
 		(at 215.9 119.38 0)
@@ -3635,7 +3723,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "ef21f495-812e-52f3-b7ca-a89a2ca4b4f6")
+		(uuid "abc731f3-6d42-58dc-bc6d-daad0ef8e055")
 	)
 	(label "B_SCL"
 		(at 215.9 124.46 0)
@@ -3645,17 +3733,17 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "ce3915d8-4689-552f-8827-1cf6e6c13e41")
+		(uuid "da6043a1-ca75-5af2-83ac-76693c1f475e")
 	)
 	(label "B_ID"
-		(at 171.45 165.1 180)
+		(at 170.18 167.64 180)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
 			(justify right bottom)
 		)
-		(uuid "c9733805-eb74-5944-8d04-bc9d6716dd26")
+		(uuid "956ac86f-1f25-5a1f-9cf8-bf58f9807138")
 	)
 	(label "B_USB_DP"
 		(at 349.25 125.73 180)
@@ -3665,7 +3753,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "8568c103-83bc-58b0-bec3-8ced2a02eaa4")
+		(uuid "f41d3812-244e-5ae4-99ee-e3a15447c1b9")
 	)
 	(label "B_USB_DN"
 		(at 349.25 128.27 180)
@@ -3675,7 +3763,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6f85beba-7f2f-59f9-9f74-881f84523870")
+		(uuid "ae5186a8-5a2c-5695-bc6b-8f6312d0990a")
 	)
 	(label "B_USB_GND"
 		(at 349.25 130.81 180)
@@ -3685,7 +3773,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "a5b0ce2d-8e1a-5cfd-a852-a247ef54daff")
+		(uuid "097d8e04-b9f5-57ff-8d48-c7ad97310135")
 	)
 	(label "B_BUS"
 		(at 349.25 133.35 180)
@@ -3695,7 +3783,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "7deb81ca-0155-5a4b-bc0d-1e6a30a1a246")
+		(uuid "603987e0-acb9-52b8-8167-d9bda74274b5")
 	)
 	(label "B_ID"
 		(at 349.25 135.89 180)
@@ -3705,7 +3793,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "45b11369-5799-53b4-a642-02a5553997fc")
+		(uuid "32a3adc4-44ba-55ad-a4d6-71ae65616bd9")
 	)
 	(label "B_SDA"
 		(at 349.25 138.43 180)
@@ -3715,7 +3803,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "2b016b7c-c9a8-5ffd-b4a9-156aa26e1606")
+		(uuid "8917a543-ed84-5921-a38b-9d81f7b1d380")
 	)
 	(label "B_SCL"
 		(at 349.25 140.97 180)
@@ -3725,7 +3813,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "eb776421-56dd-5994-adfd-626301580367")
+		(uuid "d07a34c4-ac93-5c00-8c7a-90d02b20e1d8")
 	)
 	(symbol
 		(lib_id "RWC_Port_AB:H_Pad_15P_B")
@@ -3749,7 +3837,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "H_PAD_15P (TBD-PINOUT)"
+		(property "Value" "H_PAD_15P"
 			(at 55.88 76.835 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3760,7 +3848,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:H_Pad_15P_B_Provisional"
 			(at 66.04 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -3782,7 +3870,7 @@
 				)
 			)
 		)
-		(property "Description" "15x ENIG pads + 3x P08 0.5 mm copper target on GND_1..3 (PROVISIONAL)"
+		(property "Description" "15x ENIG pads + 3x P08 0.5 mm copper target on GND_1..3 (provisional XY/numbering)"
 			(at 66.04 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -3804,7 +3892,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "provisional-mech-interface"
 			(at 66.04 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -3816,49 +3904,49 @@
 			)
 		)
 		(pin "1"
-			(uuid "c05bf077-b334-5db5-9f8f-60247765f5a1")
+			(uuid "05062dd7-e367-5c59-b6b6-7514b9b8b49f")
 		)
 		(pin "2"
-			(uuid "69f2a5cb-f539-5f38-a127-9a760ce2e281")
+			(uuid "15fb3924-5b29-5e80-a32b-e5e5589069d5")
 		)
 		(pin "3"
-			(uuid "cae7b3d9-e043-5bad-8089-0b6096555700")
+			(uuid "6fa1cae5-1684-50ce-8f7e-4742b2bfab8f")
 		)
 		(pin "4"
-			(uuid "72acc7b5-2271-5cd7-a519-54c21c75ffbe")
+			(uuid "64cb9d84-1215-51f0-9cdf-f974facf6380")
 		)
 		(pin "5"
-			(uuid "d198b90d-373d-5da7-9281-65ee8b3ee43b")
+			(uuid "d6fe5a2a-fd9a-54d8-a616-1e54f7bee373")
 		)
 		(pin "6"
-			(uuid "af0c8f92-328c-5cfc-969c-3ae2ca311b02")
+			(uuid "92aca09e-7214-5c5f-8573-acde2f97a6bf")
 		)
 		(pin "7"
-			(uuid "5ac0a03c-0b94-512c-806e-804ce2935c78")
+			(uuid "8812669a-32a0-59bc-84ea-d662f8cde435")
 		)
 		(pin "8"
-			(uuid "46f04be8-22bd-594f-af0f-66eea601aea0")
+			(uuid "c2740aa7-a29f-5bce-8d10-464c54c6fdde")
 		)
 		(pin "9"
-			(uuid "3ce72123-8003-527b-a7dc-5a70290d9e4a")
+			(uuid "ab2d0923-3c29-5b32-8e17-31d4076be157")
 		)
 		(pin "10"
-			(uuid "9620611e-7da1-5f9a-b394-134735cf6f47")
+			(uuid "9754bb8a-2f13-57b1-8b04-6fd474459a63")
 		)
 		(pin "11"
-			(uuid "891cc453-aef4-521f-a108-c59cf56c8968")
+			(uuid "de2e6bff-c0b7-5b42-b126-c2674bc7499a")
 		)
 		(pin "12"
-			(uuid "0e970e66-57b2-5f07-b39c-150c0db39242")
+			(uuid "f3f6bb79-0397-5175-b204-9c123d282fd2")
 		)
 		(pin "13"
-			(uuid "3cc59b36-b578-5192-8ced-a6100124dffd")
+			(uuid "161854e5-ff46-5187-83b7-194539bb0383")
 		)
 		(pin "14"
-			(uuid "2626155b-bb49-5b84-8504-8e3c4f3aa325")
+			(uuid "ed5f73c6-12f3-5c41-819d-3606d4d3e46e")
 		)
 		(pin "15"
-			(uuid "edc396d2-7047-5623-8201-be68b56cace9")
+			(uuid "41297baa-bfd4-5a6c-9027-f302556cb5ce")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -3935,7 +4023,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "ba747dfa-0faa-56f5-9786-124346bdd10b")
+			(uuid "3876a949-e9c8-52d3-b0b1-a9310616db21")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4012,7 +4100,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "022c9d0c-a6c3-54af-9746-1cbd591827b9")
+			(uuid "a0cf2e78-dcef-501d-a750-eac78e4b0101")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4089,7 +4177,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "2c64b1d9-d066-5960-b268-ff46dbea78c1")
+			(uuid "229d0f8d-51e0-5ca6-90cd-c2d85d081ffa")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4166,7 +4254,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "6cea2674-a894-5f91-b54b-52b814673e2e")
+			(uuid "1ffff9f5-522e-5039-ba41-1a3eba972cd2")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4243,7 +4331,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "ba3d1f53-759e-5739-bde4-fa4cf7b1923c")
+			(uuid "6e9f6112-f43e-59d1-9cee-68e3f4adea60")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4320,7 +4408,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "e891788f-c446-58b3-8d07-6174ae4025c5")
+			(uuid "7f960247-753e-591a-ad80-6bfa3e0dbe90")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4397,7 +4485,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "23ed1fbc-9cef-5e79-8c6b-32e024d21b40")
+			(uuid "57039bba-0273-5eb4-a923-ad18b186e23d")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4474,7 +4562,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "74f82e91-9725-5d9d-9af0-931498fd1710")
+			(uuid "64820ace-2f93-5534-95a5-6a14cf0d3051")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4551,7 +4639,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "a5be209a-a675-573a-9b8d-035358418c00")
+			(uuid "12b181ae-7fe5-5a18-b4f7-6d6d838ee656")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4628,7 +4716,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "a3262b3a-bc3a-54fe-b69f-3a0c20885e36")
+			(uuid "4d274de0-048c-54e1-8945-dc2eb74034e4")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4660,8 +4748,8 @@
 				)
 			)
 		)
-		(property "Value" "SMF15A (TBD-PINOUT)"
-			(at 186.5297 48.0837 90)
+		(property "Value" "SMF15A"
+			(at 179.0938 48.0837 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4670,7 +4758,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Diode_SMD:D_SOD-123F"
 			(at 172.72 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -4681,7 +4769,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.vishay.com/doc?85881"
+		(property "Datasheet" "https://www.vishay.com/docs/85881/smfseries.pdf"
 			(at 172.72 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -4692,7 +4780,7 @@
 				)
 			)
 		)
-		(property "Description" "15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault)"
+		(property "Description" "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)"
 			(at 172.72 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -4703,7 +4791,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "verified-datasheet"
 			(at 172.72 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -4715,10 +4803,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "8bac0426-9a16-5a87-a89b-0987efea5bb1")
+			(uuid "886da829-bd24-5996-a30b-559513c239c5")
 		)
 		(pin "2"
-			(uuid "73c4a04b-27fa-5e96-93c3-767665085f66")
+			(uuid "ac8a1f5e-03b6-536b-a574-7284190096a0")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4795,7 +4883,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "32971b3e-0c74-5df1-96de-8ce2f7f4227b")
+			(uuid "cdaaa283-9190-52d0-b82f-71eb2ad33bee")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4872,7 +4960,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "675df92d-1c57-5d61-9123-22aa3cf643f1")
+			(uuid "9539df9a-5920-5008-be42-abc7a1c30173")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -4959,10 +5047,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "df191169-438d-515d-a450-261fa6125aea")
+			(uuid "eda0ee7f-79bd-5b9c-8490-64aec1fd7b25")
 		)
 		(pin "2"
-			(uuid "26bea676-f9e8-5900-aa64-2171908dc183")
+			(uuid "52209162-0b39-5230-a8e4-f2a90b2622cc")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5039,7 +5127,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "dae7e59b-64c0-5d32-9fa0-2d4d856f79cb")
+			(uuid "c70bd5ba-e0ca-5585-809d-0690d4b16b7a")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5116,7 +5204,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "0643bbc6-fbc3-5645-b00c-78a947c7e54e")
+			(uuid "9adaa796-0d92-5f35-89c5-04caec91592a")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5214,10 +5302,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "e3972188-ff1d-5232-b766-dde675c43ae8")
+			(uuid "5ee25e26-fbf7-5cc4-a4fc-98f1dac37315")
 		)
 		(pin "2"
-			(uuid "812209e5-2c21-5b40-8bb5-ef184f201423")
+			(uuid "bc977d36-0a6e-5ca8-84e0-1d4bafb10c66")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5294,7 +5382,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "190ca432-5789-5e1f-b38c-9fd52d506567")
+			(uuid "ebe675e6-a8a1-53f3-be8b-7206a8285fb5")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5392,10 +5480,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "56b1e829-767c-57ce-b414-9defc2648043")
+			(uuid "74711097-3cb4-5c90-88b2-fed54e2e7bf7")
 		)
 		(pin "2"
-			(uuid "fdcd4422-c8f8-5a1e-96b7-8e1d37890466")
+			(uuid "e8af9503-c11a-5ce3-8a46-46c270bffc71")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5472,7 +5560,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "54c50176-f9e4-5e24-9022-83bdea545eaa")
+			(uuid "f01471d2-8415-5626-a203-b036cbae72da")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5561,34 +5649,34 @@
 			)
 		)
 		(pin "1"
-			(uuid "efadf928-26bc-504b-b818-854bcb15cd8e")
+			(uuid "ddb49356-af12-51c5-ba49-7a10f99563ef")
 		)
 		(pin "2"
-			(uuid "51248cdb-9388-5e91-8163-aa216dbc6a9f")
+			(uuid "eef6a8f1-5198-5ad0-8b27-7b14d810bc89")
 		)
 		(pin "3"
-			(uuid "b4e3f10d-8387-59b5-b7a0-0ce08f74fd95")
+			(uuid "421ff16c-20dd-5981-90ca-c65f8ecf1b26")
 		)
 		(pin "4"
-			(uuid "2034639f-51c5-551c-8b4e-a252feb1e625")
+			(uuid "202c6c01-35c4-59e9-92fc-a32a7d65e265")
 		)
 		(pin "5"
-			(uuid "2359457b-00b5-5032-843b-65f9c368551e")
+			(uuid "a8da5a3a-f009-57df-b2e3-8152bf9dd4e0")
 		)
 		(pin "6"
-			(uuid "08e8c605-9ee5-57ad-af51-dd42f6c592f1")
+			(uuid "d860aeda-6564-5186-83dd-840774d9bfab")
 		)
 		(pin "7"
-			(uuid "88bc1fba-3302-5ec4-96f2-3f853d0cfc44")
+			(uuid "0b6a8bc1-6583-581e-8ec8-36db64afefd6")
 		)
 		(pin "8"
-			(uuid "f204ab72-1c0c-5dd9-b3c4-234d3a726f28")
+			(uuid "c93f3748-e648-5250-9b0a-7b8fe74a8873")
 		)
 		(pin "9"
-			(uuid "1aebcf11-f9f6-5198-b0a6-e86f481c4345")
+			(uuid "60b4fb01-320e-5d9d-a182-0eb698365b65")
 		)
 		(pin "10"
-			(uuid "10e5884c-4f2f-52bc-ab0f-f6e461de59c7")
+			(uuid "2c5576a1-0d28-5381-b198-1ab8e78cc1b8")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5665,7 +5753,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "de5f8e80-4998-5c96-9246-87a0c84a5c2f")
+			(uuid "21ee69ea-4a31-5a01-be40-c300a1d6d88d")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5742,7 +5830,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "040a85f6-d4ea-55c1-9719-4d6a4402c7d1")
+			(uuid "d7a5baff-095c-573b-a34b-4d20d95e6263")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5755,7 +5843,7 @@
 	)
 	(symbol
 		(lib_id "RWC_Port_AB:DS28E07")
-		(at 187.96 165.1 0)
+		(at 187.96 167.64 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5765,7 +5853,7 @@
 		(dnp yes)
 		(uuid "9f1fc34e-3fc3-5149-9194-19c81eb0987f")
 		(property "Reference" "UB2"
-			(at 181.61 157.785 0)
+			(at 180.34 159.055 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5775,8 +5863,8 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "DS28E07 (TBD-PINOUT)"
-			(at 181.61 159.385 0)
+		(property "Value" "DS28E07P+"
+			(at 180.34 160.655 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5786,8 +5874,8 @@
 				(justify left bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
-			(at 187.96 165.1 0)
+		(property "Footprint" "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm"
+			(at 187.96 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5797,8 +5885,8 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
-			(at 187.96 165.1 0)
+		(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/DS28E07.pdf"
+			(at 187.96 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5808,8 +5896,8 @@
 				)
 			)
 		)
-		(property "Description" "Optional 1-Wire 1 Kb EEPROM (DNP on active module boards)"
-			(at 187.96 165.1 0)
+		(property "Description" "Optional 1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; DNP on active module boards)"
+			(at 187.96 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5819,8 +5907,8 @@
 				)
 			)
 		)
-		(property "Notes" "DNP on active modules (head/arm/base/P1/V1 carry DS28E07); populate only on standalone plug"
-			(at 187.96 165.1 0)
+		(property "Notes" "DNP on active modules (head/arm/base/P1/V1 carry DS28E07P+); populate only on standalone plug"
+			(at 187.96 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5830,8 +5918,8 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
-			(at 187.96 165.1 0)
+		(property "Pin_Verified" "verified-datasheet"
+			(at 187.96 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5842,10 +5930,22 @@
 			)
 		)
 		(pin "1"
-			(uuid "0b39e4da-8890-5c60-8a10-992c2375eee8")
+			(uuid "dae4612a-d464-57ee-8508-36ad79760f9f")
 		)
 		(pin "2"
-			(uuid "6a53adb8-dbd0-5db0-a1f2-d61aaed6d2f6")
+			(uuid "145aafd2-7852-50fb-9506-356bb3291869")
+		)
+		(pin "3"
+			(uuid "c45ff402-3602-5d79-b8a3-43278ce115c0")
+		)
+		(pin "4"
+			(uuid "31282c2b-c88f-540f-91f6-c9ad367e19d7")
+		)
+		(pin "5"
+			(uuid "a25be10e-23a3-5023-b5ac-8f9392478f4e")
+		)
+		(pin "6"
+			(uuid "0ee1bbfa-cfd1-5953-863f-51e7cbbca91f")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -5858,7 +5958,7 @@
 	)
 	(symbol
 		(lib_id "RWC_Port_AB:B_GND")
-		(at 187.96 172.72 0)
+		(at 187.96 176.53 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -5868,7 +5968,7 @@
 		(dnp no)
 		(uuid "71dd0a59-5832-52d4-8f12-0135016e2ca3")
 		(property "Reference" "#PWR0219"
-			(at 187.96 172.72 0)
+			(at 187.96 176.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5879,7 +5979,7 @@
 			)
 		)
 		(property "Value" "B_GND"
-			(at 187.96 169.164 0)
+			(at 187.96 172.974 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5889,7 +5989,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 187.96 172.72 0)
+			(at 187.96 176.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5900,7 +6000,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 187.96 172.72 0)
+			(at 187.96 176.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5911,7 +6011,7 @@
 			)
 		)
 		(property "Description" "B-side module pad board power GND (derived from power:GND)"
-			(at 187.96 172.72 0)
+			(at 187.96 176.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5922,7 +6022,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "120b89d5-3d04-5364-966b-4022248cfcbf")
+			(uuid "fbf0af41-2f0e-5353-bef4-37a3c1c14946")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6011,7 +6111,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "a368fa4e-4788-5dba-8f77-fb62e0239dee")
+			(uuid "70853e5d-a385-5fef-b54e-727cc42ced87")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6088,7 +6188,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "7a916778-7272-5997-a495-cba0b71b2b87")
+			(uuid "add0f6a9-8db4-57d6-ac14-04e44cfc72db")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6177,7 +6277,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "69fe73fd-9451-5da3-aa5b-62e93380541e")
+			(uuid "f9d797d0-ae9d-5eef-84c8-d6520a92036a")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6254,7 +6354,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "f9909c9f-30d6-5764-a7e7-2761ad2153c2")
+			(uuid "b9dbba0d-f67c-5615-bc56-5657f887c4e0")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6343,7 +6443,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "7c9c371d-0bc5-5c54-9d82-fd670e6aaa36")
+			(uuid "7c2aee36-fdce-5245-a0df-3bc41caee76b")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6420,7 +6520,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "5bc82ea9-dd06-588e-8913-10288c4048a0")
+			(uuid "e224de9e-012c-5925-a649-88cd4f8dc66e")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6464,7 +6564,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:H_RearPad_6P_PWR"
 			(at 368.3 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -6520,22 +6620,22 @@
 			)
 		)
 		(pin "1"
-			(uuid "f6ac2c4e-0018-5344-be3c-26cdbed4b248")
+			(uuid "8709e126-c14b-55fa-b47c-d33a590ae9b6")
 		)
 		(pin "2"
-			(uuid "a1f5a21e-e279-59aa-baa7-aaed54218cbc")
+			(uuid "fe9eafd3-f205-5d06-b365-5200b387cda6")
 		)
 		(pin "3"
-			(uuid "959390fc-4b32-5339-be39-b1920ae227c6")
+			(uuid "e54e9e0e-e2b3-5e2e-9f7c-d1d2d8702456")
 		)
 		(pin "4"
-			(uuid "2ad4334d-eb5a-59e4-af8e-736fe2cbb6f6")
+			(uuid "fcec578a-0d5f-5d99-8cbc-95ec1ead9028")
 		)
 		(pin "5"
-			(uuid "abd5c285-a0cd-593a-864f-5283fa8c144a")
+			(uuid "166d323b-326b-5316-abda-edd3846711f4")
 		)
 		(pin "6"
-			(uuid "b4bb6413-d21b-5c84-a887-67e864bc92b3")
+			(uuid "4a0af094-d228-5957-95fa-7318f9c9f42c")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6612,7 +6712,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "c9359a77-8fc0-510f-9982-a5e2779cd83a")
+			(uuid "0f6c2877-e4e5-534d-9d3a-3d554b760ffc")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6689,7 +6789,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "29b78fdd-4250-518d-a116-b82bc08a1a6c")
+			(uuid "12788329-d52d-5202-a702-bd6149c53c9c")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6766,7 +6866,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "87a70b62-dae9-5717-904d-f84b4998e486")
+			(uuid "2de27880-c6cc-57c8-8373-381f973953a6")
 		)
 		(instances
 			(project "port-boards-ab"
@@ -6810,7 +6910,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:H_RearPad_8P_SIG"
 			(at 368.3 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -6866,28 +6966,28 @@
 			)
 		)
 		(pin "1"
-			(uuid "420b2a4f-c3e1-5c76-bdbe-d03eab4d44d9")
+			(uuid "335049f3-18b7-53ec-aded-7231df777392")
 		)
 		(pin "2"
-			(uuid "bfcb9ee4-73c1-5050-8168-ca34f5e9e139")
+			(uuid "70050c9c-8873-5ad4-a068-d930cd25eb4d")
 		)
 		(pin "3"
-			(uuid "24ccc863-f909-5209-b048-35cb4e47aa2b")
+			(uuid "b3cb0002-257a-51bc-af0f-a6e10095353a")
 		)
 		(pin "4"
-			(uuid "20902ad2-3d20-5ecb-b3f6-f82e14745443")
+			(uuid "146f161e-36ae-5ec0-809f-f3e751676b99")
 		)
 		(pin "5"
-			(uuid "4b926b4c-8e3c-5055-9638-d22700ce841c")
+			(uuid "1708a9af-e716-5c6f-b410-b9ae0d8eb1b2")
 		)
 		(pin "6"
-			(uuid "1225713f-10b7-5358-a126-3482a200ed06")
+			(uuid "d0da0dfe-f643-5872-a0df-9a3021595e2c")
 		)
 		(pin "7"
-			(uuid "691bf950-6af3-52a6-905f-064eb324ee07")
+			(uuid "e78f5514-16ad-51bc-bb6c-8ec92658e171")
 		)
 		(pin "8"
-			(uuid "bf26174e-c507-5775-b1bc-fd876eb01748")
+			(uuid "ff7b88cd-9ccd-5f68-b517-1a9d02cb18fc")
 		)
 		(instances
 			(project "port-boards-ab"

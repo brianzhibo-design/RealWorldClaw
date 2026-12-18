@@ -299,7 +299,7 @@ def _read_csv_lf(path):
 
 def verify(proj_dir=PROJ_DIR):
     errors, warnings = [], []
-    err, warn = errors.append, warnings.append
+    err = errors.append
 
     data = flatten_project(proj_dir)
     for fn, txt in sorted(data["raw_texts"].items()):
@@ -325,6 +325,23 @@ def verify(proj_dir=PROJ_DIR):
     slt = parse(open(os.path.join(proj_dir, "sym-lib-table"), encoding="utf-8").read())
     if str(find(slt, "version")[1]) != "7":
         err("sym-lib-table version != 7")
+    flt_path = os.path.join(proj_dir, "fp-lib-table")
+    if not os.path.isfile(flt_path):
+        err("missing fp-lib-table for project-local footprints")
+    else:
+        flt = parse(open(flt_path, encoding="utf-8").read())
+        if str(find(flt, "version")[1]) != "7":
+            err("fp-lib-table version != 7")
+    for fp_name in (
+        "H_Pogo_15P_A_Provisional.kicad_mod",
+        "H_Pad_15P_B_Provisional.kicad_mod",
+        "SW_Micro_Omron_D2F-01F_THT.kicad_mod",
+        "H_RearPad_6P_PWR.kicad_mod",
+        "H_RearPad_8P_SIG.kicad_mod",
+    ):
+        fp_path = os.path.join(proj_dir, "lib", SYM_LIB_NAME + ".pretty", fp_name)
+        if not os.path.isfile(fp_path):
+            err("missing local footprint %s" % fp_name)
 
     seen_u = set()
     for _, u in data["all_uuids"]:
@@ -443,9 +460,9 @@ def verify(proj_dir=PROJ_DIR):
             if pn.get((hr, hp)) != nb:
                 err("B-side continuity %s (%s) != PB1.%s (%s)" % (hb, pn.get((hr, hp)), k, nb))
 
-    # Pre-break & DET loop check (opens before 12 V disconnects)
+    # Pre-break & DET loop check (Omron D2F-01F: 1=COM->A_PREBREAK, 2=NO->NC, 3=NC->A_GND)
     if (pn.get(("SWA1", "1")), pn.get(("SWA1", "2")), pn.get(("SWA1", "3"))) != (
-        "/A_Side_Host_Board/A_PREBREAK", "A_GND", "NC"
+        "/A_Side_Host_Board/A_PREBREAK", "NC", "A_GND"
     ):
         err("SWA1 pre-break NC switch wiring mismatch")
     if pn.get(("PB1", "10")) != "B_GND":
@@ -453,9 +470,12 @@ def verify(proj_dir=PROJ_DIR):
     if not data["components"]["RA1"]["dnp"]:
         err("RA1 pre-break bypass jumper must be DNP")
     if not data["components"]["UB2"]["dnp"]:
-        err("UB2 optional on-plug DS28E07 must be DNP (avoid duplicate chip w/ module board)")
-    if (pn.get(("UB2", "1")), pn.get(("UB2", "2"))) != ("/B_Side_Module_Board/B_ID", "B_GND"):
-        err("UB2 DS28E07 wiring mismatch")
+        err("UB2 optional on-plug DS28E07P+ must be DNP (avoid duplicate chip w/ module board)")
+    if (pn.get(("UB2", "1")), pn.get(("UB2", "2"))) != ("B_GND", "/B_Side_Module_Board/B_ID"):
+        err("UB2 DS28E07P+ TSOC-6 wiring mismatch (1=GND, 2=IO)")
+    for nc_pin in ("3", "4", "5", "6"):
+        if pn.get(("UB2", nc_pin)) != "NC":
+            err("UB2 DS28E07P+ pin %s must be NC, got %s" % (nc_pin, pn.get(("UB2", nc_pin))))
     for h in ("HA1", "HA2", "HA3", "HA4"):
         if pn.get((h, "1")) != "NC":
             err("Stop standoff %s pad must be isolated (NC), got %s" % (h, pn.get((h, "1"))))
@@ -476,13 +496,16 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get((ref, pnum)) != want:
             err("ESD check %s.%s expected %s, got %s" % (ref, pnum, want, pn.get((ref, pnum))))
 
-    # TBD-PINOUT footprints
+    # Zero TBD-PINOUT / TBD_VERIFY_BEFORE_LAYOUT assertions
     tbd_counts = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd_counts[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD-PINOUT %s footprint=%s" % (ref, c["footprint"]))
+            err("unexpected TBD-PINOUT on %s (%s)" % (ref, c["lib_id"]))
+        if not c["footprint"] or "TBD" in c["footprint"]:
+            err("unresolved footprint on %s: %s" % (ref, c["footprint"]))
 
     # Exports
     exp_p, exp_n, exp_b = build_export_tables(data)
@@ -493,10 +516,6 @@ def verify(proj_dir=PROJ_DIR):
             err("export mismatch in exports/%s (%d vs %d)" % (fn, len(got), len(want)))
     if not os.path.isfile(os.path.join(exp_dir, "block-diagram.svg")):
         err("missing exports/block-diagram.svg")
-
-    warn("UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd_counts), sum(tbd_counts.values())
-    ))
 
     n_real = sum(1 for c in data["components"].values() if not c["is_power"])
     tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))
