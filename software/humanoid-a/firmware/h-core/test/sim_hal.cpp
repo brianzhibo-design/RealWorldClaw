@@ -496,6 +496,18 @@ bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, 
   return false;
 }
 
+bool SimHal::read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) {
+  ++ina219_reads;
+  if (!ina219_present) return false;
+  uint16_t braw = static_cast<uint16_t>(((static_cast<uint32_t>(ina219_bus_mv) / 4u) & 0x1FFFu) << 3);
+  int32_t slsb = ina219_current_ma / 5;
+  if (slsb > 32767) slsb = 32767;
+  if (slsb < -32768) slsb = -32768;
+  bus_mv = rwc::ina219_decode_bus_mv(braw);
+  current_ma = rwc::ina219_decode_current_ma(static_cast<int16_t>(slsb));
+  return true;
+}
+
 void SimHal::step(float dt) {
   id_reads_tick = 0;
   ow_bytes_tick = 0;

@@ -566,6 +566,22 @@ class FwHardware(FwCase):
         await asyncio.sleep(0.12)
         self.assertTrue(any(e.get("event") == "disconnected" and e.get("port") == 4 for e in self.events))
 
+    async def test_ina219_list_ports_and_adc_fallback(self):
+        """电源板 INA219（0x45，2 mΩ）在线时经 LIST_PORTS 上报总线电压与 ibat_ma，掉线 NACK 自动回退 ADC。"""
+        self.core.set_vbat(11.3)
+        self.core.cmd("ina219 1 12280 3450")
+        await asyncio.sleep(0.15)
+        c_on = (await self.c.list_ports())["core"]
+        self.assertAlmostEqual(c_on["vbat"], 12.28, places=2)
+        self.assertEqual(c_on.get("ibat_ma"), 3450)
+        self.assertEqual(self.core.cmd("ina219").strip(), "1 12280 3450")
+        self.core.cmd("ina219 0")
+        await asyncio.sleep(0.15)
+        c_off = (await self.c.list_ports())["core"]
+        self.assertAlmostEqual(c_off["vbat"], 11.3, places=1)
+        self.assertNotIn("ibat_ma", c_off)
+        self.assertEqual(self.core.safe_stop, set())
+
 
 class FwLoadCell(FwCase):
     async def test_load_cell_chip_dead(self):

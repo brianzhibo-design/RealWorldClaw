@@ -479,7 +479,8 @@ rwc call robot_status
 
 | 字段 | 含义 |
 |---|---|
-| `battery_v` | 电池电压（V）。低于 10.8 V 时 `warnings` 里加“电量低”，文字里写出截止电压 9.9 V（低于它会自动保护停止） |
+| `battery_v` | 电池电压（V）。核心板在电源板 INA219（`0x45`）在线时优先上报其总线电压，否则自动回退 ADC。低于 10.8 V 时 `warnings` 里加“电量低”，文字里写出截止电压 9.9 V（低于它会自动保护停止） |
+| `battery_current_ma` | **可选**，整机总电流（mA，放电为正、充电为负）。仅核心板轮询到电源板 INA219（`0x45`，`2 mΩ`）返回 `core.ibat_ma` 时透传，否则省略 |
 | `estop` | 急停是否按下 |
 | `safe_stop` | 保护停止的原因列表（`estop`、`host_timeout`、`battery`），空表表示没有 |
 | `face` | 面型号（F0 标准面罩、F1 全屏面、F2 隐私面、F3 开放面） |
@@ -1321,7 +1322,7 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 172 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 173 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
@@ -1329,7 +1330,7 @@ while True:
 | `test_safety` | 41 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
 | `test_sim` | 25 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
-| `test_firmware` | 50 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V） |
+| `test_firmware` | 51 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V、电源板 `INA219` `0x45` 遥测与 NACK 自动回退 ADC） |
 | `test_api` | 19 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、SSE 并发上限（503 `E_BUSY`）与吊销令牌立即断开、500 错误脱敏、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
 | `test_api_firmware` | 19 | 同上 19 条，接真固件 |
 

@@ -424,6 +424,8 @@ class Robot:
         r = await self.c.list_ports()
         self.core = r.get("core", self.core)
         st.update(battery_v=self.core.get("vbat"), estop=self.core.get("estop"), safe_stop=self.core.get("safe_stop", []))
+        if "ibat_ma" in self.core:
+            st["battery_current_ma"] = self.core["ibat_ma"]
         for p in r["ports"]:
             st["modules"][PORT_NAMES[p["port"]]] = {"model": p.get("model"), "state": p["state"]}
         if 0 in self.manifests:

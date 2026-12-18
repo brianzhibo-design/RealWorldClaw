@@ -31,6 +31,7 @@ class HalEsp32 : public rwc::Hal {
   bool estop() override;
   bool confirm_button() override;
   float vbat() override;
+  bool read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) override;
   void led(uint8_t rgb) override;
   void watchdog_kick() override;
 
@@ -62,6 +63,7 @@ class HalEsp32 : public rwc::Hal {
   adc_cali_handle_t cali_ = nullptr;
   float vbat_ = 0;
   uint32_t vbat_ms_ = 0;
+  bool ina219_cfg_ok_ = false;
   portMUX_TYPE ow_lock_ = portMUX_INITIALIZER_UNLOCKED;
   int ow_pin_ = -1;
   uint8_t ow_rom_[8] = {0};

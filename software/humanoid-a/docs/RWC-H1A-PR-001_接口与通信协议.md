@@ -521,7 +521,7 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 
 #### 6.3.1 拓扑
 
-核心板主 I²C 总线：SDA 8、SCL 9，400 kHz，板上 2.2 kΩ 上拉（见 `board_h1a.hpp` 的 `I2C_HZ`）。主侧挂 TCA9546A（0x70，通道 0..3 对应口 0..3）和 TCA9535（0x21）。模块侧不得使用 0x21、0x70。核心的 TCA9535 直接挂在主总线上，不经多路开关。
+核心板主 I²C 总线：SDA 8、SCL 9，400 kHz，板上 2.2 kΩ 上拉（见 `board_h1a.hpp` 的 `I2C_HZ`）。主侧挂 TCA9546A（0x70，通道 0..3 对应口 0..3）、TCA9535（0x21）及可选电源板 INA219（0x45，经核心板 J2/W07 直连主总线）。模块侧不得使用 0x21、0x70。主总线器件不经多路开关，急停复位 TCA9546A 时仍可访问。
 
 模块的 I²C 器件挂在各口的通道上；腕口的器件在臂板上，走父口（1、2）的通道（见 `hal_esp32.cpp` 的 `PARENT_CH`）。读写前核心先选通道，记住当前通道，不变则不重发（`HalEsp32::mux`）。读写超时 20 ms；读器件用“写寄存器地址再读”的格式。
 
@@ -533,6 +533,7 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 | 0x21 | TCA9535 | 核心板，主总线 | —（不经多路开关） | 口电源使能、故障输入、灯环；**核心保留** |
 | 0x2A | NAU7802 | 夹爪 | 随父口 1 或 2 | A 指称重梁，清单写 80 Hz |
 | 0x40 | 智能模块 | 吸盘手 | 随父口 1 或 2 | v2 标准寄存器块（第 6.4 节） |
+| 0x45 | INA219（可选） | 电源板，主总线（J2/W07） | —（不经多路开关） | 整机总线电压（4 mV/LSB）与总电流（R1 = 2 mΩ，±320 mV PGA，5 mA/LSB）；10 Hz 轮询，NACK 自动回退至核心板 ADC |
 | 0x6A | IMU（6 轴，型号待定） | 底盘 | 3 | 倾角 |
 | 0x70 | TCA9546A | 核心板，主总线 | — | 通道开关；**核心保留** |
 
@@ -737,7 +738,8 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 键 | 说明 |
 |---|---|
 | `ports[]` | 每口一项：`port`、`kind`（`neck`/`shoulder`/`waist`/`wrist`）、`state`（第 5.1 节）、`detail`（有则返回）、`parent`（腕口有）；记录有效且口不在 `empty`/识别前时，再加 `model`、`vid`、`pid`、`serial`、`digest`（8 字节二进制） |
-| `core.vbat` | 电池电压，V |
+| `core.vbat` | 电池电压，V（电源板 INA219 `0x45` 在线时优先采用其总线电压，NACK 时自动回退至核心板 ADC） |
+| `core.ibat_ma` | **可选**，整机总电流，mA（仅电源板 INA219 `0x45` 在线时返回，R1 = 2 mΩ → 5 mA/LSB，放电为正、充电为负；未接/NACK 时省略以保持向后兼容） |
 | `core.estop` | 急停是否按下 |
 | `core.safe_stop` | 保护停止原因列表 |
 | `core.frame_errors` | 收到的坏帧计数 |
@@ -997,12 +999,12 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `estop` | 急停开关按下（GPIO42 高）。硬件已经直接切了 12 V，固件跟着置状态 | 各口 `relax`（断力：手臂自然下垂，底盘自由滑行）；动作 `aborted`，码 `E_SAFE_STOP`，`reason` = 急停；发 `estop_pressed`、`safe_stop` | 人把急停旋开（发 `estop_released`），再发 `PORT_CTRL resume`，并在 10 s 内按确认键。急停还按着时回 `E_SAFE_STOP`（`detail` = 急停还按着）；等按键的这 10 s 里又按了急停，也回这个 |
 | `battery` | 电池电压低于 9.9 V，或曾见 `> 1.0 V` 有效读数后跌至 `≤ 1.0 V`（采样异常/断线） | 各口 `relax`；动作 `aborted`，码 `E_SAFE_STOP`，`reason` = battery（采样跌零为 `battery_sensor`）；发 `safe_stop`（带 `vbat`） | 电压 ≥ 10.5 V（9.9 + 0.6）才许 `PORT_CTRL resume`，否则回 `E_SAFE_STOP`（`detail` = 电量太低或采样异常，先检查电源）；通过后还要在 10 s 内按确认键。开机起始终 `≤ 1.0 V` 视为无电池读数，不检查 |
 
-- 电压低于 10.8 V 先发一次 `battery_low`（警告），回到 11.0 V 以上才能再报。电池电压经 100 kΩ / 22 kΩ 分压后由 ADC 读，读数做简单低通（新值占 0.2）以免舵机电流尖峰误报（`hal_esp32.cpp` 的 `vbat`）。
+- 电压低于 10.8 V 先发一次 `battery_low`（警告），回到 11.0 V 以上才能再报。核心以 10 Hz（每 100 ms）轮询主 I²C 总线上的电源板 INA219（`0x45`，R1 = 2 mΩ，`0x00` 配 `0x399F`，读 `0x01` 分流电压 `5 mA/LSB` 与 `0x02` 总线电压 `4 mV/LSB`）；在线时以 INA219 总线电压作为 `vbat` 判据并上报可选 `core.ibat_ma`，未接或 NACK 时无缝回退至核心板 ADC：电池电压经 100 kΩ / 22 kΩ 分压后由 ADC 读，读数做简单低通（新值占 0.2）以免舵机电流尖峰误报（`hal_esp32.cpp` 的 `vbat` 与 `read_power_ina219`）。
 - 保护停止期间，会动的动作被拒（`E_SAFE_STOP`）。不需要输出的动作仍可调用：`stop`、`relax`、`teach_mode`、`set_fingertip_kit`。
 - `PORT_CTRL resume`（只接受 `human`，H 档补充，v2 草案没有）。放宽保护要人在现场，所以要按确认键（v2 第 8.6 节）：
   1. 先检查。核心先调一次 `Core::poll_estop`，把急停脚的当前电平读进来（否则刚松开急停、还没到下一个 10 ms 拍，会被当成还按着）：急停还按着，回 `E_SAFE_STOP`（`detail` = 急停还按着）；电压 `> 1.0 V` 且低于 10.5 V（`BATT_CUT` + 0.6 V），或曾见 `> 1.0 V` 后跌至 `≤ 1.0 V`，回 `E_SAFE_STOP`（`detail` = 电量太低或采样异常，先检查电源）。
   2. 通过后发事件 `confirm_requested`（`data.note` = 请在 10 s 内按背部确认键，确认恢复），等 10 s 内短按确认键。
-  3. 按下时核心再调一次 `poll_estop` 并复查 `vbat`：急停仍按着或电压异常，回 `E_SAFE_STOP`；否则**仅清除 `estop` 与 `battery` 位**。若此时仍有其他保护停止（如 `host_timeout`），保持各口输出关闭且回 `E_SAFE_STOP`（待重新握手解除）；仅当全部保护位清零时，才恢复各口输出许可，各口 `halt`（重新上力、保持当前位置），发事件 `resumed`，回 `PORT_CTRL`（`op` = resume，`code` = 0）。
+  3. 按下时核心再调一次 `poll_estop` 并复查 `vbat`：急停仍按着或电压异常，回 `E_SAFE_STOP`；否则**仅清除 `estop` 与 `battery` 位**。若此时仍有其他保护停止（如 `host_timeout`），保持各口输出关闭且回 `E_SAFE_STOP`（待重新握手解除）；仅当全部保护位清零时，若此前处于硬件撤防态（`disarmed_`），`rearm_ports` 在 `EN_5V_MCU = 0` 下先发一次脉冲布防，再按口逐一错峰复电（每口 `5 V 开 → 等 20 ms → 查故障并恢复 TCA9534/IMU → 12 V 开 → 等 20 ms → 查故障并恢复 NAU7802/夹爪力矩上限/智能模块看门狗与 halt 上力`，腕口遵循 `wrist_needs_12v` 使 `T1`/`G1` 保持 12 V 断开；6 口全载约 220–240 ms，避免四口同时上电浪涌冲击电源板 30 A 主保险），全部稳压完成后发事件 `resumed` 并回 `PORT_CTRL`（`op` = resume，`code` = 0）。若错峰复电中途再次触发急停或严重欠压，立即撤防清零全部口电源并向待决 `resume` 回 `E_SAFE_STOP`；复电进行中收到重复 `resume` 回 `E_BUSY`。
   4. 10 s 内没有按键：回 `E_CONFIRM`（`detail` = 10 s 内没有按确认键）。
 
   上位机超时引起的保护停止不是靠它清除的：重新发 `HELLO` 就清除 `host_timeout`。
@@ -1282,7 +1284,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 7 | 固件不检查 12 V 电源预算，也不检查模块之间的舵机号冲突：身份记录里的 12 V 电流和 `servo_mask` 只在上位机解码和出厂写入时用 | `core.cpp` 的 `identify`；第 4.3、6.2 节 |
 | 8 | **已修（2026-12-17）**：底盘上电先读 0x21（运行模式），不为 1 时先写 0x37 = 0 解锁、写 1、再写 0x37 = 1 上锁并读回核对；任一轮失败则口置 `fault` 且不上力（仍待首台实物核对） | `core.cpp` 的 `attach_ready`；`sts.hpp` |
 | 9 | v2 草案的 R-C14“非线缆记录恰好一条”在臂上不成立（一根 ID 线两颗非线缆芯片），H 档靠 0x42 区分；`class` 6 和 `layout_ver` 0x21 是 H 档新增，尚未写回 v2 草案。R-C14 要求的“一根 ID 线一条记录”没有被满足 | `src/core.cpp` 的 `ow_step` / `ow_finish_scan`；v2 草案第 4.4 节 |
-| 10 | 设计说明里的 DET 硬件锁存原理图草案已起草于 `hardware/humanoid-a/electronics/core-board-h/`（未运行 KiCad ERC，含 `TBD-PINOUT`）；固件侧已在 `board_h1a.hpp` / `hal_esp32.cpp` / `core.cpp` 实现 `PIN_LATCH_RST`（GPIO2）与 `PIN_SYS_ARM`（GPIO48）驱动、并在急停期间清零 `EN_5V_MCU` 且屏蔽由此引起的 `LATCH_TRIP` 误报 `E_OVERCURRENT`（仅主机仿真验证；PCB 与硬件均未实测；为保持 `resume` 即刻返回就绪态的契约，`rearm_ports` 直接恢复已就绪口的 5 V/12 V，未上板验证） | `hardware/humanoid-a/electronics/core-board-h/`；`board/board_h1a.hpp`、`board/hal_esp32.cpp`、`src/core.cpp` |
+| 10 | 设计说明里的 DET 硬件锁存原理图草案已起草于 `hardware/humanoid-a/electronics/core-board-h/`；固件侧已在 `board_h1a.hpp` / `hal_esp32.cpp` / `core.cpp` 实现 `PIN_LATCH_RST`（GPIO2）与 `PIN_SYS_ARM`（GPIO48）驱动、急停期间清零 `EN_5V_MCU` 并屏蔽 `LATCH_TRIP` 误报、`rearm_ports` 逐口 20 ms 错峰复电（含中途急停中止与外设稳压后初始化）以及电源板 `INA219`（`0x45`，2 mΩ）10 Hz 轮询与 ADC 回退（仅主机仿真与语法检查通过，PCB 与实体硬件未实测） | `hardware/humanoid-a/electronics/core-board-h/`；`board/board_h1a.hpp`、`board/hal_esp32.cpp`、`src/core.cpp` |
 | 11 | `core-board-h` 草案已将 `USB2514B` 第 4 下行口（`DN4`）接至腰口 `P4`（固件口 3）；`99-rwc.rules` 已补充 `DN4` 预留规则（`/dev/rwc-cam-waist`，精确 `KERNELS` / `ID_PATH` 口位路径须首台物理板用 `probe-usb.sh` 实测核对） | `deploy/99-rwc.rules`；`core-board-h` |
 | 12 | 智能模块属性在固件里最多 8 个（v2 允许 32 个）；一帧载荷最多 192 个值 | `core.cpp`；`mpack.hpp` 的 `Doc::CAP` |
 | 13 | 22 N 的换算假设寄存器 0x10 的 100 % = 2.94 N·m（堵转）；没有实测，要用测力计标定 | 第 9.3 节 |
@@ -1380,17 +1382,17 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 
 | 项目 | 内容 | 结果 |
 |---|---|---|
-| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 948 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、1-Wire 错拍轮询 6 项、1-Wire 单口异步分片与急停冷启动构造竞态 60 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、DET 硬件锁存与 `GPIO2`/`GPIO48` 驱动 43 项、腕口无源工具/`v12_max_ma == 0` 12 V 断开与急停复电/热插拔回归 13 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
+| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 973 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、1-Wire 错拍轮询 6 项、1-Wire 单口异步分片与急停冷启动构造竞态 60 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、DET 硬件锁存与 `GPIO2`/`GPIO48` 驱动 43 项、腕口无源工具/`v12_max_ma == 0` 12 V 断开与急停复电/热插拔回归 13 项、`rearm_ports` 逐口 20 ms 错峰复电与中途急停中止 14 项、电源板 `INA219` `0x45`/`2 mΩ` 解码/10 Hz 轮询与 NACK 回退 11 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
 | 上位机：安全 | `tests/test_safety.py` | 41 项通过 |
 | 上位机：面部屏链路 | `tests/test_face_link.py`（面型号读写、启动时按配置改写） | 4 项通过 |
 | 上位机：模拟器 | `tests/test_sim.py` | 25 项通过 |
-| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 50 项通过 |
+| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例 | 51 项通过 |
 | 整套 agent 接口 | `tests/test_api.py`（接模拟器）19 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 19 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-18）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 172 项，核心板固件 948 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
+本次修订（2026-12-18）在隔离副本中重新运行了 `sh tests/run_all.sh`（Python 合计 173 项，核心板固件 973 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。
 
 ## 附录 B 未验证项
 

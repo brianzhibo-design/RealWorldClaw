@@ -105,6 +105,10 @@ class Core {
   uint8_t safe_bits() const { return safe_; }
   bool hello() const { return hello_; }
   uint32_t frame_errors() const { return dfr_.errors; }
+  bool rearming() const { return rearm_.active; }
+  bool ina219_ok() const { return ina_ok_; }
+  uint16_t ina219_bus_mv() const { return ina_bus_mv_; }
+  int32_t ina219_current_ma() const { return ina_current_ma_; }
   uint32_t host_timeout_ms = 1000;
 
  private:
@@ -120,6 +124,20 @@ class Core {
   uint32_t last_tick_ = 0;
   uint32_t confirm_down_ = 0;
   bool confirm_prev_ = false, long_sent_ = false, batt_warned_ = false, batt_seen_ = false;
+  uint32_t last_ina_ms_ = 0;
+  bool ina_polled_ = false, ina_ok_ = false;
+  uint16_t ina_bus_mv_ = 0;
+  int32_t ina_current_ma_ = 0;
+  struct Rearm {
+    enum class Phase : uint8_t { Idle, Power5, Power12 };
+    bool active = false;
+    Phase phase = Phase::Idle;
+    int port = 0;
+    uint32_t t = 0;
+    bool send_resume_ack = false;
+    uint16_t resume_ref = 0;
+  } rearm_;
+  bool rearm_pending_[NPORT] = {false};
   struct Sub { bool used = false; uint8_t port = 0; uint32_t period = 100, next = 0; uint8_t n = 0; uint8_t props[32] = {0}; };
   Sub subs_[MAX_SUBS];
   uint16_t next_sub_ = 1;
@@ -173,6 +191,8 @@ class Core {
   bool has_event(const Port& p, const char* ev) const;
   void write_done_result(Port& p, mp::Writer& w);
   void cap_gripper(Port& p);
+  void poll_ina219(uint32_t now, bool force = false);
+  float read_vbat_v();
   bool batt_bad(float vb) const;
   uint64_t t_us() { return hal_.micros(); }
   // 消息
@@ -201,7 +221,9 @@ class Core {
   bool identify(Port& p);
   void attach_ready(Port& p);
   void detach(Port& p, const char* why);
-  void rearm_ports();
+  void rearm_ports(bool send_ack = false, uint16_t ref = 0);
+  void rearm_step(uint32_t now);
+  void abort_rearm(const char* why, bool disarm_hw = false);
   // 动作
   int check_invoke(Port& p, const ActionSpec& a, const mp::Doc& d, const mp::Val* args, int caller, double* applied,
                    bool& clamped, char* detail, size_t dcap);
