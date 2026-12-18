@@ -1,4 +1,4 @@
-"""Generate RWC-H1A Power Board minimal KiCad 10 schematic draft and exports (stdlib only).
+"""Generate RWC-H1A Power Board minimal KiCad 10 schematic and exports (stdlib only).
 
 Run:
     python3 -B tools/build.py
@@ -47,12 +47,12 @@ SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Power_H.kicad_sym")
 PROJECT = "power-board"
 SYM_LIB_NAME = "RWC_Power_H"
 DATE = "2026-12-18"
-REV = "P-draft-0.1"
+REV = "P-draft-0.2"
 COMPANY = "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Power Board"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN (kicad-cli not installed); KiCad 10+ required; "
-    "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
+    "KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — KiCad 10+ required; "
+    "Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
 HEAD = 1.9
@@ -64,10 +64,10 @@ CATALOG = {
           "verified-core-board-lib", "Resistor"),
     "C": ("emb", "Device:C", "100n", "Capacitor_SMD:C_0402_1005Metric",
           "verified-core-board-lib", "Capacitor"),
-    "L": ("emb", "Device:L", "TBD-uH", "TBD_VERIFY_BEFORE_LAYOUT",
-          "verified-core-board-lib", "Shielded power inductor (verify saturation current & DCR)"),
-    "FUSE": ("emb", "Device:Fuse", "10A", "TBD_VERIFY_BEFORE_LAYOUT",
-             "verified-core-board-lib", "Fuse (verify rating, interrupt capacity & holder)"),
+    "L": ("emb", "Device:L", "2.2uH", "Inductor_SMD:L_Bourns_SRP1038C_10.0x10.0mm",
+          "verified-datasheet", "2.2 uH shielded power inductor, Isat=22 A, Irms=14 A (Bourns SRP1038C-2R2M)"),
+    "FUSE": ("emb", "Device:Fuse", "10A", "Fuse:Fuse_2920_7451Metric",
+             "verified-core-board-lib", "Fuse (verify interrupt capacity & holder)"),
     "TP": ("emb", "Connector:TestPoint", "TP", "TestPoint:TestPoint_Pad_D1.0mm",
            "verified-core-board-lib", "Test pad"),
     "HOLE": ("emb", "Mechanical:MountingHole_Pad", "M3", "MountingHole:MountingHole_3.2mm_M3_Pad_Via",
@@ -80,23 +80,28 @@ CATALOG = {
                "verified-core-board-lib", "N-channel MOSFET, 60 V (verify VGS(th) at 3.3 V; BSS138 alt)"),
     "INA219": ("emb", "Sensor_Energy:INA219AxDCN", "INA219AIDCNR", "Package_TO_SOT_SMD:SOT-23-8",
                "verified-core-board-lib", "High-side I2C current/voltage monitor, 0-26 V, addr 0x45"),
-    # Project-local symbols (lib/RWC_Power_H.kicad_sym)
-    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-              "TBD-PINOUT", "15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault)"),
-    "DSCH": ("loc", "D_Schottky_Power", "SS34 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-             "TBD-PINOUT", "Power Schottky diode (1=K, 2=A; verify Vrrm, If & Vf)"),
-    "DZ12": ("loc", "D_Zener_12V", "BZT52C12 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-             "TBD-PINOUT", "12 V Zener gate-clamp diode (1=K, 2=A; verify Vz & power)"),
-    "PMOS": ("loc", "PMOS_PWR", "PMOS_40V_60A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-             "TBD-PINOUT", "High-current P-ch MOSFET (>=40 V, >=60 A, RDS(on)<=5 mohm; replace w/ PDF)"),
-    "BUCK5": ("loc", "BUCK_5V_SYNC", "BUCK_5V_SYNC (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-              "TBD-PINOUT", "Synchronous 5 V buck converter placeholder (replace w/ verified IC & PDF)"),
-    "J02": ("loc", "Conn_01x02", "Conn_01x02", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "2-pin connector (draft pin order)"),
-    "J03": ("loc", "Conn_01x03", "Conn_01x03", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "3-pin connector (draft pin order)"),
-    "J04": ("loc", "Conn_01x04", "Conn_01x04", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "4-pin connector (draft pin order)"),
+    # Project-local symbols (lib/RWC_Power_H.kicad_sym) — 0 TBD-PINOUT
+    "SMF15": ("loc", "SMF15A", "SMF15A", "Diode_SMD:D_SOD-123F",
+              "verified-datasheet", "15 V unidirectional TVS diode (VRWM=15 V, VC=24.4 V, Vishay Doc 85881)"),
+    "DSCH": ("loc", "SS54", "SS54", "Diode_SMD:D_SMC",
+             "verified-datasheet", "40 V 5 A Schottky rectifier (1=K, 2=A), DO-214AB SMC (Vishay Doc 88885)"),
+    "DZ12": ("loc", "BZT52C12", "BZT52C12", "Diode_SMD:D_SOD-123",
+             "verified-datasheet", "12 V 500 mW Zener gate-clamp diode (1=K, 2=A), SOD-123 (Vishay Doc 85760)"),
+    "PMOS": ("loc", "SQJ409EP", "SQJ409EP", "Package_SO:PowerPAK_SO-8L_Single",
+             "verified-datasheet", "P-ch MOSFET -40 V, -60 A, +-20 V VGS, 7.0 mohm @ -10 V (Vishay Doc 77707)"),
+    "BUCK5": ("loc", "TPS568230RJER", "TPS568230RJER",
+              "Package_DFN_QFN:Texas_RJE0020A_VQFN-20-1EP_3x3mm_P0.45mm_EP0.675x0.76mm",
+              "verified-datasheet", "4.5-18 V 8 A synchronous D-CAP3 buck converter, VQFN-20-1EP (TI SLVSEY5C)"),
+    "J02": ("loc", "Conn_01x02", "Conn_01x02", "Connector_AMASS:AMASS_XT30U-M_1x02_P5.0mm_Vertical",
+            "generic-connector-draft", "2-pin power/switch connector (XT60/XT30/XH2.54 per instance)"),
+    "J03M": ("loc", "Conn_01x03_MountingPin", "GH1.25-3P",
+             "Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical",
+             "generic-connector-draft", "3-pin JST GH 1.25 mm header with MP tabs (W07b, draft pin order)"),
+    "J04": ("loc", "Conn_01x04", "PH2.0-4P", "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical",
+            "generic-connector-draft", "4-pin JST PH 2.0 mm power-button header (draft pin order)"),
+    "J04M": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P",
+             "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+             "generic-connector-draft", "4-pin JST GH 1.25 mm header with MP tabs (W07, draft pin order)"),
 }
 
 _LIB_CACHE = {}
@@ -166,14 +171,14 @@ class SB:
     def Rh(self, ref, val, xl, y, f="a", note=None, fp=None):
         return self._add("R", ref, xl + 3.81, y, 90, value=val, footprint=fp, note=note, f=f)
 
-    def Cv(self, ref, val, x, ytop, f="r", note=None):
-        return self._add("C", ref, x, ytop + 3.81, 0, value=val, note=note, f=f)
+    def Cv(self, ref, val, x, ytop, f="r", note=None, fp=None):
+        return self._add("C", ref, x, ytop + 3.81, 0, value=val, footprint=fp, note=note, f=f)
 
-    def Ch(self, ref, val, xl, y, f="a", note=None):
-        return self._add("C", ref, xl + 3.81, y, 90, value=val, note=note, f=f)
+    def Ch(self, ref, val, xl, y, f="a", note=None, fp=None):
+        return self._add("C", ref, xl + 3.81, y, 90, value=val, footprint=fp, note=note, f=f)
 
     def Dv(self, key, ref, x, ytop, f="r", value=None, note=None):
-        """Diode vertical: pin 1 (K/A1) at (x, ytop), pin 2 (A/A2) at (x, ytop+7.62)."""
+        """Diode vertical: pin 1 (K/A1) at (x, ytop), pin 2 at (x, ytop+7.62)."""
         return self._add(key, ref, x, ytop + 3.81, 270, value=value, note=note, f=f)
 
     def Dh(self, key, ref, xl, y, f="a", value=None, note=None):
@@ -181,9 +186,12 @@ class SB:
         return self._add(key, ref, xl + 3.81, y, 180, value=value, note=note, f=f)
 
     def U(self, key, ref, x, y, rot=0, mirror=None, value=None, f="top", note=None,
-          in_bom=True, on_board=True, dnp=False):
-        return self._add(key, ref, x, y, rot, mirror, value=value, note=note,
+          in_bom=True, on_board=True, dnp=False, fp=None):
+        return self._add(key, ref, x, y, rot, mirror, value=value, footprint=fp, note=note,
                          f=f, in_bom=in_bom, on_board=on_board, dnp=dnp)
+
+    def nc(self, sym, pin):
+        self.s.nc_pin(sym, pin)
 
     def pwr(self, name, x, y, rot=0, show=True):
         return self.s.power(get_power(name), x, y, rot, show)
@@ -241,73 +249,102 @@ class SB:
             self.lab(net, x, y + 3.81, "D")
 
 
-def _build_buck(b, x0, y0, title, uref, uval, lref, lval, dref, fref, fval, jref, jval, jnote,
+def _build_buck(b, x0, y0, title, uref, uval, lref, lval, dref, fref, fval, ffp, jref, jval, jnote,
                 out_rail, out_net, pfx, rrefs, crefs):
-    """Place one independent synchronous 5 V buck stage inside [x0, x0+248.92] x [y0, y0+152.4]."""
+    """Place one independent TI TPS568230RJER 5 V / 8 A D-CAP3 buck stage inside [x0, x0+248.92] x [y0, y0+152.4]."""
     b.block(x0, y0, x0 + 248.92, y0 + 152.4, title)
-    r_ut, r_ub, r_cmp, r_ft, r_fb, r_pg = rrefs
-    c_i1, c_i2, c_cmp, c_bt, c_o1, c_o2, c_o3 = crefs
+    r_ut, r_ub, r_mh, r_ml, r_ft, r_fb, r_pg = rrefs
+    c_i1, c_i2, c_vcc, c_bt, c_o1, c_o2, c_o3 = crefs
 
-    ux, uy = x0 + 111.76, y0 + 60.96
+    ux, uy = x0 + 114.3, y0 + 54.61
     u = b.U("BUCK5", uref, ux, uy, value=uval, f="top")
 
-    # Input feed (VBAT_5V_IN) + bulk/ceramic bypass
-    y_in = u.P(1)[1]
+    # Input feed (VBAT_5V_IN) -> VIN pins (2, 3, 4, 5) + ceramic bypass
+    x_vin_bus = u.P(2)[0] - 7.62
+    for pin in (2, 3, 4, 5):
+        b.w(u.P(pin), (x_vin_bus, u.P(pin)[1]))
+    b.w((x_vin_bus, u.P(2)[1]), (x_vin_bus, u.P(5)[1]))
+    y_in = u.P(2)[1]
     b.lab("VBAT_5V_IN", x0 + 22.86, y_in, "L")
-    b.w((x0 + 22.86, y_in), u.P(1))
-    b.Cv(c_i1, "22u", x0 + 40.64, y_in, f="r", note="25 V X7R ceramic")
+    b.w((x0 + 22.86, y_in), (x_vin_bus, y_in))
+    b.Cv(c_i1, "22u", x0 + 40.64, y_in, f="r", fp="Capacitor_SMD:C_1206_3216Metric", note="25 V X7R ceramic")
     b.gnd(x0 + 40.64, y_in + 7.62)
     b.Cv(c_i2, "100n", x0 + 58.42, y_in, f="r")
     b.gnd(x0 + 58.42, y_in + 7.62)
 
-    # EN UVLO divider (~9.0 V cutoff for 3S 18650)
-    b.stub_lab(u, 2, pfx + "_EN", 7.62)
-    b.Rv(r_ut, "TBD-UVLO-T", x0 + 30.48, y0 + 83.82, f="r", note="Set UVLO ~9.0 V per IC PDF")
-    b.lab("VBAT_5V_IN", x0 + 30.48, y0 + 83.82, "U")
-    b.Rv(r_ub, "TBD-UVLO-B", x0 + 30.48, y0 + 91.44, f="r")
-    b.gnd(x0 + 30.48, y0 + 99.06)
-    b.lab(pfx + "_EN", x0 + 30.48, y0 + 91.44, "L")
+    # Control stubs: EN(12), MODE(15), FB(14); SS(11) left NC for 1.3 ms internal soft-start
+    b.stub_lab(u, 12, pfx + "_EN", 7.62)
+    b.stub_lab(u, 15, pfx + "_MODE", 7.62)
+    b.stub_lab(u, 14, pfx + "_FB", 7.62)
+    b.nc(u, 11)
 
-    # COMP RC network
-    b.stub_lab(u, 3, pfx + "_COMP", 7.62)
-    b.Rv(r_cmp, "TBD-COMP", x0 + 68.58, y0 + 83.82, f="r", note="Verify compensation per IC PDF")
-    b.lab(pfx + "_COMP", x0 + 68.58, y0 + 83.82, "U")
-    b.Cv(c_cmp, "TBD-COMP", x0 + 68.58, y0 + 91.44, f="r")
-    b.gnd(x0 + 68.58, y0 + 99.06)
+    # EN UVLO divider (SLVSEY5C: VENH=1.31 V, VENL=1.11 V; 100k/15k 1% -> VSTART~10.04 V, VSTOP~8.51 V)
+    b.Rv(r_ut, "100k", x0 + 27.94, y0 + 83.82, f="r",
+         note="1% UVLO per SLVSEY5C: VSTART~10.04 V, VSTOP~8.51 V (1.53 V hyst)")
+    b.lab("VBAT_5V_IN", x0 + 27.94, y0 + 83.82, "U")
+    b.Rv(r_ub, "15k", x0 + 27.94, y0 + 91.44, f="r", note="1% UVLO bottom")
+    b.gnd(x0 + 27.94, y0 + 99.06)
+    b.lab(pfx + "_EN", x0 + 27.94, y0 + 91.44, "L")
 
-    # FB divider (target 5.05 V)
-    b.stub_lab(u, 4, pfx + "_FB", 7.62)
-    b.Rv(r_ft, "TBD-FB-T", x0 + 109.22, y0 + 99.06, f="r", note="1% divider for 5.05 V per IC PDF")
-    b.pwr(out_rail, x0 + 109.22, y0 + 99.06)
-    b.Rv(r_fb, "TBD-FB-B", x0 + 109.22, y0 + 106.68, f="r")
-    b.gnd(x0 + 109.22, y0 + 114.3)
-    b.lab(pfx + "_FB", x0 + 109.22, y0 + 106.68, "L")
+    # MODE divider (SLVSEY5C Table: 75k / 51k 1% between VCC & AGND -> 600 kHz FCCM)
+    b.Rv(r_mh, "75k", x0 + 60.96, y0 + 83.82, f="r",
+         note="1% per SLVSEY5C MODE table: 75k/51k -> 600 kHz FCCM")
+    b.lab(pfx + "_VCC", x0 + 60.96, y0 + 83.82, "U")
+    b.Rv(r_ml, "51k", x0 + 60.96, y0 + 91.44, f="r", note="1% MODE bottom")
+    b.gnd(x0 + 60.96, y0 + 99.06)
+    b.lab(pfx + "_MODE", x0 + 60.96, y0 + 91.44, "L")
 
-    # GND & EPAD
-    b.w(u.P(8), (u.P(8)[0], u.P(8)[1] + 5.08), (u.P(9)[0], u.P(9)[1] + 5.08), u.P(9))
-    b.gnd(u.P(8)[0], u.P(8)[1] + 5.08)
+    # Internal 5 V LDO VCC bypass cap (1 uF ceramic to GND)
+    b.Cv(c_vcc, "1u", x0 + 86.36, y0 + 91.44, f="r", note="Internal 5 V VCC LDO bypass per SLVSEY5C")
+    b.lab(pfx + "_VCC", x0 + 86.36, y0 + 91.44, "U")
+    b.gnd(x0 + 86.36, y0 + 99.06)
 
-    # SW -> Inductor -> out_rail + BOOT cap
-    y_sw = u.P(5)[1]
-    b.w(u.P(5), (x0 + 144.78, y_sw))
-    b.lab(pfx + "_SW", x0 + 137.16, y_sw, "U")
-    ind = b.U("L", lref, x0 + 148.59, y_sw, 90, value=lval, f="a")
+    # FB divider (SLVSEY5C: VFB=0.600 V; 220k / 30k 1% -> 5.00 V, within SMF5.0A VRWM=5.0 V)
+    b.Rv(r_ft, "220k", x0 + 111.76, y0 + 99.06, f="r",
+         note="1% per SLVSEY5C: VOUT = 0.6 V * (1 + 220k/30k) = 5.00 V")
+    b.pwr(out_rail, x0 + 111.76, y0 + 99.06)
+    b.Rv(r_fb, "30k", x0 + 111.76, y0 + 106.68, f="r", note="1% FB bottom")
+    b.gnd(x0 + 111.76, y0 + 114.3)
+    b.lab(pfx + "_FB", x0 + 111.76, y0 + 106.68, "L")
+
+    # GND / AGND / PAD pins (7, 8, 13, 18, 21) -> GND
+    y_gnd = u.P(7)[1] + 2.54
+    for pin in (7, 8, 13, 18, 21):
+        b.w(u.P(pin), (u.P(pin)[0], y_gnd))
+    b.w((u.P(7)[0], y_gnd), (u.P(21)[0], y_gnd))
+    b.gnd(u.P(7)[0], y_gnd)
+
+    # SW pins (6, 19, 20) -> 2.2 uH Inductor -> out_rail; BST(1) -> 100n -> SW; VCC(17), PGOOD(9), NC(10, 16)
+    x_sw_bus = u.P(6)[0] + 7.62
+    for pin in (6, 19, 20):
+        b.w(u.P(pin), (x_sw_bus, u.P(pin)[1]))
+    b.w((x_sw_bus, u.P(6)[1]), (x_sw_bus, u.P(20)[1]))
+    y_sw = u.P(6)[1]
+    b.w((x_sw_bus, y_sw), (x0 + 144.78, y_sw))
+    b.lab(pfx + "_SW", x0 + 139.7, y_sw, "U")
+    ind = b.U("L", lref, x0 + 148.59, y_sw, 90, value=lval, f="a",
+              note="Bourns SRP1038C-2R2M (2.2 uH, Isat=22 A, Irms=14 A)")
     b.w(ind.P(2), (x0 + 210.82, y_sw))
-    b.stub_lab(u, 6, pfx + "_BOOT", 7.62)
+    b.stub_lab(u, 1, pfx + "_BOOT", 7.62)
+    b.stub_lab(u, 17, pfx + "_VCC", 7.62)
+    b.stub_lab(u, 9, pfx + "_PG", 7.62)
+    b.nc(u, 10)
+    b.nc(u, 16)
+
     b.Ch(c_bt, "100n", x0 + 149.86, y0 + 101.6, f="a")
     b.lab(pfx + "_BOOT", x0 + 149.86, y0 + 101.6, "L")
     b.lab(pfx + "_SW", x0 + 157.48, y0 + 101.6, "R")
 
-    # PG open-collector pull-up
-    b.stub_lab(u, 7, pfx + "_PG", 7.62)
+    # PGOOD open-collector pull-up
     b.Rv(r_pg, "100k", x0 + 185.42, y0 + 99.06, f="r")
     b.pwr(out_rail, x0 + 185.42, y0 + 99.06)
     b.lab(pfx + "_PG", x0 + 185.42, y0 + 106.68, "D")
 
     # Output caps + TVS + PWR_FLAG + branch fuse + XT30
-    b.Cv(c_o1, "100u", x0 + 162.56, y_sw, f="r", note="Low-ESR polymer/electrolytic")
+    b.Cv(c_o1, "100u", x0 + 162.56, y_sw, f="r", fp="Capacitor_SMD:CP_Elec_6.3x7.7",
+         note="Low-ESR polymer/electrolytic")
     b.gnd(x0 + 162.56, y_sw + 7.62)
-    b.Cv(c_o2, "22u", x0 + 177.8, y_sw, f="r")
+    b.Cv(c_o2, "22u", x0 + 177.8, y_sw, f="r", fp="Capacitor_SMD:C_1206_3216Metric")
     b.gnd(x0 + 177.8, y_sw + 7.62)
     b.Cv(c_o3, "100n", x0 + 190.5, y_sw, f="r")
     b.gnd(x0 + 190.5, y_sw + 7.62)
@@ -320,7 +357,7 @@ def _build_buck(b, x0, y0, title, uref, uval, lref, lval, dref, fref, fval, jref
     y_out = y0 + 127.0
     b.pwr(out_rail, x0 + 190.5, y_out, rot=90)
     b.w((x0 + 190.5, y_out), (x0 + 198.12, y_out))
-    fu = b.U("FUSE", fref, x0 + 201.93, y_out, 90, value=fval, f="a")
+    fu = b.U("FUSE", fref, x0 + 201.93, y_out, 90, value=fval, f="a", fp=ffp)
     b.w(fu.P(2), (x0 + 218.44, y_out))
     b.lab(out_net, x0 + 218.44, y_out, "R")
     conn = b.U("J02", jref, x0 + 236.22, y_out, value=jval, f="a", note=jnote)
@@ -332,66 +369,77 @@ def build_root(sh):
     b = SB(sh)
 
     # ---------------- 1: Battery Input (W01), Charger (W02), Rev-Pol Q1 ----
-    b.block(15.24, 15.24, 309.88, 134.62, "1  Battery Input (W01 XT60), Charger (W02) & Reverse-Polarity Q1")
+    b.block(15.24, 15.24, 309.88, 134.62, "1  Battery Input (W01 XT60), Charger (W02) & Reverse-Polarity Q1 (SQJ409EP)")
     j1 = b.U("J02", "J1", 30.48, 43.18, mirror="y", value="XT60_BAT_IN", f="a",
+             fp="Connector_AMASS:AMASS_XT60-M_1x02_P7.20mm_Vertical",
              note="W01: 3S3P 18650 (9.0-12.6 V, 83.25 Wh, >=10C, 25-30 A BMS)")
     y_bat = j1.P(1)[1]
     b.w(j1.P(1), (45.72, y_bat))
     b.lab("BAT_IN", 43.18, y_bat, "U")
     f1 = b.U("FUSE", "F1", 49.53, y_bat, 90, value="30A", f="a",
-             note="Matches XT60/XT30 30 A & BMS 25-30 A rating (4x 8 A eFuse sum = 32 A)")
+             fp="Fuse:Fuseholder_Blade_Mini_Keystone_3568",
+             note="Matches XT60/XT30 30 A & BMS 25-30 A rating (4x 8.04 A eFuse sum = 32.2 A)")
     b.w(f1.P(2), (83.82, y_bat))
     b.lab("VBAT_FUSED", 68.58, y_bat, "U")
     b.gnd(*j1.P(2))
     b.flag(j1.P(2)[0] + 5.08, j1.P(2)[1])
     b.w(j1.P(2), (j1.P(2)[0] + 5.08, j1.P(2)[1]))
 
-    # Q1: Reverse-polarity P-MOSFET mirrored so D(3) faces left (VBAT_FUSED), S(1) faces right (VBAT_RAW)
+    # Q1: Reverse-polarity SQJ409EP mirrored so D(5) faces left (VBAT_FUSED), S(1,2,3) face right (VBAT_RAW)
     q1 = b.U("PMOS", "Q1", 96.52, y_bat, mirror="y", f="top",
-             note="Rev-polarity protection: D=VBAT_FUSED, S=VBAT_RAW (body diode D->S)")
-    b.w((83.82, y_bat), q1.P(3))
-    b.w(q1.P(1), (154.94, y_bat))
+             note="Rev-polarity protection: D(5)=VBAT_FUSED, S(1..3)=VBAT_RAW (body diode D->S)")
+    b.w((83.82, y_bat), q1.P(5))
+    x_q1s = q1.P(1)[0] + 2.54
+    for sp in (1, 2, 3):
+        b.w(q1.P(sp), (x_q1s, q1.P(sp)[1]))
+    b.w((x_q1s, q1.P(1)[1]), (x_q1s, q1.P(3)[1]))
+    b.w((x_q1s, y_bat), (154.94, y_bat))
     b.lab("VBAT_RAW", 121.92, y_bat, "U")
     # Q1 gate pull-down (100k -> ~0.126 mA standby) + 12 V Zener G-S clamp (K=VBAT_RAW, A=Q1_G)
-    b.w(q1.P(2), (q1.P(2)[0], q1.P(2)[1] + 5.08))
-    b.lab("Q1_G", q1.P(2)[0], q1.P(2)[1] + 5.08, "L")
+    b.w(q1.P(4), (q1.P(4)[0], q1.P(4)[1] + 5.08))
+    b.lab("Q1_G", q1.P(4)[0], q1.P(4)[1] + 5.08, "L")
     b.Rv("R2", "100k", 96.52, 60.96, f="l", note="~0.126 mA standby at 12.6 V")
     b.lab("Q1_G", 96.52, 60.96, "U")
     b.gnd(96.52, 68.58)
-    b.Dv("DZ12", "D10", 111.76, y_bat, f="r", note="Clamp |VGS| <= 12 V")
+    b.Dv("DZ12", "D10", 111.76, y_bat, f="r", note="Clamp |VGS| <= 12 V (SQJ409EP max +-20 V)")
     b.lab("Q1_G", 111.76, y_bat + 7.62, "D")
 
     # D1 TVS + C1/C2 bulk on VBAT_RAW
     b.Dv("SMF15", "D1", 129.54, y_bat, f="r")
     b.gnd(129.54, y_bat + 7.62)
-    b.Cv("C1", "470u", 142.24, y_bat, f="r", note="25 V electrolytic bulk")
+    b.Cv("C1", "470u", 142.24, y_bat, f="r", fp="Capacitor_SMD:CP_Elec_10x10", note="25 V electrolytic bulk")
     b.gnd(142.24, y_bat + 7.62)
     b.Cv("C2", "100n", 152.4, y_bat, f="r")
     b.gnd(152.4, y_bat + 7.62)
 
-    # J2: Charger input (W02, XH2.54-2P) -> F2 3 A -> D2 Schottky -> VBAT_FUSED (common-port BMS)
+    # J2: Charger input (W02, XH2.54-2P) -> F2 3 A -> D2 SS54 Schottky -> VBAT_FUSED (common-port BMS)
     j2 = b.U("J02", "J2", 30.48, 86.36, mirror="y", value="XH2.54-2P_CHG", f="a",
+             fp="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
              note="W02: DC5521 12.6 V 2 A charger (assumes common-port BMS; charges when Q2 OFF)")
     y_chg = j2.P(1)[1]
     b.w(j2.P(1), (45.72, y_chg))
     b.lab("CHG_IN", 43.18, y_chg, "U")
-    f2 = b.U("FUSE", "F2", 49.53, y_chg, 90, value="3A", f="a")
+    f2 = b.U("FUSE", "F2", 49.53, y_chg, 90, value="3A", f="a", fp="Fuse:Fuse_1206_3216Metric")
     b.w(f2.P(2), (63.5, y_chg))
-    b.Dh("DSCH", "D2", 63.5, y_chg, f="a", note="Blocks battery back-feed to DC5521 (~0.4 V drop)")
+    b.Dh("DSCH", "D2", 63.5, y_chg, f="a", note="SS54 blocks battery back-feed to DC5521 (~0.4 V drop)")
     b.w((71.12, y_chg), (81.28, y_chg))
     b.lab("VBAT_FUSED", 81.28, y_chg, "R")
     b.gnd(*j2.P(2))
 
-    # Q2: Main high-side power switch (S=VBAT_RAW, D=VBAT_PRE_IN) controlled by J4 (W04)
+    # Q2: Main high-side power switch SQJ409EP (S=VBAT_RAW, D=VBAT_PRE_IN) controlled by J4 (W04)
     q2 = b.U("PMOS", "Q2", 180.34, y_bat, f="top",
-             note="Main power switch: S=VBAT_RAW, D=VBAT_PRE_IN (body diode blocks forward when OFF)")
-    b.w((154.94, y_bat), q2.P(1))
-    b.w(q2.P(3), (205.74, y_bat))
+             note="Main power switch: S(1..3)=VBAT_RAW, D(5)=VBAT_PRE_IN (body diode blocks when OFF)")
+    x_q2s = q2.P(1)[0] - 2.54
+    for sp in (1, 2, 3):
+        b.w((x_q2s, q2.P(sp)[1]), q2.P(sp))
+    b.w((x_q2s, q2.P(1)[1]), (x_q2s, q2.P(3)[1]))
+    b.w((154.94, y_bat), (x_q2s, y_bat))
+    b.w(q2.P(5), (205.74, y_bat))
     b.lab("VBAT_PRE_IN", 205.74, y_bat, "R")
-    b.stub_lab(q2, 2, "PWR_GATE", 5.08)
+    b.stub_lab(q2, 4, "PWR_GATE", 5.08)
     b.Rv("R3", "100k", 162.56, y_bat, f="r")
     b.lab("PWR_GATE", 162.56, y_bat + 7.62, "D")
-    b.Dv("DZ12", "D11", 198.12, 60.96, f="r", note="Clamp Q2 |VGS| <= 12 V")
+    b.Dv("DZ12", "D11", 198.12, 60.96, f="r", note="Clamp Q2 |VGS| <= 12 V (SQJ409EP max +-20 V)")
     b.lab("VBAT_RAW", 198.12, 60.96, "U")
     b.lab("PWR_GATE", 198.12, 68.58, "D")
 
@@ -413,16 +461,16 @@ def build_root(sh):
     y_sh = 41.91
     b.lab("VBAT_PRE_IN", 226.06, y_sh, "L")
     b.w((226.06, y_sh), (241.3, y_sh))
-    b.Rh("R1", "2m", 241.3, y_sh, f="a", fp="TBD_VERIFY_BEFORE_LAYOUT",
+    b.Rh("R1", "2m", 241.3, y_sh, f="a", fp="Resistor_SMD:R_2512_6332Metric",
          note="1% >=2 W Kelvin shunt (60 mV @ 30 A, 0.45 W @ 15 A, 1.8 W @ 30 A)")
     b.w((248.92, y_sh), (271.78, y_sh))
     b.vpre(271.78, y_sh, rot=270)
     b.flag(266.7, y_sh)
 
     u1 = b.U("INA219", "U1", 264.16, 86.36, f="top",
-             note="Total bus monitor addr 0x45 (A0=A1=+3V3); not yet read by hal_esp32.cpp")
+             note="Total bus monitor addr 0x45 (A0=A1=+3V3)")
     b.stub_lab(u1, 1, "VBAT_PRE_IN", 5.08)
-    b.stub_lab(u1, 2, "VBAT_PRE", 5.08)
+    b.w(u1.P(2), (u1.P(2)[0] - 5.08, u1.P(2)[1]))
     b.vpre(u1.P(2)[0] - 5.08, u1.P(2)[1], rot=90)
     b.v33(*u1.P(4))
     b.gnd(*u1.P(3))
@@ -437,28 +485,31 @@ def build_root(sh):
     b.lab("VBAT_PRE_IN", 264.16, 111.76, "L")
     b.vpre(271.78, 111.76, rot=270)
 
-    b.text("F1=30 A / J1=XT60 (3S3P 18650 83.25 Wh). D2 charger path assumes common-port BMS (~0.4 V drop).\n"
-           "U1 INA219 addr 0x45 avoids Core Board H 0x21 (TCA9535) & 0x70 (TCA9546A); hal_esp32.cpp does not poll it yet.",
+    b.text("F1=30 A / J1=XT60 (3S3P 18650 83.25 Wh). Q1/Q2/Q3=SQJ409EP (-40 V, +-20 V VGS, 7 mohm).\n"
+           "U1 INA219 addr 0x45 avoids Core Board H 0x21 (TCA9535) & 0x70 (TCA9546A).",
            20.32, 121.92)
 
     # ---------------- 2: E-STOP Cutoff Q3 & +12V_SW Output (W05) -----------
-    b.block(15.24, 142.24, 309.88, 281.94, "2  Physical E-STOP Cutoff (VBAT_PRE -> +12V_SW) & W05 (J5)")
+    b.block(15.24, 142.24, 309.88, 281.94, "2  Physical E-STOP Cutoff (VBAT_PRE -> +12V_SW, SQJ409EP) & W05 (J5)")
     y_es = 175.26
     b.vpre(30.48, y_es, rot=90)
-    b.w((30.48, y_es), (68.58, y_es))
     q3 = b.U("PMOS", "Q3", 81.28, y_es, f="top",
-             note="E-STOP high-side cutoff: S=VBAT_PRE, D=+12V_SW (single FET, NOT PL d / SIL 2)")
-    b.w((68.58, y_es), q3.P(1))
-    b.w(q3.P(3), (177.8, y_es))
+             note="E-STOP high-side cutoff: S(1..3)=VBAT_PRE, D(5)=+12V_SW (single FET, NOT PL d / SIL 2)")
+    x_q3s = q3.P(1)[0] - 2.54
+    for sp in (1, 2, 3):
+        b.w((x_q3s, q3.P(sp)[1]), q3.P(sp))
+    b.w((x_q3s, q3.P(1)[1]), (x_q3s, q3.P(3)[1]))
+    b.w((30.48, y_es), (x_q3s, y_es))
+    b.w(q3.P(5), (177.8, y_es))
     b.v12sw(177.8, y_es, rot=270)
     b.flag(172.72, y_es)
-    b.stub_lab(q3, 2, "ES_GATE", 5.08)
+    b.stub_lab(q3, 4, "ES_GATE", 5.08)
 
-    # Gate pull-up R4 (2.2k wetting current ~5.7 mA @ 12.6 V), D3 12 V Zener, C7 10n
+    # Gate pull-up R4 (2.2k wetting current ~5.7 mA @ 12.6 V), D3 BZT52C12, C7 10n
     b.Rv("R4", "2.2k", 43.18, y_es, f="r", fp="Resistor_SMD:R_0805_2012Metric",
          note="0805, ~5.7 mA wetting current for 22 mm E-STOP NC contact at 12.6 V")
     b.lab("ES_GATE", 43.18, y_es + 7.62, "D")
-    b.Dv("DZ12", "D3", 58.42, y_es, f="r", note="Clamp Q3 |VGS| <= 12 V")
+    b.Dv("DZ12", "D3", 58.42, y_es, f="r", note="Clamp Q3 |VGS| <= 12 V (SQJ409EP max +-20 V)")
     b.lab("ES_GATE", 58.42, y_es + 7.62, "D")
     b.Cv("C7", "10n", 99.06, 195.58, f="r")
     b.vpre(99.06, 195.58)
@@ -466,6 +517,7 @@ def build_root(sh):
 
     # J3: E-STOP NC switch (W03, XH2.54-2P) + R5 100 + D14 SMF15A
     j3 = b.U("J02", "J3", 30.48, 213.36, mirror="y", value="XH2.54-2P_ESTOP", f="a",
+             fp="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
              note="W03: 22 mm E-STOP NC contact (closed=RUN, open/unplugged=CUT +12V_SW)")
     b.stub_lab(j3, 1, "ESTOP_SW_N", 5.08)
     b.gnd(*j3.P(2))
@@ -479,12 +531,12 @@ def build_root(sh):
     # +12V_SW clamp / freewheel / bleed / bulk / F4 30 A / J5 XT30 (W05)
     b.Dv("SMF15", "D4", 104.14, y_es, f="r", note="Inductive turn-off clamp on +12V_SW")
     b.gnd(104.14, y_es + 7.62)
-    b.Dv("DSCH", "D5", 119.38, y_es, f="r", note="Freewheel diode clamping negative undershoot (K=+12V_SW)")
+    b.Dv("DSCH", "D5", 119.38, y_es, f="r", note="SS54 freewheel clamping negative undershoot (K=+12V_SW)")
     b.gnd(119.38, y_es + 7.62)
-    b.Rv("R6", "1k", 134.62, y_es, f="r", fp="TBD_VERIFY_BEFORE_LAYOUT",
-         note=">=0.5 W bleed resistor to discharge +12V_SW on E-STOP (0.16 W @ 12.6 V)")
+    b.Rv("R6", "1k", 134.62, y_es, f="r", fp="Resistor_SMD:R_1206_3216Metric",
+         note="1206 >=0.5 W bleed resistor to discharge +12V_SW on E-STOP (0.16 W @ 12.6 V)")
     b.gnd(134.62, y_es + 7.62)
-    b.Cv("C3", "470u", 149.86, y_es, f="r", note="25 V bulk")
+    b.Cv("C3", "470u", 149.86, y_es, f="r", fp="Capacitor_SMD:CP_Elec_10x10", note="25 V bulk")
     b.gnd(149.86, y_es + 7.62)
     b.Cv("C4", "100n", 162.56, y_es, f="r")
     b.gnd(162.56, y_es + 7.62)
@@ -492,7 +544,8 @@ def build_root(sh):
     b.v12sw(208.28, y_es, rot=90)
     b.w((208.28, y_es), (218.44, y_es))
     f4 = b.U("FUSE", "F4", 222.25, y_es, 90, value="30A", f="a",
-             note="Matches W05 XT30 30 A rating (4x 8 A eFuse sum = 32 A)")
+             fp="Fuse:Fuseholder_Blade_Mini_Keystone_3568",
+             note="Matches W05 XT30 30 A rating (4x 8.04 A eFuse sum = 32.2 A)")
     b.w(f4.P(2), (241.3, y_es))
     b.lab("V12_OUT", 241.3, y_es, "R")
     j5 = b.U("J02", "J5", 279.4, y_es, value="XT30_12V_OUT", f="a",
@@ -534,6 +587,7 @@ def build_root(sh):
     b.vpre(208.28, 246.38, rot=90)
     b.w((208.28, 246.38), (218.44, 246.38))
     f3 = b.U("FUSE", "F3", 222.25, 246.38, 90, value="0.2A", f="a",
+             fp="Fuse:Fuse_1206_3216Metric",
              note="Protects 28 AWG W07b while keeping VBAT_IN alive during E-STOP (<0.01% error)")
     b.w(f3.P(2), (241.3, 246.38))
     b.lab("VBAT_IN", 241.3, 246.38, "R")
@@ -545,8 +599,8 @@ def build_root(sh):
 
     # ---------------- 3: Core Board H Interconnects & Optional Fan ---------
     b.block(15.24, 289.56, 309.88, 398.78, "3  Core Board H Signal Headers (W07, W07b), Opt Fan (J10) & TPs")
-    # J7: W07 I2C -> Core Board H J2 (1:+3V3, 2:I2C_SDA, 3:I2C_SCL, 4:GND)
-    j7 = b.U("J04", "J7", 35.56, 317.5, mirror="y", value="GH1.25-4P_W07", f="a",
+    # J7: W07 I2C -> Core Board H J2 (1:+3V3, 2:I2C_SDA, 3:I2C_SCL, 4:GND, MP:GND)
+    j7 = b.U("J04M", "J7", 35.56, 317.5, mirror="y", value="GH1.25-4P_W07", f="a",
              note="W07 -> Core Board H J2 (1:+3V3 2:I2C_SDA 3:I2C_SCL 4:GND); no extra I2C pull-ups")
     b.w(j7.P(1), (j7.P(1)[0] + 5.08, j7.P(1)[1]))
     b.v33(j7.P(1)[0] + 5.08, j7.P(1)[1])
@@ -554,6 +608,7 @@ def build_root(sh):
     b.stub_lab(j7, 2, "I2C_SDA", 7.62)
     b.stub_lab(j7, 3, "I2C_SCL", 7.62)
     b.gnd(*j7.P(4))
+    b.gnd(*j7.P("MP"))
     b.Dv("ESD5Z", "D12", 71.12, 312.42, f="r", note="ESD on I2C_SCL")
     b.lab("I2C_SCL", 71.12, 312.42, "U")
     b.gnd(71.12, 320.04)
@@ -561,32 +616,37 @@ def build_root(sh):
     b.lab("I2C_SDA", 86.36, 312.42, "U")
     b.gnd(86.36, 320.04)
 
-    # J9: W07b pre-E-STOP VBAT + ESTOP_IN -> Core Board H J7 (1:ESTOP_IN, 2:VBAT_IN, 3:GND)
-    j9 = b.U("J03", "J9", 124.46, 317.5, mirror="y", value="GH1.25-3P_W07b", f="a",
-             note="W07b -> Core Board H J7 (1:ESTOP_IN 2:VBAT_IN 3:GND); new designator for cables.csv")
+    # J9: W07b pre-E-STOP VBAT + ESTOP_IN -> Core Board H J7 (1:ESTOP_IN, 2:VBAT_IN, 3:GND, MP:GND)
+    j9 = b.U("J03M", "J9", 124.46, 317.5, mirror="y", value="GH1.25-3P_W07b", f="a",
+             note="W07b -> Core Board H J7 (1:ESTOP_IN 2:VBAT_IN 3:GND)")
     b.stub_lab(j9, 1, "ESTOP_IN", 7.62)
     b.stub_lab(j9, 2, "VBAT_IN", 7.62)
     b.gnd(*j9.P(3))
+    b.gnd(*j9.P("MP"))
 
     # J10: Optional rear-exhaust fan header (DNP — does NOT alter main BOM)
     j10 = b.U("J02", "J10", 172.72, 317.5, mirror="y", value="XH2.54-2P_FAN_DNP", f="a", dnp=True,
+              fp="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
               note="DNP optional 5 V rear-exhaust fan header (thermal upgrade option; not in main BOM)")
     b.v5core(*j10.P(1), rot=270)
     b.gnd(*j10.P(2))
 
-    # Shared 5 V buck input feed (VBAT_PRE -> F5 15 A -> VBAT_5V_IN + D9 + C8/C9)
+    # Shared 5 V buck input feed (VBAT_PRE -> F5 15 A -> VBAT_5V_IN + PWR_FLAG + D9 + C8/C9)
     y_5in = 314.96
     b.vpre(205.74, y_5in, rot=90)
     b.w((205.74, y_5in), (215.9, y_5in))
     f5 = b.U("FUSE", "F5", 219.71, y_5in, 90, value="15A", f="a",
+             fp="Fuse:Fuseholder_Blade_Mini_Keystone_3568",
              note="Max 5 V buck input ~7.65 A @ 11.7 A, 9.0 V, eta=0.85")
     b.w(f5.P(2), (269.24, y_5in))
     b.Dv("SMF15", "D9", 233.68, y_5in, f="r")
     b.gnd(233.68, y_5in + 7.62)
-    b.Cv("C8", "220u", 248.92, y_5in, f="r", note="25 V electrolytic input bulk for 5 V bucks")
+    b.Cv("C8", "220u", 248.92, y_5in, f="r", fp="Capacitor_SMD:CP_Elec_10x10",
+         note="25 V electrolytic input bulk for 5 V bucks")
     b.gnd(248.92, y_5in + 7.62)
     b.Cv("C9", "100n", 261.62, y_5in, f="r")
     b.gnd(261.62, y_5in + 7.62)
+    b.flag(266.7, y_5in)
     b.lab("VBAT_5V_IN", 269.24, y_5in, "R")
 
     # Test points TP1..TP10 & 4x M3 mounting holes H1..H4
@@ -610,35 +670,35 @@ def build_root(sh):
     # ---------------- 4: 5 V Buck A — Raspberry Pi 5 (W06, J6) -------------
     _build_buck(
         b, 320.04, 15.24,
-        "4  5 V Buck A: Raspberry Pi 5 (>=6 A) -> J6 (W06 XT30)",
-        "U2", "BUCK_5V_6A (TBD-PINOUT)", "L1", "TBD-uH_10A", "D7", "F6", "7.5A",
+        "4  5 V Buck A: Raspberry Pi 5 (TPS568230RJER, 8 A) -> J6 (W06 XT30)",
+        "U2", "TPS568230RJER", "L1", "2.2uH", "D7", "F6", "7.5A", "Fuse:Fuse_2920_7451Metric",
         "J6", "XT30_5V_PI", "W06 -> Pi 5 USB-C (5 A; needs PD 5V/5A or usb_max_current_enable=1); KEY vs J5 12 V!",
         "+5V_PI", "V5_PI_OUT", "PI",
-        ("R16", "R17", "R18", "R19", "R20", "R21"),
+        ("R16", "R17", "R18", "R28", "R19", "R20", "R21"),
         ("C10", "C11", "C12", "C13", "C14", "C15", "C16"),
     )
 
     # ---------------- 5: 5 V Buck B — Core Board H (W06b, J8) --------------
     _build_buck(
         b, 320.04, 175.26,
-        "5  5 V Buck B: Core Board H (>=8 A) -> J8 (W06b XT30)",
-        "U3", "BUCK_5V_8A (TBD-PINOUT)", "L2", "TBD-uH_12A", "D8", "F7", "10A",
-        "J8", "XT30_5V_CORE", "W06b -> Core Board H J6 (~6.7 A max; new designator); KEY vs J5 12 V!",
+        "5  5 V Buck B: Core Board H (TPS568230RJER, 8 A) -> J8 (W06b XT30)",
+        "U3", "TPS568230RJER", "L2", "2.2uH", "D8", "F7", "10A", "Fuse:Fuse_2920_7451Metric",
+        "J8", "XT30_5V_CORE", "W06b -> Core Board H J6 (~6.7 A max); KEY vs J5 12 V!",
         "+5V_CORE", "V5_CORE_OUT", "CORE",
-        ("R22", "R23", "R24", "R25", "R26", "R27"),
+        ("R22", "R23", "R24", "R29", "R25", "R26", "R27"),
         ("C17", "C18", "C19", "C20", "C21", "C22", "C23"),
     )
 
     # ---------------- 6: Notes & Thermal / Harness Summary -----------------
-    b.block(320.04, 335.28, 469.9, 398.78, "6  Draft Notes & Warnings")
+    b.block(320.04, 335.28, 469.9, 398.78, "6  Design Notes & Warnings")
     b.text("1. XT30 KEYING: J5 (+12V_SW), J6 (+5V_PI), J8 (+5V_CORE)\n"
            "   all use XT30 — color-code/key to prevent cross-plugging!\n"
            "2. 5 V loss @ 2.0/6.0/11.7 A:\n"
            "   eta=0.90: 1.11 / 3.33 / 6.50 W\n"
            "   eta=0.85: 1.76 / 5.29 / 10.32 W\n"
-           "3. Dual buck (>=14 A) vs single 12 A in bom.md;\n"
-           "   review ¥120 estimate before ordering.\n"
-           "4. Replace all 5 TBD-PINOUT symbols w/ PDFs & run ERC.",
+           "3. Dual TPS568230RJER (8 A + 8 A = 16 A, 600 kHz FCCM);\n"
+           "   VOUT=5.00 V (220k/30k), UVLO 10.04/8.51 V (100k/15k).\n"
+           "4. Schematic-only: NO PCB layout, Gerber, or PnP yet.",
            325.12, 345.44)
 
 
@@ -673,7 +733,7 @@ def write_project():
             '  (version 7)\n'
             '  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A Power Board draft symbols (contains TBD-PINOUT placeholders)"))\n'
+            '(descr "RWC-H1A Power Board local symbols (0 TBD-PINOUT)"))\n'
             ')\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 

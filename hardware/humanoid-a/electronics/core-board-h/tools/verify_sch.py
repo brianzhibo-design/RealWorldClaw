@@ -462,13 +462,18 @@ def _eval_latch_gate_level(data, port_idx):
     n_en12_mcu = net_of(p("U04"), 1)
     n_armed = net_of(p("U53"), 5)
     n_en5_eff = net_of(p("U01"), 4)
-    n_en12_eff = net_of(p("U02"), 2)
+    n_en12_eff = net_of(p("U02"), 6)
+    n_ef12_pg = net_of(p("U02"), 13)
+    n_ef12_flt = net_of(p("U14"), 4)
+    n_ef12_qgate = net_of(p("Q02"), 1)
     n_usb_oe = net_of(p("U07"), 6)
     n_trip = net_of(p("Q01"), 1)      # after R13; check gate via U54.4 too
     n_trip_src = net_of(p("U54"), 4)
     n_flt = net_of(p("Q01"), 3)
-    # Confirm R13 joins n_trip_src to n_trip
+    # Confirm R13 joins n_trip_src to n_trip, and U14/R25/Q02 gate TPS25982 PG into ~{FLT}
     assert {net_of(p("R13"), 1), net_of(p("R13"), 2)} == {n_trip_src, n_trip}
+    assert {net_of(p("R25"), 1), net_of(p("R25"), 2)} == {n_ef12_flt, n_ef12_qgate}
+    assert net_of(p("Q02"), 3) == n_flt and net_of(p("Q02"), 2) == "GND"
     assert dsu is not None
 
     gates_08 = [
@@ -484,6 +489,7 @@ def _eval_latch_gate_level(data, port_idx):
         (net_of(p("U51"), 3), net_of(p("U51"), 1), net_of(p("U51"), 6), net_of(p("U51"), 4)),
         (net_of(p("U52"), 3), net_of(p("U52"), 1), net_of(p("U52"), 6), net_of(p("U52"), 4)),
         (net_of(p("U06"), 3), net_of(p("U06"), 1), net_of(p("U06"), 6), net_of(p("U06"), 4)),
+        (net_of(p("U14"), 3), net_of(p("U14"), 1), net_of(p("U14"), 6), net_of(p("U14"), 4)),
     ]
     ff = {
         "C": net_of(p("U53"), 1),
@@ -496,7 +502,7 @@ def _eval_latch_gate_level(data, port_idx):
 
     state = {"q": 1, "prev_clk": 0}  # Start q=1 intentionally to prove POR forces it to 0!
 
-    def step(por_n, arm, estop, det_n, pb_n, lrst, en5, en12):
+    def step(por_n, arm, estop, det_n, pb_n, lrst, en5, en12, ef12_pg=None):
         vals = {
             "GND": 0, "+3V3": 1, "+5V": 1, "+12V": 1,
             n_por: por_n, n_arm: arm, n_estop: estop, n_det: det_n,
@@ -512,6 +518,12 @@ def _eval_latch_gate_level(data, port_idx):
                     if vals.get(y) != nv:
                         vals[y] = nv
                         changed = True
+            # TPS25982 PG tracks EN_12V_EFF when healthy (PG=0 while EN_12V_EFF=0, PG=1 when enabled & OK)
+            if n_en12_eff in vals:
+                pg_val = vals[n_en12_eff] if ef12_pg is None else ef12_pg
+                if vals.get(n_ef12_pg) != pg_val:
+                    vals[n_ef12_pg] = pg_val
+                    changed = True
             for i0, i1, i2, y in gates_97:
                 if i0 in vals and i1 in vals and i2 in vals:
                     nv = vals[i0] if vals[i2] else vals[i1]
@@ -536,8 +548,8 @@ def _eval_latch_gate_level(data, port_idx):
             if not changed:
                 break
         state["prev_clk"] = vals[ff["C"]]
-        # R13 passes U54.4 -> Q01.1; Q01 pulls n_flt LOW when gate=1 (open-drain, 10k PU)
-        flt_n = 0 if vals[n_trip_src] else 1
+        # Q01 (LATCH_TRIP) and Q02 (EF12_FLT = EN_12V_EFF & ~PG) wired-OR pull n_flt LOW
+        flt_n = 0 if (vals[n_trip_src] or vals[n_ef12_flt]) else 1
         vals[n_flt] = flt_n
         return {
             "armed": vals[n_armed], "en5": vals[n_en5_eff], "en12": vals[n_en12_eff],
@@ -588,6 +600,15 @@ def _eval_latch_gate_level(data, port_idx):
             (1, 1, 0, 0, 1, 0, 1, 1),
             (1, 1, 0, 0, 0, 0, 1, 1),
         ], {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
+        ("11_power5_pg_low_no_false_trip", [
+            (1, 1, 0, 0, 0, 0, 0, 0, 0),
+            (1, 1, 0, 0, 0, 1, 0, 0, 0),
+            (1, 1, 0, 0, 0, 0, 1, 0, 0),  # Power5: EN_12V=0 so TPS25982 PG=0 must NOT trip ~FLT
+        ], {"armed": 1, "en5": 1, "en12": 0, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
+        ("12_12v_efuse_pg_fault_trips_flt", [
+            (1, 1, 0, 0, 0, 0, 1, 1, 1),
+            (1, 1, 0, 0, 0, 0, 1, 1, 0),  # 12 V OC/OVLO trips PG=0 while EN_12V_EFF=1 -> ~FLT=0
+        ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 0}),
     ]
     for name, seq, want in scenarios:
         got = None
@@ -617,6 +638,17 @@ def verify():
     slt = parse(open(os.path.join(PROJ_DIR, "sym-lib-table"), encoding="utf-8").read())
     if slt[0] != "sym_lib_table" or str(find(slt, "version")[1]) != "7":
         err("invalid sym-lib-table header/version")
+
+    fpt_path = os.path.join(PROJ_DIR, "fp-lib-table")
+    if not os.path.isfile(fpt_path):
+        err("missing fp-lib-table")
+    else:
+        fpt = parse(open(fpt_path, encoding="utf-8").read())
+        if fpt[0] != "fp_lib_table" or str(find(fpt, "version")[1]) != "7":
+            err("invalid fp-lib-table header/version")
+    fp_mod = os.path.join(PROJ_DIR, "lib", "RWC_Core_H.pretty", "Texas_RGE0024_TPS25982_VQFN-24-2EP_4x4mm.kicad_mod")
+    if not os.path.isfile(fp_mod):
+        err("missing project-local 2-EP footprint %s" % fp_mod)
 
     symlib = parse(open(os.path.join(PROJ_DIR, "lib", "RWC_Core_H.kicad_sym"), encoding="utf-8").read())
     if symlib[0] != "kicad_symbol_lib" or str(find(symlib, "version")[1]) != SYM_VERSION:
@@ -832,8 +864,10 @@ def verify():
     no_rail_pins = [
         ("J5", "A5"), ("J5", "B5"), ("J5", "A6"), ("J5", "B6"), ("J5", "A7"), ("J5", "B7"),
         ("J5", "A4"), ("J4", "1"), ("J4", "2"), ("J4", "3"),
-        ("U4", "1"), ("U4", "2"), ("U4", "3"), ("U4", "4"), ("U4", "5"), ("U4", "6"),
-        ("U4", "7"), ("U4", "10"), ("U4", "19"), ("U4", "20"), ("U4", "23"),
+        ("U4", "1"), ("U4", "2"), ("U4", "3"), ("U4", "4"), ("U4", "6"), ("U4", "7"),
+        ("U4", "8"), ("U4", "9"), ("U4", "13"), ("U4", "14"), ("U4", "17"), ("U4", "19"),
+        ("U4", "21"), ("U4", "22"), ("U4", "26"), ("U4", "27"), ("U4", "28"), ("U4", "30"),
+        ("U4", "31"), ("U4", "32"), ("U4", "33"), ("U4", "34"), ("U4", "35"),
         ("U5", "1"), ("U5", "3"), ("U5", "4"), ("U5", "5"), ("U5", "6"),
         ("J7", "1"), ("J7", "2"), ("J8", "1"), ("J8", "4"), ("J8", "5"), ("J8", "6"),
         ("F1", "1"), ("F2", "1"), ("L1", "1"), ("U2", "5"), ("U6", "1"),
@@ -841,8 +875,8 @@ def verify():
     for k in (1, 2, 3, 4):
         no_rail_pins += [
             ("U%d01" % k, "4"), ("U%d01" % k, "5"), ("U%d01" % k, "6"), ("U%d01" % k, "8"),
-            ("U%d02" % k, "2"), ("U%d02" % k, "3"), ("U%d02" % k, "4"), ("U%d02" % k, "5"),
-            ("U%d02" % k, "6"), ("U%d02" % k, "7"), ("U%d02" % k, "8"),
+            ("U%d02" % k, "6"), ("U%d02" % k, "7"), ("U%d02" % k, "8"), ("U%d02" % k, "9"),
+            ("U%d02" % k, "13"), ("U%d02" % k, "15"), ("U%d02" % k, "17"),
             ("U%d07" % k, "1"), ("U%d07" % k, "2"), ("U%d07" % k, "6"), ("U%d07" % k, "7"), ("U%d07" % k, "8"),
             ("U%d11" % k, "1"), ("U%d11" % k, "2"), ("U%d11" % k, "4"),
             ("U%d12" % k, "1"), ("U%d12" % k, "2"), ("U%d12" % k, "4"),
@@ -850,14 +884,24 @@ def verify():
     for rp in no_rail_pins:
         if data["pin_net"].get(rp) in POWER_RAILS:
             err("signal/analog pin %s.%s unexpectedly shorted to power rail %s" % (rp[0], rp[1], data["pin_net"][rp]))
+    # Verify USB2514B-AEZC power/ground/strap pins (DS00001692C)
+    for pin in ("5", "10", "15", "23", "29", "36"):
+        if data["pin_net"].get(("U4", pin)) != "+3V3":
+            err("U4.%s must be +3V3, got %s" % (pin, data["pin_net"].get(("U4", pin))))
+    for pin in ("11", "24", "25", "37"):
+        if data["pin_net"].get(("U4", pin)) != "GND":
+            err("U4.%s must be GND, got %s" % (pin, data["pin_net"].get(("U4", pin))))
     # Exact key signal-net pin sets (catches any stray short or missing tap)
     exact_nets = {
-        "HUB_UP_DP": {("U4", "1"), ("U5", "4")},
-        "HUB_UP_DN": {("U4", "2"), ("U5", "6")},
-        "HUB_RBIAS": {("U4", "7"), ("R10", "1")},
-        "HUB_RST_N": {("U4", "4"), ("R9", "2"), ("C9", "1")},
-        "HUB_LPWR": {("U4", "10"), ("R11", "2")},
-        "HUB_NREM1": {("U4", "19"), ("R12", "1")},
+        "HUB_UP_DP": {("U4", "31"), ("U5", "4")},
+        "HUB_UP_DN": {("U4", "30"), ("U5", "6")},
+        "HUB_RBIAS": {("U4", "35"), ("R10", "1")},
+        "HUB_RST_N": {("U4", "26"), ("R9", "2"), ("C9", "1")},
+        "HUB_LPWR": {("U4", "28"), ("R11", "2")},
+        "HUB_NREM1": {("U4", "22"), ("R12", "1")},
+        "HUB_OCS_N": {("U4", "13"), ("U4", "17"), ("U4", "19"), ("U4", "21"), ("R39", "2")},
+        "HUB_CRFILT": {("U4", "14"), ("C10", "1")},
+        "HUB_PLLFILT": {("U4", "34"), ("C11", "1")},
         "USB_CC1": {("J5", "A5"), ("R3", "1")},
         "USB_CC2": {("J5", "B5"), ("R4", "1")},
         "ESTOP_IN": {("J7", "1"), ("D3", "1"), ("R13", "1")},
@@ -884,6 +928,19 @@ def verify():
         err("Main I2C pull-ups must be 2.2k")
 
     for k, _, _, pwr_r, sig_r, bus_n, hub_ch in PORTS:
+        if comps["R%d01" % k]["value"] != "82.5k":
+            err("P%d TPS2557 R_ILIM R%d01 must be 82.5k" % (k, k))
+        if comps["R%d02" % k]["value"] != "182":
+            err("P%d TPS25982 R_ILIM R%d02 must be 182" % (k, k))
+        if comps["C%d06" % k]["value"] != "2.2n" or comps["C%d07" % k]["value"] != "10n":
+            err("P%d TPS25982 dVdt/ITIMER caps must be 2.2n / 10n" % k)
+        # Critical 2-EP safety check: Pad 25 = +12V (IN), Pad 26 = GND (never swap or short!)
+        if data["pin_net"].get(("U%d02" % k, "25")) != "+12V":
+            err("P%d U%d02.25 (Pad 1 IN) must be +12V" % (k, k))
+        if data["pin_net"].get(("U%d02" % k, "26")) != "GND":
+            err("P%d U%d02.26 (Pad 2 GND) must be GND" % (k, k))
+        if data["pin_net"].get(("U%d07" % k, "11")) != "GND":
+            err("P%d U%d07.11 (TS3USB221 EPAD) must be GND" % (k, k))
         if comps["R%d10" % k]["value"] != "10k":
             err("P%d DET pull-up must be 10k" % k)
         if comps["R%d20" % k]["value"] != "2.2k":
@@ -895,8 +952,8 @@ def verify():
             err("P%d USB_GND isolation must be 1 ohm || 100 nF" % k)
         if data["pin_net"][(sig_r, "9")] != "NC":
             err("P%d %s.9 SPARE must be NC" % (k, sig_r))
-        # Confirm USB hub port mapping (1=Neck, 2=RSh, 3=LSh, 4=Waist)
-        dp_pin = str(11 + (hub_ch - 1) * 2)
+        # Confirm USB hub port mapping (1=Neck, 2=RSh, 3=LSh, 4=Waist) per DS00001692C
+        dp_pin = {1: "2", 2: "4", 3: "7", 4: "9"}[hub_ch]
         if data["pin_net"][("U4", dp_pin)] != data["pin_net"][("U%d07" % k, "8")]:
             err("P%d USB hub channel DN%d mismatch" % (k, hub_ch))
         # Confirm servo bus pairing (A=P1/P4, B=P2/P3)
@@ -934,14 +991,18 @@ def verify():
             err("missing export %s" % svg)
         else:
             st = open(sp, encoding="utf-8").read()
-            if "KiCad ERC NOT RUN" not in st:
-                err("%s missing mandatory draft banner" % svg)
+            if "NO PCB layout, NO Gerber, NO PnP" not in st:
+                err("%s missing mandatory schematic-only banner" % svg)
 
-    # Count TBD-PINOUT distinct lib_ids & instances
+    # Count TBD-PINOUT distinct lib_ids & instances (must be 0 on core-board-h!)
     tbd_parts = defaultdict(list)
     for ref, c in sorted(comps.items(), key=lambda x: _ref_sort_key(x[0])):
         if c["pin_verified"] == "TBD-PINOUT":
             tbd_parts[c["lib_id"]].append(ref)
+        if c["footprint"] == "TBD_VERIFY_BEFORE_LAYOUT":
+            err("placeholder footprint TBD_VERIFY_BEFORE_LAYOUT remains on %s (%s)" % (ref, c["lib_id"]))
+    if tbd_parts:
+        err("TBD-PINOUT symbols remain on core-board-h: %s" % sorted(tbd_parts))
 
     print("verify_sch summary:")
     print("  sheets=%d instances=%d uuids=%d components=%d nets=%d" % (

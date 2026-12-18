@@ -35,8 +35,8 @@ def _svg_open(w, h, title):
 
 
 def _banner(out, w, text):
-    out.append('<rect x="18" y="14" width="%d" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>' % (w - 36))
-    out.append('<text x="%d" y="37" text-anchor="middle" font-family="%s" font-size="13.5" font-weight="700" fill="#991b1b">%s</text>' % (
+    out.append('<rect x="18" y="14" width="%d" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>' % (w - 36))
+    out.append('<text x="%d" y="37" text-anchor="middle" font-family="%s" font-size="13.5" font-weight="700" fill="#92400e">%s</text>' % (
         w // 2, FONT, escape(text)
     ))
 
@@ -98,8 +98,8 @@ def write_block_diagram(path, banner):
     w, h = 1600, 990
     out = _svg_open(w, h, "RWC-H1A Core Board H Block Diagram")
     _banner(out, w, banner)
-    out.append('<text x="24" y="76" font-family="%s" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.1)</text>' % FONT)
-    out.append('<text x="1576" y="76" text-anchor="end" font-family="%s" font-size="12" fill="#475569">9 KiCad sheets (3 .kicad_sch files) | Other H1A boards remain un-drawn</text>' % FONT)
+    out.append('<text x="24" y="76" font-family="%s" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.2)</text>' % FONT)
+    out.append('<text x="1576" y="76" text-anchor="end" font-family="%s" font-size="12" fill="#475569">9 KiCad 10 sheets (3 .kicad_sch files) | 0 TBD-PINOUT | KiCad 10.0.9 ERC 0e/0w</text>' % FONT)
 
     # Outer core board frame (gutters reserved for orthogonal routing!)
     out.append('<rect x="336" y="92" width="914" height="662" rx="12" fill="#f1f5f9" stroke="#1e3a8a" stroke-width="2" stroke-dasharray="9,6"/>')
@@ -109,11 +109,11 @@ def write_block_diagram(path, banner):
     lbls = []
     # Gutter 1: x = 266..364
     _arrow(out, [(266, 168), (364, 168)], "#b91c1c", 2.4, "arr-r", label="W05 +12V", lx=312, ly=162, anchor="middle", label_layer=lbls)
-    _arrow(out, [(266, 198), (364, 198)], "#b91c1c", 1.9, "arr-r", dash=True, label="J6 +5V?", lx=312, ly=192, anchor="middle", label_layer=lbls)
+    _arrow(out, [(266, 198), (364, 198)], "#b91c1c", 1.9, "arr-r", label="W06b +5V", lx=312, ly=192, anchor="middle", label_layer=lbls)
     _arrow(out, [(266, 228), (288, 228), (288, 288), (624, 288), (624, 480), (658, 480)],
            "#4338ca", 1.5, "arr", dash=True, label="W07 I2C", lx=314, ly=292, anchor="middle", label_layer=lbls)
     _arrow(out, [(266, 252), (278, 252), (278, 650), (364, 650)],
-           "#b45309", 1.5, "arr", dash=True, label="J7 sig", lx=312, ly=644, anchor="middle", label_layer=lbls)
+           "#b45309", 1.5, "arr", label="W07b sig", lx=312, ly=644, anchor="middle", label_layer=lbls)
     _arrow(out, [(266, 336), (308, 336), (308, 128), (796, 128), (796, 140)],
            "#1d4ed8", 1.8, "arr-b", label="W08b USB-C", lx=492, ly=132, anchor="middle", label_layer=lbls)
     _arrow(out, [(266, 376), (364, 376)],
@@ -121,7 +121,7 @@ def write_block_diagram(path, banner):
     _arrow(out, [(266, 416), (318, 416), (318, 272), (616, 272), (616, 190), (658, 190)],
            "#475569", 1.5, "arr", dash=True, label="W09 UART0", lx=492, ly=276, anchor="middle", label_layer=lbls)
     _arrow(out, [(266, 560), (300, 560), (300, 684), (364, 684)],
-           "#b45309", 1.5, "arr", dash=True, label="J8 UI", lx=322, ly=678, anchor="middle", label_layer=lbls)
+           "#b45309", 1.5, "arr", label="W09b UI", lx=322, ly=678, anchor="middle", label_layer=lbls)
 
     # Gutter 2: x = 608..658, and horizontal channels y = 288, 444, 598
     _arrow(out, [(608, 168), (658, 168)], "#b91c1c", 1.8, "arr-r", label="+3V3", lx=633, ly=162, anchor="middle", label_layer=lbls)
@@ -152,13 +152,13 @@ def write_block_diagram(path, banner):
     out.extend(lbls)
 
     # Left column: external interfaces
-    _box(out, 24, 134, 242, 134, "Power Board (un-drawn)", [
+    _box(out, 24, 134, 242, 134, "Power Board (ERC 0e/0w)", [
         "3S3P 11.1 V (7.5 Ah, 83.25 Wh)",
         "J5 → J1 XT30: +12V (W05)",
-        "!+5V → J6: missing in cables.csv",
-        "J7 → J2 GH-4P: I2C sense (W07)",
-        "!ESTOP+VBAT → J7: missing in csv",
-        "5 V 12 A buck margin 0.3 A (est.)",
+        "J8 → J6 XT30: +5V (W06b, key!)",
+        "J7 → J2 GH-4P: INA219 0x45 (W07)",
+        "J9 → J7 GH-3P: ESTOP/VBAT (W07b)",
+        "Dual TPS568230 (8 A + 8 A)",
     ], hdr_fill="#fee2e2", stroke="#dc2626")
 
     _box(out, 24, 298, 242, 148, "Raspberry Pi 5 (Host)", [
@@ -166,42 +166,42 @@ def write_block_diagram(path, banner):
         "  /dev/rwc-core (RWC H Core)",
         "  VBUS isolated (no back-feed)",
         "USB-A → J4 GH-4P (W08)",
-        "  USB2514B upstream",
+        "  USB2514B-AEZC upstream",
         "GPIO UART → J3 GH-3P (W09)",
         "  UART0 TX/RX/GND debug/flash",
     ], hdr_fill="#dbeafe", stroke="#2563eb")
 
-    _box(out, 24, 492, 242, 122, "Back-Panel UI", [
-        "!J8 GH-6P: missing in cables.csv",
+    _box(out, 24, 492, 242, 122, "Back-Panel UI (W09b)", [
+        "J8 GH1.25-6P (cables.csv W09b)",
         "Confirm btn → ~CONFIRM (IO47)",
         "RGB LED ring (anode +5V)",
         "3× 2N7002 low-side (active-H)",
         "Parallel bench SW3 on board",
     ], hdr_fill="#fef3c7", stroke="#d97706")
 
-    _box(out, 24, 636, 242, 98, "Legend & Scope", [
-        "*Blue: verified-core-board-lib",
-        "!Red: TBD-PINOUT / missing item",
-        "Un-drawn: Power, A/B port, Head,",
-        "Arm ×2, P1 ×2, Base A, V1/T1/G1",
+    _box(out, 24, 636, 242, 98, "Legend & Status", [
+        "*All 7 IC pinouts verified (0 TBD)",
+        "*KiCad 10.0.9 ERC: 0e / 0w",
+        "!Red: power/current limit notes",
+        "Schematic-only: NO PCB/Gerber",
     ], hdr_fill="#e2e8f0", stroke="#64748b")
 
     # Inside Core Board H — Left sub-column (x=364..608)
     _box(out, 364, 140, 244, 118, "Power Entry & 3.3 V Buck", [
         "J1 +12V → F1 (30 A) → SMF15A",
-        "!  4× 8 A = 32 A > 30 A XT30",
+        "!  4× 8.04 A = 32.2 A > 30 A XT30",
         "J6 +5V → F2 (10 A) → SMF5.0A",
         "U2 TLV62569: 5V → 3.33V (2 A)",
         "  L1 2.2µH, 100k/22k FB",
     ], hdr_fill="#fee2e2", stroke="#b91c1c")
 
-    _box(out, 364, 300, 244, 134, "U4 USB2514B (4-Port Hub)", [
-        "!TBD-PINOUT (36-pin SQFN)",
+    _box(out, 364, 300, 244, 134, "U4 USB2514B-AEZC (4-Port)", [
+        "*36-pin SQFN (DS00001692C)",
         "J4 → U5 USBLC6 → UP D+/D−",
         "VBUS_DET 100k/100k (~2.5 V)",
-        "Y1 24 MHz, RBIAS 12k 1%",
-        "DN1 Neck | DN2 R-Sh",
-        "DN3 L-Sh | DN4 Waist (added)",
+        "Y1 ABM8 24 MHz (27p), RBIAS 12k",
+        "~OCS1..4 10k PU | TEST=GND",
+        "DN1 Neck | DN2/3 Sh | DN4 Waist",
     ], hdr_fill="#ffedd5", stroke="#c2410c")
 
     _box(out, 364, 464, 244, 120, "Reset & E-STOP Gate", [
@@ -233,8 +233,8 @@ def write_block_diagram(path, banner):
         "  IO42      ESTOP_SENSE (hi=on)",
         "  IO47      ~CONFIRM (lo=on)",
         "  IO1       VBAT_ADC (2.27V)",
-        "!  IO2       LATCH_RST (NEW)",
-        "!  IO48      SYS_ARM   (NEW)",
+        "  IO2       LATCH_RST (FW ok)",
+        "  IO48      SYS_ARM   (FW ok)",
         "  Strap: IO0=BOOT, 3/45/46=NC",
     ], hdr_fill="#dbeafe", stroke="#1d4ed8")
 
@@ -281,11 +281,11 @@ def write_block_diagram(path, banner):
     out.append('<rect x="24" y="772" width="1552" height="196" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.8"/>')
     out.append('<text x="42" y="798" font-family="%s" font-size="14.5" font-weight="700" fill="#14532d">Inside One port_channel.kicad_sch (instantiated 4×: P1..P4)</text>' % FONT)
     zoom_cards = [
-        ("A. 5 V eFuse", ["U01 TPS2557DRB", "!TBD-PINOUT / R01 TBD", "Target 1.2 A, 100k PD", "EN ← EN_5V_MCU·ARMED", "OUT → 1µF + ESD → J01.3"]),
-        ("B. 12 V eFuse", ["U02 TPS25982 (RGE)", "!TBD-PINOUT / R02 TBD", "Target 8 A, 100k PD", "EN ← EN_12V_MCU·ARMED", "OUT → 1µF + SMF15A"]),
+        ("A. 5 V eFuse", ["U01 TPS2557DRBR (SLVS931)", "R01=82.5k 1% (1.20–1.55 A)", "EN ← EN_5V_MCU·ARMED", "~FAULT → wired-OR ~FLT", "OUT → 1µF + ESD → J01.3"]),
+        ("B/J. 12 V eFuse", ["U02 TPS259824LNRGER (2-EP)", "R02=182Ω (8.04 A), 16.9V OV", "C06=2.2n (~5.2ms), C07=10n", "U14+Q02: EN_12V·~PG → ~FLT", "OUT → 1µF + SMF15A → J01"]),
         ("C/D. DET & Latch", ["DET 10k PU + 1k/10n RC", "PREBREAK 10k PU + RC", "U13 + det_latch (U51-54)", "Q = PORT_ARMED", "Q01 ~FLT on LATCH_TRIP"]),
-        ("E. USB Switch", ["U06 '1G97: ~OE=~EN_5V", "U07 TS3USB221DRC", "!TBD-PINOUT (S=GND)", "USB_GND → 1Ω || 100nF", "USB opens with 5 V"]),
-        ("F. Servo Bus", ["SEL_ACT = SEL·ARMED", "2× SN74LVC1G126", "!TBD-PINOUT (half-dup)", "TX=SEL·DIR, RX=SEL·~DIR", "33Ω + 10k PU + ESD"]),
+        ("E. USB Switch", ["U06 '1G97: ~OE=~EN_5V", "U07 TS3USB221DRCR (SCDS220)", "S=GND, EPAD(11)=GND", "USB_GND → 1Ω || 100nF", "USB opens with 5 V"]),
+        ("F. Servo Bus", ["SEL_ACT = SEL·ARMED", "2× SN74LVC1G126DBVR", "TI SCES224 (SOT-23-5)", "TX=SEL·DIR, RX=SEL·~DIR", "33Ω + 10k PU + ESD"]),
         ("G/H. ID, I2C, Conn", ["ID: 2.2k PU + 22Ω + ESD", "I2C: 4.7k PU downstream", "U08 TPD4E05U06 (0.5 pF)", "J01 Mini-Fit 6P (draft)", "J02 GH1.25-10P (9=NC)"]),
     ]
     cw, gap = 236, 18
@@ -367,16 +367,16 @@ def write_det_latch(path, banner):
 
     _box(out, 1196, 140, 356, 256, "Port Output Gating (port_channel)", [
         "U03 '1G08: EN_5V_EFF  = EN_5V_MCU  · PORT_ARMED",
-        "  → U01 TPS2557 EN (5 V 1.2 A, 100k PD)",
+        "  → U01 TPS2557DRBR EN (1.20 A min / 1.35 A nom)",
         "U04 '1G08: EN_12V_EFF = EN_12V_MCU · PORT_ARMED",
-        "  → U02 TPS25982 EN (12 V 8 A, 100k PD)",
-        "U06 '1G97: USB_OE_N   = ~EN_5V_EFF",
-        "  → U07 TS3USB221 ~OE (100k PU)",
+        "  → U02 TPS259824LNRGER EN (8.04 A, 16.9 V OVLO)",
+        "U14+Q02: EF12_FLT = EN_12V_EFF · ~PG → ~FLT",
+        "  (blocks PG=0 false trip during Power5!)",
+        "U06 '1G97: USB_OE_N   = ~EN_5V_EFF → TS3USB221",
         "U05 '1G08: SEL_ACT    = SEL · PORT_ARMED",
-        "  → U11/U12 servo bus buffers Hi-Z",
-        "Q01 2N7002: gate ← LATCH_TRIP (100Ω + 100k PD)",
-        "  → drains wired-OR ~FLT (10k PU → TCA9535)",
-        "DET_FILT also feeds ESP32-S3 DET_PIN[0..3]",
+        "  → U11/U12 SN74LVC1G126DBVR Hi-Z",
+        "Q01 2N7002: LATCH_TRIP → wired-OR ~FLT (10k PU)",
+        "DET_MCU also feeds ESP32-S3 DET_PIN[0..3]",
     ], hdr_fill="#dbeafe", stroke="#1d4ed8")
 
     _arrow(out, [(281, 198), (304, 198), (304, 240), (326, 240)], "#be185d", marker="arr-m")

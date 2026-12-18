@@ -22,20 +22,20 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1600" height="990" fill="#f8fafc"/>
-<rect x="18" y="14" width="1564" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="800" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN (kicad-cli not installed); NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="76" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.1)</text>
-<text x="1576" y="76" text-anchor="end" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">9 KiCad sheets (3 .kicad_sch files) | Other H1A boards remain un-drawn</text>
+<rect x="18" y="14" width="1564" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="800" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="76" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.2)</text>
+<text x="1576" y="76" text-anchor="end" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">9 KiCad 10 sheets (3 .kicad_sch files) | 0 TBD-PINOUT | KiCad 10.0.9 ERC 0e/0w</text>
 <rect x="336" y="92" width="914" height="662" rx="12" fill="#f1f5f9" stroke="#1e3a8a" stroke-width="2" stroke-dasharray="9,6"/>
 <text x="354" y="112" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1e3a8a">Core Board H  (core-board-h.kicad_sch + 4× port_channel + 4× det_latch)</text>
 <path d="M 266.0 168.0 L 364.0 168.0" fill="none" stroke="#b91c1c" stroke-width="2.4" marker-end="url(#arr-r)"/>
-<path d="M 266.0 198.0 L 364.0 198.0" fill="none" stroke="#b91c1c" stroke-width="1.9" stroke-dasharray="5,4" marker-end="url(#arr-r)"/>
+<path d="M 266.0 198.0 L 364.0 198.0" fill="none" stroke="#b91c1c" stroke-width="1.9" marker-end="url(#arr-r)"/>
 <path d="M 266.0 228.0 L 288.0 228.0 L 288.0 288.0 L 624.0 288.0 L 624.0 480.0 L 658.0 480.0" fill="none" stroke="#4338ca" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
-<path d="M 266.0 252.0 L 278.0 252.0 L 278.0 650.0 L 364.0 650.0" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+<path d="M 266.0 252.0 L 278.0 252.0 L 278.0 650.0 L 364.0 650.0" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr)"/>
 <path d="M 266.0 336.0 L 308.0 336.0 L 308.0 128.0 L 796.0 128.0 L 796.0 140.0" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
 <path d="M 266.0 376.0 L 364.0 376.0" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#arr-o)"/>
 <path d="M 266.0 416.0 L 318.0 416.0 L 318.0 272.0 L 616.0 272.0 L 616.0 190.0 L 658.0 190.0" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
-<path d="M 266.0 560.0 L 300.0 560.0 L 300.0 684.0 L 364.0 684.0" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+<path d="M 266.0 560.0 L 300.0 560.0 L 300.0 684.0 L 364.0 684.0" fill="none" stroke="#b45309" stroke-width="1.5" marker-end="url(#arr)"/>
 <path d="M 608.0 168.0 L 658.0 168.0" fill="none" stroke="#b91c1c" stroke-width="1.8" marker-end="url(#arr-r)"/>
 <path d="M 608.0 386.0 L 634.0 386.0 L 634.0 444.0 L 958.0 444.0 L 958.0 186.0 L 988.0 186.0" fill="none" stroke="#c2410c" stroke-width="1.5" marker-end="url(#arr-o)"/>
 <path d="M 958.0 444.0 L 958.0 326.0 L 988.0 326.0" fill="none" stroke="#c2410c" stroke-width="1.5" marker-end="url(#arr-o)"/>
@@ -57,20 +57,20 @@
 <path d="M 608.0 668.0 L 648.0 668.0 L 648.0 356.0 L 658.0 356.0" fill="none" stroke="#b45309" stroke-width="1.4" marker-end="url(#arr)"/>
 <rect x="284.8" y="151.8" width="54.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="312.0" y="162.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">W05 +12V</text>
-<rect x="287.7" y="181.8" width="48.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
-<text x="312.0" y="192.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">J6 +5V?</text>
+<rect x="284.8" y="181.8" width="54.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="312.0" y="192.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">W06b +5V</text>
 <rect x="289.7" y="281.8" width="48.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="314.0" y="292.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#4338ca">W07 I2C</text>
-<rect x="290.6" y="633.8" width="42.8" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
-<text x="312.0" y="644.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">J7 sig</text>
+<rect x="284.8" y="633.8" width="54.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="312.0" y="644.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">W07b sig</text>
 <rect x="459.0" y="121.8" width="66.0" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="492.0" y="132.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#1d4ed8">W08b USB-C</text>
 <rect x="287.7" y="359.8" width="48.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="312.0" y="370.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#c2410c">W08 Hub</text>
 <rect x="461.9" y="265.8" width="60.2" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="492.0" y="276.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#475569">W09 UART0</text>
-<rect x="303.5" y="667.8" width="37.0" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
-<text x="322.0" y="678.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">J8 UI</text>
+<rect x="297.7" y="667.8" width="48.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
+<text x="322.0" y="678.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">W09b UI</text>
 <rect x="617.4" y="151.8" width="31.2" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="633.0" y="162.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">+3V3</text>
 <rect x="897.5" y="437.8" width="37.0" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
@@ -84,13 +84,13 @@
 <rect x="24" y="134" width="242" height="134" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 32 134 h 226 a 8 8 0 0 1 8 8 v 18 h -242 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="24" y1="160" x2="266" y2="160" stroke="#dc2626" stroke-width="1"/>
-<text x="34" y="151" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Power Board (un-drawn)</text>
+<text x="34" y="151" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Power Board (ERC 0e/0w)</text>
 <text x="34" y="177" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">3S3P 11.1 V (7.5 Ah, 83.25 Wh)</text>
 <text x="34" y="193" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J5 → J1 XT30: +12V (W05)</text>
-<text x="34" y="210" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">+5V → J6: missing in cables.csv</text>
-<text x="34" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7 → J2 GH-4P: I2C sense (W07)</text>
-<text x="34" y="243" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">ESTOP+VBAT → J7: missing in csv</text>
-<text x="34" y="259" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">5 V 12 A buck margin 0.3 A (est.)</text>
+<text x="34" y="210" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J8 → J6 XT30: +5V (W06b, key!)</text>
+<text x="34" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7 → J2 GH-4P: INA219 0x45 (W07)</text>
+<text x="34" y="243" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J9 → J7 GH-3P: ESTOP/VBAT (W07b)</text>
+<text x="34" y="259" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Dual TPS568230 (8 A + 8 A)</text>
 <rect x="24" y="298" width="242" height="148" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
 <path d="M 32 298 h 226 a 8 8 0 0 1 8 8 v 18 h -242 v -18 a 8 8 0 0 1 8 -8 z" fill="#dbeafe"/>
 <line x1="24" y1="324" x2="266" y2="324" stroke="#2563eb" stroke-width="1"/>
@@ -99,14 +99,14 @@
 <text x="34" y="357" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  /dev/rwc-core (RWC H Core)</text>
 <text x="34" y="374" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  VBUS isolated (no back-feed)</text>
 <text x="34" y="390" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">USB-A → J4 GH-4P (W08)</text>
-<text x="34" y="407" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  USB2514B upstream</text>
+<text x="34" y="407" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  USB2514B-AEZC upstream</text>
 <text x="34" y="423" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">GPIO UART → J3 GH-3P (W09)</text>
 <text x="34" y="440" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  UART0 TX/RX/GND debug/flash</text>
 <rect x="24" y="492" width="242" height="122" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <path d="M 32 492 h 226 a 8 8 0 0 1 8 8 v 18 h -242 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="24" y1="518" x2="266" y2="518" stroke="#d97706" stroke-width="1"/>
-<text x="34" y="509" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Back-Panel UI</text>
-<text x="34" y="535" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">J8 GH-6P: missing in cables.csv</text>
+<text x="34" y="509" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Back-Panel UI (W09b)</text>
+<text x="34" y="535" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J8 GH1.25-6P (cables.csv W09b)</text>
 <text x="34" y="551" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Confirm btn → ~CONFIRM (IO47)</text>
 <text x="34" y="568" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">RGB LED ring (anode +5V)</text>
 <text x="34" y="584" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">3× 2N7002 low-side (active-H)</text>
@@ -114,30 +114,30 @@
 <rect x="24" y="636" width="242" height="98" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
 <path d="M 32 636 h 226 a 8 8 0 0 1 8 8 v 18 h -242 v -18 a 8 8 0 0 1 8 -8 z" fill="#e2e8f0"/>
 <line x1="24" y1="662" x2="266" y2="662" stroke="#64748b" stroke-width="1"/>
-<text x="34" y="653" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Legend &amp; Scope</text>
-<text x="34" y="679" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">Blue: verified-core-board-lib</text>
-<text x="34" y="695" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">Red: TBD-PINOUT / missing item</text>
-<text x="34" y="712" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Un-drawn: Power, A/B port, Head,</text>
-<text x="34" y="728" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Arm ×2, P1 ×2, Base A, V1/T1/G1</text>
+<text x="34" y="653" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Legend &amp; Status</text>
+<text x="34" y="679" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">All 7 IC pinouts verified (0 TBD)</text>
+<text x="34" y="695" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">KiCad 10.0.9 ERC: 0e / 0w</text>
+<text x="34" y="712" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">Red: power/current limit notes</text>
+<text x="34" y="728" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Schematic-only: NO PCB/Gerber</text>
 <rect x="364" y="140" width="244" height="118" rx="8" fill="#ffffff" stroke="#b91c1c" stroke-width="1.6"/>
 <path d="M 372 140 h 228 a 8 8 0 0 1 8 8 v 18 h -244 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="364" y1="166" x2="608" y2="166" stroke="#b91c1c" stroke-width="1"/>
 <text x="374" y="157" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Power Entry &amp; 3.3 V Buck</text>
 <text x="374" y="183" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1 +12V → F1 (30 A) → SMF15A</text>
-<text x="374" y="199" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#b91c1c">  4× 8 A = 32 A &gt; 30 A XT30</text>
+<text x="374" y="199" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#b91c1c">  4× 8.04 A = 32.2 A &gt; 30 A XT30</text>
 <text x="374" y="216" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J6 +5V → F2 (10 A) → SMF5.0A</text>
 <text x="374" y="232" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 TLV62569: 5V → 3.33V (2 A)</text>
 <text x="374" y="249" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  L1 2.2µH, 100k/22k FB</text>
 <rect x="364" y="300" width="244" height="134" rx="8" fill="#ffffff" stroke="#c2410c" stroke-width="1.6"/>
 <path d="M 372 300 h 228 a 8 8 0 0 1 8 8 v 18 h -244 v -18 a 8 8 0 0 1 8 -8 z" fill="#ffedd5"/>
 <line x1="364" y1="326" x2="608" y2="326" stroke="#c2410c" stroke-width="1"/>
-<text x="374" y="317" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">U4 USB2514B (4-Port Hub)</text>
-<text x="374" y="343" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">TBD-PINOUT (36-pin SQFN)</text>
+<text x="374" y="317" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">U4 USB2514B-AEZC (4-Port)</text>
+<text x="374" y="343" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">36-pin SQFN (DS00001692C)</text>
 <text x="374" y="359" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J4 → U5 USBLC6 → UP D+/D−</text>
 <text x="374" y="376" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">VBUS_DET 100k/100k (~2.5 V)</text>
-<text x="374" y="392" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Y1 24 MHz, RBIAS 12k 1%</text>
-<text x="374" y="409" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN1 Neck | DN2 R-Sh</text>
-<text x="374" y="425" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN3 L-Sh | DN4 Waist (added)</text>
+<text x="374" y="392" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Y1 ABM8 24 MHz (27p), RBIAS 12k</text>
+<text x="374" y="409" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">~OCS1..4 10k PU | TEST=GND</text>
+<text x="374" y="425" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">DN1 Neck | DN2/3 Sh | DN4 Waist</text>
 <rect x="364" y="464" width="244" height="120" rx="8" fill="#ffffff" stroke="#be185d" stroke-width="1.6"/>
 <path d="M 372 464 h 228 a 8 8 0 0 1 8 8 v 18 h -244 v -18 a 8 8 0 0 1 8 -8 z" fill="#fce7f3"/>
 <line x1="364" y1="490" x2="608" y2="490" stroke="#be185d" stroke-width="1"/>
@@ -171,8 +171,8 @@
 <text x="668" y="331" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO42      ESTOP_SENSE (hi=on)</text>
 <text x="668" y="348" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO47      ~CONFIRM (lo=on)</text>
 <text x="668" y="364" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO1       VBAT_ADC (2.27V)</text>
-<text x="668" y="381" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#b91c1c">  IO2       LATCH_RST (NEW)</text>
-<text x="668" y="397" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#b91c1c">  IO48      SYS_ARM   (NEW)</text>
+<text x="668" y="381" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO2       LATCH_RST (FW ok)</text>
+<text x="668" y="397" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO48      SYS_ARM   (FW ok)</text>
 <text x="668" y="414" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  Strap: IO0=BOOT, 3/45/46=NC</text>
 <rect x="658" y="456" width="280" height="134" rx="8" fill="#ffffff" stroke="#4338ca" stroke-width="1.6"/>
 <path d="M 666 456 h 264 a 8 8 0 0 1 8 8 v 18 h -280 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0e7ff"/>
@@ -263,20 +263,20 @@
 <path d="M 50 814 h 220 a 8 8 0 0 1 8 8 v 18 h -236 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
 <line x1="42" y1="840" x2="278" y2="840" stroke="#16a34a" stroke-width="1"/>
 <text x="52" y="831" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">A. 5 V eFuse</text>
-<text x="52" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U01 TPS2557DRB</text>
-<text x="52" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" fill="#b91c1c">TBD-PINOUT / R01 TBD</text>
-<text x="52" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">Target 1.2 A, 100k PD</text>
-<text x="52" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">EN ← EN_5V_MCU·ARMED</text>
+<text x="52" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U01 TPS2557DRBR (SLVS931)</text>
+<text x="52" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">R01=82.5k 1% (1.20–1.55 A)</text>
+<text x="52" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">EN ← EN_5V_MCU·ARMED</text>
+<text x="52" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">~FAULT → wired-OR ~FLT</text>
 <text x="52" y="923" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">OUT → 1µF + ESD → J01.3</text>
 <rect x="296" y="814" width="236" height="134" rx="8" fill="#f8fafc" stroke="#16a34a" stroke-width="1.6"/>
 <path d="M 304 814 h 220 a 8 8 0 0 1 8 8 v 18 h -236 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
 <line x1="296" y1="840" x2="532" y2="840" stroke="#16a34a" stroke-width="1"/>
-<text x="306" y="831" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">B. 12 V eFuse</text>
-<text x="306" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U02 TPS25982 (RGE)</text>
-<text x="306" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" fill="#b91c1c">TBD-PINOUT / R02 TBD</text>
-<text x="306" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">Target 8 A, 100k PD</text>
-<text x="306" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">EN ← EN_12V_MCU·ARMED</text>
-<text x="306" y="923" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">OUT → 1µF + SMF15A</text>
+<text x="306" y="831" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">B/J. 12 V eFuse</text>
+<text x="306" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U02 TPS259824LNRGER (2-EP)</text>
+<text x="306" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">R02=182Ω (8.04 A), 16.9V OV</text>
+<text x="306" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">C06=2.2n (~5.2ms), C07=10n</text>
+<text x="306" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U14+Q02: EN_12V·~PG → ~FLT</text>
+<text x="306" y="923" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">OUT → 1µF + SMF15A → J01</text>
 <rect x="550" y="814" width="236" height="134" rx="8" fill="#f8fafc" stroke="#16a34a" stroke-width="1.6"/>
 <path d="M 558 814 h 220 a 8 8 0 0 1 8 8 v 18 h -236 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
 <line x1="550" y1="840" x2="786" y2="840" stroke="#16a34a" stroke-width="1"/>
@@ -291,8 +291,8 @@
 <line x1="804" y1="840" x2="1040" y2="840" stroke="#16a34a" stroke-width="1"/>
 <text x="814" y="831" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">E. USB Switch</text>
 <text x="814" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U06 '1G97: ~OE=~EN_5V</text>
-<text x="814" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U07 TS3USB221DRC</text>
-<text x="814" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" fill="#b91c1c">TBD-PINOUT (S=GND)</text>
+<text x="814" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">U07 TS3USB221DRCR (SCDS220)</text>
+<text x="814" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">S=GND, EPAD(11)=GND</text>
 <text x="814" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">USB_GND → 1Ω || 100nF</text>
 <text x="814" y="923" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">USB opens with 5 V</text>
 <rect x="1058" y="814" width="236" height="134" rx="8" fill="#f8fafc" stroke="#16a34a" stroke-width="1.6"/>
@@ -300,8 +300,8 @@
 <line x1="1058" y1="840" x2="1294" y2="840" stroke="#16a34a" stroke-width="1"/>
 <text x="1068" y="831" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">F. Servo Bus</text>
 <text x="1068" y="857" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">SEL_ACT = SEL·ARMED</text>
-<text x="1068" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">2× SN74LVC1G126</text>
-<text x="1068" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" fill="#b91c1c">TBD-PINOUT (half-dup)</text>
+<text x="1068" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">2× SN74LVC1G126DBVR</text>
+<text x="1068" y="890" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">TI SCES224 (SOT-23-5)</text>
 <text x="1068" y="906" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">TX=SEL·DIR, RX=SEL·~DIR</text>
 <text x="1068" y="923" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" fill="#1e293b">33Ω + 10k PU + ESD</text>
 <rect x="1312" y="814" width="236" height="134" rx="8" fill="#f8fafc" stroke="#16a34a" stroke-width="1.6"/>

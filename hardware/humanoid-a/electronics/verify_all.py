@@ -1,25 +1,35 @@
 """Unified CI-ready verifier for all 9 RWC-H1A KiCad 10 schematic projects (stdlib only).
 
-Run:
+Run (CI default — stdlib only, no KiCad required):
     python3 -B hardware/humanoid-a/electronics/verify_all.py
+
+Run with real KiCad 10 ERC on ERC-ready boards (requires kicad-cli >= 10):
+    python3 -B hardware/humanoid-a/electronics/verify_all.py --erc
+    python3 -B hardware/humanoid-a/electronics/verify_all.py --erc --erc-boards core-board-h power-board
 
 Checks:
   1. Executes tools/verify_sch.py across all 9 H1A board projects via `sys.executable -B`.
-  2. Confirms zero __pycache__ / *.pyc files under hardware/humanoid-a/electronics/ and
-     hardware/core-board/ (if present).
+  2. Confirms zero __pycache__ / *.pyc / .DS_Store files under hardware/humanoid-a/electronics/
+     and hardware/core-board/ (if present).
   3. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
      in BOTH the English and Chinese tables of repository root LICENSING.md.
   4. Confirms hardware/humanoid-a/electronics/README.md references all 9 project directories
      and RWC-H1A-HARNESS-001_针到针线束总表.md, with zero broken relative Markdown links.
   5. Confirms every qty > 0 harness code in hardware/humanoid-a/bom/cables.csv appears in
      RWC-H1A-HARNESS-001_针到针线束总表.md and that HARNESS-001 has zero broken relative links.
+  6. Optional (--erc): runs `kicad-cli sch erc --severity-all --exit-code-violations` on
+     selected boards (defaults to ERC_READY_BOARDS) and requires 0 errors and 0 warnings.
 """
+import argparse
 import csv
 import glob
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 
@@ -43,6 +53,79 @@ BOARDS = [
     "hand-v1-board",
     "passive-id-board",
 ]
+
+ERC_READY_BOARDS = [
+    "core-board-h",
+    "power-board",
+]
+
+KICAD_CLI_FALLBACKS = [
+    "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
+    "/usr/bin/kicad-cli",
+    "/usr/local/bin/kicad-cli",
+]
+
+
+def _find_kicad_cli():
+    found = shutil.which("kicad-cli")
+    if found:
+        return found
+    for cand in KICAD_CLI_FALLBACKS:
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
+def _run_erc(kicad_cli, board):
+    sch = os.path.join(ELEC_DIR, board, board + ".kicad_sch")
+    if not os.path.isfile(sch):
+        return {"board": board, "ok": False, "errors": -1, "warnings": -1,
+                "rc": -1, "detail": "missing %s" % sch}
+    fd, tmp_json = tempfile.mkstemp(prefix="rwc-erc-%s-" % board, suffix=".json")
+    os.close(fd)
+    prl_path = os.path.join(ELEC_DIR, board, board + ".kicad_prl")
+    had_prl = os.path.exists(prl_path)
+    try:
+        proc = subprocess.run(
+            [
+                kicad_cli, "sch", "erc",
+                "--severity-all", "--exit-code-violations",
+                "--format", "json", "--output", tmp_json,
+                sch,
+            ],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=False,
+        )
+        errs = warns = 0
+        types = {}
+        if os.path.isfile(tmp_json) and os.path.getsize(tmp_json) > 0:
+            rep = json.load(open(tmp_json, encoding="utf-8"))
+            for sh in rep.get("sheets", []):
+                for v in sh.get("violations", []):
+                    sev = v.get("severity", "")
+                    if sev == "error":
+                        errs += 1
+                    elif sev == "warning":
+                        warns += 1
+                    k = "%s:%s" % (sev, v.get("type", "unknown"))
+                    types[k] = types.get(k, 0) + 1
+        ok = proc.returncode == 0 and errs == 0 and warns == 0
+        detail = ", ".join("%s=%d" % (k, types[k]) for k in sorted(types)) if types else "clean"
+        return {
+            "board": board,
+            "ok": ok,
+            "errors": errs,
+            "warnings": warns,
+            "rc": proc.returncode,
+            "detail": detail,
+        }
+    finally:
+        if os.path.exists(tmp_json):
+            os.remove(tmp_json)
+        if not had_prl and os.path.exists(prl_path):
+            os.remove(prl_path)
 
 
 def _run_board(board):
@@ -171,7 +254,24 @@ def _check_harness():
     return issues, (covered, len(active), total_rows, total_pcs, links_checked)
 
 
-def main():
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Verify all 9 RWC-H1A KiCad 10 schematic projects.")
+    ap.add_argument(
+        "--erc",
+        action="store_true",
+        help="Also run real `kicad-cli sch erc --severity-all --exit-code-violations` on ERC-ready boards.",
+    )
+    ap.add_argument(
+        "--erc-boards",
+        nargs="+",
+        choices=BOARDS,
+        default=None,
+        help="Subset of boards to run KiCad ERC on (implies --erc; defaults to %s)." % ", ".join(ERC_READY_BOARDS),
+    )
+    args = ap.parse_args(argv)
+    run_erc = args.erc or (args.erc_boards is not None)
+    erc_boards = args.erc_boards if args.erc_boards is not None else list(ERC_READY_BOARDS)
+
     results = [_run_board(b) for b in BOARDS]
     print("%-18s %5s %5s %10s %4s %5s  %s" % ("Board", "Comp", "Nets", "TBD(s/i)", "Err", "Warn", "Status"))
     print("-" * 64)
@@ -225,6 +325,24 @@ def main():
         % (h_cov, h_act, h_rows, h_pcs, h_links, len(h_issues))
     )
     failures.extend(h_issues)
+
+    if run_erc:
+        kicad_cli = _find_kicad_cli()
+        if not kicad_cli:
+            failures.append("--erc requested but kicad-cli was not found in PATH or standard install locations")
+        else:
+            ver_p = subprocess.run([kicad_cli, "--version"], capture_output=True, text=True, check=False)
+            ver = (ver_p.stdout or "").strip() or "unknown"
+            print("KiCad ERC (%s, %d boards):" % (ver, len(erc_boards)))
+            for b in erc_boards:
+                er = _run_erc(kicad_cli, b)
+                print("  %-18s %2d errors, %2d warnings  %s (%s)" % (
+                    er["board"], er["errors"], er["warnings"], "PASS" if er["ok"] else "FAIL", er["detail"],
+                ))
+                if not er["ok"]:
+                    failures.append("KiCad ERC failed on %s (rc=%d, %de/%dw: %s)" % (
+                        er["board"], er["rc"], er["errors"], er["warnings"], er["detail"],
+                    ))
 
     if failures:
         print("\nFAILURES:")
