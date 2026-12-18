@@ -9,6 +9,22 @@ constexpr size_t OW_READ_CHUNK = 16;    // 每拍读存储器最多字节数（1
 constexpr int OW_MAX_CHIPS = 4;         // 单根 ID 线上最多枚举芯片数
 enum class OwSearch : uint8_t { Busy, Found, FoundLast, Done, Err };
 
+// 电源板 INA219AxDCN（0x45，经核心板 J2/W07 挂主 I²C 总线，R1 = 2 mΩ 开尔文分流电阻，TI SBOS448）
+constexpr uint8_t INA219_ADDR = 0x45;
+constexpr uint8_t INA219_REG_CFG = 0x00;
+constexpr uint8_t INA219_REG_SHUNT = 0x01;
+constexpr uint8_t INA219_REG_BUS = 0x02;
+constexpr uint16_t INA219_CFG_DEFAULT = 0x399F;  // 32 V BRNG，±320 mV PGA（±160 A @ 2 mΩ），12 位连续采样
+constexpr uint16_t INA219_SHUNT_MOHM = 2;        // 10 µV/LSB / 2 mΩ = 5 mA/LSB
+
+inline uint16_t ina219_decode_bus_mv(uint16_t bus_reg) {
+  return static_cast<uint16_t>((bus_reg >> 3) * 4u);
+}
+
+inline int32_t ina219_decode_current_ma(int16_t shunt_reg, uint16_t shunt_mohm = INA219_SHUNT_MOHM) {
+  return shunt_mohm ? (static_cast<int32_t>(shunt_reg) * 10) / static_cast<int32_t>(shunt_mohm) : 0;
+}
+
 struct Hal {
   virtual ~Hal() = default;
   virtual uint32_t millis() = 0;
@@ -37,6 +53,8 @@ struct Hal {
   virtual bool estop() = 0;            // 急停按下（急停本身直接切 12 V；这里只读状态）
   virtual bool confirm_button() = 0;   // 背部确认键按住
   virtual float vbat() = 0;
+  // 读取电源板 INA219（0x45，2 mΩ）；未接或 NACK 返回 false，调用方回退到 ADC vbat()
+  virtual bool read_power_ina219(uint16_t& /*bus_mv*/, int32_t& /*current_ma*/) { return false; }
   virtual void led(uint8_t rgb) = 0;    // 确认键灯环：位 1 红、2 绿、4 蓝
   virtual void watchdog_kick() = 0;
 };

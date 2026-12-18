@@ -89,6 +89,10 @@ void HalEsp32::begin() {
   exp_write(board::EXP_OUT1, out1_);
   exp_write(board::EXP_CFG0, board::EXP_CFG0_VAL);
   exp_write(board::EXP_CFG1, board::EXP_CFG1_VAL);
+  // 电源板 INA219（0x45，2 mΩ）：主总线可选器件，未接时 NACK 忽略并在后续轮询重试
+  const uint8_t ina_cfg[2] = {static_cast<uint8_t>(rwc::INA219_CFG_DEFAULT >> 8),
+                              static_cast<uint8_t>(rwc::INA219_CFG_DEFAULT & 0xFF)};
+  ina219_cfg_ok_ = raw_write(board::INA219_ADDR, rwc::INA219_REG_CFG, ina_cfg, 2);
   // 2) 引脚
   for (int p = 0; p < 4; ++p) {
     out_pin(board::SEL[p], 0);
@@ -305,6 +309,26 @@ float HalEsp32::vbat() {
   float v = static_cast<float>(mv) / 1000.0f * board::VBAT_RATIO;
   vbat_ = vbat_ > 0 ? vbat_ * 0.8f + v * 0.2f : v;    // 简单低通，避免舵机电流尖峰误报
   return vbat_;
+}
+
+bool HalEsp32::read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) {
+  if (!ina219_cfg_ok_) {
+    const uint8_t cfg[2] = {static_cast<uint8_t>(rwc::INA219_CFG_DEFAULT >> 8),
+                            static_cast<uint8_t>(rwc::INA219_CFG_DEFAULT & 0xFF)};
+    if (!raw_write(board::INA219_ADDR, rwc::INA219_REG_CFG, cfg, 2)) return false;
+    ina219_cfg_ok_ = true;
+  }
+  uint8_t sb[2] = {0, 0}, bb[2] = {0, 0};
+  if (!raw_read(board::INA219_ADDR, rwc::INA219_REG_SHUNT, sb, 2) ||
+      !raw_read(board::INA219_ADDR, rwc::INA219_REG_BUS, bb, 2)) {
+    ina219_cfg_ok_ = false;                           // 掉线后下次重连重新写配置
+    return false;
+  }
+  const int16_t sraw = static_cast<int16_t>((static_cast<uint16_t>(sb[0]) << 8) | sb[1]);
+  const uint16_t braw = static_cast<uint16_t>((static_cast<uint16_t>(bb[0]) << 8) | bb[1]);
+  bus_mv = rwc::ina219_decode_bus_mv(braw);
+  current_ma = rwc::ina219_decode_current_ma(sraw);
+  return true;
 }
 
 void HalEsp32::led(uint8_t rgb) {

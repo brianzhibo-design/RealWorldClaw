@@ -61,6 +61,7 @@ class SimHal : public rwc::Hal {
   bool estop() override;
   bool confirm_button() override { return confirm_until > millis() || confirm_hold; }
   float vbat() override { return vb; }
+  bool read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) override;
   void led(uint8_t rgb) override { led_rgb = rgb; }
   void watchdog_kick() override { ++kicks; }
 
@@ -99,6 +100,10 @@ class SimHal : public rwc::Hal {
   bool estop_on = false, confirm_hold = false;
   uint32_t confirm_until = 0;
   float vb = 12.0f, tilt = 0, tilt_dir = 0;
+  bool ina219_present = false;               // 默认关闭，保持既有 ADC vbat 行为；开启后模拟电源板 0x45 遥测
+  uint16_t ina219_bus_mv = 12000;            // 模拟 INA219 总线电压 (mV，4 mV/LSB)
+  int32_t ina219_current_ma = 0;             // 模拟 INA219 电流 (mA，2 mΩ -> 5 mA/LSB)
+  uint32_t ina219_reads = 0;
   uint64_t kicks = 0;
   uint8_t led_rgb = 0;
   uint32_t id_reads_tick = 0, id_reads_max = 0, id_reads_total = 0;

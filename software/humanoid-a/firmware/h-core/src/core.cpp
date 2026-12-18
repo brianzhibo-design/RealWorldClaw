@@ -37,6 +37,8 @@ constexpr uint8_t TCA = 0x20, NAU = 0x2A, SMART = 0x40, IMU = 0x6A;
 constexpr float PI_F = 3.14159265f;
 constexpr float BASE_R = 194.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
 constexpr float BATT_WARN = 10.8f, BATT_CUT = 9.9f;
+constexpr uint32_t REARM_STEP_MS = 20;            // 急停复电错峰间隔：单口 5 V / 12 V 各稳压 20 ms（防四口同启冲击 30 A 总险）
+constexpr uint32_t INA219_POLL_MS = 100;          // 电源板 INA219（0x45，2 mΩ）遥测轮询周期：10 Hz
 constexpr uint32_t OW_DETECT_TIMEOUT_MS = 1500;  // 单口分片识别超时（4 芯全重试 80 拍 ≈ 800 ms，留足节拍抖动余量）
 constexpr uint8_t OW_CRC_MAX_RETRIES = 1;        // 每颗芯片记录 CRC-16 校验失败最多重读 1 次（共 2 次尝试）
 // 夹爪舵机 EEPROM 力矩上限（0.1 % 额定）：15.0 % × 2.94 N·m = 0.441 N·m；
@@ -291,11 +293,10 @@ void Core::h_hello(const mp::Doc& d, uint16_t ref) {
     safe_ &= static_cast<uint8_t>(~S_HOST);
     poll_estop();
     if (!safe_) {
-      bool rearmed = disarmed_;
-      if (disarmed_) rearm_ports();
-      for (auto& p : ports_) {
-        p.output = true;
-        if (rearmed && p.st == PState::Ready) halt(p);
+      if (disarmed_) {
+        rearm_ports(false, 0);
+      } else {
+        for (auto& p : ports_) p.output = true;
       }
     }
   }
@@ -351,8 +352,9 @@ void Core::h_list_ports(uint16_t ref) {
       }
     }
     wr.str("core");
-    wr.map(4);
-    wr.kv("vbat", static_cast<double>(hal_.vbat()));
+    wr.map(ina_ok_ ? 5u : 4u);
+    wr.kv("vbat", static_cast<double>(read_vbat_v()));
+    if (ina_ok_) wr.kvi("ibat_ma", ina_current_ma_);
     wr.kvb("estop", estop_);
     wr.str("safe_stop"); safe_list(wr, safe_);
     wr.kvi("frame_errors", dfr_.errors);
@@ -392,8 +394,9 @@ Port* Core::ready_port(const mp::Doc& d, uint16_t ref) {
   const mp::Val* v = d.get(d.root(), "port");
   if (!v || v->t != mp::T::Int || v->i < 0 || v->i >= NPORT) { send_err(ref, E_NO_PORT, ""); return nullptr; }
   Port& p = ports_[v->i];
-  if (p.st != PState::Ready) {
-    send_err(ref, p.st == PState::Empty ? E_NO_MODULE : E_NOT_READY, pstate_name(p.st));
+  if (p.st != PState::Ready || rearm_pending_[p.id]) {
+    send_err(ref, p.st == PState::Empty ? E_NO_MODULE : E_NOT_READY,
+             rearm_pending_[p.id] ? "powering" : pstate_name(p.st));
     return nullptr;
   }
   return &p;
@@ -777,6 +780,25 @@ void Core::h_limits_lower(const mp::Doc& d, uint16_t ref) {
   sys_event(pp->id, "confirm_requested", kv, 2);
 }
 
+void Core::poll_ina219(uint32_t now, bool force) {
+  if (!force && ina_polled_ && now - last_ina_ms_ < INA219_POLL_MS) return;
+  ina_polled_ = true;
+  last_ina_ms_ = now;
+  uint16_t bmv = 0;
+  int32_t cma = 0;
+  if (hal_.read_power_ina219(bmv, cma)) {
+    ina_ok_ = true;
+    ina_bus_mv_ = bmv;
+    ina_current_ma_ = cma;
+  } else {
+    ina_ok_ = false;
+  }
+}
+
+float Core::read_vbat_v() {
+  return ina_ok_ ? static_cast<float>(ina_bus_mv_) / 1000.0f : hal_.vbat();
+}
+
 bool Core::batt_bad(float vb) const {
   return (vb > 1.0f && vb < BATT_CUT + 0.6f) || (batt_seen_ && vb <= 1.0f);
 }
@@ -789,7 +811,9 @@ void Core::h_port_ctrl(const mp::Doc& d, uint16_t ref) {
     // 放宽保护要人在现场：检查过了，再等 10 s 内按一下确认键（v2 第 8.6 节）。上位机超时引起的保护停止不走这里，重新握手就解除。
     poll_estop();
     if (estop_) return send_err(ref, E_SAFE_STOP, "急停还按着");
-    if (batt_bad(hal_.vbat())) return send_err(ref, E_SAFE_STOP, "电量太低或采样异常，先检查电源");
+    if (rearm_.active) return send_err(ref, E_BUSY, "正在逐口恢复供电");
+    poll_ina219(hal_.millis(), true);
+    if (batt_bad(read_vbat_v())) return send_err(ref, E_SAFE_STOP, "电量太低或采样异常，先检查电源");
     arm_pending(4, ref);
     Kv kv[2] = {ki("ref", ref), ks("note", "请在 10 s 内按背部确认键，确认恢复")};
     sys_event(-1, "confirm_requested", kv, 2);
@@ -822,6 +846,7 @@ void Core::h_port_ctrl(const mp::Doc& d, uint16_t ref) {
     for (int c = 4; c < NPORT; ++c)
       if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口复位");
     ow_abort(p.id);
+    rearm_pending_[p.id] = false;
     power(p.id, false, false);
     p.st = PState::Empty;                                    // 下一拍重新识别、重新上电
     p.rec_ok = false;
@@ -1122,6 +1147,7 @@ void Core::detach(Port& p, const char* why) {
   for (int c = 4; c < NPORT; ++c)                            // 臂拔了，腕上的手跟着走
     if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断开");
   ow_abort(p.id);
+  rearm_pending_[p.id] = false;
   power(p.id, false, false);
   for (auto& s : subs_) if (s.used && s.port == p.id) s.used = false;
   if (p.st == PState::Ready && has_event(p, "disconnected")) {   // 清单 255 号事件：由核心代模块发
@@ -1137,53 +1163,196 @@ void Core::detach(Port& p, const char* why) {
   sys_event(p.id, "port_detached");
 }
 
-void Core::rearm_ports() {
+void Core::abort_rearm(const char* why, bool disarm_hw) {
+  bool was_ack = rearm_.active && rearm_.send_resume_ack;
+  uint16_t ack_ref = rearm_.resume_ref;
+  rearm_ = Rearm();
+  for (int i = 0; i < NPORT; ++i) rearm_pending_[i] = false;
+  if (disarm_hw) {
+    disarmed_ = true;
+    hal_.set_sys_arm(false);
+    for (int i = 0; i < 4; ++i) power(i, false, false);
+  }
+  if (was_ack) send_err(ack_ref, E_SAFE_STOP, why);
+}
+
+void Core::rearm_ports(bool send_ack, uint16_t ref) {
   if (estop_ || safe_ != 0) return;
   for (int i = 0; i < 4; ++i) power(i, false, false);        // 确保所有口 EN_5V_MCU=0，不被 U52 封锁
   hal_.set_sys_arm(true);
   disarmed_ = false;
-  bool any_ready = false;
+  for (int i = 0; i < NPORT; ++i) rearm_pending_[i] = false;
+  bool any_main = false, any_pending = false;
   for (int i = 0; i < 4; ++i) {
     if (ports_[i].st != PState::Ready) continue;
     if (!hal_.det(i)) { detach(ports_[i], "模块被拔出"); continue; }
-    any_ready = true;
-  }
-  if (any_ready) hal_.pulse_latch_rst();                     // 仅在有在位就绪口时发一次脉冲布防
-  // 为保持与既有 resume 即刻返回就绪态的协议契约一致，此处直接恢复已就绪口的 5 V/12 V（未上板实测）。
-  for (int i = 0; i < 4; ++i) {
-    if (ports_[i].st != PState::Ready) continue;
-    power(i, true, true);
-    if (hal_.efuse_fault(i)) continue;                       // 例如预断开关仍断开：交由同拍 port_fsm 置 Fault 并断电
-    if (key_is(ports_[i], "arm-h1a")) {
-      tca_write(i, 0x03, 0xEE);                              // 臂板 TCA9534 失 5 V 后恢复 P0/P4 输出配置
-      tca_write(i, 0x01, 0x00);
-    }
-    if (key_is(ports_[i], "base-h1a") && ports_[i].imu) {
-      uint8_t c = 0x40;
-      hal_.i2c_write(i, IMU, 0x10, &c, 1);                   // IMU 失 5 V 后恢复采样率配置
-    }
+    rearm_pending_[i] = true;
+    any_main = true;
+    any_pending = true;
   }
   for (int c = 4; c < NPORT; ++c) {
-    if (ports_[c].st != PState::Ready) continue;
-    int par = PARENT[c];
-    if (ports_[par].st != PState::Ready || hal_.efuse_fault(par)) continue;
-    if (!det(c)) { detach(ports_[c], "模块被拔出"); continue; }
-    power(c, true, wrist_needs_12v(ports_[c]));
-    if (key_is(ports_[c], "hand-p1")) {
-      ports_[c].nau_err = 0;
-      if (!nau_init(ports_[c])) sfmt(ports_[c].detail, sizeof(ports_[c].detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
-      cap_gripper(ports_[c]);
-      if (!ports_[c].cap_ok && !ports_[c].detail[0]) sfmt(ports_[c].detail, sizeof(ports_[c].detail), "夹爪舵机力矩上限没核实，不能合拢");
+    if (ports_[c].st == PState::Ready && ports_[PARENT[c]].st == PState::Ready) {
+      rearm_pending_[c] = true;
+      any_pending = true;
     }
-    if (ports_[c].spec && ports_[c].spec->smart) {
-      uint8_t wdt = 50;
-      hal_.i2c_write(c, SMART, 0x07, &wdt, 1);
+  }
+  if (any_main) hal_.pulse_latch_rst();                      // 所有在位就绪主口在 EN_5V_MCU=0 下一次脉冲布防，逐口错峰上电
+  if (!any_pending) {
+    for (auto& p : ports_) {
+      p.output = (safe_ == 0);
+      if (p.st == PState::Ready) halt(p);
     }
+    if (send_ack) {
+      sys_event(-1, "resumed");
+      mp::Writer w(tx_, sizeof(tx_));
+      w.map(2); w.kv("op", "resume"); w.kvi("code", OK);
+      send(PORT_CTRL, w, ref);
+    }
+    return;
+  }
+  rearm_ = Rearm();
+  rearm_.active = true;
+  rearm_.phase = Rearm::Phase::Idle;
+  rearm_.port = 0;
+  rearm_.send_resume_ack = send_ack;
+  rearm_.resume_ref = ref;
+}
+
+void Core::rearm_step(uint32_t now) {
+  if (!rearm_.active) return;
+  if (disarmed_ || estop_ || (safe_ & (S_ESTOP | S_BATT))) {
+    abort_rearm("恢复过程中触发保护停止", !disarmed_);
+    return;
+  }
+  auto fail_port = [&](Port& p) {
+    if (p.run.active) finish(p, "aborted", E_OVERCURRENT, "过流");
+    for (int c = 4; c < NPORT; ++c)
+      if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断开");
+    power(p.id, false, false);
+    p.st = PState::Fault;
+    p.output = false;
+    sfmt(p.detail, sizeof(p.detail), "%s", "E_OVERCURRENT：eFuse 断开");
+    sys_event(p.id, "overcurrent");
+  };
+  // 逐口错峰：每口 5 V 开 -> 等 20 ms -> 查故障/配 5 V 器件 -> 12 V 开（腕口按 wrist_needs_12v）-> 等 20 ms -> 查故障/配 12 V 器件与上力
+  while (rearm_.port < NPORT) {
+    int pid = rearm_.port;
+    Port& p = ports_[pid];
+    if (!rearm_pending_[pid] || p.st != PState::Ready) {
+      rearm_pending_[pid] = false;
+      rearm_.phase = Rearm::Phase::Idle;
+      ++rearm_.port;
+      continue;
+    }
+    if (rearm_.phase == Rearm::Phase::Idle) {
+      if (pid >= 4) {
+        int par = PARENT[pid];
+        if (ports_[par].st != PState::Ready || fault(par)) {
+          rearm_pending_[pid] = false;
+          ++rearm_.port;
+          continue;
+        }
+      }
+      if (!det(pid)) {
+        detach(p, "模块被拔出");
+        rearm_pending_[pid] = false;
+        ++rearm_.port;
+        continue;
+      }
+      power(pid, true, false);
+      rearm_.phase = Rearm::Phase::Power5;
+      rearm_.t = now;
+      return;
+    }
+    if (rearm_.phase == Rearm::Phase::Power5) {
+      if (!det(pid)) {
+        detach(p, "模块被拔出");
+        rearm_pending_[pid] = false;
+        rearm_.phase = Rearm::Phase::Idle;
+        ++rearm_.port;
+        continue;
+      }
+      if (now - rearm_.t < REARM_STEP_MS) return;
+      if (fault(pid)) {
+        fail_port(p);
+        rearm_pending_[pid] = false;
+        rearm_.phase = Rearm::Phase::Idle;
+        ++rearm_.port;
+        continue;
+      }
+      if (key_is(p, "arm-h1a")) {
+        tca_write(pid, 0x03, 0xEE);                          // 臂板 5 V 稳压 20 ms 后恢复 TCA9534 P0/P4 输出配置
+        tca_write(pid, 0x01, 0x00);
+      }
+      if (key_is(p, "base-h1a") && p.imu) {
+        uint8_t c = 0x40;
+        hal_.i2c_write(pid, IMU, 0x10, &c, 1);               // 底盘 5 V 稳压 20 ms 后恢复 IMU 采样率配置
+      }
+      bool need12 = pid < 4 || wrist_needs_12v(p);
+      if (need12) {
+        power(pid, true, true);
+        rearm_.phase = Rearm::Phase::Power12;
+        rearm_.t = now;
+        return;
+      }
+      // 无源工具（T1/G1）或 v12_max_ma == 0：仅保持 5 V，12 V 保持断开
+      power(pid, true, false);
+      rearm_pending_[pid] = false;
+      p.output = (safe_ == 0);
+      rearm_.phase = Rearm::Phase::Idle;
+      ++rearm_.port;
+      continue;
+    }
+    if (rearm_.phase == Rearm::Phase::Power12) {
+      if (!det(pid)) {
+        detach(p, "模块被拔出");
+        rearm_pending_[pid] = false;
+        rearm_.phase = Rearm::Phase::Idle;
+        ++rearm_.port;
+        continue;
+      }
+      if (now - rearm_.t < REARM_STEP_MS) return;
+      if (fault(pid)) {
+        fail_port(p);
+        rearm_pending_[pid] = false;
+        rearm_.phase = Rearm::Phase::Idle;
+        ++rearm_.port;
+        continue;
+      }
+      if (key_is(p, "hand-p1")) {
+        p.nau_err = 0;
+        if (!nau_init(p)) sfmt(p.detail, sizeof(p.detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
+        cap_gripper(p);
+        if (!p.cap_ok && !p.detail[0]) sfmt(p.detail, sizeof(p.detail), "夹爪舵机力矩上限没核实，不能合拢");
+      }
+      if (p.spec && p.spec->smart) {
+        uint8_t wdt = 50;
+        hal_.i2c_write(pid, SMART, 0x07, &wdt, 1);
+      }
+      rearm_pending_[pid] = false;
+      p.output = (safe_ == 0);
+      halt(p);
+      rearm_.phase = Rearm::Phase::Idle;
+      ++rearm_.port;
+    }
+  }
+  bool ack = rearm_.send_resume_ack;
+  uint16_t ack_ref = rearm_.resume_ref;
+  rearm_ = Rearm();
+  for (auto& p : ports_) {
+    if (p.st == PState::Ready) p.output = (safe_ == 0);
+  }
+  if (ack) {
+    sys_event(-1, "resumed");
+    mp::Writer w(tx_, sizeof(tx_));
+    w.map(2); w.kv("op", "resume"); w.kvi("code", OK);
+    send(PORT_CTRL, w, ack_ref);
   }
 }
 
 void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
-  if (p.id >= 4 && disarmed_) return;                        // 急停期间父口 5 V 与 TCA9546A 断电复位，不轮询腕口以免误判拔出
+  if (rearm_pending_[p.id]) return;                          // 逐口错峰复电中，交由 rearm_step 管理
+  if (p.id >= 4 && (disarmed_ || rearm_pending_[PARENT[p.id]])) return;  // 父口断电或复电中，不轮询腕口以免误判拔出
   bool present = det(p.id);
   switch (p.st) {
     case PState::Empty:
@@ -1191,7 +1360,7 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
       break;
     case PState::Detect:
       if (!present) { ow_abort(p.id); p.st = PState::Empty; break; }
-      if (disarmed_) { ow_abort(p.id); break; }              // 急停或待恢复期间不识别、不布防
+      if (disarmed_ || rearm_.active) { ow_abort(p.id); break; }  // 急停或错峰复电期间不识别、不并发上电
       if (ow_.port != p.id && now - p.t < 50) break;         // 插拔消抖 50 ms
       if (ow_.port >= 0 && ow_.port != p.id) break;          // 另一口正在分片扫描，待其完成
       if (!can_id) break;                                    // 每拍最多 1 口推进 1 步 1-Wire 分片（单拍 ≤ 8.96 ms）
@@ -1884,6 +2053,7 @@ void Core::poll_estop() {
   if (es && !estop_) {
     estop_ = true;
     disarmed_ = true;
+    abort_rearm("恢复过程中触发急停");
     ow_abort();
     hal_.set_sys_arm(false);                                 // 同步撤防全部 4 口硬件锁存并复位 TCA9546A
     uint32_t now = hal_.millis();
@@ -1931,8 +2101,9 @@ void Core::tick() {
     sys_event(-1, "safe_stop", kv2, 1);
   }
   poll_estop();
-  // 电池
-  float vb = hal_.vbat();
+  // 电池与电源板 INA219（0x45，2 mΩ，10 Hz 轮询；NACK 自动回退至核心板 ADC）
+  poll_ina219(now);
+  float vb = read_vbat_v();
   if (vb > 1.0f) {
     batt_seen_ = true;
     if (vb < BATT_WARN && !batt_warned_) { batt_warned_ = true; Kv kv[1] = {kf("vbat", vb)}; sys_event(-1, "battery_low", kv, 1); }
@@ -1981,15 +2152,17 @@ void Core::tick() {
       send(PORT_CTRL, w, pd.ref);
     } else if (pd.kind == 4) {
       poll_estop();
-      float rvb = hal_.vbat();
+      poll_ina219(now, true);
+      float rvb = read_vbat_v();
       if (estop_) send_err(pd.ref, E_SAFE_STOP, "急停还按着");       // 等按键的这 10 s 里又按了急停
       else if (batt_bad(rvb)) send_err(pd.ref, E_SAFE_STOP, "电量太低或采样异常，先检查电源");
       else {
         safe_ &= static_cast<uint8_t>(~(S_ESTOP | S_BATT));
         if (safe_ != 0) {
           send_err(pd.ref, E_SAFE_STOP, "仍有其他保护停止未解除，请重新握手");
+        } else if (disarmed_) {
+          rearm_ports(true, pd.ref);
         } else {
-          if (disarmed_) rearm_ports();
           for (auto& p : ports_) {
             p.output = true;
             if (p.st == PState::Ready) halt(p);
@@ -2015,6 +2188,7 @@ void Core::tick() {
   else if (cb && now - confirm_down_ >= 1000) led = 4;
   else if (!hello_) led = ((now / 500) & 1) ? 2 : 0;
   if (led != led_) { led_ = led; hal_.led(led); }
+  rearm_step(now);
   // 口和模块（每拍最多允许 1 个口推进 1 步 1-Wire 分片扫描；优先完成当前在扫口，完成后游标轮转防饥饿）
   bool can_id = true;
   int start = ow_.port >= 0 ? ow_.port : id_cursor_;
@@ -2023,7 +2197,7 @@ void Core::tick() {
     port_fsm(ports_[i], now, can_id);
   }
   for (auto& p : ports_) {
-    if (p.st != PState::Ready || disarmed_) continue;        // 急停撤防期间 5 V/12 V 与 TCA9546A 断电复位，不轮询总线以免误判传感器失联
+    if (p.st != PState::Ready || disarmed_ || rearm_pending_[p.id]) continue;  // 急停撤防或错峰复电中，不轮询总线以免误判失联
     drive(p, dt, now);
     if (p.st != PState::Ready) continue;
     if (p.run.active && static_cast<int32_t>(now - p.run.deadline) > 0) { finish(p, "aborted", E_TIMEOUT, "deadline"); halt(p); }
@@ -2035,7 +2209,7 @@ void Core::tick() {
     if (!s.used || static_cast<int32_t>(now - s.next) < 0) continue;
     s.next = now + s.period;
     Port& p = ports_[s.port];
-    if (p.st != PState::Ready) continue;
+    if (p.st != PState::Ready || disarmed_ || rearm_pending_[p.id]) continue;
     mp::Writer w(tx_, sizeof(tx_));
     w.map(4);
     w.kvi("sub_id", sub_ids_[k]);

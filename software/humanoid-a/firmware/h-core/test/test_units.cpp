@@ -672,7 +672,7 @@ void test_det_latch_and_arm() {
   hal.confirm_hold = true;
   step_ms(20);
   hal.confirm_hold = false;
-  step_ms(40);
+  step_ms(220);                                              // 3 主口 + 1 腕口错峰复电（4 × 40 ms = 160 ms）
   CHECK(core.safe_bits() == 0 && hal.has_event("resumed") && hal.sys_arm && hal.armed[0] && hal.armed[1] && hal.eff_12v(1),
         "resume + 确认键后重新拉高 SYS_ARM、脉冲布防并恢复供电");
   CHECK(s_arm && s_arm->reg[0x28] == 1 && (hal.tca_out[1] & 0x11) == 0x11 && core.port(4).cap_ok && !hal.has_event("overcurrent"),
@@ -1065,6 +1065,305 @@ void test_wrist_passive_tool_12v_off() {
         "class=function 且 v12_max_ma=0 仅开 5 V 且就绪（st=%d tca=0x%02x）",
         static_cast<int>(core.port(4).st), hal.tca_out[1]);
 }
+
+void test_rearm_stagger_and_estop_abort() {
+  auto find_img = [](const char* key) -> const uint8_t* {
+    for (const auto& v : vec::ID_VECS) if (!std::strcmp(v.key, key)) return v.img;
+    return nullptr;
+  };
+  const uint8_t* head_img = find_img("head-h1a");
+  const uint8_t* arm_img = find_img("arm-h1a");
+  const uint8_t* base_img = find_img("base-h1a");
+  const uint8_t* p1_img = find_img("hand-p1");
+  const uint8_t* g1_img = find_img("tool-g1");
+  CHECK(head_img && arm_img && base_img && p1_img && g1_img, "错峰复电测试所需识别向量齐全");
+  if (!head_img || !arm_img || !base_img || !p1_img || !g1_img) return;
+
+  struct RearmHal : SimHal {
+    std::vector<uint8_t> rx;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    bool recording = false;
+    struct RailEv { uint32_t ms; int port; };
+    std::vector<RailEv> p5_on, p12_on;
+    uint32_t tca_init_ms[3] = {0, 0, 0};
+    uint32_t imu_init_ms = 0;
+    uint32_t nau_init_ms = 0;
+    uint32_t gripper_bus_ms = 0;
+    bool saw_g1_12v = false;
+    bool prev_tca5[3] = {false, false, false};
+    bool prev_tca12[3] = {false, false, false};
+
+    void clear_trace() {
+      p5_on.clear();
+      p12_on.clear();
+      tca_init_ms[1] = tca_init_ms[2] = imu_init_ms = nau_init_ms = gripper_bus_ms = 0;
+      saw_g1_12v = false;
+      prev_tca5[1] = prev_tca5[2] = prev_tca12[1] = prev_tca12[2] = false;
+      frames.clear();
+    }
+    size_t host_read(uint8_t* buf, size_t max) override {
+      size_t n = rx.size() < max ? rx.size() : max;
+      if (n) { std::memcpy(buf, rx.data(), n); rx.erase(rx.begin(), rx.begin() + static_cast<ptrdiff_t>(n)); }
+      return n;
+    }
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+    void power_5v(int port, bool on) override {
+      bool was = (port >= 0 && port < 4) ? p5[port] : false;
+      SimHal::power_5v(port, on);
+      if (recording && !was && on) p5_on.push_back({millis(), port});
+    }
+    void power_12v(int port, bool on) override {
+      bool was = (port >= 0 && port < 4) ? p12[port] : false;
+      SimHal::power_12v(port, on);
+      if (recording && !was && on) p12_on.push_back({millis(), port});
+    }
+    bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) override {
+      bool ok = SimHal::i2c_write(port, addr, reg, buf, n);
+      if (recording && ok) {
+        if (addr == 0x20 && reg == 0x03 && (port == 1 || port == 2) && tca_init_ms[port] == 0)
+          tca_init_ms[port] = millis();
+        if (addr == 0x20 && reg == 0x01 && (port == 1 || port == 2) && n >= 1) {
+          int wport = port == 1 ? 4 : 5;
+          bool on5 = (buf[0] & 0x01) != 0;
+          bool on12 = (buf[0] & 0x10) != 0;
+          if (!prev_tca5[port] && on5) p5_on.push_back({millis(), wport});
+          if (!prev_tca12[port] && on12) p12_on.push_back({millis(), wport});
+          if (wport == 5 && on12) saw_g1_12v = true;
+          prev_tca5[port] = on5;
+          prev_tca12[port] = on12;
+        }
+        if (addr == 0x6A && reg == 0x10 && port == 3 && imu_init_ms == 0) imu_init_ms = millis();
+        if (addr == 0x2A && reg == 0x00 && port == 4 && nau_init_ms == 0) nau_init_ms = millis();
+      }
+      return ok;
+    }
+    size_t bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rbuf, size_t rxmax, uint32_t timeout_us) override {
+      if (recording && bus == 1 && n >= 4 && tx[2] == 6 && gripper_bus_ms == 0) gripper_bus_ms = millis();
+      return SimHal::bus_txrx(bus, tx, n, rbuf, rxmax, timeout_us);
+    }
+    void push_resume(uint16_t seq) {
+      uint8_t pl[64], wire[128];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(2); w.kv("caller", "human"); w.kv("op", "resume");
+      size_t m = rwc::frame_build(rwc::PORT_CTRL, 0, seq, 0, w.data(), w.size(), wire, sizeof(wire));
+      rx.insert(rx.end(), wire, wire + m);
+    }
+    bool has_event(const char* name) const {
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::EVENT || !d.parse(pl, h.len)) continue;
+        if (mp::Doc::is_str(d.get(d.root(), "event"), name)) return true;
+      }
+      return false;
+    }
+    bool has_reply(uint8_t type, uint16_t ref, int64_t code) const {
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != type || h.ref != ref || !d.parse(pl, h.len)) continue;
+        const mp::Val* cv = d.get(d.root(), "code");
+        if (cv && cv->t == mp::T::Int && cv->i == code) return true;
+      }
+      return false;
+    }
+  };
+  auto run_ticks = [](RearmHal& h, rwc::Core& c, int n) {
+    for (int k = 0; k < n; ++k) { h.fake_ms += 10; h.step(0.01f); c.poll(); c.tick(); }
+  };
+
+  RearmHal hal;
+  hal.use_fake_clock = true;
+  rwc::Core core(hal);
+  core.host_timeout_ms = 60000;
+  rwc::CoreTest::set_hello(core, true);
+
+  // 满载 6 口：头 0、右臂 1、左臂 2、底盘 3、右腕 hand-p1 4、左腕 tool-g1 5
+  hal.attach(0, "head-h1a", head_img);
+  hal.attach(1, "arm-h1a", arm_img);
+  hal.attach(2, "arm-h1a", arm_img);
+  hal.attach(3, "base-h1a", base_img);
+  run_ticks(hal, core, 120);
+  hal.attach(4, "hand-p1", p1_img);
+  hal.attach(5, "tool-g1", g1_img);
+  run_ticks(hal, core, 100);
+  bool all_ready = true;
+  for (int i = 0; i < rwc::NPORT; ++i) all_ready = all_ready && (core.port(i).st == rwc::PState::Ready);
+  CHECK(all_ready, "满载 6 口初始全部就绪");
+
+  // (a) 急停后 resume：6 口错峰复电，每口 5 V -> 20 ms -> 12 V -> 20 ms，无同时浪涌，外设均在稳压后初始化，tool-g1 12 V 保持断开
+  hal.set_estop(true);
+  run_ticks(hal, core, 5);
+  hal.set_estop(false);
+  run_ticks(hal, core, 5);
+  hal.clear_trace();
+  hal.recording = true;
+  hal.push_resume(21);
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = true;
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = false;
+  run_ticks(hal, core, 1);                                   // 刚松开确认键第 1 拍：仅口 0 开 5 V，尚未完成
+  CHECK(core.rearming() && hal.eff_5v(0) && !hal.eff_12v(0) && !hal.eff_5v(1) && !hal.has_event("resumed"),
+        "错峰复电首拍仅口 0 开 5 V 且未提前发 resumed");
+  run_ticks(hal, core, 30);                                  // 300 ms 足够 4 主口 + 2 腕口完成（约 220 ms）
+  hal.recording = false;
+
+  CHECK(!core.rearming() && hal.has_event("resumed") && hal.has_reply(rwc::PORT_CTRL, 21, rwc::OK),
+        "错峰复电完成后发 resumed 与 PORT_CTRL OK");
+  CHECK(hal.p12_on.size() == 5, "5 个有源口（0..3 与右腕 4）各开启一次 12 V，实际 %zu", hal.p12_on.size());
+  bool stagger_ok = hal.p12_on.size() == 5;
+  for (size_t k = 1; k < hal.p12_on.size(); ++k) {
+    if (hal.p12_on[k].ms - hal.p12_on[k - 1].ms < 20) stagger_ok = false;
+  }
+  CHECK(stagger_ok, "任意两口 12 V 开启间隔 >= 20 ms（无同时浪涌）");
+  auto find_ms = [](const std::vector<RearmHal::RailEv>& v, int port) -> uint32_t {
+    for (const auto& e : v) if (e.port == port) return e.ms;
+    return 0;
+  };
+  bool settle5_ok = true;
+  for (int p : {0, 1, 2, 3, 4}) {
+    uint32_t t5 = find_ms(hal.p5_on, p), t12 = find_ms(hal.p12_on, p);
+    if (!t5 || !t12 || t12 - t5 < 20) settle5_ok = false;
+  }
+  CHECK(settle5_ok, "每口 12 V 均在同口 5 V 稳压 >= 20 ms 后开启");
+  CHECK(hal.tca_init_ms[1] >= find_ms(hal.p5_on, 1) + 20 && hal.tca_init_ms[2] >= find_ms(hal.p5_on, 2) + 20 &&
+            hal.imu_init_ms >= find_ms(hal.p5_on, 3) + 20,
+        "臂板 TCA9534 与底盘 IMU 均在各自 5 V 稳压 >= 20 ms 后初始化");
+  CHECK(hal.nau_init_ms >= find_ms(hal.p12_on, 4) + 20 && hal.gripper_bus_ms >= find_ms(hal.p12_on, 4) + 20 &&
+            core.port(4).cap_ok,
+        "右腕 hand-p1 的 NAU7802 与 cap_gripper 在腕口 12 V 稳压 >= 20 ms 后执行且核对通过");
+  CHECK(!hal.saw_g1_12v && hal.tca_out[2] == 0x01 && hal.tca_out[1] == 0x11 && !hal.has_event("overcurrent"),
+        "错峰复电后左腕 tool-g1 12 V 保持断开（0x01）、右腕 hand-p1 为 0x11、无误报过流");
+
+  // (b) 错峰中途拍急停：立即撤防清零并回 E_SAFE_STOP，后续未轮到的口不得上电，再次 resume 可完整恢复
+  hal.set_estop(true);
+  run_ticks(hal, core, 5);
+  hal.set_estop(false);
+  run_ticks(hal, core, 5);
+  hal.clear_trace();
+  hal.recording = true;
+  hal.push_resume(22);
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = true;
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = false;
+  run_ticks(hal, core, 5);                                   // 50 ms：口 0 已完成，口 1 正处 5 V 稳压，口 2/3 未上电
+  CHECK(core.rearming() && hal.eff_12v(0) && !hal.eff_12v(2) && !hal.eff_12v(3),
+        "错峰中途 50 ms 时口 0 已通电、口 2/3 尚未开启");
+  hal.set_estop(true);
+  run_ticks(hal, core, 3);
+  hal.recording = false;
+  CHECK(!core.rearming() && !hal.sys_arm && !hal.p5[0] && !hal.p5[1] && !hal.p12[0] && !hal.p12[1] &&
+            hal.tca_out[1] == 0 && hal.tca_out[2] == 0 && core.safe_bits() == 2,
+        "错峰中途触发急停立即撤防清零全部 p5/p12 与 TCA9534");
+  CHECK(find_ms(hal.p12_on, 2) == 0 && find_ms(hal.p12_on, 3) == 0 &&
+            hal.has_reply(rwc::ERROR, 22, rwc::E_SAFE_STOP),
+        "中途急停后口 2/3 从未开 12 V，且待决 resume 立即回 E_SAFE_STOP");
+
+  // 释放急停后再次 resume，全部 6 口完整恢复
+  hal.set_estop(false);
+  run_ticks(hal, core, 5);
+  hal.clear_trace();
+  hal.push_resume(23);
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = true;
+  run_ticks(hal, core, 2);
+  hal.confirm_hold = false;
+  run_ticks(hal, core, 30);
+  CHECK(!core.rearming() && core.safe_bits() == 0 && hal.has_reply(rwc::PORT_CTRL, 23, rwc::OK) &&
+            hal.eff_12v(0) && hal.eff_12v(1) && hal.eff_12v(2) && hal.eff_12v(3) &&
+            hal.tca_out[1] == 0x11 && hal.tca_out[2] == 0x01,
+        "中途急停后再次 resume 完整恢复全部 6 口");
+}
+
+void test_ina219_telemetry_and_fallback() {
+  // (a) INA219 寄存器解码（TI SBOS448，R1 = 2 mΩ -> 10 µV/LSB / 2 mΩ = 5 mA/LSB，bus = 4 mV/LSB）
+  CHECK(rwc::ina219_decode_bus_mv(static_cast<uint16_t>((12000u / 4u) << 3)) == 12000u, "INA219 12.000 V 总线解码");
+  CHECK(rwc::ina219_decode_bus_mv(static_cast<uint16_t>(((11100u / 4u) << 3) | 0x02u)) == 11100u,
+        "INA219 总线解码忽略 CNVR/OVF 低 3 位");
+  CHECK(rwc::ina219_decode_current_ma(6000) == 30000, "INA219 +60 mV @ 2 mΩ = +30000 mA");
+  CHECK(rwc::ina219_decode_current_ma(-400) == -2000, "INA219 -4 mV @ 2 mΩ = -2000 mA（充电反向电流）");
+  CHECK(rwc::ina219_decode_current_ma(32000) == 160000, "INA219 +320 mV 满量程 @ 2 mΩ = +160000 mA");
+
+  // (b) 10 Hz 轮询、LIST_PORTS core.vbat + 可选 core.ibat_ma、以及 NACK 优雅回退至 ADC vbat()
+  struct InaHal : SimHal {
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+  } hal;
+  hal.use_fake_clock = true;
+  hal.vb = 11.4f;                                            // ADC 读数 11.4 V（与 INA219 区分）
+  hal.ina219_present = true;
+  hal.ina219_bus_mv = 12340;
+  hal.ina219_current_ma = 4565;                              // 5 mA/LSB 精确整除
+  rwc::Core core(hal);
+  core.host_timeout_ms = 60000;
+  rwc::CoreTest::set_hello(core, true);
+
+  for (int k = 0; k < 100; ++k) { hal.fake_ms += 10; core.tick(); }
+  CHECK(hal.ina219_reads == 10, "1000 ms 内 INA219 按 10 Hz 轮询 10 次，实际 %u", hal.ina219_reads);
+  CHECK(core.ina219_ok() && core.ina219_bus_mv() == 12340 && core.ina219_current_ma() == 4565,
+        "Core 追踪 INA219 总线电压与电流");
+
+  auto parse_core_map = [&](double& out_vbat, bool& has_ibat, int64_t& out_ibat) {
+    hal.frames.clear();
+    rwc::CoreTest::list_ports(core, 31);
+    if (hal.frames.empty()) return false;
+    uint8_t dec[rwc::MAX_FRAME + 8];
+    size_t dn = 0;
+    rwc::FrameHdr h{};
+    const uint8_t* pl = nullptr;
+    static mp::Doc d;
+    if (!rwc::cobs_decode(hal.frames.back().data(), hal.frames.back().size(), dec, sizeof(dec), &dn)) return false;
+    if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::PORTS || !d.parse(pl, h.len)) return false;
+    const mp::Val* cm = d.get(d.root(), "core");
+    if (!cm || cm->t != mp::T::Map) return false;
+    if (!mp::Doc::num(d.get(cm, "vbat"), out_vbat)) return false;
+    const mp::Val* ib = d.get(cm, "ibat_ma");
+    has_ibat = ib && ib->t == mp::T::Int;
+    out_ibat = has_ibat ? ib->i : 0;
+    return true;
+  };
+  double vb = 0;
+  bool has_ib = false;
+  int64_t ib = 0;
+  CHECK(parse_core_map(vb, has_ib, ib) && std::fabs(vb - 12.34) < 1e-3 && has_ib && ib == 4565,
+        "INA219 在线时 LIST_PORTS 上报 INA219 vbat=12.34 与 ibat_ma=4565（实际 %.3f / %d / %lld）",
+        vb, has_ib ? 1 : 0, static_cast<long long>(ib));
+
+  // NACK 回退：关闭 ina219_present，下个 100 ms 周期自动切回 ADC vbat() 且省略 ibat_ma、不触发低电
+  hal.ina219_present = false;
+  for (int k = 0; k < 12; ++k) { hal.fake_ms += 10; core.tick(); }
+  CHECK(!core.ina219_ok() && core.safe_bits() == 0, "INA219 NACK 后清 ina219_ok 且不误触发安全停止");
+  CHECK(parse_core_map(vb, has_ib, ib) && std::fabs(vb - 11.4) < 0.05 && !has_ib,
+        "INA219 NACK 后回退至 ADC vbat=11.4 且不输出 ibat_ma（实际 %.3f / %d）", vb, has_ib ? 1 : 0);
+
+  // INA219 在线欠压（9.6 V < 9.9 V）正确触发 S_BATT
+  hal.ina219_present = true;
+  hal.ina219_bus_mv = 9600;
+  for (int k = 0; k < 12; ++k) { hal.fake_ms += 10; core.tick(); }
+  CHECK(core.ina219_ok() && (core.safe_bits() & 4u) != 0, "INA219 读到 9.6 V 触发 S_BATT 保护停止");
+}
 }  // namespace
 
 int main() {
@@ -1080,6 +1379,8 @@ int main() {
   test_det_latch_and_arm();
   test_ow_async_chunking_and_boot_estop();
   test_wrist_passive_tool_12v_off();
+  test_rearm_stagger_and_estop_abort();
+  test_ina219_telemetry_and_fallback();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

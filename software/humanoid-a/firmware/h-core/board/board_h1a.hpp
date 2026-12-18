@@ -14,11 +14,11 @@ constexpr int SEL[4] = {15, 13, 14, 7};                                       //
 constexpr int BUS_UART[4] = {BUS_A_UART, BUS_B_UART, BUS_B_UART, BUS_A_UART};
 constexpr uint32_t BUS_BAUD = 1000000;
 
-// ---- I²C：主侧挂 TCA9546A（0x70，通道 0..3 = 口 0..3）和 TCA9535（0x21）。模块侧不得用 0x21、0x70。
+// ---- I²C：主侧挂 TCA9546A（0x70，通道 0..3 = 口 0..3）、TCA9535（0x21）及电源板 INA219（0x45，经 J2/W07）。模块侧不得用 0x21、0x70。
 // 400 kHz，板上 2.2 kΩ 上拉。腕口 4、5 的器件在臂板上，走父口（1、2）的通道。
 constexpr int I2C_SDA = 8, I2C_SCL = 9;
 constexpr uint32_t I2C_HZ = 400000;
-constexpr uint8_t MUX_ADDR = 0x70, EXP_ADDR = 0x21;
+constexpr uint8_t MUX_ADDR = 0x70, EXP_ADDR = 0x21, INA219_ADDR = 0x45;
 // TCA9535：
 //   P0.0–0.3 口 0..3 的 5 V 使能（TPS2557 EN，高有效）；USB 开关 TS3USB221 的 /OE 由同一根线经 74LVC04 反相驱动，
 //            所以 5 V 一开 USB 就接通（核心的 usb() 在这块板上不单独控制）；

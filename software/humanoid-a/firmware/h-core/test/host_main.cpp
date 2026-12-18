@@ -140,6 +140,22 @@ int main() {
           std::sscanf(line.c_str(), "%*s %f %f", &hal.tilt, &hal.tilt_dir);
         } else if (o == "vbat") {
           std::sscanf(line.c_str(), "%*s %f", &hal.vb);
+        } else if (o == "ina219") {
+          int pres = 0;
+          unsigned bmv = hal.ina219_bus_mv;
+          long cma = hal.ina219_current_ma;
+          int got = std::sscanf(line.c_str(), "%*s %d %u %ld", &pres, &bmv, &cma);
+          if (got >= 1) {
+            hal.ina219_present = pres != 0;
+            if (got >= 2) hal.ina219_bus_mv = static_cast<uint16_t>(bmv);
+            if (got >= 3) hal.ina219_current_ma = static_cast<int32_t>(cma);
+          } else {
+            char t[64];
+            std::snprintf(t, sizeof(t), "%d %u %ld", core.ina219_ok() ? 1 : 0,
+                          static_cast<unsigned>(core.ina219_bus_mv()),
+                          static_cast<long>(core.ina219_current_ma()));
+            reply = t;
+          }
         } else if (o == "efuse") {
           int on;
           if (std::sscanf(line.c_str(), "%*s %d %d", &port, &on) == 2 && port >= 0 && port < 4) hal.efuse[port] = on != 0;
