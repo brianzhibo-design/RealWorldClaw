@@ -332,29 +332,42 @@ def verify(proj_dir=PROJ_DIR):
 
     if (pn[("J2", "1")], pn[("J2", "2")], pn[("J2", "3")]) != ("GND", "+12V", "BUS_SERVO"):
         err("J2 S6 mismatch")
-    if (pn[("U4", "14")], pn[("U4", "15")], pn[("U4", "1")], pn[("U4", "16")]) != (
-        "I2C_SDA",
-        "I2C_SCL",
-        "LC_AVDD_3V0",
-        "LC_AVDD_3V0",
-    ):
-        err("U4 NAU7802 I2C/AVDD mismatch")
+    # NAU7802SGI (Nuvoton SOP-16): 13=SCLK, 14=SDIO, 15=DVDD, 9=DVSS, 10=XIN(GND), 1=REFP, 16=AVDD
+    if (
+        pn[("U4", "13")],
+        pn[("U4", "14")],
+        pn[("U4", "15")],
+        pn[("U4", "9")],
+        pn[("U4", "1")],
+        pn[("U4", "16")],
+    ) != ("I2C_SCL", "I2C_SDA", "+3V3", "GND", "LC_AVDD_3V0", "LC_AVDD_3V0"):
+        err("U4 NAU7802SGI SOP-16 pinout mismatch")
+    if pn[("U4", "10")] != "GND":
+        err("U4 NAU7802SGI XIN (pin 10) must be tied GND in internal RC mode")
     if {pn[("R3", "1")], pn[("R3", "2")]} != {"LC_SN_RAW", "ADC_IN1N"}:
         err("R3 filter mismatch")
     if {pn[("R4", "1")], pn[("R4", "2")]} != {"LC_SP_RAW", "ADC_IN1P"}:
         err("R4 filter mismatch")
     if data["components"]["U2"]["dnp"]:
-        err("U2 DS28E07 must be populated")
+        err("U2 DS28E07P+ must be populated")
+    if (pn[("U2", "1")], pn[("U2", "2")]) != ("GND", "ID_1W"):
+        err("U2 DS28E07P+ TSOC-6 wiring mismatch (1=GND, 2=IO)")
+    for nc_pin in ("3", "4", "5", "6"):
+        if pn[("U2", nc_pin)] != "NC":
+            err("U2 DS28E07P+ pin %s must be NC" % nc_pin)
     for h in ("H1", "H2"):
         if pn[(h, "1")] != "NC":
             err("%s must be NC" % h)
 
     tbd = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD %s bad fp" % ref)
+            err("unexpected TBD-PINOUT on %s (%s)" % (ref, c["lib_id"]))
+        if not c["footprint"] or "TBD" in c["footprint"]:
+            err("unresolved footprint on %s: %s" % (ref, c["footprint"]))
     ep, en, eb = build_export_tables(data)
     exp = os.path.join(proj_dir, "exports")
     for fn, want in (("pinout.csv", ep), ("netlist-draft.csv", en), ("bom-draft.csv", eb)):
@@ -372,13 +385,9 @@ def verify(proj_dir=PROJ_DIR):
         "  TBD-PINOUT lib_ids=%d (instances=%d): %s"
         % (len(tbd), sum(tbd.values()), ", ".join("%s(%d)" % (k, tbd[k]) for k in sorted(tbd)))
     )
-    print(
-        "  WARN: UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)"
-        % (len(tbd), sum(tbd.values()))
-    )
     for e in errors:
         print("  ERROR: " + e)
-    print("  result: %s (%d errors, 1 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
+    print("  result: %s (%d errors, 0 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
     return 1 if errors else 0
 
 

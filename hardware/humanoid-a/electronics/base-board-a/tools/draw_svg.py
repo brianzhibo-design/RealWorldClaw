@@ -21,7 +21,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        "RWC-H1A 底盘板 A 原理图方框图（草案 BA-draft-0.1 · 整机 ×1）</text>" % FONT
+        "RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>" % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -89,7 +89,7 @@ def write_block_diagram(out_path, banner):
             "D1 SMF15A + D2 SMF5.0A",
             "C1 100µF + C2 10µF (留裕度)",
             "U1 TPD4E05U06 + D3/D4",
-            "U2 DS28E07 (base-h1a, 0x1003)",
+            "U2 DS28E07P+ (TSOC-6, 0x1003)",
             "*port-boards UB2 须留 DNP",
         ],
         hdr_fill="#fef3c7",
@@ -137,14 +137,14 @@ def write_block_diagram(out_path, banner):
         158,
         290,
         154,
-        "6 轴 I²C IMU（U4 · 0x6A）",
+        "6 轴 I²C IMU LSM6DSLTR（U4 · 0x6A）",
         [
-            "SA0=GND (0x6A), CS=+3V3 (I²C)",
-            "2.2 kΩ 上拉在核心板 H",
-            "core.cpp 寄存器假设 (LSM6DSx):",
-            "  0x0F WHO_AM_I ∈ {0x6A,0x6C,0x69}",
+            "ST DS11475 LGA-14L · SA0=GND (0x6A)",
+            "CS=+3V3 (I²C) · SDX/SCX=GND (Mode 1)",
+            "core.cpp:1102-1103,1287-1289:",
+            "  0x0F WHO_AM_I=0x6A (兼容 6A/6C/69)",
             "  0x10=0x40 (104 Hz, ±2 g), 0x28 读",
-            "!型号待选 (base-h1a.json 未定)",
+            "2.2 kΩ 上拉在核心板 H · C9/C10 去耦",
         ],
         hdr_fill="#f3e8ff",
         stroke="#7c3aed",
@@ -282,7 +282,7 @@ def write_block_diagram(out_path, banner):
                 False,
             ),
             (
-                "未闭合项：3 个 TBD-PINOUT 符号（3 实例：DS28E07、SMF15A、IMU_6AXIS_LSM6DSX）；IMU 型号待定；H1–H4 孔距待从底盘板仓 CAD 提取。",
+                "已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w（SMF15A / DS28E07P+ / LSM6DSLTR）；H1–H4 孔距待从底盘板仓 CAD 提取。",
                 False,
             ),
         )

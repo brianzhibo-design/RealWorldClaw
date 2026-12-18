@@ -1098,7 +1098,7 @@ def build_root(sh, port_sheet):
     vx, y_vb = 58.42, 386.08
     b.lab("VBAT_IN", vx, y_vb, "L")
     b.w((vx, y_vb), (vx + 5.08, y_vb))
-    b.Rh("R15", "100k", vx + 5.08, y_vb, f="a", note="1% divider per board_h1a.hpp:40")
+    b.Rh("R15", "100k", vx + 5.08, y_vb, f="a", note="1% divider per board_h1a.hpp:45")
     b.w((vx + 12.7, y_vb), (vx + 33.02, y_vb))
     b.Rv("R16", "22k", vx + 17.78, y_vb, f="r", note="1% divider: 12.6 V -> 2.27 V")
     b.gnd(vx + 17.78, y_vb + 7.62)

@@ -225,6 +225,12 @@ def verify(proj_dir=PROJ_DIR):
         err("bad pro")
     if str(find(parse(open(os.path.join(proj_dir, "sym-lib-table")).read()), "version")[1]) != "7":
         err("bad sym-lib-table")
+    fp_tbl = os.path.join(proj_dir, "fp-lib-table")
+    if not os.path.isfile(fp_tbl) or str(find(parse(open(fp_tbl).read()), "version")[1]) != "7":
+        err("bad or missing fp-lib-table")
+    edge_mod = os.path.join(proj_dir, "lib", "RWC_Passive_ID.pretty", "PassiveID_EdgePad_6P.kicad_mod")
+    if not os.path.isfile(edge_mod):
+        err("missing local PassiveID_EdgePad_6P footprint")
     if len(set(data["uuids"])) != len(data["uuids"]):
         err("dup UUID")
     if data["dups"]:
@@ -262,9 +268,12 @@ def verify(proj_dir=PROJ_DIR):
             err("J1.%s cross-board mismatch" % p)
 
     if data["components"]["U1"]["dnp"] or data["components"]["D1"]["dnp"]:
-        err("U1 DS28E07 and D1 ESD must be populated on both variants")
-    if (pn[("U1", "1")], pn[("U1", "2")]) != ("ID_1W", "GND"):
-        err("U1 DS28E07 wiring mismatch")
+        err("U1 DS28E07P+ and D1 ESD must be populated on both variants")
+    if (pn[("U1", "1")], pn[("U1", "2")]) != ("GND", "ID_1W"):
+        err("U1 DS28E07P+ TSOC-6 wiring mismatch (expected 1=GND, 2=ID_1W)")
+    for p in ("3", "4", "5", "6"):
+        if pn[("U1", p)] != "NC":
+            err("U1 DS28E07P+ pin %s expected NC" % p)
     if dsu.find(("lab", "USB_GND")) == dsu.find(("pwr", "GND")):
         err("USB_GND shorted to GND (must preserve 1 ohm || 100 nF arm-board isolation)")
     for ref in ("R1", "J2", "U2", "J3"):
@@ -275,10 +284,14 @@ def verify(proj_dir=PROJ_DIR):
 
     tbd = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD %s bad fp" % ref)
+        if "TBD" in c["footprint"]:
+            err("TBD footprint on %s: %s" % (ref, c["footprint"]))
+    if tbd:
+        err("unexpected TBD-PINOUT remaining: %s" % dict(tbd))
     ep, en, eb = build_export_tables(data)
     exp = os.path.join(proj_dir, "exports")
     for fn, want in (("pinout.csv", ep), ("netlist-draft.csv", en), ("bom-draft.csv", eb)):
@@ -295,12 +308,9 @@ def verify(proj_dir=PROJ_DIR):
     print("  TBD-PINOUT lib_ids=%d (instances=%d): %s" % (
         len(tbd), sum(tbd.values()), ", ".join("%s(%d)" % (k, tbd[k]) for k in sorted(tbd))
     ))
-    print("  WARN: UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd), sum(tbd.values())
-    ))
     for e in errors:
         print("  ERROR: " + e)
-    print("  result: %s (%d errors, 1 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
+    print("  result: %s (%d errors, 0 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
     return 1 if errors else 0
 
 

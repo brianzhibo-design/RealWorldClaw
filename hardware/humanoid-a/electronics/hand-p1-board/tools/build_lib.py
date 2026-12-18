@@ -1,10 +1,11 @@
-"""Build lib/RWC_Hand_P1.kicad_sym containing only symbols used by RWC-H1A Hand P1 Board.
+"""Build lib/RWC_Hand_P1.kicad_sym containing only symbols used by RWC-H1A Hand P1 Board (0 TBD-PINOUT).
 
-- +12V is derived from embedded power:+5V in hardware/core-board/ (CC BY-SA 4.0).
-- SMF15A is derived from embedded Diode:SMF5V0A in hardware/core-board/ (CC BY-SA 4.0, TBD-PINOUT).
-- DS28E07 is copied read-only from port-boards-ab/lib/RWC_Port_AB.kicad_sym (TBD-PINOUT).
-- NAU7802 is a 16-pin functional placeholder (I2C addr 0x2A; TBD-PINOUT; verify Nuvoton PDF).
-- Conn_* are generic draft connectors (generic-connector-draft).
+- +12V and SMF15A are derived from embedded KiCad 10 symbols in hardware/core-board/ (CC BY-SA 4.0).
+- DS28E07 (DS28E07P+, Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC) is copied from verified
+  port-boards-ab/lib/RWC_Port_AB.kicad_sym.
+- NAU7802 (NAU7802SGI, Nuvoton SOP-16 datasheet: 1=REFP, 2=VIN1N, 3=VIN1P, 4=VIN2N, 5=VIN2P,
+  6=VBG, 7=REFN, 8=AVSS, 9=DVSS, 10=XIN, 11=XOUT, 12=DRDY, 13=SCLK, 14=SDIO, 15=DVDD, 16=AVDD).
+- Connectors carry verified KiCad 10 JST PH, JST GH (with MP shield pin), and Molex Mini-Fit Jr. footprints.
 """
 
 import copy
@@ -54,8 +55,10 @@ def _box_symbol(
     right_pins,
     top_pins=(),
     bot_pins=(),
+    footprint="",
+    datasheet="",
     desc="",
-    pin_verified="TBD-PINOUT",
+    pin_verified="verified-datasheet",
     step=2.54,
     pad_y=2.54,
     pin_len=2.54,
@@ -100,8 +103,8 @@ def _box_symbol(
         [S("duplicate_pin_numbers_are_jumpers"), S("no")],
         _prop("Reference", ref, -half_w, y_top + 1.27, hide=False, just="left"),
         _prop("Value", name, -half_w, y_bot - 2.54, hide=False, just="left"),
-        _prop("Footprint", "TBD_VERIFY_BEFORE_LAYOUT", 0, y_bot - 5.08),
-        _prop("Datasheet", "", 0, y_bot - 5.08),
+        _prop("Footprint", footprint, 0, y_bot - 5.08),
+        _prop("Datasheet", datasheet, 0, y_bot - 5.08),
         _prop("Description", desc, 0, y_bot - 5.08),
         _prop("Pin_Verified", pin_verified, 0, y_bot - 5.08),
         body,
@@ -109,7 +112,7 @@ def _box_symbol(
     ]
 
 
-def _derive(cb, lid, new_name, desc, footprint=None, pv=None):
+def _derive(cb, lid, new_name, desc, footprint=None, datasheet=None, pv=None):
     sym = load_from_embedded(cb, lid).node
     old = lid.split(":", 1)[1]
     sym[1] = new_name
@@ -123,6 +126,8 @@ def _derive(cb, lid, new_name, desc, footprint=None, pv=None):
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pv is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pv))
@@ -136,13 +141,16 @@ def _copy(path, name):
     raise KeyError(name)
 
 
-def _conn(name, n, desc):
+def _conn(name, n, fp, desc, with_mp=False):
+    bot = [("MP", "MountPin", "passive")] if with_mp else ()
     return _box_symbol(
         name,
         "J",
-        2.54,
+        5.08 if with_mp else 3.81,
         [(str(i), "Pin_%d" % i, "passive") for i in range(1, n + 1)],
         (),
+        bot_pins=bot,
+        footprint=fp,
         desc=desc,
         pin_verified="generic-connector-draft",
     )
@@ -162,11 +170,13 @@ def build(out_path, core_board_dir):
             core_board_dir,
             "Diode:SMF5V0A",
             "SMF15A",
-            "15 V TVS placeholder (derived from Diode:SMF5V0A)",
-            footprint="TBD_VERIFY_BEFORE_LAYOUT",
-            pv="TBD-PINOUT",
+            "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+            footprint="Diode_SMD:D_SOD-123F",
+            datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+            pv="verified-datasheet",
         ),
         _copy(port_ab, "DS28E07"),
+        # Nuvoton NAU7802SGI (SOP-16 datasheet: 9=DVSS, 10=XIN, 11=XOUT, 12=DRDY, 13=SCLK, 14=SDIO, 15=DVDD, 16=AVDD)
         _box_symbol(
             "NAU7802",
             "U",
@@ -183,22 +193,46 @@ def build(out_path, core_board_dir):
             ],
             right_pins=[
                 ("16", "AVDD", "power_out"),
-                ("15", "SCLK", "input"),
                 ("14", "SDIO", "bidirectional"),
-                ("13", "DRDY", "output"),
-                ("12", "XIN", "input"),
+                ("13", "SCLK", "input"),
+                ("12", "DRDY", "output"),
                 ("11", "XOUT", "output"),
-                ("10", "DVSS", "power_in"),
+                ("10", "XIN", "input"),
             ],
-            top_pins=[("9", "DVDD", "power_in")],
-            desc="24-bit dual-ch ADC, I2C 0x2A, internal 3.0 V LDO (TBD-PINOUT; verify Nuvoton PDF)",
-            pin_verified="TBD-PINOUT",
+            top_pins=[("15", "DVDD", "power_in")],
+            bot_pins=[("9", "DVSS", "power_in")],
+            footprint="Package_SO:SOIC-16_3.9x9.9mm_P1.27mm",
+            datasheet="https://www.nuvoton.com/resource-files/NAU7802%20Data%20Sheet%20V1.7.pdf",
+            desc="24-bit dual-ch ADC, I2C 0x2A, internal 3.0 V LDO, SOP-16 (Nuvoton NAU7802SGI)",
+            pin_verified="verified-datasheet",
             pad_y=3.81,
         ),
-        _conn("Conn_01x03", 3, "3-pin generic connector (PH2.0-3P S6 gripper servo, W41)"),
-        _conn("Conn_01x04", 4, "4-pin generic connector (GH1.25-4P 2 kg load cell, W42)"),
-        _conn("Conn_02x03", 6, "6-pin generic power connector (Mini-Fit Jr. 6P, W40 wrist)"),
-        _conn("Conn_01x08", 8, "8-pin generic signal connector (GH1.25-8P, W40 wrist)"),
+        _conn(
+            "Conn_01x03",
+            3,
+            "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
+            "3-pin JST PH 2.0 mm vertical header (W41 S6 gripper servo; verify pin 1/3 polarity)",
+        ),
+        _conn(
+            "Conn_01x04_MountingPin",
+            4,
+            "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "4-pin JST GH 1.25 mm header with mounting tabs (W42 2 kg load cell bridge)",
+            with_mp=True,
+        ),
+        _conn(
+            "Conn_02x03",
+            6,
+            "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
+            "Mini-Fit Jr. 6P (2x3) wrist power header (W40; matches JB1, draft order)",
+        ),
+        _conn(
+            "Conn_01x08_MountingPin",
+            8,
+            "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+            "8-pin JST GH 1.25 mm header with mounting tabs (W40 wrist signal; matches JB2)",
+            with_mp=True,
+        ),
     ]
     lib = [
         S("kicad_symbol_lib"),

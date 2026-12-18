@@ -1,11 +1,11 @@
 # RWC-H1A-HARNESS-001 针到针线束总表（草案）
 
-> **DRAFT — KiCad ERC NOT RUN; KiCad 10+ schematic drafts only; ZERO physical harness built, crimped, or tested; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
+> **SCHEMATIC-ONLY HARNESS SPEC — All 9/9 KiCad 10.0.9 schematic projects PASS ERC (`0 errors, 0 warnings`, `0 TBD-PINOUT`); ZERO physical harness built, crimped, or tested; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
 
 本文件为 RWC-H1A（人形机器人 A 工程版）的全机针到针线束总表草案，与 [`../bom/cables.csv`](../bom/cables.csv)（共 **39 行 / 53 件**：38 行有效线束 + 1 行历史 `qty=0` 占位 `W53`）及 [`README.md`](README.md) 下全部 **9 个 KiCad 10+ 原理图工程**（11/11 自研电路板）的 `exports/pinout.csv` 逐项核对。
 
 - **文档日期**：2026-12-18
-- **状态**：设计草案（未制线、未打样、未跑 ERC、未通电实测；长度与连接器线序须在首台打样与 PCB 布线前复核）
+- **状态**：原理图阶段（9/9 原理图已通过 `kicad-cli 10.0.9` ERC `0e/0w` 且 `0 TBD-PINOUT`，但**未制线、未打样、无 PCB/Gerber/PnP、未通电实测**；长度与连接器线序须在首台打样与 PCB 布线前复核）
 - **自动校验**：`python3 -B hardware/humanoid-a/electronics/verify_all.py`（检查 `cables.csv` 全部 `qty > 0` 编号均在本页出现且相对链接零断链）
 - **相关规范**：[`RWC-H1A-PR-001_接口与通信协议.md`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../bom/bom.md`](../bom/bom.md)
 
@@ -36,9 +36,9 @@
    - 2 个腕口（`W36`）：`W_USB_GND` 仅在**臂板侧**（主机侧）经 `R29 (1 Ω) || C19 (100 nF)` 接 `GND`。
    - 模块侧：头部板经 `R1 (0 Ω)` 在 `USB2514B VSS_EP` 附近单点接 `GND`；底盘板 A `R1 (0 Ω)` 默认 `DNP`；**`T1` 触控笔导电笔尖须接腕口 `USB_GND`（不得接功率 `GND`）**。
 3. **躯干与四轮舵机总线均为单线 `1 Mbps` 半双工 TTL**：**不是双线差分 RS485 A/B**。`W51`/`W52` 在 `cables.csv` 中习惯称“总线 A/B”，实际是同一条腰口 `BUS_SERVO` 的 **4 路星形并联**。制线前须核对 `ST3215` `PH2.0-3P` 1 脚（`GND`）与 3 脚（`BUS_SERVO`）极性。
-4. **腕口 `12 V` 门控与无源工具绝缘**：固件 `wrist_needs_12v()`（`core.cpp:75,960,1171,1248`）对 `class=6` 无源工具（`T1`/`G1`）及 `v12_max_ma == 0` 的腕口模块**保持腕口 `12 V` 断开（仅开 `5 V`）**；为防误刷镜像或单点故障，组装 `T1`/`G1` 腕口插头时**仍建议将 B 面 `B2` 的 `12 V` 焊盘保持悬空并物理绝缘**。
+4. **腕口 `12 V` 门控与无源工具绝缘**：固件 `wrist_needs_12v()`（`core.cpp:77,985,1291,1417`）对 `class=6` 无源工具（`T1`/`G1`）及 `v12_max_ma == 0` 的腕口模块**保持腕口 `12 V` 断开（仅开 `5 V`）**；为防误刷镜像或单点故障，组装 `T1`/`G1` 腕口插头时**仍建议将 B 面 `B2` 的 `12 V` 焊盘保持悬空并物理绝缘**。
 5. **USB `VBUS` 防倒灌（`W08` / `W08b`）**：核心板 H `J4`（集线器上行）与 `J5`（USB-C 原生口，双 `5.1 kΩ Rd`）的 `VBUS` **均不短接至板上 `+5V`**，`J4.1` 仅作 `100 kΩ / 100 kΩ` 分压检测 `VBUS_DET`，防止树莓派 5 与电源板互相倒灌。
-6. **急停高有效断线风险（`W03` / `W07b`）**：`W03`（NC 触点）断开或拔线时，电源板 `Q3` 在**硬件上直接切断 `+12V_SW`**；但 `W07b.1`（`ESTOP_IN`）沿用 `hal_esp32.cpp:291` 高有效语义，若 `W07` 或 `W07b` 断线，核心板下拉电阻会使固件读到“未按下”。
+6. **急停高有效断线风险（`W03` / `W07b`）**：`W03`（NC 触点）断开或拔线时，电源板 `Q3` 在**硬件上直接切断 `+12V_SW`**；但 `W07b.1`（`ESTOP_IN`）沿用 `hal_esp32.cpp:295` 高有效语义，若 `W07` 或 `W07b` 断线，核心板下拉电阻会使固件读到“未按下”。
 
 ---
 
@@ -219,11 +219,11 @@
 | 3 | 缺线束行 | `passive-id-board` | `cables.csv` 尚无 `T1`/`G1` 腕口到 `10 × 10 mm` 小板的内部飞线条目 | 补录飞线条目，或在 BOM 中明确改为直接贴装 `B1 UB2` |
 | 4 | 主 BOM 漏计 | `USB2514B` ×3 | 头部板 ×1 + 臂板 ×2 共 3 颗 `USB2514B` 尚未单列计入整机 `¥9,471` 合计（[`../bom/bom.md`](../bom/bom.md) #20） | 原理图定型后补入主 BOM 与估价 |
 | 5 | 机械 / 紧固件 | `hand-p1` / `hand-v1` | `hardware.csv` 缺两块夹爪/吸盘手 PCB 的专用固定螺钉行；`bom.md` 尚未冻结两者板外形尺寸（`H1–H2` 暂标 `M2_TBD`） | 结合 `04-000` / `04-100` CAD 冻结外形与孔距并补录 BOM |
-| 6 | 固件 / 选型 | `hand-v1-board` | V1 智能模块 MCU 固件尚未入库；MCU、真空传感器、MOSFET、续流二极管型号未冻结 | 选型定案后替换 `TBD-PINOUT` 并编写 V1 固件 |
+| 6 | 固件缺口 | `hand-v1-board` | 原理图器件已按手册锁定（`V1-draft-0.2`：`STM32G030F6P6`/`XGZP6847A`/`AO3400A`/`SS34`，`0 TBD-PINOUT`），但 **V1 智能模块 MCU 固件尚未编写入库** | 后续按 `PR-001` 6.4.2 编写并实测 V1 固件 |
 | 7 | 功率 / 限流 | `arm-board` + `P1` | 单臂峰值 `8 A` + `P1` 夹爪峰值 `2.5 A` = **`10.5 A`** > 核心板 H 肩口 `8 A` eFuse（[`arm-board/设计说明.md`](arm-board/设计说明.md)） | 控制侧限制臂与手同时峰值 `≤ 8 A`，首台实测 |
 | 8 | 功率 / 限流 | `head-board` 5 V | 清单声明 `5 V` 稳态 `900 mA` / 峰值 `1100 mA`，逼近核心板 H 颈口 `1.2 A` `TPS2557` 限流 | 首台实测满亮背光 + 最大音量，必要时限背光/音量 |
 | 9 | 功率 / 限流 | `power-board` `F1`/`F4` | 4 口 `12 V` eFuse 上限之和 **`32 A`** > 主保险 `F1`/`F4`（`30 A`）及 `J5`/`W05` `XT30` 持续额定 `30 A`（[`power-board/设计说明.md`](power-board/设计说明.md)） | 限制整机同时峰值，或在改版时将 `W05` 升级至 `XT60` |
 | 10 | 线规 / 连接器 | `W31–W35`、`W51–W52` | `ST3215` 原配 `3 × 26 AWG` / `PH2.0-3P`（`2 A` 额定）；`W31` 承载 `S1–S5` 菊链（峰值 `8 A`），`W51–W52` 长 `420–470 mm` | 首台实测满载温升与末端压降，必要时在臂根增加独立供电注入 |
-| 11 | 固件遥测 | `core-board-h` `INA219` | `hal_esp32.cpp` 尚未轮询电源板 `INA219`（`0x45`，经 `W07`）的整机电压/电流 | 后续在固件与上位机补遥测逻辑 |
+| 11 | 固件遥测实测 | `core-board-h` `INA219` | `hal_esp32.cpp:92–95,316–323` 与 `core.cpp:41,2104–2105` 已实现电源板 `INA219`（`0x45`，经 `W07`）轮询与主机仿真校验，**但尚未在真机实测** | 首台带载实测 `0x45` 电压/电流校准与总线稳定性 |
 | 12 | 符号极性 | `base-board-a` `C1` | `C1`（`100u/25V`）使用无极性 `Device:C` 符号搭配极性铝电解封装 `Capacitor_SMD:CP_Elec_6.3x7.7` | 下次修订底盘板 A 时替换为 `Device:C_Polarized` 并在丝印标明 `+` 极 |
 | 13 | 遗留位号 / `DNP` | `W26`、`W53`、`J10` | `W26` 顶部灯无器件/驱动（`DNP`）；`W53`（`qty=0`）曾指 `J4` 与底盘板新 `J4`（`DN4` USB `DNP`）重名；`power-board J10`（`DNP` 可选风扇）未入 `cables.csv` | 统一清理 `W26`/`W53`，待热测后决定是否启用 `J10` 并补线束 |

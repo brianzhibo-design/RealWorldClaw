@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560">
-<title>RWC-H1A Passive ID Board (T1 / G1) Block Diagram (Draft)</title>
+<title>RWC-H1A Passive ID Board (T1 / G1) Block Diagram (PID-draft-0.2)</title>
 <defs>
 <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#334155"/>
@@ -22,9 +22,9 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1200" height="560" fill="#f8fafc"/>
-<rect x="18" y="14" width="1164" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="600" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 无源识别小板原理图方框图（草案 PID-draft-0.1 · T1 / G1 共用 10×10 mm）</text>
+<rect x="18" y="14" width="1164" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="600" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0e/0w), 0 TBD-PINOUT; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 无源识别小板原理图方框图（原理图版 PID-draft-0.2 · T1 / G1 共用 10×10 mm）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">无 MCU / 无 12 V 接入 · 单片 10×10 mm 通过 DNP 贴装区分 T1 触控笔（0x1103）与 G1 通用腕座（0x1104）</text>
 <rect x="20" y="134" width="240" height="224" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
 <path d="M 28 134 h 224 a 8 8 0 0 1 8 8 v 18 h -240 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
@@ -39,12 +39,12 @@
 <text x="30" y="276" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">12V/BUS/I²C 不引上本板</text>
 <text x="30" y="292" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">B2 12V 焊盘须保持绝缘悬空</text>
 <rect x="296" y="122" width="548" height="302" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" stroke-dasharray="9,5"/>
-<text x="312" y="143" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">无源识别小板 PCB（passive-id-board · 10×10 mm · 0.4 g 估）</text>
+<text x="312" y="143" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">无源识别小板 PCB（passive-id-board · 10×10 mm · 0 TBD-PINOUT）</text>
 <rect x="314" y="162" width="236" height="132" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <path d="M 322 162 h 220 a 8 8 0 0 1 8 8 v 18 h -236 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="314" y1="188" x2="550" y2="188" stroke="#d97706" stroke-width="1"/>
 <text x="324" y="179" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">共用区（T1 / G1 均贴装）</text>
-<text x="324" y="205" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 DS28E07 (TBD-PINOUT)</text>
+<text x="324" y="205" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 DS28E07P+ (TSOC-6: 1G/2IO)</text>
 <text x="324" y="221" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  T1 刷 0x1103 / G1 刷 0x1104</text>
 <text x="324" y="238" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 ESD5Z6.0T1G (ID_1W)</text>
 <text x="324" y="254" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 kΩ 上拉在核心板 H</text>
@@ -54,16 +54,16 @@
 <line x1="578" y1="188" x2="826" y2="188" stroke="#16a34a" stroke-width="1"/>
 <text x="588" y="179" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">T1 变体（默认 DNP）</text>
 <text x="588" y="205" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R1 0 Ω 跳线 (USB_GND → J2)</text>
-<text x="588" y="221" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J2 单焊盘 (接导电橡胶笔尖线)</text>
+<text x="588" y="221" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J2 1.5 mm 单焊盘 (笔尖线)</text>
 <text x="588" y="238" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">T1 贴装，G1 留空；无 USB</text>
 <rect x="578" y="290" width="248" height="114" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 586 290 h 232 a 8 8 0 0 1 8 8 v 18 h -248 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
 <line x1="578" y1="316" x2="826" y2="316" stroke="#7c3aed" stroke-width="1"/>
 <text x="588" y="307" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">G1 变体（默认 DNP）</text>
 <text x="588" y="333" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 USBLC6-2SC6 (USB ESD)</text>
-<text x="588" y="349" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J3 GH1.25-4P (USB 2.0 透传)</text>
+<text x="588" y="349" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J3 GH1.25-4P+MP (USB 2.0 透传)</text>
 <text x="588" y="366" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1:+5V 2:D- 3:D+ 4:USB_GND</text>
-<text x="588" y="382" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">G1 可选贴装，T1 留空</text>
+<text x="588" y="382" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">G1 可选贴装，T1 留空 (MP=GND)</text>
 <rect x="314" y="314" width="236" height="90" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
 <path d="M 322 314 h 220 a 8 8 0 0 1 8 8 v 18 h -236 v -18 a 8 8 0 0 1 8 -8 z" fill="#f1f5f9"/>
 <line x1="314" y1="340" x2="550" y2="340" stroke="#64748b" stroke-width="1"/>
@@ -102,7 +102,7 @@
 <rect x="845.2" y="329.8" width="19.6" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="855.0" y="340.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#6d28d9">J3</text>
 <rect x="20" y="450" width="1160" height="86" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
-<text x="34" y="474" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">安全提示（core.cpp:75,960,1171,1248）：wrist_needs_12v 对 class=6 无源工具（T1/G1）保持腕口 12 V 断开（仅开 5 V）；仍建议 B2 12 V 焊盘绝缘悬空。</text>
-<text x="34" y="495" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">可选简化：若无需独立小板，亦可直接在 port-boards-ab B1 上贴装预留的 UB2（DS28E07）并省略本板。</text>
-<text x="34" y="516" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">仅 1 个 TBD-PINOUT 符号（DS28E07 ×1）；RWC_Passive_ID.kicad_sym 零 KiCad 派生符号（CERN-OHL-W-2.0）；cables.csv 暂缺内部飞线行。</text>
+<text x="34" y="474" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">安全提示（core.cpp:77,985,1291,1417）：wrist_needs_12v 对 class=6 无源工具（T1/G1）保持腕口 12 V 断开（仅开 5 V）；仍建议 B2 12 V 焊盘绝缘悬空。</text>
+<text x="34" y="495" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">可选简化：若无需独立小板，亦可直接在 port-boards-ab B1 上贴装预留的 UB2（DS28E07P+）并省略本板。</text>
+<text x="34" y="516" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">0 TBD-PINOUT（DS28E07P+ Maxim 19-5788 已核对）；RWC_Passive_ID 符号库与封装零 KiCad 派生项（CERN-OHL-W-2.0）；cables.csv 暂缺内部飞线行。</text>
 </svg>

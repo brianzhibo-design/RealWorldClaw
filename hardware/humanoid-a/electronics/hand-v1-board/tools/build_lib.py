@@ -1,11 +1,14 @@
-"""Build lib/RWC_Hand_V1.kicad_sym containing only symbols used by RWC-H1A Hand V1 Board.
+"""Build lib/RWC_Hand_V1.kicad_sym and project-local XGZP6847A footprint for Hand V1 Board (0 TBD-PINOUT).
 
-- +12V is derived from embedded power:+5V in hardware/core-board/ (CC BY-SA 4.0).
-- SMF15A is derived from embedded Diode:SMF5V0A in hardware/core-board/ (CC BY-SA 4.0, TBD-PINOUT).
-- DS28E07 is copied read-only from port-boards-ab/lib/RWC_Port_AB.kicad_sym (TBD-PINOUT).
-- MCU_SMART_I2C, PRESS_VAC_SENSOR, NMOS_PWR, D_FLYBACK are clean functional placeholders
-  marked TBD-PINOUT (bom.md leaves V1 MCU, vacuum sensor, MOSFET, and diode models un-frozen).
-- Conn_* are generic draft connectors (generic-connector-draft).
+- +12V and SMF15A are derived from embedded KiCad 10 symbols in hardware/core-board/ (CC BY-SA 4.0).
+- DS28E07 (DS28E07P+, Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC) is copied from verified
+  port-boards-ab/lib/RWC_Port_AB.kicad_sym.
+- STM32G030F6Px (ST DS12991, TSSOP-20) provides host I2C1 slave (PB6/PB7, 0x40) and private I2C2
+  master (PA11/PA12 AF6 -> INA219 0x45), ADC inputs (PA0 vacuum, PA1 NTC), and SWD (PA13/PA14).
+- XGZP6847A (CFSensor -100..0 kPa 3.3 V gauge vacuum sensor, DIP-6: 1=NC, 2/4=VDD, 3/6=GND, 5=OUT)
+  uses an original CERN-OHL-W-2.0 footprint in lib/RWC_Hand_V1.pretty/.
+- AO3400A (Alpha & Omega, SOT-23: 1=G, 2=S, 3=D) and SS34 (Vishay Doc 88751, SMA: 1=K, 2=A) lock
+  the pump and normally-open valve low-side power stages.
 """
 import copy
 import os
@@ -22,6 +25,8 @@ from sexp import Sym, dump, find_all, parse  # noqa: E402
 
 S = Sym
 SYM_VERSION = "20251024"
+XGZP_FP_NAME = "CFSensor_XGZP6847A_DIP-6_P2.54mm"
+XGZP_FP_ID = "RWC_Hand_V1:" + XGZP_FP_NAME
 
 
 def _prop(name, val, x=0.0, y=0.0, hide=True, just=None):
@@ -45,7 +50,8 @@ def _pin(num, name, etype, x, y, angle, length=2.54):
 
 
 def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=(),
-                desc="", pin_verified="TBD-PINOUT", step=2.54, pad_y=2.54, pin_len=2.54):
+                footprint="", datasheet="", desc="", pin_verified="verified-datasheet",
+                step=2.54, pad_y=2.54, pin_len=2.54):
     n_side = max(len(left_pins), len(right_pins), 1)
     half_h = round(((n_side - 1) * step / 2.0 + pad_y) / 1.27) * 1.27
     if top_pins or bot_pins:
@@ -78,15 +84,15 @@ def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=
         [S("duplicate_pin_numbers_are_jumpers"), S("no")],
         _prop("Reference", ref, -half_w, y_top + 1.27, hide=False, just="left"),
         _prop("Value", name, -half_w, y_bot - 2.54, hide=False, just="left"),
-        _prop("Footprint", "TBD_VERIFY_BEFORE_LAYOUT", 0, y_bot - 5.08),
-        _prop("Datasheet", "", 0, y_bot - 5.08),
+        _prop("Footprint", footprint, 0, y_bot - 5.08),
+        _prop("Datasheet", datasheet, 0, y_bot - 5.08),
         _prop("Description", desc, 0, y_bot - 5.08),
         _prop("Pin_Verified", pin_verified, 0, y_bot - 5.08),
         body, pn,
     ]
 
 
-def _derive(cb, lid, new_name, desc, footprint=None, pv=None):
+def _derive(cb, lid, new_name, desc, footprint=None, datasheet=None, pv=None):
     sym = load_from_embedded(cb, lid).node
     old = lid.split(":", 1)[1]
     sym[1] = new_name
@@ -100,6 +106,8 @@ def _derive(cb, lid, new_name, desc, footprint=None, pv=None):
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pv is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pv))
@@ -113,69 +121,160 @@ def _copy(path, name):
     raise KeyError(name)
 
 
-def _conn(name, n, desc):
+def _conn(name, n, fp, desc, with_mp=False):
+    bot = [("MP", "MountPin", "passive")] if with_mp else ()
     return _box_symbol(
-        name, "J", 2.54,
+        name, "J", 5.08 if with_mp else 3.81,
         [(str(i), "Pin_%d" % i, "passive") for i in range(1, n + 1)],
-        (), desc=desc, pin_verified="generic-connector-draft",
+        (), bot_pins=bot, footprint=fp, desc=desc, pin_verified="generic-connector-draft",
     )
+
+
+def write_xgzp6847a_footprint(pretty_dir):
+    """Write an original CERN-OHL-W-2.0 KiCad 10 DIP-6 THT footprint for CFSensor XGZP6847A.
+
+    Pinout per CFSensor XGZP6847A datasheet (DIP-6, 2.54 mm pitch, 10.0 mm row spacing):
+      Row 1 (top, left->right): 1=NC, 2=VDD, 3=GND
+      Row 2 (bottom, left->right): 4=VDD, 5=OUT, 6=GND
+    Verify exact row spacing and air-nozzle keepout against the purchased -100..0 kPa 3.3 V lot
+    before PCB layout.
+    """
+    os.makedirs(pretty_dir, exist_ok=True)
+    fp_path = os.path.join(pretty_dir, XGZP_FP_NAME + ".kicad_mod")
+    lines = [
+        '(footprint "%s"' % XGZP_FP_NAME,
+        '\t(version 20260206)',
+        '\t(generator "rwc_hand_v1_build_lib")',
+        '\t(layer "F.Cu")',
+        '\t(descr "CFSensor XGZP6847A DIP-6 gauge vacuum sensor (-100..0 kPa, 3.3 V, 2.54 mm pitch; verify exact row spacing & nozzle keepout against purchased lot before PCB layout)")',
+        '\t(tags "DIP-6 pressure vacuum sensor XGZP6847A")',
+        '\t(property "Reference" "REF**"',
+        '\t\t(at 0 -7.2 0)',
+        '\t\t(layer "F.SilkS")',
+        '\t\t(effects (font (size 1 1) (thickness 0.15)))',
+        '\t)',
+        '\t(property "Value" "%s"' % XGZP_FP_NAME,
+        '\t\t(at 0 7.2 0)',
+        '\t\t(layer "F.Fab")',
+        '\t\t(effects (font (size 1 1) (thickness 0.15)))',
+        '\t)',
+        '\t(attr through_hole)',
+        '\t(duplicate_pad_numbers_are_jumpers no)',
+        '\t(fp_rect (start -4.5 -5.8) (end 4.5 5.8) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))',
+        '\t(fp_rect (start -5.2 -6.4) (end 5.2 6.4) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+        '\t(fp_circle (center 0 0) (end 1.8 0) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+        '\t(fp_circle (center -4.0 -5.0) (end -3.85 -5.0) (stroke (width 0.15) (type solid)) (fill solid) (layer "F.SilkS"))',
+        '\t(pad "1" thru_hole rect (at -2.54 -5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(pad "2" thru_hole circle (at 0.0 -5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(pad "3" thru_hole circle (at 2.54 -5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(pad "4" thru_hole circle (at -2.54 5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(pad "5" thru_hole circle (at 0.0 5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(pad "6" thru_hole circle (at 2.54 5.0) (size 1.6 1.6) (drill 0.9) (layers "*.Cu" "*.Mask"))',
+        '\t(embedded_fonts no)',
+        ')',
+    ]
+    with open(fp_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return fp_path
 
 
 def build(out_path, core_board_dir):
     port_ab = os.path.normpath(os.path.join(HERE, "..", "..", "port-boards-ab", "lib", "RWC_Port_AB.kicad_sym"))
+    pretty_dir = os.path.join(os.path.dirname(out_path), "RWC_Hand_V1.pretty")
+    write_xgzp6847a_footprint(pretty_dir)
     syms = [
         _derive(core_board_dir, "power:+5V", "+12V",
                 "V1 hand 12 V rail (derived from power:+5V)", pv="verified-core-board-lib"),
         _derive(core_board_dir, "Diode:SMF5V0A", "SMF15A",
-                "15 V TVS placeholder (derived from Diode:SMF5V0A)",
-                footprint="TBD_VERIFY_BEFORE_LAYOUT", pv="TBD-PINOUT"),
+                "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+                footprint="Diode_SMD:D_SOD-123F",
+                datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+                pv="verified-datasheet"),
         _copy(port_ab, "DS28E07"),
+        # ST STM32G030F6P6 (ST DS12991, TSSOP-20): I2C1 slave 0x40 on PB6/PB7 (pins 20/1),
+        # private I2C2 master (AF6) on PA11/PA12 (pins 16/17) -> INA219 0x45.
         _box_symbol(
-            "MCU_SMART_I2C", "U", 12.7,
+            "STM32G030F6Px", "U", 16.51,
             left_pins=[
-                ("1", "SCL_HOST", "input"), ("2", "SDA_HOST", "bidirectional"),
-                ("3", "NRST", "input"), ("4", "SWDIO", "bidirectional"),
-                ("5", "SWCLK", "input"), ("6", "ADC_VAC", "input"),
-                ("7", "ADC_NTC", "input"),
+                ("20", "PB3..6/I2C1_SCL", "bidirectional"),
+                ("1", "PB7/8/I2C1_SDA", "bidirectional"),
+                ("6", "NRST", "input"),
+                ("18", "PA13/SWDIO", "bidirectional"),
+                ("19", "PA14/BOOT0/SWCLK", "bidirectional"),
+                ("7", "PA0/ADC0", "bidirectional"),
+                ("8", "PA1/ADC1", "bidirectional"),
+                ("2", "PB9/PC14", "bidirectional"),
+                ("3", "PC15", "bidirectional"),
+                ("15", "PA8/PB0..2", "bidirectional"),
             ],
             right_pins=[
-                ("8", "PUMP_EN", "output"), ("9", "VALVE_EN", "output"),
-                ("10", "LOC_SCL", "output"), ("11", "LOC_SDA", "bidirectional"),
-                ("12", "STAT_LED", "output"),
+                ("9", "PA2/PUMP_EN", "bidirectional"),
+                ("10", "PA3/VALVE_EN", "bidirectional"),
+                ("16", "PA11/I2C2_SCL", "bidirectional"),
+                ("17", "PA12/I2C2_SDA", "bidirectional"),
+                ("11", "PA4/STAT_LED", "bidirectional"),
+                ("12", "PA5", "bidirectional"),
+                ("13", "PA6", "bidirectional"),
+                ("14", "PA7", "bidirectional"),
             ],
-            top_pins=[("13", "VDD", "power_in")],
-            bot_pins=[("14", "GND", "power_in")],
-            desc="Smart-module MCU placeholder (I2C slave 0x40, STM32G030-class; model/fw TBD)",
-            pin_verified="TBD-PINOUT", pad_y=3.81,
+            top_pins=[("4", "VDD/VDDA", "power_in")],
+            bot_pins=[("5", "VSS/VSSA", "power_in")],
+            footprint="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
+            datasheet="https://www.st.com/resource/en/datasheet/stm32g030f6.pdf",
+            desc="Arm Cortex-M0+ 32 KB Flash 8 KB RAM MCU, TSSOP-20 (ST DS12991; V1 firmware not yet written)",
+            pin_verified="verified-datasheet", pad_y=3.81,
         ),
+        # CFSensor XGZP6847A (-100..0 kPa, 3.3 V supply, 0.2-2.7 V analog output, DIP-6)
         _box_symbol(
-            "PRESS_VAC_SENSOR", "U", 10.16,
-            left_pins=[("1", "VDD", "power_in"), ("2", "GND", "power_in")],
-            right_pins=[("3", "VOUT", "output")],
-            desc="Gauge vacuum sensor placeholder (-100..0 kPa, XGZP6847A-class; model TBD)",
-            pin_verified="TBD-PINOUT", pad_y=2.54,
+            "XGZP6847A", "U", 10.16,
+            left_pins=[
+                ("2", "VDD", "power_in"),
+                ("4", "VDD", "passive"),
+                ("3", "GND", "power_in"),
+                ("6", "GND", "passive"),
+            ],
+            right_pins=[
+                ("5", "OUT", "output"),
+                ("1", "NC", "no_connect"),
+            ],
+            footprint=XGZP_FP_ID,
+            datasheet="https://www.cfsensor.com/product/XGZP6847A.html",
+            desc="Gauge vacuum pressure sensor -100..0 kPa, 3.3 V, 0.2-2.7 V out, DIP-6 (CFSensor XGZP6847A)",
+            pin_verified="verified-datasheet", pad_y=2.54,
         ),
+        # Alpha & Omega AO3400A (SOT-23: 1=G, 2=S, 3=D; 30 V / 5.7 A / <=33 mOhm @ VGS=2.5 V)
         _box_symbol(
-            "NMOS_PWR", "Q", 5.08,
+            "AO3400A", "Q", 5.08,
             left_pins=[("1", "G", "input")],
             right_pins=[],
-            top_pins=[("2", "D", "passive")],
-            bot_pins=[("3", "S", "passive")],
-            desc="Logic-level N-MOSFET placeholder (>=3 A, >=30 V, e.g. AO3400A; verify PDF)",
-            pin_verified="TBD-PINOUT", pad_y=2.54,
+            top_pins=[("3", "D", "passive")],
+            bot_pins=[("2", "S", "passive")],
+            footprint="Package_TO_SOT_SMD:SOT-23",
+            datasheet="https://www.aosmd.com/res/datasheets/AO3400A.pdf",
+            desc="30 V 5.7 A logic-level N-MOSFET, SOT-23 (1=G, 2=S, 3=D; Alpha & Omega AO3400A)",
+            pin_verified="verified-datasheet", pad_y=2.54,
         ),
+        # Vishay SS34 (SMA / DO-214AC: 1=K, 2=A; 40 V / 3 A Schottky flyback diode)
         _box_symbol(
-            "D_FLYBACK", "D", 3.81,
+            "SS34", "D", 3.81,
             left_pins=[], right_pins=[],
             top_pins=[("1", "K", "passive")],
             bot_pins=[("2", "A", "passive")],
-            desc="Schottky flyback diode placeholder (>=3 A, >=40 V, e.g. SS34; verify PDF)",
-            pin_verified="TBD-PINOUT", pad_y=2.54,
+            footprint="Diode_SMD:D_SMA",
+            datasheet="https://www.vishay.com/docs/88751/ss32.pdf",
+            desc="40 V 3 A Schottky barrier rectifier, SMA (1=K, 2=A; Vishay Doc 88751)",
+            pin_verified="verified-datasheet", pad_y=2.54,
         ),
-        _conn("Conn_01x02", 2, "2-pin generic connector (pump / NO valve / NTC)"),
-        _conn("Conn_01x04", 4, "4-pin generic connector (GH1.25-4P SWD debug)"),
-        _conn("Conn_02x03", 6, "6-pin generic power connector (Mini-Fit Jr. 6P wrist)"),
-        _conn("Conn_01x08", 8, "8-pin generic signal connector (GH1.25-8P wrist)"),
+        _conn("Conn_01x02", 2, "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
+              "2-pin JST PH 2.0 mm vertical header (12 V pump / NO valve)"),
+        _conn("Conn_01x02_MountingPin", 2, "Connector_JST:JST_GH_BM02B-GHS-TBT_1x02-1MP_P1.25mm_Vertical",
+              "2-pin JST GH 1.25 mm vertical header with mounting tabs (pump NTC)", with_mp=True),
+        _conn("Conn_01x04_MountingPin", 4, "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+              "4-pin JST GH 1.25 mm vertical header with mounting tabs (SWD debug/flash)", with_mp=True),
+        _conn("Conn_02x03", 6, "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
+              "Mini-Fit Jr. 6P (2x3) wrist power header (matches JB1, draft order)"),
+        _conn("Conn_01x08_MountingPin", 8, "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+              "8-pin JST GH 1.25 mm wrist signal header with mounting tabs (matches JB2)", with_mp=True),
     ]
     lib = [
         S("kicad_symbol_lib"), [S("version"), S(SYM_VERSION)],

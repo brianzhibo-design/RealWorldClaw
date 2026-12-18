@@ -23561,7 +23561,7 @@
 				)
 			)
 		)
-		(property "Notes" "1% divider per board_h1a.hpp:40"
+		(property "Notes" "1% divider per board_h1a.hpp:45"
 			(at 67.31 386.08 0)
 			(hide yes)
 			(show_name no)

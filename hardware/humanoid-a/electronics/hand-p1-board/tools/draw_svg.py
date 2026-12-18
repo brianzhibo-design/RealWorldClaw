@@ -21,7 +21,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        "RWC-H1A 夹爪板 P1 原理图方框图（草案 P1-draft-0.1 · 整机 ×2）</text>" % FONT
+        "RWC-H1A 夹爪板 P1 原理图方框图（P1-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×2）</text>" % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -87,7 +87,7 @@ def write_block_diagram(out_path, banner):
             "D1 SMF15A + D2 SMF5.0A",
             "C1 22µF + C2 10µF (32.1 µF)",
             "D3–D6 ESD5Z6.0 (BUS/ID/I²C)",
-            "U2 DS28E07 (hand-p1, 0x1101)",
+            "U2 DS28E07P+ (TSOC-6, 0x1101)",
             "*含 0x60–0x7F 称重标定区",
             "*port-boards UB2 须留 DNP",
         ],
@@ -120,12 +120,12 @@ def write_block_diagram(out_path, banner):
         158,
         272,
         198,
-        "NAU7802 24 位 ADC（U4）",
+        "NAU7802SGI 24 位 ADC（U4）",
         [
-            "I²C 固定地址 0x2A (2.2k 在核心)",
+            "Nuvoton SOP-16 · I²C 0x2A (13/14)",
+            "15=DVDD(+3V3), 9=DVSS, 10=XIN(GND)",
             "CTRL1=0x2F: 3.0 V LDO, 增益 128",
-            "CTRL2=0x30: 80 SPS",
-            "0x1C bit7: PGA_CAP_EN",
+            "CTRL2=0x30: 80 SPS · 0x1C PGA_CAP",
             "  C13 330 pF 跨 VIN2P/VIN2N",
             "AVDD=REFP (C10 1µF + C11 100n)",
             "R3/R4 100Ω + C14 100n 差分滤波",
@@ -220,7 +220,7 @@ def write_block_diagram(out_path, banner):
                 True,
             ),
             (
-                "未闭合项：3 个 TBD-PINOUT 符号（3 实例：DS28E07、SMF15A、NAU7802）；hardware.csv 暂缺 P1 夹爪板专用固定螺钉条目，待与 04-001 CAD 冻结。",
+                "已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w（SMF15A / DS28E07P+ / NAU7802SGI SOP-16）；04-001 固定螺钉孔距待 CAD 冻结。",
                 False,
             ),
             ("若 TLV62569 开关纹波影响 24 位 ADC 零点噪声，首台可替换为低噪声 3.3 V LDO（5 V 稳态仅 50 mA）。", False),

@@ -15,13 +15,13 @@ FONT, _arrow, _banner, _box, _svg_open = _BASE.FONT, _BASE._arrow, _BASE._banner
 
 def write_block_diagram(out_path, banner):
     w, h = 1320, 660
-    out = _svg_open(w, h, "RWC-H1A Hand V1 Suction Board Block Diagram (Draft)")
+    out = _svg_open(w, h, "RWC-H1A Hand V1 Suction Board Block Diagram (V1-draft-0.2)")
     labels = []
     _banner(out, w, banner)
     out.append('<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-               'RWC-H1A 吸盘手控制板 V1 原理图方框图（草案 V1-draft-0.1 · 选配 ×1）</text>' % FONT)
+               'RWC-H1A 吸盘手控制板 V1 原理图方框图（原理图版 V1-draft-0.2 · 选配 ×1）</text>' % FONT)
     out.append('<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
-               '智能模块（I²C 0x40，500 ms 看门狗） · 12 V 370 真空泵 + 二位三通常态通大气电磁阀 · MCU 固件尚未入库</text>' % FONT)
+               'STM32G030F6P6 智能模块（I²C 0x40，500 ms 看门狗） · 12 V 370 真空泵 + 常开电磁阀 · MCU 固件尚未入库</text>' % FONT)
 
     _box(out, 20, 130, 224, 150, "腕口 B 面（选配线束）", [
         "J1A Mini-Fit Jr. 6P (→JB1):",
@@ -32,50 +32,50 @@ def write_block_diagram(out_path, banner):
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
 
     _box(out, 20, 304, 224, 174, "腕口信号（J1B）", [
-        "J1B GH1.25-8P (→JB2 1:1):",
+        "J1B GH1.25-8P+MP (→JB2 1:1):",
         "  1-4: USB / BUS (NC 未用)",
-        "  5: ID_1W (DS28E07)",
+        "  5: ID_1W (DS28E07P+)",
         "  6-7: I2C_SDA / SCL (主机)",
-        "  8: SPARE (NC 未用)",
+        "  8: SPARE (NC) · MP: GND",
         "!cables.csv 暂缺 V1 线束行",
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     out.append('<rect x="278" y="120" width="668" height="404" rx="10" fill="#ffffff" '
                'stroke="#2563eb" stroke-width="2" stroke-dasharray="9,5"/>')
     out.append('<text x="294" y="141" font-family="%s" font-size="13" font-weight="700" fill="#1e40af">'
-               'V1 控制板 PCB（hand-v1-board · 选配套件）</text>' % FONT)
+               'V1 控制板 PCB（hand-v1-board · 选配套件 · 0 TBD-PINOUT）</text>' % FONT)
 
     _box(out, 296, 158, 296, 126, "输入滤波 / ESD / 3.3 V / ID", [
         "D1 SMF15A + D2 SMF5.0A + 32.1 µF",
         "U3 TLV62569 (5V → 3.33V, 2 A)",
         "D3/D4/D7 ESD5Z6.0 (ID/I²C)",
-        "U2 DS28E07 (hand-v1, 0x1102, 0x0E)",
+        "U2 DS28E07P+ (TSOC-6, 0x1102, 0x0E)",
         "*port-boards UB2 须留 DNP",
     ], hdr_fill="#fef3c7", stroke="#d97706", hdr_text="#78350f")
 
-    _box(out, 296, 306, 296, 198, "智能 MCU（U4 · 占位 · 0x40）", [
-        "主机 I²C 从机 0x40 (2.2k 在核心)",
+    _box(out, 296, 306, 296, 198, "U4 STM32G030F6P6（TSSOP-20）", [
+        "主机 I²C1 从机 0x40 (PB6/PB7)",
         "看门狗 500 ms (0x07/0x08 喂狗)",
         "0x05=0x02 STOP · 0x40 事件序号",
-        "私有 I²C (LOC, 4.7k PU) → U5 INA219",
-        "ADC_VAC ← U6 真空传感器",
-        "ADC_NTC ← J4 10 kΩ NTC (1% 分压)",
-        "J5 GH1.25-4P: SWD 烧录调试口",
-        "!型号待定（STM32G030 类）/ 固件未入库",
+        "私有 I²C2 (PA11/PA12 AF6) → U5 INA219",
+        "PA0 ADC_VAC ← U6 XGZP6847A",
+        "PA1 ADC_NTC ← J4 10 kΩ NTC",
+        "J5 GH1.25-4P: SWD (+ R12 BOOT0 PD)",
+        "!ST DS12991 已核对 · 固件尚未入库",
     ], hdr_fill="#f3e8ff", stroke="#7c3aed", hdr_text="#4c1d95")
 
     _box(out, 626, 158, 302, 168, "12 V 泵驱动 + 电流检测", [
         "R7 0.1 Ω 1% 1 W 高边采样电阻",
         "U5 INA219 (私有 I²C 0x45, 0..3.2 A)",
         "  仅测泵电流 (上限 900 mA → power_off)",
-        "Q1 N-MOS 低边 (R8 100Ω + R9 100k PD)",
+        "Q1 AO3400A 低边 (1G/2S/3D, R9 100k)",
         "D5 SS34 续流二极管 (PUMP_SW→PUMP_V12)",
         "*复位默认关闭（防上电误抽气）",
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
 
     _box(out, 626, 348, 302, 156, "常开电磁阀驱动（失电泄气）", [
         "直接取分流电阻前 +12V（不计入泵电流）",
-        "Q2 N-MOS 低边 (R10 100Ω + R11 100k PD)",
+        "Q2 AO3400A 低边 (1G/2S/3D, R11 100k)",
         "D6 SS34 续流二极管 (VALVE_SW→+12V)",
         "失电 / 急停 / 复位 → 阀断电",
         "!二位三通常态通大气：立即泄气！",
@@ -94,9 +94,9 @@ def write_block_diagram(out_path, banner):
     ], hdr_fill="#fce7f3", stroke="#be185d", hdr_text="#831843")
 
     _box(out, 984, 400, 316, 104, "真空传感 + 泵温 NTC", [
-        "U6: −100..0 kPa 表压（板载气嘴）",
-        "J4: 10 kΩ NTC（贴 370 泵壳，≤ 60 °C）",
-        "!传感器型号待定（XGZP6847A 类）",
+        "U6 XGZP6847A: −100..0 kPa 3.3 V DIP-6",
+        "J4 GH1.25-2P: 10 kΩ NTC（≤ 60 °C）",
+        "*布板前按来料核对气嘴/排距",
     ], hdr_fill="#f3e8ff", stroke="#7c3aed", hdr_text="#4c1d95")
 
     _arrow(out, [(244, 204), (296, 204)], "#b91c1c", 2.2, "arr-r", False, "6P", 270, 196, "middle", labels)
@@ -110,9 +110,9 @@ def write_block_diagram(out_path, banner):
 
     out.append('<rect x="20" y="550" width="1280" height="88" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>')
     for i, (txt, bold) in enumerate((
-        ("重要澄清：V1 是本机唯一智能模块（I²C 0x40），其 MCU、真空传感器、MOSFET 型号均未在 bom.md 冻结，且 V1 MCU 固件尚未入库。", True),
-        ("安全策略：Q1/Q2 均配 100 kΩ 栅极下拉确保复位断电；INA219 挂在 MCU 私有 I²C（0x45）不占用共享肩口总线，且不计入电磁阀电流。", False),
-        ("未闭合项：6 个 TBD-PINOUT 符号（8 实例）；cables.csv 暂缺 V1 腕口插头至板、泵、阀线束行（建议后续补录）；无固定螺钉行。", False),
+        ("器件选型已核对（0 TBD-PINOUT）：STM32G030F6P6 + XGZP6847A + AO3400A + SS34 + DS28E07P+ + SMF15A；注意 V1 MCU 固件尚未入库。", True),
+        ("安全策略：Q1/Q2 均配 100 kΩ 栅极下拉确保复位断电（并修正 SOT-23 2=S/3=D）；INA219 挂私有 I²C2（0x45）不占用共享肩口总线。", False),
+        ("未闭合项：尚未做 PCB 布线与出图；cables.csv 暂缺 V1 腕口插头至板、泵、阀线束行；hardware.csv 缺 V1 固定螺钉行；无实物实测。", False),
     )):
         out.append('<text x="34" y="%d" font-family="%s" font-size="11.5" font-weight="%s" fill="#78350f">%s</text>'
                    % (574 + i * 21, FONT, "700" if bold else "400", txt))

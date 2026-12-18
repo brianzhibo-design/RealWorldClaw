@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_Passive_ID")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Passive_ID.pretty")(options "")(descr "RWC-H1A Passive ID Board local footprints (original, CERN-OHL-W-2.0)"))
+)

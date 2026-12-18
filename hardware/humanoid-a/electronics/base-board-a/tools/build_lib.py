@@ -1,10 +1,11 @@
-"""Build lib/RWC_Base_A.kicad_sym containing only symbols used by RWC-H1A Base Board A.
+"""Build lib/RWC_Base_A.kicad_sym containing only symbols used by RWC-H1A Base Board A (0 TBD-PINOUT).
 
-- +12V is derived from embedded power:+5V in hardware/core-board/ (CC BY-SA 4.0).
-- SMF15A is derived from embedded Diode:SMF5V0A in hardware/core-board/ (CC BY-SA 4.0, TBD-PINOUT).
-- DS28E07 is copied read-only from port-boards-ab/lib/RWC_Port_AB.kicad_sym (TBD-PINOUT).
-- IMU_6AXIS_LSM6DSX is a 14-pin LGA functional placeholder (addr 0x6A when SA0=GND; TBD-PINOUT).
-- Conn_* are generic draft connectors (generic-connector-draft).
+- +12V and SMF15A are derived from embedded KiCad 10 symbols in hardware/core-board/ (CC BY-SA 4.0).
+- DS28E07 (DS28E07P+, Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC) is copied from verified
+  port-boards-ab/lib/RWC_Port_AB.kicad_sym.
+- LSM6DSL (STMicroelectronics DS11475, LGA-14L 2.5x3.0 mm, WHO_AM_I=0x6A, I2C addr 0x6A when SA0=GND)
+  matches KiCad 10 Sensor_Motion:LSM6DSL and core.cpp:1102-1103.
+- Connectors carry verified KiCad 10 JST PH, JST GH (with MP shield pin), and Molex Mini-Fit Jr. footprints.
 """
 
 import copy
@@ -55,8 +56,10 @@ def _box_symbol(
     right_pins,
     top_pins=(),
     bot_pins=(),
+    footprint="",
+    datasheet="",
     desc="",
-    pin_verified="TBD-PINOUT",
+    pin_verified="verified-datasheet",
     step=2.54,
     pad_y=2.54,
     pin_len=2.54,
@@ -101,8 +104,8 @@ def _box_symbol(
         [S("duplicate_pin_numbers_are_jumpers"), S("no")],
         _prop("Reference", ref, -half_w, y_top + 1.27, hide=False, just="left"),
         _prop("Value", name, -half_w, y_bot - 2.54, hide=False, just="left"),
-        _prop("Footprint", "TBD_VERIFY_BEFORE_LAYOUT", 0, y_bot - 5.08),
-        _prop("Datasheet", "", 0, y_bot - 5.08),
+        _prop("Footprint", footprint, 0, y_bot - 5.08),
+        _prop("Datasheet", datasheet, 0, y_bot - 5.08),
         _prop("Description", desc, 0, y_bot - 5.08),
         _prop("Pin_Verified", pin_verified, 0, y_bot - 5.08),
         body_node,
@@ -110,7 +113,7 @@ def _box_symbol(
     ]
 
 
-def _derive(core_board_dir, lib_id, new_name, desc, footprint=None, pin_verified=None):
+def _derive(core_board_dir, lib_id, new_name, desc, footprint=None, datasheet=None, pin_verified=None):
     sym = load_from_embedded(core_board_dir, lib_id).node
     old = lib_id.split(":", 1)[1]
     sym[1] = new_name
@@ -124,6 +127,8 @@ def _derive(core_board_dir, lib_id, new_name, desc, footprint=None, pin_verified
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pin_verified is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pin_verified))
@@ -138,13 +143,16 @@ def _copy_from_lib(lib_path, sym_name):
     raise KeyError("symbol %s not found in %s" % (sym_name, lib_path))
 
 
-def _conn(name, n, desc):
+def _conn(name, n, fp, desc, with_mp=False):
+    bot = [("MP", "MountPin", "passive")] if with_mp else ()
     return _box_symbol(
         name,
         "J",
-        2.54,
+        5.08 if with_mp else 3.81,
         [(str(i), "Pin_%d" % i, "passive") for i in range(1, n + 1)],
         (),
+        bot_pins=bot,
+        footprint=fp,
         desc=desc,
         pin_verified="generic-connector-draft",
     )
@@ -164,37 +172,65 @@ def build(out_path, core_board_dir):
             core_board_dir,
             "Diode:SMF5V0A",
             "SMF15A",
-            "15 V TVS diode placeholder (derived from Diode:SMF5V0A)",
-            footprint="TBD_VERIFY_BEFORE_LAYOUT",
-            pin_verified="TBD-PINOUT",
+            "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+            footprint="Diode_SMD:D_SOD-123F",
+            datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+            pin_verified="verified-datasheet",
         ),
         _copy_from_lib(port_ab, "DS28E07"),
+        # ST LSM6DSLTR (ST DS11475, LGA-14L 2.5x3.0 mm, WHO_AM_I=0x6A, I2C addr 0x6A when SA0=GND)
         _box_symbol(
-            "IMU_6AXIS_LSM6DSX",
+            "LSM6DSL",
             "U",
             10.16,
             left_pins=[
-                ("1", "SCL", "input"),
-                ("2", "SDA", "bidirectional"),
-                ("3", "SA0", "input"),
-                ("4", "CS", "input"),
+                ("13", "SCL", "input"),
+                ("14", "SDA", "bidirectional"),
+                ("1", "SDO/SA0", "input"),
+                ("12", "CS", "input"),
+                ("2", "SDX", "input"),
+                ("3", "SCX", "input"),
             ],
             right_pins=[
-                ("5", "INT1", "output"),
-                ("6", "INT2", "output"),
-                ("7", "SDx", "passive"),
-                ("8", "SCx", "passive"),
+                ("4", "INT1", "output"),
+                ("9", "INT2", "output"),
+                ("10", "NC", "no_connect"),
+                ("11", "NC", "no_connect"),
             ],
-            top_pins=[("9", "VDD", "power_in"), ("10", "VDDIO", "power_in")],
-            bot_pins=[("11", "GND", "power_in")],
-            desc="6-axis I2C IMU placeholder (addr 0x6A SA0=GND; LSM6DS3/L/O reg map; model TBD)",
-            pin_verified="TBD-PINOUT",
+            top_pins=[("5", "VDDIO", "power_in"), ("8", "VDD", "power_in")],
+            bot_pins=[("6", "GND", "power_in"), ("7", "GND", "passive")],
+            footprint="Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y",
+            datasheet="https://www.st.com/resource/en/datasheet/lsm6dsl.pdf",
+            desc="6-axis I2C/SPI IMU, WHO_AM_I=0x6A, addr 0x6A (SA0=GND), LGA-14L (ST DS11475)",
+            pin_verified="verified-datasheet",
             pad_y=3.81,
         ),
-        _conn("Conn_01x03", 3, "3-pin generic connector (PH2.0-3P wheel servo, W51/W52)"),
-        _conn("Conn_01x04", 4, "4-pin generic connector (GH1.25-4P optional DN4 waist USB)"),
-        _conn("Conn_02x03", 6, "6-pin generic power connector (Mini-Fit Jr. 6P, W50 waist)"),
-        _conn("Conn_01x08", 8, "8-pin generic signal connector (GH1.25-8P, W50 waist)"),
+        _conn(
+            "Conn_01x03",
+            3,
+            "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
+            "3-pin JST PH 2.0 mm vertical header (wheel servo W51/W52; verify pin 1/3 polarity)",
+        ),
+        _conn(
+            "Conn_01x04_MountingPin",
+            4,
+            "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "4-pin JST GH 1.25 mm header with mounting tabs (DNP optional DN4 waist USB)",
+            with_mp=True,
+        ),
+        _conn(
+            "Conn_02x03",
+            6,
+            "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
+            "Mini-Fit Jr. 6P (2x3) waist power header (W50; matches JB1, draft order)",
+        ),
+        _conn(
+            "Conn_01x08_MountingPin",
+            8,
+            "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+            "8-pin JST GH 1.25 mm header with mounting tabs (W50 waist signal; matches JB2)",
+            with_mp=True,
+        ),
     ]
     lib = [
         S("kicad_symbol_lib"),
