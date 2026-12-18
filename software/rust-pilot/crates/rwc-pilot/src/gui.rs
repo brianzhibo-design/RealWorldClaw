@@ -7,10 +7,13 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Key, Margin, Pos2, Rect, RichText, Sense, Shape,
-    Stroke, StrokeKind, Vec2,
+    self, Align2, Color32, ColorImage, CornerRadius, FontId, Key, Margin, Pos2, Rect, RichText,
+    Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2,
 };
-use rwc_brain::format_status_ribbon;
+use rwc_brain::{
+    format_status_ribbon, FrameDiffConfig, FrameDiffGate, FrameSource, GateDecision,
+    SimCameraSource,
+};
 use rwc_core::{
     kin::{self, BASE_R, HEAD_PITCH_Z, L_FORE, L_UPPER, L_WRIST, SHOULDER},
     BrainKind, ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotSnapshot, SafetyStateName,
@@ -82,21 +85,67 @@ struct PilotApp {
     active_side: Side,
     step_mm: f64,
     overlay_enabled: bool,
+    cam_enabled: bool,
+    sim_cam: SimCameraSource,
+    cam_gate: FrameDiffGate,
+    cam_texture: Option<TextureHandle>,
+    cam_last_update: Instant,
+    cam_last_jpeg_bytes: usize,
+    cam_last_decision: Option<GateDecision>,
+    cam_last_seq: u64,
     last_status: String,
     active_rec_path: Option<String>,
 }
 
 impl PilotApp {
     fn new(handle: PilotHandle, cfg: GuiConfig) -> Self {
+        let now = Instant::now();
         Self {
             handle,
             cfg,
-            started_at: Instant::now(),
+            started_at: now,
             active_side: Side::Right,
             step_mm: 20.0,
             overlay_enabled: true,
+            cam_enabled: true,
+            sim_cam: SimCameraSource::new(),
+            cam_gate: FrameDiffGate::new(FrameDiffConfig {
+                mad_threshold: 0.4,
+                min_interval_ms: 150,
+                max_heartbeat_ms: 4000,
+                ..FrameDiffConfig::default()
+            }),
+            cam_texture: None,
+            cam_last_update: now - Duration::from_secs(1),
+            cam_last_jpeg_bytes: 0,
+            cam_last_decision: None,
+            cam_last_seq: 0,
             last_status: "Ready (host simulation — no physical hardware attached).".to_owned(),
             active_rec_path: None,
+        }
+    }
+
+    fn update_camera_preview(&mut self, ctx: &egui::Context, snap: &RobotSnapshot) {
+        if !self.cam_enabled || self.cam_last_update.elapsed() < Duration::from_millis(100) {
+            return;
+        }
+        self.cam_last_update = Instant::now();
+        if let Ok(frame) = self.sim_cam.capture(snap) {
+            let t_ms = self.started_at.elapsed().as_millis() as u64;
+            let dec =
+                self.cam_gate
+                    .evaluate(&frame.rgb24, frame.width, frame.height, 3, t_ms, false);
+            self.cam_last_jpeg_bytes = frame.jpeg.len();
+            self.cam_last_decision = Some(dec);
+            self.cam_last_seq = frame.seq;
+            let img = ColorImage::from_rgb([frame.width, frame.height], &frame.rgb24);
+            match &mut self.cam_texture {
+                Some(tex) => tex.set(img, TextureOptions::LINEAR),
+                None => {
+                    self.cam_texture =
+                        Some(ctx.load_texture("sim_cam_feed", img, TextureOptions::LINEAR));
+                }
+            }
         }
     }
 
@@ -123,6 +172,9 @@ impl PilotApp {
             }
             if i.key_pressed(Key::V) {
                 self.overlay_enabled = !self.overlay_enabled;
+            }
+            if i.key_pressed(Key::C) {
+                self.cam_enabled = !self.cam_enabled;
             }
             let nudge = |dx, dy, dz, side| ControlCommand::NudgeTcp {
                 side,
@@ -615,6 +667,51 @@ impl PilotApp {
                         }),
                     );
 
+                    if self.cam_enabled {
+                        section_header(ui, "CAM FEED (320×240 SIM JPEG)");
+                        ui.horizontal(|ui| {
+                            let (gate_txt, gate_bg, gate_fg) = match self.cam_last_decision {
+                                Some(GateDecision::Send { .. }) => (
+                                    "GATE: PASS",
+                                    Color32::from_rgb(0x11, 0x3A, 0x37),
+                                    ACCENT_TEAL,
+                                ),
+                                _ => ("GATE: SKIP", BG_CARD, CAUTION_AMBER),
+                            };
+                            pill(ui, gate_txt, gate_bg, gate_fg);
+                            pill(
+                                ui,
+                                &format!("{:.1} KB", self.cam_last_jpeg_bytes as f64 / 1024.0),
+                                BG_CARD,
+                                INK_PRIMARY,
+                            );
+                            ui.label(
+                                RichText::new(format!(
+                                    "#{:03} DROP {:.0}%",
+                                    self.cam_last_seq,
+                                    self.cam_gate.drop_ratio() * 100.0
+                                ))
+                                .size(10.0)
+                                .monospace()
+                                .color(INK_MUTED),
+                            );
+                        });
+                        ui.add_space(4.0);
+                        if let Some(tex) = &self.cam_texture {
+                            egui::Frame::new()
+                                .fill(BG_GROUND)
+                                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                                .corner_radius(CornerRadius::same(4))
+                                .inner_margin(Margin::same(2))
+                                .show(ui, |ui| {
+                                    ui.add(
+                                        egui::Image::new(tex)
+                                            .fit_to_exact_size(Vec2::new(264.0, 198.0)),
+                                    );
+                                });
+                        }
+                    }
+
                     section_header(ui, "ACTIVE ARM & STEP");
                     ui.horizontal(|ui| {
                         let hw = (ui.available_width() - 6.0) * 0.5;
@@ -1011,6 +1108,12 @@ impl PilotApp {
                         RichText::new("[V] Skydive Vision Overlay (calibrated mm grid + bounds)")
                             .size(12.0)
                             .color(INK_PRIMARY),
+                    );
+                    ui.checkbox(
+                        &mut self.cam_enabled,
+                        RichText::new("[C] CAM FEED")
+                            .size(12.0)
+                            .color(ACCENT_TEAL),
                     );
                     if (snap.servo_target.is_some() || snap.scene.locked_block.is_some())
                         && ui.button("Clear Target Box").clicked()
@@ -1491,6 +1594,7 @@ impl eframe::App for PilotApp {
             }
         }
         let snap = self.handle.snapshot();
+        self.update_camera_preview(ctx, &snap);
         self.handle_keyboard(ctx, &snap);
         self.draw_top_banner(ctx, &snap);
         self.draw_bottom_strip(ctx, &snap);
