@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::kin::Side;
+use crate::scene::SceneSnapshot;
 use crate::servo::TargetBox;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,6 +239,7 @@ pub struct RobotSnapshot {
     pub servo_active: bool,
     pub ports: Vec<PortInfo>,
     pub metrics: LoopMetrics,
+    pub scene: SceneSnapshot,
 }
 
 impl RobotSnapshot {
@@ -340,6 +342,15 @@ pub enum ControlCommand {
         path: String,
     },
     StopRecording,
+    ResetScene,
+    StartDemoPick {
+        block_id: Option<String>,
+        finray_soft_tip: bool,
+    },
+    CancelDemo,
+    LockSceneBlock {
+        block_id: Option<String>,
+    },
     Keepalive,
 }
 

@@ -141,7 +141,7 @@ pub fn format_status_ribbon(snap: &RobotSnapshot, active_side: Side, step_mm: f6
     format!(
         "RWC-H1A | STATE={} | SIM={} | HZ={:.0}/{} | P99={:.2}ms | ARM={} | STEP={:.0}mm | \
          TCP=({:+.0},{:+.0},{:+.0}) | GRIP={:.0}mm {:.1}/{:.0}N({}) | NECK=({:+.0},{:+.0}) | \
-         BASE=({:+.0},{:+.0},{:+.0}) | TILT={:.1} | FLAGS={}",
+         BASE=({:+.0},{:+.0},{:+.0}) | TILT={:.1} | BIN={}/{} | FLAGS={}",
         snap.safety_state.banner(),
         u8::from(snap.simulation),
         snap.metrics.actual_hz,
@@ -162,6 +162,8 @@ pub fn format_status_ribbon(snap: &RobotSnapshot, active_side: Side, step_mm: f6
         snap.base.vy_mm_s,
         snap.base.wz_deg_s,
         snap.base.tilt_deg,
+        snap.scene.blocks_in_bin,
+        snap.scene.total_blocks,
         flags,
     )
 }

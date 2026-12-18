@@ -9,14 +9,16 @@ use std::time::{Duration, Instant};
 use rwc_proto::{
     find_by_key, find_by_vid_pid, msg, Frame, MpVal, MsgType, NPORT, PORT_KINDS, PORT_NAMES,
 };
+use serde::{Deserialize, Serialize};
 
-use crate::kin::{self, Side, BASE_R, POSE_REST};
+use crate::kin::{self, Side, BASE_R, POSE_READY, POSE_REST};
 use crate::recorder::EpisodeRecorder;
 use crate::safety::{safe_bits, GuardContext, MotionRequest, SafetyLimits, SafetyMachine};
+use crate::scene::{DemoPhase, GripFeedback, TabletopScene, HOVER_Z_MM, NUM_BLOCKS};
 use crate::servo::{VisualServo, VisualServoConfig};
 use crate::state::{
     ArmState, BaseState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, FingertipKit,
-    GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot,
+    GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot, SafetyStateName,
 };
 use crate::traj::{AxisInterpolator, VelocityRamp};
 use crate::transport::{Transport, TransportError};
@@ -97,6 +99,103 @@ impl JitterHistogram {
     }
 }
 
+#[derive(Debug, Clone)]
+struct DemoPickState {
+    phase: DemoPhase,
+    block_id: String,
+    target_pos_mm: [f64; 3],
+    bin_slot_mm: [f64; 3],
+    finray_soft_tip: bool,
+    phase_sent: bool,
+    phase_elapsed_s: f64,
+    peak_force_n: f64,
+    abort_reason: String,
+}
+
+impl Default for DemoPickState {
+    fn default() -> Self {
+        Self {
+            phase: DemoPhase::Idle,
+            block_id: String::new(),
+            target_pos_mm: [0.0; 3],
+            bin_slot_mm: [0.0; 3],
+            finray_soft_tip: true,
+            phase_sent: false,
+            phase_elapsed_s: 0.0,
+            peak_force_n: 0.0,
+            abort_reason: String::new(),
+        }
+    }
+}
+
+impl DemoPickState {
+    fn start(
+        &mut self,
+        block_id: String,
+        target_pos_mm: [f64; 3],
+        bin_slot_mm: [f64; 3],
+        finray_soft_tip: bool,
+    ) {
+        self.phase = DemoPhase::OpenPre;
+        self.block_id = block_id;
+        self.target_pos_mm = target_pos_mm;
+        self.bin_slot_mm = bin_slot_mm;
+        self.finray_soft_tip = finray_soft_tip;
+        self.phase_sent = false;
+        self.phase_elapsed_s = 0.0;
+        self.peak_force_n = 0.0;
+        self.abort_reason.clear();
+    }
+
+    fn enter(&mut self, next: DemoPhase) {
+        self.phase = next;
+        self.phase_sent = false;
+        self.phase_elapsed_s = 0.0;
+    }
+
+    fn abort(&mut self, reason: impl Into<String>) {
+        if self.phase.is_running() {
+            self.phase = DemoPhase::Aborted;
+            self.phase_sent = false;
+            self.abort_reason = reason.into();
+        }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// Phase-transition telemetry sample captured by [`run_sim_demo_pick`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DemoPickStepLog {
+    pub phase: DemoPhase,
+    pub t_s: f64,
+    pub tcp_mm: [f64; 3],
+    pub grip_width_mm: f64,
+    pub grip_force_n: f64,
+    pub block_pos_mm: [f64; 3],
+    pub held: bool,
+    pub in_bin: bool,
+}
+
+/// Deterministic summary returned by [`run_sim_demo_pick`] (host simulation only).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DemoPickReport {
+    pub success: bool,
+    pub block_id: String,
+    pub hz: u32,
+    pub ticks: u64,
+    pub elapsed_s: f64,
+    pub peak_force_n: f64,
+    pub force_cap_n: f64,
+    pub blocks_in_bin: usize,
+    pub total_blocks: usize,
+    pub final_phase: DemoPhase,
+    pub abort_reason: String,
+    pub steps: Vec<DemoPickStepLog>,
+}
+
 /// Core synchronous controller owning safety supervisor, kinematics, interpolators, and transport.
 pub struct Controller {
     transport: Box<dyn Transport>,
@@ -115,6 +214,11 @@ pub struct Controller {
     face: FaceExpr,
     servo: VisualServo,
     servo_active: bool,
+    locked_block: Option<String>,
+    scene: TabletopScene,
+    demo: DemoPickState,
+    manual_sim_object: bool,
+    last_contact_width: [Option<f64>; 2],
     active_brain: BrainKind,
     ports: Vec<PortInfo>,
     seq: u16,
@@ -197,6 +301,11 @@ impl Controller {
             face: FaceExpr::Neutral,
             servo: VisualServo::new(VisualServoConfig::default()),
             servo_active: false,
+            locked_block: None,
+            scene: TabletopScene::new(),
+            demo: DemoPickState::default(),
+            manual_sim_object: false,
+            last_contact_width: [Some(-1.0), Some(-1.0)],
             active_brain: BrainKind::Human,
             ports,
             seq: 0,
@@ -229,6 +338,22 @@ impl Controller {
 
     pub fn safety(&self) -> &SafetyMachine {
         &self.safety
+    }
+
+    pub fn scene(&self) -> &TabletopScene {
+        &self.scene
+    }
+
+    pub const fn demo_phase(&self) -> DemoPhase {
+        self.demo.phase
+    }
+
+    pub fn demo_abort_reason(&self) -> &str {
+        &self.demo.abort_reason
+    }
+
+    pub const fn demo_peak_force_n(&self) -> f64 {
+        self.demo.peak_force_n
     }
 
     pub fn record_jitter_us(&mut self, jitter_us: f64, actual_hz: f64) {
@@ -300,6 +425,8 @@ impl Controller {
     /// Execute an immediate E-STOP in O(1), zeroing wheels before relaxing outputs.
     pub fn execute_estop(&mut self, reason: &str) {
         let _receipt = self.safety.trigger_estop(reason);
+        self.demo.abort("estop");
+        self.locked_block = None;
         // Step 1: Zero wheel velocities first.
         self.base_ramp.zero_now();
         self.base_ttl_s = 0.0;
@@ -312,7 +439,13 @@ impl Controller {
         self.servo_active = false;
         self.arms_dirty = [false, false];
         self.neck_dirty = false;
-        // Step 3: Notify peer to stop & relax outputs (and drop DET latch in simulation).
+        // Step 3: Relax simulated gripper grasp so any held cube drops under gravity.
+        self.left_grip.force_n = 0.0;
+        self.left_grip.holding = false;
+        self.right_grip.force_n = 0.0;
+        self.right_grip.holding = false;
+        self.scene.release_all_on_estop();
+        // Step 4: Notify peer to stop & relax outputs (and drop DET latch in simulation).
         let seq = self.next_seq();
         let _ = self.transport.send_frame(&msg::stop_all(seq, "human"));
         if self.transport.is_simulation() {
@@ -324,6 +457,26 @@ impl Controller {
     /// Handle one high-level [`ControlCommand`].
     pub fn handle_command(&mut self, cmd: ControlCommand) -> CommandOutcome {
         self.last_recorded_cmd = Some(cmd.clone());
+        if self.demo.phase.is_running()
+            && matches!(
+                cmd,
+                ControlCommand::Disarm
+                    | ControlCommand::StopAll { .. }
+                    | ControlCommand::MoveArmJoints { .. }
+                    | ControlCommand::MoveArmPose { .. }
+                    | ControlCommand::NudgeTcp { .. }
+                    | ControlCommand::DriveBase { .. }
+                    | ControlCommand::SetGripper { .. }
+                    | ControlCommand::GripUntilForce { .. }
+                    | ControlCommand::LookAt { .. }
+                    | ControlCommand::LookAtPoint { .. }
+                    | ControlCommand::TrackTarget { .. }
+                    | ControlCommand::ResetScene
+                    | ControlCommand::CancelDemo
+            )
+        {
+            self.demo.abort("manual_override");
+        }
         match cmd {
             ControlCommand::Keepalive => CommandOutcome::ok("keepalive", false),
             ControlCommand::Arm => match self.safety.arm(self.guard_ctx()) {
@@ -334,6 +487,8 @@ impl Controller {
                 Err(e) => CommandOutcome::err("E_SAFE_STOP", e.to_string()),
             },
             ControlCommand::Disarm => {
+                self.demo.abort("disarm");
+                self.locked_block = None;
                 self.base_ramp.zero_now();
                 self.left_interp.halt_here();
                 self.right_interp.halt_here();
@@ -449,103 +604,13 @@ impl Controller {
                 side,
                 width_mm,
                 speed_mm_s,
-            } => {
-                let req = MotionRequest::GripperWidth {
-                    side,
-                    width_mm,
-                    speed_mm_s,
-                };
-                match self.safety.authorize(req, self.guard_ctx()) {
-                    Ok(auth) => {
-                        if let MotionRequest::GripperWidth {
-                            width_mm,
-                            speed_mm_s,
-                            ..
-                        } = auth.command()
-                        {
-                            let seq = self.next_seq();
-                            let cid = self.next_call_id();
-                            let _ = self.transport.send_frame(&msg::invoke(
-                                seq,
-                                side.wrist_port(),
-                                "open",
-                                MpVal::map([
-                                    ("width", MpVal::from(width_mm)),
-                                    ("speed", MpVal::from(speed_mm_s)),
-                                ]),
-                                "agent",
-                                &cid,
-                                None,
-                            ));
-                        }
-                        CommandOutcome::ok("gripper width queued", auth.was_clamped())
-                    }
-                    Err(e) => CommandOutcome::err("E_LIMIT", e.to_string()),
-                }
-            }
+            } => self.cmd_set_gripper(side, width_mm, speed_mm_s),
             ControlCommand::GripUntilForce {
                 side,
                 force_n,
                 speed_mm_s,
-            } => {
-                let kit = match side {
-                    Side::Left => self.left_grip.kit,
-                    Side::Right => self.right_grip.kit,
-                };
-                let req = MotionRequest::GripperForce {
-                    side,
-                    force_n,
-                    speed_mm_s,
-                    kit,
-                };
-                match self.safety.authorize(req, self.guard_ctx()) {
-                    Ok(auth) => {
-                        if let MotionRequest::GripperForce {
-                            force_n,
-                            speed_mm_s,
-                            ..
-                        } = auth.command()
-                        {
-                            let seq = self.next_seq();
-                            let cid = self.next_call_id();
-                            let _ = self.transport.send_frame(&msg::invoke(
-                                seq,
-                                side.wrist_port(),
-                                "close_to_force",
-                                MpVal::map([
-                                    ("force", MpVal::from(force_n)),
-                                    ("speed", MpVal::from(speed_mm_s)),
-                                ]),
-                                "agent",
-                                &cid,
-                                None,
-                            ));
-                        }
-                        CommandOutcome::ok("gripper force grip queued", auth.was_clamped())
-                    }
-                    Err(e) => CommandOutcome::err("E_LIMIT", e.to_string()),
-                }
-            }
-            ControlCommand::SetFingertipKit { side, kit } => {
-                let seq = self.next_seq();
-                let cid = self.next_call_id();
-                let _ = self.transport.send_frame(&msg::invoke(
-                    seq,
-                    side.wrist_port(),
-                    "set_fingertip_kit",
-                    MpVal::map([("kit", MpVal::from(kit.as_str()))]),
-                    "human",
-                    &cid,
-                    None,
-                ));
-                let g = match side {
-                    Side::Left => &mut self.left_grip,
-                    Side::Right => &mut self.right_grip,
-                };
-                g.kit = kit;
-                g.force_cap_n = kit.force_cap_n();
-                CommandOutcome::ok(format!("fingertip kit set to {}", kit.as_str()), false)
-            }
+            } => self.cmd_grip_until_force(side, force_n, speed_mm_s),
+            ControlCommand::SetFingertipKit { side, kit } => self.cmd_set_fingertip_kit(side, kit),
             ControlCommand::LookAt {
                 yaw_deg,
                 pitch_deg,
@@ -565,6 +630,7 @@ impl Controller {
                 CommandOutcome::ok(format!("face={}", expr.as_str()), false)
             }
             ControlCommand::TrackTarget { target } => {
+                self.locked_block = None;
                 match target {
                     Some(t) => self.servo.set_target(t),
                     None => self.servo.clear(),
@@ -600,13 +666,16 @@ impl Controller {
                 side,
                 width_mm,
                 stiffness_n_per_mm,
-            } => match self
-                .transport
-                .set_sim_object(side, width_mm, stiffness_n_per_mm)
-            {
-                Ok(()) => CommandOutcome::ok("sim object updated", false),
-                Err(e) => CommandOutcome::err("E_UNSUPPORTED", e.to_string()),
-            },
+            } => {
+                self.manual_sim_object = true;
+                match self
+                    .transport
+                    .set_sim_object(side, width_mm, stiffness_n_per_mm)
+                {
+                    Ok(()) => CommandOutcome::ok("sim object updated", false),
+                    Err(e) => CommandOutcome::err("E_UNSUPPORTED", e.to_string()),
+                }
+            }
             ControlCommand::StartRecording { path } => {
                 let snap = self.snapshot();
                 match EpisodeRecorder::create(&path, &snap) {
@@ -622,7 +691,187 @@ impl Controller {
                 self.recorder = None;
                 CommandOutcome::ok(format!("stopped recording ({frames} frames)"), false)
             }
+            ControlCommand::ResetScene => {
+                self.demo.reset();
+                self.locked_block = None;
+                self.servo.clear();
+                self.manual_sim_object = false;
+                self.last_contact_width = [Some(-1.0), Some(-1.0)];
+                self.scene.reset();
+                CommandOutcome::ok("tabletop scene reset (3 blocks restored)", false)
+            }
+            ControlCommand::StartDemoPick {
+                block_id,
+                finray_soft_tip,
+            } => {
+                if !self.safety.is_armed() {
+                    return CommandOutcome::err(
+                        "E_SAFE_STOP",
+                        "arm robot first before running demo pick",
+                    );
+                }
+                if !self.transport.is_simulation() {
+                    return CommandOutcome::err(
+                        "E_UNSUPPORTED",
+                        "demo pick sandbox runs only in host simulation",
+                    );
+                }
+                let target_block = match block_id.as_deref() {
+                    Some(id) => self.scene.block(id),
+                    None => self.scene.next_unplaced_block(),
+                };
+                let Some(blk) = target_block else {
+                    return CommandOutcome::err(
+                        "E_DONE",
+                        "no unplaced block available; reset scene first",
+                    );
+                };
+                if blk.in_bin {
+                    return CommandOutcome::err(
+                        "E_DONE",
+                        format!("block '{}' is already inside bin_a", blk.id),
+                    );
+                }
+                let bid = blk.id.to_owned();
+                let bpos = blk.pos_mm;
+                let slot = self.scene.bin().drop_slot(self.scene.blocks_in_bin());
+                self.demo.start(bid.clone(), bpos, slot, finray_soft_tip);
+                self.locked_block = Some(bid.clone());
+                CommandOutcome::ok(format!("demo pick started for {bid}"), false)
+            }
+            ControlCommand::CancelDemo => {
+                if self.demo.phase.is_running() {
+                    self.demo.abort("cancelled");
+                    self.right_interp.halt_here();
+                    CommandOutcome::ok("demo pick cancelled", false)
+                } else {
+                    CommandOutcome::ok("demo pick idle", false)
+                }
+            }
+            ControlCommand::LockSceneBlock { block_id } => match block_id {
+                Some(id) => {
+                    let Some(tb) = self.scene.detect_target_box(
+                        &id,
+                        self.neck_interp.pos[0],
+                        self.neck_interp.pos[1],
+                    ) else {
+                        return CommandOutcome::err(
+                            "E_PAYLOAD",
+                            format!("unknown or out-of-view block '{id}'"),
+                        );
+                    };
+                    self.locked_block = Some(id.clone());
+                    self.servo.set_target(tb);
+                    CommandOutcome::ok(format!("visual servo locked on {id}"), false)
+                }
+                None => {
+                    self.locked_block = None;
+                    self.servo.clear();
+                    CommandOutcome::ok("visual servo target cleared", false)
+                }
+            },
         }
+    }
+
+    fn cmd_set_gripper(&mut self, side: Side, width_mm: f64, speed_mm_s: f64) -> CommandOutcome {
+        let req = MotionRequest::GripperWidth {
+            side,
+            width_mm,
+            speed_mm_s,
+        };
+        match self.safety.authorize(req, self.guard_ctx()) {
+            Ok(auth) => {
+                if let MotionRequest::GripperWidth {
+                    width_mm,
+                    speed_mm_s,
+                    ..
+                } = auth.command()
+                {
+                    let seq = self.next_seq();
+                    let cid = self.next_call_id();
+                    let _ = self.transport.send_frame(&msg::invoke(
+                        seq,
+                        side.wrist_port(),
+                        "open",
+                        MpVal::map([
+                            ("width", MpVal::from(width_mm)),
+                            ("speed", MpVal::from(speed_mm_s)),
+                        ]),
+                        "agent",
+                        &cid,
+                        None,
+                    ));
+                }
+                CommandOutcome::ok("gripper width queued", auth.was_clamped())
+            }
+            Err(e) => CommandOutcome::err("E_LIMIT", e.to_string()),
+        }
+    }
+
+    fn cmd_grip_until_force(
+        &mut self,
+        side: Side,
+        force_n: f64,
+        speed_mm_s: f64,
+    ) -> CommandOutcome {
+        let kit = match side {
+            Side::Left => self.left_grip.kit,
+            Side::Right => self.right_grip.kit,
+        };
+        let req = MotionRequest::GripperForce {
+            side,
+            force_n,
+            speed_mm_s,
+            kit,
+        };
+        match self.safety.authorize(req, self.guard_ctx()) {
+            Ok(auth) => {
+                if let MotionRequest::GripperForce {
+                    force_n,
+                    speed_mm_s,
+                    ..
+                } = auth.command()
+                {
+                    let seq = self.next_seq();
+                    let cid = self.next_call_id();
+                    let _ = self.transport.send_frame(&msg::invoke(
+                        seq,
+                        side.wrist_port(),
+                        "close_to_force",
+                        MpVal::map([
+                            ("force", MpVal::from(force_n)),
+                            ("speed", MpVal::from(speed_mm_s)),
+                        ]),
+                        "agent",
+                        &cid,
+                        None,
+                    ));
+                }
+                CommandOutcome::ok("gripper force grip queued", auth.was_clamped())
+            }
+            Err(e) => CommandOutcome::err("E_LIMIT", e.to_string()),
+        }
+    }
+
+    fn cmd_set_fingertip_kit(&mut self, side: Side, kit: FingertipKit) -> CommandOutcome {
+        let seq = self.next_seq();
+        let cid = self.next_call_id();
+        let _ = self.transport.send_frame(&msg::invoke(
+            seq,
+            side.wrist_port(),
+            "set_fingertip_kit",
+            MpVal::map([("kit", MpVal::from(kit.as_str()))]),
+            "human",
+            &cid,
+            None,
+        ));
+        let g = match side {
+            Side::Left => &mut self.left_grip,
+            Side::Right => &mut self.right_grip,
+        };
+        g.kit = kit;
+        g.force_cap_n = kit.force_cap_n();
+        CommandOutcome::ok(format!("fingertip kit set to {}", kit.as_str()), false)
     }
 
     fn cmd_arm_joints(&mut self, side: Side, q_deg: [f64; 5], speed_deg_s: f64) -> CommandOutcome {
@@ -717,6 +966,7 @@ impl Controller {
                 .safety
                 .check_watchdog((self.last_rx_age_s * 1000.0) as u64)
         {
+            self.demo.abort("watchdog");
             self.base_ramp.zero_now();
             self.left_interp.halt_here();
             self.right_interp.halt_here();
@@ -727,6 +977,15 @@ impl Controller {
 
         // 5. Visual servoing & smooth interpolators (only move when Armed).
         if self.safety.is_armed() {
+            if let Some(id) = self.locked_block.as_deref() {
+                if let Some(tb) = self.scene.detect_target_box(
+                    id,
+                    self.neck_interp.pos[0],
+                    self.neck_interp.pos[1],
+                ) {
+                    self.servo.set_target(tb);
+                }
+            }
             let so = self.servo.step(dt);
             self.servo_active = so.active;
             if so.active && (so.neck_yaw_deg_s.abs() > 1e-4 || so.neck_pitch_deg_s.abs() > 1e-4) {
@@ -767,8 +1026,67 @@ impl Controller {
             self.base_ramp.zero_now();
         }
 
-        // 6. Poll gripper & base feedback at 20 Hz.
-        if self.poll_accum_s >= 0.05 {
+        // 6. Advance zero-allocation tabletop physics sandbox & couple contact feedback to sim.
+        let left_tcp = kin::arm_chain(
+            self.left_interp.pos,
+            Side::Left,
+            self.tool_offset(Side::Left),
+        )
+        .tcp;
+        let right_tcp = kin::arm_chain(
+            self.right_interp.pos,
+            Side::Right,
+            self.tool_offset(Side::Right),
+        )
+        .tcp;
+        let estop_active = self.safety.state_name() == SafetyStateName::EStopped;
+        let fb = self.scene.step(
+            dt,
+            left_tcp,
+            GripFeedback {
+                width_mm: self.left_grip.width_mm,
+                force_n: self.left_grip.force_n,
+                holding: self.left_grip.holding,
+            },
+            right_tcp,
+            GripFeedback {
+                width_mm: self.right_grip.width_mm,
+                force_n: self.right_grip.force_n,
+                holding: self.right_grip.holding,
+            },
+            estop_active,
+        );
+        if self.transport.is_simulation() && !self.manual_sim_object {
+            if self.last_contact_width[0] != fb.left_contact_width_mm {
+                self.last_contact_width[0] = fb.left_contact_width_mm;
+                let _ = self.transport.set_sim_object(
+                    Side::Left,
+                    fb.left_contact_width_mm,
+                    fb.left_stiffness_n_per_mm,
+                );
+            }
+            if self.last_contact_width[1] != fb.right_contact_width_mm {
+                self.last_contact_width[1] = fb.right_contact_width_mm;
+                let _ = self.transport.set_sim_object(
+                    Side::Right,
+                    fb.right_contact_width_mm,
+                    fb.right_stiffness_n_per_mm,
+                );
+            }
+        }
+
+        // 7. Advance local 200 Hz autonomous demo pick state machine (zero cloud API).
+        if self.safety.is_armed() && self.demo.phase.is_running() {
+            self.step_demo_pick(dt, right_tcp);
+        }
+
+        // 8. Poll gripper & base feedback (50 Hz in host sim, 20 Hz on hardware).
+        let poll_period = if self.transport.is_simulation() {
+            0.02
+        } else {
+            0.05
+        };
+        if self.poll_accum_s >= poll_period {
             self.poll_accum_s = 0.0;
             for port in [3u8, 4u8, 5u8] {
                 if self.ports[usize::from(port)].state == "ready" {
@@ -780,7 +1098,7 @@ impl Controller {
             }
         }
 
-        // 7. Record episode line if active.
+        // 9. Record episode line if active.
         if self.recorder.is_some() {
             let snap = self.snapshot();
             let cmd = self.last_recorded_cmd.take();
@@ -794,6 +1112,228 @@ impl Controller {
         }
 
         Ok(())
+    }
+
+    fn step_demo_pick(&mut self, dt: f64, right_tcp: [f64; 3]) {
+        self.demo.phase_elapsed_s += dt;
+        if self.right_grip.force_n > self.demo.peak_force_n {
+            self.demo.peak_force_n = self.right_grip.force_n;
+        }
+        let block_id = self.demo.block_id.clone();
+        let Some(blk_copy) = self.scene.block(&block_id).copied() else {
+            self.demo.abort("target block disappeared");
+            return;
+        };
+        let toff = self.tool_offset(Side::Right);
+
+        match self.demo.phase {
+            DemoPhase::OpenPre => {
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    if self.demo.finray_soft_tip && self.right_grip.kit != FingertipKit::FinRay {
+                        self.cmd_set_fingertip_kit(Side::Right, FingertipKit::FinRay);
+                    }
+                    let out = self.cmd_set_gripper(Side::Right, 56.0, 40.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                    let (yaw, pitch) = kin::head_look_at(blk_copy.pos_mm);
+                    let _ = self.cmd_look(yaw, pitch, 75.0);
+                }
+                if self.right_grip.width_mm >= 50.0 && self.demo.phase_elapsed_s >= 0.04 {
+                    self.demo.target_pos_mm = blk_copy.pos_mm;
+                    self.demo.enter(DemoPhase::ApproachAbove);
+                } else if self.demo.phase_elapsed_s > 2.5 {
+                    self.demo.abort("timeout opening gripper");
+                }
+            }
+            DemoPhase::ApproachAbove => {
+                let hover = [
+                    self.demo.target_pos_mm[0],
+                    self.demo.target_pos_mm[1],
+                    HOVER_Z_MM,
+                ];
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    let ik = kin::arm_ik(
+                        hover,
+                        Side::Right,
+                        None,
+                        Some(self.right_interp.pos),
+                        toff,
+                        Some(0.0),
+                        120,
+                    );
+                    if ik.pos_err_mm > 5.0 {
+                        self.demo
+                            .abort(format!("hover IK unreachable ({:.1} mm)", ik.pos_err_mm));
+                        return;
+                    }
+                    let out = self.cmd_arm_joints(Side::Right, ik.q, 55.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                let err = kin::norm3(kin::sub3(right_tcp, hover));
+                if !self.right_interp.is_moving(0.25) && err < 4.0 {
+                    self.demo.enter(DemoPhase::Descend);
+                } else if self.demo.phase_elapsed_s > 6.0 {
+                    self.demo.abort("timeout approaching hover");
+                }
+            }
+            DemoPhase::Descend => {
+                let pick = blk_copy.pos_mm;
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    self.demo.target_pos_mm = pick;
+                    let ik = kin::arm_ik(
+                        pick,
+                        Side::Right,
+                        None,
+                        Some(self.right_interp.pos),
+                        toff,
+                        Some(0.0),
+                        120,
+                    );
+                    if ik.pos_err_mm > 5.0 {
+                        self.demo
+                            .abort(format!("pick IK unreachable ({:.1} mm)", ik.pos_err_mm));
+                        return;
+                    }
+                    let out = self.cmd_arm_joints(Side::Right, ik.q, 45.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                let err = kin::norm3(kin::sub3(right_tcp, self.demo.target_pos_mm));
+                if !self.right_interp.is_moving(0.25) && err < 4.0 {
+                    self.demo.enter(DemoPhase::Grasp);
+                } else if self.demo.phase_elapsed_s > 5.0 {
+                    self.demo.abort("timeout descending to block");
+                }
+            }
+            DemoPhase::Grasp => {
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    let target_force = 6.0_f64.min(self.right_grip.force_cap_n);
+                    let out = self.cmd_grip_until_force(Side::Right, target_force, 35.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                if blk_copy.held_by == Some(Side::Right) && self.right_grip.force_n >= 4.5 {
+                    self.demo.enter(DemoPhase::Lift);
+                } else if self.demo.phase_elapsed_s > 4.0 {
+                    self.demo.abort("timeout establishing force-limited grasp");
+                }
+            }
+            DemoPhase::Lift => {
+                let lift = [
+                    self.demo.target_pos_mm[0],
+                    self.demo.target_pos_mm[1],
+                    HOVER_Z_MM,
+                ];
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    let ik = kin::arm_ik(
+                        lift,
+                        Side::Right,
+                        None,
+                        Some(self.right_interp.pos),
+                        toff,
+                        Some(0.0),
+                        120,
+                    );
+                    if ik.pos_err_mm > 5.0 {
+                        self.demo.abort("lift IK unreachable");
+                        return;
+                    }
+                    let out = self.cmd_arm_joints(Side::Right, ik.q, 50.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                if blk_copy.held_by != Some(Side::Right) {
+                    self.demo.abort("block slipped during lift");
+                    return;
+                }
+                if !self.right_interp.is_moving(0.25) && right_tcp[2] >= HOVER_Z_MM - 5.0 {
+                    self.demo.enter(DemoPhase::TransitBin);
+                } else if self.demo.phase_elapsed_s > 5.0 {
+                    self.demo.abort("timeout lifting block");
+                }
+            }
+            DemoPhase::TransitBin => {
+                let drop_pt = self.demo.bin_slot_mm;
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    let (yaw, pitch) = kin::head_look_at(drop_pt);
+                    let _ = self.cmd_look(yaw, pitch, 75.0);
+                    let ik = kin::arm_ik(
+                        drop_pt,
+                        Side::Right,
+                        None,
+                        Some(self.right_interp.pos),
+                        toff,
+                        Some(0.0),
+                        120,
+                    );
+                    if ik.pos_err_mm > 5.0 {
+                        self.demo.abort("bin slot IK unreachable");
+                        return;
+                    }
+                    let out = self.cmd_arm_joints(Side::Right, ik.q, 50.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                if blk_copy.held_by != Some(Side::Right) {
+                    self.demo.abort("block slipped during transit");
+                    return;
+                }
+                let err = kin::norm3(kin::sub3(right_tcp, drop_pt));
+                if !self.right_interp.is_moving(0.25) && err < 4.0 {
+                    self.demo.enter(DemoPhase::Release);
+                } else if self.demo.phase_elapsed_s > 6.0 {
+                    self.demo.abort("timeout transiting to bin_a");
+                }
+            }
+            DemoPhase::Release => {
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    let out = self.cmd_set_gripper(Side::Right, 56.0, 40.0);
+                    if !out.ok {
+                        self.demo.abort(out.message);
+                        return;
+                    }
+                }
+                if blk_copy.held_by.is_none() && blk_copy.in_bin {
+                    self.demo.enter(DemoPhase::Retreat);
+                } else if self.demo.phase_elapsed_s > 2.5 {
+                    self.demo
+                        .abort("timeout waiting for block to settle in bin_a");
+                }
+            }
+            DemoPhase::Retreat => {
+                if !self.demo.phase_sent {
+                    self.demo.phase_sent = true;
+                    self.locked_block = None;
+                    self.servo.clear();
+                    let _ = self.cmd_arm_joints(Side::Right, POSE_READY, 55.0);
+                }
+                if !self.right_interp.is_moving(0.5) || self.demo.phase_elapsed_s > 4.0 {
+                    self.demo.phase = DemoPhase::Complete;
+                    self.demo.phase_sent = false;
+                }
+            }
+            DemoPhase::Idle | DemoPhase::Complete | DemoPhase::Aborted => {}
+        }
     }
 
     fn flush_wire_commands(&mut self) -> Result<(), TransportError> {
@@ -1074,7 +1614,97 @@ impl Controller {
                 jitter_p99_us: q.p99,
                 jitter_max_us: q.max,
             },
+            scene: self.scene.snapshot(
+                self.neck_interp.pos[0],
+                self.neck_interp.pos[1],
+                self.locked_block.as_deref(),
+                self.demo.phase,
+                self.demo.peak_force_n,
+            ),
         }
+    }
+}
+
+/// Run a deterministic headless 200 Hz FinRay soft-tip (`<= 8.0 N`) pick-and-place cycle
+/// in host simulation (`SimTransport`) and return phase/force telemetry.
+pub fn run_sim_demo_pick(hz: u32) -> DemoPickReport {
+    let hz = hz.clamp(MIN_HZ, MAX_HZ);
+    let dt = 1.0 / f64::from(hz);
+    let mut ctrl = Controller::new(
+        Box::new(crate::sim::SimTransport::new_full_h1a()),
+        SafetyLimits::default(),
+        hz,
+    );
+    let _ = ctrl.connect();
+    let _ = ctrl.handle_command(ControlCommand::Arm);
+    let block_id = "red_cube".to_owned();
+    let start_out = ctrl.handle_command(ControlCommand::StartDemoPick {
+        block_id: Some(block_id.clone()),
+        finray_soft_tip: true,
+    });
+
+    let mut steps = Vec::new();
+    let mut last_phase = DemoPhase::Idle;
+    let max_ticks = u64::from(hz) * 20;
+    let mut ticks = 0u64;
+
+    if start_out.ok {
+        while ticks < max_ticks {
+            let phase = ctrl.demo_phase();
+            if phase != last_phase {
+                let snap = ctrl.snapshot();
+                let b = snap.scene.blocks.iter().find(|b| b.id == block_id);
+                steps.push(DemoPickStepLog {
+                    phase,
+                    t_s: ticks as f64 * dt,
+                    tcp_mm: snap.right_arm.tcp_mm,
+                    grip_width_mm: snap.right_gripper.width_mm,
+                    grip_force_n: snap.right_gripper.force_n,
+                    block_pos_mm: b.map_or([0.0; 3], |x| x.pos_mm),
+                    held: b.is_some_and(|x| x.held_by.is_some()),
+                    in_bin: b.is_some_and(|x| x.in_bin),
+                });
+                last_phase = phase;
+            }
+            if matches!(phase, DemoPhase::Complete | DemoPhase::Aborted) {
+                break;
+            }
+            if ctrl.step_once(dt).is_err() {
+                break;
+            }
+            ticks += 1;
+        }
+    }
+
+    let snap = ctrl.snapshot();
+    let blk = snap.scene.blocks.iter().find(|b| b.id == block_id);
+    let settled = blk.is_some_and(|b| b.in_bin && b.held_by.is_none());
+    let peak = ctrl.demo_peak_force_n();
+    let cap = FingertipKit::FinRay.force_cap_n();
+    let final_phase = ctrl.demo_phase();
+    let success = start_out.ok
+        && final_phase == DemoPhase::Complete
+        && settled
+        && snap.scene.blocks_in_bin >= 1
+        && peak <= cap + 1e-9;
+
+    DemoPickReport {
+        success,
+        block_id,
+        hz,
+        ticks,
+        elapsed_s: ticks as f64 * dt,
+        peak_force_n: peak,
+        force_cap_n: cap,
+        blocks_in_bin: snap.scene.blocks_in_bin,
+        total_blocks: NUM_BLOCKS,
+        final_phase,
+        abort_reason: if start_out.ok {
+            ctrl.demo_abort_reason().to_owned()
+        } else {
+            start_out.message
+        },
+        steps,
     }
 }
 
@@ -1342,5 +1972,144 @@ mod tests {
         assert_eq!(lines.len(), 6); // 1 meta + 5 step lines
         assert!(lines[0].contains("rwc_h1a_lerobot_v1"));
         assert!(lines[1].contains("observation_state"));
+    }
+
+    #[test]
+    fn sim_demo_pick_places_block_in_bin_within_finray_8n_cap() {
+        let rep = run_sim_demo_pick(200);
+        assert!(
+            rep.success,
+            "demo pick failed: phase={:?} reason='{}' peak={:.2} N in_bin={}",
+            rep.final_phase, rep.abort_reason, rep.peak_force_n, rep.blocks_in_bin
+        );
+        assert_eq!(rep.blocks_in_bin, 1);
+        assert!(rep.peak_force_n >= 4.5 && rep.peak_force_n <= 8.0 + 1e-9);
+        assert!(!rep.steps.is_empty());
+    }
+
+    #[test]
+    fn mid_lift_estop_drops_held_block_under_gravity_and_reset_restores_scene() {
+        let mut ctrl = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        ctrl.connect().unwrap();
+        assert!(ctrl.handle_command(ControlCommand::Arm).ok);
+        assert!(
+            ctrl.handle_command(ControlCommand::StartDemoPick {
+                block_id: Some("red_cube".to_owned()),
+                finray_soft_tip: true,
+            })
+            .ok
+        );
+
+        // Advance until cube is lifted well above the tabletop.
+        let mut reached_mid_lift = false;
+        for _ in 0..3000 {
+            ctrl.step_once(0.005).unwrap();
+            let b = ctrl.scene().block("red_cube").unwrap();
+            if b.held_by == Some(Side::Right) && b.pos_mm[2] >= 565.0 {
+                reached_mid_lift = true;
+                break;
+            }
+        }
+        assert!(reached_mid_lift, "never reached mid-lift");
+        let drop_height = ctrl.scene().block("red_cube").unwrap().pos_mm[2];
+        assert!(drop_height >= 565.0);
+
+        // Trigger E-STOP mid-lift -> demo aborts, cube drops immediately under gravity.
+        ctrl.execute_estop("mid_lift_test");
+        assert_eq!(ctrl.demo_phase(), DemoPhase::Aborted);
+        assert_eq!(ctrl.scene().block("red_cube").unwrap().held_by, None);
+        assert_eq!(ctrl.scene().drops_on_estop(), 1);
+
+        for _ in 0..160 {
+            ctrl.step_once(0.005).unwrap();
+        }
+        let landed = ctrl.scene().block("red_cube").unwrap();
+        let table_rest_z = ctrl.scene().table().z_mm + crate::scene::CUBE_SIZE_MM * 0.5;
+        assert!(
+            (landed.pos_mm[2] - table_rest_z).abs() < 1e-3,
+            "dropped cube did not land on table: z={}",
+            landed.pos_mm[2]
+        );
+        assert_eq!(ctrl.scene().blocks_in_bin(), 0);
+
+        // Reset restores all 3 cubes cleanly.
+        assert!(ctrl.handle_command(ControlCommand::ResetScene).ok);
+        assert_eq!(ctrl.scene().drops_on_estop(), 0);
+        assert_eq!(ctrl.scene().blocks_in_bin(), 0);
+        assert_eq!(ctrl.demo_phase(), DemoPhase::Idle);
+    }
+
+    #[test]
+    fn sequential_three_block_demo_pick_completes_task_and_manual_input_cancels() {
+        let mut ctrl = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        ctrl.connect().unwrap();
+        assert!(ctrl.handle_command(ControlCommand::Arm).ok);
+
+        // Verify manual input cancels an active demo immediately.
+        assert!(
+            ctrl.handle_command(ControlCommand::StartDemoPick {
+                block_id: None,
+                finray_soft_tip: true,
+            })
+            .ok
+        );
+        assert!(ctrl.demo_phase().is_running());
+        let _ = ctrl.handle_command(ControlCommand::NudgeTcp {
+            side: Side::Right,
+            dx_mm: 5.0,
+            dy_mm: 0.0,
+            dz_mm: 0.0,
+            speed_deg_s: 45.0,
+        });
+        assert_eq!(ctrl.demo_phase(), DemoPhase::Aborted);
+
+        // Now complete all 3 blocks sequentially into bin_a without overlap.
+        assert!(ctrl.handle_command(ControlCommand::ResetScene).ok);
+        for expected in 1..=NUM_BLOCKS {
+            let out = ctrl.handle_command(ControlCommand::StartDemoPick {
+                block_id: None,
+                finray_soft_tip: true,
+            });
+            assert!(out.ok, "start #{expected} failed: {out:?}");
+            for _ in 0..4000 {
+                ctrl.step_once(0.005).unwrap();
+                if matches!(ctrl.demo_phase(), DemoPhase::Complete | DemoPhase::Aborted) {
+                    break;
+                }
+            }
+            assert_eq!(
+                ctrl.demo_phase(),
+                DemoPhase::Complete,
+                "pick #{expected} aborted: {}",
+                ctrl.demo_abort_reason()
+            );
+            assert!(ctrl.demo_peak_force_n() <= 8.0 + 1e-9);
+            assert_eq!(ctrl.scene().blocks_in_bin(), expected);
+        }
+        assert!(ctrl.scene().task_complete());
+        // Verify pairwise non-overlap of all 3 cubes resting inside bin_a.
+        let blocks = ctrl.scene().blocks();
+        for i in 0..NUM_BLOCKS {
+            for j in (i + 1)..NUM_BLOCKS {
+                let dx = (blocks[i].pos_mm[0] - blocks[j].pos_mm[0]).abs();
+                let dy = (blocks[i].pos_mm[1] - blocks[j].pos_mm[1]).abs();
+                assert!(
+                    dx.max(dy) >= crate::scene::CUBE_SIZE_MM - 0.5,
+                    "blocks {} and {} overlap inside bin_a: {:?} vs {:?}",
+                    blocks[i].id,
+                    blocks[j].id,
+                    blocks[i].pos_mm,
+                    blocks[j].pos_mm
+                );
+            }
+        }
     }
 }

@@ -9,6 +9,7 @@ pub mod kin;
 pub mod loop_ctrl;
 pub mod recorder;
 pub mod safety;
+pub mod scene;
 #[cfg(feature = "serial")]
 pub mod serial;
 pub mod servo;
@@ -21,13 +22,17 @@ pub mod transport;
 pub use bench::{format_report, run_benchmark, BenchReport, LatencySummary};
 pub use kin::Side;
 pub use loop_ctrl::{
-    sleep_until_precise, Controller, JitterHistogram, PilotHandle, PilotRuntime, Quantiles,
-    DEFAULT_HZ, MAX_HZ, MIN_HZ,
+    run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,
+    JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, MAX_HZ, MIN_HZ,
 };
 pub use recorder::{EpisodeMetadata, EpisodeRecorder, ModuleManifestRef};
 pub use safety::{
     safe_bits, Armed, AuthorizedMotion, Disarmed, EStopped, EstopReceipt, Fault, GuardContext,
     MotionRequest, SafetyLimits, SafetyMachine, SafetyRejection, StopStep, Supervisor,
+};
+pub use scene::{
+    BinSpec, CubeColor, DemoPhase, GripFeedback, SceneBlock, SceneBlockSnapshot, SceneSnapshot,
+    SceneStepFeedback, TableBounds, TabletopScene, CUBE_SIZE_MM, HOVER_Z_MM, NUM_BLOCKS,
 };
 #[cfg(feature = "serial")]
 pub use serial::SerialTransport;
