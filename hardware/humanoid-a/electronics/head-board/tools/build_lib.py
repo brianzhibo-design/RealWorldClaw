@@ -1,10 +1,12 @@
-"""Build lib/RWC_Head_H.kicad_sym containing only symbols used by RWC-H1A Head Board.
+"""Build lib/RWC_Head_H.kicad_sym containing only symbols used by RWC-H1A Head Board (0 TBD-PINOUT).
 
-- +12V is derived from embedded power:+5V in hardware/core-board/ (CC BY-SA 4.0).
-- SMF15A is derived from embedded Diode:SMF5V0A in hardware/core-board/ (CC BY-SA 4.0, TBD-PINOUT).
-- USB2514B, Crystal_24MHz_GND24, and DS28E07 are copied read-only from sibling RWC-H1A draft
-  libraries (all TBD-PINOUT rectangular drafts) for identical pin numbering.
-- Conn_* are generic draft connectors (generic-connector-draft).
+- +12V and SMF15A are derived from embedded KiCad 10 symbols in hardware/core-board/ (CC BY-SA 4.0).
+- USB2514B (USB2514B-AEZC, Microchip DS00001692C) and Crystal_24MHz_GND24 (Abracon ABM8-24.000MHZ-B2-T)
+  are copied from verified core-board-h/lib/RWC_Core_H.kicad_sym.
+- DS28E07 (DS28E07P+, Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC) is copied from verified
+  port-boards-ab/lib/RWC_Port_AB.kicad_sym.
+- Connectors carry verified KiCad 10 JST PH, JST GH (with MP shield pin), and Molex Mini-Fit Jr.
+  footprints (signal ordering remains draft per PR-001 3.1).
 """
 import copy
 import os
@@ -44,15 +46,20 @@ def _pin(num, name, etype, x, y, angle, length=2.54):
     ]
 
 
-def _conn_1row(name, n, desc):
-    step, pad_y, half_w, pin_len = 2.54, 2.54, 2.54, 2.54
+def _conn_1row(name, n, fp, desc, with_mp=False):
+    step, pad_y, pin_len = 2.54, 2.54, 2.54
+    half_w = 5.08 if with_mp else 3.81
     half_h = round(((n - 1) * step / 2.0 + pad_y) / 1.27) * 1.27
+    if with_mp:
+        half_h = max(half_h, 5.08)
     y_top, y_bot = half_h, -half_h
     pins_node = [S("symbol"), name + "_1_1"]
     l_start = (n - 1) * step / 2.0
     for i in range(n):
         py = round((l_start - i * step) / 1.27) * 1.27
         pins_node.append(_pin(str(i + 1), "Pin_%d" % (i + 1), "passive", -half_w - pin_len, py, 0, pin_len))
+    if with_mp:
+        pins_node.append(_pin("MP", "MountPin", "passive", 0.0, y_bot - pin_len, 90, pin_len))
     body_node = [
         S("symbol"), name + "_0_1",
         [S("rectangle"),
@@ -71,7 +78,7 @@ def _conn_1row(name, n, desc):
         [S("duplicate_pin_numbers_are_jumpers"), S("no")],
         _prop("Reference", "J", -half_w, y_top + 1.27, hide=False, just="left"),
         _prop("Value", name, -half_w, y_bot - 2.54, hide=False, just="left"),
-        _prop("Footprint", "TBD_VERIFY_BEFORE_LAYOUT", 0, y_bot - 5.08, hide=True),
+        _prop("Footprint", fp, 0, y_bot - 5.08, hide=True),
         _prop("Datasheet", "", 0, y_bot - 5.08, hide=True),
         _prop("Description", desc, 0, y_bot - 5.08, hide=True),
         _prop("Pin_Verified", "generic-connector-draft", 0, y_bot - 5.08, hide=True),
@@ -80,7 +87,8 @@ def _conn_1row(name, n, desc):
     ]
 
 
-def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None, pin_verified=None):
+def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None,
+                          datasheet=None, pin_verified=None):
     sym = load_from_embedded(core_board_dir, lib_id).node
     old_name = lib_id.split(":", 1)[1]
     sym[1] = new_name
@@ -94,6 +102,8 @@ def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pin_verified is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pin_verified, 0, 0, hide=True))
@@ -121,18 +131,47 @@ def build(out_path, core_board_dir):
         ),
         _derive_from_embedded(
             core_board_dir, "Diode:SMF5V0A", "SMF15A",
-            desc="15 V TVS diode placeholder (derived from Diode:SMF5V0A; verify PDF)",
-            footprint="TBD_VERIFY_BEFORE_LAYOUT",
-            pin_verified="TBD-PINOUT",
+            desc="15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+            footprint="Diode_SMD:D_SOD-123F",
+            datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+            pin_verified="verified-datasheet",
         ),
         _copy_from_lib(core_h_lib, "USB2514B"),
         _copy_from_lib(core_h_lib, "Crystal_24MHz_GND24"),
         _copy_from_lib(port_ab_lib, "DS28E07"),
-        _conn_1row("Conn_01x02", 2, "2-pin generic connector (PH2.0-2P, optional W25 speaker pass-through)"),
-        _conn_1row("Conn_01x03", 3, "3-pin generic connector (PH2.0-3P W21 servo / GH1.25-3P W26 LED)"),
-        _conn_1row("Conn_01x04", 4, "4-pin generic connector (GH1.25-4P USB / spare I2C)"),
-        _conn_1row("Conn_02x03", 6, "6-pin generic power connector (Mini-Fit Jr. 6P, W20 neck)"),
-        _conn_1row("Conn_01x08", 8, "8-pin generic signal connector (GH1.25-8P, W20 neck)"),
+        _conn_1row(
+            "Conn_01x02", 2,
+            "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
+            "2-pin JST PH 2.0 mm vertical header (optional W25 speaker pass-through)",
+        ),
+        _conn_1row(
+            "Conn_01x03", 3,
+            "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
+            "3-pin JST PH 2.0 mm vertical header (W21 S7/S8 neck servo bus; verify pin 1/3 polarity)",
+        ),
+        _conn_1row(
+            "Conn_01x03_MountingPin", 3,
+            "Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical",
+            "3-pin JST GH 1.25 mm vertical header with mounting tabs (DNP legacy W26 LED)",
+            with_mp=True,
+        ),
+        _conn_1row(
+            "Conn_01x04_MountingPin", 4,
+            "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "4-pin JST GH 1.25 mm vertical header with mounting tabs (USB / spare I2C; draft order)",
+            with_mp=True,
+        ),
+        _conn_1row(
+            "Conn_02x03", 6,
+            "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
+            "Mini-Fit Jr. 6P (2x3) neck power header (W20; matches JB1, draft order)",
+        ),
+        _conn_1row(
+            "Conn_01x08_MountingPin", 8,
+            "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+            "8-pin JST GH 1.25 mm vertical header with mounting tabs (W20 neck signal; matches JB2)",
+            with_mp=True,
+        ),
     ]
     lib = [
         S("kicad_symbol_lib"),

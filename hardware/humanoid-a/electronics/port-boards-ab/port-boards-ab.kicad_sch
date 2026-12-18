@@ -7,9 +7,9 @@
 	(title_block
 		(title "RealWorldClaw RWC-H1A A/B 15-Pin Port Boards")
 		(date "2026-12-18")
-		(rev "AB-draft-0.1")
+		(rev "AB-draft-0.2")
 		(company "RealWorldClaw")
-		(comment 1 "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
+		(comment 1 "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT; 15-pin XY/order provisional) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
 		(comment 2 "Page 1: Mated pair overview & provisional 15-pin H-interface mapping")
 	)
 	(lib_symbols)

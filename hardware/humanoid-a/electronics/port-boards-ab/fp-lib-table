@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_Port_AB")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Port_AB.pretty")(options "")(descr "RWC-H1A A/B 15-pin port boards original CERN-OHL-W-2.0 footprints"))
+)

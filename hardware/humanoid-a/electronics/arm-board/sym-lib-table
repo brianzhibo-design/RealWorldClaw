@@ -1,4 +1,4 @@
 (sym_lib_table
   (version 7)
-  (lib (name "RWC_Arm_H")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Arm_H.kicad_sym")(options "")(descr "RWC-H1A Arm Board draft symbols (contains TBD-PINOUT placeholders)"))
+  (lib (name "RWC_Arm_H")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Arm_H.kicad_sym")(options "")(descr "RWC-H1A Arm Board symbols (0 TBD-PINOUT; KiCad 10 ERC verified)"))
 )

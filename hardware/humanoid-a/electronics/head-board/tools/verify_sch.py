@@ -269,7 +269,7 @@ def _read_csv_lf(path):
 
 def verify(proj_dir=PROJ_DIR):
     errors, warnings = [], []
-    err, warn = errors.append, warnings.append
+    err = errors.append
 
     data = flatten_project(proj_dir)
     if "\r" in data["raw_text"]:
@@ -365,26 +365,34 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get(("J1B", pnum)) != want_h or pab_pin.get(("JB2", pnum)) != want_pab:
             err("W20 sig J1B.%s (%s) vs JB2.%s (%s)" % (pnum, pn.get(("J1B", pnum)), pnum, pab_pin.get(("JB2", pnum))))
 
-    # USB2514B downstream port mapping (DN1=OV2735 mandatory per 99-rwc.rules)
+    # USB2514B-AEZC (DS00001692C) downstream port mapping (DN1=OV2735 mandatory per 99-rwc.rules)
     for (p_dp, p_dn), u_esd, j_ref, dp, dn in (
-        (("11", "12"), "U5", "J3", "CAM_USB_DP", "CAM_USB_DN"),
-        (("13", "14"), "U6", "J4", "LCD_USB_DP", "LCD_USB_DN"),
-        (("15", "16"), "U7", "J5", "AUD_USB_DP", "AUD_USB_DN"),
+        (("2", "1"), "U5", "J3", "CAM_USB_DP", "CAM_USB_DN"),
+        (("4", "3"), "U6", "J4", "LCD_USB_DP", "LCD_USB_DN"),
+        (("7", "6"), "U7", "J5", "AUD_USB_DP", "AUD_USB_DN"),
     ):
         if (pn.get(("U4", p_dp)), pn.get(("U4", p_dn))) != (dp, dn):
             err("U4 pins %s/%s expected %s/%s" % (p_dp, p_dn, dp, dn))
         if pn.get((u_esd, "4")) != pn.get((j_ref, "3")) or pn.get((u_esd, "6")) != pn.get((j_ref, "2")):
             err("%s -> %s USB ESD wiring mismatch" % (u_esd, j_ref))
-    if pn.get(("U4", "17")) != "NC" or pn.get(("U4", "18")) != "NC":
-        err("U4 DN4 expected NC")
+    if pn.get(("U4", "9")) != "NC" or pn.get(("U4", "8")) != "NC":
+        err("U4 DN4 (9/8) expected NC")
+    if pn.get(("U4", "11")) != "GND":
+        err("U4 USB2514B TEST (pin 11) must be tied to GND")
+    for ocs_pin in ("13", "17", "19", "21"):
+        if pn.get(("U4", ocs_pin)) != "HUB_OCS_N":
+            err("U4 USB2514B ~OCS pin %s must connect to HUB_OCS_N" % ocs_pin)
 
-    # Servo bus, DS28E07, USB_GND_IN tie, DNPs, F30 holes
+    # Servo bus, DS28E07P+ (TSOC-6: 1=GND, 2=IO, 3-6=NC), USB_GND_IN tie, DNPs, F30 holes
     if pn.get(("J1B", "4")) != "BUS_SERVO" or pn.get(("J2", "3")) != "BUS_SERVO":
         err("BUS_SERVO not routed J1B.4 -> J2.3")
     if data["components"]["U2"]["dnp"]:
-        err("U2 DS28E07 must be populated (not DNP) on head board")
-    if (pn.get(("U2", "1")), pn.get(("U2", "2"))) != ("ID_1W", "GND"):
-        err("U2 DS28E07 wiring mismatch")
+        err("U2 DS28E07P+ must be populated (not DNP) on head board")
+    if (pn.get(("U2", "1")), pn.get(("U2", "2"))) != ("GND", "ID_1W"):
+        err("U2 DS28E07P+ TSOC-6 wiring mismatch (1=GND, 2=IO)")
+    for nc_pin in ("3", "4", "5", "6"):
+        if pn.get(("U2", nc_pin)) != "NC":
+            err("U2 DS28E07P+ pin %s must be NC, got %s" % (nc_pin, pn.get(("U2", nc_pin))))
     if {pn.get(("R1", "1")), pn.get(("R1", "2"))} != {"USB_GND_IN", "GND"}:
         err("R1 0R star tie missing on USB_GND_IN")
     for ref in ("J6", "J6B", "J7", "J8", "R11"):
@@ -394,13 +402,16 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get((h, "1")) != "NC":
             err("F30 mounting hole %s must be isolated (NC)" % h)
 
-    # TBD-PINOUT footprints
+    # Zero TBD-PINOUT / TBD_VERIFY_BEFORE_LAYOUT assertions
     tbd_counts = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd_counts[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD-PINOUT %s footprint=%s" % (ref, c["footprint"]))
+            err("unexpected TBD-PINOUT on %s (%s)" % (ref, c["lib_id"]))
+        if not c["footprint"] or "TBD" in c["footprint"]:
+            err("unresolved footprint on %s: %s" % (ref, c["footprint"]))
 
     # Exports
     exp_p, exp_n, exp_b = build_export_tables(data)
@@ -411,10 +422,6 @@ def verify(proj_dir=PROJ_DIR):
             err("export mismatch in exports/%s (%d vs %d)" % (fn, len(got), len(want)))
     if not os.path.isfile(os.path.join(exp_dir, "block-diagram.svg")):
         err("missing exports/block-diagram.svg")
-
-    warn("UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd_counts), sum(tbd_counts.values())
-    ))
 
     n_real = sum(1 for c in data["components"].values() if not c["is_power"])
     tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))

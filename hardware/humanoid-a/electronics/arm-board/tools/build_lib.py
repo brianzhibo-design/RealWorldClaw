@@ -1,14 +1,17 @@
-"""Build lib/RWC_Arm_H.kicad_sym containing only symbols used by RWC-H1A Arm Board.
+"""Build lib/RWC_Arm_H.kicad_sym and project-local 2-EP footprint for RWC-H1A Arm Board.
 
-- +12V is derived from embedded power:+5V in hardware/core-board/ (CC BY-SA 4.0).
-- SMF15A is derived from embedded Diode:SMF5V0A in hardware/core-board/ (CC BY-SA 4.0, TBD-PINOUT).
-- TPS2557DRB, TPS25982, TS3USB221DRC, USB2514B, Crystal_24MHz_GND24, DS28E07 are copied
-  read-only from existing RWC-H1A draft libraries (all TBD-PINOUT rectangular drafts) to keep
-  pin numbering identical across core-board-h, port-boards-ab, and arm-board.
-- TCA9534 is a 16-pin functional placeholder marked TBD-PINOUT (verify against TI SCPS124).
-- Conn_* are generic draft connectors (generic-connector-draft).
+- +12V and SMF15A are derived from embedded KiCad 10 symbols in hardware/core-board/ (CC BY-SA 4.0).
+- TPS2557DRB, TPS25982, TS3USB221DRC, USB2514B, Crystal_24MHz_GND24 are copied from the
+  verified core-board-h/lib/RWC_Core_H.kicad_sym (0 TBD-PINOUT); TPS25982 uses a project-local
+  2-EP footprint in lib/RWC_Arm_H.pretty/ (CERN-OHL-W-2.0: Pad 25=IN, Pad 26=GND per TI SLVSEI3D).
+- DS28E07 (DS28E07P+, Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC) is copied from verified
+  port-boards-ab/lib/RWC_Port_AB.kicad_sym.
+- TCA9534PWR is locked to TI SCPS124 (TSSOP-16_4.4x5mm_P0.65mm).
+- All 7 connectors carry verified KiCad 10 JST GH (with MP shield pin), JST PH, or Molex
+  Mini-Fit Jr. footprints (signal ordering remains draft per PR-001 3.1).
 """
 import copy
+import importlib.util
 import os
 import sys
 
@@ -19,11 +22,20 @@ CORE_H_TOOLS = os.path.normpath(os.path.join(HERE, "..", "..", "core-board-h", "
 if CORE_H_TOOLS not in sys.path:
     sys.path.append(CORE_H_TOOLS)
 
+_CORE_BL_SPEC = importlib.util.spec_from_file_location(
+    "_core_h_build_lib", os.path.join(CORE_H_TOOLS, "build_lib.py")
+)
+core_h_build_lib = importlib.util.module_from_spec(_CORE_BL_SPEC)
+_CORE_BL_SPEC.loader.exec_module(core_h_build_lib)
+
 from kicadlib import load_from_embedded  # noqa: E402
 from sexp import Sym, dump, find_all, parse  # noqa: E402
 
 S = Sym
 SYM_VERSION = "20251024"
+FP_LIB = "RWC_Arm_H"
+TPS25982_FP_NAME = core_h_build_lib.TPS25982_FP_NAME
+TPS25982_FP_ID = FP_LIB + ":" + TPS25982_FP_NAME
 
 
 def _prop(name, val, x=0.0, y=0.0, hide=True, just=None):
@@ -47,8 +59,8 @@ def _pin(num, name, etype, x, y, angle, length=2.54):
 
 
 def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=(),
-                footprint="TBD_VERIFY_BEFORE_LAYOUT", datasheet="", desc="",
-                pin_verified="TBD-PINOUT", step=2.54, pad_y=2.54, pin_len=2.54):
+                footprint="", datasheet="", desc="",
+                pin_verified="verified-datasheet", step=2.54, pad_y=2.54, pin_len=2.54):
     n_side = max(len(left_pins), len(right_pins), 1)
     span_y = (n_side - 1) * step
     half_h = round((span_y / 2.0 + pad_y) / 1.27) * 1.27
@@ -99,7 +111,8 @@ def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=
     ]
 
 
-def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None, pin_verified=None):
+def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None,
+                          datasheet=None, pin_verified=None):
     sym = load_from_embedded(core_board_dir, lib_id).node
     old_name = lib_id.split(":", 1)[1]
     sym[1] = new_name
@@ -113,30 +126,45 @@ def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pin_verified is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pin_verified, 0, 0, hide=True))
     return sym
 
 
-def _copy_from_lib(lib_path, sym_name):
+def _copy_from_lib(lib_path, sym_name, override_fp=None):
     tree = parse(open(lib_path, encoding="utf-8").read())
     for sym in find_all(tree, "symbol"):
         if sym[1] == sym_name:
-            return copy.deepcopy(sym)
+            out = copy.deepcopy(sym)
+            if override_fp is not None:
+                for p in find_all(out, "property"):
+                    if p[1] == "Footprint":
+                        p[2] = override_fp
+            return out
     raise KeyError("symbol %s not found in %s" % (sym_name, lib_path))
 
 
-def _conn_1row(name, n, desc):
+def _conn_1row(name, n, fp, desc, with_mp=False):
     pins = [(str(i), "Pin_%d" % i, "passive") for i in range(1, n + 1)]
-    return _box_symbol(name, "J", 2.54, pins, (), desc=desc, pin_verified="generic-connector-draft")
+    bot = [("MP", "MountPin", "passive")] if with_mp else ()
+    return _box_symbol(
+        name, "J", 5.08 if with_mp else 3.81, pins, (), bot_pins=bot,
+        footprint=fp, desc=desc, pin_verified="generic-connector-draft",
+    )
 
 
 def build(out_path, core_board_dir):
-    """Write lib/RWC_Arm_H.kicad_sym and return list of symbol names."""
+    """Write lib/RWC_Arm_H.kicad_sym (+ local 2-EP footprint) and return list of symbol names."""
     elec_dir = os.path.normpath(os.path.join(HERE, "..", ".."))
     core_h_lib = os.path.join(elec_dir, "core-board-h", "lib", "RWC_Core_H.kicad_sym")
     port_ab_lib = os.path.join(elec_dir, "port-boards-ab", "lib", "RWC_Port_AB.kicad_sym")
+
+    pretty_dir = os.path.join(os.path.dirname(out_path), FP_LIB + ".pretty")
+    core_h_build_lib.write_tps25982_footprint(pretty_dir)
+
     syms = []
 
     # 1. KiCad-derived symbols (CC BY-SA 4.0)
@@ -147,17 +175,19 @@ def build(out_path, core_board_dir):
     ))
     syms.append(_derive_from_embedded(
         core_board_dir, "Diode:SMF5V0A", "SMF15A",
-        desc="15 V TVS diode placeholder (derived from Diode:SMF5V0A; verify PDF)",
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        pin_verified="TBD-PINOUT",
+        desc="15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+        footprint="Diode_SMD:D_SOD-123F",
+        datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+        pin_verified="verified-datasheet",
     ))
 
-    # 2. Reused TBD-PINOUT rectangular drafts (pin-compatible with sibling RWC-H1A boards)
-    for name in ("TPS2557DRB", "TPS25982", "TS3USB221DRC", "USB2514B", "Crystal_24MHz_GND24"):
+    # 2. Verified datasheet IC symbols copied from sibling RWC-H1A libraries (0 TBD-PINOUT)
+    for name in ("TPS2557DRB", "TS3USB221DRC", "USB2514B", "Crystal_24MHz_GND24"):
         syms.append(_copy_from_lib(core_h_lib, name))
+    syms.append(_copy_from_lib(core_h_lib, "TPS25982", override_fp=TPS25982_FP_ID))
     syms.append(_copy_from_lib(port_ab_lib, "DS28E07"))
 
-    # 3. TCA9534 8-bit I2C I/O expander (TSSOP-16 / SOIC-16 placeholder; verify TI SCPS124)
+    # 3. TCA9534PWR 8-bit I2C I/O expander (TI SCPS124, TSSOP-16)
     syms.append(_box_symbol(
         "TCA9534", "U", 10.16,
         left_pins=[
@@ -180,19 +210,50 @@ def build(out_path, core_board_dir):
         ],
         top_pins=[("16", "VCC", "power_in")],
         bot_pins=[("8", "GND", "power_in")],
+        footprint="Package_SO:TSSOP-16_4.4x5mm_P0.65mm",
         datasheet="https://www.ti.com/lit/ds/symlink/tca9534.pdf",
-        desc="8-bit I2C/SMBus I/O expander, addr 0x20 when A2=A1=A0=0 (TBD-PINOUT; verify SCPS124)",
-        pin_verified="TBD-PINOUT",
+        desc="8-bit I2C/SMBus I/O expander, addr 0x20 when A2=A1=A0=0, TSSOP-16 (TI SCPS124)",
+        pin_verified="verified-datasheet",
         pad_y=3.81,
     ))
 
-    # 4. Generic draft connectors
-    syms.append(_conn_1row("Conn_01x02", 2, "2-pin generic connector (GH1.25-2P, W38 teach button)"))
-    syms.append(_conn_1row("Conn_01x03", 3, "3-pin generic connector (PH2.0-3P, W31 S1-S5 servo bus)"))
-    syms.append(_conn_1row("Conn_01x04", 4, "4-pin generic connector (GH1.25-4P, W37 OV2735 USB)"))
-    syms.append(_conn_1row("Conn_02x02", 4, "4-pin generic power connector (Mini-Fit Jr. 4P, W36 wrist)"))
-    syms.append(_conn_1row("Conn_02x03", 6, "6-pin generic power connector (Mini-Fit Jr. 6P, W30 shoulder)"))
-    syms.append(_conn_1row("Conn_01x08", 8, "8-pin generic signal connector (GH1.25-8P, W30 shoulder)"))
+    # 4. Connectors with verified KiCad 10 footprints (signal ordering remains draft per PR-001 3.1)
+    syms.append(_conn_1row(
+        "Conn_01x02_MountingPin", 2,
+        "Connector_JST:JST_GH_BM02B-GHS-TBT_1x02-1MP_P1.25mm_Vertical",
+        "2-pin JST GH 1.25 mm header with mounting tabs (W38 teach button; draft pin order)",
+        with_mp=True,
+    ))
+    syms.append(_conn_1row(
+        "Conn_01x03", 3,
+        "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
+        "3-pin JST PH 2.0 mm vertical header (W31 S1-S5 servo bus; verify pin 1/3 polarity)",
+        with_mp=False,
+    ))
+    syms.append(_conn_1row(
+        "Conn_01x04_MountingPin", 4,
+        "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+        "4-pin JST GH 1.25 mm header with mounting tabs (W37 OV2735 USB; draft pin order)",
+        with_mp=True,
+    ))
+    syms.append(_conn_1row(
+        "Conn_02x02", 4,
+        "Connector_Molex:Molex_Mini-Fit_Jr_5566-04A2_2x02_P4.20mm_Vertical",
+        "Mini-Fit Jr. 4P (2x2) wrist power header (W36; draft cavity order)",
+        with_mp=False,
+    ))
+    syms.append(_conn_1row(
+        "Conn_02x03", 6,
+        "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
+        "Mini-Fit Jr. 6P (2x3) shoulder power header (W30; matches JB1, draft order)",
+        with_mp=False,
+    ))
+    syms.append(_conn_1row(
+        "Conn_01x08_MountingPin", 8,
+        "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+        "8-pin JST GH 1.25 mm header with mounting tabs (W30 shoulder signal; matches JB2)",
+        with_mp=True,
+    ))
     syms.append(_copy_from_lib(port_ab_lib, "Conn_01x10_MountingPin"))
 
     lib = [

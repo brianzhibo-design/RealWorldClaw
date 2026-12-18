@@ -22,7 +22,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        'RWC-H1A 头部板原理图方框图（草案 HD-draft-0.1 · 整机 ×1）</text>' % FONT
+        'RWC-H1A 头部板原理图方框图（HD-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>' % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -64,7 +64,7 @@ def write_block_diagram(out_path, banner):
         "D1 SMF15A + D2 SMF5.0A",
         "C1 47µF + C2 10µF (留裕度)",
         "U1 TPD4E05U06 + D3/D4",
-        "U2 DS28E07 (head-h1a)",
+        "U2 DS28E07P+ (TSOC-6)",
         "*port-boards UB2 须留 DNP",
         "2.2 k 上拉在核心板 H",
     ], hdr_fill="#fef3c7", stroke="#d97706", hdr_text="#78350f")
@@ -84,15 +84,15 @@ def write_block_diagram(out_path, banner):
         "J8 GH1.25-4P (DNP): 备用 I²C",
     ], hdr_fill="#f1f5f9", stroke="#64748b", hdr_text="#334155")
 
-    _box(out, 570, 154, 356, 224, "USB2514B 四口集线器（U4 · 24 MHz）", [
-        "Y1 24 MHz + R7 12k 1% + VBUS_DET 2.5 V",
+    _box(out, 570, 154, 356, 224, "USB2514B-AEZC 四口集线器（U4 · 24 MHz）", [
+        "Y1 ABM8 24 MHz (27p) + R7 12k 1% + ~OCS1..4 10k PU",
         "上行: 核心板 H USB2514B DN1（经颈口）",
         "*DN1 → U5 USBLC6 → J3 (强制 1 口匹配 udev)",
         "DN2  → U6 USBLC6 → J4 (面部屏模块)",
         "DN3  → U7 USBLC6 → J5 (外置 USB 声卡)",
-        "DN4: NC 未用",
-        "每口标准草案线序: 1:+5V 2:D- 3:D+ 4:GND",
-        "!36 脚 SQFN 占位；主 BOM 暂未单列该芯片",
+        "DN4 / PRTPWR1..4: NC 未用 · TEST=GND",
+        "每口标准草案线序: 1:+5V 2:D- 3:D+ 4:GND (MP=GND)",
+        "!36 脚 SQFN 已按 DS00001692C 锁定；主 BOM 暂未单列",
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     _box(out, 570, 404, 356, 168, "外置成品模块说明（不自研 IC）", [
@@ -150,8 +150,8 @@ def write_block_diagram(out_path, banner):
     notes = [
         ("重要澄清：颈部舵机为 S7（偏航）/ S8（俯仰），非 S6/S7（S6 为 P1 夹爪）；面部屏与声卡均为外购成品 USB 模块，非本板直驱。", True),
         ("5 V 功耗提醒：head-h1a 清单 5 V 900 mA 稳态 / 1100 mA 峰值，逼近核心板 H 颈口 1.2 A eFuse（屏满亮 + 3 W 喇叭峰值须首台实测）。", False),
-        ("线束/BOM 缺口：cables.csv 尚未列出头部板 J5 至 USB TO AUDIO 的短 USB 线（建议补 W25b）；W26 顶部指示灯无 BOM 料与固件驱动，", False),
-        ("暂留 DNP（可参照 W10 取消）。4 个 TBD-PINOUT 符号（4 实例）待按原厂 PDF 核对；H1–H4 F30 精确孔距待从头内框 CAD 提取。", False),
+        ("已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w（SMF15A / DS28E07P+ / USB2514B-AEZC / ABM8）；", False),
+        ("仍待补：cables.csv 缺 W25b 短 USB 线；W26 顶灯无 BOM/驱动暂留 DNP；H1–H4 F30 精确孔距待取自头内框 CAD。", False),
     ]
     yy = 640
     for txt, bold in notes:

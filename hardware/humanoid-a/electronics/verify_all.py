@@ -57,6 +57,9 @@ BOARDS = [
 ERC_READY_BOARDS = [
     "core-board-h",
     "power-board",
+    "port-boards-ab",
+    "arm-board",
+    "head-board",
 ]
 
 KICAD_CLI_FALLBACKS = [

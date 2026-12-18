@@ -1,18 +1,21 @@
 status,qty,designators,value,lib_id,footprint,pin_verified,description,notes
 DRAFT - unpriced / not merged into main BOM,1,C1,100u/25V,Device:C,Capacitor_SMD:CP_Elec_6.3x7.7,verified-core-board-lib,Capacitor,Bulk cap; total board +12V cap kept well under 220 uF manifest limit for S1-S5 margin
-DRAFT - unpriced / not merged into main BOM,2,"C2,C23",10u/25V,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
-DRAFT - unpriced / not merged into main BOM,9,"C3,C5,C8,C10,C11,C15,C16,C21,C24",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C2,10u/25V,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,8,"C3,C5,C8,C11,C15,C16,C21,C24",100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
 DRAFT - unpriced / not merged into main BOM,2,"C4,C20",10u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
 DRAFT - unpriced / not merged into main BOM,1,C6,4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,
 DRAFT - unpriced / not merged into main BOM,1,C7,22u,Device:C,Capacitor_SMD:C_0805_2012Metric,verified-core-board-lib,Capacitor,
 DRAFT - unpriced / not merged into main BOM,3,"C9,C12,C22",1u,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
-DRAFT - unpriced / not merged into main BOM,2,"C13,C14",18p,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
+DRAFT - unpriced / not merged into main BOM,1,C10,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,USB2514B VDD33 decoupling
+DRAFT - unpriced / not merged into main BOM,2,"C13,C14",27p,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,NP0/C0G for CL=18 pF (Cstray~4 pF)
 DRAFT - unpriced / not merged into main BOM,2,"C17,C18",10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
 DRAFT - unpriced / not merged into main BOM,1,C19,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Wrist-port USB_GND isolation per PR-001 3.1 / W36
-DRAFT - unpriced / not merged into main BOM,1,C25,TBD-10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Soft-start slew for <=47 uF P1/V1 load
-DRAFT - unpriced / not merged into main BOM,1,C26,TBD-100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Overcurrent blanking timer
+DRAFT - unpriced / not merged into main BOM,1,C23,10u/25V,Device:C,Capacitor_SMD:C_1206_3216Metric,verified-core-board-lib,Capacitor,25 V X7R ceramic
+DRAFT - unpriced / not merged into main BOM,1,C25,2.2n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,"50 V X7R per SLVSEI3D: SR=2.41 V/ms (~5.2 ms rise, ~0.11 A inrush @ 47 uF)"
+DRAFT - unpriced / not merged into main BOM,1,C26,10n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Per SLVSEI3D: t_ITIMER = 0.98 V * 10 nF / 2.1 uA = 4.67 ms OC blanking
 DRAFT - unpriced / not merged into main BOM,1,C27,1u/25V,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,
-DRAFT - unpriced / not merged into main BOM,2,"D1,D9",SMF15A (TBD-PINOUT),RWC_Arm_H:SMF15A,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,15 V TVS diode (verify standoff/clamping vs 12.6 V max),
+DRAFT - unpriced / not merged into main BOM,1,C28,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,USB2514B VDDA33 decoupling
+DRAFT - unpriced / not merged into main BOM,2,"D1,D9",SMF15A,RWC_Arm_H:SMF15A,Diode_SMD:D_SOD-123F,verified-datasheet,"15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)",
 DRAFT - unpriced / not merged into main BOM,1,D2,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,
 DRAFT - unpriced / not merged into main BOM,1,D3,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Shoulder BUS_SERVO ESD
 DRAFT - unpriced / not merged into main BOM,1,D4,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Shoulder ID_1W ESD
@@ -20,21 +23,22 @@ DRAFT - unpriced / not merged into main BOM,1,D5,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode
 DRAFT - unpriced / not merged into main BOM,1,D6,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Wrist DET ESD
 DRAFT - unpriced / not merged into main BOM,1,D7,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),Wrist PREBREAK ESD
 DRAFT - unpriced / not merged into main BOM,1,D8,ESD5Z6.0T1G,Diode:ESD5Zxx,Diode_SMD:D_SOD-523,verified-core-board-lib,Unidirectional 6 V ESD diode (verify 14 V fault requirement),
-DRAFT - unpriced / not merged into main BOM,1,J1A,Mini-Fit_6P_W30,RWC_Arm_H:Conn_02x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,Mini-Fit Jr. 6P shoulder power connector (W30; matches JB1),"W30 from shoulder B-side JB1 (2x16 AWG 12V, 1x20 AWG 5V, 3x16 AWG GND)"
-DRAFT - unpriced / not merged into main BOM,1,J1B,GH1.25-8P_W30,RWC_Arm_H:Conn_01x08,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-8P shoulder signal connector (W30; matches JB2),W30 from shoulder B-side JB2 1:1 (pin 8 SPARE NC)
-DRAFT - unpriced / not merged into main BOM,1,J2,PH2.0-3P_W31,RWC_Arm_H:Conn_01x03,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,PH2.0-3P servo bus connector (W31 S1-S5; verify pin 1/3),"W31 to S1-S5 (1 Mbps 1-wire TTL, NOT RS485). Verify pin 1(GND)/3(BUS) vs ST3215!"
-DRAFT - unpriced / not merged into main BOM,1,J3A,Mini-Fit_4P_W36,RWC_Arm_H:Conn_02x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,Mini-Fit Jr. 4P wrist power connector (W36; 1x12V/1x5V/2xGND),"W36 wrist power (1=12V, 2=5V, 3-4=GND); bridges onto wrist A-side JA1 6 pads"
-DRAFT - unpriced / not merged into main BOM,1,J3B,GH1.25-10P_W36,RWC_Arm_H:Conn_01x10_MountingPin,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-10P wrist signal connector (W36; matches JA2),W36 to wrist A-side JA2 1:1 (pin 9 SPARE NC)
-DRAFT - unpriced / not merged into main BOM,1,J4,GH1.25-2P_W38,RWC_Arm_H:Conn_01x02,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-2P connector (W38 teach button),"W38 teach button (T07 6x6x5 tact; 1=SIG low-active, 2=GND)"
-DRAFT - unpriced / not merged into main BOM,1,J5,GH1.25-4P_W37,RWC_Arm_H:Conn_01x04,TBD_VERIFY_BEFORE_LAYOUT,generic-connector-draft,GH1.25-4P USB connector (W37 OV2735),"W37 wrist OV2735 camera (DN1 for udev *.2.1/*.3.1; 1=+5V,2=D-,3=D+,4=GND)"
+DRAFT - unpriced / not merged into main BOM,1,J1A,Mini-Fit_6P_W30,RWC_Arm_H:Conn_02x03,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical,generic-connector-draft,Mini-Fit Jr. 6P shoulder power connector (W30; matches JB1),"W30 from shoulder B-side JB1 (2x16 AWG 12V, 1x20 AWG 5V, 3x16 AWG GND)"
+DRAFT - unpriced / not merged into main BOM,1,J1B,GH1.25-8P_W30,RWC_Arm_H:Conn_01x08_MountingPin,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-8P shoulder signal connector (W30; matches JB2),"W30 from shoulder B-side JB2 1:1 (pin 8 SPARE NC, MP=GND)"
+DRAFT - unpriced / not merged into main BOM,1,J2,PH2.0-3P_W31,RWC_Arm_H:Conn_01x03,Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical,generic-connector-draft,PH2.0-3P servo bus connector (W31 S1-S5; verify pin 1/3),"W31 to S1-S5 (1 Mbps 1-wire TTL, NOT RS485). Verify pin 1(GND)/3(BUS) vs ST3215!"
+DRAFT - unpriced / not merged into main BOM,1,J3A,Mini-Fit_4P_W36,RWC_Arm_H:Conn_02x02,Connector_Molex:Molex_Mini-Fit_Jr_5566-04A2_2x02_P4.20mm_Vertical,generic-connector-draft,Mini-Fit Jr. 4P wrist power connector (W36; 1x12V/1x5V/2xGND),"W36 wrist power (1=12V, 2=5V, 3-4=GND); bridges onto wrist A-side JA1 6 pads"
+DRAFT - unpriced / not merged into main BOM,1,J3B,GH1.25-10P_W36,RWC_Arm_H:Conn_01x10_MountingPin,Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-10P wrist signal connector (W36; matches JA2),W36 to wrist A-side JA2 1:1 (pin 9 SPARE NC)
+DRAFT - unpriced / not merged into main BOM,1,J4,GH1.25-2P_W38,RWC_Arm_H:Conn_01x02_MountingPin,Connector_JST:JST_GH_BM02B-GHS-TBT_1x02-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-2P connector with shield tabs (W38 teach button),"W38 teach button (T07 6x6x5 tact; 1=SIG low-active, 2=GND, MP=GND)"
+DRAFT - unpriced / not merged into main BOM,1,J5,GH1.25-4P_W37,RWC_Arm_H:Conn_01x04_MountingPin,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-4P USB connector with shield tabs (W37 OV2735),"W37 wrist OV2735 camera (DN1 for udev *.2.1/*.3.1; 1=+5V,2=D-,3=D+,4=GND,MP=GND)"
 DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1008_2520Metric,verified-core-board-lib,Power inductor for 3.3 V buck,
+DRAFT - unpriced / not merged into main BOM,1,Q1,2N7002,Transistor_FET:2N7002,Package_TO_SOT_SMD:SOT-23,verified-core-board-lib,60 V 115 mA N-MOSFET (open-drain 12 V eFuse PG fault driver),Open-drain 12 V eFuse fault into wired-OR W_FLT_N
 DRAFT - unpriced / not merged into main BOM,1,R1,0R,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Single-point star tie at USB2514B VSS_EP; 1 ohm || 100 nF is on Core Board H
 DNP - optional / not in main BOM,1,R2,4.7k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,DNP: Core Board H owns 2.2 k pull-up; populate only if ~640 mm arm/wrist bus is slow
 DNP - optional / not in main BOM,1,R3,4.7k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,DNP: Core Board H owns 2.2 k pull-up
-DRAFT - unpriced / not merged into main BOM,6,"R4,R6,R7,R26,R27,R28",100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,7,"R4,R6,R7,R26,R27,R28,R35",100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
 DRAFT - unpriced / not merged into main BOM,1,R5,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
 DRAFT - unpriced / not merged into main BOM,6,"R8,R10,R11,R19,R21,R23",10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
-DRAFT - unpriced / not merged into main BOM,1,R9,12k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% bias resistor per DS00001692
+DRAFT - unpriced / not merged into main BOM,1,R9,12k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% bias resistor per DS00001692C
 DRAFT - unpriced / not merged into main BOM,1,R12,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Open-drain ~INT pull-up (unused by firmware)
 DRAFT - unpriced / not merged into main BOM,3,"R13,R14,R15",100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Prevent floating unused TCA9534 input
 DRAFT - unpriced / not merged into main BOM,1,R16,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Keep wrist 5 V OFF during POR/reset
@@ -43,21 +47,24 @@ DRAFT - unpriced / not merged into main BOM,1,R18,10k,Device:R,Resistor_SMD:R_04
 DRAFT - unpriced / not merged into main BOM,1,R20,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Debounce RC (tau ~0.1 ms)
 DRAFT - unpriced / not merged into main BOM,2,"R22,R25",1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
 DNP - optional / not in main BOM,1,R24,0R,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,DNP bypass: populate only if wrist pre-break switch is wired in series on DET
-DRAFT - unpriced / not merged into main BOM,1,R29,1,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Wrist-port USB_GND isolation per PR-001 3.1 / W36
-DRAFT - unpriced / not merged into main BOM,1,R30,TBD-1.2A,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Size 1.2 A limit per TPS2557 SLVS845
-DRAFT - unpriced / not merged into main BOM,1,R31,TBD-OVP1,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify ~14.5 V OVP per SLVSEW5
-DRAFT - unpriced / not merged into main BOM,1,R32,TBD-OVP2,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Verify ~14.5 V OVP per SLVSEW5
-DRAFT - unpriced / not merged into main BOM,1,R33,TBD-4A,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Size 4 A wrist limit per TPS25982 SLVSEW5
+DRAFT - unpriced / not merged into main BOM,1,R29,1,Device:R,Resistor_SMD:R_0805_2012Metric,verified-core-board-lib,Resistor,Wrist-port USB_GND isolation per PR-001 3.1 / W36
+DRAFT - unpriced / not merged into main BOM,1,R30,82.5k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% per TI SLVS931: 1.20 A min / 1.35 A nom / 1.55 A max
+DRAFT - unpriced / not merged into main BOM,1,R31,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Pull-up for TPS25982 open-drain PG
+DRAFT - unpriced / not merged into main BOM,1,R32,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% IMON sense load (0.243 V/A; 0.97 V @ 4 A)
+DRAFT - unpriced / not merged into main BOM,1,R33,365,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,1% per TI SLVSEI3D: ILIM = 1465/(365+0.11) = 4.01 A (UL 2367 >=182 ohm)
+DRAFT - unpriced / not merged into main BOM,1,R34,100,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,
+DRAFT - unpriced / not merged into main BOM,1,R36,10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Tie ~OCS1..4 HIGH (external wrist eFuse)
 DRAFT - unpriced / not merged into main BOM,1,U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-ch 0.5 pF ESD array (USB D+/D- + I2C SDA/SCL),Shoulder port USB + I2C ESD
-DRAFT - unpriced / not merged into main BOM,1,U2,DS28E07 (TBD-PINOUT),RWC_Arm_H:DS28E07,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"1-Wire 1 Kb EEPROM (arm-h1a VID=1 PID=4098, port_kind=2)",arm-h1a: VID=1 PID=4098 port_kind=2 h_flags=0x0F digest=55cdc8bef1746d0e
+DRAFT - unpriced / not merged into main BOM,1,U2,DS28E07P+,RWC_Arm_H:DS28E07,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm,verified-datasheet,1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; arm-h1a VID=1 PID=4098),arm-h1a: VID=1 PID=4098 port_kind=2 h_flags=0x0F digest=55cdc8bef1746d0e
 DRAFT - unpriced / not merged into main BOM,1,U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,5 V to 3.33 V 2 A synchronous buck regulator,
-DRAFT - unpriced / not merged into main BOM,1,U4,USB2514B (TBD-PINOUT),RWC_Arm_H:USB2514B,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,4-port USB 2.0 hub (36-pin draft; verify DS00001692; not in main BOM),"DN1=OV2735 (99-rwc.rules *.2.1 / *.3.1), DN2=wrist TS3USB221, DN3/4=NC"
+DRAFT - unpriced / not merged into main BOM,1,U4,USB2514B-AEZC,RWC_Arm_H:USB2514B,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm,verified-datasheet,"4-port USB 2.0 hub, 36-pin SQFN (Microchip DS00001692C; not in main BOM)","DN1=OV2735 (99-rwc.rules *.2.1 / *.3.1), DN2=wrist TS3USB221, DN3/4=NC; DS00001692C"
 DRAFT - unpriced / not merged into main BOM,1,U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,USB 2.0 ESD protection array,W37 OV2735 USB ESD
-DRAFT - unpriced / not merged into main BOM,1,U6,TCA9534 (TBD-PINOUT),RWC_Arm_H:TCA9534,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"8-bit I2C I/O expander, addr 0x20 (A2=A1=A0=0; verify SCPS124)","Addr 0x20 (A2=A1=A0=GND); core.cpp writes cfg=0xEE (P0,P4 out), out=0x00"
-DRAFT - unpriced / not merged into main BOM,3,"U7,U8,U11",74LVC1G97DBVR,74xGxx:74LVC1G97,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,Configurable 2:1 mux gate (used as inverter / NOR stage),
+DRAFT - unpriced / not merged into main BOM,1,U6,TCA9534PWR,RWC_Arm_H:TCA9534,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,verified-datasheet,"8-bit I2C I/O expander, addr 0x20, TSSOP-16 (TI SCPS124)","Addr 0x20 (A2=A1=A0=GND); core.cpp writes cfg=0xEE (P0,P4 out), out=0x00; TI SCPS124"
+DRAFT - unpriced / not merged into main BOM,3,"U7,U8,U11",74LVC1G97DBVR,74xGxx:74LVC1G97,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,Configurable 2:1 mux gate (used as inverter / AND-NOT / PG fault gate),
 DRAFT - unpriced / not merged into main BOM,2,"U9,U10",74LVC1G08DBVR,74xGxx:74LVC1G08,Package_TO_SOT_SMD:SOT-23-5,verified-core-board-lib,Single 2-input AND gate,
-DRAFT - unpriced / not merged into main BOM,1,U12,TS3USB221DRC (TBD-PINOUT),RWC_Arm_H:TS3USB221DRC,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,Wrist USB 2.0 1:2 switch (verify TI PDF),
-DRAFT - unpriced / not merged into main BOM,1,U13,TPS2557DRB (TBD-PINOUT),RWC_Arm_H:TPS2557DRB,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Wrist 5 V eFuse, 1.2 A target (verify SLVS845)",
-DRAFT - unpriced / not merged into main BOM,1,U14,TPS25982 (TBD-PINOUT),RWC_Arm_H:TPS25982,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,"Wrist 12 V eFuse, 4 A target (24-pin draft; verify SLVSEW5)",
+DRAFT - unpriced / not merged into main BOM,1,U12,TS3USB221DRCR,RWC_Arm_H:TS3USB221DRC,Package_SON:Texas_DRC0010J_ThermalVias,verified-datasheet,"Wrist USB 2.0 1:2 switch, VSON-10 + EPAD (TI SCDS220)",
+DRAFT - unpriced / not merged into main BOM,1,U13,TPS2557DRBR,RWC_Arm_H:TPS2557DRB,Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm_ThermalVias,verified-datasheet,"Wrist 5 V eFuse, 1.35 A nom / 1.20 A min (TI SLVS931, R30=82.5k 1%)",
+DRAFT - unpriced / not merged into main BOM,1,U14,TPS259824LNRGER,RWC_Arm_H:TPS25982,RWC_Arm_H:Texas_RGE0024_TPS25982_VQFN-24-2EP_4x4mm,verified-datasheet,"Wrist 12 V eFuse, 4.01 A, 16.9 V fixed OVLO, latch-off, 2-EP (TI SLVSEI3D)",
 DRAFT - unpriced / not merged into main BOM,1,U15,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-ch 0.5 pF ESD array (USB D+/D- + I2C SDA/SCL),Wrist port USB + I2C ESD
-DRAFT - unpriced / not merged into main BOM,1,Y1,24MHz (TBD-PINOUT),RWC_Arm_H:Crystal_24MHz_GND24,TBD_VERIFY_BEFORE_LAYOUT,TBD-PINOUT,24 MHz 4-pad crystal for USB2514B,
+DRAFT - unpriced / not merged into main BOM,1,U16,74LVC1G97DBVR,74xGxx:74LVC1G97,Package_TO_SOT_SMD:SOT-23-6,verified-core-board-lib,Configurable 2:1 mux gate (used as inverter / AND-NOT / PG fault gate),"WEF_FLT = W_EN_12V_EFF & ~WEF_PG (prevents false fault when 12 V disabled / T1,G1)"
+DRAFT - unpriced / not merged into main BOM,1,Y1,ABM8-24.000MHZ-B2-T,RWC_Arm_H:Crystal_24MHz_GND24,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm,verified-datasheet,24 MHz +/-20 ppm CL=18 pF 3225 crystal (Abracon),

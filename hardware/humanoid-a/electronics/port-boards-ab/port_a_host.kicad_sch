@@ -7,9 +7,9 @@
 	(title_block
 		(title "RealWorldClaw RWC-H1A A/B 15-Pin Port Boards — A-Side Host")
 		(date "2026-12-18")
-		(rev "AB-draft-0.1")
+		(rev "AB-draft-0.2")
 		(company "RealWorldClaw")
-		(comment 1 "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
+		(comment 1 "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT; 15-pin XY/order provisional) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.")
 		(comment 2 "Page 2: A-side host port board (1.6 mm, 4-layer 2 oz ENIG)")
 	)
 	(lib_symbols
@@ -1951,7 +1951,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical"
 				(at 0 -19.05 0)
 				(effects
 					(font
@@ -2228,7 +2228,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:H_RearPad_6P_PWR"
 				(at 0 -13.97 0)
 				(effects
 					(font
@@ -2246,7 +2246,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "6-pin power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)"
+			(property "Description" "6-pin rear power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)"
 				(at 0 -13.97 0)
 				(effects
 					(font
@@ -2415,7 +2415,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:H_Pogo_15P_A_Provisional"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2424,7 +2424,7 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" ""
+			(property "Datasheet" "https://www.mill-max.com/products/new/spring-loaded-pins"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2433,7 +2433,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "A-side 15-pin H-interface pogo array (6x 0853-0 + 8x 0907-1 + 1x 0907-0; PROVISIONAL pinout)"
+			(property "Description" "A-side 15-pin H-interface pogo array (6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET; provisional XY/numbering)"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2442,7 +2442,7 @@
 					(hide yes)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
+			(property "Pin_Verified" "provisional-mech-interface"
 				(at 0 -34.29 0)
 				(effects
 					(font
@@ -2770,7 +2770,7 @@
 					)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "Diode_SMD:D_SOD-123F"
 				(at 0 -5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2781,7 +2781,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://www.vishay.com/doc?85881"
+			(property "Datasheet" "https://www.vishay.com/docs/85881/smfseries.pdf"
 				(at -1.27 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2792,7 +2792,7 @@
 					)
 				)
 			)
-			(property "Description" "15 V unidirectional TVS diode placeholder (TBD-PINOUT: verify standoff/clamping & polarity)"
+			(property "Description" "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2825,7 +2825,7 @@
 					)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
+			(property "Pin_Verified" "verified-datasheet"
 				(at 0 0 0)
 				(effects
 					(font
@@ -2932,7 +2932,7 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+			(property "Footprint" "RWC_Port_AB:SW_Micro_Omron_D2F-01F_THT"
 				(at 0 -10.16 0)
 				(effects
 					(font
@@ -2941,7 +2941,7 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" ""
+			(property "Datasheet" "https://omronfs.omron.com/en_US/ecb/products/pdf/en-d2f.pdf"
 				(at 0 -10.16 0)
 				(effects
 					(font
@@ -2950,7 +2950,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "Subminiature NC pre-break microswitch (P07 D2F 5.8x12.8 class; TBD-PINOUT: verify terminal order)"
+			(property "Description" "Omron D2F-01F SPDT subminiature microswitch (0.1 A 30 VDC gold crossbar, 0.74 N, 1=COM 2=NO 3=NC)"
 				(at 0 -10.16 0)
 				(effects
 					(font
@@ -2959,7 +2959,7 @@
 					(hide yes)
 				)
 			)
-			(property "Pin_Verified" "TBD-PINOUT"
+			(property "Pin_Verified" "verified-datasheet"
 				(at 0 -10.16 0)
 				(effects
 					(font
@@ -3003,7 +3003,7 @@
 				(pin passive line
 					(at 8.89 2.54 180)
 					(length 2.54)
-					(name "NC"
+					(name "NO"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -3021,7 +3021,7 @@
 				(pin passive line
 					(at 8.89 -2.54 180)
 					(length 2.54)
-					(name "NO"
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -3246,7 +3246,7 @@
 		(uuid "75a2ee75-c104-5511-97b8-826025d6aff4")
 	)
 	(no_connect
-		(at 176.53 167.64)
+		(at 176.53 162.56)
 		(uuid "ce4d2531-f0f3-5723-ae3d-1c002f6c1f3c")
 	)
 	(no_connect
@@ -3557,8 +3557,8 @@
 	)
 	(wire
 		(pts
-			(xy 176.53 162.56)
-			(xy 181.61 162.56)
+			(xy 176.53 167.64)
+			(xy 181.61 167.64)
 		)
 		(stroke
 			(width 0)
@@ -4234,7 +4234,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:H_RearPad_6P_PWR"
 			(at 40.64 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -4812,7 +4812,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical"
 			(at 40.64 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -5007,8 +5007,8 @@
 				)
 			)
 		)
-		(property "Value" "SMF15A (TBD-PINOUT)"
-			(at 168.7496 48.0837 90)
+		(property "Value" "SMF15A"
+			(at 161.3138 48.0837 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -5017,7 +5017,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Diode_SMD:D_SOD-123F"
 			(at 154.94 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -5028,7 +5028,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.vishay.com/doc?85881"
+		(property "Datasheet" "https://www.vishay.com/docs/85881/smfseries.pdf"
 			(at 154.94 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -5039,7 +5039,7 @@
 				)
 			)
 		)
-		(property "Description" "15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault)"
+		(property "Description" "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)"
 			(at 154.94 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -5050,7 +5050,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "verified-datasheet"
 			(at 154.94 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -6434,7 +6434,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "D2F_NC (TBD-PINOUT)"
+		(property "Value" "D2F-01F"
 			(at 161.29 159.385 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6445,7 +6445,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:SW_Micro_Omron_D2F-01F_THT"
 			(at 167.64 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6456,7 +6456,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://omronfs.omron.com/en_US/ecb/products/pdf/en-d2f.pdf"
 			(at 167.64 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6467,7 +6467,7 @@
 				)
 			)
 		)
-		(property "Description" "P07 release pre-break NC microswitch (5.8x12.8, verify terminals)"
+		(property "Description" "Omron D2F-01F pre-break NC microswitch (0.1 A 30 VDC gold crossbar, 1=COM 2=NO 3=NC)"
 			(at 167.64 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6478,7 +6478,7 @@
 				)
 			)
 		)
-		(property "Notes" "P07 D2F NC: closed when locked, opens BEFORE unlatching on release press"
+		(property "Notes" "P07 Omron D2F-01F (1=COM, 2=NO unused, 3=NC): closed when locked, opens BEFORE unlatching"
 			(at 167.64 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6489,7 +6489,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "verified-datasheet"
 			(at 167.64 165.1 0)
 			(hide yes)
 			(show_name no)
@@ -6520,7 +6520,7 @@
 	)
 	(symbol
 		(lib_id "RWC_Port_AB:A_GND")
-		(at 181.61 162.56 0)
+		(at 181.61 167.64 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6530,7 +6530,7 @@
 		(dnp no)
 		(uuid "57b02c11-3221-5433-aa0b-8fad703b09d5")
 		(property "Reference" "#PWR0118"
-			(at 181.61 162.56 0)
+			(at 181.61 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6541,7 +6541,7 @@
 			)
 		)
 		(property "Value" "A_GND"
-			(at 181.61 159.004 0)
+			(at 181.61 164.084 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6551,7 +6551,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 181.61 162.56 0)
+			(at 181.61 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6562,7 +6562,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 181.61 162.56 0)
+			(at 181.61 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6573,7 +6573,7 @@
 			)
 		)
 		(property "Description" "A-side host port board power GND (derived from power:GND)"
-			(at 181.61 162.56 0)
+			(at 181.61 167.64 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6808,7 +6808,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_Pad"
 			(at 149.86 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -6908,7 +6908,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_Pad"
 			(at 165.1 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -7008,7 +7008,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_Pad"
 			(at 180.34 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -7108,7 +7108,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_Pad"
 			(at 195.58 198.12 0)
 			(hide yes)
 			(show_name no)
@@ -7707,7 +7707,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Value" "H_POGO_15P (TBD-PINOUT)"
+		(property "Value" "H_POGO_15P"
 			(at 337.82 76.835 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7718,7 +7718,7 @@
 				(justify left bottom)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "RWC_Port_AB:H_Pogo_15P_A_Provisional"
 			(at 347.98 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -7729,7 +7729,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.mill-max.com/products/new/spring-loaded-pins"
 			(at 347.98 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -7740,7 +7740,7 @@
 				)
 			)
 		)
-		(property "Description" "6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET (PROVISIONAL)"
+		(property "Description" "6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET (provisional XY/numbering)"
 			(at 347.98 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -7762,7 +7762,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "provisional-mech-interface"
 			(at 347.98 106.68 0)
 			(hide yes)
 			(show_name no)

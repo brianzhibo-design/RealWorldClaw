@@ -1,12 +1,15 @@
-"""Build lib/RWC_Port_AB.kicad_sym containing only symbols used by A/B 15-pin Port Boards.
+"""Build lib/RWC_Port_AB.kicad_sym and original CERN-OHL-W-2.0 footprints for A/B Port Boards.
 
-- Isolated power symbols (A_12V, A_5V, A_GND, B_12V, B_5V, B_GND) are derived from
-  embedded power:+5V / power:GND inside hardware/core-board/*.kicad_sch (CC BY-SA 4.0)
-  so A-side (host PCB) and B-side (module PCB) remain electrically separate net domains.
-- SMF15A is derived from embedded Diode:SMF5V0A (TBD-PINOUT / TBD_VERIFY_BEFORE_LAYOUT).
-- H_Pogo_15P_A, H_Pad_15P_B, SW_Micro_NC_D2F, and DS28E07 are clean rectangular functional
-  drafts marked Pin_Verified="TBD-PINOUT" and Footprint="TBD_VERIFY_BEFORE_LAYOUT".
-- Conn_02x03, Conn_01x08, and Conn_01x10_MountingPin are generic draft connectors.
+- Isolated power symbols (A_12V, A_5V, A_GND, B_12V, B_5V, B_GND) and SMF15A are derived
+  from embedded KiCad 10 symbols inside hardware/core-board/*.kicad_sch (CC BY-SA 4.0).
+- All previously TBD-PINOUT parts are locked to verified manufacturer datasheets or
+  project-local footprints (0 TBD-PINOUT):
+    * SMF15A (Vishay Doc 85881, SOD-123FL -> Diode_SMD:D_SOD-123F)
+    * DS28E07P+ (Analog Devices / Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC)
+    * Omron D2F-01F (Omron D2F datasheet, 5.08 mm THT: 1=COM, 2=NO, 3=NC; 0.1 A gold contacts)
+    * H_Pogo_15P_A / H_Pad_15P_B (Mill-Max 0853-0 / 0907-1 / 0907-0; provisional 1-15 XY &
+      numbering lock during PCB/CAD layout)
+- Original footprints in lib/RWC_Port_AB.pretty/ are licensed under CERN-OHL-W-2.0.
 """
 import copy
 import os
@@ -24,6 +27,13 @@ from sexp import Sym, dump, find_all  # noqa: E402
 
 S = Sym
 SYM_VERSION = "20251024"
+FP_LIB = "RWC_Port_AB"
+
+FP_POGO_15P = "H_Pogo_15P_A_Provisional"
+FP_PAD_15P = "H_Pad_15P_B_Provisional"
+FP_SW_D2F = "SW_Micro_Omron_D2F-01F_THT"
+FP_REAR_6P = "H_RearPad_6P_PWR"
+FP_REAR_8P = "H_RearPad_8P_SIG"
 
 # Provisional 15-pin H-interface mapping (PR-001 3.1 leaves pins unnumbered; freeze w/ CAD/PCB).
 # (pin_num, pin_name, tier_note)
@@ -67,8 +77,8 @@ def _pin(num, name, etype, x, y, angle, length=2.54):
 
 
 def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=(),
-                footprint="TBD_VERIFY_BEFORE_LAYOUT", datasheet="", desc="",
-                pin_verified="TBD-PINOUT", step=2.54, pad_y=2.54, pin_len=2.54):
+                footprint="", datasheet="", desc="",
+                pin_verified="verified-datasheet", step=2.54, pad_y=2.54, pin_len=2.54):
     n_side = max(len(left_pins), len(right_pins), 1)
     span_y = (n_side - 1) * step
     half_h = round((span_y / 2.0 + pad_y) / 1.27) * 1.27
@@ -119,7 +129,8 @@ def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=
     ]
 
 
-def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None, pin_verified=None):
+def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None,
+                          datasheet=None, pin_verified=None):
     sym = load_from_embedded(core_board_dir, lib_id).node
     old_name = lib_id.split(":", 1)[1]
     sym[1] = new_name
@@ -133,14 +144,166 @@ def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pin_verified is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pin_verified, 0, 0, hide=True))
     return sym
 
 
+def _write_fp(pretty_dir, name, descr, tags, attr, body_lines, pad_lines, ref_y=-4.0, val_y=4.0):
+    os.makedirs(pretty_dir, exist_ok=True)
+    path = os.path.join(pretty_dir, name + ".kicad_mod")
+    lines = [
+        '(footprint "%s"' % name,
+        '\t(version 20260206)',
+        '\t(generator "rwc_port_ab_build_lib")',
+        '\t(layer "F.Cu")',
+        '\t(descr "%s")' % descr,
+        '\t(tags "%s")' % tags,
+        '\t(property "Reference" "REF**"',
+        '\t\t(at 0 %.2f 0)' % ref_y,
+        '\t\t(layer "F.SilkS")',
+        '\t\t(effects (font (size 1 1) (thickness 0.15)))',
+        '\t)',
+        '\t(property "Value" "%s"' % name,
+        '\t\t(at 0 %.2f 0)' % val_y,
+        '\t\t(layer "F.Fab")',
+        '\t\t(effects (font (size 1 1) (thickness 0.15)))',
+        '\t)',
+        '\t(attr %s)' % attr,
+        '\t(duplicate_pad_numbers_are_jumpers no)',
+    ] + body_lines + pad_lines + ['\t(embedded_fonts no)', ')']
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def write_local_footprints(pretty_dir):
+    """Write original CERN-OHL-W-2.0 KiCad 10 footprints for A/B Port Boards."""
+    paths = []
+
+    # 1. Omron D2F-01F straight PCB-terminal SPDT microswitch (12.8 x 5.8 mm body,
+    #    3x 1.2 mm holes at 5.08 mm pitch: 1=COM closest to plunger, 2=NO center, 3=NC far).
+    paths.append(_write_fp(
+        pretty_dir, FP_SW_D2F,
+        "Omron D2F-01F SPDT subminiature microswitch, 12.8x5.8 mm body, 5.08 mm THT pitch "
+        "(1=COM plunger-side, 2=NO center, 3=NC far; 0.1 A 30 VDC gold crossbar contacts; Omron D2F datasheet)",
+        "Omron D2F-01F microswitch SPDT THT 5.08mm",
+        "through_hole",
+        [
+            '\t(fp_rect (start -1.32 -2.9) (end 11.48 2.9) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+            '\t(fp_rect (start -1.42 -3.0) (end 11.58 3.0) (stroke (width 0.15) (type solid)) (fill none) (layer "F.SilkS"))',
+            '\t(fp_rect (start -1.82 -3.4) (end 11.98 3.4) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+            '\t(fp_circle (center 0 -3.5) (end 0.25 -3.5) (stroke (width 0.15) (type solid)) (fill solid) (layer "F.SilkS"))',
+        ],
+        [
+            '\t(pad "1" thru_hole rect (at 0 0) (size 2.2 2.2) (drill 1.2) (layers "*.Cu" "*.Mask"))',
+            '\t(pad "2" thru_hole circle (at 5.08 0) (size 2.2 2.2) (drill 1.2) (layers "*.Cu" "*.Mask"))',
+            '\t(pad "3" thru_hole circle (at 10.16 0) (size 2.2 2.2) (drill 1.2) (layers "*.Cu" "*.Mask"))',
+        ],
+        ref_y=-4.5, val_y=4.5,
+    ))
+
+    # 2. A-side 15-pin H-interface pogo array (PROVISIONAL XY inside Phi41.6 mm envelope;
+    #    6x Mill-Max 0853-0 power pins 1-6 + 8x 0907-1 signal pins 7-9,11-15 + 1x 0907-0 short DET pin 10).
+    pogo_xy = [
+        # Power cluster (pins 1-6, 4.0 mm provisional pitch)
+        ("1", -10.0, -5.0, 2.8, 1.8), ("2", -6.0, -5.0, 2.8, 1.8), ("3", -2.0, -5.0, 2.8, 1.8),
+        ("4", -10.0, 5.0, 2.8, 1.8), ("5", -6.0, 5.0, 2.8, 1.8), ("6", -2.0, 5.0, 2.8, 1.8),
+        # Signal cluster (pins 7-15, 2.54 mm provisional pitch)
+        ("7", 4.0, -6.35, 1.9, 1.0), ("8", 4.0, -3.81, 1.9, 1.0), ("9", 4.0, -1.27, 1.9, 1.0),
+        ("10", 4.0, 1.27, 1.9, 1.0), ("11", 4.0, 3.81, 1.9, 1.0), ("12", 4.0, 6.35, 1.9, 1.0),
+        ("13", 9.08, -2.54, 1.9, 1.0), ("14", 9.08, 0.0, 1.9, 1.0), ("15", 9.08, 2.54, 1.9, 1.0),
+    ]
+    paths.append(_write_fp(
+        pretty_dir, FP_POGO_15P,
+        "RWC-H1A A-side 15-pin H-interface pogo array (6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET). "
+        "PROVISIONAL XY & 1-15 numbering: lock exact coordinates to mechanical CAD during PCB layout.",
+        "RWC-H1A H-interface 15-pin pogo provisional",
+        "through_hole",
+        [
+            '\t(fp_circle (center 0 0) (end 20.8 0) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+            '\t(fp_circle (center 0 0) (end 21.3 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+        ],
+        [
+            '\t(pad "%s" thru_hole circle (at %.2f %.2f) (size %.2f %.2f) (drill %.2f) (layers "*.Cu" "*.Mask"))'
+            % (n, x, y, sz, sz, dr)
+            for n, x, y, sz, dr in pogo_xy
+        ],
+        ref_y=-22.5, val_y=22.5,
+    ))
+
+    # 3. B-side 15-pin ENIG mating pad array (mirrored X to mate A-side; PROVISIONAL XY;
+    #    pins 4-6 carry P08 Phi2.8x0.5 mm gold-plated copper target discs).
+    paths.append(_write_fp(
+        pretty_dir, FP_PAD_15P,
+        "RWC-H1A B-side 15-pin H-interface ENIG target pad array (pins 4-6 carry P08 0.5 mm copper target). "
+        "PROVISIONAL XY & 1-15 numbering: lock exact mirrored coordinates to mechanical CAD during PCB layout.",
+        "RWC-H1A H-interface 15-pin ENIG pad provisional",
+        "smd",
+        [
+            '\t(fp_circle (center 0 0) (end 20.8 0) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+            '\t(fp_circle (center 0 0) (end 21.3 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+        ],
+        [
+            '\t(pad "%s" smd circle (at %.2f %.2f) (size %.2f %.2f) (layers "F.Cu" "F.Mask"))'
+            % (n, -x, y, 3.0 if int(n) <= 6 else 2.0, 3.0 if int(n) <= 6 else 2.0)
+            for n, x, y, _, _ in pogo_xy
+        ],
+        ref_y=-22.5, val_y=22.5,
+    ))
+
+    # 4. Rear 6-pad high-current wire-solder bank (JA1 inside A-side Phi14 exit / JB1 on B2 power board)
+    paths.append(_write_fp(
+        pretty_dir, FP_REAR_6P,
+        "RWC-H1A 6-pad rear power wire-solder bank (Phi2.6 mm ENIG pads for 16/20 AWG harness; "
+        "provisional pitch, lock to Phi14 exit hole during PCB layout)",
+        "RWC-H1A rear power solder pads 6P",
+        "smd",
+        [
+            '\t(fp_rect (start -5.5 -4.0) (end 5.5 4.0) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+            '\t(fp_rect (start -6.0 -4.5) (end 6.0 4.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+        ],
+        [
+            '\t(pad "1" smd circle (at -3.6 -1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+            '\t(pad "2" smd circle (at 0.0 -1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+            '\t(pad "3" smd circle (at 3.6 -1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+            '\t(pad "4" smd circle (at -3.6 1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+            '\t(pad "5" smd circle (at 0.0 1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+            '\t(pad "6" smd circle (at 3.6 1.8) (size 2.6 2.6) (layers "F.Cu" "F.Mask"))',
+        ],
+        ref_y=-5.5, val_y=5.5,
+    ))
+
+    # 5. Rear 8-pad signal wire-solder bank (JB2 on B1 signal board for GH1.25-8P module harness)
+    paths.append(_write_fp(
+        pretty_dir, FP_REAR_8P,
+        "RWC-H1A 8-pad rear signal wire-solder bank on B1 signal pad board (28/30 AWG harness M; "
+        "provisional pitch, lock during PCB layout)",
+        "RWC-H1A rear signal solder pads 8P",
+        "smd",
+        [
+            '\t(fp_rect (start -7.8 -1.6) (end 7.8 1.6) (stroke (width 0.12) (type solid)) (fill none) (layer "F.Fab"))',
+            '\t(fp_rect (start -8.3 -2.1) (end 8.3 2.1) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))',
+        ],
+        [
+            '\t(pad "%d" smd rect (at %.2f 0) (size 1.2 2.0) (layers "F.Cu" "F.Mask"))'
+            % (i + 1, -7.0 + i * 2.0)
+            for i in range(8)
+        ],
+        ref_y=-3.2, val_y=3.2,
+    ))
+
+    return paths
+
+
 def build(out_path, core_board_dir):
-    """Write lib/RWC_Port_AB.kicad_sym and return list of symbol names."""
+    """Write lib/RWC_Port_AB.kicad_sym (+ local footprints) and return list of symbol names."""
+    pretty_dir = os.path.join(os.path.dirname(out_path), FP_LIB + ".pretty")
+    write_local_footprints(pretty_dir)
+
     syms = []
 
     # 1. Separate A-side and B-side global power symbols (CC BY-SA 4.0)
@@ -154,12 +317,13 @@ def build(out_path, core_board_dir):
     ):
         syms.append(_derive_from_embedded(core_board_dir, base, name, desc=desc))
 
-    # 2. SMF15A TVS (CC BY-SA 4.0, TBD-PINOUT)
+    # 2. SMF15A TVS (CC BY-SA 4.0, Vishay Doc 85881, SOD-123FL)
     syms.append(_derive_from_embedded(
         core_board_dir, "Diode:SMF5V0A", "SMF15A",
-        desc="15 V unidirectional TVS diode placeholder (TBD-PINOUT: verify standoff/clamping & polarity)",
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        pin_verified="TBD-PINOUT",
+        desc="15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+        footprint="Diode_SMD:D_SOD-123F",
+        datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+        pin_verified="verified-datasheet",
     ))
 
     # 3. 15-pin H-interface spring-pin array (A-side) and mating ENIG pad array (B-side)
@@ -167,48 +331,58 @@ def build(out_path, core_board_dir):
     syms.append(_box_symbol(
         "H_Pogo_15P_A", "PA", 10.16,
         left_pins=pin_tuples, right_pins=[],
-        desc="A-side 15-pin H-interface pogo array (6x 0853-0 + 8x 0907-1 + 1x 0907-0; PROVISIONAL pinout)",
-        pin_verified="TBD-PINOUT", step=3.81, pad_y=2.54,
+        footprint=FP_LIB + ":" + FP_POGO_15P,
+        datasheet="https://www.mill-max.com/products/new/spring-loaded-pins",
+        desc="A-side 15-pin H-interface pogo array (6x Mill-Max 0853-0 + 8x 0907-1 + 1x 0907-0 short DET; provisional XY/numbering)",
+        pin_verified="provisional-mech-interface", step=3.81, pad_y=2.54,
     ))
     syms.append(_box_symbol(
         "H_Pad_15P_B", "PB", 10.16,
         left_pins=[], right_pins=pin_tuples,
-        desc="B-side 15-pin H-interface ENIG pad array (+0.5 mm P08 copper target on GND_1..3; PROVISIONAL)",
-        pin_verified="TBD-PINOUT", step=3.81, pad_y=2.54,
+        footprint=FP_LIB + ":" + FP_PAD_15P,
+        desc="B-side 15-pin H-interface ENIG pad array (+0.5 mm P08 copper target on GND_1..3; provisional XY/numbering)",
+        pin_verified="provisional-mech-interface", step=3.81, pad_y=2.54,
     ))
 
-    # 4. Pre-break NC microswitch (P07 D2F class, TBD-PINOUT)
+    # 4. Omron D2F-01F pre-break SPDT microswitch (5.08 mm THT: 1=COM plunger-side, 2=NO center, 3=NC far)
     syms.append(_box_symbol(
         "SW_Micro_NC_D2F", "SW", 6.35,
         left_pins=[("1", "COM", "passive")],
-        right_pins=[("2", "NC", "passive"), ("3", "NO", "passive")],
-        desc="Subminiature NC pre-break microswitch (P07 D2F 5.8x12.8 class; TBD-PINOUT: verify terminal order)",
-        pin_verified="TBD-PINOUT", step=5.08, pad_y=2.54,
+        right_pins=[("2", "NO", "passive"), ("3", "NC", "passive")],
+        footprint=FP_LIB + ":" + FP_SW_D2F,
+        datasheet="https://omronfs.omron.com/en_US/ecb/products/pdf/en-d2f.pdf",
+        desc="Omron D2F-01F SPDT subminiature microswitch (0.1 A 30 VDC gold crossbar, 0.74 N, 1=COM 2=NO 3=NC)",
+        pin_verified="verified-datasheet", step=5.08, pad_y=2.54,
     ))
 
-    # 5. DS28E07 1-Wire 1 Kb EEPROM (optional on-plug ID footprint, TBD-PINOUT)
+    # 5. DS28E07P+ 1-Wire 1 Kb EEPROM (Analog Devices / Maxim Doc 19-5788, TSOC-6: 1=GND, 2=IO, 3-6=NC)
     syms.append(_box_symbol(
-        "DS28E07", "U", 6.35,
-        left_pins=[("1", "IO", "bidirectional")],
-        right_pins=[],
-        bot_pins=[("2", "GND", "power_in")],
-        desc="1-Wire 1 Kb EEPROM functional placeholder (TBD-PINOUT: select TSOC-6/TDFN-6/TO-92 PDF)",
-        pin_verified="TBD-PINOUT",
+        "DS28E07", "U", 7.62,
+        left_pins=[("2", "IO", "bidirectional")],
+        right_pins=[("3", "NC", "no_connect"), ("4", "NC", "no_connect"),
+                    ("5", "NC", "no_connect"), ("6", "NC", "no_connect")],
+        bot_pins=[("1", "GND", "power_in")],
+        footprint="Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+        datasheet="https://www.analog.com/media/en/technical-documentation/data-sheets/DS28E07.pdf",
+        desc="1024-bit 1-Wire EEPROM, TSOC-6 (Analog Devices / Maxim DS28E07P+, Doc 19-5788: 1=GND, 2=IO, 3-6=NC)",
+        pin_verified="verified-datasheet",
     ))
 
-    # 6. Generic cable-side connectors / solder-pad headers (draft pin order)
+    # 6. Cable-side solder-pad banks & GH1.25-10P header (signal order remains draft per PR-001 3.1)
     syms.append(_box_symbol(
         "Conn_02x03", "J", 6.35,
         left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, 7)],
         right_pins=[],
-        desc="6-pin power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)",
+        footprint=FP_LIB + ":" + FP_REAR_6P,
+        desc="6-pin rear power solder-pad bank matching Mini-Fit Jr. 6P (draft pin order; PR-001 3.1 unnumbered)",
         pin_verified="generic-connector-draft",
     ))
     syms.append(_box_symbol(
         "Conn_01x08", "J", 6.35,
         left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, 9)],
         right_pins=[],
-        desc="8-pin signal solder-pad bank matching GH1.25-8P module harness M (draft pin order)",
+        footprint=FP_LIB + ":" + FP_REAR_8P,
+        desc="8-pin rear signal solder-pad bank matching GH1.25-8P module harness M (draft pin order)",
         pin_verified="generic-connector-draft",
     ))
     syms.append(_box_symbol(
@@ -216,6 +390,7 @@ def build(out_path, core_board_dir):
         left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, 11)],
         right_pins=[],
         bot_pins=[("MP", "MountPin", "passive")],
+        footprint="Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical",
         desc="GH1.25-10P signal connector with shield tabs matching Core Board H J10B-J13B (draft pin order)",
         pin_verified="generic-connector-draft",
     ))

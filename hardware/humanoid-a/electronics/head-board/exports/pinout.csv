@@ -15,7 +15,7 @@ C7,22u,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0805_2
 C7,22u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
 C8,100n,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C8,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C9,1u,Device:C,/,1,,passive,Net-(C9-Pad1),verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C9,1u,Device:C,/,1,,passive,HUB_PLLFILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C9,1u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C10,100n,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C10,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
@@ -23,62 +23,70 @@ C11,100n,Device:C,/,1,,passive,HUB_RST_N,verified-core-board-lib,Capacitor_SMD:C
 C11,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C12,1u,Device:C,/,1,,passive,HUB_CRFILT,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C12,1u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C13,18p,Device:C,/,1,,passive,HUB_XI,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C13,18p,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C14,18p,Device:C,/,1,,passive,HUB_XO,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C14,18p,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-D1,SMF15A (TBD-PINOUT),RWC_Head_H:SMF15A,/,1,A1,passive,+12V,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-D1,SMF15A (TBD-PINOUT),RWC_Head_H:SMF15A,/,2,A2,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+C13,27p,Device:C,/,1,,passive,HUB_XI,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C13,27p,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C14,27p,Device:C,/,1,,passive,HUB_XO,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C14,27p,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C15,100n,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C15,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+D1,SMF15A,RWC_Head_H:SMF15A,/,1,A1,passive,+12V,verified-datasheet,Diode_SMD:D_SOD-123F
+D1,SMF15A,RWC_Head_H:SMF15A,/,2,A2,passive,GND,verified-datasheet,Diode_SMD:D_SOD-123F
 D2,SMF5.0A,Diode:SMF5V0A,/,1,A1,passive,+5V,verified-core-board-lib,Diode_SMD:D_SOD-123F
 D2,SMF5.0A,Diode:SMF5V0A,/,2,A2,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-123F
 D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,BUS_SERVO,verified-core-board-lib,Diode_SMD:D_SOD-523
 D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
 D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,ID_1W,verified-core-board-lib,Diode_SMD:D_SOD-523
 D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
-H1,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
-H2,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
-H3,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
-H4,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,1,Pin_1,passive,+12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,2,Pin_2,passive,+12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,3,Pin_3,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,5,Pin_5,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,6,Pin_6,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,1,Pin_1,passive,USB_UP_DP_IN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,2,Pin_2,passive,USB_UP_DN_IN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,3,Pin_3,passive,USB_GND_IN,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,4,Pin_4,passive,BUS_SERVO,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,5,Pin_5,passive,ID_1W,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,6,Pin_6,passive,I2C_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,7,Pin_7,passive,I2C_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08,/,8,Pin_8,passive,NC,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,1,Pin_1,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,2,Pin_2,passive,+12V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,3,Pin_3,passive,BUS_SERVO,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04,/,1,Pin_1,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04,/,2,Pin_2,passive,Net-(J3-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04,/,3,Pin_3,passive,Net-(J3-Pad3),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04,/,1,Pin_1,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04,/,2,Pin_2,passive,Net-(J4-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04,/,3,Pin_3,passive,Net-(J4-Pad3),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04,/,1,Pin_1,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04,/,2,Pin_2,passive,Net-(J5-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04,/,3,Pin_3,passive,Net-(J5-Pad3),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J6,PH2.0-2P_W25,RWC_Head_H:Conn_01x02,/,1,Pin_1,passive,SPK_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J6,PH2.0-2P_W25,RWC_Head_H:Conn_01x02,/,2,Pin_2,passive,SPK_N,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J6B,PH2.0-2P_AUD_IN,RWC_Head_H:Conn_01x02,/,1,Pin_1,passive,SPK_P,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J6B,PH2.0-2P_AUD_IN,RWC_Head_H:Conn_01x02,/,2,Pin_2,passive,SPK_N,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03,/,1,Pin_1,passive,+5V,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03,/,2,Pin_2,passive,Net-(J7-Pad2),generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03,/,3,Pin_3,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04,/,1,Pin_1,passive,+3V3,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04,/,2,Pin_2,passive,I2C_SDA,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04,/,3,Pin_3,passive,I2C_SCL,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
-J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04,/,4,Pin_4,passive,GND,generic-connector-draft,TBD_VERIFY_BEFORE_LAYOUT
+H1,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,MountingHole:MountingHole_2.7mm_M2.5_Pad
+H2,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,MountingHole:MountingHole_2.7mm_M2.5_Pad
+H3,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,MountingHole:MountingHole_2.7mm_M2.5_Pad
+H4,M2.5_F30,Mechanical:MountingHole_Pad,/,1,1,input,NC,verified-core-board-lib,MountingHole:MountingHole_2.7mm_M2.5_Pad
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,1,Pin_1,passive,+12V,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,2,Pin_2,passive,+12V,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,3,Pin_3,passive,+5V,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,5,Pin_5,passive,GND,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1A,Mini-Fit_6P_W20,RWC_Head_H:Conn_02x03,/,6,Pin_6,passive,GND,generic-connector-draft,Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,1,Pin_1,passive,USB_UP_DP_IN,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,2,Pin_2,passive,USB_UP_DN_IN,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,3,Pin_3,passive,USB_GND_IN,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,4,Pin_4,passive,BUS_SERVO,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,5,Pin_5,passive,ID_1W,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,6,Pin_6,passive,I2C_SDA,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,7,Pin_7,passive,I2C_SCL,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,8,Pin_8,passive,NC,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J1B,GH1.25-8P_W20,RWC_Head_H:Conn_01x08_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,1,Pin_1,passive,GND,generic-connector-draft,Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical
+J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,2,Pin_2,passive,+12V,generic-connector-draft,Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical
+J2,PH2.0-3P_W21,RWC_Head_H:Conn_01x03,/,3,Pin_3,passive,BUS_SERVO,generic-connector-draft,Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical
+J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04_MountingPin,/,1,Pin_1,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04_MountingPin,/,2,Pin_2,passive,Net-(J3-Pad2),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04_MountingPin,/,3,Pin_3,passive,Net-(J3-Pad3),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04_MountingPin,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J3,GH1.25-4P_W23,RWC_Head_H:Conn_01x04_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04_MountingPin,/,1,Pin_1,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04_MountingPin,/,2,Pin_2,passive,Net-(J4-Pad2),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04_MountingPin,/,3,Pin_3,passive,Net-(J4-Pad3),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04_MountingPin,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J4,GH1.25-4P_W24,RWC_Head_H:Conn_01x04_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04_MountingPin,/,1,Pin_1,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04_MountingPin,/,2,Pin_2,passive,Net-(J5-Pad2),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04_MountingPin,/,3,Pin_3,passive,Net-(J5-Pad3),generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04_MountingPin,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-4P_AUD,RWC_Head_H:Conn_01x04_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J6,PH2.0-2P_W25,RWC_Head_H:Conn_01x02,/,1,Pin_1,passive,SPK_P,generic-connector-draft,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+J6,PH2.0-2P_W25,RWC_Head_H:Conn_01x02,/,2,Pin_2,passive,SPK_N,generic-connector-draft,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+J6B,PH2.0-2P_AUD_IN,RWC_Head_H:Conn_01x02,/,1,Pin_1,passive,SPK_P,generic-connector-draft,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+J6B,PH2.0-2P_AUD_IN,RWC_Head_H:Conn_01x02,/,2,Pin_2,passive,SPK_N,generic-connector-draft,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03_MountingPin,/,1,Pin_1,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
+J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03_MountingPin,/,2,Pin_2,passive,Net-(J7-Pad2),generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
+J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03_MountingPin,/,3,Pin_3,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
+J7,GH1.25-3P_W26,RWC_Head_H:Conn_01x03_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
+J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04_MountingPin,/,1,Pin_1,passive,+3V3,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04_MountingPin,/,2,Pin_2,passive,I2C_SDA,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04_MountingPin,/,3,Pin_3,passive,I2C_SCL,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04_MountingPin,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J8,GH1.25-4P_I2C,RWC_Head_H:Conn_01x04_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
 L1,2.2uH,Device:L,/,1,1,passive,Net-(L1-Pad1),verified-core-board-lib,Inductor_SMD:L_1008_2520Metric
 L1,2.2uH,Device:L,/,2,2,passive,+3V3,verified-core-board-lib,Inductor_SMD:L_1008_2520Metric
 R1,0R,Device:R,/,1,,passive,USB_GND_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
@@ -103,6 +111,8 @@ R10,100k,Device:R,/,1,,passive,Net-(J7-Pad2),verified-core-board-lib,Resistor_SM
 R10,100k,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R11,1k,Device:R,/,1,,passive,+5V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R11,1k,Device:R,/,2,,passive,Net-(J7-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,10k,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,10k,Device:R,/,2,,passive,HUB_OCS_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 TP1,+12V,Connector:TestPoint,/,1,1,passive,+12V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP2,+5V,Connector:TestPoint,/,1,1,passive,+5V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP3,+3V3,Connector:TestPoint,/,1,1,passive,+3V3,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
@@ -119,37 +129,54 @@ U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,7,NC,free,NC,verified-core-bo
 U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
 U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
 U1,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
-U2,DS28E07 (TBD-PINOUT),RWC_Head_H:DS28E07,/,1,IO,bidirectional,ID_1W,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U2,DS28E07 (TBD-PINOUT),RWC_Head_H:DS28E07,/,2,GND,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,1,GND,power_in,GND,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,2,IO,bidirectional,ID_1W,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,3,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,4,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,5,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Head_H:DS28E07,/,6,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
 U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,1,EN,input,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,3,SW,power_out,Net-(L1-Pad1),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,4,VIN,power_in,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U3,TLV62569DBVR,Regulator_Switching:TLV62569DBV,/,5,FB,input,Net-(R2-Pad2),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,1,USBDP_UP,bidirectional,USB_UP_DP_IN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,2,USBDM_UP,bidirectional,USB_UP_DN_IN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,3,VBUS_DET,input,HUB_VBUS_DET,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,4,~{RESET},input,HUB_RST_N,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,5,XTALIN,input,HUB_XI,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,6,XTALOUT,output,HUB_XO,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,7,RBIAS,passive,HUB_RBIAS,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,8,CFG_SEL0,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,9,CFG_SEL1,input,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,10,LOCAL_PWR,input,HUB_LPWR,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,11,USBDP_DN1,bidirectional,CAM_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,12,USBDM_DN1,bidirectional,CAM_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,13,USBDP_DN2,bidirectional,LCD_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,14,USBDM_DN2,bidirectional,LCD_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,15,USBDP_DN3,bidirectional,AUD_USB_DP,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,16,USBDM_DN3,bidirectional,AUD_USB_DN,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,17,USBDP_DN4,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,18,USBDM_DN4,bidirectional,NC,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,19,NON_REM1,input,HUB_NREM1,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,20,CRFILT,passive,HUB_CRFILT,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,21,VDD33,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,22,VDDA33,power_in,+3V3,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,23,PLLFILT,passive,Net-(C9-Pad1),TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-U4,USB2514B (TBD-PINOUT),RWC_Head_H:USB2514B,/,24,VSS_EP,power_in,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,1,USBDM_DN1,bidirectional,CAM_USB_DN,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,2,USBDP_DN1,bidirectional,CAM_USB_DP,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,3,USBDM_DN2,bidirectional,LCD_USB_DN,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,4,USBDP_DN2,bidirectional,LCD_USB_DP,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,5,VDDA33,power_in,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,6,USBDM_DN3,bidirectional,AUD_USB_DN,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,7,USBDP_DN3,bidirectional,AUD_USB_DP,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,8,USBDM_DN4,bidirectional,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,9,USBDP_DN4,bidirectional,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,10,VDDA33,passive,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,11,TEST,input,GND,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,12,PRTPWR1,output,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,13,~{OCS1},input,HUB_OCS_N,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,14,CRFILT,passive,HUB_CRFILT,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,15,VDD33,power_in,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,16,PRTPWR2,output,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,17,~{OCS2},input,HUB_OCS_N,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,18,PRTPWR3,output,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,19,~{OCS3},input,HUB_OCS_N,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,20,PRTPWR4,output,NC,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,21,~{OCS4},input,HUB_OCS_N,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,22,NON_REM1,input,HUB_NREM1,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,23,VDD33,passive,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,24,CFG_SEL0,input,GND,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,25,CFG_SEL1,input,GND,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,26,~{RESET},input,HUB_RST_N,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,27,VBUS_DET,input,HUB_VBUS_DET,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,28,LOCAL_PWR,input,HUB_LPWR,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,29,VDDA33,passive,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,30,USBDM_UP,bidirectional,USB_UP_DN_IN,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,31,USBDP_UP,bidirectional,USB_UP_DP_IN,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,32,XTALOUT,output,HUB_XO,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,33,XTALIN,input,HUB_XI,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,34,PLLFILT,passive,HUB_PLLFILT,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,35,RBIAS,passive,HUB_RBIAS,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,36,VDDA33,passive,+3V3,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
+U4,USB2514B-AEZC,RWC_Head_H:USB2514B,/,37,VSS_EP,power_in,GND,verified-datasheet,Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm
 U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,1,I/O1,passive,CAM_USB_DN,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
 U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,2,GND,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
 U5,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,3,I/O2,passive,CAM_USB_DP,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
@@ -168,7 +195,7 @@ U7,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,3,I/O2,passive,AUD_USB_DP,verified
 U7,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,4,I/O2,passive,Net-(J5-Pad3),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
 U7,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,5,VBUS,passive,+5V,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
 U7,USBLC6-2SC6,Power_Protection:USBLC6-2SC6,/,6,I/O1,passive,Net-(J5-Pad2),verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-6
-Y1,24MHz (TBD-PINOUT),RWC_Head_H:Crystal_24MHz_GND24,/,1,X1,passive,HUB_XI,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-Y1,24MHz (TBD-PINOUT),RWC_Head_H:Crystal_24MHz_GND24,/,2,GND,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-Y1,24MHz (TBD-PINOUT),RWC_Head_H:Crystal_24MHz_GND24,/,3,X2,passive,HUB_XO,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
-Y1,24MHz (TBD-PINOUT),RWC_Head_H:Crystal_24MHz_GND24,/,4,GND,passive,GND,TBD-PINOUT,TBD_VERIFY_BEFORE_LAYOUT
+Y1,ABM8-24.000MHZ-B2-T,RWC_Head_H:Crystal_24MHz_GND24,/,1,X1,passive,HUB_XI,verified-datasheet,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+Y1,ABM8-24.000MHZ-B2-T,RWC_Head_H:Crystal_24MHz_GND24,/,2,GND,passive,GND,verified-datasheet,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+Y1,ABM8-24.000MHZ-B2-T,RWC_Head_H:Crystal_24MHz_GND24,/,3,X2,passive,HUB_XO,verified-datasheet,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
+Y1,ABM8-24.000MHZ-B2-T,RWC_Head_H:Crystal_24MHz_GND24,/,4,GND,passive,GND,verified-datasheet,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm
