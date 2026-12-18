@@ -15,8 +15,9 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
-    GeminiLiveBackend, McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend,
-    DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    run_brain_loopback_smoke, BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend,
+    McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, DEFAULT_LOCAL_BASE_URL,
+    DEFAULT_LOCAL_MODEL,
 };
 use rwc_core::{
     format_report, run_benchmark, run_sim_demo_pick, BrainKind, ControlCommand, Controller,
@@ -94,6 +95,14 @@ struct Cli {
     /// Run a deterministic 200 Hz headless FinRay (<= 8.0 N) tabletop pick-and-place cycle in host simulation and exit 0 only if the cube settles in bin_a.
     #[arg(long)]
     sim_demo_pick: bool,
+
+    /// Run offline 127.0.0.1 loopback proof: SimCameraSource JPEG -> FrameDiffGate -> Terra HTTP + Gemini WS -> rwc-core (zero outbound paid API calls).
+    #[arg(long)]
+    sim_brain_loopback: bool,
+
+    /// Opt-in external camera via ffmpeg MJPEG pipe (e.g. `avfoundation:0` on macOS or `v4l2:/dev/video0` on Linux). Omit to use built-in SimCameraSource.
+    #[arg(long, value_name = "SPEC")]
+    camera: Option<String>,
 
     /// Compute ticks for `--bench`.
     #[arg(long, default_value_t = 10_000)]
@@ -256,12 +265,51 @@ fn format_demo_pick_report(r: &DemoPickReport) -> String {
     out
 }
 
+fn format_brain_loopback_report(r: &BrainLoopbackReport) -> String {
+    format!(
+        "rwc-pilot --sim-brain-loopback — {}\n\
+         jpeg={} B (valid={})  frame_gate_dropped_static={}\n\
+         terra_ureq_loopback={} (tool={}, right_tcp_moved={:.1} mm)\n\
+         gemini_ws_loopback={} (tool={}, final_face={})\n\
+         status={} ({})\n",
+        r.mode,
+        r.jpeg_bytes,
+        r.jpeg_valid,
+        r.frame_gate_dropped_static,
+        r.terra_loopback_ok,
+        r.terra_tool_executed,
+        r.right_tcp_moved_mm,
+        r.gemini_loopback_ok,
+        r.gemini_tool_executed,
+        r.final_face,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
 
     if cli.check_brain_gate {
         print_brain_gate(&cli);
         return ExitCode::SUCCESS;
+    }
+
+    if cli.sim_brain_loopback {
+        let report = run_brain_loopback_smoke();
+        if cli.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("serialize brain loopback report")
+            );
+        } else {
+            print!("{}", format_brain_loopback_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
 
     if cli.sim_demo_pick {
@@ -293,6 +341,18 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
+
+    let _external_camera = if let Some(spec) = &cli.camera {
+        match FfmpegCameraSource::spawn(spec) {
+            Ok(cam) => Some(cam),
+            Err(e) => {
+                eprintln!("rwc-pilot: camera '{spec}' unavailable: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        None
+    };
 
     let transport = match build_transport(&cli) {
         Ok(t) => t,
@@ -417,5 +477,15 @@ mod tests {
         let demo = Cli::try_parse_from(["rwc-pilot", "--sim-demo-pick", "--json"]).unwrap();
         assert!(demo.sim_demo_pick && demo.json);
         assert_eq!(demo.hz, DEFAULT_HZ);
+
+        let lb = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-brain-loopback",
+            "--camera",
+            "avfoundation:0",
+        ])
+        .unwrap();
+        assert!(lb.sim_brain_loopback);
+        assert_eq!(lb.camera.as_deref(), Some("avfoundation:0"));
     }
 }

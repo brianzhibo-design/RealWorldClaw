@@ -6,9 +6,11 @@
 
 pub mod b64;
 pub mod backend;
+pub mod camera;
 pub mod compat;
 pub mod gate;
 pub mod gemini;
+pub mod loopback;
 pub mod mcp;
 pub mod skydive;
 pub mod terra;
@@ -17,9 +19,18 @@ pub use backend::{
     compact_state_summary, BrainAction, BrainBackend, BrainError, BrainObservation, FrameInput,
     JsonPoster, PaidApiGate, ToolCall, ToolSpec,
 };
+pub use camera::{
+    encode_rgb24_jpeg, is_valid_jpeg, CameraError, CameraFrame, CameraSpec, FfmpegCameraSource,
+    FrameSource, MjpegFrameParser, SimCameraSource, DEFAULT_JPEG_QUALITY, MAX_MJPEG_FRAME_BYTES,
+    SIM_CAM_HEIGHT, SIM_CAM_WIDTH,
+};
 pub use compat::{OpenAiCompatBackend, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL};
 pub use gate::{DropReason, FrameDiffConfig, FrameDiffGate, GateDecision, GateReason};
-pub use gemini::{GeminiLiveBackend, GeminiServerEvent, DEFAULT_GEMINI_MODEL, GEMINI_API_KEY_ENV};
+pub use gemini::{
+    GeminiLiveBackend, GeminiLiveSession, GeminiServerEvent, DEFAULT_GEMINI_CONNECT_TIMEOUT,
+    DEFAULT_GEMINI_IO_TIMEOUT, DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_WS_URL, GEMINI_API_KEY_ENV,
+};
+pub use loopback::{run_brain_loopback_smoke, BrainLoopbackReport};
 pub use mcp::{
     dynamic_tool_schemas, parse_tool_command, McpConfig, McpServer, TokenBucket, MAX_REQUEST_BYTES,
     SUPPORTED_MCP_VERSIONS,
@@ -29,5 +40,6 @@ pub use skydive::{
     KEYMAP, STUDIO_PALETTE,
 };
 pub use terra::{
-    OpenAiTerraBackend, DEFAULT_TERRA_ENDPOINT, DEFAULT_TERRA_MODEL, OPENAI_API_KEY_ENV,
+    OpenAiTerraBackend, UreqTlsPoster, DEFAULT_TERRA_BASE_URL, DEFAULT_TERRA_CONNECT_TIMEOUT,
+    DEFAULT_TERRA_ENDPOINT, DEFAULT_TERRA_MODEL, DEFAULT_TERRA_READ_TIMEOUT, OPENAI_API_KEY_ENV,
 };
