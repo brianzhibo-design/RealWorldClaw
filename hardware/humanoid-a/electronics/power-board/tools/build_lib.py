@@ -2,12 +2,11 @@
 
 - Power rail symbols (VBAT_PRE, +12V_SW, +5V_PI, +5V_CORE) are derived from embedded
   power:+5V inside hardware/core-board/core-board.kicad_sch (KiCad 10, CC BY-SA 4.0).
-- Diode draft symbols (SMF15A, D_Schottky_Power, D_Zener_12V) are derived from embedded
-  Diode:SMF5V0A / Diode:ESD5Zxx and tagged TBD-PINOUT / TBD_VERIFY_BEFORE_LAYOUT.
-- New active symbols (PMOS_PWR, BUCK_5V_SYNC) are clean rectangular functional drafts
-  with Pin_Verified="TBD-PINOUT" and Footprint="TBD_VERIFY_BEFORE_LAYOUT" so nobody can
-  fabricate a PCB from unverified package pin numbers.
-- Generic sequential connectors (Conn_01x02, Conn_01x03, Conn_01x04) use draft pin order.
+- Diode symbols (SMF15A, SS54, BZT52C12) are derived from embedded KiCad 10 2-pin diode
+  symbols and locked to verified manufacturer datasheets (0 TBD-PINOUT).
+- Active power symbols (SQJ409EP, TPS568230RJER) use exact package pinouts verified
+  against official Vishay/TI datasheets and KiCad 10 standard footprints (0 TBD-PINOUT).
+- Generic sequential connectors match KiCad 10 XT60/XT30/XH2.54/PH2.0/GH1.25 footprints.
 """
 import copy
 import os
@@ -48,8 +47,8 @@ def _pin(num, name, etype, x, y, angle, length=2.54):
 
 
 def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=(),
-                footprint="TBD_VERIFY_BEFORE_LAYOUT", datasheet="", desc="",
-                pin_verified="TBD-PINOUT", step=2.54, pad_y=2.54, pin_len=2.54):
+                footprint="", datasheet="", desc="",
+                pin_verified="verified-datasheet", step=2.54, pad_y=2.54, pin_len=2.54):
     """Build a crisp rectangular KiCad 10 symbol with pins on a 1.27/2.54 mm grid."""
     n_side = max(len(left_pins), len(right_pins), 1)
     span_y = (n_side - 1) * step
@@ -102,7 +101,8 @@ def _box_symbol(name, ref, half_w, left_pins, right_pins, top_pins=(), bot_pins=
     ]
 
 
-def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None, pin_verified=None):
+def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint=None,
+                          datasheet=None, pin_verified=None):
     sym = load_from_embedded(core_board_dir, lib_id).node
     old_name = lib_id.split(":", 1)[1]
     sym[1] = new_name
@@ -116,6 +116,8 @@ def _derive_from_embedded(core_board_dir, lib_id, new_name, desc=None, footprint
             p[2] = desc
         elif p[1] == "Footprint" and footprint is not None:
             p[2] = footprint
+        elif p[1] == "Datasheet" and datasheet is not None:
+            p[2] = datasheet
     if pin_verified is not None:
         idx = next(i for i, x in enumerate(sym) if isinstance(x, list) and x and x[0] == "symbol")
         sym.insert(idx, _prop("Pin_Verified", pin_verified, 0, 0, hide=True))
@@ -131,80 +133,115 @@ def build(out_path, core_board_dir):
     for rail, desc in (
         ("VBAT_PRE", 'Power symbol for pre-E-STOP switched battery rail (9.0-12.6 V, derived from power:+5V)'),
         ("+12V_SW", 'Power symbol for post-E-STOP switched 12 V rail to Core Board H (derived from power:+5V)'),
-        ("+5V_PI", 'Power symbol for dedicated 5 V / >=6 A buck rail to Raspberry Pi 5 (derived from power:+5V)'),
-        ("+5V_CORE", 'Power symbol for dedicated 5 V / >=8 A buck rail to Core Board H (derived from power:+5V)'),
+        ("+5V_PI", 'Power symbol for dedicated 5 V / 8 A buck rail to Raspberry Pi 5 (derived from power:+5V)'),
+        ("+5V_CORE", 'Power symbol for dedicated 5 V / 8 A buck rail to Core Board H (derived from power:+5V)'),
     ):
         syms.append(_derive_from_embedded(core_sch, "power:+5V", rail, desc=desc))
 
-    # 2. Diode / TVS / Zener symbols derived from embedded 2-pin symbols (CC BY-SA 4.0, TBD-PINOUT)
+    # 2. Diode / TVS / Zener symbols derived from embedded 2-pin symbols (CC BY-SA 4.0, verified-datasheet)
     syms.append(_derive_from_embedded(
         core_sch, "Diode:SMF5V0A", "SMF15A",
-        desc="15 V unidirectional TVS diode placeholder (TBD-PINOUT: verify standoff/clamping & polarity)",
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        pin_verified="TBD-PINOUT",
+        desc="15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)",
+        footprint="Diode_SMD:D_SOD-123F",
+        datasheet="https://www.vishay.com/docs/85881/smfseries.pdf",
+        pin_verified="verified-datasheet",
     ))
     syms.append(_derive_from_embedded(
-        core_sch, "Diode:ESD5Zxx", "D_Schottky_Power",
-        desc="High-current Schottky blocking/freewheel diode (1=K, 2=A; TBD-PINOUT: select part & package)",
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        pin_verified="TBD-PINOUT",
+        core_sch, "Diode:ESD5Zxx", "SS54",
+        desc="40 V 5 A surface-mount Schottky rectifier (1=K, 2=A), DO-214AB SMC (Vishay Doc 88885)",
+        footprint="Diode_SMD:D_SMC",
+        datasheet="https://www.vishay.com/docs/88885/ssc53l.pdf",
+        pin_verified="verified-datasheet",
     ))
     syms.append(_derive_from_embedded(
-        core_sch, "Diode:ESD5Zxx", "D_Zener_12V",
-        desc="12 V Zener gate-clamp diode (1=K, 2=A; TBD-PINOUT: verify Vz & package against PDF)",
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        pin_verified="TBD-PINOUT",
+        core_sch, "Diode:ESD5Zxx", "BZT52C12",
+        desc="12 V 500 mW Zener gate-clamp diode (1=K, 2=A), SOD-123 (Vishay Doc 85760)",
+        footprint="Diode_SMD:D_SOD-123",
+        datasheet="https://www.vishay.com/docs/85760/bzt52ser.pdf",
+        pin_verified="verified-datasheet",
     ))
 
-    # 3. High-current P-channel MOSFET functional draft (1=S, 2=G, 3=D; TBD-PINOUT)
-    #    Body diode points D -> S. Left=S (1), Right=D (3), Bottom=G (2).
-    #    For reverse-polarity protection (Q1), mirror horizontally so D faces battery input.
+    # 3. Vishay SQJ409EP P-channel power MOSFET (Doc 77707, PowerPAK SO-8L Single)
+    #    -40 V VDS, +-20 V VGS, -60 A ID, 7.0 mohm @ -10 V; body diode D(5) -> S(1,2,3).
+    #    Left=S(1,2,3), Right=D(5), Bottom=G(4). Mirror horizontally for rev-polarity Q1.
     syms.append(_box_symbol(
-        "PMOS_PWR", "Q", 6.35,
-        left_pins=[("1", "S", "passive")],
-        right_pins=[("3", "D", "passive")],
-        bot_pins=[("2", "G", "input")],
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        desc="High-current P-ch MOSFET functional placeholder (>=40 V, >=60 A, RDS(on)<=5 mohm; TBD-PINOUT)",
-        pin_verified="TBD-PINOUT",
+        "SQJ409EP", "Q", 6.35,
+        left_pins=[("1", "S", "passive"), ("2", "S", "passive"), ("3", "S", "passive")],
+        right_pins=[("5", "D", "passive")],
+        bot_pins=[("4", "G", "input")],
+        footprint="Package_SO:PowerPAK_SO-8L_Single",
+        datasheet="https://www.vishay.com/docs/77707/sqj409ep.pdf",
+        desc="P-ch MOSFET -40 V, -60 A, +-20 V VGS, 7.0 mohm @ -10 V, PowerPAK SO-8L (Vishay Doc 77707)",
+        pin_verified="verified-datasheet",
     ))
 
-    # 4. High-current synchronous 5 V buck converter functional draft (TBD-PINOUT)
+    # 4. TI TPS568230RJER synchronous 5 V / 8 A D-CAP3 buck converter (SLVSEY5C, VQFN-20-1EP RJE)
     syms.append(_box_symbol(
-        "BUCK_5V_SYNC", "U", 11.43,
+        "TPS568230RJER", "U", 12.7,
         left_pins=[
-            ("1", "VIN", "power_in"),
-            ("2", "EN", "input"),
-            ("3", "COMP", "passive"),
-            ("4", "FB", "input"),
+            ("2", "VIN", "power_in"),
+            ("3", "VIN", "passive"),
+            ("4", "VIN", "passive"),
+            ("5", "VIN", "passive"),
+            ("12", "EN", "input"),
+            ("15", "MODE", "input"),
+            ("14", "FB", "input"),
+            ("11", "SS", "passive"),
         ],
         right_pins=[
-            ("5", "SW", "power_out"),
-            ("6", "BOOT", "passive"),
-            ("7", "PG", "open_collector"),
+            ("6", "SW", "power_out"),
+            ("19", "SW", "passive"),
+            ("20", "SW", "passive"),
+            ("1", "BST", "passive"),
+            ("17", "VCC", "power_out"),
+            ("9", "PGOOD", "open_collector"),
+            ("10", "NC", "passive"),
+            ("16", "NC", "passive"),
         ],
         bot_pins=[
-            ("8", "GND", "power_in"),
-            ("9", "EPAD", "passive"),
+            ("7", "GND", "power_in"),
+            ("8", "GND", "passive"),
+            ("13", "AGND", "power_in"),
+            ("18", "GND", "passive"),
+            ("21", "PAD", "passive"),
         ],
-        footprint="TBD_VERIFY_BEFORE_LAYOUT",
-        desc="Synchronous buck converter functional placeholder (9-12.6 V to 5 V; TBD-PINOUT: select IC & PDF)",
-        pin_verified="TBD-PINOUT",
-        step=5.08,
+        footprint="Package_DFN_QFN:Texas_RJE0020A_VQFN-20-1EP_3x3mm_P0.45mm_EP0.675x0.76mm",
+        datasheet="https://www.ti.com/lit/ds/symlink/tps568230.pdf",
+        desc="4.5-18 V 8 A synchronous D-CAP3 buck converter, VQFN-20-1EP RJE (TI SLVSEY5C)",
+        pin_verified="verified-datasheet",
+        step=2.54,
         pad_y=2.54,
     ))
 
-    # 5. Generic sequential connectors actually used (draft pin order)
-    for n, desc in (
-        (2, "Generic 1x02 connector (draft pin order)"),
-        (3, "Generic 1x03 connector (draft pin order)"),
-        (4, "Generic 1x04 connector (draft pin order)"),
+    # 5. Connectors with KiCad 10 footprints
+    syms.append(_box_symbol(
+        "Conn_01x02", "J", 5.08,
+        left_pins=[("1", "Pin_1", "passive"), ("2", "Pin_2", "passive")],
+        right_pins=[],
+        footprint="Connector_AMASS:AMASS_XT30U-M_1x02_P5.0mm_Vertical",
+        desc="2-pin power/switch connector (XT60 / XT30 / XH2.54-2P per instance)",
+        pin_verified="generic-connector-draft",
+    ))
+    syms.append(_box_symbol(
+        "Conn_01x04", "J", 5.08,
+        left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, 5)],
+        right_pins=[],
+        footprint="Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical",
+        desc="4-pin JST PH 2.0 mm power-button connector (draft pin order)",
+        pin_verified="generic-connector-draft",
+    ))
+    for n, fp, desc in (
+        (3, "Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical",
+         "3-pin JST GH 1.25 mm vertical header with MP tabs (W07b, draft pin order)"),
+        (4, "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+         "4-pin JST GH 1.25 mm vertical header with MP tabs (W07, draft pin order)"),
     ):
         syms.append(_box_symbol(
-            "Conn_01x%02d" % n, "J", 5.08,
+            "Conn_01x%02d_MountingPin" % n, "J", 5.08,
             left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, n + 1)],
             right_pins=[],
-            footprint="TBD_VERIFY_BEFORE_LAYOUT",
+            bot_pins=[("MP", "MountPin", "passive")],
+            footprint=fp,
             desc=desc,
             pin_verified="generic-connector-draft",
         ))

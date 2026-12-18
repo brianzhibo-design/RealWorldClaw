@@ -21,7 +21,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        'RWC-H1A 电源板（Power Board）方框图（草案 P-draft-0.1）</text>' % FONT
+        'RWC-H1A 电源板（Power Board）方框图（P-draft-0.2 · 0 TBD-PINOUT · ERC 0e/0w）</text>' % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -69,38 +69,38 @@ def write_block_diagram(out_path, banner):
     # Inside board: Row 1 — Input protection & main switch & shunt
     _box(out, 268, 154, 210, 118, "输入保险 & 防反接", [
         "F1: 30 A 主保险",
-        "Q1: P-MOS (TBD-PINOUT)",
-        "  D 朝电池, S 朝板内",
-        "  R2 100k PD + D10 12V Z",
+        "Q1: SQJ409EP (-40V/-60A/7mΩ)",
+        "  D(5)朝电池, S(1..3)朝板内",
+        "  R2 100k PD + D10 BZT52C12",
         "D1: SMF15A TVS + C1/C2",
     ], hdr_fill="#fef3c7", stroke="#d97706", hdr_text="#78350f")
 
     _box(out, 268, 286, 210, 68, "充电隔离（共口 BMS）", [
-        "F2: 3 A + D2 肖特基防倒灌",
+        "F2: 3 A + D2 SS54 (40V/5A)",
         "关机可充；压降约 0.4 V",
     ], hdr_fill="#ffedd5", stroke="#ea580c", hdr_text="#7c2d12")
 
     _box(out, 514, 154, 195, 118, "主电源开关 Q2", [
-        "Q2: P-MOS (TBD-PINOUT)",
-        "  S=VBAT_RAW, D→R1",
-        "  R3 100k PU + D11 12V Z",
+        "Q2: SQJ409EP (±20V VGS)",
+        "  S(1..3)=VBAT_RAW, D(5)→R1",
+        "  R3 100k PU + D11 BZT52C12",
         "J4 闭合拉低栅极导通",
         "待机漏电约 0.13 mA",
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     _box(out, 744, 154, 268, 118, "总电流采样 INA219 (U1)", [
-        "R1: 2 mΩ 1% ≥2 W (开尔文)",
-        "U1: INA219AxDCN (已核对)",
+        "R1: 2 mΩ 1% ≥2 W (2512 开尔文)",
+        "U1: INA219AIDCNR (已核对)",
         "  I²C 地址 0x45 (A0=A1=+3V3)",
         "  输出节点: VBAT_PRE",
-        "*固件 hal_esp32 暂未读取",
+        "W07 经 J7 直连核心板主 I²C",
     ], hdr_fill="#ede9fe", stroke="#7c3aed", hdr_text="#4c1d95")
 
     # Inside board: Row 2 — E-STOP cutoff & sense
     _box(out, 268, 396, 360, 110, "急停高边切断（VBAT_PRE → +12V_SW）", [
-        "Q3: P-MOS (TBD-PINOUT, S=VBAT_PRE, D=+12V_SW)",
-        "R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 12 V Z",
-        "D4 SMF15A + D5 续流肖特基 + R6 1 kΩ 泄放 + F4 30 A",
+        "Q3: SQJ409EP (S=VBAT_PRE, D=+12V_SW, ±20V VGS)",
+        "R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 BZT52C12",
+        "D4 SMF15A + D5 SS54 续流 + R6 1 kΩ (1206) + F4 30 A",
         "!单管非安全认证级（非 PL d / SIL 2）",
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
 
@@ -114,17 +114,17 @@ def write_block_diagram(out_path, banner):
     # Inside board: Row 2 right — Dual 5 V buck stages
     _box(out, 666, 314, 346, 148, "5 V 路 A：树莓派 5（U2）", [
         "总输入 F5 15 A + D9 SMF15A（取自 VBAT_PRE）",
-        "U2: BUCK_5V_SYNC (TBD-PINOUT, 目标 ≥6 A)",
-        "  9.0–12.6 V → 5.05 V · UVLO ~9.0 V",
-        "L1 + C14–C16 + D7 SMF5V0A + F6 7.5 A",
+        "U2: TPS568230RJER (8 A, 600 kHz FCCM)",
+        "  220k/30k→5.00 V · UVLO 10.04/8.51 V (100k/15k)",
+        "L1 2.2µH (SRP1038C) + D7 SMF5.0A + F6 7.5 A",
         "5 A 损耗：2.78 W (η=0.90) / 4.41 W (η=0.85)",
         "  输出: +5V_PI → J6 (W06, XT30)",
     ], hdr_fill="#dcfce7", stroke="#16a34a", hdr_text="#14532d")
 
     _box(out, 666, 478, 346, 144, "5 V 路 B：核心板 H（U3）", [
-        "U3: BUCK_5V_SYNC (TBD-PINOUT, 目标 ≥8 A)",
-        "  9.0–12.6 V → 5.05 V · 与 Pi 5 隔离防拉垮",
-        "L2 + C21–C23 + D8 SMF5V0A + F7 10 A",
+        "U3: TPS568230RJER (8 A, 600 kHz FCCM)",
+        "  220k/30k→5.00 V · 与 Pi 5 隔离防拉垮",
+        "L2 2.2µH (SRP1038C) + D8 SMF5.0A + F7 10 A",
         "6.7 A 损耗：3.72 W (η=0.90) / 5.91 W (η=0.85)",
         "  输出: +5V_CORE → J8 (W06b, XT30)",
         "  另接 J4.3 电源灯 (1 kΩ) 与 J10 风扇口 (DNP)",
@@ -206,7 +206,7 @@ def write_block_diagram(out_path, banner):
     out.append(
         '<text x="36" y="736" font-family="%s" font-size="11.5" font-weight="400" fill="#78350f">'
         '总 5 V 峰值 11.7 A（损耗 6.50 / 10.32 W @ η=0.90/0.85；典型 1.11 / 1.76 W；持续 3.33 / 5.29 W）；'
-        '双路降压 ≥14 A；可选 J10（DNP）预留 5 V 后背排气风扇。</text>' % FONT
+        '双路 TPS568230RJER 合计 16 A；可选 J10（DNP）预留 5 V 后背排气风扇。</text>' % FONT
     )
 
     out.extend(labels)

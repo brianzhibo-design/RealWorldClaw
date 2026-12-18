@@ -22,9 +22,9 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1320" height="766" fill="#f8fafc"/>
-<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN (kicad-cli not installed); KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 电源板（Power Board）方框图（草案 P-draft-0.1）</text>
+<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — KiCad 10+ required; Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 电源板（Power Board）方框图（P-draft-0.2 · 0 TBD-PINOUT · ERC 0e/0w）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">3S3P 18650 (9.0–12.6 V, 83.25 Wh) · 高边急停切断 +12V_SW，保持 VBAT_PRE / 5 V / VBAT_IN 不断电 · 双路独立 5 V 降压（Pi 5 + 核心板 H）</text>
 <rect x="240" y="114" width="800" height="538" rx="12" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="10,6"/>
 <text x="256" y="135" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#334155">Power Board（电源板，4× M3×8+6 铜柱 F16s 装于腰座）</text>
@@ -63,41 +63,41 @@
 <line x1="268" y1="180" x2="478" y2="180" stroke="#d97706" stroke-width="1"/>
 <text x="278" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">输入保险 &amp; 防反接</text>
 <text x="278" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">F1: 30 A 主保险</text>
-<text x="278" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q1: P-MOS (TBD-PINOUT)</text>
-<text x="278" y="230" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  D 朝电池, S 朝板内</text>
-<text x="278" y="246" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  R2 100k PD + D10 12V Z</text>
+<text x="278" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q1: SQJ409EP (-40V/-60A/7mΩ)</text>
+<text x="278" y="230" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  D(5)朝电池, S(1..3)朝板内</text>
+<text x="278" y="246" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  R2 100k PD + D10 BZT52C12</text>
 <text x="278" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1: SMF15A TVS + C1/C2</text>
 <rect x="268" y="286" width="210" height="68" rx="8" fill="#ffffff" stroke="#ea580c" stroke-width="1.6"/>
 <path d="M 276 286 h 194 a 8 8 0 0 1 8 8 v 18 h -210 v -18 a 8 8 0 0 1 8 -8 z" fill="#ffedd5"/>
 <line x1="268" y1="312" x2="478" y2="312" stroke="#ea580c" stroke-width="1"/>
 <text x="278" y="303" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7c2d12">充电隔离（共口 BMS）</text>
-<text x="278" y="329" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">F2: 3 A + D2 肖特基防倒灌</text>
+<text x="278" y="329" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">F2: 3 A + D2 SS54 (40V/5A)</text>
 <text x="278" y="345" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">关机可充；压降约 0.4 V</text>
 <rect x="514" y="154" width="195" height="118" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
 <path d="M 522 154 h 179 a 8 8 0 0 1 8 8 v 18 h -195 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
 <line x1="514" y1="180" x2="709" y2="180" stroke="#0284c7" stroke-width="1"/>
 <text x="524" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">主电源开关 Q2</text>
-<text x="524" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q2: P-MOS (TBD-PINOUT)</text>
-<text x="524" y="213" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  S=VBAT_RAW, D→R1</text>
-<text x="524" y="230" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  R3 100k PU + D11 12V Z</text>
+<text x="524" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q2: SQJ409EP (±20V VGS)</text>
+<text x="524" y="213" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  S(1..3)=VBAT_RAW, D(5)→R1</text>
+<text x="524" y="230" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  R3 100k PU + D11 BZT52C12</text>
 <text x="524" y="246" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J4 闭合拉低栅极导通</text>
 <text x="524" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">待机漏电约 0.13 mA</text>
 <rect x="744" y="154" width="268" height="118" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 752 154 h 252 a 8 8 0 0 1 8 8 v 18 h -268 v -18 a 8 8 0 0 1 8 -8 z" fill="#ede9fe"/>
 <line x1="744" y1="180" x2="1012" y2="180" stroke="#7c3aed" stroke-width="1"/>
 <text x="754" y="171" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">总电流采样 INA219 (U1)</text>
-<text x="754" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R1: 2 mΩ 1% ≥2 W (开尔文)</text>
-<text x="754" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1: INA219AxDCN (已核对)</text>
+<text x="754" y="197" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R1: 2 mΩ 1% ≥2 W (2512 开尔文)</text>
+<text x="754" y="213" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1: INA219AIDCNR (已核对)</text>
 <text x="754" y="230" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  I²C 地址 0x45 (A0=A1=+3V3)</text>
 <text x="754" y="246" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  输出节点: VBAT_PRE</text>
-<text x="754" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">固件 hal_esp32 暂未读取</text>
+<text x="754" y="263" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">W07 经 J7 直连核心板主 I²C</text>
 <rect x="268" y="396" width="360" height="110" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 276 396 h 344 a 8 8 0 0 1 8 8 v 18 h -360 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="268" y1="422" x2="628" y2="422" stroke="#dc2626" stroke-width="1"/>
 <text x="278" y="413" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">急停高边切断（VBAT_PRE → +12V_SW）</text>
-<text x="278" y="439" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q3: P-MOS (TBD-PINOUT, S=VBAT_PRE, D=+12V_SW)</text>
-<text x="278" y="455" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 12 V Z</text>
-<text x="278" y="472" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D4 SMF15A + D5 续流肖特基 + R6 1 kΩ 泄放 + F4 30 A</text>
+<text x="278" y="439" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q3: SQJ409EP (S=VBAT_PRE, D=+12V_SW, ±20V VGS)</text>
+<text x="278" y="455" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 BZT52C12</text>
+<text x="278" y="472" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D4 SMF15A + D5 SS54 续流 + R6 1 kΩ (1206) + F4 30 A</text>
 <text x="278" y="488" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">单管非安全认证级（非 PL d / SIL 2）</text>
 <rect x="268" y="526" width="360" height="102" rx="8" fill="#ffffff" stroke="#be185d" stroke-width="1.6"/>
 <path d="M 276 526 h 344 a 8 8 0 0 1 8 8 v 18 h -360 v -18 a 8 8 0 0 1 8 -8 z" fill="#fce7f3"/>
@@ -112,18 +112,18 @@
 <line x1="666" y1="340" x2="1012" y2="340" stroke="#16a34a" stroke-width="1"/>
 <text x="676" y="331" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">5 V 路 A：树莓派 5（U2）</text>
 <text x="676" y="357" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">总输入 F5 15 A + D9 SMF15A（取自 VBAT_PRE）</text>
-<text x="676" y="373" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2: BUCK_5V_SYNC (TBD-PINOUT, 目标 ≥6 A)</text>
-<text x="676" y="390" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  9.0–12.6 V → 5.05 V · UVLO ~9.0 V</text>
-<text x="676" y="406" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">L1 + C14–C16 + D7 SMF5V0A + F6 7.5 A</text>
+<text x="676" y="373" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2: TPS568230RJER (8 A, 600 kHz FCCM)</text>
+<text x="676" y="390" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  220k/30k→5.00 V · UVLO 10.04/8.51 V (100k/15k)</text>
+<text x="676" y="406" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">L1 2.2µH (SRP1038C) + D7 SMF5.0A + F6 7.5 A</text>
 <text x="676" y="423" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">5 A 损耗：2.78 W (η=0.90) / 4.41 W (η=0.85)</text>
 <text x="676" y="439" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  输出: +5V_PI → J6 (W06, XT30)</text>
 <rect x="666" y="478" width="346" height="144" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.6"/>
 <path d="M 674 478 h 330 a 8 8 0 0 1 8 8 v 18 h -346 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
 <line x1="666" y1="504" x2="1012" y2="504" stroke="#15803d" stroke-width="1"/>
 <text x="676" y="495" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#14532d">5 V 路 B：核心板 H（U3）</text>
-<text x="676" y="521" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U3: BUCK_5V_SYNC (TBD-PINOUT, 目标 ≥8 A)</text>
-<text x="676" y="537" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  9.0–12.6 V → 5.05 V · 与 Pi 5 隔离防拉垮</text>
-<text x="676" y="554" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">L2 + C21–C23 + D8 SMF5V0A + F7 10 A</text>
+<text x="676" y="521" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U3: TPS568230RJER (8 A, 600 kHz FCCM)</text>
+<text x="676" y="537" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  220k/30k→5.00 V · 与 Pi 5 隔离防拉垮</text>
+<text x="676" y="554" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">L2 2.2µH (SRP1038C) + D8 SMF5.0A + F7 10 A</text>
 <text x="676" y="570" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">6.7 A 损耗：3.72 W (η=0.90) / 5.91 W (η=0.85)</text>
 <text x="676" y="587" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  输出: +5V_CORE → J8 (W06b, XT30)</text>
 <text x="676" y="603" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  另接 J4.3 电源灯 (1 kΩ) 与 J10 风扇口 (DNP)</text>
@@ -184,7 +184,7 @@
 <path d="M 448.0 628.0 L 448.0 668.0 L 1060.0 668.0 L 1060.0 638.0 L 1074.0 638.0" fill="none" stroke="#be185d" stroke-width="1.8" marker-end="url(#arr-m)"/>
 <rect x="20" y="698" width="1278" height="48" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
 <text x="36" y="717" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e">XT30 防混插警告：J5（+12V_SW, W05）与 J6（+5V_PI, W06）、J8（+5V_CORE, W06b）均为 XT30，必须使用不同颜色/键位标识严禁互插！</text>
-<text x="36" y="736" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">总 5 V 峰值 11.7 A（损耗 6.50 / 10.32 W @ η=0.90/0.85；典型 1.11 / 1.76 W；持续 3.33 / 5.29 W）；双路降压 ≥14 A；可选 J10（DNP）预留 5 V 后背排气风扇。</text>
+<text x="36" y="736" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">总 5 V 峰值 11.7 A（损耗 6.50 / 10.32 W @ η=0.90/0.85；典型 1.11 / 1.76 W；持续 3.33 / 5.29 W）；双路 TPS568230RJER 合计 16 A；可选 J10（DNP）预留 5 V 后背排气风扇。</text>
 <rect x="226.3" y="179.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="239.0" y="190.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b91c1c">W01</text>
 <rect x="226.3" y="291.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>

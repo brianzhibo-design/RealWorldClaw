@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_Core_H")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Core_H.pretty")(options "")(descr "RWC-H1A Core Board H local footprints (TPS25982 RGE0024 2-EP)"))
+)

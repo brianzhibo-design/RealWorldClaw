@@ -248,15 +248,24 @@ def flatten_project(proj_dir=PROJ_DIR):
         root_names.setdefault(dsu.find(("pt", pt)), name)
     for name, pt in sorted(labels):
         root_names.setdefault(dsu.find(("pt", pt)), name)
+    nc_set = set(ncs)
     for r, rps in sorted(root_pins.items(), key=lambda kv: sorted(kv[1])):
         if r not in root_names:
+            if len(rps) == 1:
+                only = next(iter(rps))
+                if pin_meta[only]["pt"] in nc_set:
+                    continue
             first = sorted(rps, key=lambda x: (_natural_key(x[0]), _natural_key(x[1])))[0]
             root_names[r] = "Net-(%s-Pad%s)" % (first[0], first[1])
 
     pin_net = {}
     net_pins = defaultdict(list)
     for rp, pm in pin_meta.items():
-        net = root_names[dsu.find(("pt", pm["pt"]))]
+        r = dsu.find(("pt", pm["pt"]))
+        if r not in root_names and len(root_pins[r]) == 1 and pm["pt"] in nc_set:
+            pin_net[rp] = "NC"
+            continue
+        net = root_names[r]
         pin_net[rp] = net
         net_pins[net].append(rp)
     for net in net_pins:
@@ -330,7 +339,6 @@ def verify(proj_dir=PROJ_DIR):
     errors = []
     warnings = []
     err = errors.append
-    warn = warnings.append
 
     # 1. Headers & project files
     data = flatten_project(proj_dir)
@@ -472,25 +480,39 @@ def verify(proj_dir=PROJ_DIR):
         err("E-STOP ISOLATION FAILURE: +12V_SW / J5.1 is reachable from VBAT_PRE with Q3 open!")
     if not _reachable("VBAT_PRE", pn[("J9", "2")]):
         err("VBAT_IN FAILURE: J9.2 is NOT connected to VBAT_PRE (must stay alive during E-STOP)!")
-    if not _reachable("VBAT_PRE", pn[("U2", "1")]) or not _reachable("VBAT_PRE", pn[("U3", "1")]):
-        err("5V BUCK FEED FAILURE: U2/U3 VIN not connected to VBAT_PRE (must stay alive during E-STOP)!")
+    if not _reachable("VBAT_PRE", pn[("U2", "2")]) or not _reachable("VBAT_PRE", pn[("U3", "2")]):
+        err("5V BUCK FEED FAILURE: U2/U3 VIN (pin 2) not connected to VBAT_PRE (must stay alive during E-STOP)!")
     if _reachable("+5V_PI", "+5V_CORE"):
         err("+5V_PI and +5V_CORE must be independent rails!")
 
-    # MOSFET orientations (PMOS_PWR: 1=S, 2=G, 3=D; body diode D -> S)
+    # MOSFET orientations (SQJ409EP: 1,2,3=S, 4=G, 5=D; body diode D -> S)
     stages = ["BAT_IN", "VBAT_FUSED", "VBAT_RAW", "VBAT_PRE_IN", "VBAT_PRE", "+12V_SW", "V12_OUT"]
     if len({dsu.find(("pwr", s)) if s in POWER_RAILS else dsu.find(("lab", s)) for s in stages}) != len(stages):
         err("Power path stage nets unexpectedly shorted together: %s" % stages)
     if pn.get(("D2", "1")) != "VBAT_FUSED" or pn.get(("D2", "2")) == "VBAT_FUSED":
         err("Charger blocking diode D2 orientation wrong (expect K=VBAT_FUSED)")
-    if (pn[("Q1", "3")], pn[("Q1", "1")]) != ("VBAT_FUSED", "VBAT_RAW"):
+    if pn[("Q1", "5")] != "VBAT_FUSED" or any(pn[("Q1", s)] != "VBAT_RAW" for s in ("1", "2", "3")):
         err("Q1 reverse-polarity orientation wrong (expect D=VBAT_FUSED, S=VBAT_RAW): D=%s S=%s" % (
-            pn[("Q1", "3")], pn[("Q1", "1")]
+            pn[("Q1", "5")], pn[("Q1", "1")]
         ))
-    if (pn[("Q2", "1")], pn[("Q2", "3")]) != ("VBAT_RAW", "VBAT_PRE_IN"):
+    if any(pn[("Q2", s)] != "VBAT_RAW" for s in ("1", "2", "3")) or pn[("Q2", "5")] != "VBAT_PRE_IN":
         err("Q2 main switch orientation wrong (expect S=VBAT_RAW, D=VBAT_PRE_IN)")
-    if (pn[("Q3", "1")], pn[("Q3", "3")]) != ("VBAT_PRE", "+12V_SW"):
+    if any(pn[("Q3", s)] != "VBAT_PRE" for s in ("1", "2", "3")) or pn[("Q3", "5")] != "+12V_SW":
         err("Q3 E-STOP switch orientation wrong (expect S=VBAT_PRE, D=+12V_SW)")
+
+    # Verify TPS568230RJER multi-pin power/ground ties & FB/MODE/UVLO resistors
+    for uref, rail, pfx in (("U2", "+5V_PI", "PI"), ("U3", "+5V_CORE", "CORE")):
+        for p in ("2", "3", "4", "5"):
+            if pn.get((uref, p)) != "VBAT_5V_IN":
+                err("%s.%s (VIN) expected VBAT_5V_IN, got %s" % (uref, p, pn.get((uref, p))))
+        for p in ("7", "8", "13", "18", "21"):
+            if pn.get((uref, p)) != "GND":
+                err("%s.%s (GND/AGND/PAD) expected GND, got %s" % (uref, p, pn.get((uref, p))))
+        for p in ("6", "19", "20"):
+            if pn.get((uref, p)) != pfx + "_SW":
+                err("%s.%s (SW) expected %s_SW, got %s" % (uref, p, pfx, pn.get((uref, p))))
+        if pn.get((uref, "10")) != "NC" or pn.get((uref, "11")) != "NC" or pn.get((uref, "16")) != "NC":
+            err("%s NC/SS pins (10/11/16) expected NC" % uref)
 
     # Verify E-STOP sense chain (J3 -> R5 -> Q3.G; J3 -> R7/R8 -> Q4 -> Q5 -> R11 -> J9.1)
     assert_nets = [
@@ -508,7 +530,7 @@ def verify(proj_dir=PROJ_DIR):
         (("R9", "2"), "ES_INV_N"),
         (("R4", "1"), "VBAT_PRE"),
         (("R4", "2"), "ES_GATE"),
-        (("Q3", "2"), "ES_GATE"),
+        (("Q3", "4"), "ES_GATE"),
         (("U1", "1"), "VBAT_PRE_IN"),
         (("U1", "2"), "VBAT_PRE"),
         (("U1", "4"), "+3V3"),
@@ -548,13 +570,17 @@ def verify(proj_dir=PROJ_DIR):
     if not data["components"]["J10"]["dnp"]:
         err("optional fan header J10 must have dnp=yes")
 
-    # Every TBD-PINOUT instance must carry Footprint=TBD_VERIFY_BEFORE_LAYOUT
+    # Zero TBD-PINOUT symbols and zero placeholder footprints allowed on power-board!
     tbd_counts = defaultdict(int)
     for ref, comp in sorted(data["components"].items()):
+        if comp["is_power"]:
+            continue
         if comp["pin_verified"] == "TBD-PINOUT":
             tbd_counts[comp["lib_id"]] += 1
-            if comp["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD-PINOUT %s has footprint %s (expected TBD_VERIFY_BEFORE_LAYOUT)" % (ref, comp["footprint"]))
+        if comp["footprint"] == "TBD_VERIFY_BEFORE_LAYOUT":
+            err("placeholder footprint TBD_VERIFY_BEFORE_LAYOUT remains on %s (%s)" % (ref, comp["lib_id"]))
+    if tbd_counts:
+        err("TBD-PINOUT symbols remain on power-board: %s" % sorted(tbd_counts))
 
     # 6. Export CSVs
     exp_p, exp_n, exp_b = build_export_tables(data)
@@ -566,10 +592,6 @@ def verify(proj_dir=PROJ_DIR):
             err("export mismatch in exports/%s (%d vs %d rows)" % (fname, len(got), len(want)))
     if not os.path.isfile(os.path.join(exp_dir, "block-diagram.svg")):
         err("missing exports/block-diagram.svg")
-
-    warn("UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd_counts), sum(tbd_counts.values())
-    ))
 
     n_real = sum(1 for c in data["components"].values() if not c["is_power"])
     tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))

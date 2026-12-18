@@ -1,15 +1,15 @@
 # RWC-H1A 自研电路板索引
 
-> **DRAFT — KiCad ERC NOT RUN (kicad-cli not installed); KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
+> **Core Board H & Power Board: KiCad 10.0.9 ERC PASS (`0 errors, 0 warnings`, `0 TBD-PINOUT`) — Remaining 7 boards: DRAFT (`30/34 TBD-PINOUT`, ERC not yet cleared). ALL 9 projects remain schematic-only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
 
-本目录集中存放 RWC-H1A（人形机器人 A 工程版）的自研电路板原理图草案。所有已绘制草案均采用 **KiCad 10** 格式（`version 20260306` / `generator_version 10.0`，KiCad 8/9 无法直接打开），**尚未运行 KiCad ERC，含 `TBD-PINOUT` 占位符号，无 PCB/Gerber/PnP，从未制板或通电**。
+本目录集中存放 RWC-H1A（人形机器人 A 工程版）的全部 11 项自研电路板（9 个 **KiCad 10** 工程，`version 20260306` / `generator_version 10.0`，KiCad 8/9 无法直接打开）。其中 **`core-board-h`** 与 **`power-board`** 已完成原厂数据手册引脚锁定（`0 TBD-PINOUT`）并通过实机 `kicad-cli 10.0.9 sch erc --severity-all --exit-code-violations`（`0 errors, 0 warnings`）；其余 7 个工程仍处于含 `TBD-PINOUT` 的原理图草案阶段。**全部 9 个工程均无 PCB/Gerber/PnP，从未制板或通电，严禁制造或上电。**
 
 ## 整机电路板状态表
 
 | 电路板 | 整机/选配 | 目录 | 当前状态 | 备注 |
 |---|---|---|---|---|
-| **核心板 H**（H Core） | 整机 ×1 | [`core-board-h/`](core-board-h/README.md) | **KiCad 10 原理图草案**（`H-draft-0.1`，9 页层次图） | 4 口通道 + `DET` 硬件锁存；未跑 ERC，7 个 `TBD-PINOUT`（27 实例）；`GPIO2`/`GPIO48` 驱动已入固件（未上板） |
-| **电源板**（Power Board） | 整机 ×1 | [`power-board/`](power-board/README.md) | **KiCad 10 原理图草案**（`P-draft-0.1`，单页 A2） | `3S3P 18650` 输入防反接、急停高边切断、`INA219` `0x45`、双路独立 `5 V` 降压、可选 `J10` `DNP` 风扇；未跑 ERC，5 个 `TBD-PINOUT`（14 实例） |
+| **核心板 H**（H Core） | 整机 ×1 | [`core-board-h/`](core-board-h/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`H-draft-0.2`，9 页层次图，`0 TBD-PINOUT`） | 4 口通道 + `DET` 硬件锁存；`TPS2557DRBR` / `TPS259824LNRGER`（2-EP + `PG` 门控）/ `TS3USB221DRCR` / `USB2514B-AEZC` / `SN74LVC1G126DBVR` / `ABM8` / `SMF15A` 全锁定；**无 PCB/Gerber/PnP** |
+| **电源板**（Power Board） | 整机 ×1 | [`power-board/`](power-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`P-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `3S3P 18650` 防反接/开关/急停 `SQJ409EP` ×3、`SS54`、`BZT52C12`、`SMF15A`、`INA219` `0x45`、双路独立 `TPS568230RJER`（8 A + 8 A，600 kHz FCCM，5.00 V）；**无 PCB/Gerber/PnP** |
 | A 面口板（4 层 2 oz 沉金） | 整机 ×6（+4 备） | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10 原理图草案**（`AB-draft-0.1`，第 2 页） | 15 针 H 型接口主机侧（含 `P07` 预断微动、`PA1` 顶针、悬空止位柱）；1–15 脚位为临时草案；**首台打样最高优先级** |
 | B 面三件套（焊盘板、电源焊盘板、凸边板） | 整机 ×6 套 | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10 原理图草案**（`AB-draft-0.1`，第 3 页） | 1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边（0 网络）；`DET` 直接地；含可选 `DNP` `DS28E07`；5 个 `TBD-PINOUT`（6 实例，含 A/B 合集） |
 | **头部板**（Head Board） | 整机 ×1 | [`head-board/`](head-board/README.md) | **KiCad 10 原理图草案**（`HD-draft-0.1`，单页 A2） | `50×40 mm`（`F30`）；`USB2514B`（`DN1=OV2735`、`DN2=LCD-2.8`、`DN3=USB TO AUDIO`）、`S7/S8` 总线、`DS28E07`；未跑 ERC，4 个 `TBD-PINOUT`（4 实例） |
@@ -20,40 +20,39 @@
 | **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`）；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；固件按 `wrist_needs_12v` 保持腕口 `12 V` 断开，仍建议对 `B2` `12 V` 焊盘物理绝缘 |
 | **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10 原理图草案**（`PID-draft-0.1`，单页 A3，共用） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`）；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；1 个 `TBD-PINOUT`（1 实例，T1/G1 共计） |
 
-本目录下 **11/11 项自研电路板（9 个 KiCad 10 工程）**均已有原理图草案（其中 `port-boards-ab` 含 A/B 两项，`passive-id-board` 含 T1/G1 两项）。**全部草案均未跑 KiCad ERC、含 `TBD-PINOUT` 占位符号、无 PCB/Gerber/PnP，严禁制板或通电。**
+## `TBD-PINOUT` 与 ERC 汇总（9 个工程）
 
-## `TBD-PINOUT` 汇总（9 个工程）
+| 工程 | 器件数 | 网络数 | `TBD-PINOUT`（符号 / 实例） | 结构校验（Err / Warn） | KiCad `10.0.9` ERC |
+|---|---:|---:|---:|---:|---|
+| `core-board-h` | 441 | 236 | **0 / 0** | 0 / 4 | **PASS (`0e / 0w`)** |
+| `power-board` | 105 | 43 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
+| `port-boards-ab` | 32 | 22 | 5 / 6 | 0 / 1 | 待锁定后运行 |
+| `arm-board` | 103 | 56 | 8 / 9 | 0 / 1 | 待锁定后运行 |
+| `head-board` | 58 | 37 | 4 / 4 | 0 / 1 | 待锁定后运行 |
+| `base-board-a` | 38 | 13 | 3 / 3 | 0 / 1 | 待锁定后运行 |
+| `hand-p1-board` | 42 | 18 | 3 / 3 | 0 / 1 | 待锁定后运行 |
+| `hand-v1-board` | 53 | 23 | 6 / 8 | 0 / 1 | 待锁定后运行 |
+| `passive-id-board` | 10 | 9 | 1 / 1 | 0 / 1 | 待锁定后运行 |
+| **合计** | **882** | **457** | **30 / 34** | **0 / 11** | **2/9 ERC PASS（0e/0w）** |
 
-| 工程 | 器件数 | 网络数 | `TBD-PINOUT`（符号 / 实例） | 错误 | 警告 |
-|---|---:|---:|---:|---:|---:|
-| `core-board-h` | 416 | 223 | 7 / 27 | 0 | 4 |
-| `power-board` | 103 | 43 | 5 / 14 | 0 | 1 |
-| `port-boards-ab` | 32 | 22 | 5 / 6 | 0 | 1 |
-| `arm-board` | 103 | 56 | 8 / 9 | 0 | 1 |
-| `head-board` | 58 | 37 | 4 / 4 | 0 | 1 |
-| `base-board-a` | 38 | 13 | 3 / 3 | 0 | 1 |
-| `hand-p1-board` | 42 | 18 | 3 / 3 | 0 | 1 |
-| `hand-v1-board` | 53 | 23 | 6 / 8 | 0 | 1 |
-| `passive-id-board` | 10 | 9 | 1 / 1 | 0 | 1 |
-| **合计** | **855** | **444** | **42 / 75** | **0** | **12** |
-
-> 注：上表 `TBD-PINOUT` 符号数按**各工程本地符号库条目相加**（如 `SMF15A`、`DS28E07` 等在多个工程中各自计入一次），实例数为全部原理图实例总数。
+> 注：上表 `TBD-PINOUT` 符号数按**各工程本地符号库条目相加**（如 `SMF15A`、`DS28E07` 等在多个工程中各自计入一次），实例数为全部原理图实例总数。`core-board-h` 的 4 条结构校验警告为 ESP32-S3 启动配置脚（`GPIO0`/`3`/`45`/`46`）人工核对提醒。
 
 ## 统一校验
 
-使用纯 Python 标准库脚本一键校验全部 9 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态、[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md) 对 `bom/cables.csv` 全部有效线束的覆盖率及本页与线束总表的相对链接：
+默认模式为纯 Python 标准库一键校验（供 CI 无 KiCad 环境运行），校验全部 9 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态、[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md) 对 `bom/cables.csv` 全部有效线束的覆盖率及本页与线束总表的相对链接；本机安装 KiCad 10+ 时可追加 `--erc` 同步执行实机 `kicad-cli sch erc --severity-all --exit-code-violations`：
 
 ```sh
-python3 -B hardware/humanoid-a/electronics/verify_all.py
+python3 -B hardware/humanoid-a/electronics/verify_all.py        # CI 默认（纯 stdlib）
+python3 -B hardware/humanoid-a/electronics/verify_all.py --erc  # 追加 KiCad 10+ 实机 ERC（core-board-h + power-board）
 ```
 
-## 跨板互连参考（已核对草案）
+## 跨板互连参考（已核对）
 
 完整的全机针到针线束矩阵（覆盖 `bom/cables.csv` 全部 39 行 / 53 件，含线规、长度、保守载流参考、防呆风险与待补缺口）见 **[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md)**；首机分阶段上电与装调顺序见 **[`RWC-H1A-BRINGUP-001_首机上电与装调指南.md`](../docs/RWC-H1A-BRINGUP-001_首机上电与装调指南.md)**。以下为各子板 `verify_sch.py` 自动逐脚校验摘要：
 
 - **核心板 H ↔ 电源板**（4 根直连线束，11 针由 `power-board/tools/verify_sch.py` 逐脚校验）：
   - `W05`（12 V 受控，`XT30`）：`power-board J5` ↔ `core-board-h J1`
-  - `W06b`（5 V 核心板，`XT30`）：`power-board J8` ↔ `core-board-h J6`（**新增位号，注意与 `W05` 12 V `XT30` 防呆**）
+  - `W06b`（5 V 核心板，`XT30`）：`power-board J8` ↔ `core-board-h J6`（**注意与 `W05` 12 V `XT30` 防呆**）
   - `W07`（主 I²C，`GH1.25-4P`）：`power-board J7` ↔ `core-board-h J2`（`1:+3V3, 2:I2C_SDA, 3:I2C_SCL, 4:GND`）
   - `W07b`（急停与急停前电压，`GH1.25-3P`）：`power-board J9` ↔ `core-board-h J7`（`1:ESTOP_IN, 2:VBAT_IN, 3:GND`）
 - **核心板 H ↔ A/B 面口板**（`W11–W13`，17 针 × 4 口 = 68 针由 `port-boards-ab/tools/verify_sch.py` 逐脚校验，另校验 A→B 15 针对插）：
@@ -61,7 +60,7 @@ python3 -B hardware/humanoid-a/electronics/verify_all.py
   - 信号（10P+MP，`GH1.25-10P`）：`core-board-h J10B–J13B` ↔ `port-boards-ab JA2`（`USB_GND` 独立隔离）
 - **A/B 面口板 ↔ 臂板**（`W30` 14 针 + `W36` 15 针 = 29 针由 `arm-board/tools/verify_sch.py` 逐脚校验）：
   - 肩口上行（`W30`）：`port-boards-ab JB1/JB2` ↔ `arm-board J1A/J1B`（`14` 针）
-  - 腕口下行（`W36`）：`arm-board J3A`（`Mini-Fit Jr. 4P`）↔ `port-boards-ab JA1` 电源极性、`arm-board J3B`（`GH1.25-10P+MP`）↔ `port-boards-ab JA2`（`11` 针 1:1；`W_USB_GND` 经 `1 Ω || 100 nF` 接地）
+  - 腕口下行（`W36`）：`arm-board J3A`（`Mini-Fit Jr. 4P`）↔ `port-boards-ab JA1` 电源极性、`arm-board J3B`（`GH1.25-10P+MP`）↔ `port-boards-ab JA2`（`11` 针 1:1；`W_USB_GND` 经 `1 Ω \|\| 100 nF` 接地）
 - **A/B 面口板 ↔ 头部板**（`W20` 14 针由 `head-board/tools/verify_sch.py` 逐脚校验）：
   - 颈口上行（`W20`）：`port-boards-ab JB1/JB2` ↔ `head-board J1A/J1B`（`14` 针；`DN1` 固定接 `OV2735` 匹配 `deploy/99-rwc.rules`）
 - **A/B 面口板 ↔ 底盘板 A**（`W50` 14 针由 `base-board-a/tools/verify_sch.py` 逐脚校验）：
@@ -75,4 +74,4 @@ python3 -B hardware/humanoid-a/electronics/verify_all.py
 
 ## 许可证
 
-本目录下 `.kicad_sch`、脚本、导出文件、文档以及不含任何 KiCad 符号库派生项的 `passive-id-board/lib/RWC_Passive_ID.kicad_sym` 按 **CERN-OHL-W-2.0** 发布；其余 **8 个**含 KiCad 符号库派生符号的本地符号库（`core-board-h/lib/RWC_Core_H.kicad_sym`、`power-board/lib/RWC_Power_H.kicad_sym`、`port-boards-ab/lib/RWC_Port_AB.kicad_sym`、`arm-board/lib/RWC_Arm_H.kicad_sym`、`head-board/lib/RWC_Head_H.kicad_sym`、`base-board-a/lib/RWC_Base_A.kicad_sym`、`hand-p1-board/lib/RWC_Hand_P1.kicad_sym`、`hand-v1-board/lib/RWC_Hand_V1.kicad_sym`）按 **CC BY-SA 4.0** 发布。详见仓库根目录 [`../../../LICENSING.md`](../../../LICENSING.md)。
+本目录下 `.kicad_sch`、原创 `.pretty/*.kicad_mod`、脚本、导出文件、文档以及不含任何 KiCad 符号库派生项的 `passive-id-board/lib/RWC_Passive_ID.kicad_sym` 按 **CERN-OHL-W-2.0** 发布；其余 **8 个**含 KiCad 符号库派生符号的本地符号库（`core-board-h/lib/RWC_Core_H.kicad_sym`、`power-board/lib/RWC_Power_H.kicad_sym`、`port-boards-ab/lib/RWC_Port_AB.kicad_sym`、`arm-board/lib/RWC_Arm_H.kicad_sym`、`head-board/lib/RWC_Head_H.kicad_sym`、`base-board-a/lib/RWC_Base_A.kicad_sym`、`hand-p1-board/lib/RWC_Hand_P1.kicad_sym`、`hand-v1-board/lib/RWC_Hand_V1.kicad_sym`）按 **CC BY-SA 4.0** 发布。详见仓库根目录 [`../../../LICENSING.md`](../../../LICENSING.md)。

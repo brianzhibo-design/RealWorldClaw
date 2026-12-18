@@ -39,12 +39,12 @@ SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Core_H.kicad_sym")
 
 PROJECT = "core-board-h"
 DATE = "2026-12-18"
-REV = "H-draft-0.1"
+REV = "H-draft-0.2"
 COMPANY = "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Core Board H"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN (kicad-cli not installed); "
-    "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
+    "KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — "
+    "Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
 HEAD = 1.9
@@ -68,9 +68,9 @@ CATALOG = {
           "verified-core-board-lib", "Capacitor"),
     "L": ("emb", "Device:L", "2.2uH", "Inductor_SMD:L_1210_3225Metric",
           "verified-core-board-lib", "Power inductor (verify saturation >= 3 A)"),
-    "FUSE": ("emb", "Device:Fuse", "10A", "TBD_VERIFY_BEFORE_LAYOUT",
-             "verified-core-board-lib", "Input fuse (verify rating & holder)"),
-    "SW": ("emb", "Switch:SW_Push", "SW_Push", "Button_Switch_SMD:SW_SPST_CK_RS282G05A3_SMRT",
+    "FUSE": ("emb", "Device:Fuse", "10A", "Fuse:Fuse_2920_7451Metric",
+             "verified-core-board-lib", "Input fuse (verify interrupt capacity & holder)"),
+    "SW": ("emb", "Switch:SW_Push", "SW_Push", "Button_Switch_SMD:SW_SPST_CK_RS282G05A3",
            "verified-core-board-lib", "Tactile push button"),
     "TP": ("emb", "Connector:TestPoint", "TP", "TestPoint:TestPoint_Pad_D1.0mm",
            "verified-core-board-lib", "Test pad"),
@@ -120,38 +120,43 @@ CATALOG = {
                "Package_TO_SOT_SMD:SOT-23", "verified-core-board-lib",
                "2.93 V POR supervisor, push-pull ~RESET, 140 ms (from hardware/core-board)"),
     "SMF15": ("loc", "SMF15A", "SMF15A",
-              "Diode_SMD:D_SOD-123F", "TBD-PINOUT",
-              "15 V TVS diode (verify standoff/clamping vs 12.6 V max & 14 V fault)"),
-    "LVC1G126": ("loc", "SN74LVC1G126", "SN74LVC1G126 (TBD-PINOUT)",
-                 "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-                 "Single 3-state bus buffer, active-high OE (verify SOT-23-5 PDF)"),
-    "TPS2557": ("loc", "TPS2557DRB", "TPS2557DRB (TBD-PINOUT)",
-                "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-                "5 V adjustable eFuse 0.5-5 A, target 1.2 A (verify SLVS845 PDF)"),
-    "TPS25982": ("loc", "TPS25982", "TPS25982 (TBD-PINOUT)",
-                 "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-                 "12 V 2.7-24 V 15 A eFuse, target 8 A (24-pin VQFN-RGE; verify SLVSEW5 PDF)"),
-    "TS3USB221": ("loc", "TS3USB221DRC", "TS3USB221DRC (TBD-PINOUT)",
-                  "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-                  "USB 2.0 1:2 switch, active-low ~OE (verify VSON-10 PDF)"),
-    "USB2514B": ("loc", "USB2514B", "USB2514B (TBD-PINOUT)",
-                 "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-                 "4-port USB 2.0 hub (36-pin SQFN; verify DS00001692 PDF)"),
-    "XTAL24": ("loc", "Crystal_24MHz_GND24", "24MHz (TBD-PINOUT)",
-               "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT",
-               "24 MHz 4-pad crystal for USB2514B (verify padout & CL)"),
-    "J02": ("loc", "Conn_01x02", "XT30-2P", "TBD_VERIFY_BEFORE_LAYOUT",
+              "Diode_SMD:D_SOD-123F", "verified-datasheet",
+              "15 V unidirectional TVS diode (VRWM=15 V, VC=24.4 V, Vishay Doc 85881)"),
+    "LVC1G126": ("loc", "SN74LVC1G126", "SN74LVC1G126DBVR",
+                 "Package_TO_SOT_SMD:SOT-23-5", "verified-datasheet",
+                 "Single 3-state bus buffer, active-high OE, SOT-23-5 (TI SCES224)"),
+    "TPS2557": ("loc", "TPS2557DRB", "TPS2557DRBR",
+                "Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm_ThermalVias", "verified-datasheet",
+                "5 V adjustable eFuse 0.5-5 A, R_ILIM=82.5k 1% -> 1.20 A min / 1.35 A nom (TI SLVS931)"),
+    "TPS25982": ("loc", "TPS25982", "TPS259824LNRGER",
+                 build_lib.TPS25982_FP_ID, "verified-datasheet",
+                 "12 V 2.7-24 V 15 A eFuse, 16.9 V fixed OVLO, latch-off, VQFN-24-2EP (TI SLVSEI3D)"),
+    "TS3USB221": ("loc", "TS3USB221DRC", "TS3USB221DRCR",
+                  "Package_SON:Texas_DRC0010J_ThermalVias", "verified-datasheet",
+                  "USB 2.0 1:2 switch, active-low ~OE, VSON-10 + EPAD (TI SCDS220)"),
+    "USB2514B": ("loc", "USB2514B", "USB2514B-AEZC",
+                 "Package_DFN_QFN:QFN-36-1EP_6x6mm_P0.5mm_EP3.7x3.7mm", "verified-datasheet",
+                 "4-port USB 2.0 Hi-Speed hub, 36-pin SQFN (Microchip DS00001692C)"),
+    "XTAL24": ("loc", "Crystal_24MHz_GND24", "ABM8-24.000MHZ-B2-T",
+               "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm", "verified-datasheet",
+               "24.000 MHz +/-20 ppm CL=18 pF 3225 4-pad crystal (Abracon)"),
+    "J02": ("loc", "Conn_01x02", "XT30-2P", "Connector_AMASS:AMASS_XT30U-M_1x02_P5.0mm_Vertical",
             "generic-connector-draft", "2-pin high-current header (XT30, 30 A)"),
-    "J03": ("loc", "Conn_01x03", "GH1.25-3P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "3-pin JST GH 1.25 mm header (draft pin order)"),
-    "J04": ("loc", "Conn_01x04", "GH1.25-4P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "4-pin JST GH 1.25 mm header (draft pin order)"),
-    "J06": ("loc", "Conn_01x06", "GH1.25-6P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "6-pin JST GH 1.25 mm header (draft pin order)"),
-    "J2X3": ("loc", "Conn_02x03", "Mini-Fit_Jr_6P", "TBD_VERIFY_BEFORE_LAYOUT",
+    "J03": ("loc", "Conn_01x03_MountingPin", "GH1.25-3P",
+            "Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "3-pin JST GH 1.25 mm header with MP tabs (draft pin order)"),
+    "J04": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P",
+            "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "4-pin JST GH 1.25 mm header with MP tabs (draft pin order)"),
+    "J06": ("loc", "Conn_01x06_MountingPin", "GH1.25-6P",
+            "Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "6-pin JST GH 1.25 mm header with MP tabs (draft pin order)"),
+    "J2X3": ("loc", "Conn_02x03", "Mini-Fit_Jr_6P",
+             "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
              "generic-connector-draft", "6-pin Mini-Fit Jr. port power (draft pin order)"),
-    "J10M": ("loc", "Conn_01x10_MountingPin", "GH1.25-10P", "TBD_VERIFY_BEFORE_LAYOUT",
-             "generic-connector-draft", "10-pin GH 1.25 mm port signal (draft pin order)"),
+    "J10M": ("loc", "Conn_01x10_MountingPin", "GH1.25-10P",
+             "Connector_JST:JST_GH_BM10B-GHS-TBT_1x10-1MP_P1.25mm_Vertical",
+             "generic-connector-draft", "10-pin GH 1.25 mm port signal with MP tabs (draft pin order)"),
 }
 
 _LIB_CACHE = {}
@@ -215,22 +220,22 @@ class SB:
         else:
             p.fields_ic(kind, dx=arg)
 
-    def Rv(self, ref, val, x, ytop, f="r", note=None):
-        return self._add("R", ref, x, ytop + 3.81, 0, value=val, note=note, f=f)
+    def Rv(self, ref, val, x, ytop, f="r", note=None, fp=None):
+        return self._add("R", ref, x, ytop + 3.81, 0, value=val, footprint=fp, note=note, f=f)
 
-    def Rh(self, ref, val, xl, y, f="a", note=None):
-        return self._add("R", ref, xl + 3.81, y, 90, value=val, note=note, f=f)
+    def Rh(self, ref, val, xl, y, f="a", note=None, fp=None):
+        return self._add("R", ref, xl + 3.81, y, 90, value=val, footprint=fp, note=note, f=f)
 
-    def Cv(self, ref, val, x, ytop, f="r", note=None):
-        return self._add("C", ref, x, ytop + 3.81, 0, value=val, note=note, f=f)
+    def Cv(self, ref, val, x, ytop, f="r", note=None, fp=None):
+        return self._add("C", ref, x, ytop + 3.81, 0, value=val, footprint=fp, note=note, f=f)
 
     def Dv(self, key, ref, x, ytop, f="r", note=None):
         """Diode placed vertically with pin 1 (K/A1) at (x, ytop), pin 2 at (x, ytop+7.62)."""
         return self._add(key, ref, x, ytop + 3.81, 270, note=note, f=f)
 
     def U(self, key, ref, x, y, rot=0, mirror=None, value=None, f="top", note=None,
-          in_bom=True, on_board=True):
-        return self._add(key, ref, x, y, rot, mirror, value=value, note=note,
+          in_bom=True, on_board=True, fp=None):
+        return self._add(key, ref, x, y, rot, mirror, value=value, footprint=fp, note=note,
                          f=f, in_bom=in_bom, on_board=on_board)
 
     def pwr(self, name, x, y, rot=0, show=True):
@@ -267,6 +272,15 @@ class SB:
         self.w((x, y), (ex, ey))
         d = {(1, 0): "R", (-1, 0): "L", (0, -1): "U", (0, 1): "D"}[(dx, dy)]
         self.lab(name, ex, ey, d)
+        return (ex, ey)
+
+    def stub_hl(self, sym, pin, name, shape, length=5.08):
+        x, y = sym.P(pin)
+        dx, dy = sym.out(pin)
+        ex, ey = round(x + dx * length, 4), round(y + dy * length, 4)
+        self.w((x, y), (ex, ey))
+        d = {(1, 0): "R", (-1, 0): "L"}[(dx, dy)]
+        self.hl(name, shape, ex, ey, d)
         return (ex, ey)
 
     def nc(self, sym, pin):
@@ -328,7 +342,7 @@ def build_det_latch(sh):
     b.hl("DET_N", "input", 38.1, u51.P(6)[1], "L")
     b.v33(*u51.P(5))
     b.gnd(*u51.P(2))
-    b.w(u51.P(4), (114.3, u51.P(4)[1]))
+    b.w(u51.P(4), (106.68, u51.P(4)[1]))
     b.lab("DET_OK", 106.68, u51.P(4)[1], "R")
 
     # U52: CLK_INT = LATCH_RST AND ~EN_5V_MCU (blocks blind re-arm while EN_5V_MCU=1)
@@ -338,10 +352,9 @@ def build_det_latch(sh):
     b.hl("LATCH_RST", "input", 38.1, u52.P(1)[1], "L")
     b.w((38.1, u52.P(6)[1]), u52.P(6))
     b.hl("EN_5V_MCU", "input", 38.1, u52.P(6)[1], "L")
-    b.lab("EN_5V_L", 48.26, u52.P(6)[1], "R")
     b.v33(*u52.P(5))
     b.gnd(*u52.P(2))
-    b.w(u52.P(4), (114.3, u52.P(4)[1]))
+    b.w(u52.P(4), (104.14, u52.P(4)[1]))
     b.lab("CLK_INT", 104.14, u52.P(4)[1], "R")
     b.Rv("R52", "100k", 96.52, u52.P(4)[1], f="r")
     b.gnd(96.52, u52.P(4)[1] + 7.62)
@@ -375,7 +388,7 @@ def build_det_latch(sh):
     u54 = b.U("LVC1G08", "U54", 218.44, 106.68, f="top")
     b.w(u53.P(3), (172.72, u53.P(3)[1]), (172.72, u54.P(2)[1]), u54.P(2))
     b.w(u54.P(1), (187.96, u54.P(1)[1]))
-    b.lab("EN_5V_L", 187.96, u54.P(1)[1], "L")
+    b.hl("EN_5V_MCU", "input", 187.96, u54.P(1)[1], "L")
     b.v33(*u54.P(5))
     b.gnd(*u54.P(3))
     b.w(u54.P(4), (254.0, u54.P(4)[1]))
@@ -422,25 +435,26 @@ PORT_H = 27.94
 def build_port_channel(sh, latch_sheet):
     b = SB(sh)
 
-    # ---------------- A: 5 V eFuse (TPS2557, 1.2 A target) -----------------
-    b.block(15.24, 15.24, 144.78, 86.36, "A  5 V eFuse TPS2557 (1.2 A target, TBD-PINOUT)")
+    # ---------------- A: 5 V eFuse (TPS2557DRBR, 1.20 A min / 1.35 A nom) --
+    b.block(15.24, 15.24, 144.78, 86.36, "A  5 V eFuse TPS2557DRBR (1.20 A min / 1.35 A nom)")
     u1 = b.U("TPS2557", "U01", 78.74, 43.18, f="top")
     # IN pins 2, 3 -> +5V (caps cleanly left of all pin stubs)
     b.w(u1.P(2), (55.88, u1.P(2)[1]), (55.88, u1.P(3)[1]), u1.P(3))
     b.w((25.4, u1.P(2)[1]), (55.88, u1.P(2)[1]))
     b.v5(25.4, u1.P(2)[1])
-    b.Cv("C01", "10u", 33.02, u1.P(2)[1], f="r")
+    b.Cv("C01", "10u", 33.02, u1.P(2)[1], f="r", fp="Capacitor_SMD:C_1206_3216Metric")
     b.gnd(33.02, u1.P(2)[1] + 7.62)
     b.Cv("C02", "100n", 43.18, u1.P(2)[1], f="r")
     b.gnd(43.18, u1.P(2)[1] + 7.62)
-    # GND pins 1, 9
+    # GND pins 1, 9 (PowerPAD)
     b.w(u1.P(1), (u1.P(1)[0], u1.P(1)[1] + 5.08), (u1.P(9)[0], u1.P(9)[1] + 5.08), u1.P(9))
     b.gnd(u1.P(1)[0], u1.P(1)[1] + 5.08)
-    # EN -> EN_5V_EFF, ILIM -> R01 TBD-1.2A (routed clear of C01/C02)
+    # EN -> EN_5V_EFF, ILIM -> R01 82.5k 1% (SLVS931: IOS_min=1.20 A, nom=1.35 A, max=1.55 A)
     b.w(u1.P(4), (58.42, u1.P(4)[1]))
     b.lab("EN_5V_EFF", 58.42, u1.P(4)[1], "L")
     b.w(u1.P(5), (58.42, u1.P(5)[1]))
-    b.Rv("R01", "TBD-1.2A", 58.42, u1.P(5)[1], f="l", note="Verify against TPS2557 SLVS845 eq.")
+    b.Rv("R01", "82.5k", 58.42, u1.P(5)[1], f="l",
+         note="1% per TI SLVS931: IOS_min=1.20 A (>1.10 A head peak), nom=1.35 A, max=1.55 A")
     b.gnd(58.42, u1.P(5)[1] + 7.62)
     # OUT pins 6, 7 -> V5_PORT (caps clear of pin 8)
     b.w(u1.P(6), (104.14, u1.P(6)[1]), (104.14, u1.P(7)[1]), u1.P(7))
@@ -450,57 +464,75 @@ def build_port_channel(sh, latch_sheet):
     b.Dv("ESD5Z", "D01", 121.92, u1.P(6)[1], f="r")
     b.gnd(121.92, u1.P(6)[1] + 7.62)
     b.lab("V5_PORT", 134.62, u1.P(6)[1], "R")
-    # ~FAULT -> FLT_BUS_N (short stub drops below C03/D01)
+    # ~FAULT -> wired-OR ~{FLT}
     b.w(u1.P(8), (99.06, u1.P(8)[1]), (99.06, 66.04), (119.38, 66.04))
-    b.lab("FLT_BUS_N", 119.38, 66.04, "R")
-    b.text("R01: size per SLVS845 for 1.2 A limit (TBD).\nPinout placeholder: verify before layout.", 17.78, 76.2)
+    b.hl("~{FLT}", "output", 119.38, 66.04, "R")
+    b.text("R01=82.5k 1% per TI SLVS931 (1.20 A min / 1.35 A nom / 1.55 A max).\n"
+           "VSON-8-1EP thermal pad (pin 9) tied to GND.", 17.78, 76.2)
 
-    # ---------------- B: 12 V eFuse (TPS25982, 8 A target) -----------------
-    b.block(149.86, 15.24, 304.8, 86.36, "B  12 V eFuse TPS25982 (8 A target, TBD-PINOUT)")
-    u2 = b.U("TPS25982", "U02", 226.06, 43.18, f="top")
-    # IN -> +12V (caps far left, zero overlap with other stubs)
-    b.w(u2.P(1), (160.02, u2.P(1)[1]))
-    b.v12(160.02, u2.P(1)[1])
-    b.Cv("C04", "10u", 167.64, u2.P(1)[1], f="r")
-    b.gnd(167.64, u2.P(1)[1] + 7.62)
-    b.Cv("C05", "100n", 177.8, u2.P(1)[1], f="r")
-    b.gnd(177.8, u2.P(1)[1] + 7.62)
-    # Clean labeled stubs for EN/UVLO, OVP, ILM, DVDT, ITIMER
-    for pin, net in ((2, "EN_12V_EFF"), (3, "EF12_OVP"), (4, "EF12_ILM"), (5, "EF12_DVDT"), (6, "EF12_ITMR")):
+    # ---------------- B: 12 V eFuse (TPS259824LNRGER, 8.04 A latch-off) ----
+    b.block(149.86, 15.24, 304.8, 86.36, "B  12 V eFuse TPS259824LNRGER (8.04 A, 16.9 V OVLO, Latch-Off)")
+    u2 = b.U("TPS25982", "U02", 228.6, 48.26, f="top")
+    # IN pins (1, 2, 3, 16) + Pad 1 thermal pad (25) -> +12V
+    x_in_bus = u2.P(1)[0] - 7.62
+    for pin in (1, 2, 3, 16, 25):
+        b.w(u2.P(pin), (x_in_bus, u2.P(pin)[1]))
+    b.w((x_in_bus, u2.P(1)[1]), (x_in_bus, u2.P(25)[1]))
+    y_12in = u2.P(1)[1]
+    b.w((157.48, y_12in), (x_in_bus, y_12in))
+    b.v12(157.48, y_12in)
+    b.Cv("C04", "10u", 165.1, y_12in, f="r", fp="Capacitor_SMD:C_1206_3216Metric", note="25 V X7R ceramic")
+    b.gnd(165.1, y_12in + 7.62)
+    b.Cv("C05", "100n", 177.8, y_12in, f="r")
+    b.gnd(177.8, y_12in + 7.62)
+    # Control stubs: EN/UVLO(6), ILIM(8), DVDT(15), ITIMER(7)
+    for pin, net in ((6, "EN_12V_EFF"), (8, "EF12_ILM"), (15, "EF12_DVDT"), (7, "EF12_ITMR")):
         b.stub_lab(u2, pin, net, 7.62)
-    # Dedicated non-overlapping passive row along bottom-left of block B
-    b.Rv("R08", "TBD-OVP1", 160.02, 55.88, f="r", note="Verify ~14.5 V OVP per SLVSEW5")
-    b.v12(160.02, 55.88)
-    b.Rv("R09", "TBD-OVP2", 160.02, 63.5, f="r", note="Verify ~14.5 V OVP per SLVSEW5")
-    b.gnd(160.02, 71.12)
-    b.lab("EF12_OVP", 160.02, 63.5, "L")
-    b.Rv("R02", "TBD-8A", 175.26, 60.96, f="r", note="Verify 8 A limit per SLVSEW5")
-    b.lab("EF12_ILM", 175.26, 60.96, "U")
-    b.gnd(175.26, 68.58)
-    b.Cv("C06", "TBD-10n", 190.5, 60.96, f="r", note="Soft-start slew for <=220 uF load")
-    b.lab("EF12_DVDT", 190.5, 60.96, "U")
-    b.gnd(190.5, 68.58)
-    b.Cv("C07", "TBD-100n", 205.74, 60.96, f="r", note="Overcurrent blanking timer")
-    b.lab("EF12_ITMR", 205.74, 60.96, "U")
-    b.gnd(205.74, 68.58)
-    # GND pins 13, 14
-    b.w(u2.P(13), (u2.P(13)[0], u2.P(13)[1] + 5.08), (u2.P(14)[0], u2.P(14)[1] + 5.08), u2.P(14))
-    b.gnd(u2.P(13)[0], u2.P(13)[1] + 5.08)
-    # OUT -> V12_PORT (caps right of ~FLT drop)
-    b.w(u2.P(7), (294.64, u2.P(7)[1]))
-    b.Cv("C08", "1u", 264.16, u2.P(7)[1], f="r")
-    b.gnd(264.16, u2.P(7)[1] + 7.62)
-    b.Dv("SMF15", "D02", 276.86, u2.P(7)[1], f="r")
-    b.gnd(276.86, u2.P(7)[1] + 7.62)
-    b.lab("V12_PORT", 294.64, u2.P(7)[1], "R")
-    # ~FLT -> FLT_BUS_N
-    b.w(u2.P(8), (254.0, u2.P(8)[1]), (254.0, 66.04), (274.32, 66.04))
-    b.lab("FLT_BUS_N", 274.32, 66.04, "R")
-    for pin in (9, 10, 11, 12):
-        b.nc(u2, pin)
-    b.text("24-pin VQFN-RGE functional draft (14 placeholder pins); select suffix & R02 from SLVSEW5.\n"
-           "Note: Shoulder peak arm 8 A + P1 2.5 A = 10.5 A > 8 A limit (limit in control or resize).",
-           152.4, 76.2)
+    # Sizing passives along bottom-left of Block B (clear of stubs and U02 body)
+    b.Rv("R02", "182", 160.02, 66.04, f="r",
+         note="1% per TI SLVSEI3D: ILIM = 1465/(182+0.11) = 8.04 A (UL 2367 >=182 ohm)")
+    b.lab("EF12_ILM", 160.02, 66.04, "U")
+    b.gnd(160.02, 73.66)
+    b.Cv("C06", "2.2n", 175.26, 66.04, f="r",
+         note="50 V X7R per SLVSEI3D: SR=5300/2200=2.41 V/ms (~5.2 ms rise, ~0.53 A inrush @ 220 uF)")
+    b.lab("EF12_DVDT", 175.26, 66.04, "U")
+    b.gnd(175.26, 73.66)
+    b.Cv("C07", "10n", 190.5, 66.04, f="r",
+         note="Per SLVSEI3D: t_ITIMER = 0.98 V * 10 nF / 2.1 uA = 4.67 ms OC blanking")
+    b.lab("EF12_ITMR", 190.5, 66.04, "U")
+    b.gnd(190.5, 73.66)
+    # GND pins (4, 5, 14) + Pad 2 thermal pad (26) -> GND
+    y_gnd_bus = u2.P(4)[1] + 2.54
+    for pin in (4, 5, 14, 26):
+        b.w(u2.P(pin), (u2.P(pin)[0], y_gnd_bus))
+    b.w((u2.P(4)[0], y_gnd_bus), (u2.P(26)[0], y_gnd_bus))
+    b.gnd(u2.P(4)[0], y_gnd_bus)
+    # OUT pins (17..24) -> V12_PORT + C08 + D02
+    x_out_bus = u2.P(17)[0] + 7.62
+    for pin in range(17, 25):
+        b.w(u2.P(pin), (x_out_bus, u2.P(pin)[1]))
+    b.w((x_out_bus, u2.P(17)[1]), (x_out_bus, u2.P(24)[1]))
+    y_12out = u2.P(17)[1]
+    b.w((x_out_bus, y_12out), (294.64, y_12out))
+    b.Cv("C08", "1u", 264.16, y_12out, f="r")
+    b.gnd(264.16, y_12out + 7.62)
+    b.Dv("SMF15", "D02", 276.86, y_12out, f="r")
+    b.gnd(276.86, y_12out + 7.62)
+    b.lab("V12_PORT", 294.64, y_12out, "R")
+    # PG(13) -> gated in Block J into ~{FLT}; IMON(9) -> 1k to GND (0.243 V/A);
+    # RETRY_DLY(10), NRETRY(11), LDSTRT(12) -> GND (latch-off mode)
+    b.stub_lab(u2, 13, "EF12_PG", 7.62)
+    b.stub_lab(u2, 9, "EF12_IMON", 7.62)
+    b.Rv("R09", "1k", 281.94, 58.42, f="r", note="1% IMON sense load (0.243 V/A; 1.95 V @ 8 A)")
+    b.lab("EF12_IMON", 281.94, 58.42, "U")
+    b.gnd(281.94, 66.04)
+    for pin in (10, 11, 12):
+        b.w(u2.P(pin), (x_out_bus, u2.P(pin)[1]))
+    b.w((x_out_bus, u2.P(10)[1]), (x_out_bus, u2.P(12)[1]))
+    b.gnd(x_out_bus, u2.P(12)[1])
+    b.text("SLVSEI3D: 16.9 V fixed OVLO, latch-off, Pad 25=IN / Pad 26=GND.\n"
+           "Note: Shoulder peak arm 8 A + P1 2.5 A = 10.5 A > 8.04 A limit (limit in control).",
+           152.4, 78.74)
 
     # ---------------- C: Enable Gating & Wired-OR ~FLT ---------------------
     b.block(15.24, 91.44, 175.26, 172.72, "C  Enable Gating & Wired-OR ~{FLT}")
@@ -508,7 +540,6 @@ def build_port_channel(sh, latch_sheet):
     u3 = b.U("LVC1G08", "U03", 76.2, 114.3, f="top")
     b.w((33.02, u3.P(1)[1]), u3.P(1))
     b.hl("EN_5V_MCU", "input", 33.02, u3.P(1)[1], "L")
-    b.lab("EN_5V_REQ", 43.18, u3.P(1)[1], "R")
     b.Rv("R03", "100k", 38.1, u3.P(1)[1], f="r")
     b.gnd(38.1, u3.P(1)[1] + 7.62)
     b.w((53.34, u3.P(2)[1]), u3.P(2))
@@ -535,7 +566,7 @@ def build_port_channel(sh, latch_sheet):
     b.gnd(96.52, u4.P(4)[1] + 7.62)
     b.lab("EN_12V_EFF", 114.3, u4.P(4)[1], "R")
 
-    # Q01: open-drain LATCH_TRIP into FLT_BUS_N + 10k pull-up R05 -> ~{FLT}
+    # Q01: open-drain LATCH_TRIP into ~{FLT} + 10k pull-up R05
     q1 = b.U("2N7002", "Q01", 147.32, 147.32, f="r")
     b.Rh("R13", "100", 129.54, q1.P(1)[1], f="a")
     b.w((121.92, q1.P(1)[1]), (129.54, q1.P(1)[1]))
@@ -548,13 +579,11 @@ def build_port_channel(sh, latch_sheet):
     b.w((xd, yd), (xd, 129.54), (167.64, 129.54))
     b.Rv("R05", "10k", 157.48, 121.92, f="r")
     b.v33(157.48, 121.92)
-    b.lab("FLT_BUS_N", 134.62, 129.54, "L")
-    b.w((134.62, 129.54), (xd, 129.54))
     b.hl("~{FLT}", "output", 167.64, 129.54, "R")
 
     # ---------------- D: DET, Pre-Break & det_latch sheet ------------------
     b.block(180.34, 91.44, 304.8, 172.72, "D  DET / Pre-Break & Hardware Latch")
-    # DET_RAW -> 10k PU (board_h1a.hpp:34) + ESD + 1k/10n -> DET_FILT -> DET_MCU
+    # DET_RAW -> 10k PU (board_h1a.hpp:34) + ESD + 1k/10n -> DET_MCU
     y_det = 109.22
     b.lab("DET_RAW", 187.96, y_det, "L")
     b.w((187.96, y_det), (205.74, y_det))
@@ -566,7 +595,6 @@ def build_port_channel(sh, latch_sheet):
     b.w((213.36, y_det), (231.14, y_det))
     b.Cv("C09", "10n", 218.44, y_det, f="r")
     b.gnd(218.44, y_det + 7.62)
-    b.lab("DET_FILT", 226.06, y_det, "R")
     b.hl("DET_MCU", "output", 231.14, y_det, "R")
 
     # PREBREAK_RAW -> 10k PU + ESD + 1k/10n -> PB_FILT
@@ -600,17 +628,17 @@ def build_port_channel(sh, latch_sheet):
     for pname, pshape, pside, pdy in LATCH_PINS:
         ls.pin(pname, pshape, pside, pdy)
     sh.sheet_syms.append(ls)
-    for pname, net in (
-        ("~{RST_SYS}", "RST_PB_N"),
-        ("DET_N", "DET_FILT"),
-        ("EN_5V_MCU", "EN_5V_REQ"),
+    px, py = ls.P("~{RST_SYS}")
+    b.w((px - 10.16, py), (px, py))
+    b.lab("RST_PB_N", px - 10.16, py, "L")
+    for pname, hname, hshape in (
+        ("DET_N", "DET_MCU", "output"),
+        ("LATCH_RST", "LATCH_RST", "input"),
+        ("EN_5V_MCU", "EN_5V_MCU", "input"),
     ):
         px, py = ls.P(pname)
         b.w((px - 10.16, py), (px, py))
-        b.lab(net, px - 10.16, py, "L")
-    lx, ly = ls.P("LATCH_RST")
-    b.w((lx - 10.16, ly), (lx, ly))
-    b.hl("LATCH_RST", "input", lx - 10.16, ly, "L")
+        b.hl(hname, hshape, px - 10.16, py, "L")
     for pname, net in (("DET_OK", "DET_OK"), ("PORT_ARMED", "PORT_ARMED"), ("LATCH_TRIP", "LATCH_TRIP")):
         px, py = ls.P(pname)
         b.w((px, py), (px + 10.16, py))
@@ -619,8 +647,8 @@ def build_port_channel(sh, latch_sheet):
     b.tp("TP02", "PORT_ARMED", 279.4, 106.68)
     b.text("DET: 10 k PU + 1 k / 10 n (tau_rise ~0.11 ms).\nStrap PREBREAK=GND if wired in series.", 182.88, 165.1)
 
-    # ---------------- E: USB Switch (TS3USB221) + 1 ohm || 100 nF ----------
-    b.block(15.24, 177.8, 134.62, 254.0, "E  USB Switch TS3USB221 & USB_GND")
+    # ---------------- E: USB Switch (TS3USB221DRCR) + 1 ohm || 100 nF ------
+    b.block(15.24, 177.8, 134.62, 254.0, "E  USB Switch TS3USB221DRCR & USB_GND")
     # U06: ~USB_OE = ~EN_5V_EFF (replaces 74LVC04 with verified '1G97 inverter)
     u6 = b.U("LVC1G97", "U06", 45.72, 208.28, f="top")
     b.gnd(*u6.P(3), rot=270)
@@ -636,7 +664,8 @@ def build_port_channel(sh, latch_sheet):
 
     u7 = b.U("TS3USB221", "U07", 99.06, 208.28, f="top")
     b.v33(*u7.P(10))
-    b.gnd(*u7.P(5))
+    b.w(u7.P(5), (u7.P(5)[0], u7.P(5)[1] + 2.54), (u7.P(11)[0], u7.P(11)[1] + 2.54), u7.P(11))
+    b.gnd(u7.P(5)[0], u7.P(5)[1] + 2.54)
     b.gnd(*u7.P(9), rot=270)  # S = 0 -> channel 1 (D <-> 1D)
     b.w(u7.P(6), (78.74, u7.P(6)[1]))
     b.lab("USB_OE_N", 78.74, u7.P(6)[1], "L")
@@ -654,15 +683,16 @@ def build_port_channel(sh, latch_sheet):
     # USB_GND_P <-> 1 ohm || 100 nF <-> GND (PR-001 3.1)
     y_ug = 233.68
     b.lab("USB_GND_P", 40.64, y_ug, "L")
-    b.w((40.64, y_ug), (76.2, y_ug))
-    b.Rv("R16", "1", 53.34, y_ug, f="r", note="USB GND isolation per PR-001 3.1")
+    b.w((40.64, y_ug), (71.12, y_ug))
+    b.Rv("R16", "1", 53.34, y_ug, f="r", fp="Resistor_SMD:R_0805_2012Metric",
+         note="USB GND isolation per PR-001 3.1")
     b.gnd(53.34, y_ug + 7.62)
     b.Cv("C10", "100n", 71.12, y_ug, f="r", note="USB GND isolation per PR-001 3.1")
     b.gnd(71.12, y_ug + 7.62)
     b.text("USB_GND -> 1 ohm || 100 nF -> GND", 83.82, 236.22)
 
     # ---------------- F: Half-Duplex Servo Bus Buffer ----------------------
-    b.block(139.7, 177.8, 294.64, 254.0, "F  Half-Duplex Servo Bus (74LVC1G126, TBD-PINOUT)")
+    b.block(139.7, 177.8, 294.64, 254.0, "F  Half-Duplex Servo Bus (SN74LVC1G126DBVR)")
     # U05: SEL_ACT = SEL & PORT_ARMED (R17 sits left of PORT_ARMED stub)
     u5 = b.U("LVC1G08", "U05", 177.8, 198.12, f="top")
     b.w((144.78, u5.P(1)[1]), u5.P(1))
@@ -681,7 +711,6 @@ def build_port_channel(sh, latch_sheet):
     b.lab("SEL_ACT", 147.32, u9.P(1)[1], "L")
     b.w((147.32, u9.P(2)[1]), u9.P(2))
     b.hl("BUS_DIR", "input", 147.32, u9.P(2)[1], "L")
-    b.lab("DIR_L", 154.94, u9.P(2)[1], "R")
     b.v33(*u9.P(5))
     b.gnd(*u9.P(3))
     b.stub_lab(u9, 4, "TX_EN")
@@ -690,7 +719,7 @@ def build_port_channel(sh, latch_sheet):
     u10 = b.U("LVC1G97", "U10", 213.36, 223.52, f="top")
     b.gnd(*u10.P(3), rot=270)
     b.stub_lab(u10, 1, "SEL_ACT")
-    b.stub_lab(u10, 6, "DIR_L")
+    b.stub_hl(u10, 6, "BUS_DIR", "input")
     b.v33(*u10.P(5))
     b.gnd(*u10.P(2))
     b.stub_lab(u10, 4, "RX_EN")
@@ -739,18 +768,19 @@ def build_port_channel(sh, latch_sheet):
     b.lab("ID_PORT", 81.28, y_id, "R")
 
     # I2C downstream 4.7k pull-ups (parallel with upstream 2.2k -> 1.50k, IOL=2.2 mA <= 3 mA)
-    for i, (rref, hname, lnet) in enumerate((("R22", "I2C_SDA", "I2C_SDA_P"), ("R23", "I2C_SCL", "I2C_SCL_P"))):
-        x0 = 109.22 + i * 38.1
+    for i, (rref, hname) in enumerate((("R22", "I2C_SDA"), ("R23", "I2C_SCL"))):
+        x0 = 114.3 + i * 38.1
         b.hl(hname, "bidirectional", x0, y_id, "L")
-        b.w((x0, y_id), (x0 + 20.32, y_id))
+        b.w((x0, y_id), (x0 + 10.16, y_id))
         b.Rv(rref, "4.7k", x0 + 10.16, y_id - 7.62, f="r")
         b.v33(x0 + 10.16, y_id - 7.62)
-        b.lab(lnet, x0 + 20.32, y_id, "R")
 
     # TPD4E05U06DQA (USB D+/D- + I2C SDA/SCL)
     tpd = b.U("TPD4E", "U08", 231.14, 274.32, f="top")
-    for pin, net in ((1, "USB_P_DP"), (2, "USB_P_DN"), (4, "I2C_SDA_P"), (5, "I2C_SCL_P")):
+    for pin, net in ((1, "USB_P_DP"), (2, "USB_P_DN")):
         b.stub_lab(tpd, pin, net, 5.08)
+    for pin, hname in ((4, "I2C_SDA"), (5, "I2C_SCL")):
+        b.stub_hl(tpd, pin, hname, "bidirectional", 5.08)
     for pin in (6, 7, 9, 10):
         b.nc(tpd, pin)
     b.gnd(*tpd.P(3))
@@ -769,11 +799,12 @@ def build_port_channel(sh, latch_sheet):
     js = b.U("J10M", "J02", 378.46, 111.76, f="a", note="Draft pin order; maps to J10B/J11B/J12B/J13B")
     sig_map = {
         1: "USB_P_DP", 2: "USB_P_DN", 3: "USB_GND_P", 4: "BUS_PORT",
-        5: "ID_PORT", 6: "DET_RAW", 7: "I2C_SDA_P", 8: "I2C_SCL_P",
-        10: "PREBREAK_RAW",
+        5: "ID_PORT", 6: "DET_RAW", 10: "PREBREAK_RAW",
     }
     for pin, net in sig_map.items():
         b.stub_lab(js, pin, net, 10.16)
+    b.stub_hl(js, 7, "I2C_SDA", "bidirectional", 10.16)
+    b.stub_hl(js, 8, "I2C_SCL", "bidirectional", 10.16)
     b.nc(js, 9)  # SPARE (unused per PR-001 3.1)
     b.gnd(*js.P("MP"))
     b.text("J01: Mini-Fit Jr. 6P (1-2:12V, 3:5V, 4-6:GND)\n"
@@ -781,10 +812,38 @@ def build_port_channel(sh, latch_sheet):
            "Pin numbering is draft (PR-001 3.1 unnumbered).", 314.96, 142.24)
 
     # ---------------- I: 3.3 V Logic Decoupling ----------------------------
-    b.block(312.42, 162.56, 406.4, 246.38, "I  3.3 V Logic Decoupling")
-    b.decouple(317.5, 180.34, [("C11", "100n"), ("C12", "100n"), ("C13", "100n"), ("C14", "100n")])
-    b.decouple(317.5, 208.28, [("C15", "100n"), ("C16", "100n"), ("C17", "100n")])
-    b.text("Close to U03-U07, U09-U13 VCC pins.", 317.5, 231.14)
+    b.block(312.42, 162.56, 406.4, 195.58, "I  3.3 V Logic Decoupling")
+    b.decouple(317.5, 175.26, [
+        ("C11", "100n"), ("C12", "100n"), ("C13", "100n"), ("C14", "100n"),
+        ("C15", "100n"), ("C16", "100n"), ("C17", "100n"), ("C19", "100n"),
+    ])
+    b.text("Close to U03-U07, U09-U14 VCC pins.", 317.5, 187.96)
+
+    # ---------------- J: 12 V eFuse PG -> ~{FLT} Fault Gate ----------------
+    # TPS259824LNRGER pin 13 is active-high PG (LOW when EN_12V_EFF=0 or on fault).
+    # Gate EF12_FLT = EN_12V_EFF & ~EF12_PG so Power5 (EN_12V=0) never false-trips ~{FLT}.
+    b.block(312.42, 200.66, 406.4, 246.38, "J  12 V eFuse PG -> ~{FLT} Gate")
+    b.Rv("R08", "100k", 320.04, 215.9, f="r", note="Pull-up for TPS25982 open-drain PG")
+    b.v33(320.04, 215.9)
+    b.lab("EF12_PG", 320.04, 223.52, "D")
+    u14 = b.U("LVC1G97", "U14", 347.98, 226.06, f="top", note="EF12_FLT = EN_12V_EFF & ~EF12_PG")
+    b.gnd(*u14.P(3), rot=270)
+    b.stub_lab(u14, 1, "EN_12V_EFF", 5.08)
+    b.stub_lab(u14, 6, "EF12_PG", 5.08)
+    b.v33(*u14.P(5))
+    b.gnd(*u14.P(2))
+    b.stub_lab(u14, 4, "EF12_FLT", 5.08)
+    q2 = b.U("2N7002", "Q02", 388.62, 231.14, f="r", note="Open-drain 12 V eFuse fault into ~{FLT}")
+    b.Rh("R25", "100", 370.84, q2.P(1)[1], f="a")
+    b.w((365.76, q2.P(1)[1]), (370.84, q2.P(1)[1]))
+    b.w((378.46, q2.P(1)[1]), q2.P(1))
+    b.lab("EF12_FLT", 365.76, q2.P(1)[1], "L")
+    b.Rv("R26", "100k", 381.0, q2.P(1)[1], f="l")
+    b.gnd(381.0, q2.P(1)[1] + 7.62)
+    b.gnd(*q2.P(2))
+    x2d, y2d = q2.P(3)
+    b.w((x2d, y2d), (x2d, 215.9), (401.32, 215.9))
+    b.hl("~{FLT}", "output", 401.32, 215.9, "R")
 
     return ls
 
@@ -796,18 +855,19 @@ def build_port_channel(sh, latch_sheet):
 def build_root(sh, port_sheet):
     b = SB(sh)
 
-    # ---------------- 1: Power Entry (+12V W05, +5V TBD) -------------------
-    b.block(15.24, 15.24, 180.34, 111.76, "1  Power Entry (+12V W05, +5V TBD) & 3.3 V Buck")
+    # ---------------- 1: Power Entry (+12V W05, +5V W06b) ------------------
+    b.block(15.24, 15.24, 180.34, 111.76, "1  Power Entry (+12V W05, +5V W06b) & 3.3 V Buck")
     # J1: +12V XT30 (W05)
     j1 = b.U("J02", "J1", 30.48, 35.56, mirror="y", f="a", value="XT30_12V_IN",
              note="W05 from power board J5 (14 AWG, 30 A)")
     b.w(j1.P(1), (48.26, j1.P(1)[1]))
     f1 = b.U("FUSE", "F1", 52.07, j1.P(1)[1], 90, value="30A", f="a",
-             note="4x 8 A eFuse sum = 32 A > 30 A XT30; limit total peak or upgrade")
+             fp="Fuse:Fuseholder_Blade_Mini_Keystone_3568",
+             note="4x 8.04 A eFuse sum = 32.2 A > 30 A XT30; limit total peak or upgrade")
     b.w(f1.P(2), (83.82, j1.P(1)[1]))
     b.Dv("SMF15", "D1", 60.96, j1.P(1)[1], f="r")
     b.gnd(60.96, j1.P(1)[1] + 7.62)
-    b.Cv("C1", "100u", 68.58, j1.P(1)[1], f="r")
+    b.Cv("C1", "100u", 68.58, j1.P(1)[1], f="r", fp="Capacitor_SMD:CP_Elec_6.3x7.7", note="25 V electrolytic")
     b.gnd(68.58, j1.P(1)[1] + 7.62)
     b.Cv("C2", "100n", 76.2, j1.P(1)[1], f="r")
     b.gnd(76.2, j1.P(1)[1] + 7.62)
@@ -818,15 +878,15 @@ def build_root(sh, port_sheet):
     b.flag(48.26, j1.P(2)[1])
     b.w((43.18, j1.P(2)[1]), (48.26, j1.P(2)[1]))
 
-    # J6: +5V XT30 (harness missing from cables.csv!)
+    # J6: +5V XT30 (W06b from power board J8)
     j6 = b.U("J02", "J6", 30.48, 63.5, mirror="y", f="a", value="XT30_5V_IN",
-             note="HARNESS TBD: missing from cables.csv (~6.7 A max from power board 5 V buck)")
+             note="W06b from power board J8 (~6.7 A max; KEY/COLOR vs J1 12 V XT30!)")
     b.w(j6.P(1), (48.26, j6.P(1)[1]))
     f2 = b.U("FUSE", "F2", 52.07, j6.P(1)[1], 90, value="10A", f="a")
     b.w(f2.P(2), (83.82, j6.P(1)[1]))
     b.Dv("SMF5V", "D2", 60.96, j6.P(1)[1], f="r")
     b.gnd(60.96, j6.P(1)[1] + 7.62)
-    b.Cv("C3", "47u", 68.58, j6.P(1)[1], f="r")
+    b.Cv("C3", "47u", 68.58, j6.P(1)[1], f="r", fp="Capacitor_SMD:C_1206_3216Metric")
     b.gnd(68.58, j6.P(1)[1] + 7.62)
     b.Cv("C4", "100n", 76.2, j6.P(1)[1], f="r")
     b.gnd(76.2, j6.P(1)[1] + 7.62)
@@ -855,7 +915,7 @@ def build_root(sh, port_sheet):
     b.gnd(165.1, u2.P(3)[1] + 7.62)
     b.flag(167.64, u2.P(3)[1])
     b.v33(170.18, u2.P(3)[1])
-    b.text("J6 (+5V IN) is missing from bom/cables.csv; add harness (~6.7 A max).\n"
+    b.text("J6 (+5V IN, W06b from power board J8, ~6.7 A max; KEY vs J1 12 V).\n"
            "V_3V3 = 0.6 V * (1 + 100k/22k) = 3.33 V, max 2 A.", 20.32, 96.52)
 
     # ---------------- 2: Native USB (W08b) & UART0 Debug (W09) -------------
@@ -901,19 +961,21 @@ def build_root(sh, port_sheet):
     b.stub_lab(j3, 1, "U0TXD", 7.62)
     b.stub_lab(j3, 2, "U0RXD", 7.62)
     b.gnd(*j3.P(3))
+    b.gnd(*j3.P("MP"))
 
     # J2: Power board I2C current sense (W07)
     j2 = b.U("J04", "J2", 137.16, 175.26, mirror="y", f="a", value="GH1.25-4P_W07",
-             note="W07 from power board J7 (I2C addr TBD, avoid 0x21/0x70)")
+             note="W07 from power board J7 (INA219 addr 0x45)")
     b.v33(*j2.P(1), rot=270)
     b.stub_lab(j2, 2, "I2C_SDA", 7.62)
     b.stub_lab(j2, 3, "I2C_SCL", 7.62)
     b.gnd(*j2.P(4))
+    b.gnd(*j2.P("MP"))
     b.text("USB-C VBUS is NOT tied to +5V (no back-feed to Pi 5).\n"
-           "J2 power-board I2C is not yet read by hal_esp32.cpp.", 20.32, 198.12)
+           "J2 power-board INA219 (0x45) telemetry via W07.", 20.32, 198.12)
 
-    # ---------------- 3: USB2514B 4-Port Hub (W08, TBD-PINOUT) -------------
-    b.block(15.24, 218.44, 180.34, 342.9, "3  USB 2.0 4-Port Hub USB2514B (W08, TBD-PINOUT)")
+    # ---------------- 3: USB2514B-AEZC 4-Port Hub (W08, DS00001692C) -------
+    b.block(15.24, 218.44, 180.34, 342.9, "3  USB 2.0 4-Port Hub USB2514B-AEZC (W08, DS00001692C)")
     j4 = b.U("J04", "J4", 27.94, 254.0, mirror="y", f="a", value="GH1.25-4P_W08",
              note="W08 from Pi 5 USB-A (hub upstream)")
     u5 = b.U("USBLC6", "U5", 50.8, 254.0, f="bottom")
@@ -922,6 +984,7 @@ def build_root(sh, port_sheet):
     b.w(j4.P(1), (u5.P(5)[0], j4.P(1)[1]), u5.P(5))
     b.gnd(*u5.P(2))
     b.gnd(*j4.P(4))
+    b.gnd(*j4.P("MP"))
     b.stub_lab(u5, 6, "HUB_UP_DN", 5.08)
     b.stub_lab(u5, 4, "HUB_UP_DP", 5.08)
     # VBUS_DET divider (100k/100k -> ~2.5 V)
@@ -932,70 +995,92 @@ def build_root(sh, port_sheet):
     b.gnd(53.34, 233.68 + 7.62)
     b.lab("HUB_VBUS_DET", 58.42, 233.68, "R")
 
-    u4 = b.U("USB2514B", "U4", 116.84, 264.16, f="top")
+    # USB2514B local VDD33/VDDA33 decoupling (4x 100n)
+    b.decouple(22.86, 276.86, [("C27", "100n"), ("C28", "100n"), ("C29", "100n"), ("C30", "100n")])
+
+    u4 = b.U("USB2514B", "U4", 116.84, 261.62, f="top")
     for pin, net in (
-        (1, "HUB_UP_DP"), (2, "HUB_UP_DN"), (3, "HUB_VBUS_DET"),
-        (4, "HUB_RST_N"), (5, "HUB_XI"), (6, "HUB_XO"),
-        (7, "HUB_RBIAS"), (10, "HUB_LPWR"),
-        (19, "HUB_NREM1"), (20, "HUB_CRFILT"),
+        (31, "HUB_UP_DP"), (30, "HUB_UP_DN"), (27, "HUB_VBUS_DET"),
+        (26, "HUB_RST_N"), (33, "HUB_XI"), (32, "HUB_XO"),
+        (35, "HUB_RBIAS"), (28, "HUB_LPWR"), (22, "HUB_NREM1"),
     ):
         b.stub_lab(u4, pin, net, 5.08)
-    # Straps: CFG_SEL0=0, CFG_SEL1=0
-    b.w(u4.P(8), (u4.P(8)[0] - 5.08, u4.P(8)[1]))
-    b.w(u4.P(9), (u4.P(9)[0] - 5.08, u4.P(9)[1]))
-    b.w((u4.P(8)[0] - 5.08, u4.P(8)[1]), (u4.P(9)[0] - 5.08, u4.P(9)[1]))
-    b.gnd(u4.P(9)[0] - 5.08, u4.P(9)[1])
+    # Straps: CFG_SEL0(24)=0, CFG_SEL1(25)=0, TEST(11)=GND per DS00001692C
+    x_strap = u4.P(24)[0] - 5.08
+    for pin in (24, 25, 11):
+        b.w(u4.P(pin), (x_strap, u4.P(pin)[1]))
+    b.w((x_strap, u4.P(24)[1]), (x_strap, u4.P(11)[1]))
+    b.gnd(x_strap, u4.P(11)[1])
+    # All 6 VDD33/VDDA33 pins (15, 23, 5, 10, 29, 36) -> +3V3; pin 37 VSS_EP -> GND
+    y_hub_v33 = u4.P(15)[1] - 2.54
+    for pin in (15, 23, 5, 10, 29, 36):
+        b.w(u4.P(pin), (u4.P(pin)[0], y_hub_v33))
+    b.w((u4.P(15)[0], y_hub_v33), (u4.P(36)[0], y_hub_v33))
+    b.v33(u4.P(15)[0], y_hub_v33)
+    b.gnd(*u4.P(37))
+    # Downstream 1..4 -> P1..P4 (DN1=2/1, DN2=4/3, DN3=7/6, DN4=9/8)
+    for k, (dp_p, dm_p) in enumerate(((2, 1), (4, 3), (7, 6), (9, 8)), start=1):
+        b.stub_lab(u4, dp_p, "P%d_USB_DP" % k, 7.62)
+        b.stub_lab(u4, dm_p, "P%d_USB_DN" % k, 7.62)
+    # PRTPWR1..4 unused (port power managed by Core Board H TPS2557 eFuses)
+    for pin in (12, 16, 18, 20):
+        b.nc(u4, pin)
+    # ~OCS1..4 (13, 17, 19, 21) tied HIGH via R39 10k so CFG_SEL=00 never false-trips OC
+    x_ocs = u4.P(13)[0] + 5.08
+    for pin in (13, 17, 19, 21):
+        b.w(u4.P(pin), (x_ocs, u4.P(pin)[1]))
+    b.w((x_ocs, u4.P(13)[1]), (x_ocs, u4.P(21)[1]))
+    b.lab("HUB_OCS_N", x_ocs, u4.P(13)[1], "R")
+    b.stub_lab(u4, 14, "HUB_CRFILT", 7.62)
+    b.stub_lab(u4, 34, "HUB_PLLFILT", 7.62)
+
     # Dedicated non-overlapping hub passive strip below U4
-    b.Rv("R9", "10k", 96.52, 297.18, f="r")
-    b.v33(96.52, 297.18)
-    b.Cv("C9", "100n", 96.52, 304.8, f="r")
-    b.gnd(96.52, 312.42)
-    b.lab("HUB_RST_N", 96.52, 304.8, "L")
-    b.Rv("R10", "12k", 111.76, 304.8, f="r", note="1% bias resistor per DS00001692")
-    b.lab("HUB_RBIAS", 111.76, 304.8, "U")
-    b.gnd(111.76, 312.42)
-    b.Rv("R11", "10k", 127.0, 297.18, f="r")
-    b.v33(127.0, 297.18)
-    b.lab("HUB_LPWR", 127.0, 304.8, "D")
-    b.Rv("R12", "10k", 142.24, 304.8, f="r")
-    b.lab("HUB_NREM1", 142.24, 304.8, "U")
-    b.gnd(142.24, 312.42)
-    b.Cv("C10", "1u", 157.48, 304.8, f="r")
-    b.lab("HUB_CRFILT", 157.48, 304.8, "U")
-    b.gnd(157.48, 312.42)
-    # PLLFILT 1u above U4, right of VDD33/VDDA33
-    b.w(u4.P(23), (u4.P(23)[0], u4.P(23)[1] - 5.08), (u4.P(23)[0] + 15.24, u4.P(23)[1] - 5.08))
-    b.Cv("C11", "1u", u4.P(23)[0] + 15.24, u4.P(23)[1] - 5.08, f="r")
-    b.gnd(u4.P(23)[0] + 15.24, u4.P(23)[1] + 2.54)
-    # VDD33/VDDA33 & VSS_EP
-    b.w(u4.P(21), (u4.P(21)[0], u4.P(21)[1] - 2.54), (u4.P(22)[0], u4.P(22)[1] - 2.54), u4.P(22))
-    b.v33(u4.P(21)[0], u4.P(21)[1] - 2.54)
-    b.gnd(*u4.P(24))
-    # Downstream 1..4 -> P1..P4 (1=Neck, 2=RShoulder, 3=LShoulder, 4=Waist)
-    for k in (1, 2, 3, 4):
-        b.stub_lab(u4, 11 + (k - 1) * 2, "P%d_USB_DP" % k, 7.62)
-        b.stub_lab(u4, 12 + (k - 1) * 2, "P%d_USB_DN" % k, 7.62)
-    # 24 MHz crystal Y1
-    y1 = b.U("XTAL24", "Y1", 55.88, 304.8, f="a")
+    b.Rv("R9", "10k", 86.36, 299.72, f="r")
+    b.v33(86.36, 299.72)
+    b.Cv("C9", "100n", 86.36, 307.34, f="r")
+    b.gnd(86.36, 314.96)
+    b.lab("HUB_RST_N", 86.36, 307.34, "L")
+    b.Rv("R10", "12k", 101.6, 307.34, f="r", note="1% bias resistor per DS00001692C")
+    b.lab("HUB_RBIAS", 101.6, 307.34, "U")
+    b.gnd(101.6, 314.96)
+    b.Rv("R11", "10k", 114.3, 299.72, f="r")
+    b.v33(114.3, 299.72)
+    b.lab("HUB_LPWR", 114.3, 307.34, "D")
+    b.Rv("R12", "10k", 127.0, 307.34, f="r")
+    b.lab("HUB_NREM1", 127.0, 307.34, "U")
+    b.gnd(127.0, 314.96)
+    b.Rv("R39", "10k", 139.7, 299.72, f="r", note="Tie ~OCS1..4 HIGH (external eFuses)")
+    b.v33(139.7, 299.72)
+    b.lab("HUB_OCS_N", 139.7, 307.34, "D")
+    b.Cv("C10", "1u", 152.4, 307.34, f="r")
+    b.lab("HUB_CRFILT", 152.4, 307.34, "U")
+    b.gnd(152.4, 314.96)
+    b.Cv("C11", "1u", 165.1, 307.34, f="r")
+    b.lab("HUB_PLLFILT", 165.1, 307.34, "U")
+    b.gnd(165.1, 314.96)
+
+    # 24 MHz crystal Y1 (Abracon ABM8-24.000MHZ-B2-T, CL=18 pF -> 27 pF C0G load caps)
+    y1 = b.U("XTAL24", "Y1", 45.72, 307.34, f="a")
     b.stub_lab(y1, 1, "HUB_XI", 5.08)
     b.stub_lab(y1, 3, "HUB_XO", 5.08)
-    b.Cv("C12", "18p", y1.P(1)[0] - 2.54, y1.P(1)[1], f="l")
+    b.Cv("C12", "27p", y1.P(1)[0] - 2.54, y1.P(1)[1], f="l", note="NP0/C0G for CL=18 pF (Cstray~4 pF)")
     b.gnd(y1.P(1)[0] - 2.54, y1.P(1)[1] + 7.62)
-    b.Cv("C13", "18p", y1.P(3)[0] + 2.54, y1.P(3)[1], f="r")
+    b.Cv("C13", "27p", y1.P(3)[0] + 2.54, y1.P(3)[1], f="r", note="NP0/C0G for CL=18 pF (Cstray~4 pF)")
     b.gnd(y1.P(3)[0] + 2.54, y1.P(3)[1] + 7.62)
     b.w(y1.P(2), (y1.P(2)[0], y1.P(2)[1] + 2.54), (y1.P(4)[0], y1.P(4)[1] + 2.54), y1.P(4))
     b.gnd(y1.P(2)[0], y1.P(2)[1] + 2.54)
     b.text("DN1=Neck, DN2=RShoulder, DN3=LShoulder, DN4=Waist (extends 99-rwc.rules).\n"
-           "36-pin SQFN functional draft; verify straps & pins against DS00001692.", 20.32, 327.66)
+           "USB2514B-AEZC 36-pin SQFN verified against Microchip DS00001692C.", 20.32, 330.2)
 
     # ---------------- 4: Body Signals (ESTOP, VBAT, CONFIRM, RGB LED) ------
     b.block(15.24, 347.98, 294.64, 403.86, "4  Body Signals: ESTOP, VBAT ADC, Confirm Btn & RGB LED")
-    # J7: ESTOP_IN, VBAT_IN, GND (harness TBD; stubs feed clean RC rows to the right)
+    # J7: ESTOP_IN, VBAT_IN, GND (W07b from power board J9)
     j7 = b.U("J03", "J7", 30.48, 370.84, mirror="y", f="a", value="GH1.25-3P_PWR_SIG",
-             note="HARNESS TBD: missing from cables.csv (pre-ESTOP VBAT + ESTOP sense)")
+             note="W07b from power board J9 (pre-ESTOP VBAT + ESTOP sense)")
     b.stub_lab(j7, 1, "ESTOP_IN", 5.08)
     b.stub_lab(j7, 2, "VBAT_IN", 5.08)
     b.gnd(*j7.P(3))
+    b.gnd(*j7.P("MP"))
     # ESTOP_IN -> ESD + 1k + 100k PD + 100n -> ESTOP_SENSE (high = pressed)
     ex, ey = 58.42, 365.76
     b.lab("ESTOP_IN", ex, ey, "L")
@@ -1023,15 +1108,16 @@ def build_root(sh, port_sheet):
     b.gnd(vx + 30.48, y_vb + 7.62)
     b.lab("VBAT_ADC", vx + 33.02, y_vb, "R")
 
-    # J8: CONFIRM + RGB LED ring (harness TBD; D5 placed cleanly right of stubs)
+    # J8: CONFIRM + RGB LED ring (W09b)
     j8 = b.U("J06", "J8", 119.38, 375.92, mirror="y", f="a", value="GH1.25-6P_UI",
-             note="HARNESS TBD: missing from cables.csv (back confirm btn + RGB ring)")
+             note="W09b back confirm btn + RGB LED ring")
     b.stub_lab(j8, 1, "~{CONFIRM}", 5.08)
     b.gnd(*j8.P(2))
     b.v5(*j8.P(3), rot=270)
     b.stub_lab(j8, 4, "LED_R_K", 5.08)
     b.stub_lab(j8, 5, "LED_G_K", 5.08)
     b.stub_lab(j8, 6, "LED_B_K", 5.08)
+    b.gnd(*j8.P("MP"))
     b.Dv("ESD5Z", "D5", 147.32, 373.38, f="r")
     b.lab("~{CONFIRM}", 147.32, 373.38, "U")
     b.gnd(147.32, 381.0)
@@ -1316,7 +1402,16 @@ def write_project():
             '  (version 7)\n'
             '  (lib (name "RWC_Core_H")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/RWC_Core_H.kicad_sym")(options "")'
-            '(descr "RWC-H1A Core Board H draft symbols (contains TBD-PINOUT placeholders)"))\n'
+            '(descr "RWC-H1A Core Board H local symbols (0 TBD-PINOUT)"))\n'
+            ')\n'
+        )
+    with open(os.path.join(OUT, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            '(fp_lib_table\n'
+            '  (version 7)\n'
+            '  (lib (name "RWC_Core_H")(type "KiCad")'
+            '(uri "${KIPRJMOD}/lib/RWC_Core_H.pretty")(options "")'
+            '(descr "RWC-H1A Core Board H local footprints (TPS25982 RGE0024 2-EP)"))\n'
             ')\n'
         )
 
