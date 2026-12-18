@@ -1,7 +1,7 @@
 net,pin_count,pins
 +5V,3,J1.6 J3.1 U2.5
-GND,5,D1.2 J1.2 TP3.1 U1.2 U2.2
-ID_1W,4,D1.1 J1.1 TP1.1 U1.1
+GND,6,D1.2 J1.2 J3.MP TP3.1 U1.1 U2.2
+ID_1W,4,D1.1 J1.1 TP1.1 U1.2
 Net-(J2-Pad1),2,J2.1 R1.2
 Net-(J3-Pad2),2,J3.2 U2.6
 Net-(J3-Pad3),2,J3.3 U2.4

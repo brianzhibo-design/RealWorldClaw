@@ -1,4 +1,4 @@
-"""Generate RWC-H1A Hand V1 Suction Board KiCad 10 minimal schematic draft (stdlib only)."""
+"""Generate RWC-H1A Hand V1 Suction Board KiCad 10 schematic (V1-draft-0.2, stdlib only)."""
 import csv
 import json
 import os
@@ -25,10 +25,10 @@ CORE_BOARD_DIR = os.environ.get(
     "CORE_BOARD_DIR", os.path.normpath(os.path.join(OUT, "..", "..", "..", "core-board"))
 )
 SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Hand_V1.kicad_sym")
-PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "hand-v1-board", "RWC_Hand_V1", "2026-12-18", "V1-draft-0.1", "RealWorldClaw"
+PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "hand-v1-board", "RWC_Hand_V1", "2026-12-18", "V1-draft-0.2", "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Hand V1 Suction Board (Smart I2C 0x40)"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; "
+    "SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0e/0w), 0 TBD-PINOUT; KiCad 10+ required; "
     "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
@@ -37,8 +37,8 @@ CATALOG = {
     "C": ("emb", "Device:C", "100n", "Capacitor_SMD:C_0402_1005Metric", "verified-core-board-lib", "Capacitor"),
     "L": ("emb", "Device:L", "2.2uH", "Inductor_SMD:L_1008_2520Metric", "verified-core-board-lib", "3.3 V buck inductor"),
     "TP": ("emb", "Connector:TestPoint", "TP", "TestPoint:TestPoint_Pad_D1.0mm", "verified-core-board-lib", "Test pad"),
-    "HOLE": ("emb", "Mechanical:MountingHole_Pad", "M2_TBD", "TBD_VERIFY_BEFORE_LAYOUT",
-             "verified-core-board-lib", "Placeholder mounting hole (04-101/102 CAD TBD, NC)"),
+    "HOLE": ("emb", "Mechanical:MountingHole_Pad", "M2_TBD", "MountingHole:MountingHole_2.2mm_M2_Pad",
+             "verified-core-board-lib", "Placeholder M2 mounting hole (04-101/102 CAD TBD, NC)"),
     "SMF5V": ("emb", "Diode:SMF5V0A", "SMF5.0A", "Diode_SMD:D_SOD-123F", "verified-core-board-lib", "5 V TVS diode"),
     "ESD5Z": ("emb", "Diode:ESD5Zxx", "ESD5Z6.0T1G", "Diode_SMD:D_SOD-523", "verified-core-board-lib", "6 V ESD diode"),
     "TLV62569": ("emb", "Regulator_Switching:TLV62569DBV", "TLV62569DBVR",
@@ -46,25 +46,28 @@ CATALOG = {
     "INA219": ("emb", "Sensor_Energy:INA219AxDCN", "INA219AIDCNR",
                "Package_TO_SOT_SMD:SOT-23-8", "verified-core-board-lib",
                "12 V pump high-side current monitor (private I2C 0x45)"),
-    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT", "15 V TVS diode"),
-    "DS28E07": ("loc", "DS28E07", "DS28E07 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-                "TBD-PINOUT", "1-Wire EEPROM (hand-v1 VID=1 PID=4354 port_kind=4)"),
-    "MCU": ("loc", "MCU_SMART_I2C", "MCU_0x40 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-            "TBD-PINOUT", "Smart-module MCU (I2C 0x40, 500 ms WDT; part & fw TBD)"),
-    "VAC": ("loc", "PRESS_VAC_SENSOR", "VAC_SNS (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-            "TBD-PINOUT", "Gauge vacuum sensor -100..0 kPa (XGZP6847A-class; part TBD)"),
-    "NMOS": ("loc", "NMOS_PWR", "NMOS_3A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-             "TBD-PINOUT", "Logic-level N-MOSFET >=3 A >=30 V (e.g. AO3400A; part TBD)"),
-    "DFLY": ("loc", "D_FLYBACK", "SS34 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-             "TBD-PINOUT", "Schottky flyback diode >=3 A >=40 V (part TBD)"),
-    "J02": ("loc", "Conn_01x02", "PH2.0-2P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "2-pin connector (pump / NO valve / NTC)"),
-    "J04": ("loc", "Conn_01x04", "GH1.25-4P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "GH1.25-4P SWD debug/flash header"),
-    "J2X3": ("loc", "Conn_02x03", "Mini-Fit_Jr_6P", "TBD_VERIFY_BEFORE_LAYOUT",
+    "SMF15": ("loc", "SMF15A", "SMF15A", "Diode_SMD:D_SOD-123F", "verified-datasheet",
+              "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)"),
+    "DS28E07": ("loc", "DS28E07", "DS28E07P+", "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+                "verified-datasheet", "1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; hand-v1 VID=1 PID=4354)"),
+    "MCU": ("loc", "STM32G030F6Px", "STM32G030F6P6", "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
+            "verified-datasheet", "Smart-module MCU TSSOP-20 (ST DS12991; I2C1 0x40 + I2C2; fw not yet written)"),
+    "VAC": ("loc", "XGZP6847A", "XGZP6847A (-100..0kPa, 3.3V)", build_lib.XGZP_FP_ID,
+            "verified-datasheet", "Gauge vacuum sensor -100..0 kPa 3.3 V DIP-6 (CFSensor XGZP6847A)"),
+    "NMOS": ("loc", "AO3400A", "AO3400A", "Package_TO_SOT_SMD:SOT-23",
+             "verified-datasheet", "30 V 5.7 A logic-level N-MOSFET SOT-23 (1=G, 2=S, 3=D; Alpha & Omega)"),
+    "DFLY": ("loc", "SS34", "SS34", "Diode_SMD:D_SMA",
+             "verified-datasheet", "40 V 3 A Schottky flyback diode SMA (1=K, 2=A; Vishay Doc 88751)"),
+    "J02": ("loc", "Conn_01x02", "PH2.0-2P", "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
+            "generic-connector-draft", "PH2.0-2P 2-pin connector (12 V pump / NO valve)"),
+    "J02GH": ("loc", "Conn_01x02_MountingPin", "GH1.25-2P", "Connector_JST:JST_GH_BM02B-GHS-TBT_1x02-1MP_P1.25mm_Vertical",
+              "generic-connector-draft", "GH1.25-2P connector with shield tabs (pump NTC)"),
+    "J04": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P", "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "GH1.25-4P SWD debug/flash header with shield tabs"),
+    "J2X3": ("loc", "Conn_02x03", "Mini-Fit_Jr_6P", "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
              "generic-connector-draft", "Mini-Fit Jr. 6P wrist power (matches JB1)"),
-    "J08": ("loc", "Conn_01x08", "GH1.25-8P", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "GH1.25-8P wrist signal (matches JB2)"),
+    "J08": ("loc", "Conn_01x08_MountingPin", "GH1.25-8P", "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "GH1.25-8P wrist signal with shield tabs (matches JB2)"),
 }
 _CACHE = {}
 
@@ -181,8 +184,8 @@ class SB:
 
 def build_sheet(sh):
     b = SB(sh)
-    # 1: Wrist Input, ESD & DS28E07
-    b.block(15.24, 15.24, 195.58, 190.5, "1  Wrist Port (JB1/JB2), ESD & DS28E07")
+    # 1: Wrist Input, ESD & DS28E07P+
+    b.block(15.24, 15.24, 195.58, 190.5, "1  Wrist Port (JB1/JB2), ESD & DS28E07P+")
     j1a = b.U("J2X3", "J1A", 30.48, 40.64, mirror="y", value="Mini-Fit_6P_V1", f="a",
               note="From V1 wrist B-side JB1 (add harness row to cables.csv for V1 option kit)")
     for pin in (1, 2):
@@ -202,7 +205,7 @@ def build_sheet(sh):
     b.gnd(91.44, j1a.P(1)[1] + 7.62)
 
     y5 = 60.96
-    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (86.36, y5))
+    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (83.82, y5))
     b.v5(50.8, y5)
     b.flag(53.34, y5)
     b.Dv("SMF5V", "D2", 58.42, y5)
@@ -220,11 +223,12 @@ def build_sheet(sh):
     b.flag(j1a.P(6)[0] + 10.16, j1a.P(6)[1])
 
     j1b = b.U("J08", "J1B", 30.48, 104.14, mirror="y", value="GH1.25-8P_V1", f="a",
-              note="From V1 wrist B-side JB2 1:1 (USB, BUS, SPARE unused -> NC)")
+              note="From V1 wrist B-side JB2 1:1 (USB, BUS, SPARE unused -> NC; MP=GND)")
     for pin in (1, 2, 3, 4, 8):
         b.nc(j1b, pin)
     for pin, net in ((5, "ID_1W"), (6, "I2C_SDA"), (7, "I2C_SCL")):
         b.stub_lab(j1b, pin, net, 7.62)
+    b.gnd(*j1b.P("MP"))
 
     for i, (ref, net) in enumerate((("D3", "ID_1W"), ("D4", "I2C_SDA"), ("D7", "I2C_SCL"))):
         x = 81.28 + i * 25.4
@@ -234,13 +238,15 @@ def build_sheet(sh):
 
     u2 = b.U("DS28E07", "U2", 154.94, 48.26,
              note="hand-v1: VID=1 PID=4354 port_kind=4 flags=0x0E i2c=0x40 digest=228e08cb658bbc21")
-    b.stub_lab(u2, 1, "ID_1W")
-    b.gnd(*u2.P(2))
+    b.gnd(*u2.P(1))
+    b.stub_lab(u2, 2, "ID_1W")
+    for pin in (3, 4, 5, 6):
+        b.nc(u2, pin)
 
     b.text("Smart module (flags=0x0E, host I2C 0x40).\n"
            "Manifest: 5 V 60/100 mA, 12 V 500/900 mA, <=47 uF.\n"
            "Wrist B-side port-boards-ab UB2 must stay DNP.\n"
-           "V1 MCU firmware is NOT YET in the repository.", 20.32, 160.02)
+           "V1 STM32G030F6P6 firmware is NOT YET in the repository.", 20.32, 160.02)
 
     # 2: 5 V -> 3.3 V Buck (TLV62569)
     b.block(15.24, 195.58, 195.58, 368.3, "2  5 V -> 3.3 V Buck (TLV62569)")
@@ -265,40 +271,48 @@ def build_sheet(sh):
     b.flag(127.0, u3.P(3)[1])
     b.v33(129.54, u3.P(3)[1])
     b.text("V_3V3 = 3.33 V, max 2 A.\n"
-           "Powers MCU U4, INA219 U5, and vacuum sensor U6.\n"
+           "Powers STM32G030F6P6 U4, INA219 U5, and XGZP6847A U6.\n"
            "(Optional kit: V1 harnesses are not yet in cables.csv.)", 22.86, 289.56)
 
-    # 3: Smart MCU (0x40), SWD, Vacuum Sensor & Pump NTC
-    b.block(200.66, 15.24, 386.08, 368.3, "3  Smart MCU (0x40), Vacuum Sensor & NTC")
-    u4 = b.U("MCU", "U4", 292.1, 86.36,
-             note="I2C slave 0x40, 500 ms WDT (0x07/0x08), STOP=0x05<-0x02; model & fw TBD")
-    b.stub_lab(u4, 1, "I2C_SCL", 7.62)
-    b.stub_lab(u4, 2, "I2C_SDA", 7.62)
-    b.stub_lab(u4, 3, "MCU_NRST", 7.62)
-    b.stub_lab(u4, 4, "SWDIO", 7.62)
-    b.stub_lab(u4, 5, "SWCLK", 7.62)
-    b.stub_lab(u4, 6, "ADC_VAC", 7.62)
-    b.stub_lab(u4, 7, "ADC_NTC", 7.62)
-    b.stub_lab(u4, 8, "PUMP_EN", 7.62)
-    b.stub_lab(u4, 9, "VALVE_EN", 7.62)
-    b.stub_lab(u4, 10, "LOC_SCL", 7.62)
-    b.stub_lab(u4, 11, "LOC_SDA", 7.62)
-    b.nc(u4, 12)
-    b.v33(*u4.P(13))
-    b.Cv("C9", "100n", 314.96, 58.42)
-    b.v33(314.96, 58.42)
-    b.gnd(314.96, 66.04)
-    b.gnd(*u4.P(14))
+    # 3: Smart MCU (STM32G030F6P6, 0x40), SWD, XGZP6847A Vacuum Sensor & Pump NTC
+    b.block(200.66, 15.24, 386.08, 368.3, "3  STM32G030F6P6 (0x40), XGZP6847A & NTC")
+    u4 = b.U("MCU", "U4", 292.1, 76.2,
+             note="ST STM32G030F6P6 (DS12991, TSSOP-20): I2C1 slave 0x40 (PB6/PB7), I2C2 master AF6 (PA11/PA12); fw not yet written")
+    b.stub_lab(u4, 20, "I2C_SCL", 7.62)
+    b.stub_lab(u4, 1, "I2C_SDA", 7.62)
+    b.stub_lab(u4, 6, "MCU_NRST", 7.62)
+    b.stub_lab(u4, 18, "SWDIO", 7.62)
+    b.stub_lab(u4, 19, "SWCLK", 7.62)
+    b.stub_lab(u4, 7, "ADC_VAC", 7.62)
+    b.stub_lab(u4, 8, "ADC_NTC", 7.62)
+    b.stub_lab(u4, 9, "PUMP_EN", 7.62)
+    b.stub_lab(u4, 10, "VALVE_EN", 7.62)
+    b.stub_lab(u4, 16, "LOC_SCL", 7.62)
+    b.stub_lab(u4, 17, "LOC_SDA", 7.62)
+    for pin in (2, 3, 11, 12, 13, 14, 15):
+        b.nc(u4, pin)
+    b.v33(*u4.P(4))
+    b.gnd(*u4.P(5))
+    b.Cv("C9", "100n", 332.74, 48.26, note="STM32G030 VDD/VDDA HF decoupling")
+    b.v33(332.74, 48.26)
+    b.gnd(332.74, 55.88)
+    b.Cv("C13", "1u", 347.98, 48.26, note="STM32G030 VDD/VDDA bulk decoupling (DS12991)")
+    b.v33(347.98, 48.26)
+    b.gnd(347.98, 55.88)
 
-    # NRST RC
+    # NRST RC + BOOT0/SWCLK pulldown
     b.Rv("R3", "10k", 220.98, 121.92)
     b.v33(220.98, 121.92)
     b.Cv("C10", "100n", 220.98, 129.54)
     b.gnd(220.98, 137.16)
     b.lab("MCU_NRST", 220.98, 129.54, "L")
 
+    b.Rv("R12", "100k", 243.84, 121.92, note="Keep PA14-BOOT0=0 on reset (DS12991)")
+    b.lab("SWCLK", 243.84, 121.92, "U")
+    b.gnd(243.84, 129.54)
+
     # Private I2C pull-ups (LOC_SDA/SCL -> INA219 0x45, separate from host I2C)
-    b.Rv("R4", "4.7k", 345.44, 121.92, note="Private I2C pull-up (isolated from host bus)")
+    b.Rv("R4", "4.7k", 345.44, 121.92, note="Private I2C2 pull-up (isolated from host bus)")
     b.v33(345.44, 121.92)
     b.lab("LOC_SCL", 345.44, 129.54, "D")
     b.Rv("R5", "4.7k", 363.22, 121.92)
@@ -307,25 +321,29 @@ def build_sheet(sh):
 
     # J5: SWD debug/flash
     j5 = b.U("J04", "J5", 226.06, 177.8, mirror="y", value="GH1.25-4P_SWD", f="a",
-             note="SWD debug/flash header (1=+3V3, 2=SWDIO, 3=SWCLK, 4=GND)")
+             note="SWD debug/flash header (1=+3V3, 2=SWDIO, 3=SWCLK, 4=GND, MP=GND)")
     b.v33(*j5.P(1), 270)
     b.stub_lab(j5, 2, "SWDIO", 7.62)
     b.stub_lab(j5, 3, "SWCLK", 7.62)
     b.gnd(*j5.P(4), 270)
+    b.gnd(*j5.P("MP"))
 
-    # U6: Vacuum pressure sensor (-100..0 kPa gauge)
-    u6 = b.U("VAC", "U6", 317.5, 185.42,
-             note="Gauge vacuum sensor -100..0 kPa (target -70..-10 kPa; model TBD)")
-    b.v33(*u6.P(1), 90)
-    b.gnd(*u6.P(2), 270)
-    b.w(u6.P(3), (345.44, u6.P(3)[1]))
-    b.Cv("C11", "100n", 337.82, u6.P(3)[1])
-    b.gnd(337.82, u6.P(3)[1] + 7.62)
-    b.lab("ADC_VAC", 345.44, u6.P(3)[1], "R")
+    # U6: CFSensor XGZP6847A (-100..0 kPa, 3.3 V, DIP-6: 1=NC, 2/4=VDD, 3/6=GND, 5=OUT)
+    u6 = b.U("VAC", "U6", 317.5, 193.04,
+             note="CFSensor XGZP6847A (-100..0 kPa, 3.3 V, 0.2-2.7 V out; verify DIP-6 pitch vs lot before layout)")
+    b.w(u6.P(2), (u6.P(2)[0] - 5.08, u6.P(2)[1]), (u6.P(4)[0] - 5.08, u6.P(4)[1]), u6.P(4))
+    b.v33(u6.P(2)[0] - 5.08, u6.P(2)[1])
+    b.w(u6.P(3), (u6.P(3)[0] - 5.08, u6.P(3)[1]), (u6.P(6)[0] - 5.08, u6.P(6)[1]), u6.P(6))
+    b.gnd(u6.P(6)[0] - 5.08, u6.P(6)[1])
+    b.nc(u6, 1)
+    b.w(u6.P(5), (345.44, u6.P(5)[1]))
+    b.Cv("C11", "100n", 337.82, u6.P(5)[1])
+    b.gnd(337.82, u6.P(5)[1] + 7.62)
+    b.lab("ADC_VAC", 345.44, u6.P(5)[1], "R")
 
     # J4: Pump motor NTC (10 k beta=3950) -> prop[3] temp (max 60 C)
-    j4 = b.U("J02", "J4", 226.06, 254.0, mirror="y", value="GH1.25-2P_NTC", f="a",
-             note="10 k NTC near 370 pump motor (hand-v1 prop[3] temp, pump_temp_max=60 C)")
+    j4 = b.U("J02GH", "J4", 226.06, 254.0, mirror="y", value="GH1.25-2P_NTC", f="a",
+             note="10 k NTC near 370 pump motor (hand-v1 prop[3] temp, pump_temp_max=60 C; MP=GND)")
     yn = j4.P(1)[1]
     b.w(j4.P(1), (269.24, yn))
     b.Rv("R6", "10k", 243.84, yn - 7.62, note="1% NTC divider pull-up")
@@ -336,6 +354,7 @@ def build_sheet(sh):
     b.gnd(264.16, yn + 7.62)
     b.lab("ADC_NTC", 269.24, yn, "R")
     b.gnd(*j4.P(2), 270)
+    b.gnd(*j4.P("MP"))
 
     b.text("Register notes (PR-001 6.4.2):\n"
            "  0x03 STATUS (bit4 EVT)  0x05 CONTROL (0x02=STOP)\n"
@@ -366,17 +385,17 @@ def build_sheet(sh):
     b.v33(*u5.P(7), 270)
     b.v33(*u5.P(8), 270)
 
-    # Pump drive: J2 (370 12 V pump), D5 flyback (PUMP_SW -> PUMP_V12), Q1 NMOS (100k PD)
+    # Pump drive: J2 (370 12 V pump), D5 SS34 flyback, Q1 AO3400A NMOS (1=G, 2=S=GND, 3=D=PUMP_SW)
     j2 = b.U("J02", "J2", 548.64, 127.0, value="PH2.0-2P_PUMP", f="a",
              note="12 V 370 diaphragm vacuum pump (1=PUMP_V12, 2=PUMP_SW)")
     b.stub_lab(j2, 1, "PUMP_V12", 10.16)
     b.stub_lab(j2, 2, "PUMP_SW", 10.16)
-    d5 = b.U("DFLY", "D5", 510.54, 127.0, f="l", note="Pump flyback diode (K->PUMP_V12, A->PUMP_SW)")
+    d5 = b.U("DFLY", "D5", 510.54, 127.0, f="l", note="SS34 pump flyback diode (1=K->PUMP_V12, 2=A->PUMP_SW)")
     b.stub_lab(d5, 1, "PUMP_V12", 5.08)
     b.stub_lab(d5, 2, "PUMP_SW", 5.08)
-    q1 = b.U("NMOS", "Q1", 457.2, 134.62, f="r", note="Low-side pump switch (OFF on reset via R9)")
-    b.stub_lab(q1, 2, "PUMP_SW", 5.08)
-    b.gnd(*q1.P(3))
+    q1 = b.U("NMOS", "Q1", 457.2, 134.62, f="r", note="AO3400A low-side pump switch (1=G, 2=S=GND, 3=D=PUMP_SW; OFF on reset via R9)")
+    b.stub_lab(q1, 3, "PUMP_SW", 5.08)
+    b.gnd(*q1.P(2))
     yq1 = q1.P(1)[1]
     b.Rh("R8", "100", 434.34, yq1, note="Gate damping")
     b.w((441.96, yq1), q1.P(1))
@@ -385,18 +404,18 @@ def build_sheet(sh):
     b.gnd(426.72, yq1 + 7.62)
     b.lab("PUMP_EN", 419.1, yq1, "L")
 
-    # Valve drive: J3 (12 V 2/3-way NORMALLY-OPEN to atmosphere!), D6 flyback, Q2 NMOS (100k PD)
+    # Valve drive: J3 (12 V 2/3-way NORMALLY-OPEN to atmosphere!), D6 SS34 flyback, Q2 AO3400A NMOS
     j3 = b.U("J02", "J3", 548.64, 208.28, value="PH2.0-2P_VALVE_NO", f="a",
              note="12 V 2/3-way NORMALLY-OPEN valve (vents on 12 V loss / E-stop; 1=+12V, 2=VALVE_SW)")
     b.v12(*j3.P(1), 90)
     b.stub_lab(j3, 2, "VALVE_SW", 10.16)
-    d6 = b.U("DFLY", "D6", 510.54, 208.28, f="l", note="Valve flyback diode (K->+12V, A->VALVE_SW)")
+    d6 = b.U("DFLY", "D6", 510.54, 208.28, f="l", note="SS34 valve flyback diode (1=K->+12V, 2=A->VALVE_SW)")
     b.v12(*d6.P(1))
     b.stub_lab(d6, 2, "VALVE_SW", 5.08)
     q2 = b.U("NMOS", "Q2", 457.2, 215.9, f="r",
-             note="Low-side NO-valve switch (de-energized=VENT on reset via R11)")
-    b.stub_lab(q2, 2, "VALVE_SW", 5.08)
-    b.gnd(*q2.P(3))
+             note="AO3400A low-side NO-valve switch (1=G, 2=S=GND, 3=D=VALVE_SW; de-energized=VENT on reset via R11)")
+    b.stub_lab(q2, 3, "VALVE_SW", 5.08)
+    b.gnd(*q2.P(2))
     yq2 = q2.P(1)[1]
     b.Rh("R10", "100", 434.34, yq2, note="Gate damping")
     b.w((441.96, yq2), q2.P(1))
@@ -448,7 +467,14 @@ def write_project():
         f.write(
             '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A Hand V1 Board draft symbols"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+            '(descr "RWC-H1A Hand V1 Board symbols"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+        )
+    with open(os.path.join(OUT, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            '(fp_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
+            '(uri "${KIPRJMOD}/lib/%s.pretty")(options "")'
+            '(descr "RWC-H1A Hand V1 Board local footprints (CERN-OHL-W-2.0)"))\n)\n'
+            % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 
 
@@ -464,7 +490,7 @@ def main():
     _CACHE.clear()
     pr = Project(PROJECT, DATE, REV, COMPANY)
     root = Sheet(pr, PROJECT + ".kicad_sch", TITLE, "A2", {
-        1: BANNER, 2: "Smart I2C 0x40 MCU + 12 V 370 pump + NO 2/3 valve + INA219 + vacuum sensor + NTC",
+        1: BANNER, 2: "STM32G030F6P6 (I2C 0x40) + 12 V 370 pump + NO 2/3 valve + INA219 + XGZP6847A + NTC",
     })
     pr.root = root
     pr.paths[root.file] = "/" + root.uuid

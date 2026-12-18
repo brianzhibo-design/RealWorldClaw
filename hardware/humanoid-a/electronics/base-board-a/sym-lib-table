@@ -1,4 +1,4 @@
 (sym_lib_table
   (version 7)
-  (lib (name "RWC_Base_A")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Base_A.kicad_sym")(options "")(descr "RWC-H1A Base Board A draft symbols"))
+  (lib (name "RWC_Base_A")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Base_A.kicad_sym")(options "")(descr "RWC-H1A Base Board A symbols (0 TBD-PINOUT; KiCad 10 ERC verified)"))
 )

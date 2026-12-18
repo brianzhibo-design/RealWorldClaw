@@ -186,7 +186,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Diode_SMD:D_SOD-123F"
 			(at 0 -5.08 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -197,7 +197,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.vishay.com/doc?85881"
+		(property "Datasheet" "https://www.vishay.com/docs/85881/smfseries.pdf"
 			(at -1.27 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -208,7 +208,7 @@
 				)
 			)
 		)
-		(property "Description" "15 V TVS diode placeholder (derived from Diode:SMF5V0A)"
+		(property "Description" "15 V unidirectional TVS diode (VRWM=15 V, VBR=16.7-18.5 V, VC=24.4 V), SOD-123FL (Vishay Doc 85881)"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -241,7 +241,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
+		(property "Pin_Verified" "verified-datasheet"
 			(at 0 0 0)
 			(effects
 				(font
@@ -331,7 +331,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "U"
-			(at -6.35 6.35 0)
+			(at -7.62 7.62 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -340,7 +340,7 @@
 			)
 		)
 		(property "Value" "DS28E07"
-			(at -6.35 -7.62 0)
+			(at -7.62 -8.89 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -348,8 +348,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
-			(at 0 -10.16 0)
+		(property "Footprint" "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm"
+			(at 0 -11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -357,8 +357,8 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" ""
-			(at 0 -10.16 0)
+		(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/DS28E07.pdf"
+			(at 0 -11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -366,8 +366,8 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "1-Wire 1 Kb EEPROM functional placeholder (TBD-PINOUT: select TSOC-6/TDFN-6/TO-92 PDF)"
-			(at 0 -10.16 0)
+		(property "Description" "1024-bit 1-Wire EEPROM, TSOC-6 (Analog Devices / Maxim DS28E07P+, Doc 19-5788: 1=GND, 2=IO, 3-6=NC)"
+			(at 0 -11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -375,8 +375,8 @@
 				(hide yes)
 			)
 		)
-		(property "Pin_Verified" "TBD-PINOUT"
-			(at 0 -10.16 0)
+		(property "Pin_Verified" "verified-datasheet"
+			(at 0 -11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -386,8 +386,8 @@
 		)
 		(symbol "DS28E07_0_1"
 			(rectangle
-				(start -6.35 5.08)
-				(end 6.35 -5.08)
+				(start -7.62 6.35)
+				(end 7.62 -6.35)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -399,7 +399,7 @@
 		)
 		(symbol "DS28E07_1_1"
 			(pin bidirectional line
-				(at -8.89 0.00 0)
+				(at -10.16 0.00 0)
 				(length 2.54)
 				(name "IO"
 					(effects
@@ -408,24 +408,6 @@
 						)
 					)
 				)
-				(number "1"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin power_in line
-				(at 0.00 -7.62 90)
-				(length 2.54)
-				(name "GND"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
 				(number "2"
 					(effects
 						(font
@@ -434,125 +416,10 @@
 					)
 				)
 			)
-		)
-	)
-	(symbol "IMU_6AXIS_LSM6DSX"
-		(pin_names
-			(offset 1.016)
-		)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(duplicate_pin_numbers_are_jumpers no)
-		(property "Reference" "U"
-			(at -10.16 8.89 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "IMU_6AXIS_LSM6DSX"
-			(at -10.16 -10.16 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
-			(at 0 -12.7 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 0 -12.7 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Description" "6-axis I2C IMU placeholder (addr 0x6A SA0=GND; LSM6DS3/L/O reg map; model TBD)"
-			(at 0 -12.7 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Pin_Verified" "TBD-PINOUT"
-			(at 0 -12.7 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(symbol "IMU_6AXIS_LSM6DSX_0_1"
-			(rectangle
-				(start -10.16 7.62)
-				(end 10.16 -7.62)
-				(stroke
-					(width 0.254)
-					(type default)
-				)
-				(fill
-					(type background)
-				)
-			)
-		)
-		(symbol "IMU_6AXIS_LSM6DSX_1_1"
-			(pin input line
-				(at -12.70 3.81 0)
+			(pin no_connect line
+				(at 10.16 3.81 180)
 				(length 2.54)
-				(name "SCL"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "1"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin bidirectional line
-				(at -12.70 1.27 0)
-				(length 2.54)
-				(name "SDA"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "2"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin input line
-				(at -12.70 -1.27 0)
-				(length 2.54)
-				(name "SA0"
+				(name "NC"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -567,8 +434,213 @@
 					)
 				)
 			)
+			(pin no_connect line
+				(at 10.16 1.27 180)
+				(length 2.54)
+				(name "NC"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin no_connect line
+				(at 10.16 -1.27 180)
+				(length 2.54)
+				(name "NC"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin no_connect line
+				(at 10.16 -3.81 180)
+				(length 2.54)
+				(name "NC"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at 0.00 -8.89 90)
+				(length 2.54)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+	)
+	(symbol "LSM6DSL"
+		(pin_names
+			(offset 1.016)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "U"
+			(at -10.16 11.43 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "LSM6DSL"
+			(at -10.16 -12.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y"
+			(at 0 -15.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "https://www.st.com/resource/en/datasheet/lsm6dsl.pdf"
+			(at 0 -15.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "6-axis I2C/SPI IMU, WHO_AM_I=0x6A, addr 0x6A (SA0=GND), LGA-14L (ST DS11475)"
+			(at 0 -15.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Pin_Verified" "verified-datasheet"
+			(at 0 -15.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(symbol "LSM6DSL_0_1"
+			(rectangle
+				(start -10.16 10.16)
+				(end 10.16 -10.16)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type background)
+				)
+			)
+		)
+		(symbol "LSM6DSL_1_1"
 			(pin input line
-				(at -12.70 -3.81 0)
+				(at -12.70 6.35 0)
+				(length 2.54)
+				(name "SCL"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "13"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin bidirectional line
+				(at -12.70 3.81 0)
+				(length 2.54)
+				(name "SDA"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "14"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -12.70 1.27 0)
+				(length 2.54)
+				(name "SDO/SA0"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -12.70 -1.27 0)
 				(length 2.54)
 				(name "CS"
 					(effects
@@ -577,7 +649,43 @@
 						)
 					)
 				)
-				(number "4"
+				(number "12"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -12.70 -3.81 0)
+				(length 2.54)
+				(name "SDX"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -12.70 -6.35 0)
+				(length 2.54)
+				(name "SCX"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "3"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -595,7 +703,7 @@
 						)
 					)
 				)
-				(number "5"
+				(number "4"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -613,7 +721,7 @@
 						)
 					)
 				)
-				(number "6"
+				(number "9"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -621,17 +729,17 @@
 					)
 				)
 			)
-			(pin passive line
+			(pin no_connect line
 				(at 12.70 -1.27 180)
 				(length 2.54)
-				(name "SDx"
+				(name "NC"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "7"
+				(number "10"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -639,10 +747,46 @@
 					)
 				)
 			)
-			(pin passive line
+			(pin no_connect line
 				(at 12.70 -3.81 180)
 				(length 2.54)
-				(name "SCx"
+				(name "NC"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "11"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at -1.27 12.70 270)
+				(length 2.54)
+				(name "VDDIO"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at 1.27 12.70 270)
+				(length 2.54)
+				(name "VDD"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -658,43 +802,7 @@
 				)
 			)
 			(pin power_in line
-				(at -1.27 10.16 270)
-				(length 2.54)
-				(name "VDD"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "9"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin power_in line
-				(at 1.27 10.16 270)
-				(length 2.54)
-				(name "VDDIO"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "10"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin power_in line
-				(at 0.00 -10.16 90)
+				(at -1.27 -12.70 90)
 				(length 2.54)
 				(name "GND"
 					(effects
@@ -703,7 +811,25 @@
 						)
 					)
 				)
-				(number "11"
+				(number "6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 1.27 -12.70 90)
+				(length 2.54)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "7"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -723,7 +849,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at -2.54 6.35 0)
+			(at -3.81 6.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -732,7 +858,7 @@
 			)
 		)
 		(property "Value" "Conn_01x03"
-			(at -2.54 -7.62 0)
+			(at -3.81 -7.62 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -740,7 +866,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical"
 			(at 0 -10.16 0)
 			(effects
 				(font
@@ -758,7 +884,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "3-pin generic connector (PH2.0-3P wheel servo, W51/W52)"
+		(property "Description" "3-pin JST PH 2.0 mm vertical header (wheel servo W51/W52; verify pin 1/3 polarity)"
 			(at 0 -10.16 0)
 			(effects
 				(font
@@ -778,8 +904,8 @@
 		)
 		(symbol "Conn_01x03_0_1"
 			(rectangle
-				(start -2.54 5.08)
-				(end 2.54 -5.08)
+				(start -3.81 5.08)
+				(end 3.81 -5.08)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -791,7 +917,7 @@
 		)
 		(symbol "Conn_01x03_1_1"
 			(pin passive line
-				(at -5.08 2.54 0)
+				(at -6.35 2.54 0)
 				(length 2.54)
 				(name "Pin_1"
 					(effects
@@ -809,7 +935,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 0.00 0)
+				(at -6.35 0.00 0)
 				(length 2.54)
 				(name "Pin_2"
 					(effects
@@ -827,7 +953,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -2.54 0)
+				(at -6.35 -2.54 0)
 				(length 2.54)
 				(name "Pin_3"
 					(effects
@@ -846,7 +972,7 @@
 			)
 		)
 	)
-	(symbol "Conn_01x04"
+	(symbol "Conn_01x04_MountingPin"
 		(pin_names
 			(offset 1.016)
 		)
@@ -856,7 +982,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at -2.54 7.62 0)
+			(at -5.08 7.62 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -864,8 +990,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Conn_01x04"
-			(at -2.54 -8.89 0)
+		(property "Value" "Conn_01x04_MountingPin"
+			(at -5.08 -8.89 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -873,7 +999,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical"
 			(at 0 -11.43 0)
 			(effects
 				(font
@@ -891,7 +1017,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "4-pin generic connector (GH1.25-4P optional DN4 waist USB)"
+		(property "Description" "4-pin JST GH 1.25 mm header with mounting tabs (DNP optional DN4 waist USB)"
 			(at 0 -11.43 0)
 			(effects
 				(font
@@ -909,10 +1035,10 @@
 				(hide yes)
 			)
 		)
-		(symbol "Conn_01x04_0_1"
+		(symbol "Conn_01x04_MountingPin_0_1"
 			(rectangle
-				(start -2.54 6.35)
-				(end 2.54 -6.35)
+				(start -5.08 6.35)
+				(end 5.08 -6.35)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -922,9 +1048,9 @@
 				)
 			)
 		)
-		(symbol "Conn_01x04_1_1"
+		(symbol "Conn_01x04_MountingPin_1_1"
 			(pin passive line
-				(at -5.08 3.81 0)
+				(at -7.62 3.81 0)
 				(length 2.54)
 				(name "Pin_1"
 					(effects
@@ -942,7 +1068,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 1.27 0)
+				(at -7.62 1.27 0)
 				(length 2.54)
 				(name "Pin_2"
 					(effects
@@ -960,7 +1086,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -1.27 0)
+				(at -7.62 -1.27 0)
 				(length 2.54)
 				(name "Pin_3"
 					(effects
@@ -978,7 +1104,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -3.81 0)
+				(at -7.62 -3.81 0)
 				(length 2.54)
 				(name "Pin_4"
 					(effects
@@ -988,6 +1114,24 @@
 					)
 				)
 				(number "4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0.00 -8.89 90)
+				(length 2.54)
+				(name "MountPin"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "MP"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -1007,7 +1151,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at -2.54 10.16 0)
+			(at -3.81 10.16 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1016,7 +1160,7 @@
 			)
 		)
 		(property "Value" "Conn_02x03"
-			(at -2.54 -11.43 0)
+			(at -3.81 -11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1024,7 +1168,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical"
 			(at 0 -13.97 0)
 			(effects
 				(font
@@ -1042,7 +1186,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "6-pin generic power connector (Mini-Fit Jr. 6P, W50 waist)"
+		(property "Description" "Mini-Fit Jr. 6P (2x3) waist power header (W50; matches JB1, draft order)"
 			(at 0 -13.97 0)
 			(effects
 				(font
@@ -1062,8 +1206,8 @@
 		)
 		(symbol "Conn_02x03_0_1"
 			(rectangle
-				(start -2.54 8.89)
-				(end 2.54 -8.89)
+				(start -3.81 8.89)
+				(end 3.81 -8.89)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -1075,7 +1219,7 @@
 		)
 		(symbol "Conn_02x03_1_1"
 			(pin passive line
-				(at -5.08 6.35 0)
+				(at -6.35 6.35 0)
 				(length 2.54)
 				(name "Pin_1"
 					(effects
@@ -1093,7 +1237,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 3.81 0)
+				(at -6.35 3.81 0)
 				(length 2.54)
 				(name "Pin_2"
 					(effects
@@ -1111,7 +1255,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 1.27 0)
+				(at -6.35 1.27 0)
 				(length 2.54)
 				(name "Pin_3"
 					(effects
@@ -1129,7 +1273,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -1.27 0)
+				(at -6.35 -1.27 0)
 				(length 2.54)
 				(name "Pin_4"
 					(effects
@@ -1147,7 +1291,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -3.81 0)
+				(at -6.35 -3.81 0)
 				(length 2.54)
 				(name "Pin_5"
 					(effects
@@ -1165,7 +1309,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -6.35 0)
+				(at -6.35 -6.35 0)
 				(length 2.54)
 				(name "Pin_6"
 					(effects
@@ -1184,7 +1328,7 @@
 			)
 		)
 	)
-	(symbol "Conn_01x08"
+	(symbol "Conn_01x08_MountingPin"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1194,7 +1338,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at -2.54 12.7 0)
+			(at -5.08 12.7 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1202,8 +1346,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Conn_01x08"
-			(at -2.54 -13.97 0)
+		(property "Value" "Conn_01x08_MountingPin"
+			(at -5.08 -13.97 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1211,7 +1355,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "TBD_VERIFY_BEFORE_LAYOUT"
+		(property "Footprint" "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical"
 			(at 0 -16.51 0)
 			(effects
 				(font
@@ -1229,7 +1373,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "8-pin generic signal connector (GH1.25-8P, W50 waist)"
+		(property "Description" "8-pin JST GH 1.25 mm header with mounting tabs (W50 waist signal; matches JB2)"
 			(at 0 -16.51 0)
 			(effects
 				(font
@@ -1247,10 +1391,10 @@
 				(hide yes)
 			)
 		)
-		(symbol "Conn_01x08_0_1"
+		(symbol "Conn_01x08_MountingPin_0_1"
 			(rectangle
-				(start -2.54 11.43)
-				(end 2.54 -11.43)
+				(start -5.08 11.43)
+				(end 5.08 -11.43)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -1260,9 +1404,9 @@
 				)
 			)
 		)
-		(symbol "Conn_01x08_1_1"
+		(symbol "Conn_01x08_MountingPin_1_1"
 			(pin passive line
-				(at -5.08 8.89 0)
+				(at -7.62 8.89 0)
 				(length 2.54)
 				(name "Pin_1"
 					(effects
@@ -1280,7 +1424,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 6.35 0)
+				(at -7.62 6.35 0)
 				(length 2.54)
 				(name "Pin_2"
 					(effects
@@ -1298,7 +1442,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 3.81 0)
+				(at -7.62 3.81 0)
 				(length 2.54)
 				(name "Pin_3"
 					(effects
@@ -1316,7 +1460,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 1.27 0)
+				(at -7.62 1.27 0)
 				(length 2.54)
 				(name "Pin_4"
 					(effects
@@ -1334,7 +1478,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -1.27 0)
+				(at -7.62 -1.27 0)
 				(length 2.54)
 				(name "Pin_5"
 					(effects
@@ -1352,7 +1496,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -3.81 0)
+				(at -7.62 -3.81 0)
 				(length 2.54)
 				(name "Pin_6"
 					(effects
@@ -1370,7 +1514,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -6.35 0)
+				(at -7.62 -6.35 0)
 				(length 2.54)
 				(name "Pin_7"
 					(effects
@@ -1388,7 +1532,7 @@
 				)
 			)
 			(pin passive line
-				(at -5.08 -8.89 0)
+				(at -7.62 -8.89 0)
 				(length 2.54)
 				(name "Pin_8"
 					(effects
@@ -1398,6 +1542,24 @@
 					)
 				)
 				(number "8"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0.00 -13.97 90)
+				(length 2.54)
+				(name "MountPin"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "MP"
 					(effects
 						(font
 							(size 1.27 1.27)

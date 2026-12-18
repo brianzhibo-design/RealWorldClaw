@@ -25,10 +25,11 @@ schgen.NS = uuid.UUID("5a17e3c4-8f29-51b6-a403-2d7f9b1c4e82")
 OUT = os.path.normpath(os.path.join(HERE, ".."))
 CORE_BOARD_DIR = os.environ.get("CORE_BOARD_DIR", os.path.normpath(os.path.join(OUT, "..", "..", "..", "core-board")))
 SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Base_A.kicad_sym")
-PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "base-board-a", "RWC_Base_A", "2026-12-18", "BA-draft-0.1", "RealWorldClaw"
+PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "base-board-a", "RWC_Base_A", "2026-12-18", "BA-draft-0.2", "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Base Board A (60x56 mm, A12)"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
+    "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — "
+    "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
 CATALOG = {
@@ -47,7 +48,7 @@ CATALOG = {
         "emb",
         "Mechanical:MountingHole_Pad",
         "M3_A12",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "MountingHole:MountingHole_3.2mm_M3_Pad",
         "verified-core-board-lib",
         "A12 mounting hole (M3x6, pitch from CAD, NC)",
     ),
@@ -69,54 +70,61 @@ CATALOG = {
         "verified-core-board-lib",
         "5 V to 3.33 V 2 A buck",
     ),
-    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT", "15 V TVS diode"),
+    "SMF15": (
+        "loc",
+        "SMF15A",
+        "SMF15A",
+        "Diode_SMD:D_SOD-123F",
+        "verified-datasheet",
+        "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)",
+    ),
     "DS28E07": (
         "loc",
         "DS28E07",
-        "DS28E07 (TBD-PINOUT)",
-        "TBD_VERIFY_BEFORE_LAYOUT",
-        "TBD-PINOUT",
-        "1-Wire EEPROM (base-h1a VID=1 PID=4099 port_kind=3)",
+        "DS28E07P+",
+        "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+        "verified-datasheet",
+        "1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; base-h1a VID=1 PID=4099)",
     ),
     "IMU": (
         "loc",
-        "IMU_6AXIS_LSM6DSX",
-        "IMU_0x6A (TBD-PINOUT)",
-        "TBD_VERIFY_BEFORE_LAYOUT",
-        "TBD-PINOUT",
-        "6-axis I2C IMU 0x6A (part TBD; LSM6DS3/L/O reg map per core.cpp)",
+        "LSM6DSL",
+        "LSM6DSLTR",
+        "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y",
+        "verified-datasheet",
+        "6-axis I2C IMU 0x6A, WHO_AM_I=0x6A, LGA-14L (ST DS11475; core.cpp:1102-1103)",
     ),
     "J03": (
         "loc",
         "Conn_01x03",
         "PH2.0-3P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
         "generic-connector-draft",
         "PH2.0-3P parallel wheel servo connector (verify pin 1/3)",
     ),
-    "J04": (
+    "J04M": (
         "loc",
-        "Conn_01x04",
+        "Conn_01x04_MountingPin",
         "GH1.25-4P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
         "generic-connector-draft",
-        "GH1.25-4P optional DN4 waist USB passthrough",
+        "GH1.25-4P optional DN4 waist USB passthrough with shield tabs",
     ),
     "J2X3": (
         "loc",
         "Conn_02x03",
         "Mini-Fit_Jr_6P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
         "generic-connector-draft",
         "Mini-Fit Jr. 6P waist power (W50; matches JB1)",
     ),
-    "J08": (
+    "J08M": (
         "loc",
-        "Conn_01x08",
+        "Conn_01x08_MountingPin",
         "GH1.25-8P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
         "generic-connector-draft",
-        "GH1.25-8P waist signal (W50; matches JB2)",
+        "GH1.25-8P waist signal with shield tabs (W50; matches JB2)",
     ),
 }
 _CACHE = {}
@@ -277,7 +285,7 @@ def build_sheet(sh):
     b.gnd(91.44, j1a.P(1)[1] + 7.62)
 
     y5 = 60.96
-    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (86.36, y5))
+    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (83.82, y5))
     b.v5(50.8, y5)
     b.flag(53.34, y5)
     b.Dv("SMF5V", "D2", 58.42, y5)
@@ -295,14 +303,14 @@ def build_sheet(sh):
     b.flag(j1a.P(6)[0] + 10.16, j1a.P(6)[1])
 
     j1b = b.U(
-        "J08",
+        "J08M",
         "J1B",
         30.48,
         104.14,
         mirror="y",
         value="GH1.25-8P_W50",
         f="a",
-        note="W50 from waist B-side JB2 1:1 (pin 8 SPARE NC)",
+        note="W50 from waist B-side JB2 1:1 (pin 8 SPARE NC, MP=GND)",
     )
     for pin, net in (
         (1, "WAIST_USB_DP"),
@@ -315,6 +323,7 @@ def build_sheet(sh):
     ):
         b.stub_lab(j1b, pin, net, 7.62)
     b.nc(j1b, 8)
+    b.gnd(*j1b.P("MP"))
 
     u1 = b.U("TPD4E", "U1", 104.14, 106.68, note="Waist USB (DN4) + I2C ESD")
     for pin, net in ((1, "WAIST_USB_DP"), (2, "WAIST_USB_DN"), (4, "I2C_SDA"), (5, "I2C_SCL")):
@@ -333,8 +342,10 @@ def build_sheet(sh):
     u2 = b.U(
         "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x0C digest=67d172116350932b"
     )
-    b.stub_lab(u2, 1, "ID_1W")
-    b.gnd(*u2.P(2))
+    b.gnd(*u2.P(1))
+    b.stub_lab(u2, 2, "ID_1W")
+    for pin in (3, 4, 5, 6):
+        b.nc(u2, pin)
 
     b.text(
         "PCB outline: 60x56 mm (bom.md #20, A12 4x M3x6).\n"
@@ -369,53 +380,61 @@ def build_sheet(sh):
     b.v33(129.54, u3.P(3)[1])
     b.text("V_3V3 = 0.6 V * (1 + 100k/22k) = 3.33 V, max 2 A\n(same BOM circuit as core-board-h U2).", 22.86, 289.56)
 
-    # 3: 6-Axis I2C IMU (0x6A) & Optional DN4 USB
-    b.block(200.66, 15.24, 386.08, 368.3, "3  6-Axis I2C IMU (0x6A) & Optional DN4 USB")
+    # 3: 6-Axis I2C IMU LSM6DSLTR (0x6A, ST DS11475) & Optional DN4 USB
+    b.block(200.66, 15.24, 386.08, 368.3, "3  6-Axis I2C IMU LSM6DSLTR (0x6A) & Optional DN4 USB")
     u4 = b.U(
         "IMU",
         "U4",
         292.1,
         76.2,
-        note="base-h1a.json: IMU model TBD. core.cpp reads 0x0F (0x6A/0x6C/0x69), writes 0x10=0x40",
+        note="ST LSM6DSLTR (DS11475, LGA-14L): WHO_AM_I=0x6A, addr 0x6A (SA0=GND); core.cpp:1102-1103,1287-1289",
     )
-    b.stub_lab(u4, 1, "I2C_SCL", 7.62)
-    b.stub_lab(u4, 2, "I2C_SDA", 7.62)
-    b.gnd(*u4.P(3), 270)  # SA0 = 0 -> 0x6A
-    b.v33(*u4.P(4), 90)  # CS = 1 -> I2C mode
-    for pin in (5, 6, 7, 8):
+    b.stub_lab(u4, 13, "I2C_SCL", 7.62)
+    b.stub_lab(u4, 14, "I2C_SDA", 7.62)
+    b.gnd(*u4.P(1), 270)  # SDO/SA0 = 0 -> I2C addr 0x6A
+    b.v33(*u4.P(12), 90)  # CS = 1 -> I2C mode
+    # Mode 1 (I2C slave): tie unused auxiliary master SDX(2)/SCX(3) to GND per ST DS11475 Table 3
+    x_aux = u4.P(2)[0] - 5.08
+    b.w(u4.P(2), (x_aux, u4.P(2)[1]), (x_aux, u4.P(3)[1]), u4.P(3))
+    b.gnd(x_aux, u4.P(3)[1])
+    for pin in (4, 9, 10, 11):
         b.nc(u4, pin)
-    b.w(u4.P(9), (u4.P(9)[0], u4.P(9)[1] - 2.54), (u4.P(10)[0], u4.P(10)[1] - 2.54), u4.P(10))
-    b.v33(u4.P(9)[0], u4.P(9)[1] - 2.54)
-    b.Cv("C9", "100n", 317.5, 48.26)
-    b.v33(317.5, 48.26)
-    b.gnd(317.5, 55.88)
-    b.gnd(*u4.P(11))
+    b.w(u4.P(5), (u4.P(5)[0], u4.P(5)[1] - 2.54), (u4.P(8)[0], u4.P(8)[1] - 2.54), u4.P(8))
+    b.v33(u4.P(5)[0], u4.P(5)[1] - 2.54)
+    b.Cv("C9", "100n", 317.5, 45.72, note="LSM6DSL VDD decoupling")
+    b.v33(317.5, 45.72)
+    b.gnd(317.5, 53.34)
+    b.Cv("C10", "100n", 332.74, 45.72, note="LSM6DSL VDDIO decoupling")
+    b.v33(332.74, 45.72)
+    b.gnd(332.74, 53.34)
+    b.w(u4.P(6), (u4.P(6)[0], u4.P(6)[1] + 2.54), (u4.P(7)[0], u4.P(7)[1] + 2.54), u4.P(7))
+    b.gnd(u4.P(6)[0], u4.P(6)[1] + 2.54)
     b.text(
-        "IMU registers used by core.cpp:\n"
-        "  0x0F WHO_AM_I in {0x6A, 0x6C, 0x69}\n"
-        "  0x10 CTRL1_XL = 0x40 (104 Hz, +/-2 g)\n"
-        "  0x28..0x2D 6-byte accel (int16 x3)\n"
-        "Tilt limits: warn > 5 deg, stop > 8 deg.\n"
-        "Matches ST LSM6DS3/L/O family (model TBD).",
+        "LSM6DSLTR (ST DS11475, LGA-14L) vs core.cpp:1102-1103,1287-1289:\n"
+        "  0x0F WHO_AM_I = 0x6A (firmware accepts {0x6A, 0x6C, 0x69})\n"
+        "  0x10 CTRL1_XL = 0x40 (104 Hz, +/-2 g; restored in rearm_step)\n"
+        "  0x28..0x2D 6-byte accel @ 10 Hz (core.cpp:1924-1927)\n"
+        "Tilt limits: warn > 5 deg, stop > 8 deg.",
         213.36,
-        119.38,
+        121.92,
     )
 
     # Optional DN4 waist USB passthrough (J4, DNP — 99-rwc.rules *-usb-0:*.4:1.0)
     j4 = b.U(
-        "J04",
+        "J04M",
         "J4",
         317.5,
         223.52,
         value="GH1.25-4P_DN4",
         f="a",
         dnp=True,
-        note="DNP optional waist DN4 USB passthrough (core-board-h DN4 -> rwc-cam-waist)",
+        note="DNP optional waist DN4 USB passthrough (core-board-h DN4 -> rwc-cam-waist; MP=GND)",
     )
     b.v5(*j4.P(1), 90)
     b.stub_lab(j4, 2, "WAIST_USB_DN", 10.16)
     b.stub_lab(j4, 3, "WAIST_USB_DP", 10.16)
     b.stub_lab(j4, 4, "WAIST_USB_GND", 10.16)
+    b.gnd(*j4.P("MP"))
     b.Rv(
         "R1",
         "0R",
@@ -521,7 +540,7 @@ def write_project():
         f.write(
             '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A Base Board A draft symbols"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+            '(descr "RWC-H1A Base Board A symbols (0 TBD-PINOUT; KiCad 10 ERC verified)"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 
 

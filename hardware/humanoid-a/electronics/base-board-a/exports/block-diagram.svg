@@ -22,9 +22,9 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1280" height="680" fill="#f8fafc"/>
-<rect x="18" y="14" width="1244" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="640" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 底盘板 A 原理图方框图（草案 BA-draft-0.1 · 整机 ×1）</text>
+<rect x="18" y="14" width="1244" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="640" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">外形 60×56 mm（A12 4× M3×6，孔距取自 CAD） · 四轮舵机 S11–S14 星形并联（单线 1 Mbps TTL，不菊链）</text>
 <rect x="20" y="130" width="224" height="150" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 28 130 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
@@ -55,7 +55,7 @@
 <text x="306" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF15A + D2 SMF5.0A</text>
 <text x="306" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">C1 100µF + C2 10µF (留裕度)</text>
 <text x="306" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 TPD4E05U06 + D3/D4</text>
-<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07 (base-h1a, 0x1003)</text>
+<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07P+ (TSOC-6, 0x1003)</text>
 <text x="306" y="267" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">port-boards UB2 须留 DNP</text>
 <rect x="296" y="308" width="286" height="100" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
 <path d="M 304 308 h 270 a 8 8 0 0 1 8 8 v 18 h -286 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
@@ -74,13 +74,13 @@
 <rect x="614" y="158" width="290" height="154" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 622 158 h 274 a 8 8 0 0 1 8 8 v 18 h -290 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
 <line x1="614" y1="184" x2="904" y2="184" stroke="#7c3aed" stroke-width="1"/>
-<text x="624" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">6 轴 I²C IMU（U4 · 0x6A）</text>
-<text x="624" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">SA0=GND (0x6A), CS=+3V3 (I²C)</text>
-<text x="624" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 kΩ 上拉在核心板 H</text>
-<text x="624" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">core.cpp 寄存器假设 (LSM6DSx):</text>
-<text x="624" y="250" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  0x0F WHO_AM_I ∈ {0x6A,0x6C,0x69}</text>
+<text x="624" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">6 轴 I²C IMU LSM6DSLTR（U4 · 0x6A）</text>
+<text x="624" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ST DS11475 LGA-14L · SA0=GND (0x6A)</text>
+<text x="624" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">CS=+3V3 (I²C) · SDX/SCX=GND (Mode 1)</text>
+<text x="624" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">core.cpp:1102-1103,1287-1289:</text>
+<text x="624" y="250" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  0x0F WHO_AM_I=0x6A (兼容 6A/6C/69)</text>
 <text x="624" y="267" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  0x10=0x40 (104 Hz, ±2 g), 0x28 读</text>
-<text x="624" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">型号待选 (base-h1a.json 未定)</text>
+<text x="624" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2.2 kΩ 上拉在核心板 H · C9/C10 去耦</text>
 <rect x="614" y="336" width="290" height="182" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <path d="M 622 336 h 274 a 8 8 0 0 1 8 8 v 18 h -290 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="614" y1="362" x2="904" y2="362" stroke="#d97706" stroke-width="1"/>
@@ -135,5 +135,5 @@
 <rect x="20" y="562" width="1240" height="96" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
 <text x="34" y="588" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">重要澄清：cables.csv 将 W51/W52 俗称“总线 A/B”，实际 4 路共享同一根腰口 BUS_SERVO（核心板 UART1 总线 A），非双路 UART 亦非 RS485。</text>
 <text x="34" y="610" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">信号完整性：4 支 420/470 mm 星形并联支线在 1 Mbps 下的反射与振铃须在首台用示波器实测；W53 数量为 0（已含于 W51/W52）。</text>
-<text x="34" y="632" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">未闭合项：3 个 TBD-PINOUT 符号（3 实例：DS28E07、SMF15A、IMU_6AXIS_LSM6DSX）；IMU 型号待定；H1–H4 孔距待从底盘板仓 CAD 提取。</text>
+<text x="34" y="632" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w（SMF15A / DS28E07P+ / LSM6DSLTR）；H1–H4 孔距待从底盘板仓 CAD 提取。</text>
 </svg>

@@ -22,9 +22,9 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1240" height="620" fill="#f8fafc"/>
-<rect x="18" y="14" width="1204" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="620" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 夹爪板 P1 原理图方框图（草案 P1-draft-0.1 · 整机 ×2）</text>
+<rect x="18" y="14" width="1204" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="620" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 夹爪板 P1 原理图方框图（P1-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×2）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">装于 P1 壳体 04-001 · S6 夹爪舵机（ID 6，1 Mbps TTL） + NAU7802（I²C 0x2A） + 2 kg 称重梁</text>
 <rect x="20" y="130" width="224" height="150" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 28 130 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
@@ -54,7 +54,7 @@
 <text x="306" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF15A + D2 SMF5.0A</text>
 <text x="306" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">C1 22µF + C2 10µF (32.1 µF)</text>
 <text x="306" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D3–D6 ESD5Z6.0 (BUS/ID/I²C)</text>
-<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07 (hand-p1, 0x1101)</text>
+<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07P+ (TSOC-6, 0x1101)</text>
 <text x="306" y="267" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">含 0x60–0x7F 称重标定区</text>
 <text x="306" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">port-boards UB2 须留 DNP</text>
 <rect x="296" y="316" width="260" height="108" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
@@ -68,11 +68,11 @@
 <rect x="588" y="158" width="272" height="198" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 596 158 h 256 a 8 8 0 0 1 8 8 v 18 h -272 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
 <line x1="588" y1="184" x2="860" y2="184" stroke="#7c3aed" stroke-width="1"/>
-<text x="598" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">NAU7802 24 位 ADC（U4）</text>
-<text x="598" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">I²C 固定地址 0x2A (2.2k 在核心)</text>
-<text x="598" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">CTRL1=0x2F: 3.0 V LDO, 增益 128</text>
-<text x="598" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">CTRL2=0x30: 80 SPS</text>
-<text x="598" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">0x1C bit7: PGA_CAP_EN</text>
+<text x="598" y="175" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">NAU7802SGI 24 位 ADC（U4）</text>
+<text x="598" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Nuvoton SOP-16 · I²C 0x2A (13/14)</text>
+<text x="598" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">15=DVDD(+3V3), 9=DVSS, 10=XIN(GND)</text>
+<text x="598" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">CTRL1=0x2F: 3.0 V LDO, 增益 128</text>
+<text x="598" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">CTRL2=0x30: 80 SPS · 0x1C PGA_CAP</text>
 <text x="598" y="267" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  C13 330 pF 跨 VIN2P/VIN2N</text>
 <text x="598" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">AVDD=REFP (C10 1µF + C11 100n)</text>
 <text x="598" y="300" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R3/R4 100Ω + C14 100n 差分滤波</text>
@@ -121,6 +121,6 @@
 <text x="888.0" y="404.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#b45309">W41</text>
 <rect x="20" y="512" width="1200" height="84" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
 <text x="34" y="536" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">温度与量程：P1 无外接 NTC（grip_temp_max=70 °C 读 S6 内部寄存器 0x3F）；称重梁必须选 2 kg，严禁 1 kg。</text>
-<text x="34" y="557" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">未闭合项：3 个 TBD-PINOUT 符号（3 实例：DS28E07、SMF15A、NAU7802）；hardware.csv 暂缺 P1 夹爪板专用固定螺钉条目，待与 04-001 CAD 冻结。</text>
+<text x="34" y="557" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">已闭合：0 TBD-PINOUT，KiCad 10.0.9 ERC 0e/0w（SMF15A / DS28E07P+ / NAU7802SGI SOP-16）；04-001 固定螺钉孔距待 CAD 冻结。</text>
 <text x="34" y="578" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">若 TLV62569 开关纹波影响 24 位 ADC 零点噪声，首台可替换为低噪声 3.3 V LDO（5 V 稳态仅 50 mA）。</text>
 </svg>

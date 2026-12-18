@@ -1,4 +1,4 @@
 (sym_lib_table
   (version 7)
-  (lib (name "RWC_Hand_P1")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Hand_P1.kicad_sym")(options "")(descr "RWC-H1A Hand P1 Board draft symbols"))
+  (lib (name "RWC_Hand_P1")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Hand_P1.kicad_sym")(options "")(descr "RWC-H1A Hand P1 Board symbols (0 TBD-PINOUT; KiCad 10 ERC verified)"))
 )

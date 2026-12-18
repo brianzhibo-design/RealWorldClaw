@@ -54,13 +54,7 @@ BOARDS = [
     "passive-id-board",
 ]
 
-ERC_READY_BOARDS = [
-    "core-board-h",
-    "power-board",
-    "port-boards-ab",
-    "arm-board",
-    "head-board",
-]
+ERC_READY_BOARDS = list(BOARDS)
 
 KICAD_CLI_FALLBACKS = [
     "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",

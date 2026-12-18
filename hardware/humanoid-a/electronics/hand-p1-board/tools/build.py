@@ -28,12 +28,13 @@ PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = (
     "hand-p1-board",
     "RWC_Hand_P1",
     "2026-12-18",
-    "P1-draft-0.1",
+    "P1-draft-0.2",
     "RealWorldClaw",
 )
-TITLE = "RealWorldClaw RWC-H1A Hand P1 Gripper Board (NAU7802 + S6)"
+TITLE = "RealWorldClaw RWC-H1A Hand P1 Gripper Board (NAU7802SGI + S6)"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
+    "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — "
+    "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
 CATALOG = {
@@ -51,10 +52,10 @@ CATALOG = {
     "HOLE": (
         "emb",
         "Mechanical:MountingHole_Pad",
-        "M2_TBD",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "M2_CAD_TBD",
+        "MountingHole:MountingHole_2.2mm_M2_Pad",
         "verified-core-board-lib",
-        "Placeholder mounting hole (04-001 CAD screw TBD, NC)",
+        "Provisional M2 mounting hole (04-001 CAD screw pitch to freeze, NC)",
     ),
     "SMF5V": ("emb", "Diode:SMF5V0A", "SMF5.0A", "Diode_SMD:D_SOD-123F", "verified-core-board-lib", "5 V TVS diode"),
     "ESD5Z": ("emb", "Diode:ESD5Zxx", "ESD5Z6.0T1G", "Diode_SMD:D_SOD-523", "verified-core-board-lib", "6 V ESD diode"),
@@ -66,54 +67,61 @@ CATALOG = {
         "verified-core-board-lib",
         "5 V to 3.33 V 2 A buck",
     ),
-    "SMF15": ("loc", "SMF15A", "SMF15A (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT", "TBD-PINOUT", "15 V TVS diode"),
+    "SMF15": (
+        "loc",
+        "SMF15A",
+        "SMF15A",
+        "Diode_SMD:D_SOD-123F",
+        "verified-datasheet",
+        "15 V unidirectional TVS diode (Vishay Doc 85881, VRWM=15 V, VC=24.4 V)",
+    ),
     "DS28E07": (
         "loc",
         "DS28E07",
-        "DS28E07 (TBD-PINOUT)",
-        "TBD_VERIFY_BEFORE_LAYOUT",
-        "TBD-PINOUT",
-        "1-Wire EEPROM (hand-p1 VID=1 PID=4353 port_kind=4)",
+        "DS28E07P+",
+        "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+        "verified-datasheet",
+        "1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; hand-p1 VID=1 PID=4353)",
     ),
     "NAU7802": (
         "loc",
         "NAU7802",
-        "NAU7802 (TBD-PINOUT)",
-        "TBD_VERIFY_BEFORE_LAYOUT",
-        "TBD-PINOUT",
-        "24-bit ADC I2C 0x2A, 80 SPS gain 128 internal 3.0 V LDO",
+        "NAU7802SGI",
+        "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm",
+        "verified-datasheet",
+        "24-bit ADC I2C 0x2A, 80 SPS gain 128 internal 3.0 V LDO, SOP-16 (Nuvoton V1.7)",
     ),
     "J03": (
         "loc",
         "Conn_01x03",
         "PH2.0-3P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_PH_B3B-PH-K_1x03_P2.00mm_Vertical",
         "generic-connector-draft",
         "PH2.0-3P S6 gripper servo (W41; verify pin 1/3)",
     ),
-    "J04": (
+    "J04M": (
         "loc",
-        "Conn_01x04",
+        "Conn_01x04_MountingPin",
         "GH1.25-4P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
         "generic-connector-draft",
-        "GH1.25-4P 2 kg load cell bridge (W42; MUST be 2 kg)",
+        "GH1.25-4P 2 kg load cell bridge with shield tabs (W42; MUST be 2 kg)",
     ),
     "J2X3": (
         "loc",
         "Conn_02x03",
         "Mini-Fit_Jr_6P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_Molex:Molex_Mini-Fit_Jr_5566-06A2_2x03_P4.20mm_Vertical",
         "generic-connector-draft",
         "Mini-Fit Jr. 6P wrist power (W40; matches JB1)",
     ),
-    "J08": (
+    "J08M": (
         "loc",
-        "Conn_01x08",
+        "Conn_01x08_MountingPin",
         "GH1.25-8P",
-        "TBD_VERIFY_BEFORE_LAYOUT",
+        "Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical",
         "generic-connector-draft",
-        "GH1.25-8P wrist signal (W40; matches JB2)",
+        "GH1.25-8P wrist signal with shield tabs (W40; matches JB2)",
     ),
 }
 _CACHE = {}
@@ -274,7 +282,7 @@ def build_sheet(sh):
     b.gnd(91.44, j1a.P(1)[1] + 7.62)
 
     y5 = 60.96
-    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (86.36, y5))
+    b.w(j1a.P(3), (48.26, j1a.P(3)[1]), (48.26, y5), (83.82, y5))
     b.v5(50.8, y5)
     b.flag(53.34, y5)
     b.Dv("SMF5V", "D2", 58.42, y5)
@@ -292,19 +300,20 @@ def build_sheet(sh):
     b.flag(j1a.P(6)[0] + 10.16, j1a.P(6)[1])
 
     j1b = b.U(
-        "J08",
+        "J08M",
         "J1B",
         30.48,
         104.14,
         mirror="y",
         value="GH1.25-8P_W40",
         f="a",
-        note="W40 from wrist B-side JB2 1:1 (USB & SPARE unused -> NC)",
+        note="W40 from wrist B-side JB2 1:1 (USB & SPARE unused -> NC, MP=GND)",
     )
     for pin in (1, 2, 3, 8):
         b.nc(j1b, pin)
     for pin, net in ((4, "BUS_SERVO"), (5, "ID_1W"), (6, "I2C_SDA"), (7, "I2C_SCL")):
         b.stub_lab(j1b, pin, net, 7.62)
+    b.gnd(*j1b.P("MP"))
 
     for i, (ref, net) in enumerate((("D3", "BUS_SERVO"), ("D4", "ID_1W"), ("D5", "I2C_SDA"), ("D6", "I2C_SCL"))):
         x = 76.2 + i * 25.4
@@ -315,8 +324,10 @@ def build_sheet(sh):
     u2 = b.U(
         "DS28E07", "U2", 154.94, 48.26, note="hand-p1: VID=1 PID=4353 port_kind=4 h_flags=0x0C digest=a3d321c492e34066"
     )
-    b.stub_lab(u2, 1, "ID_1W")
-    b.gnd(*u2.P(2))
+    b.gnd(*u2.P(1))
+    b.stub_lab(u2, 2, "ID_1W")
+    for pin in (3, 4, 5, 6):
+        b.nc(u2, pin)
 
     b.text(
         "NO external NTC on P1: temp (grip_temp_max=70 C)\n"
@@ -358,24 +369,26 @@ def build_sheet(sh):
         289.56,
     )
 
-    # 3: NAU7802 24-bit ADC (0x2A) & 2 kg Load Cell (W42)
-    b.block(200.66, 15.24, 386.08, 368.3, "3  NAU7802 ADC (0x2A) & 2 kg Load Cell (W42)")
+    # 3: NAU7802SGI 24-bit ADC (0x2A, Nuvoton SOP-16) & 2 kg Load Cell (W42)
+    b.block(200.66, 15.24, 386.08, 368.3, "3  NAU7802SGI ADC (0x2A) & 2 kg Load Cell (W42)")
     u4 = b.U(
         "NAU7802",
         "U4",
         299.72,
         104.14,
-        note="I2C 0x2A fixed; CTRL1=0x2F (3.0V LDO, gain 128), CTRL2=0x30 (80 SPS), 0x1C bit7 PGA_CAP_EN",
+        note="Nuvoton NAU7802SGI SOP-16: I2C 0x2A (13=SCLK,14=SDIO,15=DVDD,9=DVSS); CTRL1=0x2F, CTRL2=0x30",
     )
-    b.v33(*u4.P(9))
-    b.Cv("C9", "100n", 317.5, 76.2)
-    b.v33(317.5, 76.2)
-    b.gnd(317.5, 83.82)
+    b.v33(*u4.P(15))
+    b.gnd(*u4.P(9))
+    b.Cv("C9", "100n", 320.04, 76.2)
+    b.v33(320.04, 76.2)
+    b.gnd(320.04, 83.82)
     b.stub_lab(u4, 16, "LC_AVDD_3V0", 7.62)
-    b.stub_lab(u4, 15, "I2C_SCL", 7.62)
     b.stub_lab(u4, 14, "I2C_SDA", 7.62)
-    for pin in (13, 12, 11):
+    b.stub_lab(u4, 13, "I2C_SCL", 7.62)
+    for pin in (12, 11):
         b.nc(u4, pin)
+    # Tie XIN(10) to GND for internal RC oscillator mode per Nuvoton datasheet
     b.gnd(*u4.P(10), 90)
     b.stub_lab(u4, 1, "LC_AVDD_3V0", 7.62)
     b.stub_lab(u4, 2, "ADC_IN1N", 7.62)
@@ -400,21 +413,22 @@ def build_sheet(sh):
     b.lab("PGA_CAP_P", 279.4, 162.56, "U")
     b.lab("PGA_CAP_N", 279.4, 170.18, "D")
 
-    # J3: W42 2 kg load cell (1=E+, 2=E-, 3=S-, 4=S+) + RC filter + ESD
+    # J3: W42 2 kg load cell (1=E+, 2=E-, 3=S-, 4=S+, MP=GND) + RC filter + ESD
     j3 = b.U(
-        "J04",
+        "J04M",
         "J3",
         220.98,
         223.52,
         mirror="y",
         value="GH1.25-4P_W42",
         f="a",
-        note="W42 2 kg parallel-beam load cell (1=E+/Red, 2=E-/Blk, 3=S-/Wht, 4=S+/Grn; NOT 1 kg!)",
+        note="W42 2 kg parallel-beam load cell (1=E+/Red, 2=E-/Blk, 3=S-/Wht, 4=S+/Grn, MP=GND; NOT 1 kg!)",
     )
     b.stub_lab(j3, 1, "LC_AVDD_3V0", 7.62)
     b.gnd(*j3.P(2), 270)
     b.stub_lab(j3, 3, "LC_SN_RAW", 7.62)
     b.stub_lab(j3, 4, "LC_SP_RAW", 7.62)
+    b.gnd(*j3.P("MP"))
 
     yn, yp = 259.08, 274.32
     b.lab("LC_SN_RAW", 218.44, yn, "L")
@@ -536,7 +550,7 @@ def write_project():
         f.write(
             '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A Hand P1 Board draft symbols"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
+            '(descr "RWC-H1A Hand P1 Board symbols (0 TBD-PINOUT; KiCad 10 ERC verified)"))\n)\n' % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 
 

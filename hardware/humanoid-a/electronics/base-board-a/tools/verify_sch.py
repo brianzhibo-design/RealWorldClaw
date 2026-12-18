@@ -309,10 +309,23 @@ def verify(proj_dir=PROJ_DIR):
     for j in ("J2A", "J2B", "J3A", "J3B"):
         if (pn[(j, "1")], pn[(j, "2")], pn[(j, "3")]) != ("GND", "+12V", "BUS_SERVO"):
             err("%s servo pin mismatch" % j)
-    if (pn[("U4", "3")], pn[("U4", "4")]) != ("GND", "+3V3"):
-        err("IMU SA0/CS mismatch (must be 0x6A I2C)")
+    # LSM6DSLTR (ST DS11475, LGA-14L): 1=SA0(GND->0x6A), 12=CS(+3V3->I2C), 13=SCL, 14=SDA, 2/3=GND, 5/8=+3V3, 6/7=GND
+    if (pn[("U4", "1")], pn[("U4", "12")], pn[("U4", "13")], pn[("U4", "14")]) != (
+        "GND",
+        "+3V3",
+        "I2C_SCL",
+        "I2C_SDA",
+    ):
+        err("U4 LSM6DSLTR I2C/SA0/CS mismatch (must be 0x6A I2C)")
+    if (pn[("U4", "5")], pn[("U4", "8")], pn[("U4", "6")], pn[("U4", "7")]) != ("+3V3", "+3V3", "GND", "GND"):
+        err("U4 LSM6DSLTR VDD/VDDIO/GND mismatch")
     if data["components"]["U2"]["dnp"]:
-        err("U2 DS28E07 must be populated")
+        err("U2 DS28E07P+ must be populated")
+    if (pn[("U2", "1")], pn[("U2", "2")]) != ("GND", "ID_1W"):
+        err("U2 DS28E07P+ TSOC-6 wiring mismatch (1=GND, 2=IO)")
+    for nc_pin in ("3", "4", "5", "6"):
+        if pn[("U2", nc_pin)] != "NC":
+            err("U2 DS28E07P+ pin %s must be NC" % nc_pin)
     if not data["components"]["J4"]["dnp"] or not data["components"]["R1"]["dnp"]:
         err("J4/R1 must be DNP")
     if pn[("J1B", "3")] == "GND":
@@ -323,10 +336,13 @@ def verify(proj_dir=PROJ_DIR):
 
     tbd = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD %s bad fp" % ref)
+            err("unexpected TBD-PINOUT on %s (%s)" % (ref, c["lib_id"]))
+        if not c["footprint"] or "TBD" in c["footprint"]:
+            err("unresolved footprint on %s: %s" % (ref, c["footprint"]))
     ep, en, eb = build_export_tables(data)
     exp = os.path.join(proj_dir, "exports")
     for fn, want in (("pinout.csv", ep), ("netlist-draft.csv", en), ("bom-draft.csv", eb)):
@@ -344,13 +360,9 @@ def verify(proj_dir=PROJ_DIR):
         "  TBD-PINOUT lib_ids=%d (instances=%d): %s"
         % (len(tbd), sum(tbd.values()), ", ".join("%s(%d)" % (k, tbd[k]) for k in sorted(tbd)))
     )
-    print(
-        "  WARN: UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)"
-        % (len(tbd), sum(tbd.values()))
-    )
     for e in errors:
         print("  ERROR: " + e)
-    print("  result: %s (%d errors, 1 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
+    print("  result: %s (%d errors, 0 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
     return 1 if errors else 0
 
 

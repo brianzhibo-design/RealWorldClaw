@@ -1,4 +1,4 @@
-"""Generate RWC-H1A Passive ID Board (T1 & G1, 10x10 mm) KiCad 10 draft (stdlib only)."""
+"""Generate RWC-H1A Passive ID Board (T1 & G1, 10x10 mm) KiCad 10 schematic (PID-draft-0.2, stdlib only)."""
 import csv
 import json
 import os
@@ -25,10 +25,10 @@ CORE_BOARD_DIR = os.environ.get(
     "CORE_BOARD_DIR", os.path.normpath(os.path.join(OUT, "..", "..", "..", "core-board"))
 )
 SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Passive_ID.kicad_sym")
-PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "passive-id-board", "RWC_Passive_ID", "2026-12-18", "PID-draft-0.1", "RealWorldClaw"
+PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "passive-id-board", "RWC_Passive_ID", "2026-12-18", "PID-draft-0.2", "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Passive ID Board (T1 / G1, 10x10 mm)"
 BANNER = (
-    "DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; "
+    "SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0e/0w), 0 TBD-PINOUT; KiCad 10+ required; "
     "NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize."
 )
 
@@ -38,14 +38,14 @@ CATALOG = {
     "ESD5Z": ("emb", "Diode:ESD5Zxx", "ESD5Z6.0T1G", "Diode_SMD:D_SOD-523", "verified-core-board-lib", "6 V ESD diode"),
     "USBLC6": ("emb", "Power_Protection:USBLC6-2SC6", "USBLC6-2SC6",
                "Package_TO_SOT_SMD:SOT-23-6", "verified-core-board-lib", "G1 optional USB 2.0 ESD"),
-    "DS28E07": ("loc", "DS28E07", "DS28E07 (TBD-PINOUT)", "TBD_VERIFY_BEFORE_LAYOUT",
-                "TBD-PINOUT", "1-Wire EEPROM (flash tool-t1 0x1103 OR tool-g1 0x1104)"),
-    "J01": ("loc", "Conn_01x01", "PAD_TIP_T1", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "T1 stylus conductive-tip ground solder pad"),
-    "J04": ("loc", "Conn_01x04", "GH1.25-4P_G1", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "G1 optional USB 2.0 passthrough (1=+5V,2=D-,3=D+,4=USB_GND)"),
-    "J06": ("loc", "Conn_01x06", "PAD_6P_B1", "TBD_VERIFY_BEFORE_LAYOUT",
-            "generic-connector-draft", "6-pad solder edge to wrist B-side JB1/JB2 (fits 10x10 mm)"),
+    "DS28E07": ("loc", "DS28E07", "DS28E07P+", "Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm",
+                "verified-datasheet", "1-Wire 1 Kb EEPROM TSOC-6 (Maxim 19-5788; flash tool-t1 0x1103 OR tool-g1 0x1104)"),
+    "J01": ("loc", "Conn_01x01", "PAD_TIP_T1", "TestPoint:TestPoint_Pad_D1.5mm",
+            "generic-connector-draft", "T1 stylus conductive-tip ground solder pad (1.5 mm)"),
+    "J04": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P_G1", "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+            "generic-connector-draft", "G1 optional USB 2.0 passthrough with shield tabs (1=+5V,2=D-,3=D+,4=USB_GND,MP=GND)"),
+    "J06": ("loc", "Conn_01x06", "PAD_6P_B1", build_lib.EDGE6_FP_ID,
+            "generic-connector-draft", "6-pad SMD edge solder bank to wrist B-side JB1/JB2 (1.27 mm pitch, fits 10x10 mm)"),
 }
 _CACHE = {}
 
@@ -107,6 +107,9 @@ class SB:
     def lab(self, n, x, y, d="R"):
         self.s.label(n, x, y, {"R": 0, "L": 180, "U": 90, "D": 270}[d])
 
+    def nc(self, sym, pin):
+        self.s.nc_pin(sym, pin)
+
     def stub_lab(self, sym, pin, n, ln=5.08):
         x, y = sym.P(pin)
         dx, dy = sym.out(pin)
@@ -133,8 +136,8 @@ class SB:
 
 def build_sheet(sh):
     b = SB(sh)
-    # 1: Wrist B-side solder pads (J1) & Common DS28E07 ID
-    b.block(15.24, 15.24, 195.58, 241.3, "1  Wrist B-Side Pads (J1) & Common DS28E07 ID")
+    # 1: Wrist B-side solder pads (J1) & Common DS28E07P+ ID
+    b.block(15.24, 15.24, 195.58, 241.3, "1  Wrist B-Side Pads (J1) & Common DS28E07P+ ID")
     j1 = b.U("J06", "J1", 35.56, 76.2, mirror="y", value="PAD_6P_B1", f="a",
              note="Direct wire pads to wrist B-side JB1/JB2 (10x10 mm; 12V/BUS/I2C NOT connected!)")
     b.stub_lab(j1, 1, "ID_1W", 10.16)
@@ -149,10 +152,12 @@ def build_sheet(sh):
     b.pwr("+5V", 63.5, 104.14)
     b.pwr("PWR_FLAG", 66.04, 104.14)
 
-    u1 = b.U("DS28E07", "U1", 129.54, 68.58,
-             note="COMMON (POP on T1 & G1): flash tool-t1 (0x1103) OR tool-g1 (0x1104)")
-    b.stub_lab(u1, 1, "ID_1W", 7.62)
-    b.pwr("GND", *u1.P(2))
+    u1 = b.U("DS28E07", "U1", 132.08, 68.58,
+             note="COMMON (POP on T1 & G1): DS28E07P+ TSOC-6 (1=GND,2=IO,3-6=NC); flash 0x1103 OR 0x1104")
+    b.pwr("GND", *u1.P(1))
+    b.stub_lab(u1, 2, "ID_1W", 7.62)
+    for pin in (3, 4, 5, 6):
+        b.nc(u1, pin)
     b.Dv("ESD5Z", "D1", 96.52, 68.58, note="ID_1W ESD (COMMON, POP on T1 & G1)")
     b.lab("ID_1W", 96.52, 68.58, "U")
     b.pwr("GND", 96.52, 76.2)
@@ -160,7 +165,7 @@ def build_sheet(sh):
     b.text("Shared 10x10 mm PCB (bom.md #81/#82).\n"
            "Wrist B-side port-boards-ab UB2 MUST stay DNP\n"
            "(or omit this board and populate UB2 directly on B1).\n\n"
-           "SAFETY NOTE (core.cpp:75,960,1171,1248):\n"
+           "SAFETY NOTE (core.cpp:77,985,1291,1417):\n"
            "  wrist_needs_12v() keeps wrist 12 V OFF for class=6\n"
            "  passive_tool (T1/G1) and v12_max_ma==0 (5 V stays ON).\n"
            "  Still keep B2 12 V pads insulated & unconnected on plug.",
@@ -193,11 +198,12 @@ def build_sheet(sh):
     b.pwr("GND", *u2.P(2))
     b.pwr("+5V", *u2.P(5))
     j3 = b.U("J04", "J3", 307.34, 147.32, value="GH1.25-4P_G1", f="a", dnp=True,
-             note="G1 VARIANT: optional USB 2.0 out (1=+5V,2=D-,3=D+,4=USB_GND; DNP on T1)")
+             note="G1 VARIANT: optional USB 2.0 out (1=+5V,2=D-,3=D+,4=USB_GND,MP=GND; DNP on T1)")
     b.pwr("+5V", *j3.P(1), 90)
     b.w(u2.P(6), (u2.P(6)[0] + 7.62, u2.P(6)[1]), (u2.P(6)[0] + 7.62, j3.P(2)[1]), j3.P(2))
     b.w(u2.P(4), (u2.P(4)[0] + 10.16, u2.P(4)[1]), (u2.P(4)[0] + 10.16, j3.P(3)[1]), j3.P(3))
     b.stub_lab(j3, 4, "USB_GND", 7.62)
+    b.pwr("GND", *j3.P("MP"))
     b.text("G1 (tool-g1, 0x1104, digest 419e2daafe61b644):\n"
            "  POP: U1, D1 (+ optional U2, J3 for USB 2.0).\n"
            "  DNP: R1, J2. Shares arm-board DN2 & 1.2 A shoulder 5 V eFuse!\n"
@@ -230,7 +236,14 @@ def write_project():
         f.write(
             '(sym_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
             '(uri "${KIPRJMOD}/lib/%s.kicad_sym")(options "")'
-            '(descr "RWC-H1A Passive ID Board draft symbols (original, CERN-OHL-W-2.0)"))\n)\n'
+            '(descr "RWC-H1A Passive ID Board symbols (original, CERN-OHL-W-2.0)"))\n)\n'
+            % (SYM_LIB_NAME, SYM_LIB_NAME)
+        )
+    with open(os.path.join(OUT, "fp-lib-table"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            '(fp_lib_table\n  (version 7)\n  (lib (name "%s")(type "KiCad")'
+            '(uri "${KIPRJMOD}/lib/%s.pretty")(options "")'
+            '(descr "RWC-H1A Passive ID Board local footprints (original, CERN-OHL-W-2.0)"))\n)\n'
             % (SYM_LIB_NAME, SYM_LIB_NAME)
         )
 

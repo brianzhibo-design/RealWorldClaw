@@ -225,6 +225,12 @@ def verify(proj_dir=PROJ_DIR):
         err("bad pro")
     if str(find(parse(open(os.path.join(proj_dir, "sym-lib-table")).read()), "version")[1]) != "7":
         err("bad sym-lib-table")
+    fp_tbl = os.path.join(proj_dir, "fp-lib-table")
+    if not os.path.isfile(fp_tbl) or str(find(parse(open(fp_tbl).read()), "version")[1]) != "7":
+        err("bad or missing fp-lib-table")
+    xgzp_mod = os.path.join(proj_dir, "lib", "RWC_Hand_V1.pretty", "CFSensor_XGZP6847A_DIP-6_P2.54mm.kicad_mod")
+    if not os.path.isfile(xgzp_mod):
+        err("missing local XGZP6847A footprint")
     if len(set(data["uuids"])) != len(data["uuids"]):
         err("dup UUID")
     if data["dups"]:
@@ -272,30 +278,46 @@ def verify(proj_dir=PROJ_DIR):
         if arm.get(("J3B", p)) != want:
             err("arm-board J3B.%s expected %s" % (p, want))
 
-    # Fail-safe pump/valve checks
+    # Verified datasheet pinouts & fail-safe pump/valve checks
     if {pn[("R9", "1")], pn[("R9", "2")]} != {"PUMP_EN", "GND"}:
         err("R9 100k pulldown missing on PUMP_EN")
     if {pn[("R11", "1")], pn[("R11", "2")]} != {"VALVE_EN", "GND"}:
         err("R11 100k pulldown missing on VALVE_EN")
+    if {pn[("R12", "1")], pn[("R12", "2")]} != {"SWCLK", "GND"}:
+        err("R12 100k pulldown missing on PA14-BOOT0/SWCLK")
+    if (pn[("Q1", "2")], pn[("Q1", "3")]) != ("GND", "PUMP_SW"):
+        err("Q1 AO3400A SOT-23 pinout mismatch (expected 2=S=GND, 3=D=PUMP_SW)")
+    if (pn[("Q2", "2")], pn[("Q2", "3")]) != ("GND", "VALVE_SW"):
+        err("Q2 AO3400A SOT-23 pinout mismatch (expected 2=S=GND, 3=D=VALVE_SW)")
     if (pn[("D5", "1")], pn[("D5", "2")]) != ("PUMP_V12", "PUMP_SW"):
-        err("D5 pump flyback mismatch")
+        err("D5 SS34 pump flyback mismatch")
     if (pn[("D6", "1")], pn[("D6", "2")]) != ("+12V", "VALVE_SW"):
-        err("D6 valve flyback mismatch")
+        err("D6 SS34 valve flyback mismatch")
     if {pn[("R7", "1")], pn[("R7", "2")]} != {"+12V", "PUMP_V12"} or pn[("J3", "1")] != "+12V":
         err("R7 shunt / valve ahead-of-shunt mismatch")
     if (pn[("U5", "5")], pn[("U5", "6")]) != ("LOC_SCL", "LOC_SDA"):
         err("U5 INA219 must sit on private LOC I2C bus")
-    if pn[("U5", "5")] == pn[("U4", "1")] or pn[("U5", "6")] == pn[("U4", "2")]:
+    if (pn[("U4", "20")], pn[("U4", "1")], pn[("U4", "16")], pn[("U4", "17")]) != ("I2C_SCL", "I2C_SDA", "LOC_SCL", "LOC_SDA"):
+        err("U4 STM32G030F6P6 I2C1/I2C2 pinout mismatch")
+    if pn[("U5", "5")] == pn[("U4", "20")] or pn[("U5", "6")] == pn[("U4", "1")]:
         err("Private LOC I2C shorted to host I2C")
-    if data["components"]["U2"]["dnp"]:
-        err("U2 DS28E07 must be populated")
+    if (pn[("U2", "1")], pn[("U2", "2")]) != ("GND", "ID_1W") or data["components"]["U2"]["dnp"]:
+        err("U2 DS28E07P+ must be populated with TSOC-6 1=GND, 2=ID_1W")
+    if (pn[("U6", "1")], pn[("U6", "2")], pn[("U6", "3")], pn[("U6", "4")], pn[("U6", "5")], pn[("U6", "6")]) != (
+        "NC", "+3V3", "GND", "+3V3", "ADC_VAC", "GND"
+    ):
+        err("U6 XGZP6847A DIP-6 pinout mismatch")
 
     tbd = defaultdict(int)
     for ref, c in sorted(data["components"].items()):
+        if c["is_power"]:
+            continue
         if c["pin_verified"] == "TBD-PINOUT":
             tbd[c["lib_id"]] += 1
-            if c["footprint"] != "TBD_VERIFY_BEFORE_LAYOUT":
-                err("TBD %s bad fp" % ref)
+        if "TBD" in c["footprint"]:
+            err("TBD footprint on %s: %s" % (ref, c["footprint"]))
+    if tbd:
+        err("unexpected TBD-PINOUT remaining: %s" % dict(tbd))
     ep, en, eb = build_export_tables(data)
     exp = os.path.join(proj_dir, "exports")
     for fn, want in (("pinout.csv", ep), ("netlist-draft.csv", en), ("bom-draft.csv", eb)):
@@ -312,12 +334,9 @@ def verify(proj_dir=PROJ_DIR):
     print("  TBD-PINOUT lib_ids=%d (instances=%d): %s" % (
         len(tbd), sum(tbd.values()), ", ".join("%s(%d)" % (k, tbd[k]) for k in sorted(tbd))
     ))
-    print("  WARN: UN-ERC'D DRAFT: KiCad ERC has not been run (kicad-cli not installed); %d TBD-PINOUT symbols (%d instances)" % (
-        len(tbd), sum(tbd.values())
-    ))
     for e in errors:
         print("  ERROR: " + e)
-    print("  result: %s (%d errors, 1 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
+    print("  result: %s (%d errors, 0 warnings)" % ("FAIL" if errors else "PASS", len(errors)))
     return 1 if errors else 0
 
 

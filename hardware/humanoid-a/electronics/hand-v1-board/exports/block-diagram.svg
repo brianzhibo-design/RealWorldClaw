@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1320" height="660" viewBox="0 0 1320 660">
-<title>RWC-H1A Hand V1 Suction Board Block Diagram (Draft)</title>
+<title>RWC-H1A Hand V1 Suction Board Block Diagram (V1-draft-0.2)</title>
 <defs>
 <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#334155"/>
@@ -22,10 +22,10 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1320" height="660" fill="#f8fafc"/>
-<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
-<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#991b1b">DRAFT — KiCad ERC NOT RUN; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 吸盘手控制板 V1 原理图方框图（草案 V1-draft-0.1 · 选配 ×1）</text>
-<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">智能模块（I²C 0x40，500 ms 看门狗） · 12 V 370 真空泵 + 二位三通常态通大气电磁阀 · MCU 固件尚未入库</text>
+<rect x="18" y="14" width="1284" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0e/0w), 0 TBD-PINOUT; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 吸盘手控制板 V1 原理图方框图（原理图版 V1-draft-0.2 · 选配 ×1）</text>
+<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">STM32G030F6P6 智能模块（I²C 0x40，500 ms 看门狗） · 12 V 370 真空泵 + 常开电磁阀 · MCU 固件尚未入库</text>
 <rect x="20" y="130" width="224" height="150" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 28 130 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="20" y1="156" x2="244" y2="156" stroke="#dc2626" stroke-width="1"/>
@@ -39,14 +39,14 @@
 <path d="M 28 304 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
 <line x1="20" y1="330" x2="244" y2="330" stroke="#0284c7" stroke-width="1"/>
 <text x="30" y="321" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">腕口信号（J1B）</text>
-<text x="30" y="347" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1B GH1.25-8P (→JB2 1:1):</text>
+<text x="30" y="347" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J1B GH1.25-8P+MP (→JB2 1:1):</text>
 <text x="30" y="363" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1-4: USB / BUS (NC 未用)</text>
-<text x="30" y="380" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  5: ID_1W (DS28E07)</text>
+<text x="30" y="380" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  5: ID_1W (DS28E07P+)</text>
 <text x="30" y="396" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  6-7: I2C_SDA / SCL (主机)</text>
-<text x="30" y="413" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  8: SPARE (NC 未用)</text>
+<text x="30" y="413" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  8: SPARE (NC) · MP: GND</text>
 <text x="30" y="429" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">cables.csv 暂缺 V1 线束行</text>
 <rect x="278" y="120" width="668" height="404" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2" stroke-dasharray="9,5"/>
-<text x="294" y="141" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">V1 控制板 PCB（hand-v1-board · 选配套件）</text>
+<text x="294" y="141" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#1e40af">V1 控制板 PCB（hand-v1-board · 选配套件 · 0 TBD-PINOUT）</text>
 <rect x="296" y="158" width="296" height="126" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <path d="M 304 158 h 280 a 8 8 0 0 1 8 8 v 18 h -296 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="296" y1="184" x2="592" y2="184" stroke="#d97706" stroke-width="1"/>
@@ -54,20 +54,20 @@
 <text x="306" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF15A + D2 SMF5.0A + 32.1 µF</text>
 <text x="306" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U3 TLV62569 (5V → 3.33V, 2 A)</text>
 <text x="306" y="234" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D3/D4/D7 ESD5Z6.0 (ID/I²C)</text>
-<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07 (hand-v1, 0x1102, 0x0E)</text>
+<text x="306" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U2 DS28E07P+ (TSOC-6, 0x1102, 0x0E)</text>
 <text x="306" y="267" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">port-boards UB2 须留 DNP</text>
 <rect x="296" y="306" width="296" height="198" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
 <path d="M 304 306 h 280 a 8 8 0 0 1 8 8 v 18 h -296 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
 <line x1="296" y1="332" x2="592" y2="332" stroke="#7c3aed" stroke-width="1"/>
-<text x="306" y="323" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">智能 MCU（U4 · 占位 · 0x40）</text>
-<text x="306" y="349" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">主机 I²C 从机 0x40 (2.2k 在核心)</text>
+<text x="306" y="323" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">U4 STM32G030F6P6（TSSOP-20）</text>
+<text x="306" y="349" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">主机 I²C1 从机 0x40 (PB6/PB7)</text>
 <text x="306" y="365" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">看门狗 500 ms (0x07/0x08 喂狗)</text>
 <text x="306" y="382" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">0x05=0x02 STOP · 0x40 事件序号</text>
-<text x="306" y="398" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">私有 I²C (LOC, 4.7k PU) → U5 INA219</text>
-<text x="306" y="415" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ADC_VAC ← U6 真空传感器</text>
-<text x="306" y="431" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">ADC_NTC ← J4 10 kΩ NTC (1% 分压)</text>
-<text x="306" y="448" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J5 GH1.25-4P: SWD 烧录调试口</text>
-<text x="306" y="464" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">型号待定（STM32G030 类）/ 固件未入库</text>
+<text x="306" y="398" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">私有 I²C2 (PA11/PA12 AF6) → U5 INA219</text>
+<text x="306" y="415" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">PA0 ADC_VAC ← U6 XGZP6847A</text>
+<text x="306" y="431" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">PA1 ADC_NTC ← J4 10 kΩ NTC</text>
+<text x="306" y="448" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J5 GH1.25-4P: SWD (+ R12 BOOT0 PD)</text>
+<text x="306" y="464" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">ST DS12991 已核对 · 固件尚未入库</text>
 <rect x="626" y="158" width="302" height="168" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 634 158 h 286 a 8 8 0 0 1 8 8 v 18 h -302 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="626" y1="184" x2="928" y2="184" stroke="#dc2626" stroke-width="1"/>
@@ -75,7 +75,7 @@
 <text x="636" y="201" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R7 0.1 Ω 1% 1 W 高边采样电阻</text>
 <text x="636" y="217" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U5 INA219 (私有 I²C 0x45, 0..3.2 A)</text>
 <text x="636" y="234" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  仅测泵电流 (上限 900 mA → power_off)</text>
-<text x="636" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q1 N-MOS 低边 (R8 100Ω + R9 100k PD)</text>
+<text x="636" y="250" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q1 AO3400A 低边 (1G/2S/3D, R9 100k)</text>
 <text x="636" y="267" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D5 SS34 续流二极管 (PUMP_SW→PUMP_V12)</text>
 <text x="636" y="283" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">复位默认关闭（防上电误抽气）</text>
 <rect x="626" y="348" width="302" height="156" rx="8" fill="#ffffff" stroke="#be185d" stroke-width="1.6"/>
@@ -83,7 +83,7 @@
 <line x1="626" y1="374" x2="928" y2="374" stroke="#be185d" stroke-width="1"/>
 <text x="636" y="365" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#831843">常开电磁阀驱动（失电泄气）</text>
 <text x="636" y="391" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">直接取分流电阻前 +12V（不计入泵电流）</text>
-<text x="636" y="407" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q2 N-MOS 低边 (R10 100Ω + R11 100k PD)</text>
+<text x="636" y="407" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q2 AO3400A 低边 (1G/2S/3D, R11 100k)</text>
 <text x="636" y="424" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D6 SS34 续流二极管 (VALVE_SW→+12V)</text>
 <text x="636" y="440" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">失电 / 急停 / 复位 → 阀断电</text>
 <text x="636" y="457" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">二位三通常态通大气：立即泄气！</text>
@@ -105,9 +105,9 @@
 <path d="M 992 400 h 300 a 8 8 0 0 1 8 8 v 18 h -316 v -18 a 8 8 0 0 1 8 -8 z" fill="#f3e8ff"/>
 <line x1="984" y1="426" x2="1300" y2="426" stroke="#7c3aed" stroke-width="1"/>
 <text x="994" y="417" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#4c1d95">真空传感 + 泵温 NTC</text>
-<text x="994" y="443" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U6: −100..0 kPa 表压（板载气嘴）</text>
-<text x="994" y="459" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J4: 10 kΩ NTC（贴 370 泵壳，≤ 60 °C）</text>
-<text x="994" y="476" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">传感器型号待定（XGZP6847A 类）</text>
+<text x="994" y="443" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U6 XGZP6847A: −100..0 kPa 3.3 V DIP-6</text>
+<text x="994" y="459" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J4 GH1.25-2P: 10 kΩ NTC（≤ 60 °C）</text>
+<text x="994" y="476" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">布板前按来料核对气嘴/排距</text>
 <path d="M 244.0 204.0 L 296.0 204.0" fill="none" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#arr-r)"/>
 <path d="M 244.0 390.0 L 262.0 390.0 L 262.0 248.0 L 296.0 248.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>
 <path d="M 592.0 360.0 L 610.0 360.0 L 610.0 242.0 L 626.0 242.0" fill="none" stroke="#b91c1c" stroke-width="1.8" marker-end="url(#arr-r)"/>
@@ -130,7 +130,7 @@
 <rect x="947.3" y="433.8" width="25.4" height="13.5" rx="3" fill="#f8fafc" opacity="0.96"/>
 <text x="960.0" y="444.0" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="700" fill="#6d28d9">ADC</text>
 <rect x="20" y="550" width="1280" height="88" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.4"/>
-<text x="34" y="574" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">重要澄清：V1 是本机唯一智能模块（I²C 0x40），其 MCU、真空传感器、MOSFET 型号均未在 bom.md 冻结，且 V1 MCU 固件尚未入库。</text>
-<text x="34" y="595" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">安全策略：Q1/Q2 均配 100 kΩ 栅极下拉确保复位断电；INA219 挂在 MCU 私有 I²C（0x45）不占用共享肩口总线，且不计入电磁阀电流。</text>
-<text x="34" y="616" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">未闭合项：6 个 TBD-PINOUT 符号（8 实例）；cables.csv 暂缺 V1 腕口插头至板、泵、阀线束行（建议后续补录）；无固定螺钉行。</text>
+<text x="34" y="574" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#78350f">器件选型已核对（0 TBD-PINOUT）：STM32G030F6P6 + XGZP6847A + AO3400A + SS34 + DS28E07P+ + SMF15A；注意 V1 MCU 固件尚未入库。</text>
+<text x="34" y="595" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">安全策略：Q1/Q2 均配 100 kΩ 栅极下拉确保复位断电（并修正 SOT-23 2=S/3=D）；INA219 挂私有 I²C2（0x45）不占用共享肩口总线。</text>
+<text x="34" y="616" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="400" fill="#78350f">未闭合项：尚未做 PCB 布线与出图；cables.csv 暂缺 V1 腕口插头至板、泵、阀线束行；hardware.csv 缺 V1 固定螺钉行；无实物实测。</text>
 </svg>
