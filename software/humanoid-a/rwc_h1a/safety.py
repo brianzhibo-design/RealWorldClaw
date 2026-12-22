@@ -177,7 +177,7 @@ class Overload:
 
     def __init__(self):
         self.since = {}
-        self.temp_latched = set()
+        self.temp_latched = set()            # 这些臂还没凉下来：agent 的手臂动作先不接（robot._arm_check）
 
     def update(self, arm, loads, temps, now=None):
         now = time.monotonic() if now is None else now

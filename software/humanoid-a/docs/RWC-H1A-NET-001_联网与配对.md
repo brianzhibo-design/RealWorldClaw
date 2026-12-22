@@ -446,7 +446,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 - 然后由 operator 恢复：`rwc resume`，即 `POST /v1/resume`。核心板检查通过后，要现场的人在 10 秒内短按一下背部确认键才真正恢复；`rwc resume` 会先提醒“请在 10 秒内按一下机器人背部的确认键……”。
 - agent 永远不能自己恢复保护停止：`/v1/resume` 要求 operator 角色，agent 令牌得到 403 `E_PERMISSION`（`tests/test_api.py` 中 `test_05_estop_and_resume` 核对过）。
 - 急停没旋开时，恢复会被核心板拒绝（`E_SAFE_STOP`）；固件还会在电量太低时拒绝恢复（要先充电）。没人按确认键则是 `E_CONFIRM`。两种在接口上都回 409，带 `hint`，并写审计（见 API-001 2.10）。
-- `host_timeout` 这一种原因，在树莓派重新握手后由核心板自动清除，不需要 `resume`（见 `rwc_h1a/core_client.py`、固件 `core.cpp` 第 253 行附近）。
+- `host_timeout` 这一种原因，在树莓派重新握手后由核心板自动清除，不需要 `resume`（见 `rwc_h1a/core_client.py`、固件 `core.cpp` 的 `h_hello`）。
 - 恢复要现场按键：光有 operator 令牌不够，必须有人在机器人跟前。
 
 ### 6.3 限速
@@ -568,7 +568,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | 工具调用返回 `E_SAFE_STOP` | 保护停止中（急停、上位机超时、电量低） | 请人到现场检查；旋开急停；operator 运行 `rwc resume`，现场的人在 10 秒内按一下确认键。只是上位机超时（`host_timeout`）的话，链路恢复后自己解除。详见 API-001 |
 | `rwc resume` 回 409 `E_CONFIRM` | 10 秒内没人按确认键 | 重新运行，提示出来后立刻去按 |
 | `rwc status` 里模块是空的或状态不是 `ready` | 模块没插好；核心板串口没连上 | `rwc modules` 看每个口的状态；重新插拔模块 |
-| 守护进程反复重启 | 核心板串口 `/dev/rwc-core` 不存在 | 见 8.2 |
+| `rwc status` 里 `core_connected` 为假，工具返回 `E_LINK` | 核心板串口 `/dev/rwc-core` 不存在，或核心板没电、在重启 | 见 8.2；修好后守护进程几秒内自己连上 |
 | 事件流断了 | 守护进程重启；网络波动 | 重连。守护进程重启后事件编号从 1 重新开始：重连时给的 `since` 比机器人当前编号大，服务器会从 0 重给；事件里的 `boot` 变了就是重启过（见 API-001 7.1） |
 | 吊销令牌后，旧事件流断开 | 服务端在 `DELETE /v1/tokens/<id>` 时立即唤醒并关闭已吊销令牌的 `/v1/events` 连接（每次心跳或推事件前也会复查） | 正常行为；如需恢复请重新配对并重连 |
 | 摄像头取图失败：`E_NO_MODULE` | `/dev/rwc-cam-*` 不存在：口位规则不对，或模块没插好 | 见 8.2 |
@@ -596,7 +596,7 @@ sh deploy/probe-usb.sh
 
 后果：
 
-- `/dev/rwc-core` 不存在：`rwc-robotd` 启动时打不开串口，进程退出，systemd 每 2 秒重启一次。
+- `/dev/rwc-core` 不存在，或运行中被拔掉：`rwc-robotd` 不退出，接口照常应答，动作类工具回 `E_LINK`，后台每隔几秒（最长 5 秒）重试，插上就自己连上（见 `rwc_h1a/core_client.py`）。
 - `/dev/rwc-face` 不存在：守护进程只记一条警告，其他功能照常；面部表情和文字不显示，配对码改打到系统日志（`journalctl -u rwc-robotd -n 5`，见 4.2；`rwc_h1a/robotd.py` 的 `wire_pairing`、`rwc_h1a/face.py` 的 `FaceLink`）。
 - 摄像头固定名不存在：`camera_snapshot` 返回 `E_NO_MODULE`（见 `rwc_h1a/media.py`）。
 - 机器人上没装 `ffmpeg`：返回 `E_UNSUPPORTED`；`install.sh` 会装。
@@ -633,4 +633,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加七组 Python 用例，共 173 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加八组 Python 用例，共 214 条），明细见 API-001 附录后的“测试”一节。

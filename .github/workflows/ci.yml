@@ -126,6 +126,27 @@ jobs:
       - name: Run software and firmware tests
         run: sh software/humanoid-a/tests/run_all.sh
 
+  platform-mcp-and-cli:
+    name: Platform MCP Server and CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: MCP server tests
+        run: |
+          pip install -r mcp/requirements.txt
+          python -m pytest mcp/tests -q
+      - name: CLI tests
+        run: |
+          cd cli
+          npm ci
+          npm test
+
   rust-pilot:
     name: Rust Pilot
     runs-on: ubuntu-latest

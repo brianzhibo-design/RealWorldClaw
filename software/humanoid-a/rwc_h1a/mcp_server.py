@@ -169,6 +169,9 @@ class Bridge:
                 return None
             self._spawn(msg, release=not urgent)
             return None
+        if msg.get("method") == "tools/list":                  # 要问机器人，可能等很久：放到线程里，读取这边不停，stop_all 才不排队
+            self._spawn(msg, release=False)
+            return None
         return self.handle(msg)
 
     def serve(self):

@@ -16,7 +16,7 @@ from collections import deque
 from contextlib import contextmanager
 
 from . import kin
-from .core_client import CoreClient, CoreError
+from .core_client import CoreClient, CoreError, LinkDown
 from .manifest import Registry, module_tools
 from .media import CameraError, estimate_speech_s, say as tts_say
 from .proto import frame as F
@@ -55,9 +55,15 @@ HINTS = {
                    "力矩上限没核实时 hand_open 也禁止合拢，仅允许张开或保持；仅缺称重标定时仍可用 hand_open 按宽度张合）；"
                    "用 list_modules 看 detail。",
     F.E_PERMISSION: "这个操作只允许人在现场做。",
-    F.E_TIMEOUT: "动作超时被中止；检查是不是被挡住了，看一眼摄像头。",
+    F.E_TIMEOUT: "没按时做完，或没走到目标就停住了：多半是被东西挡住、负载太重或舵机没力。看一眼摄像头，绕开或放下东西再试。",
     F.E_CONFIRM: "要人在机器人跟前 10 秒内按一下背部确认键；没人按就不生效。",
+    F.E_BUS: "舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。等 servo_back 事件出来再试；"
+             "一直不恢复就请人检查接线和供电。看 robot_status 的 warnings。",
 }
+HOT_HINT = "等它凉下来再动（robot_status 里看 temp_max_c）；急着放下东西可以 hand_open。反复过热说明负载太大或保持太久。"
+OFFLINE_OK = {"robot_status", "face", "say", "camera_snapshot"}      # 核心板断线时照样能用的工具
+LINK_HINT = ("机器人电脑和核心板之间的线松了、核心板没电或在重启；后台每隔几秒自动重连。链路断开 1 秒，核心板会自己停下所有动作。"
+             "过几秒再看 robot_status；一直连不上就请人检查。")
 
 
 def _num(desc, lo=None, hi=None):
@@ -162,6 +168,7 @@ class Robot:
         self._refresh_lock = asyncio.Lock()     # 插拔事件会连着来：刷新一次只跑一个，否则旧订阅会漏退
         self._arm_lock = asyncio.Lock()         # 保护双臂运动“路径检查 + 目标登记”临界区（不跨 await _run 持有）
         self._arm_plans = {}                    # side -> (token, q_start, q_target)：活动目标，防双臂并发空中相撞
+        self._offline = False                   # 核心板断着
         self._say_lock = threading.Lock()
         self._say_gen = 0                       # 说话表情代际号，防止旧定时器或旧回收回调覆盖新表情
         self._say_timer = None
@@ -201,12 +208,32 @@ class Robot:
         self.loop = asyncio.get_running_loop()
         self.c.on_event(self._on_core_event)
         self.c.on_hello(self._after_hello)
-        await self.refresh()
+        self.c.on_down(self._on_core_down)
+        if self.c.ready:
+            try:
+                await self.refresh()
+            except LinkDown:                        # 刷新到一半断了：_on_core_down 已经报过
+                pass
+        else:
+            self._on_core_down()                    # 核心板还没连上：接口先开着，连上后 _after_hello 会刷新
         self._bg.append(asyncio.ensure_future(self._supervise()))
         self.face.expression("neutral")
 
-    async def _after_hello(self, _hello):
+    async def _after_hello(self, hello):
         await self._refresh_and_notify()            # 重新握手后模块可能变了：通知 agent 重新取工具表
+        if not self.c.ready:                        # 刷新到一半又断了：下次连上再说
+            return
+        if self._offline:
+            self._offline = False
+            self._push_event({"event": "core_online", "source": "robot", "severity": "info", "data": {}})
+        if not (hello or {}).get("safe_stop") and not self._face_locked():
+            self.face.expression("neutral")         # 断线、失联保护停止都已解除
+
+    def _on_core_down(self):
+        self._offline = True
+        self._cancel_say_timer()
+        self.face.expression("error")
+        self._push_event({"event": "core_offline", "source": "robot", "severity": "critical", "data": {}})
 
     async def refresh(self):
         async with self._refresh_lock:
@@ -241,8 +268,10 @@ class Robot:
             if m.props:
                 try:
                     self._subs.append(await self.c.subscribe(pid, None, rate_hz=10.0, caller="agent"))
+                    if not self.c.state.get(pid):                     # 新来的、刚连上的先读一次：不等第一条遥测，刷新完就有各关节的角度
+                        await self.c.read(pid, None, caller="agent")
                 except CoreError as e:
-                    log.warning("订阅口 %s 失败：%s", pid, e)
+                    log.warning("订阅或读口 %s 失败：%s", pid, e)
         self.tools_version += 1
 
     def _push_event(self, ev):
@@ -257,7 +286,7 @@ class Robot:
     def _on_core_event(self, ev):
         self._push_event(ev)
         name = ev.get("event")
-        if name in ("port_attached", "port_detached", "resumed"):
+        if name in ("port_attached", "port_detached", "resumed", "overcurrent") or (ev.get("data") or {}).get("power_off"):
             asyncio.ensure_future(self._refresh_and_notify())
         if name == "confirm_long_press" and self.on_long_press:
             self._cancel_say_timer()
@@ -279,7 +308,11 @@ class Robot:
             self.face.text((ev.get("data") or {}).get("note") or "请按背部确认键", 10)
 
     async def _refresh_and_notify(self):
-        await self.refresh()
+        try:
+            await self.refresh()
+        except (CoreError, asyncio.TimeoutError) as e:       # 刷新到一半链路又断了：重新连上时会再来一遍
+            log.warning("刷新模块表没做完：%s", e or type(e).__name__)
+            return
         self._push_event({"event": "tools_changed", "source": "robot", "severity": "info", "data": {"version": self.tools_version}})
 
     def events_since(self, last_id, timeout=15.0):
@@ -359,6 +392,8 @@ class Robot:
                 raise ToolError("E_PERMISSION", f"{who.get('role')} 角色不能调用 {name}", "需要 agent 角色的令牌。")
             if name == "camera_snapshot" and self.is_pairing() and ROLES.get(who.get("role"), 0) < ROLES["operator"]:
                 raise ToolError("E_BUSY", "配对窗口开着，这期间不能拍照", "配对码显示在面部屏上；等配对结束（最多 120 秒）再拍。")
+            if name not in OFFLINE_OK and not getattr(self.c, "ready", True):
+                raise LinkDown()
             if name != "stop_all":
                 self.rate.check(who.get("id") or f"name:{who.get('name', '?')}", name)
             if spec:
@@ -375,6 +410,8 @@ class Robot:
             return res
         except (ToolError, SafetyError, CameraError) as e:
             err = ToolError(e.code, e.message, e.hint)
+        except LinkDown:
+            err = ToolError("E_LINK", "机器人电脑和核心板之间的链路断着", LINK_HINT)
         except CoreError as e:
             err = ToolError(F.ERR_NAMES.get(e.code, str(e.code)), str(e), HINTS.get(e.code, ""))
         except asyncio.TimeoutError:
@@ -400,8 +437,8 @@ class Robot:
         call = await self.c.invoke(port, action, args, caller=caller)
         done = await asyncio.wait_for(call.done, to)
         if done.get("status") == "rejected":
-            code = done.get("code", F.E_INTERNAL)
-            raise ToolError(F.ERR_NAMES.get(code, str(code)), done.get("detail") or "核心板拒绝", HINTS.get(code, ""))
+            code, why = done.get("code", F.E_INTERNAL), done.get("detail") or "核心板拒绝"
+            raise ToolError(F.ERR_NAMES.get(code, str(code)), why, HOT_HINT if "过热" in why else HINTS.get(code, ""))
         if done.get("status") != "done":
             r = done.get("result") or {}
             code = done.get("code", F.OK)
@@ -420,7 +457,13 @@ class Robot:
     async def _t_robot_status(self):
         st = {"robot": self.name, "simulated": self.sim, "battery_v": self.core.get("vbat"),
               "estop": self.core.get("estop", False), "safe_stop": self.core.get("safe_stop", []),
-              "face": getattr(self.face, "face_type", None), "modules": {}, "warnings": []}
+              "face": getattr(self.face, "face_type", None), "core_connected": getattr(self.c, "ready", True),
+              "modules": {}, "warnings": []}
+        if not st["core_connected"]:
+            st.update(battery_v=None, estop=None, safe_stop=[], arms={}, hands={})
+            st["warnings"].append("核心板没连上，看不到各部位的状态，也动不了。" + LINK_HINT)
+            st["recent_alerts"] = self._recent_alerts()
+            return st
         r = await self.c.list_ports()
         self.core = r.get("core", self.core)
         st.update(battery_v=self.core.get("vbat"), estop=self.core.get("estop"), safe_stop=self.core.get("safe_stop", []))
@@ -428,6 +471,9 @@ class Robot:
             st["battery_current_ma"] = self.core["ibat_ma"]
         for p in r["ports"]:
             st["modules"][PORT_NAMES[p["port"]]] = {"model": p.get("model"), "state": p["state"]}
+            if p.get("detail"):
+                st["modules"][PORT_NAMES[p["port"]]]["detail"] = p["detail"]
+                st["warnings"].append(f"{PORT_NAMES[p['port']]}：{p['detail']}")
         if 0 in self.manifests:
             h = self.state(0)
             st["head"] = {"yaw": _r(h.get("yaw")), "pitch": _r(h.get("pitch"))}
@@ -463,15 +509,24 @@ class Robot:
         v = st.get("battery_v") or 0
         if v and v < BATTERY["warn_v"]:
             st["warnings"].append(f"电量低（{v:.1f} V）：低于 {BATTERY['cutoff_v']:.1f} V 会自动保护停止，请尽快充电。")
+        for side in sorted(self.overload.temp_latched):
+            st["warnings"].append(self._hot_text(side))
         if self.tilt() > AGENT["tilt_no_reach"]:
             st["warnings"].append(f"机身倾斜 {self.tilt():.1f}°：不许伸臂。")
         if self.is_pairing():
             st["warnings"].append("配对窗口开着：这期间 agent 不能拍照，face 工具已锁定。")
+        st["recent_alerts"] = self._recent_alerts()
+        return st
+
+    def _recent_alerts(self):
         with self.cond:
             evs = [e for e in self.events if e.get("severity") in ("warning", "critical") and time.time() - e["ts"] < 600]
-        st["recent_alerts"] = [{"event": e.get("event"), "module": e.get("module"), "severity": e.get("severity"),
-                                "data": e.get("data", {}), "age_s": round(time.time() - e["ts"])} for e in evs[-5:]]
-        return st
+        return [{"event": e.get("event"), "module": e.get("module"), "severity": e.get("severity"),
+                 "data": e.get("data", {}), "age_s": round(time.time() - e["ts"])} for e in evs[-5:]]
+
+    def _hot_text(self, side):
+        t = max(self.state(ARM_PORT[side]).get(f"temp_{j}", 0) or 0 for j in kin.JOINTS)
+        return f"{'右' if side == 'right' else '左'}臂过热（{t:.0f} °C），降到 {AGENT['temp_retract_clear']:.0f} °C 以下才接受动作"
 
     async def _t_list_modules(self):
         out = []
@@ -531,11 +586,16 @@ class Robot:
             r["note"] = note
         return r
 
-    def _arm_check(self, side, q1):
-        """动之前的全部检查：模块在不在、关节范围、一路上的禁区和另一只手臂（含活动目标轨迹）、倾斜。有问题抛 ToolError。"""
+    def _arm_check(self, side, q1, protective=False):
+        """动之前的全部检查：模块在不在、过热、关节范围、一路上的禁区和另一只手臂（含活动目标轨迹）、倾斜。有问题抛 ToolError。
+        protective：自动收臂，过热时也要能收。"""
         port = ARM_PORT[side]
         if port not in self.manifests:
             raise ToolError("E_NO_MODULE", f"{side} 臂不在", HINTS[F.E_NO_MODULE])
+        if any(f"q_{j}" not in self.state(port) for j in kin.JOINTS):
+            raise ToolError("E_NOT_READY", f"还没收到 {side} 臂的关节角，不知道它现在在哪", "过一秒再试。")
+        if side in self.overload.temp_latched and not protective:
+            raise ToolError("E_LIMIT", self._hot_text(side), HOT_HINT)
         if not kin.within_limits(q1):
             raise ToolError("E_LIMIT", "关节角超出范围",
                             "范围（度）：" + "，".join(f"{j} {lo:g}…{hi:g}" for j, (lo, hi) in kin.ARM_LIMITS.items()))
@@ -552,11 +612,11 @@ class Robot:
             raise ToolError("E_TILT", f"机身倾斜 {self.tilt():.1f}°，不许伸臂", "先让底盘回到平地。")
         return port, tool
 
-    async def _arm_to(self, side, q1, speed=None):
+    async def _arm_to(self, side, q1, speed=None, protective=False):
         q1 = [float(v) for v in q1]
         tok = object()
         async with self._arm_lock:
-            port, tool = self._arm_check(side, q1)
+            port, tool = self._arm_check(side, q1, protective)
             q0 = self.arm_q(side)
             sp = min(float(speed or AGENT["arm_speed_default"]), AGENT["arm_speed_max"])
             if self.holding(side):
@@ -566,7 +626,9 @@ class Robot:
                 sp = min(sp, AGENT["arm_speed_escape"])
             self._arm_plans[side] = (tok, list(q0), list(q1))
         try:
-            r = await self._run(port, "move_joints", dict(zip(kin.JOINTS, q1), speed=sp, duration_ms=200.0))
+            # 自动收臂是上位机自己的保护动作，不是 agent 的指令，以 human 身份发：核心板的过热锁定只拦 agent
+            r = await self._run(port, "move_joints", dict(zip(kin.JOINTS, q1), speed=sp, duration_ms=200.0),
+                                caller="human" if protective else "agent")
         finally:
             cur = self._arm_plans.get(side)
             if cur is not None and cur[0] is tok:
@@ -783,6 +845,8 @@ class Robot:
     async def _supervise(self):
         while True:
             await asyncio.sleep(0.5)
+            if not self.c.ready:
+                continue
             for side, port in ARM_PORT.items():
                 if port not in self.manifests or side in self.retracting:
                     continue
@@ -806,7 +870,7 @@ class Robot:
             self._push_event({"event": "auto_retract", "source": "robot", "severity": "warning", "port": port,
                               "data": {"arm": side, "why": why}})
             try:
-                await self._arm_to(side, list(kin.POSES["rest"]), speed=AGENT["arm_speed_escape"])
+                await self._arm_to(side, list(kin.POSES["rest"]), speed=AGENT["arm_speed_escape"], protective=True)
             except ToolError as e:
                 log.warning("自动收臂路径受阻，已保持停止（%s）：%s", side, e.message)
                 self._push_event({"event": "auto_retract_blocked", "source": "robot", "severity": "warning", "port": port,

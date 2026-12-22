@@ -70,6 +70,14 @@ def wire_pairing(robot, auth, face, api, name, sim=False):
     return open_pairing
 
 
+def core_opener(where):
+    """怎么连核心板：串口路径，或 tcp:主机:端口。"""
+    if where.startswith("tcp:"):
+        host, port = where[4:].rsplit(":", 1)
+        return lambda: open_tcp(host, int(port))
+    return lambda: open_serial(where)
+
+
 async def amain(a):
     reg = Registry.load_dir(a.manifests or default_dir())
     sim_core = None
@@ -77,16 +85,13 @@ async def amain(a):
         from .sim.core_sim import SimCore
         sim_core = SimCore(reg)
         srv = await sim_core.serve("127.0.0.1", 0)
-        reader, writer = await open_tcp("127.0.0.1", srv.sockets[0].getsockname()[1])
+        port = srv.sockets[0].getsockname()[1]
+        opener = lambda: open_tcp("127.0.0.1", port)  # noqa: E731
         face, cams = SimFace(a.face_type or "F0"), SimCameras(sim_core)
-    elif a.core.startswith("tcp:"):
-        host, port = a.core[4:].rsplit(":", 1)
-        reader, writer = await open_tcp(host, int(port))
-        face, cams = FaceLink(a.face_dev, a.face_type), Cameras()
     else:
-        reader, writer = await open_serial(a.core)
+        opener = core_opener(a.core)
         face, cams = FaceLink(a.face_dev, a.face_type), Cameras()
-    client = CoreClient(reader, writer)
+    client = CoreClient(opener=opener)            # 核心板没插、断线都不退出：接口照常开，后台一直重连
     await client.start()
     state = a.state_dir
     robot = Robot(client, reg, face, cams, Audit(os.path.join(state, "audit.jsonl")), sim=a.sim, name=a.name)

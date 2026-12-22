@@ -172,6 +172,23 @@ int main() {
             auto& st = (o == "servodead") ? hal.dead_servos : hal.lock_stuck;
             if (on) st.insert(bus * 256 + (id & 0xFF)); else st.erase(bus * 256 + (id & 0xFF));
           } else reply = "err";
+        } else if (o == "servostuck") {             // 舵机有应答但转不动（被挡住、齿轮打滑）
+          int bus, id, on;
+          if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &on) == 3) {
+            if (on) hal.stuck_servos.insert(bus * 256 + (id & 0xFF)); else hal.stuck_servos.erase(bus * 256 + (id & 0xFF));
+          } else reply = "err";
+        } else if (o == "servopos") {               // 断力时垂下或被人掰动：直接改实际位置（步）
+          int bus, id, v;
+          SimServo* s = nullptr;
+          if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &v) == 3 && v >= 0 && v < 4096) s = hal.servo(bus, static_cast<uint8_t>(id));
+          if (s) { s->reg[0x38] = static_cast<uint8_t>(v); s->reg[0x39] = static_cast<uint8_t>(v >> 8); } else reply = "err";
+        } else if (o == "servoreset") {             // 舵机自己重启：内存寄存器回到上电值，力矩关闭
+          int bus, id;
+          SimServo* s = nullptr;
+          if (std::sscanf(line.c_str(), "%*s %d %d", &bus, &id) == 2) s = hal.servo(bus, static_cast<uint8_t>(id));
+          if (s) hal.reboot(*s); else reply = "err";
+        } else if (o == "jumps") {
+          reply = std::to_string(hal.jumps);
         } else if (o == "sregb") {
           int r, v;
           if (std::sscanf(line.c_str(), "%*s %d %d %d", &port, &r, &v) == 3 && port >= 4 && port < 6 && r >= 0 && r < 256)

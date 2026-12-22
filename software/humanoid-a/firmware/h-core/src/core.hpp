@@ -49,15 +49,30 @@ struct Port {
   bool low[MAXL] = {false};
   bool output = true;
   bool over[32] = {false};
-  // 关节类（头 2、臂 5、夹爪 1）
+  // 关节类（头 2、臂 5、夹爪 1）。q 是发给舵机的规划角，qm 是舵机读回的实测角；对外上报的都是 qm
   int nj = 0;
   float q[MAXJ] = {0}, q0[MAXJ] = {0}, q1[MAXJ] = {0}, dq[MAXJ] = {0}, load[MAXJ] = {0}, temp[MAXJ] = {0};
+  float qm[MAXJ] = {0};
   float T = 0, tt = 0;
   bool moving = false, torque = true;
   int rr = 0;
-  // 夹爪
-  float width = 56, wtarget = 56, force = 0, ftarget = 0, gspeed = 20;
-  uint8_t gmode = 0;          // 0 空闲 1 张开 2 合拢到力
+  uint8_t settle = 0;         // 1 规划走完，等实测到位；2 刚停住，等着看有没有顶着东西
+  uint8_t fresh = 0;          // 从开始等到现在，哪些关节有了新读数（位）
+  uint32_t t_settle = 0;
+  // 舵机在线监视（RWC-H1A-PR-001 第 9.4 节）
+  uint8_t miss[MAXJ] = {0};   // 连续没应答的次数（丢了以后改数连续应答的次数）
+  uint8_t lost = 0;           // 失联的舵机（位）
+  uint8_t rebooted = 0;       // 其中是自己重启过的（位）：照样应答，但力矩没了
+  uint32_t t_ok[MAXJ] = {0};  // 上次有应答的时刻
+  uint32_t t_drive = 0;       // 底盘：上次发出非零轮速的时刻
+  // 过热锁定：从越限到所有温度都降到上限以下 10 °C，不接受 agent 的动作
+  bool hot = false;
+  char hot_prop[12] = {0};
+  float hot_val = 0, hot_max = 0;
+  // 夹爪：width 是规划开口，wm 是实测开口
+  float width = 56, wm = 56, wtarget = 56, force = 0, ftarget = 0, gspeed = 20;
+  uint8_t gmode = 0;          // 0 空闲 1 按宽度动 2 合拢到力 3 按宽度走完、等实测 4 合拢到底、等实测
+  bool widen = false;         // 这次按宽度动是张开
   bool holding = false;
   uint8_t kit = 0;            // 0 hard 1 finray
   uint32_t t_over_force = 0;  // 上次过力回退 2 mm 的时刻（持续过力按冷却间隔继续退）
@@ -124,6 +139,8 @@ class Core {
   uint32_t last_tick_ = 0;
   uint32_t confirm_down_ = 0;
   bool confirm_prev_ = false, long_sent_ = false, batt_warned_ = false, batt_seen_ = false;
+  bool warn_low_ = false, cut_low_ = false, floor_low_ = false;   // 电压正低于：提醒线、停机线、极低线
+  uint32_t t_warn_ = 0, t_cut_ = 0, t_floor_ = 0;                 // 各自从什么时候开始低的
   uint32_t last_ina_ms_ = 0;
   bool ina_polled_ = false, ina_ok_ = false;
   uint16_t ina_bus_mv_ = 0;
@@ -194,6 +211,7 @@ class Core {
   void poll_ina219(uint32_t now, bool force = false);
   float read_vbat_v();
   bool batt_bad(float vb) const;
+  void watch_battery(uint32_t now);
   uint64_t t_us() { return hal_.micros(); }
   // 消息
   void h_hello(const mp::Doc& d, uint16_t ref);
@@ -221,6 +239,7 @@ class Core {
   bool identify(Port& p);
   void attach_ready(Port& p);
   void detach(Port& p, const char* why);
+  void cut_port(Port& p, const char* why);
   void rearm_ports(bool send_ack = false, uint16_t ref = 0);
   void rearm_step(uint32_t now);
   void abort_rearm(const char* why, bool disarm_hw = false);
@@ -239,6 +258,15 @@ class Core {
   void drive_base(Port& p, float dt);
   void drive_smart(Port& p);
   void readback(Port& p);
+  void start_settle(Port& p, uint8_t kind);
+  void settle_step(Port& p);
+  bool sync_pose(Port& p, int& bad);
+  void watch_servo(Port& p, int k, bool answered);
+  void servo_lost(Port& p, int k, bool rebooted);
+  void servo_back(Port& p, int k);
+  void reset_watch(Port& p);
+  bool servos_awake(const Port& p);
+  bool blocked(const Port& p, const ActionSpec& a, const double* v, int caller, uint8_t& code, char* detail, size_t dcap) const;
   void monitor(Port& p);
   bool prop_num(const Port& p, int pi, double& out) const;
   void prop_write(const Port& p, int pi, mp::Writer& w) const;
@@ -251,8 +279,9 @@ class Core {
   int joint_steps(const Port& p, int k, float deg) const;
   void servo_write(int bus, uint8_t id, uint8_t reg, const uint8_t* d, uint8_t n);
   bool servo_read(int bus, uint8_t id, uint8_t reg, uint8_t n, uint8_t* out);
-  void servos_goal(Port& p);
+  void servos_goal(Port& p, bool force = false);
   void servos_torque(Port& p, bool on);
+  void servos_hold(Port& p);
   bool tca_read(int parent, uint8_t& v);
   void tca_write(int parent, uint8_t reg, uint8_t v);
   bool nau_init(Port& p);
