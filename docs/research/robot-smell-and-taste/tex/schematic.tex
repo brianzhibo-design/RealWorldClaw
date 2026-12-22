@@ -1,4 +1,4 @@
-% Figure 1: the four levels (a) and the gas path of level 3 (b). Labels come from \lab{zh}{en}.
+% Figure 1: the four levels (a), the gas path of level 3 (b) and its bench version (c). Labels come from \lab{zh}{en}.
 \definecolor{ink}{HTML}{191919}\definecolor{soft}{HTML}{666666}\definecolor{blue1}{HTML}{257de0}\definecolor{blue0}{HTML}{e6f1fe}\definecolor{org}{HTML}{f47230}\definecolor{org0}{HTML}{fde8da}\definecolor{gry}{HTML}{f1f1f1}
 \begin{tikzpicture}[x=1cm,y=1cm,>={Stealth[length=2mm]},line width=.7pt,
   every node/.style={font=\fontsize{7.6}{9.6}\selectfont\sffamily,text=ink,align=center,inner sep=2pt},
@@ -27,5 +27,17 @@
   \node at (10.75,2.16) {\lab{传感器 1–4 个}{1–4 gas sensors}}; \node[note] at (10.75,-.2) {\lab{气室不大于 50 µL\\平时关闭}{cell of 50 µL or less,\\closed when idle}};
   \draw[->] (11.8,1.45) -- (12.86,1.45); \draw[fill=white] (13.3,1.45) circle (.42); \fill[ink] (13.14,1.2) -- (13.14,1.7) -- (13.58,1.45) -- cycle; \node at (13.3,2.16) {\lab{泵}{pump}}; \draw[->] (13.72,1.45) -- (14.7,1.45);
   \node[note] at (13.75,-.2) {\lab{气路里\\不用硅胶}{no silicone\\in the gas path}};
+\end{scope}
+\node[head] at (0,-3.95) {\lab{c\quad 台式版的 3 级：加一根短柱，看出是哪一种变了}{c\quad Bench version of level 3: a short column shows what has changed}};
+\begin{scope}[shift={(0,-5.75)}]
+  \draw[fill=blue0,rounded corners=2pt] (.35,.5) rectangle (3.05,1.3); \node at (1.7,.9) {\lab{两种稳定的标准气}{two stable standards}};
+  \node[note] at (1.7,-.02) {\lab{代替参照菜，定时间轴和增益}{instead of the reference dish:\\fix time axis and gain}};
+  \draw[->,densely dashed] (3.05,.9) -- (4.62,.9);
+  \draw[fill=white,rounded corners=2pt] (4.66,.5) rectangle (6.4,1.3); \draw[org,line width=2.2pt,dash pattern=on 0pt off 5.2pt,line cap=round] (4.9,.9) -- (6.2,.9);
+  \node[note] at (5.53,-.02) {\lab{同一种捕集膜}{same trap film}};
+  \draw[->] (6.4,.9) -- (7.45,.9); \foreach \k in {0,...,6} \draw[blue1] (7.72+.17*\k,.9) ellipse (.2 and .4);
+  \draw[->] (9.0,.9) -- (10.0,.9); \node[note] at (8.23,-.02) {\lab{1 米短柱，边升温边分开}{1 m column in a heated oven}};
+  \draw[fill=white,rounded corners=2pt] (10.04,.5) rectangle (11.8,1.3); \node at (10.92,.9) {PID}; \node[note] at (11.1,-.02) {\lab{所有气味共用一个增益}{one gain for all odours}};
+  \draw[->] (11.8,.9) -- (12.86,.9); \draw[fill=white] (13.3,.9) circle (.42); \fill[ink] (13.14,.65) -- (13.14,1.15) -- (13.58,.9) -- cycle; \draw[->] (13.72,.9) -- (14.7,.9);
 \end{scope}
 \end{tikzpicture}

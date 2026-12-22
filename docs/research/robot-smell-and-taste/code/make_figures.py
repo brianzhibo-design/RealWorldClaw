@@ -11,7 +11,7 @@ matplotlib.use("pdf")
 import matplotlib.pyplot as plt
 
 SRC, OUT = sys.argv[1:3] if len(sys.argv) > 2 else ("../results", "../figures")
-J = {k: json.load(open(os.path.join(SRC, k + ".json"))) for k in ("mox_drift", "trap_release", "taste_strip", "fusion")}
+J = {k: json.load(open(os.path.join(SRC, k + ".json"))) for k in ("mox_drift", "trap_release", "taste_strip", "fusion", "review_checks")}
 BLUE, ORANGE, AQUA, INK, SOFT, LINE = "#257de0", "#f47230", "#00b894", "#191919", "#666666", "#d9d9d9"
 RAMP = ["#ffffff", "#e6f1fe", "#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0"]
 plt.rcParams.update(
@@ -388,8 +388,84 @@ def senses(z):
     save(f, "senses", z)
 
 
+def column(z):
+    T = (lambda a, b: a) if z else (lambda a, b: b)
+    D = J["review_checks"]
+    f = plt.figure(figsize=(16 * CM, 6.6 * CM))
+    g = f.add_gridspec(2, 3, width_ratios=[1.15, 0.9, 0.72], wspace=0.66, hspace=0.4, left=0.02, right=0.84)
+    W = (
+        ("trap ramp + 1 MOX", BLUE, T("捕集升温＋1 个 MOX", "trap ramp + 1 MOX")),
+        ("column, fast oven, flow-through PID", AQUA, T("再加 1 米短柱＋PID", "plus 1 m column + PID")),
+    )
+    for i, (k, c, n) in enumerate(W):
+        a = f.add_subplot(g[i, 0])
+        E = D["example"][k]
+        a.fill_between(E["t"], E["y"], color=c, alpha=0.18, lw=0)
+        a.plot(E["t"], E["y"], color=c, lw=1.1)
+        a.set_xlim(0, 62 if i == 0 else 32)
+        a.set_ylim(0, 1.3)
+        a.set_yticks([])
+        a.spines["left"].set_visible(False)
+        a.text(0, 1.3, n + T("：看得到 %d 个峰", ": %d peaks") % E["peaks"], ha="left", va="top", fontsize=6.6)
+        if i:
+            a.set_xlabel(T("升温开始后的时间（秒）", "time after heating starts (s)"))
+        else:
+            a.set_title(T("a  同一份 50 种气味的混合物", "a  The same mixture of 50 odours"))
+    a = f.add_subplot(g[:, 1])
+    M = D["mixtures"]["50"]
+    rows = (
+        ("trap ramp + 1 MOX", BLUE, T("捕集升温", "trap ramp")),
+        ("column, fast oven, flow-through PID", AQUA, T("短柱\n微型流通池", "column,\nmicro cell")),
+        ("column, fast oven, shop PID swept with air", ORANGE, T("短柱\n现成 PID", "column,\nshop PID")),
+        ("column, slow oven, shop PID swept with air", ORANGE, T("短柱慢升温\n现成 PID", "slow column,\nshop PID")),
+    )
+    for i, (k, c, n) in enumerate(rows):
+        y = len(rows) - 1 - i
+        a.barh(y, M[k][0], 0.56, color=c, alpha=0.32, zorder=2)
+        a.barh(y, M[k][1], 0.56, color=c, zorder=3)
+        a.text(M[k][0] + 0.5, y, "%.0f" % M[k][0], va="center", fontsize=7)
+        if M[k][1] >= 3:
+            a.text(M[k][1] - 0.4, y, "%.0f" % M[k][1], va="center", ha="right", fontsize=7, color=INK)
+    a.set_yticks(range(len(rows)))
+    a.set_yticklabels([r[2] for r in rows][::-1], color=INK, linespacing=1.15)
+    a.set_xlim(0, 20)
+    a.set_xticks([0, 5, 10, 15])
+    a.grid(axis="x", color=LINE, lw=0.5)
+    a.set_axisbelow(True)
+    a.set_xlabel(T("峰数（深色：基本是单一分子）", "peaks (dark: one compound)"))
+    a.set_title(T("b  看得到几个峰", "b  Visible peaks"))
+    a = f.add_subplot(g[:, 2])
+    m = [10, 20, 50, 100]
+    L = (
+        ("column, fast oven, flow-through PID", AQUA, T("短柱＋PID", "column + PID")),
+        ("trap ramp + 4 MOX", "#1b5fae", T("捕集升温＋4 个 MOX", "trap ramp + 4 MOX")),
+        ("trap ramp + 1 MOX", BLUE, T("捕集升温＋1 个 MOX", "trap ramp + 1 MOX")),
+        ("16 MOX, no separation", "#8c8c8c", T("16 个 MOX 直接测", "16 MOX, direct")),
+    )
+    for k, c, n in L:
+        v = [100 * D["mixtures"][str(q)][k][2] for q in m]
+        a.plot(m, v, color=c, lw=1.5)
+        [dot(a, p, q, c) for p, q in zip(m, v)]
+        a.text(125, v[-1] + dict(((L[2][0], 1.2), (L[3][0], -1.6))).get(k, 0), n, fontsize=6.6, va="center")
+    a.set_xscale("log")
+    a.set_xlim(9, 112)
+    a.set_xticks(m)
+    a.set_xticklabels([str(q) for q in m])
+    a.minorticks_off()
+    a.set_ylim(0, 80)
+    a.set_yticks([0, 20, 40, 60])
+    a.grid(axis="y", color=LINE, lw=0.5)
+    a.set_axisbelow(True)
+    a.set_xlabel(T("混合物里的气味种数", "odours in the mixture"))
+    a.set_ylabel(T("发现率（%）", "noticed (%)"))
+    a.set_title(T("c  其中一种变成 3 倍", "c  One of them becomes ×3"))
+    save(f, "column", z)
+
+
 for z in (True, False):
     drift(z)
+    trap(z)
+    column(z)
     trap(z)
     taste(z)
     senses(z)
