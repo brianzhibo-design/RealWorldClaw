@@ -185,6 +185,7 @@ class SimCore:
 
     def set_estop(self, pressed: bool, fault=""):
         """按下、旋开急停。fault="rail"：12 V 没被切掉（MOS 管短路、第一对触点粘住）；fault="line"：检测线没断（第二对触点粘住）。"""
+        self.rail_seen = self.rail_seen or self.es_rail       # 主循环可能还没转过一圈
         self.es_line = bool(pressed) and fault != "line"
         self.es_rail = not pressed or fault == "rail"
         self._watch_estop(0.0)

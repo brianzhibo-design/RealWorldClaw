@@ -458,7 +458,7 @@ class TestServoFaults(SimCase):
         self.assertEqual((done["status"], done["code"]), ("failed", F.E_BLOCKED))
         self.assertRegex(done["result"]["detail"], r"^s3 碰到东西或卡住了：该到 \d+\.\d°，实际 20\.0°$")
         v = await self.c.read(1, ["q_s1", "q_s3"])
-        self.assertAlmostEqual(v["q_s1"], 20.0, delta=0.1)
+        self.assertTrue(3.0 <= v["q_s1"] < 17.0, v)                  # 一碰到就全臂停下，S1 也不接着走
         self.assertAlmostEqual(v["q_s3"], 20.0, delta=0.1)
         self.core.servo_stuck(1, 2, False)                            # 挡的东西拿开：手臂不能自己接着往 60° 走
         await asyncio.sleep(0.3)

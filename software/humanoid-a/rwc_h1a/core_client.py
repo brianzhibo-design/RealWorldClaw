@@ -110,6 +110,7 @@ class CoreClient:
         self.connected = asyncio.Event()
         self._tasks = []
         self._rehello = False
+        self._hs = asyncio.Lock()    # 正在握手并停掉旧动作：新动作要等它做完，否则会被一起停掉
         self.closed = False
 
     # ------------------------------------------------------------ 基础
@@ -156,8 +157,9 @@ class CoreClient:
                 self.up, self._rehello = True, False
                 rx = asyncio.ensure_future(self._rx_loop())
                 tasks.append(rx)
-                hello = await self._do_hello()
-                await self.stop_all()                    # 上一段链路里没做完的动作，这边已经不知道做到哪了：先停
+                async with self._hs:
+                    hello = await self._do_hello()
+                    await self.stop_all()                # 上一段链路里没做完的动作，这边已经不知道做到哪了：先停
                 delay, told = 0.5, False
                 tasks.append(asyncio.ensure_future(self._keepalive()))
                 await self._run_hello_cbs(hello)
@@ -272,8 +274,9 @@ class CoreClient:
                 self._rehello = False
                 try:
                     old = list(self.calls)
-                    hello = await self._do_hello()
-                    await self.stop_all()                    # 同重新连上时：旧动作先停；失联期间插上的模块也要这样才会上力
+                    async with self._hs:
+                        hello = await self._do_hello()
+                        await self.stop_all()                # 同重新连上时：旧动作先停；失联期间插上的模块也要这样才会上力
                     self._drop_calls("核心板重新握手（多半是重启过），之前的动作等不到结果", old)
                     await self._run_hello_cbs(hello)
                 except Exception as e:
@@ -361,6 +364,8 @@ class CoreClient:
         return vals
 
     async def invoke(self, port, action, args=None, caller="agent", deadline_ms=None) -> Call:
+        async with self._hs:
+            pass
         call_id = f"c-{next(self.ids)}"
         done = asyncio.get_running_loop().create_future()
         self.calls[call_id] = done

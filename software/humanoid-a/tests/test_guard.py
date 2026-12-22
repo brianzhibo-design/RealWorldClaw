@@ -28,7 +28,7 @@ class GuardCases:
     async def refused(self, code, **kw):
         with self.assertRaises(CoreError) as cm:
             d = await self.go(**kw)
-            raise CoreError(d["code"], d["result"].get("detail", ""))
+            raise CoreError(d["code"], d.get("detail") or d["result"].get("detail", ""))   # 当场拒绝的没有 result
         self.assertEqual(cm.exception.code, code, cm.exception)
         return str(cm.exception)
 
@@ -216,7 +216,8 @@ class GuardCases:
 
     # ---------------- 低电：先收臂，后断力
     async def test_battery_folds_the_arms_first(self):
-        await self.c.run(1, "move_joints", {"s1": 70.0, "s2": -10.0, "s3": 40.0, "s4": -20.0, "s5": 0.0, "speed": 90.0})
+        d = (await self.c.run(1, "move_joints", {"s1": 70.0, "s2": -10.0, "s3": 40.0, "s4": -20.0, "s5": 0.0, "speed": 90.0, "duration_ms": 0}))[1]
+        self.assertEqual(d["status"], "done", d)
         self.core.set_vbat(9.3)
         await self.wait_event("safe_stop")
         await asyncio.sleep(0.5)
