@@ -129,6 +129,61 @@ class TestReconnect(LinkCase):
         self.assertAlmostEqual(a, b, delta=0.1)
         self.assertGreater(abs(b - kin.POSES["ready"][0]), 5.0)
 
+    async def test_lost_reply_is_asked_again(self):
+        """重连后刷新到一半丢了一条应答：接着重试，直到每个口都订上，不能有一条手臂一直没有角度和温度。"""
+        robot = await self.start()
+        real, dropped = self.core._subscribe, []
+
+        def lossy(fr):
+            if fr.payload.get("port") == 1 and not dropped:
+                dropped.append(fr)
+                return None
+            return real(fr)
+        self.core._subscribe = lossy
+        self.unplug()
+        await asyncio.sleep(0.1)
+        self.plugged = True
+        await self.until(lambda: "core_online" in self.names(), 8.0, "刷新做完")
+        self.assertTrue(dropped)
+        self.assertEqual(sorted(v["port"] for v in self.core.subs.values()), sorted(self.robot.manifests))
+        self.assertIn("q_s1", self.c.state[1])
+        self.assertTrue((await robot.call("arm_pose", {"arm": "right", "pose": "ready"}))["ok"])
+
+    async def test_silent_core_is_reported_once(self):
+        """口打得开，核心板一声不吭（固件跑飞、插错了设备）：每次重试都失败，但“断开”只报一次，不把别的告警挤掉。"""
+        real, self.core._handle = self.core._handle, lambda fr: asyncio.sleep(0)
+        opened = []
+
+        async def opener():
+            opened.append(1)
+            return await self.opener()
+        self.c.opener = opener
+        real_request = self.c.request
+        self.c.request = lambda typ, payload, timeout=2.0: real_request(typ, payload, timeout=min(timeout, 0.2))
+        await self.start(wait_s=0.1)
+        await self.until(lambda: len(opened) >= 4, 6.0, "重试了几次")
+        self.assertEqual(self.names().count("core_offline"), 1)
+        self.core._handle = real
+        await self.until(lambda: "core_online" in self.names(), 8.0, "核心板恢复后连上")
+
+    async def test_new_hello_stops_old_moves(self):
+        """上位机卡了一下（线没断），核心板已经保护停止：重新握手后要像重新连上一样先发 STOP_ALL，
+        否则失联期间插上的模块一直没有力，动作却报“完成”。"""
+        await self.start()
+        seen = []
+        real = self.core._handle
+
+        async def spy(fr):
+            seen.append(fr.type)
+            await real(fr)
+        self.core._handle = spy
+        self.core.host_timeout = 0.05                                # 下一次 PING 之前就超时
+        await self.until(lambda: F.HELLO in seen, 2.0, "重新握手")
+        self.core.host_timeout = 1.0
+        await self.until(lambda: F.STOP_ALL in seen, 2.0, "重新握手后先停")
+        i = seen.index(F.HELLO)
+        self.assertEqual([t for t in seen[i:] if t != F.PING][1], F.STOP_ALL)
+
     async def test_start_without_core(self):
         """核心板没插也能起：接口照常应答，插上以后工具和模块自己出来。"""
         self.plugged = False

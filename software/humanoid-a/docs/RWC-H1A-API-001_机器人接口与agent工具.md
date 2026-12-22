@@ -1003,7 +1003,7 @@ rwc call stop_all
 | 错误码 | 哪一层 | agent 该怎么做 |
 |---|---|---|
 | `E_LIMIT` | agent 限值或清单限值 | 参数超范围。把数改小，或者分几步做。**不要原样重试**。消息里写“过热”的，是那条臂还没凉下来（65 ℃ 报警，降到 58 ℃ 以下才接受动作；核心板另有 70 ℃ / 60 ℃ 一道）：等，不要换个工具再试 |
-| `E_BUS` | 核心板 | 舵机没有应答或刚重启过。这个部位别再动；等 `servo_back` 事件，一直不来就请人检查接线和供电 |
+| `E_BUS` | 核心板 | 舵机没有应答或刚重启过。这个部位别再动；看 `robot_status` 的 `warnings`，关于它的那条没了再试，一直都在就请人检查接线和供电 |
 | `E_LINK` | 上位机 | 机器人电脑和核心板之间断了：动作指令一律到不了。后台在重连，过几秒看 `robot_status` 的 `core_connected`；一直连不上就请人检查 |
 | `E_KEEP_OUT` | 路径检查 | 会碰到机器人自己。换一个中间姿态（先 `arm_pose` `ready`），或者换目标点。不要用 `arm_joints` 绕过去 |
 | `E_TILT` | 路径检查 | 机身倾斜。停下所有动作，请人检查地面和机器人 |
@@ -1076,7 +1076,7 @@ rwc call stop_all
 | 422 | `E_BUSY` | 模块正在做不能打断的动作；配对窗口开着时 agent 拍照；配对或物理确认期间调用 `face`（含 operator） | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 屏上正在显示配对码或确认提示；等配对或确认结束后再调用。 | 等，或 `stop_all`；配对/确认期等结束 |
 | 422 | `E_SAFE_STOP` | 保护停止中（工具调用）。`/v1/resume` 被拒时同名，但回 409 | 机器人处在保护停止：先请人到现场检查；急停要人工旋开，再由操作员恢复（rwc resume，并在 10 秒内按一下背部确认键）。只是 host_timeout（链路刚断过）的话，重新连上会自己解除。 | 停止下指令，请人处理；只是 `host_timeout` 就稍等再看 |
 | 422 | `E_TIMEOUT` | 等核心板回应超时、动作超时被中止，或走完了却没到目标（消息里写“没到位：目标…，实际…”）（和上面服务器 120 秒的 504 不同） | 看 robot_status；如果链路断了，机器人会自己保护停止。/ 没按时做完，或没走到目标就停住了：多半是被东西挡住、负载太重或舵机没力。看一眼摄像头，绕开或放下东西再试。 | 看状态和摄像头，再决定；不要原样重发 |
-| 422 | `E_BUS` | 舵机没有应答，或自己重启过 | 舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。等 servo_back 事件出来再试；一直不恢复就请人检查接线和供电。看 robot_status 的 warnings。 | 停用这个部位，告诉人 |
+| 422 | `E_BUS` | 舵机没有应答，或自己重启过 | 舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。看 robot_status 的 warnings：关于它的那条没了再试，一直都在就请人检查接线和供电。 | 停用这个部位，告诉人 |
 | 422 | `E_LINK` | 机器人电脑和核心板之间的链路断着（动作类工具、`list_modules`、`stop_all`；`robot_status`、`camera_snapshot`、`face`、`say` 照常） | 机器人电脑和核心板之间的线松了、核心板没电或在重启；后台每隔几秒自动重连。链路断开 1 秒，核心板会自己停下所有动作。过几秒再看 robot_status；一直连不上就请人检查。 | 过几秒看 `core_connected`；连不上就请人检查 |
 | 422 | `E_ABORTED` | 动作被打断 | 被 stop_all 或新指令打断就重新下；被保护停止就先看 robot_status。 | 按提示 |
 | 422 | `E_FAILED` | 动作没做完 | 同上 | 按提示 |
@@ -1146,7 +1146,7 @@ data: {"event": "auto_retract", "source": "robot", "severity": "warning", "port"
 | `battery_low` | warning | `vbat` | 电压连续 1 秒低于告警值 |
 | `overcurrent` | critical | 无 | 某口过流，已断电（固件） |
 | `servo_lost` | critical | `servo`、`joint`、`cause`：`no_reply` 或 `reboot`、`power_off` | 某个舵机没有应答，或自己重启过。`power_off` 为真表示这个口已断电 |
-| `servo_back` | info | `servo`、`joint` | 那个舵机又应答了，已在原位重新上力 |
+| `servo_back` | info | `servo`、`joint` | 那个舵机又应答了，又能接动作。`info` 级，不推给 agent：agent 看 `warnings` |
 
 核心板按清单监测带上限的属性，越限时发出（`source: core`，`severity: critical`，`data` 里有 `property`、`value`、`limit`）：
 

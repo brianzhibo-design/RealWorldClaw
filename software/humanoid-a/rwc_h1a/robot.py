@@ -57,8 +57,8 @@ HINTS = {
     F.E_PERMISSION: "这个操作只允许人在现场做。",
     F.E_TIMEOUT: "没按时做完，或没走到目标就停住了：多半是被东西挡住、负载太重或舵机没力。看一眼摄像头，绕开或放下东西再试。",
     F.E_CONFIRM: "要人在机器人跟前 10 秒内按一下背部确认键；没人按就不生效。",
-    F.E_BUS: "舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。等 servo_back 事件出来再试；"
-             "一直不恢复就请人检查接线和供电。看 robot_status 的 warnings。",
+    F.E_BUS: "舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。看 robot_status 的 warnings："
+             "关于它的那条没了再试，一直都在就请人检查接线和供电。",
 }
 HOT_HINT = "等它凉下来再动（robot_status 里看 temp_max_c）；急着放下东西可以 hand_open。反复过热说明负载太大或保持太久。"
 OFFLINE_OK = {"robot_status", "face", "say", "camera_snapshot"}      # 核心板断线时照样能用的工具
@@ -210,10 +210,7 @@ class Robot:
         self.c.on_hello(self._after_hello)
         self.c.on_down(self._on_core_down)
         if self.c.ready:
-            try:
-                await self.refresh()
-            except LinkDown:                        # 刷新到一半断了：_on_core_down 已经报过
-                pass
+            await self._refresh_until_done()        # 刷新到一半断了的话，_on_core_down 已经报过
         else:
             self._on_core_down()                    # 核心板还没连上：接口先开着，连上后 _after_hello 会刷新
         self._bg.append(asyncio.ensure_future(self._supervise()))
@@ -230,6 +227,8 @@ class Robot:
             self.face.expression("neutral")         # 断线、失联保护停止都已解除
 
     def _on_core_down(self):
+        if self._offline:                           # 口打得开、核心板不回话时，每次重试都会走到这里：只报一次
+            return
         self._offline = True
         self._cancel_say_timer()
         self.face.expression("error")
@@ -307,11 +306,21 @@ class Robot:
                     self._confirm_until = time.monotonic() + 10.0
             self.face.text((ev.get("data") or {}).get("note") or "请按背部确认键", 10)
 
+    async def _refresh_until_done(self):
+        """刷新模块表和订阅。丢了一条应答就隔 0.5 s 再来，否则没订上的口会一直没有角度和温度；
+        链路断了就不再试（返回 False），重新连上时会从头刷新。"""
+        while True:
+            try:
+                await self.refresh()
+                return True
+            except (CoreError, asyncio.TimeoutError) as e:
+                log.warning("刷新模块表没做完：%s", e or type(e).__name__)
+                if not self.c.ready:
+                    return False
+                await asyncio.sleep(0.5)
+
     async def _refresh_and_notify(self):
-        try:
-            await self.refresh()
-        except (CoreError, asyncio.TimeoutError) as e:       # 刷新到一半链路又断了：重新连上时会再来一遍
-            log.warning("刷新模块表没做完：%s", e or type(e).__name__)
+        if not await self._refresh_until_done():
             return
         self._push_event({"event": "tools_changed", "source": "robot", "severity": "info", "data": {"version": self.tools_version}})
 

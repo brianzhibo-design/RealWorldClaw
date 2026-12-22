@@ -90,12 +90,14 @@ class SimCore:
             rec[0x30] ^= 0xFF
             rec[0x5E:0x60] = ident.crc16_ccitt_false(bytes(rec[:0x5E])).to_bytes(2, "little")
         p.record = bytes(rec)
+        self._bring_up(p)
+
+    def _bring_up(self, p):
         self._identify(p)
-        self._sys_event("port_attached", pid, state=p.state, model=m.model)
+        self._sys_event("port_attached", p.id, state=p.state, model=self._model_of(p))
         for c in (4, 5):                                  # 臂上还装着手：臂就绪后腕口再识别，各发各的 port_attached（同固件）
-            if PARENT.get(c) == pid and self.ports[c].record:
-                self._identify(self.ports[c])
-                self._sys_event("port_attached", c, state=self.ports[c].state, model=self._model_of(self.ports[c]))
+            if PARENT.get(c) == p.id and self.ports[c].record:
+                self._bring_up(self.ports[c])
 
     @staticmethod
     def _model_of(p):
@@ -213,7 +215,11 @@ class SimCore:
         """舵机因为跌压自己重启：很快又应答，但力矩没了。"""
         m = self.module_at(pid)
         if m is not None:
-            m.servos[idx].reboot, m.servos[idx].torque_on = True, False
+            m.servos[idx].torque_on = False
+
+    def servo_at(self, pid, idx, deg):
+        """把没力的关节放到某个角度（垂下来了、被人掰动了）。"""
+        self.module_at(pid).qm[idx] = float(deg)
 
     def servo_stuck(self, pid, idx, stuck=True):
         """舵机有应答，但转不动（被挡住、齿轮打滑）。"""
@@ -574,17 +580,21 @@ class SimCore:
         if op == "resume":                                # 放宽保护要人在现场：检查过后再按一下确认键
             if self.estop:
                 return self._err(fr, F.E_SAFE_STOP, "急停还按着")
-            if 1.0 < self.vbat < self.BATT_CUT + 0.6:
-                return self._err(fr, F.E_SAFE_STOP, "电量太低，先充电")
+            if self._batt_bad():
+                return self._err(fr, F.E_SAFE_STOP, "电量太低或采样异常，先检查电源")
 
             def apply():
                 if self.estop:
                     return self._err(fr, F.E_SAFE_STOP, "急停还按着")
+                if self._batt_bad():
+                    return self._err(fr, F.E_SAFE_STOP, "电量太低或采样异常，先检查电源")
+                cut = "estop" in self.safe_stop           # 急停断过 12 V：逐口重新上电，上力前核对每只舵机（同固件 rearm_step）
                 self.safe_stop.clear()
                 for prt in self.ports.values():
-                    if prt.module:
-                        prt.module.output_enabled = True
-                        prt.module.halt()
+                    if not prt.module or (cut and not self._servos_answer(prt)):
+                        continue
+                    prt.module.output_enabled = True
+                    prt.module.halt()
                 self._sys_event("resumed", -1)
                 self._send(F.PORT_CTRL, {"op": op, "code": F.OK}, ref=fr.seq)
             return self._need_confirm(fr, apply, note="请在 10 s 内按背部确认键，确认恢复")
@@ -605,7 +615,10 @@ class SimCore:
             if pid not in self.ports or not self.ports[pid].record:
                 return self._err(fr, F.E_NO_MODULE)
             self._abort_port(pid, F.OK, "reset")
-            self._identify(self.ports[pid])
+            for c in (4, 5):
+                if PARENT.get(c) == pid and self.ports[c].state != "empty":
+                    self.detach(c, "上级口复位", keep_record=True)
+            self._bring_up(self.ports[pid])
             self._send(F.PORT_CTRL, {"op": op, "code": F.OK, "state": self.ports[pid].state}, ref=fr.seq)
             return
         return self._err(fr, F.E_UNSUPPORTED, f"op {op}")
@@ -696,7 +709,7 @@ class SimCore:
         """舵机在线监视（同固件 watch_servo）：失联时停下、报 servo_lost；恢复应答后按现在的位置接着保持，报 servo_back。"""
         mod = prt.module
         for s in mod.servos:
-            reboot, s.reboot = s.reboot and not s.lost and not s.dead, False
+            reboot = mod.torque and not s.torque_on and not s.lost and not s.dead
             if s.dead == s.lost and not reboot:
                 s.watch_s = 0.0
                 continue
@@ -709,9 +722,7 @@ class SimCore:
                 # 轮舵机断了通信，会按最后收到的速度一直转，发停也收不到：失联前后底盘还在走，就只能切掉这个口的电
                 runaway = not reboot and isinstance(mod, M.BaseSim) and mod.still_s < self.LOST_S + 0.1
                 mod.halt()
-                if isinstance(mod, M.JointSim):           # 舵机停在原处；回来以后从实测位置接着走
-                    k = mod.servos.index(s)
-                    mod.q[k] = mod.q1[k] = mod.qm[k]
+                mod.from_measured(mod.servos.index(s))    # 不应答的舵机停在原处；回来以后从实测位置接着走
                 self._sys_event("servo_lost", prt.id, servo=s.id, joint=s.joint, cause="reboot" if reboot else "no_reply",
                                 power_off=runaway)
                 if runaway:
@@ -719,9 +730,30 @@ class SimCore:
                     return
                 prt.detail = prt.detail or s.text
             elif not s.dead and s.watch_s >= self.BACK_S:
-                s.lost, s.rebooted, s.watch_s = False, False, 0.0
-                prt.detail = next((x.text for x in mod.servos if x.lost), "")
-                self._sys_event("servo_back", prt.id, servo=s.id, joint=s.joint)
+                self._servo_back(prt, s)
+
+    def _servo_back(self, prt, s):
+        s.lost, s.rebooted, s.watch_s = False, False, 0.0
+        prt.detail = next((x.text for x in prt.module.servos if x.lost), "")
+        if prt.module.torque:                             # 断着力（保护停止中）的不上力
+            prt.module.hold()
+        self._sys_event("servo_back", prt.id, servo=s.id, joint=s.joint)
+
+    def _batt_bad(self):
+        return 1.0 < self.vbat < self.BATT_CUT + 0.6 or (self._batt_seen and self.vbat <= 1.0)
+
+    def _servos_answer(self, prt):
+        """有舵机不应答：不知道手臂在哪，就不上力，只断这个口的电。都应答了：之前失联的算回来了。"""
+        dead = next((s for s in prt.module.servos if s.dead), None)
+        if dead:
+            dead.rebooted = False
+            self._sys_event("servo_lost", prt.id, servo=dead.id, joint=dead.joint, cause="no_reply", power_off=True)
+            self._cut_port(prt, dead.text)
+            return False
+        for s in prt.module.servos:
+            if s.lost:
+                self._servo_back(prt, s)
+        return True
 
     def _cut_port(self, prt, why):
         """切掉一个口的 5 V 和 12 V，口进故障状态；要 reset 或重新插拔才能恢复。"""

@@ -264,7 +264,8 @@ class TestSafety(SimCase):
         await self.c._do_hello()
         self.assertNotIn("host_timeout", self.core.safe_stop)
         self.assertEqual(d["status"], "aborted")
-        await self.wait_event("host_timeout")
+        e = await self.wait_event("host_timeout")
+        self.assertLess(e["t_us"], self.c.hello["t_us"] - 200_000)    # 补发的旧事件带发生时的时刻，不是补发的时刻
         ack, done = await self.c.run(0, "look", {"yaw": 10.0, "pitch": 0.0, "speed": 120.0})
         self.assertEqual(done["status"], "done")
 
@@ -373,6 +374,23 @@ class TestServoFaults(SimCase):
 
     async def port(self, pid):
         return next(p for p in (await self.c.list_ports())["ports"] if p["port"] == pid)
+
+    async def ready(self, pid):
+        for _ in range(100):
+            if (await self.port(pid))["state"] == "ready":
+                return
+            await asyncio.sleep(0.03)
+        self.fail(f"{pid} 号口没有就绪：{await self.port(pid)}")
+
+    def power_is_off(self, pid):
+        return self.core.module_at(pid) is None
+
+    def sag(self, servos):
+        """这几只舵机一起断电重启，手臂垂到 servos 里的角度，然后又开始应答。"""
+        for k, deg in servos.items():
+            self.core.servo_reboot(1, k)
+            self.core.servo_at(1, k, deg)
+            self.core.servo_dead(1, k, False)
 
     async def test_lost_while_moving(self):
         """手臂动到一半 S3 掉线：动作马上失败，写明是哪只；之后谁都不能再动这个口；舵机回来就能接着用。"""
@@ -490,10 +508,7 @@ class TestServoFaults(SimCase):
         self.assertEqual((p["state"], p["detail"]), ("fault", "舵机 12（w2）没有应答，已断电"))
         self.core.servo_dead(3, 1, False)
         await self.c.port_ctrl("reset", port=3)
-        for _ in range(100):
-            if (await self.port(3))["state"] == "ready":
-                break
-            await asyncio.sleep(0.03)
+        await self.ready(3)
         ack, done = await self.c.run(3, "move_relative", {"dx": 0.0, "dy": 50.0, "dyaw": 0.0, "speed": 100.0, "yaw_rate": 30.0})
         self.assertEqual(done["status"], "done")
 
@@ -505,6 +520,145 @@ class TestServoFaults(SimCase):
         self.assertEqual((await self.port(3))["state"], "ready")
         c = await self.c.invoke(3, "move_relative", {"dx": 0.0, "dy": 50.0, "dyaw": 0.0, "speed": 100.0, "yaw_rate": 30.0})
         self.assertEqual((c.ack["status"], c.ack["code"]), ("rejected", F.E_BUS))
+
+    async def test_supply_dip_keeps_the_sagged_pose(self):
+        """一条臂的 12 V 跌一下，五只舵机一起重启，手臂垂下一截：要停在垂下的地方，不能弹回原来的姿势。
+        0.1 s 就回来的还没算失联，0.4 s 的已经算了，都不能弹。"""
+        low = {0: 25.0, 1: -6.0, 2: 40.0, 3: -12.0, 4: 0.0}
+        for gap in (0.1, 0.4):
+            ack, done = await self.c.run(1, "move_joints", dict(REST, s1=40.0, s3=60.0))
+            self.assertEqual(done["status"], "done")
+            self.events.clear()
+            for k in low:
+                self.core.servo_dead(1, k)
+            await asyncio.sleep(gap)
+            self.sag(low)
+            await asyncio.sleep(1.3)
+            v = await self.c.read(1, [f"q_s{k + 1}" for k in low])
+            for k, deg in low.items():
+                self.assertAlmostEqual(v[f"q_s{k + 1}"], deg, delta=0.1, msg=f"断 {gap} s，s{k + 1}")
+            seen = [e["event"] for e in self.events]
+            self.assertEqual(seen.count("servo_lost"), seen.count("servo_back"))
+            self.assertEqual((await self.port(1)).get("detail", ""), "")
+
+    async def test_stop_while_servos_come_back(self):
+        """菊花链中间的插头松了：后三只一起断电、垂下。刚又开始应答、还没算恢复时喊停，也不能把手臂拉回旧角度。"""
+        low = {2: 0.0, 3: 0.0, 4: 0.0}
+        await self.c.run(1, "move_joints", dict(REST, s1=20.0, s3=60.0, s4=-40.0, s5=50.0))
+        for k in low:
+            self.core.servo_dead(1, k)
+        for _ in range(100):
+            if sum(e.get("event") == "servo_lost" for e in self.events) == 3:
+                break
+            await asyncio.sleep(0.02)
+        self.sag(low)
+        await asyncio.sleep(0.15)
+        await self.c.stop_all("agent")
+        for _ in range(100):
+            if sum(e.get("event") == "servo_back" for e in self.events) == 3:
+                break
+            await asyncio.sleep(0.02)
+        v = await self.c.read(1, ["q_s1", "q_s3", "q_s4", "q_s5"])
+        for q, want in {"q_s1": 20.0, "q_s3": 0.0, "q_s4": 0.0, "q_s5": 0.0}.items():
+            self.assertAlmostEqual(v[q], want, delta=0.1, msg=q)
+        ack, done = await self.c.run(1, "move_joints", REST)
+        self.assertEqual(done["status"], "done")
+
+    async def test_look_after_relax(self):
+        """头放松后垂下来了：下一次转头先在现在的位置上力，再走到目标。"""
+        await self.c.run(0, "look", {"yaw": 0.0, "pitch": 10.0, "speed": 120.0})
+        ack, done = await self.c.run(0, "relax", {}, caller="human")
+        self.assertEqual(done["status"], "done")
+        self.core.servo_at(0, 1, -10.0)
+        await asyncio.sleep(0.1)
+        ack, done = await self.c.run(0, "look", {"yaw": 20.0, "pitch": 5.0, "speed": 120.0})
+        self.assertEqual(done["status"], "done")
+        v = await self.c.read(0, ["yaw", "pitch"])
+        self.assertAlmostEqual(v["yaw"], 20.0, delta=0.1)
+        self.assertAlmostEqual(v["pitch"], 5.0, delta=0.1)
+
+    async def test_loose_data_wire_keeps_the_grip(self):
+        """夹着东西时只是数据线断了一会儿（舵机没断电）：恢复后还夹着，不松劲。"""
+        self.core.place_object(4, width=30.0, stiff=4.0, mass_g=50.0)
+        ack, done = await self.c.run(4, "close_to_force", {"force": 8.0, "speed": 30.0})
+        self.assertTrue(done["result"]["holding"])
+        f0 = (await self.c.read(4, ["grip_force"]))["grip_force"]
+        self.core.servo_dead(4, 0)
+        await self.wait_event("servo_lost")
+        self.core.servo_dead(4, 0, False)
+        await self.wait_event("servo_back")
+        await asyncio.sleep(0.3)
+        v = await self.c.read(4, ["grip_force", "holding"])
+        self.assertTrue(v["holding"])
+        self.assertAlmostEqual(v["grip_force"], f0, delta=0.5)
+
+    async def test_dead_servo_at_resume_cuts_only_that_port(self):
+        """急停恢复时有舵机不应答：不知道手臂在哪、轮子听不听话，就不上力，只把这个口断电；其余口照常恢复。"""
+        self.core.set_estop(True)
+        await self.wait_event("estop_pressed")
+        self.core.servo_dead(1, 2)
+        self.core.servo_dead(3, 1)
+        self.core.set_estop(False)
+        await self.wait_event("estop_released")
+        await self.resume()
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[1]["state"], ports[1]["detail"]), ("fault", "舵机 3（s3）没有应答，已断电"))
+        self.assertEqual((ports[3]["state"], ports[3]["detail"]), ("fault", "舵机 12（w2）没有应答，已断电"))
+        self.assertTrue(self.power_is_off(1) and self.power_is_off(3))
+        cut = {e["port"]: e["data"] for e in self.events if e.get("event") == "servo_lost" and e["data"]["power_off"]}
+        self.assertEqual({p: (d["joint"], d["cause"]) for p, d in cut.items()}, {1: ("s3", "no_reply"), 3: ("w2", "no_reply")})
+        self.assertEqual([ports[p]["state"] for p in (0, 2, 5)], ["ready"] * 3)
+        ack, done = await self.c.run(2, "move_joints", REST)
+        self.assertEqual(done["status"], "done")
+        self.core.servo_dead(1, 2, False)
+        self.core.servo_dead(3, 1, False)
+        for port in (1, 3):
+            await self.c.port_ctrl("reset", port=port)
+            await self.ready(port)
+        await self.ready(4)
+
+    async def test_repaired_servo_at_resume(self):
+        """舵机坏了，按急停、修好、再恢复：不再显示“没有应答”，能接着用。"""
+        self.core.servo_dead(1, 2)
+        await self.wait_event("servo_lost")
+        self.core.set_estop(True)
+        await self.wait_event("estop_pressed")
+        self.core.servo_dead(1, 2, False)
+        self.core.set_estop(False)
+        await self.wait_event("estop_released")
+        await self.resume()
+        await self.wait_event("servo_back")
+        p = await self.port(1)
+        self.assertEqual((p["state"], p.get("detail", "")), ("ready", ""))
+        ack, done = await self.c.run(1, "move_joints", REST)
+        self.assertEqual(done["status"], "done")
+
+    async def test_dead_servo_after_battery_stop(self):
+        """低电停机不断 12 V：恢复时有舵机不应答，口不切电，但不许动，等它回来。"""
+        self.core.set_vbat(8.8)
+        await self.wait_event("safe_stop")
+        self.core.servo_dead(1, 2)
+        await self.wait_event("servo_lost")
+        self.core.set_vbat(12.0)
+        await asyncio.sleep(0.1)
+        await self.resume()
+        p = await self.port(1)
+        self.assertEqual((p["state"], p["detail"]), ("ready", "舵机 3（s3）没有应答"))
+        c = await self.c.invoke(1, "move_joints", REST)
+        self.assertEqual((c.ack["status"], c.ack["code"]), ("rejected", F.E_BUS))
+        self.core.servo_dead(1, 2, False)
+        await self.wait_event("servo_back")
+        ack, done = await self.c.run(1, "move_joints", REST)
+        self.assertEqual(done["status"], "done")
+
+    async def test_no_battery_reading_blocks_resume(self):
+        """曾经有电压、后来读数掉到 0（采样线断了）：停机，而且不许恢复。"""
+        await asyncio.sleep(0.05)
+        self.core.set_vbat(0.0)
+        await self.wait_event("safe_stop")
+        with self.assertRaises(CoreError) as cm:
+            await self.resume()
+        self.assertEqual(cm.exception.code, F.E_SAFE_STOP)
 
 
 class TestSimOnly(SimCase):

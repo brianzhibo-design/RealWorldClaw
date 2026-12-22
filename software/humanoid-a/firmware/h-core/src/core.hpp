@@ -190,7 +190,7 @@ class Core {
     uint16_t ref = 0;
   } pending_;
   struct QKv { char k[16]; char t; double f; char s[48]; };
-  struct QEvent { bool used = false; int8_t port = -1; char ev[24]; char src[8]; char sev[10]; uint8_t n = 0; QKv kv[3]; };
+  struct QEvent { bool used = false; uint64_t t = 0; int8_t port = -1; char ev[24]; char src[8]; char sev[10]; uint8_t n = 0; QKv kv[3]; };
   QEvent q_[16];
   const char* why_ = nullptr;      // begin() 拒绝动作时的原因（中文），写进 ACTION_DONE 的 detail
   struct PendInvoke { int ai = -1; double v[8] = {0}; bool clamped = false; char call_id[32] = {0}; uint32_t timeout = 0; } pinv_;
@@ -202,7 +202,7 @@ class Core {
   void on_frame(const uint8_t* raw, size_t n);
   void send(uint8_t type, const mp::Writer& w, uint16_t ref, uint8_t flags = 0, bool force = false);
   void send_err(uint16_t ref, uint8_t code, const char* detail);
-  void emit(int port, const char* ev, const char* source, const char* severity, const Kv* kv, int n);
+  void emit(int port, const char* ev, const char* source, const char* severity, const Kv* kv, int n, uint64_t t = 0);
   void sys_event(int port, const char* ev, const Kv* kv = nullptr, int n = 0);
   void mod_event(Port& p, const char* ev, const Kv* kv = nullptr, int n = 0);
   bool has_event(const Port& p, const char* ev) const;
@@ -264,6 +264,8 @@ class Core {
   void watch_servo(Port& p, int k, bool answered);
   void servo_lost(Port& p, int k, bool rebooted);
   void servo_back(Port& p, int k);
+  void tell_back(Port& p, int k);
+  void forget_lost(Port& p);
   void reset_watch(Port& p);
   bool servos_awake(const Port& p);
   bool blocked(const Port& p, const ActionSpec& a, const double* v, int caller, uint8_t& code, char* detail, size_t dcap) const;
@@ -279,9 +281,11 @@ class Core {
   int joint_steps(const Port& p, int k, float deg) const;
   void servo_write(int bus, uint8_t id, uint8_t reg, const uint8_t* d, uint8_t n);
   bool servo_read(int bus, uint8_t id, uint8_t reg, uint8_t n, uint8_t* out);
-  void servos_goal(Port& p, bool force = false);
-  void servos_torque(Port& p, bool on);
+  void servos_goal(Port& p, bool force = false, uint8_t skip = 0);   // skip：这几个关节不写（位）
+  void servos_torque(Port& p, bool on, uint8_t skip = 0);
   void servos_hold(Port& p);
+  bool joint_state(Port& p, int k, bool& on, float& goal, float& now);
+  void set_joint(Port& p, int k, float v);
   bool tca_read(int parent, uint8_t& v);
   void tca_write(int parent, uint8_t reg, uint8_t v);
   bool nau_init(Port& p);

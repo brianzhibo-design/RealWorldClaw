@@ -133,6 +133,11 @@ class FwCore:
         """把舵机的实际位置掰到某一步（断力时手臂垂下、被人掰动）。"""
         self.cmd(f"servopos {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {steps}")
 
+    def servo_at(self, pid, idx, deg):
+        s = REG.by_key[self.keys[pid]].x_h["servos"][idx]
+        sign = s.get("sign") or s["sign_left" if pid == 2 else "sign_right"]
+        self.servo_pos(pid, idx, 2048 + round(sign * deg * 4096 / 360))
+
     def servo_reboot(self, pid, idx):
         """舵机自己重启：内存回到出厂值，力矩关。"""
         self.cmd(f"servoreset {bus_of(pid)} {SERVOS[self.keys[pid]][idx]}")
@@ -198,7 +203,8 @@ class FwBasics(FwCase, ts.TestBasics):
 
 
 class FwServoFaults(FwCase, ts.TestServoFaults):
-    pass
+    def power_is_off(self, pid):
+        return self.core.cmd(f"pwr {pid}") == "0"
 
 
 class FwSafety(FwCase, ts.TestSafety):
@@ -494,26 +500,6 @@ class FwHardware(FwCase):
                     self.assertEqual([self.core.servo_reg(port, k, r) for r in (0x2A, 0x38)], [2048, 2048], cause)
                     self.assertEqual(self.core.servo_reg(port, k, 0x28) & 0xFF, 1, cause)
 
-    async def test_dead_servo_at_resume_cuts_only_that_port(self):
-        """恢复时有舵机不应答：不知道手臂在哪，就不上力，只把这个口断电；其余口照常恢复。"""
-        self.core.set_estop(True)
-        await self.wait_event("estop_pressed")
-        self.core.servo_dead(1, 2)
-        self.core.set_estop(False)
-        await self.wait_event("estop_released")
-        await self.resume()
-        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
-        self.assertEqual((ports[1]["state"], ports[1]["detail"]), ("fault", "舵机 3（s3）没有应答，已断电"))
-        self.assertEqual(self.core.cmd("pwr 1"), "0")
-        self.assertEqual([ports[p]["state"] for p in (0, 2, 3, 5)], ["ready"] * 4)
-        ack, done = await self.c.run(2, "move_joints", ts.REST)
-        self.assertEqual(done["status"], "done")
-        self.core.servo_dead(1, 2, False)
-        await self.c.port_ctrl("reset", port=1)
-        await asyncio.get_running_loop().run_in_executor(None, self.core.wait_settled)
-        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
-        self.assertEqual((ports[1]["state"], ports[4]["state"]), ("ready", "ready"))
-
     async def test_slow_servo_boot(self):
         """舵机上电后要先启动：头 0.5 s 不应答，口照样能就绪。"""
         self.core.detach(1)
@@ -537,6 +523,25 @@ class FwHardware(FwCase):
         self.core.servo_dead(1, 2, False)
         await self.wait_event("servo_back")
         self.assertEqual([self.core.servo_reg(1, 2, r) for r in (0x2A, 0x38)], [2500, 2500])
+        self.assertEqual(self.core.servo_reg(1, 2, 0x28) & 0xFF, 1)
+
+    async def test_teach_release_with_a_lost_servo(self):
+        """示教时一只舵机失联、又被人掰动：松开按键后别的关节上力，它回来时从现在的位置上力。"""
+        await self.c.run(1, "move_joints", dict(ts.REST, s3=60.0))
+        await self.c.run(1, "teach_mode", {"on": True}, caller="human")
+        self.core.press_teach(1, True)
+        await asyncio.sleep(0.1)
+        self.core.servo_dead(1, 2)
+        await self.wait_event("servo_lost")
+        self.core.servo_at(1, 2, 30.0)
+        self.core.press_teach(1, False)
+        await asyncio.sleep(0.1)
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [1, 1, 0, 1, 1])
+        self.core.servo_dead(1, 2, False)
+        await asyncio.sleep(0.15)
+        await self.c.stop_all()                                              # 还没算恢复就喊停：也不能写旧角度
+        await self.wait_event("servo_back")
+        self.assertAlmostEqual((await self.c.read(1, ["q_s3"]))["q_s3"], 30.0, delta=0.1)
         self.assertEqual(self.core.servo_reg(1, 2, 0x28) & 0xFF, 1)
 
     async def test_gripper_servo_reboot_restores_cap(self):

@@ -40,10 +40,9 @@ class Servo:
         self.rated = rated_nm
         self.temp = 28.0
         self.load = 0.0              # % 额定
-        self.torque_on = True
+        self.torque_on = True        # 这一只实际有没有力；自己重启过（跌压）就没了，而模块的 torque 还是真
         self.dead = False            # 测试、演示用：不应答总线，停在原处
         self.stuck = False           # 测试、演示用：有应答，但转不动（被挡住、齿轮打滑）
-        self.reboot = False          # 测试、演示用：刚自己重启过（跌压），力矩没了，核心还没看到
         self.lost = False            # 核心已判定失联
         self.rebooted = False        # 其中是自己重启过的
         self.watch_s = 0.0           # 应答情况和 lost 不符已有多久
@@ -65,6 +64,7 @@ class ModSim:
         self.m = m
         self.run: Run | None = None
         self.output_enabled = True
+        self.torque = True           # 核心让这个口上着力
         self.events = []             # (event_id, data)
         self.servos: list[Servo] = []
 
@@ -82,8 +82,22 @@ class ModSim:
     def halt(self):
         """停在当前状态（保持）。"""
 
+    def hold(self):
+        """上力并停住（同固件 servos_hold）：没力的先从实测位置接着，不弹回旧位置；没应答的这次不写。"""
+        self.torque = True
+        for k, s in enumerate(self.servos):
+            if not s.dead and not s.torque_on:
+                self.from_measured(k)
+                s.torque_on = True
+
+    def from_measured(self, k):
+        """第 k 个舵机的规划值改成实测值。"""
+
     def relax(self):
         """12 V 断电：舵机没力。"""
+        self.torque = False
+        for s in self.servos:
+            s.torque_on = False
 
     def step(self, dt):
         pass
@@ -110,10 +124,13 @@ class JointSim(ModSim):
     def start_settle(self, kind):
         self.settle, self.t_settle = kind, 0.0
 
+    def from_measured(self, k):
+        self.q[k] = self.q1[k] = self.qm[k]
+
     def follow(self, dt, done):
         """舵机跟着规划角走，然后做到位检查。done()：完成时带回的结果。"""
         for k, s in enumerate(self.servos):
-            if not s.dead and not s.stuck:
+            if s.torque_on and not s.dead and not s.stuck:
                 self.qm[k] = self.q[k]
         if not self.settle:
             return
@@ -146,6 +163,8 @@ class HeadSim(JointSim):
 
     def begin(self, action, a, run):
         if action == "look":
+            if not self.torque:
+                self.hold()
             self.q0 = list(self.q)
             self.q1 = [a["yaw"], a["pitch"]]
             d = max(abs(self.q1[0] - self.q0[0]), abs(self.q1[1] - self.q0[1]))
@@ -154,8 +173,7 @@ class HeadSim(JointSim):
             self.settle = ""
             return None
         if action == "relax":
-            for s in self.servos:
-                s.torque_on = False
+            self.relax()
             run.finish("done")
             return None
         return F.E_UNKNOWN_ITEM, action
@@ -163,14 +181,12 @@ class HeadSim(JointSim):
     def halt(self):
         self.q1 = list(self.q)
         self.T = 0.0
-        for s in self.servos:
-            s.torque_on = True
+        self.hold()
         self.start_settle("hold")
 
     def relax(self):
+        super().relax()
         self.settle = ""
-        for s in self.servos:
-            s.torque_on = False
 
     def step(self, dt):
         if self.run and self.run.action == "look" and self.run.status is None and not self.settle:
@@ -196,7 +212,6 @@ class ArmSim(JointSim):
         self.dq = [0.0] * 5
         self.teach_on = False
         self.teach_button = False
-        self.relaxed = False
 
     def props(self):
         p = {}
@@ -224,15 +239,14 @@ class ArmSim(JointSim):
 
     def begin(self, action, a, run):
         if action == "move_joints":
+            if not self.torque:
+                self.hold()
             self.q0 = list(self.q)
             self.q1 = [a[j] for j in kin.JOINTS]
             d = max(abs(x - y) for x, y in zip(self.q0, self.q1))
             self.T = max(a["duration_ms"] / 1000.0, 1.875 * d / max(a["speed"], 1.0), 0.2)
             self.t = 0.0
             self.settle = ""
-            self.relaxed = False
-            for s in self.servos:
-                s.torque_on = True
             return None
         if action == "teach_mode":
             self.teach_on = bool(a["on"])
@@ -245,16 +259,12 @@ class ArmSim(JointSim):
         self.T = 0.0
         self.dq = [0.0] * 5
         if not self.teach_button:
-            for s in self.servos:
-                s.torque_on = True
-            self.relaxed = False
+            self.hold()
             self.start_settle("hold")
 
     def relax(self):
-        self.relaxed = True
+        super().relax()
         self.settle = ""
-        for s in self.servos:
-            s.torque_on = False
 
     def press_teach(self, down: bool):
         self.teach_button = down
@@ -282,11 +292,11 @@ class ArmSim(JointSim):
         return [abs(tau(sh, 0)), 0.08, abs(tau(el, 1)), abs(tau(wr, 2)), 0.03]
 
     def step(self, dt):
-        if self.relaxed:
+        if not self.torque:
             # 没力：慢慢垂下（模拟），角速度跟着
-            qn = [v * (1 - min(1.0, dt * 0.8)) if k in (0, 2, 3) else v for k, v in enumerate(self.q)]
-            self.dq = [(b - a) / dt for a, b in zip(self.q, qn)]
-            self.q = qn
+            qn = [v * (1 - min(1.0, dt * 0.8)) if k in (0, 2, 3) else v for k, v in enumerate(self.qm)]
+            self.dq = [(b - a) / dt for a, b in zip(self.qm, qn)]
+            self.qm = qn
         elif self.run and self.run.action == "move_joints" and self.run.status is None and not self.settle:
             self.t += dt
             s = min_jerk(self.t / self.T)
@@ -355,8 +365,10 @@ class BaseSim(ModSim):
         self.cmd = [0.0, 0.0, 0.0]
         self.v = [0.0, 0.0, 0.0]       # 舵机上力刹住（模拟里直接停）
         self.braked = True
+        self.hold()
 
     def relax(self):
+        super().relax()
         self.plan = None
         self.cmd = [0.0, 0.0, 0.0]
         self.braked = False            # 断电：自由轮，靠滚动阻力停（计算书第 11 节：0.39 m/s²）
@@ -473,8 +485,13 @@ class GripperSim(ModSim):
 
     def halt(self):
         self.mode = "idle"
+        self.hold()
+
+    def from_measured(self, k):
+        self.plan = self.w
 
     def relax(self):
+        super().relax()
         self.mode = "idle"
         self.force = 0.0
         if self.held:
@@ -526,7 +543,8 @@ class GripperSim(ModSim):
                 if self.obj and self.w <= self.obj["width"]:
                     step = min(step, 3.0 * dt)             # 接触后放慢到 3 mm/s
                 self.plan = max(0.0, self.plan - step)
-        if not self.servos[0].dead and not self.servos[0].stuck:
+        s = self.servos[0]
+        if s.torque_on and not s.dead and not s.stuck:
             self.w = self.plan
         was = self.held
         self.force = self._force()

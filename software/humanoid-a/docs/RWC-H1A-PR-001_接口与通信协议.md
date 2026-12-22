@@ -935,7 +935,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `confirm_long_press` | −1 | `info` | — | 确认键长按 3 s |
 | `resumed` | −1 | `info` | — | `PORT_CTRL resume` 成功 |
 | `servo_lost` | 该口 | `critical` | `servo`（总线舵机号）、`joint`（`yaw`、`pitch`、`s1`–`s5`、`w1`–`w4`、`grip`）、`cause`（`no_reply` 不应答；`reboot` 自己重启过、力矩没了）、`power_off`（这个口是否因此断了电） | 舵机失联（第 9.4 节） |
-| `servo_back` | 该口 | `info` | `servo`、`joint` | 失联的舵机又连续应答了 10 次，已按实测位置重新上力 |
+| `servo_back` | 该口 | `info` | `servo`、`joint` | 失联的舵机又连续应答了 10 次，又能接动作（没力的已按实测位置重新上力） |
 | `disconnected` | 该口 | `warning` | `reason`（拔出的原因，如“模块被拔出”“上级口断开”“上级口复位”） | 口为 `ready` 且清单声明了该事件时，在口被清除前发出，先于 `port_detached`（第 5.4 节）。清单把 `reason`（字符串）声明为它的 `data` |
 
 `severity` 由固件按事件名决定：`safe_stop`、`estop_pressed`、`host_timeout`、`overcurrent`、`servo_lost` 为 `critical`；`battery_low` 为 `warning`；其余 `info`（`core.cpp` 的 `sys_event`）。模拟器的规则相同，只是没有过流，不会发 `overcurrent`。
@@ -1267,8 +1267,11 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 舵机失联 | 这个口的动作结束为 `failed`、`E_BUS`；其余舵机停在原位；发 `servo_lost`；口的 `detail` 写哪个舵机；恢复之前，需要输出的动作一律拒绝（`E_BUS`，对 `human` 也一样） |
 | 失联的是轮子，而且失联前后底盘还在走 | 除上面以外，切掉腰口的电（`fault`，`power_off` = true）。轮舵机断了通信会按最后收到的速度一直转，发停它也收不到。查好后用 `PORT_CTRL reset` 恢复。底盘停着时不切电：轮子刹着，只是拒绝移动 |
 | 舵机自己重启过（多半是跌压） | 同“失联”，`cause` = `reboot`；马上按实测位置重新上力，不切电 |
-| 舵机恢复 | 按实测位置重新上力（夹爪先重新核实力矩上限），发 `servo_back`，又能接动作 |
-| 按确认键恢复保护停止时，某个舵机 1 s 内不应答 | 只断这一个口的电并发 `servo_lost`（`power_off` = true），其余口照常恢复。断电期间手臂会垂下，不知道它在哪就不上力 |
+| 舵机恢复 | 还有力的（只是线断了一会儿）接着用它自己的目标，夹着东西的手不松；没力的按实测位置重新上力（夹爪先重新核实力矩上限）。发 `servo_back`，又能接动作 |
+| 急停后按确认键恢复时，某个舵机（含轮子）1 s 内不应答 | 只断这一个口的电并发 `servo_lost`（`power_off` = true），其余口照常恢复。断电期间手臂会垂下，不知道它在哪就不上力 |
+| 低电停机后恢复时，某个舵机不应答 | 低电停机不断 12 V，所以不切电；这个口不许动，等它回来 |
+
+**上力只有一种做法**（`servos_hold`：停住、恢复、示教松手、断线、舵机恢复都走它）。先问每个关节有没有力、在哪：有力的停在规划角；没力的从实测角接着保持；没应答的既不写目标也不上力。所以一条臂的 12 V 跌一下、五只舵机一起重启时，手臂停在垂下的地方，不会弹回原来的姿势。
 
 **到位。** 规划曲线走完只说明目标都发出去了。头和臂：等每个关节都有新读数、且都在目标 5° 以内，才报 `done`；0.8 s 后还差得多，报 `failed`、`E_TIMEOUT`，写明差得最多的关节，并停在实测位置，不再顶着障碍物或人。夹爪：张开到离目标 3 mm 以内、合拢到底到 3 mm 以内（或夹着东西）算到位。被 `stop` 等停住以后也同样检查一次：顶着东西就松到实测位置，不发事件。
 
@@ -1281,7 +1284,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `ARRIVE_MS` 等到位的时间 | 0.8 s | 舵机跟随滞后没有实测 |
 | `SERVO_BOOT_MS` 等舵机启动 | 1 s | 舵机启动时间没有数据 |
 
-模拟器按同样的规则走，时间换成 0.25 s 判失联、0.5 s 判恢复。同一批用例（`tests/test_sim.py` 的 `TestServoFaults`）两边都跑；固件另有几条（`tests/test_firmware.py` 的 `FwServoFaults`）查恢复上力时手臂不跳。
+模拟器按同样的规则走，时间换成 0.25 s 判失联、0.5 s 判恢复。同一批用例（`tests/test_sim.py` 的 `TestServoFaults`）两边都跑；固件另有几条（`tests/test_firmware.py` 的 `FwHardware`）查上力前写的目标。固件的每条用例结束时都查一遍：没有一只舵机在上力的瞬间跳过 5° 以上。
 
 ---
 
