@@ -1,0 +1,142 @@
+% 实验 1 操作步骤。编译：latexmk -xelatex steps_zh.tex。预计值都来自 design.json。
+\documentclass[UTF8,fontset=none,zihao=5,linespread=1.22]{ctexart}
+\usepackage{fontspec}
+\setCJKmainfont[BoldFont={Noto Sans CJK SC Bold}]{Noto Sans CJK SC}
+\setCJKsansfont[BoldFont={Noto Sans CJK SC Bold}]{Noto Sans CJK SC}
+\setmainfont[BoldFont={Noto Sans CJK SC Bold}]{Noto Sans CJK SC}
+\usepackage{geometry}\geometry{a4paper,left=16mm,right=16mm,top=14mm,bottom=14mm,footskip=7mm}
+\usepackage[table]{xcolor}\usepackage{booktabs,tabularx,array,enumitem}
+\definecolor{blue1}{HTML}{1b64be}\definecolor{pale}{HTML}{eef5fd}\definecolor{warm}{HTML}{fff4cc}\definecolor{soft}{HTML}{666666}\definecolor{rule}{HTML}{9a9a9a}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\setlength{\parindent}{0pt}\setlength{\parskip}{2.5pt}\setlength{\tabcolsep}{4pt}\arrayrulecolor{rule}
+\setlist[enumerate]{leftmargin=5.2mm,labelsep=1.6mm,itemsep=.8pt,topsep=1pt,parsep=0pt}
+\setlist[itemize]{leftmargin=4mm,labelsep=1.6mm,itemsep=.8pt,topsep=1pt,parsep=0pt}
+\newcommand{\head}[1]{\par\vspace{4.5pt}{\bfseries\zihao{-4}\textcolor{blue1}{#1}}\par\vspace{.5pt}}
+\newcommand{\degC}{\,°C}
+\newcommand{\note}[2]{\par\vspace{2pt}{\setlength{\fboxsep}{5pt}\colorbox{#1}{\parbox{\dimexpr\linewidth-10pt}{#2}}}\par\vspace{1pt}}
+\pagestyle{plain}
+\begin{document}
+{\bfseries\zihao{3}实验 1：加一勺称过的盐，能不能算出一锅汤有多咸}\par
+{\color{soft}方案和预计值都来自模拟，还没有人做过。配套记录表：record\_zh.xlsx。手写表在第 2 页下面和第 3、4 页。}
+
+\note{pale}{\textbf{要检验的话：}先读一次汤的电导，加一勺称过重量的盐，搅匀再读一次。两次读数相除，就能算出整份汤的盐，探头不用校准。\\
+\textbf{判定规则（事先定好，做完不改）：}用 30 份汤检验，算出的盐和真值相差超过 0.25 个百分点，算错一份。错 0–3 份，通过；错 4–6 份，不明确，再做 30 份，两批合计错 9 份以内算通过；错 7 份以上，推翻。\\
+\textbf{盐怎么算：}全部钠都折成食盐，味精和酱油里的钠也算，因为电导跟着全部钠走。}
+
+\head{一、准备}
+\begin{tabularx}{\linewidth}{@{}P{19mm}L@{}}\toprule
+探头 A&电导率仪。量程上限至少 50 mS/cm，带温度补偿，能读到 0.1 mS/cm，说明书允许 50\degC\\
+笔 B&便宜的电导笔，量程要求相同（很多便宜的笔只到 20，买前看清）。买来后从不校准，这正是要检验的事\\
+秤&称汤的：最大 2 kg 以上，精度 1 g。称盐的：精度 0.01 g\\
+食盐&一袋普通精制盐，全程只用这一袋。\textbf{不能用低钠盐}，它含氯化钾，会算错\\
+容器&1 L 耐热玻璃量杯至少 2 个，杯壁写上空杯重；带盖小杯 30 个；小袋 30 个\\
+其他&纯净水 4 L，温度计，微波炉，一盆约 45\degC{} 的水，洗洁精\\\bottomrule
+\end{tabularx}
+
+\head{二、六杯盐水：先检查探头}
+\begin{enumerate}
+\item 六个杯子各称 500 g 纯净水，分别加盐 1.50、2.51、4.03、6.07、8.13、10.20 g，搅到全化，放到约 45\degC{}。这样就是 0.3\%、0.5\%、0.8\%、1.2\%、1.6\%、2.0\% 的盐水。
+\item A 和 B 各读一遍。再把 1.2\% 那杯连读 5 次，每次都拿出探头再放回。
+\item 抄进记录表。六杯读数除以计算值，最大与最小相差超过 5\%，或者 5 次重复相差超过 3\%，就换一支探头。读数整体偏高或偏低没有关系。
+\end{enumerate}
+
+\head{三、煮六锅底汤}
+\begin{enumerate}
+\item 鸡、鱼、番茄、香菇、黄豆、萝卜各煮一锅。料和水约 1:3，干香菇和干黄豆约 1:10。滤掉渣，每锅留 2.5 kg 以上。
+\item \textbf{任何含盐的东西都不放：}盐、味精、鸡精、酱油、火腿、虾皮、榨菜、现成汤块。
+\item 每锅先舀一杯，放到约 45\degC{}，用 A 读一次，记下来。读数超过 8 mS/cm，先查有没有混进含盐的料；没有就照用，写进备注。
+\end{enumerate}
+
+\head{四、帮手配样，测量的人不看}
+\begin{enumerate}
+\item 帮手打开记录表，打印“3 配样单”。每份放多少已经随机排好。测量的人不要打开这个文件，答案就在里面。
+\item 甲杯：盐、味精、酱油、糖、醋、油、淀粉装进一个带盖小杯。乙包：“加盐”那一栏单独装一小袋。外面只写份号。
+\item 含盐的四样称到 0.01 g，不必凑准，把实际重量写下来。写好的单子装进信封，30 份全部读完再拆。
+\end{enumerate}
+没有帮手：自己配好，封好信封，隔一天再测。30 份的数字记不住，读数由仪器给出，什么时候剔除也事先定死，所以仍然可信。
+
+\head{五、每一份这样测（同一锅的五份连着测；先用剩汤练一遍，不计入结果）}
+\begin{enumerate}
+\item 空杯放上秤归零，倒入约 400 g 底汤，写下\textbf{底汤重}。
+\item 倒入甲杯，再舀点杯里的汤把小杯涮两次，倒回去。
+\item 微波炉分两三次加热到刚冒泡，每次都搅一搅，防止突然溅出。然后隔冷水降到约 45\degC{}，擦干杯外。
+\item 称总重，减去空杯，写下\textbf{总重}。
+\item 把杯子坐进 45\degC{} 的水盆，搅 10 秒。探头伸到油层下面，离杯壁 2 cm，晃掉气泡，等数字停住再读。A 读三次，每次提起再放回，写\textbf{中间的数}；B 也一样。写下温度。
+\item 倒入乙包，搅 1 分钟。等读数半分钟内不再升高，A、B 再各读三次，写中间的数和温度。
+\item 两次温度相差超过 1\degC{}，调回来重读。读数没有升高，多半是盐没化开，搅匀重读。
+\item 探头用温水加洗洁精洗，清水冲净，擦干。汤倒掉：探头不是食品用具，测过的汤\textbf{不吃，也不倒回锅里}。
+\end{enumerate}
+
+\head{六、什么时候可以剔除一份}
+只有四种情况：温差超过 1\degC{} 又没重测；洒了或漏加；读数超出量程；读数一直不稳。\textbf{原因必须在拆信封之前写好。}可用的不到 27 份，先补做，不下结论。
+
+\head{七、送检（可做可不做，先询价）}
+\begin{itemize}
+\item 找有资质的食品检测机构，送 10 个样品：6 种底汤、那瓶酱油、3 份成品汤。成品汤是第 10、17、29 份，已随机抽好（第 2 批看记录表），读完第二次后各留 200 g。
+\item 项目写 GB 5009.91-2017，一次测出钾和钠，请对方按 mg/100 g 报数。钠用来核对称重，钾用来解释为什么算错。
+\item 不送检也能判定：底汤自带的盐按 0.08\% 算，酱油按瓶上的标签算，真值的误差约 0.06 个百分点，比 0.25 小得多。
+\item 不要在家用硝酸银滴定。硝酸银在易制爆危险化学品名录里，个人不能买。
+\end{itemize}
+
+\head{八、看结果}
+帮手拆开信封，把手写表抄进记录表，看“6 判定”。下面是模拟的预计，用来对照：
+
+\begin{tabularx}{\linewidth}{@{}LC{46mm}C{34mm}@{}}\toprule
+\textbf{方法}&\textbf{九成份数的偏差不超过}&\textbf{30 份里约错几份}\\\midrule
+A 加盐前后各读一次（用来判定）&0.16&0.4\\
+B 加盐前后各读一次，从不校准&0.20&1.4\\
+A 三次：多读一次未加盐的底汤&0.13&0.1\\
+A 只读一次，用六杯盐水校准过&0.14&不到 0.1\\
+B 只读一次，从不校准&0.58&13.5\\\bottomrule
+\end{tabularx}
+\begin{itemize}
+\item 刚校准过的好仪表，只读一次也差不多准。加盐法的好处是探头不用校准。
+\item 如果实际误差和模拟一样，A 几乎一定通过，B 约有九成机会通过。如果是模拟的 3 倍，约 96\% 会被推翻。如果是 2 倍，三种结论都可能出现，30 份分不清。不看探头、只按平均值猜，一定被推翻。
+\item 最可能失败的原因是底汤天然含钾太多：含钾翻倍，A 的偏差从 0.16 升到 0.30，通过的机会只剩三成。这时看“A 三次”那一行，它仍有 0.13。
+\item 模拟的公式和读数的算法同出一源，实际误差多半比预计大。通过也只说明这 6 种底汤、新探头成立；探头用旧、沾油以后要另测。
+\end{itemize}
+
+\note{warm}{\textbf{可选：顺便检验糖度计。}有外部评审认为，手持糖度计读总糖，误差在 0.5 个百分点以内。这里每份加了多少糖是知道的，所以可以顺手检验：每种底汤和每份成品各滴一滴，写下读数。模拟预计：扣掉盐和底汤以后，仍有约 69\% 的份偏差超过 0.5，多数偏高，因为味精、淀粉、酱油也被读成了糖。}
+
+\vfill
+\newcommand{\high}{\rule[-2.7mm]{0pt}{7.6mm}}
+\newcommand{\T}[1]{#1&&&&&&\high\\\hline}
+{\zihao{-5}\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1}
+{\bfseries\zihao{-4}手写表一}\quad 测量的人填，读数单位 mS/cm\par\vspace{2pt}
+\begin{minipage}[t]{.485\linewidth}\vspace{0pt}
+\begin{tabularx}{\linewidth}{|C{17mm}|Y|Y|Y|Y|Y|Y|}\hline
+\textbf{六杯盐水}&\textbf{0.3\%}&\textbf{0.5\%}&\textbf{0.8\%}&\textbf{1.2\%}&\textbf{1.6\%}&\textbf{2.0\%}\\\hline
+\T{水 g}\T{盐 g}\T{A 读数}\T{B 读数}
+\end{tabularx}\end{minipage}\hfill
+\begin{minipage}[t]{.485\linewidth}\vspace{0pt}
+\begin{tabularx}{\linewidth}{|C{17mm}|Y|Y|Y|Y|Y|Y|}\hline
+\textbf{未加盐底汤}&\textbf{鸡}&\textbf{鱼}&\textbf{番茄}&\textbf{香菇}&\textbf{黄豆}&\textbf{萝卜}\\\hline
+\T{A 读数}\T{糖度计}
+\end{tabularx}\par\vspace{1.2mm}
+\begin{tabularx}{\linewidth}{|C{17mm}|Y|Y|Y|Y|Y|}\hline
+\textbf{1.2\% 重复}&\textbf{第 1 次}&\textbf{第 2 次}&\textbf{第 3 次}&\textbf{第 4 次}&\textbf{第 5 次}\\\hline
+A 读数&&&&&\high\\\hline
+B 读数&&&&&\high\\\hline
+\end{tabularx}\end{minipage}}
+
+\clearpage\newgeometry{left=12mm,right=12mm,top=11mm,bottom=11mm,footskip=5mm}
+\renewcommand{\high}{\rule[-2.95mm]{0pt}{8.1mm}}
+\newcommand{\five}[6]{\R{#1}{#6}\R{#2}{#6}\R{#3}{#6}\R{#4}{#6}\R{#5}{#6}}
+\newcommand{\R}[2]{#1&#2&&&&&&&&&&\high\\\hline}
+{\zihao{-5}\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1}
+{\bfseries\zihao{4}手写表二：测量记录}\quad 测量的人填。读数写三次里的中间值。要剔除的，在备注里写原因。\hfill 日期\underline{\hspace{26mm}}\par\vspace{3pt}
+\begin{tabularx}{\linewidth}{|C{8.5mm}|C{12mm}|C{14mm}|C{14mm}|C{16.5mm}|C{16.5mm}|C{12.5mm}|C{16.5mm}|C{16.5mm}|C{12.5mm}|C{12.5mm}|Y|}\hline
+&&\textbf{底汤重}&\textbf{总重}&\multicolumn{3}{c|}{\textbf{加盐前}}&\multicolumn{3}{c|}{\textbf{加盐后}}&\textbf{糖度计}&\\\cline{5-10}
+\textbf{份号}&\textbf{底汤}&g&g&\textbf{A}&\textbf{B}&°C&\textbf{A}&\textbf{B}&°C&可选&\textbf{备注}\\\hline
+\five{1}{2}{3}{4}{5}{鸡汤}\five{6}{7}{8}{9}{10}{鱼汤}\five{11}{12}{13}{14}{15}{番茄汤}\five{16}{17}{18}{19}{20}{香菇汤}\five{21}{22}{23}{24}{25}{黄豆汤}\five{26}{27}{28}{29}{30}{萝卜汤}
+\end{tabularx}}
+
+\clearpage
+{\zihao{-5}\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1}\renewcommand{\R}[2]{#1&#2&&&&&&&&&\high\\\hline}
+{\bfseries\zihao{4}手写表三：配样单}\quad\textbf{只给帮手看，写好封进信封。}目标看记录表“3 配样单”，这里写实际重量 g，不放的画一横。\par\vspace{3pt}
+\begin{tabularx}{\linewidth}{|C{9mm}|C{14mm}|Y|Y|Y|Y|Y|Y|Y|Y|C{24mm}|}\hline
+&&\multicolumn{7}{c|}{\textbf{甲杯}}&\textbf{乙包}&\\\cline{3-10}
+\textbf{份号}&\textbf{底汤}&食盐&味精&酱油&白糖&米醋&食用油&淀粉&加盐&\textbf{备注}\\\hline
+\five{1}{2}{3}{4}{5}{鸡汤}\five{6}{7}{8}{9}{10}{鱼汤}\five{11}{12}{13}{14}{15}{番茄汤}\five{16}{17}{18}{19}{20}{香菇汤}\five{21}{22}{23}{24}{25}{黄豆汤}\five{26}{27}{28}{29}{30}{萝卜汤}
+\end{tabularx}}
+\end{document}
