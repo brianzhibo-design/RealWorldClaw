@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_Taste_P1")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_Taste_P1.pretty")(options "")(descr "RWC taste probe board P1"))
+)

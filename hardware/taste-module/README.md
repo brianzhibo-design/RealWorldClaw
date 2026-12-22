@@ -1,16 +1,34 @@
-# RWC 嗅觉和味觉模块（概念草图 0.1）
+# RWC 嗅觉和味觉模块
 
-**没有打样，没有实测，不能照此生产。**
+**没有打样，没有实测，不能照此生产。** 图册里标明了每个零件离量产还差什么。
 
-| 文件 | 内容 |
+先看 **`product_zh.pdf`**（产品版 0.1，11 页）：探头、气味滤头、尝味胶囊、电路、统一信号、三个阶段、故障、新材料、离量产的差距。
+
+| 部分 | 文件 |
 |---|---|
-| `sketch_zh.pdf`（3 页） | TS1 咸淡探头：外形、接口、电路。每道菜都用 |
-| `station_zh.pdf`（7 页） | 台面版完整方案：四种信号怎么拆开、怎么量化；嗅觉模块 OS1；味觉模块 TS2（咸酸甜苦鲜，加辣和涩） |
+| P1 探头：管内七个环，测咸淡和温度 | `cad/probe.py`、`cad/p1_probe.step`；电场 `calc/cell.py`；要等多久、怎么换水 `calc/settle.py` |
+| P1 读数电路（KiCad 原理图） | [`probe-board/`](probe-board/设计说明.md) |
+| C1 尝味胶囊：一次性，咸甜酸鲜辣 | [`docs/capsule_zh.md`](docs/capsule_zh.md)；各种观测办法的信号大小 `calc/observe.py` |
+| G1 气味滤头：可换 | [`docs/smell-head_zh.md`](docs/smell-head_zh.md)；`calc/gas.py` |
+| 统一信号：给人、程序、agent | [`signal/`](signal/README.md) |
+| 实验室、工业、日常三个阶段，可靠性和量产 | [`docs/stages_zh.md`](docs/stages_zh.md)、`docs/fmea.csv`、`calc/reliability.py` |
+
+早期概念草图，留作记录：`sketch_zh.pdf`（TS1 探头）、`station_zh.pdf`（台面版）。**TS1 的外露环探头已经作废**：放进小碗读数会偏多达 80 %，改成了 P1 的管内电极。
 
 - 原理和仿真见 [`docs/research/robot-smell-and-taste`](../../docs/research/robot-smell-and-taste/README.zh.md)，接口照 [RWC 模块标准 v2.0 草案](../../docs/specs/rwc-module-standard-v2-draft.zh.md)。
-- 装到 H1A 手腕上要另做转接座。材料、尺寸、耗电和芯片型号都未定；先做实验 1。
+- 装到 H1A 手腕上要另做转接座；先做实验 1。
+- 开源，不申请专利。没有系统查过别人的专利，动手做之前要查一次。
 
-生成：`python3 draw.py`、`python3 draw_station.py`，再把得到的 HTML 用浏览器打印成 A4 横向 PDF，边距选“无”。
+生成图册：`python3 draw_product.py`（草图是 `draw.py`、`draw_station.py`），再把得到的 HTML 用浏览器打印成 A4 横向 PDF，边距选“无”。`cad/` 要 cadquery，`calc/cell.py` 要 numpy 和 scipy，其余只要 numpy 或标准库。
+
+## 产品版里外来数据的出处
+
+各文档里都附了链接，这里只列图册正文直接用到的。
+
+- 电极放在管里、两头电极相连、电场关在管内：[Sea-Bird SBE 4 手册](https://ftp.soest.hawaii.edu/pibhmc/Calibration_Manuals/SBE04_brochure.pdf)
+- PEEK 加 316L 的工业电导传感器有食品接触声明：Endress+Hauser CLS54、CLD134（厂家下载站，GB 4806 声明）
+- 测温芯片：[TI TMP1826](https://www.ti.com/lit/ds/symlink/tmp1826.pdf)，数字来自网页摘录
+- 误吞检查筒：[16 CFR 1501.4](https://www.law.cornell.edu/cfr/text/16/1501.4)
 
 ## 草图里外来数据的出处
 

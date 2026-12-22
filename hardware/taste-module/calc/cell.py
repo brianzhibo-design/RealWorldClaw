@@ -156,12 +156,12 @@ def main():
     for rho in (0.5, 2.0, 10.0):
         a = tube(film={6: rho * 17.6e-3 * 10})
         print("    %4.1f：上半 %+.2f %%，下半 %+.2f %%，两半平均 %+.3f %%" % (rho, pct(a[0], up), pct(a[1], low), pct(a[0] + a[1], up + low)))
-    print("  环表面电容（[假设] 20 微法/cm2）让 K 随咸度变多少：")
+    print("  环表面电容（[假设] 20 微法/cm2，正弦波）让 K 随咸度变多少；电路用 575 Hz：电容把环堵死，偏差是个常数，标定时扣掉：")
     for t, name in ((dict(TUBE, vring=1.5), "电压环宽 1.5"), (TUBE, "电压环宽 0.5")):
         base = tube(t=t)
-        for f in (1e4, 1e5):
+        for f in (575.0, 1e4, 1e5):
             row = [pct(tube(t=t, film={k: sg * 10 / (2j * np.pi * f * 20e-6) for k in range(7)})[0], base[0]) for sg in (6e-3, 18e-3, 35e-3)]
-            print("    %s，%3.0f kHz：6 / 18 / 35 mS/cm 时 %+.2f / %+.2f / %+.2f %%" % (name, f / 1e3, *row))
+            print("    %s，%6.3g kHz：6 / 18 / 35 mS/cm 时 %+.2f / %+.2f / %+.2f %%" % (name, f / 1e3, *row))
     print("三、内径公差对 K 的影响（所以每支都要用标准盐水标一次）")
     for d in (-0.05, 0.05):
         print("  内径 %+.2f mm：K %+.2f %%" % (2 * d, pct(tube(t=dict(TUBE, ri=3.0 + d))[0], up)))

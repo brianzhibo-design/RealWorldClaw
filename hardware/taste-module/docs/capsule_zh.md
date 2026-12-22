@@ -149,7 +149,7 @@
 | 模具设备摊销（10 万 / 250 万 / 3000 万元） | 100 | 25 | 3.0 |
 | **合计** | **约 364** | **约 54** | **约 8.4** |
 
-能查到的参照（都是售价或评论，不是我们的成本）：血糖试纸制造成本[不超过 0.15 美元](https://www.diabetesselfmanagement.com/blog/why-do-test-strips-cost-so-much/)，是一位行业评论人的说法；疟疾试剂盒 [25 份 9 美元](https://supply.unicef.org/all-materials/in-vitro-diagnostic-tests/malaria-test-kits/p-f-pan.html)；带液泡的 i-STAT 卡网上[约 14 美元一张](https://mdmaxx.com/products/abbott-09p31-26-reagent-i-stat-chem8-cartridge)。我们比前两种复杂，和第三种结构相近，所以 `stages_zh.md` 里的 2.0–3.1 元偏乐观。
+能查到的参照（都是售价或评论，不是我们的成本）：血糖试纸制造成本[不超过 0.15 美元](https://www.diabetesselfmanagement.com/blog/why-do-test-strips-cost-so-much/)，是一位行业评论人的说法；疟疾试剂盒 [25 份 9 美元](https://supply.unicef.org/all-materials/in-vitro-diagnostic-tests/malaria-test-kits/p-f-pan.html)；带液泡的 i-STAT 卡网上[约 14 美元一张](https://mdmaxx.com/products/abbott-09p31-26-reagent-i-stat-chem8-cartridge)。我们比前两种复杂，和第三种结构相近。
 
 ### 保存期
 
