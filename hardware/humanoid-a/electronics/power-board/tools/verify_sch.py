@@ -28,6 +28,7 @@ Checks:
          board unpowered; plus single part faults with the button pressed, every
          single J3 wire-to-wire short (at least one path must cut, resistors +-5 %),
          contact currents and resistor dissipation (<= 50 % of rating).
+       - Q3 heating and peak current when switching under load (q3_switching.py).
        - Q1 reverse-polarity orientation (D=battery side, S=VBAT_RAW),
          Q2/Q3 high-side cutoff orientation (S=upstream, D=downstream),
          INA219 U1 address 0x45 (A0=A1=+3V3), DNP flag on optional fan J10.
@@ -43,6 +44,8 @@ from collections import defaultdict, deque
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 CORE_H_TOOLS = os.path.normpath(os.path.join(HERE, "..", "..", "core-board-h", "tools"))
 if CORE_H_TOOLS not in sys.path:
     sys.path.append(CORE_H_TOOLS)
@@ -98,7 +101,7 @@ ESTOP_CASES = [
 SMD_RATING_W = {"0402": 0.0625, "0603": 0.1, "0805": 0.125, "1206": 0.25, "2010": 0.75}
 # Lowest accepted contact current at 9.0 V [A]
 CONTACT_MIN_A = {"1": 1.0e-3, "2": 5.0e-3}
-ESTOP_FAULT_R = ("R4", "R5", "R7", "R8", "R9", "R10", "R11", "R31", "R32", "CB:R13", "CB:R14")
+ESTOP_FAULT_R = ("R4", "R5", "R33", "R7", "R8", "R9", "R10", "R11", "R31", "R32", "CB:R13", "CB:R14")
 
 
 def _pt(x, y):
@@ -569,7 +572,7 @@ def check_estop_chain(data, ch_rows):
     try:
         _, _, volt = _estop_state(pn, resistors, ch_pin, min(ESTOP_VBAT), 1, 1)
         ohm = {r[0]: r[3] for r in resistors}
-        for name, amp in (("1", (volt("ES_GATE") - volt("ESTOP_SW_N")) / ohm["R5"]),
+        for name, amp in (("1", (volt("ES_PULL") - volt("ESTOP_SW_N")) / ohm["R5"]),
                           ("2", (volt("VBAT_PRE") - volt("ES2_FEED")) / ohm["R31"])):
             if amp < CONTACT_MIN_A[name]:
                 msgs.append("contact %s current %.2f mA < %.1f mA at 9.0 V" % (
@@ -758,11 +761,13 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get((uref, "10")) != "NC" or pn.get((uref, "11")) != "NC" or pn.get((uref, "16")) != "NC":
             err("%s NC/SS pins (10/11/16) expected NC" % uref)
 
-    # E-STOP nets, complete pin sets (contact 1: J3.1 -> R5 -> Q3.G; contact 2: R31 -> J3.3/J3.4 -> R32
+    # E-STOP nets, complete pin sets (contact 1: J3.1 -> R5 -> R33 -> Q3.G, off via Q6/D16; contact 2: R31 -> J3.3/J3.4 -> R32
     # -> R7/R8/C24 -> Q4 -> Q5 -> R11 -> J9.1)
     exact_nets = {
         "ESTOP_SW_N": {("J3", "1"), ("D14", "1"), ("R5", "1")},
-        "ES_GATE": {("R5", "2"), ("R4", "2"), ("D3", "2"), ("C7", "2"), ("Q3", "4")},
+        "ES_PULL": {("R5", "2"), ("R4", "2"), ("C7", "2"), ("R33", "1"), ("Q6", "1")},
+        "ES_BOOST": {("Q6", "2"), ("D16", "2")},
+        "ES_GATE": {("R33", "2"), ("D16", "1"), ("D3", "2"), ("Q3", "4")},
         "ES2_FEED": {("J3", "3"), ("R31", "2")},
         "ES2_LINE": {("J3", "4"), ("R32", "1"), ("D15", "1"), ("R7", "1")},
         "ES_DIV": {("R7", "2"), ("R8", "1"), ("C24", "1"), ("Q4", "1")},
@@ -775,7 +780,8 @@ def verify(proj_dir=PROJ_DIR):
         if have != want:
             err("exact net %s mismatch: missing=%s extra=%s" % (net, sorted(want - have), sorted(have - want)))
     want_parts = {
-        "R4": ("8.2k", "Resistor_SMD:R_0805_2012Metric"), "R5": ("100", None), "R6": ("1k", None),
+        "R4": ("8.2k", "Resistor_SMD:R_0805_2012Metric"), "R5": ("100", None), "R33": ("330k", None), "C7": ("10n", None),
+        "Q6": ("MMBT3904", None), "D16": ("1N4148W", None), "R6": ("1k", None),
         "R7": ("10k", None), "R8": ("100k", None), "R9": ("10k", None),
         "R31": ("560", "Resistor_SMD:R_2010_5025Metric"), "R32": ("470", "Resistor_SMD:R_1206_3216Metric"),
         "C24": ("10n", None), "D14": ("SMF15A", None), "D15": ("SMF15A", None),
@@ -807,7 +813,10 @@ def verify(proj_dir=PROJ_DIR):
         (("R9", "1"), "+3V3"),
         (("R9", "2"), "ES_INV_N"),
         (("R4", "1"), "VBAT_PRE"),
-        (("R4", "2"), "ES_GATE"),
+        (("R4", "2"), "ES_PULL"),
+        (("C7", "1"), "VBAT_PRE"),
+        (("Q6", "3"), "VBAT_PRE"),
+        (("D3", "1"), "VBAT_PRE"),
         (("Q3", "4"), "ES_GATE"),
         (("U1", "1"), "VBAT_PRE_IN"),
         (("U1", "2"), "VBAT_PRE"),
@@ -831,6 +840,11 @@ def verify(proj_dir=PROJ_DIR):
     # DC solution of the two-contact chain, from the netlists of both boards
     chain_msgs, n_part_faults = check_estop_chain(data, ch_rows)
     errors.extend(chain_msgs)
+
+    # Q3 heating and peak current while it switches under load
+    import q3_switching
+    q3_msgs, q3_line = q3_switching.check(data["components"])
+    errors.extend(q3_msgs)
 
     if not data["components"]["J10"]["dnp"]:
         err("optional fan header J10 must have dnp=yes")
@@ -868,6 +882,7 @@ def verify(proj_dir=PROJ_DIR):
     print("  e-stop DC simulation: %d cases + %d part faults, each at %s V" % (
         len(ESTOP_CASES), n_part_faults, " / ".join("%.1f" % v for v in ESTOP_VBAT)
     ))
+    print("  " + q3_line)
     print("  exports: pinout=%d netlist=%d bom_lines=%d" % (len(exp_p), len(exp_n), len(exp_b)))
     print("  TBD-PINOUT lib_ids=%d (instances=%d): %s" % (len(tbd_counts), sum(tbd_counts.values()), tbd_str))
     for w_msg in warnings:

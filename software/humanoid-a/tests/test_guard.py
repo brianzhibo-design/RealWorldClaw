@@ -237,6 +237,30 @@ class GuardCases:
         self.assertAlmostEqual(v["q_s1"], 0, delta=3)
         self.assertAlmostEqual(v["q_s3"], 0, delta=3)
 
+    def arm_powered(self):
+        """右臂舵机带不带力：固件读舵机的力矩开关，模拟器看模块。"""
+        if hasattr(self.core, "servo_reg"):
+            return bool(self.core.servo_reg(1, 0, 0x28) & 0xFF)
+        return self.core.ports[1].module.torque
+
+    async def test_broken_voltage_wire_folds_too(self):
+        """电压采样线断了（读到 0）：板子还活着就是有电，也要先收臂；真的跌穿 9.0 V 才立刻断力。"""
+        for vbat, held in ((0.0, True), (8.5, False)):
+            d = (await self.c.run(1, "move_joints", {"s1": 70.0, "s2": -10.0, "s3": 40.0, "s4": -20.0, "s5": 0.0, "speed": 90.0, "duration_ms": 0}))[1]
+            self.assertEqual(d["status"], "done", d)
+            self.core.set_vbat(vbat)
+            await self.wait_event("safe_stop")
+            await asyncio.sleep(0.5)
+            self.assertEqual(self.arm_powered(), held, vbat)
+            await asyncio.sleep(3.5)
+            self.assertFalse(self.arm_powered())
+            if held:
+                self.assertAlmostEqual((await self.c.read(1, ["q_s1"]))["q_s1"], 0, delta=3)
+            self.core.set_vbat(12.0)
+            await asyncio.sleep(0.1)
+            await self.resume()
+            self.events.clear()
+
 
 class TestGuard(GuardCases, ts.SimCase):
     pass

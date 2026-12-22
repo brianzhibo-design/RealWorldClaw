@@ -87,6 +87,10 @@ CATALOG = {
              "verified-datasheet", "40 V 5 A Schottky rectifier (1=K, 2=A), DO-214AB SMC (Vishay Doc 88885)"),
     "DZ12": ("loc", "BZT52C12", "BZT52C12", "Diode_SMD:D_SOD-123",
              "verified-datasheet", "12 V 500 mW Zener gate-clamp diode (1=K, 2=A), SOD-123 (Vishay Doc 85760)"),
+    "DSW": ("loc", "1N4148W", "1N4148W", "Diode_SMD:D_SOD-123",
+            "verified-datasheet", "75 V 150 mA silicon switching diode (1=K, 2=A), SOD-123"),
+    "NPN": ("loc", "MMBT3904", "MMBT3904", "Package_TO_SOT_SMD:SOT-23",
+            "verified-datasheet", "NPN transistor 40 V 200 mA (1=B, 2=E, 3=C), SOT-23"),
     "PMOS": ("loc", "SQJ409EP", "SQJ409EP", "Package_SO:PowerPAK_SO-8L_Single",
              "verified-datasheet", "P-ch MOSFET -40 V, -60 A, +-20 V VGS, 7.0 mohm @ -10 V (Vishay Doc 77707)"),
     "BUCK5": ("loc", "TPS568230RJER", "TPS568230RJER",
@@ -233,6 +237,11 @@ class SB:
         d = {(1, 0): "R", (-1, 0): "L", (0, -1): "U", (0, 1): "D"}[(dx, dy)]
         self.lab(name, ex, ey, d)
         return (ex, ey)
+
+    def stub_lab_at(self, name, x, y, d, length=5.08):
+        ex = x + (length if d == "R" else -length)
+        self.w((x, y), (ex, y))
+        self.lab(name, ex, y, d)
 
     def text(self, s, x, y, size=NOTE, just="left top", bold=False):
         for i, line in enumerate(s.split("\n")):
@@ -508,19 +517,30 @@ def build_root(sh):
     b.flag(172.72, y_es)
     b.stub_lab(q3, 4, "ES_GATE", 5.08)
 
-    # Gate pull-up R4, D3 BZT52C12, C7 10n. R4 must stay weak against R32: with J3.1 shorted to J3.4 and the
-    # button pressed, ES_DIV then stays below the 2N7002 minimum threshold and ESTOP_OK still goes low.
+    # ES_PULL follows contact 1: R4 pulls it up, C7 filters contact bounce. Q6/D16 switch Q3 off quickly, R33 lets it
+    # on slowly (no inrush into C3, see q3_switching.py). R4 must stay weak against R32: with J3.1 shorted to J3.4 and
+    # the button pressed, ES_DIV then stays below the 2N7002 minimum threshold and ESTOP_OK still goes low.
     b.Rv("R4", "8.2k", 43.18, y_es, f="r", fp="Resistor_SMD:R_0805_2012Metric",
          note="0805, contact 1 current 1.5 mA @ 12.6 V, 1.1 mA @ 9.0 V (with R5): low-level (gold) contact needed")
-    b.lab("ES_GATE", 43.18, y_es + 7.62, "D")
+    b.lab("ES_PULL", 43.18, y_es + 7.62, "D")
     b.Dv("DZ12", "D3", 58.42, y_es, f="r", note="Clamp Q3 |VGS| <= 12 V (SQJ409EP max +-20 V)")
     b.lab("ES_GATE", 58.42, y_es + 7.62, "D")
-    b.Cv("C7", "10n", 99.06, 195.58, f="r")
+    b.Cv("C7", "10n", 99.06, 195.58, f="r", note="Contact bounce filter, 0.08 ms with R4")
     b.vpre(99.06, 195.58)
-    b.lab("ES_GATE", 99.06, 203.2, "D")
+    b.lab("ES_PULL", 99.06, 203.2, "D")
+    q6 = b.U("NPN", "Q6", 142.24, 203.2, f="r", note="Fast Q3 turn-off when contact 1 opens")
+    b.stub_lab(q6, 1, "ES_PULL", 5.08)
+    b.vpre(*q6.P(3))
+    b.stub_lab(q6, 2, "ES_BOOST", 5.08)
+    b.Dh("DSW", "D16", 114.3, 214.63, f="a", note="Protects the Q6 base-emitter junction (reverse limit ~6 V)")
+    b.stub_lab_at("ES_BOOST", 114.3, 214.63, "L")
+    b.stub_lab_at("ES_GATE", 121.92, 214.63, "R")
+    b.Rh("R33", "330k", 114.3, 224.79, f="a", note="Slow Q3 turn-on: about 21 A peak into C3 instead of 142 A")
+    b.stub_lab_at("ES_PULL", 114.3, 224.79, "L")
+    b.stub_lab_at("ES_GATE", 121.92, 224.79, "R")
 
     # J3: 22 mm E-STOP button, two separate NC contacts (W03, XH2.54-4P). Contact 1 (pins 1-2):
-    # J3.1 -> D14 SMF15A -> R5 100 -> ES_GATE, i.e. it holds Q3 on without any logic in between.
+    # J3.1 -> D14 SMF15A -> R5 100 -> ES_PULL -> R33 -> ES_GATE, i.e. it holds Q3 on without any logic in between.
     j3 = b.U("J04X", "J3", 30.48, 214.63, mirror="y", value="XH2.54-4P_ESTOP", f="a",
              note="W03: 22 mm E-STOP, 2 NC contacts (1-2: holds Q3 on; 3-4: ESTOP_OK sense); "
                   "open/unplugged = pressed on both")
@@ -533,7 +553,7 @@ def build_root(sh):
     b.Dv("SMF15", "D14", 63.5, y_c1, f="r", note="ESD protection on 260 mm W03 cable (contact 1)")
     b.gnd(63.5, y_c1 + 7.62)
     b.Rh("R5", "100", 76.2, y_c1, f="a")
-    b.lab("ES_GATE", 83.82, y_c1, "R")
+    b.lab("ES_PULL", 83.82, y_c1, "R")
 
     # +12V_SW clamp / freewheel / bleed / bulk / F4 30 A / J5 XT30 (W05)
     b.Dv("SMF15", "D4", 104.14, y_es, f="r", note="Inductive turn-off clamp on +12V_SW")
@@ -615,7 +635,7 @@ def build_root(sh):
     b.w(f3.P(2), (241.3, 246.38))
     b.lab("VBAT_IN", 241.3, 246.38, "R")
 
-    b.text("CONTACT 1 (J3.1-2) closed holds Q3 on; open or unplugged cuts +12V_SW without any logic or firmware.\n"
+    b.text("CONTACT 1 (J3.1-2) closed holds Q3 on; open or unplugged cuts +12V_SW without any logic or firmware (Q6/D16: fast off, R33: slow on).\n"
            "CONTACT 2 (J3.3-4) closed gives ESTOP_OK = high (~3.0 V, released) to Core Board H J7.1 / GPIO42; Core Board H\n"
            "resets all port latches in hardware while ESTOP_OK is low. Low = pressed, W03/W07b/W07 open, contact-2 wires\n"
            "shorted to GND or to contact 1 (button released), or +3V3 missing. Firmware must compare both paths.\n"

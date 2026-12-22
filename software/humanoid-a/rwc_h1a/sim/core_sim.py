@@ -50,7 +50,7 @@ class SimCore:
     LOST_S, BACK_S = 0.25, 0.5          # 舵机多久没应答算失联、应答多久算回来
     CONFIRM_S = 10.0                    # 按确认键的时限
     FOLD_S = 8.0                        # 低电收臂最多用多久，之后断力
-    RAIL_OFF_S = 3.0                    # 急停按下后，12 V 多久还在就算切断路径坏了（母线电容放电约 1.5 s）
+    RAIL_OFF_S = 3.0                    # 急停按下后，12 V 多久还在就算切断路径坏了（母线电容放电最坏约 1.2 s）
     RAIL_GONE_S = 0.2                   # 检测线说没按、12 V 却没了，持续这么久就当急停处理
     BENCH_S = 600.0                     # 检修模式最长多久
 
@@ -824,10 +824,10 @@ class SimCore:
             self._sys_event("safe_stop", -1, cause="battery", vbat=v)
         if self.fold_t is None:
             return
-        # 先把手臂慢慢垂到身侧，再断力：断了力手臂会自己掉下来。电压跌穿底线就不等了
+        # 先把手臂慢慢垂到身侧，再断力：断了力手臂会自己掉下来。电压跌穿底线就不等了；读数 ≤ 1 V 是采样断线，照样先收臂
         self.fold_t += dt
         arms = [p.module for p in self.ports.values() if isinstance(p.module, M.ArmSim) and p.module.torque]
-        if floor or self.fold_t >= self.FOLD_S or all(a.fold == "done" and not a.settle for a in arms):
+        if (floor and live) or self.fold_t >= self.FOLD_S or all(a.fold == "done" and not a.settle for a in arms):
             self.fold_t = None
             for prt in self.ports.values():
                 if prt.module:

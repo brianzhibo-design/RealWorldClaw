@@ -14,6 +14,7 @@
 | `Q1`、`Q2`、`Q3` | `SQJ409EP` | Vishay Doc `77707` | `PowerPAK_SO-8L_Single`（`1..3=S, 4=G, 5=D`） | `-40 V` `V_DS`、**`±20 V` `V_GS`**（安全适配 3S `12.6 V` + 12 V 稳压管）、`-60 A`、`7.0 mΩ @ -10 V` |
 | `D2`、`D5` | `SS54` | Vishay Doc `88885` | `D_SMC`（DO-214AB） | `40 V / 5 A` 功率肖特基（`1=K, 2=A`），充电防倒灌与 `+12V_SW` 感性续流 |
 | `D3`、`D10`、`D11` | `BZT52C12` | Vishay Doc `85760` | `D_SOD-123` | `12 V / 500 mW` 稳压管（`1=K, 2=A`），钳位 `Q1/Q2/Q3` `|V_GS| ≤ 12 V` |
+| `Q6`、`D16` | `MMBT3904`、`1N4148W` | 引脚按手册摘录核对，未看全文 | `SOT-23`（`1=B, 2=E, 3=C`）、`D_SOD-123`（`1=K, 2=A`） | 急停时让 `Q3` 快速关断；与 `R33 = 330 kΩ` 配合，松开时慢速导通 |
 | `D1`、`D4`、`D9`、`D14`、`D15` | `SMF15A` | Vishay Doc `85881` | `D_SOD-123F` | `V_RWM = 15 V`、`V_BR = 16.7–18.5 V`、`V_C = 24.4 V` |
 
 ## 连接器总表（对照 `bom/cables.csv` 与 `core-board-h`）
@@ -22,7 +23,7 @@
 |---|---|---|---|---|
 | `J1` | `W01` | `XT60`（母，板端） | 电池组 `3S3P 18650` | `1: BAT_IN`（9.0–12.6 V），`2: GND` |
 | `J2` | `W02` | `XH2.54-2P` | 背部充电座 `DC5521`（12.6 V 2 A） | `1: CHG_IN`，`2: GND`（共口 BMS，关机可充） |
-| `J3` | `W03` | `XH2.54-4P` | 急停按钮 `22 mm`，2 组常闭触点（强制断开型，小电流镀金触点，最小负载 ≤ `9 V / 1 mA`） | `1: ESTOP_SW_N`，`2: GND`（触点 1，控制 `Q3`）；`3: ES2_FEED`，`4: ES2_LINE`（触点 2，产生 `ESTOP_OK`）。闭合=运行，断开=急停 |
+| `J3` | `W03` | `XH2.54-4P` | 急停按钮 `XB4BS8444`（`22 mm`，2 组常闭触点，强制断开型，最小负载须 ≤ `9 V / 1 mA`） | `1: ESTOP_SW_N`，`2: GND`（触点 1，控制 `Q3`）；`3: ES2_FEED`，`4: ES2_LINE`（触点 2，产生 `ESTOP_OK`）。闭合=运行，断开=急停 |
 | `J4` | `W04` | `PH2.0-4P` | 电源键 `16 mm` 带灯自锁 | `1: PWR_SW_N`，`2: GND`，`3: PWR_LED_A`，`4: GND` |
 | `J5` | `W05` | `XT30`（30 A） | 核心板 H `J1`（12 V 主路） | `1: V12_OUT`（`+12V_SW`），`2: GND` |
 | `J6` | `W06` | `XT30` | 树莓派 5 USB-C（5 V 5 A） | `1: V5_PI_OUT`（`+5V_PI`），`2: GND` |
@@ -40,12 +41,12 @@
 | 路径 | 说明 |
 |---|---|
 | `power-board.kicad_pro` | KiCad 工程文件（version 1） |
-| `power-board.kicad_sch` | 单页 A2 原理图（`version 20260306` / `10.0`）：**109** 个器件实例（含 10 个测试点、4 个 M3 安装孔）、**45** 条网络、**268** 个引脚、`0 TBD-PINOUT` |
-| `sym-lib-table`、`lib/` | 项目符号库 `RWC_Power_H.kicad_sym`（13 个符号，全部使用，`unused=0`）与来源/许可说明 |
-| `tools/` | 仅依赖 Python 3 标准库的确定性生成器（`build.py`、`build_lib.py`、`draw_svg.py`）与独立校验器（`verify_sch.py`） |
-| `exports/pinout.csv` | 全部 268 个引脚的展平引脚表（`0 TBD-PINOUT`，LF 换行） |
-| `exports/netlist-draft.csv` | 展平网络表（45 条网络，LF 换行） |
-| `exports/bom-draft.csv` | 草案物料表（68 行：94 件贴片/插件 + 1 件 `DNP` `J10` = 95 件；不含 10 个测试点与 4 个安装孔；**未定价，未并入 `hardware/humanoid-a/bom/`**） |
+| `power-board.kicad_sch` | 单页 A2 原理图（`version 20260306` / `10.0`）：**112** 个器件实例（含 10 个测试点、4 个 M3 安装孔）、**47** 条网络、**275** 个引脚、`0 TBD-PINOUT` |
+| `sym-lib-table`、`lib/` | 项目符号库 `RWC_Power_H.kicad_sym`（15 个符号，全部使用，`unused=0`）与来源/许可说明 |
+| `tools/` | 仅依赖 Python 3 标准库的确定性生成器（`build.py`、`build_lib.py`、`draw_svg.py`）、独立校验器（`verify_sch.py`）与 `Q3` 开关发热计算（`q3_switching.py`） |
+| `exports/pinout.csv` | 全部 275 个引脚的展平引脚表（`0 TBD-PINOUT`，LF 换行） |
+| `exports/netlist-draft.csv` | 展平网络表（47 条网络，LF 换行） |
+| `exports/bom-draft.csv` | 草案物料表（71 行：97 件贴片/插件 + 1 件 `DNP` `J10` = 98 件；不含 10 个测试点与 4 个安装孔；**未定价，未并入 `hardware/humanoid-a/bom/`**） |
 | `exports/block-diagram.svg` | 系统方框图（含顶部 ERC PASS / 仅原理图横幅与底部 XT30 防混插警告） |
 
 ## 如何运行结构校验、KiCad ERC 与重新生成
@@ -66,4 +67,4 @@ kicad-cli sch erc --severity-all --exit-code-violations power-board.kicad_sch
 python3 -B hardware/humanoid-a/electronics/verify_all.py --erc --erc-boards power-board
 ```
 
-当前实测结果（KiCad `10.0.9`）：**`0 errors, 0 warnings`**，`verify_sch.py` **`0 errors, 0 warnings`**（含 11 针跨板逐脚核对、21 种急停工况和 28 种单个元件故障、`J3` 全部两线短接的直流仿真，均在 `12.6 V` 与 `9.0 V` 下计算）。**本目录仍无 PCB 布线、无 Gerber、无 PnP；在完成 PCB 布线与 DRC 之前，严禁制板、贴片或通电。**
+当前实测结果（KiCad `10.0.9`）：**`0 errors, 0 warnings`**，`verify_sch.py` **`0 errors, 0 warnings`**（含 11 针跨板逐脚核对、21 种急停工况和 30 种单个元件故障、`J3` 全部两线短接的直流仿真，均在 `12.6 V` 与 `9.0 V` 下计算）。**本目录仍无 PCB 布线、无 Gerber、无 PnP；在完成 PCB 布线与 DRC 之前，严禁制板、贴片或通电。**

@@ -12,7 +12,7 @@ C5,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1
 C6,100n,Device:C,/,1,,passive,VBAT_PRE_IN,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C6,100n,Device:C,/,2,,passive,VBAT_PRE,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C7,10n,Device:C,/,1,,passive,VBAT_PRE,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C7,10n,Device:C,/,2,,passive,ES_GATE,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C7,10n,Device:C,/,2,,passive,ES_PULL,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C8,220u,Device:C,/,1,,passive,VBAT_5V_IN,verified-core-board-lib,Capacitor_SMD:CP_Elec_10x10
 C8,220u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:CP_Elec_10x10
 C9,100n,Device:C,/,1,,passive,VBAT_5V_IN,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
@@ -77,6 +77,8 @@ D14,SMF15A,RWC_Power_H:SMF15A,/,1,A1,passive,ESTOP_SW_N,verified-datasheet,Diode
 D14,SMF15A,RWC_Power_H:SMF15A,/,2,A2,passive,GND,verified-datasheet,Diode_SMD:D_SOD-123F
 D15,SMF15A,RWC_Power_H:SMF15A,/,1,A1,passive,ES2_LINE,verified-datasheet,Diode_SMD:D_SOD-123F
 D15,SMF15A,RWC_Power_H:SMF15A,/,2,A2,passive,GND,verified-datasheet,Diode_SMD:D_SOD-123F
+D16,1N4148W,RWC_Power_H:1N4148W,/,1,K,passive,ES_GATE,verified-datasheet,Diode_SMD:D_SOD-123
+D16,1N4148W,RWC_Power_H:1N4148W,/,2,A,passive,ES_BOOST,verified-datasheet,Diode_SMD:D_SOD-123
 F1,30A,Device:Fuse,/,1,,passive,BAT_IN,verified-core-board-lib,Fuse:Fuseholder_Blade_Mini_Keystone_3568
 F1,30A,Device:Fuse,/,2,,passive,VBAT_FUSED,verified-core-board-lib,Fuse:Fuseholder_Blade_Mini_Keystone_3568
 F2,3A,Device:Fuse,/,1,,passive,CHG_IN,verified-core-board-lib,Fuse:Fuse_1206_3216Metric
@@ -149,6 +151,9 @@ Q4,2N7002,Transistor_FET:2N7002,/,3,D,passive,ES_INV_N,verified-core-board-lib,P
 Q5,2N7002,Transistor_FET:2N7002,/,1,G,input,ES_INV_N,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
 Q5,2N7002,Transistor_FET:2N7002,/,2,S,passive,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
 Q5,2N7002,Transistor_FET:2N7002,/,3,D,passive,ESTOP_OK_INT,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23
+Q6,MMBT3904,RWC_Power_H:MMBT3904,/,1,B,passive,ES_PULL,verified-datasheet,Package_TO_SOT_SMD:SOT-23
+Q6,MMBT3904,RWC_Power_H:MMBT3904,/,2,E,passive,ES_BOOST,verified-datasheet,Package_TO_SOT_SMD:SOT-23
+Q6,MMBT3904,RWC_Power_H:MMBT3904,/,3,C,passive,VBAT_PRE,verified-datasheet,Package_TO_SOT_SMD:SOT-23
 R1,2m,Device:R,/,1,,passive,VBAT_PRE_IN,verified-core-board-lib,Resistor_SMD:R_2512_6332Metric
 R1,2m,Device:R,/,2,,passive,VBAT_PRE,verified-core-board-lib,Resistor_SMD:R_2512_6332Metric
 R2,100k,Device:R,/,1,,passive,Q1_G,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
@@ -156,9 +161,9 @@ R2,100k,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_10
 R3,100k,Device:R,/,1,,passive,VBAT_RAW,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R3,100k,Device:R,/,2,,passive,PWR_GATE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R4,8.2k,Device:R,/,1,,passive,VBAT_PRE,verified-core-board-lib,Resistor_SMD:R_0805_2012Metric
-R4,8.2k,Device:R,/,2,,passive,ES_GATE,verified-core-board-lib,Resistor_SMD:R_0805_2012Metric
+R4,8.2k,Device:R,/,2,,passive,ES_PULL,verified-core-board-lib,Resistor_SMD:R_0805_2012Metric
 R5,100,Device:R,/,1,,passive,ESTOP_SW_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
-R5,100,Device:R,/,2,,passive,ES_GATE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R5,100,Device:R,/,2,,passive,ES_PULL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R6,1k,Device:R,/,1,,passive,+12V_SW,verified-core-board-lib,Resistor_SMD:R_1206_3216Metric
 R6,1k,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_1206_3216Metric
 R7,10k,Device:R,/,1,,passive,ES2_LINE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
@@ -207,6 +212,8 @@ R31,560,Device:R,/,1,,passive,VBAT_PRE,verified-core-board-lib,Resistor_SMD:R_20
 R31,560,Device:R,/,2,,passive,ES2_FEED,verified-core-board-lib,Resistor_SMD:R_2010_5025Metric
 R32,470,Device:R,/,1,,passive,ES2_LINE,verified-core-board-lib,Resistor_SMD:R_1206_3216Metric
 R32,470,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_1206_3216Metric
+R33,330k,Device:R,/,1,,passive,ES_PULL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R33,330k,Device:R,/,2,,passive,ES_GATE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 TP1,VBAT_PRE,Connector:TestPoint,/,1,1,passive,VBAT_PRE,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP2,+12V_SW,Connector:TestPoint,/,1,1,passive,+12V_SW,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP3,+5V_PI,Connector:TestPoint,/,1,1,passive,+5V_PI,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm

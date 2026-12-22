@@ -415,13 +415,18 @@ class FwHardware(FwCase):
         self.assertGreater(v["opening"], 35.0)
 
     async def test_vbat_drop_to_zero_triggers_safe_stop(self):
-        """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT 断力并拦截 resume 直到恢复。"""
+        """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT，垂好手臂后断力，并拦截 resume 直到恢复。"""
         self.core.set_vbat(0.0)
         await asyncio.sleep(0.08)
         self.assertEqual(self.core.safe_stop, set())                         # 断 0.1 s 不算
         await asyncio.sleep(0.3)
         self.assertIn("battery", self.core.safe_stop)
-        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
+        def torque():
+            return [self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)]
+        t0 = asyncio.get_running_loop().time()
+        while any(torque()) and asyncio.get_running_loop().time() - t0 < 8.5:    # 先把手臂垂好，最多 8 s
+            await asyncio.sleep(0.05)
+        self.assertEqual(torque(), [0] * 5)
         with self.assertRaises(CoreError) as cm:
             await self.c.port_ctrl("resume")
         self.assertEqual(cm.exception.code, F.E_SAFE_STOP)

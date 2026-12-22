@@ -2,7 +2,7 @@
 
 - Power rail symbols (VBAT_PRE, +12V_SW, +5V_PI, +5V_CORE) are derived from embedded
   power:+5V inside hardware/core-board/core-board.kicad_sch (KiCad 10, CC BY-SA 4.0).
-- Diode symbols (SMF15A, SS54, BZT52C12) are derived from embedded KiCad 10 2-pin diode
+- Diode symbols (SMF15A, SS54, BZT52C12, 1N4148W) are derived from embedded KiCad 10 2-pin diode
   symbols and locked to verified manufacturer datasheets (0 TBD-PINOUT).
 - Active power symbols (SQJ409EP, TPS568230RJER) use exact package pinouts verified
   against official Vishay/TI datasheets and KiCad 10 standard footprints (0 TBD-PINOUT).
@@ -158,6 +158,25 @@ def build(out_path, core_board_dir):
         desc="12 V 500 mW Zener gate-clamp diode (1=K, 2=A), SOD-123 (Vishay Doc 85760)",
         footprint="Diode_SMD:D_SOD-123",
         datasheet="https://www.vishay.com/docs/85760/bzt52ser.pdf",
+        pin_verified="verified-datasheet",
+    ))
+
+    syms.append(_derive_from_embedded(
+        core_sch, "Diode:ESD5Zxx", "1N4148W",
+        desc="75 V 150 mA silicon switching diode (1=K, 2=A), SOD-123",
+        footprint="Diode_SMD:D_SOD-123",
+        datasheet="https://www.vishay.com/docs/85748/1n4148w.pdf",
+        pin_verified="verified-datasheet",
+    ))
+    syms.append(_box_symbol(
+        "MMBT3904", "Q", 5.08,
+        left_pins=[("1", "B", "passive")],
+        right_pins=[],
+        top_pins=[("3", "C", "passive")],
+        bot_pins=[("2", "E", "passive")],
+        footprint="Package_TO_SOT_SMD:SOT-23",
+        datasheet="https://www.farnell.com/datasheets/454047.pdf",
+        desc="NPN transistor 40 V 200 mA (1=B, 2=E, 3=C), SOT-23",
         pin_verified="verified-datasheet",
     ))
 

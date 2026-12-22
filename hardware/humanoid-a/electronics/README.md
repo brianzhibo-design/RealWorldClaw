@@ -14,19 +14,19 @@
 | B 面三件套（焊盘板、电源焊盘板、凸边板） | 整机 ×6 套 | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`AB-draft-0.2`，第 3 页，`0 TBD-PINOUT`） | 1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边（0 网络）；`DET` 直接地；可选 `DNP` `DS28E07P+`（TSOC-6，`1=GND 2=IO 3–6=NC`）；`PB1` 封装 XY 坐标临时；**无 PCB/Gerber/PnP** |
 | **头部板**（Head Board） | 整机 ×1 | [`head-board/`](head-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`HD-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `50×40 mm`（`F30`）；`USB2514B-AEZC` 完整 37 脚（`DN1=OV2735`、`DN2=LCD-2.8`、`DN3=USB TO AUDIO`、`~OCS1..4` 上拉）、`ABM8`（27 pF）、`S7/S8` 总线、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
 | **臂板**（Arm Board） | 整机 ×2 | [`arm-board/`](arm-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`A-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `30×56 mm`（冻结 `F32` `48.0 mm` 孔距）；腕口 `TPS259824LNRGER`（4.01 A，2-EP + `U16`/`Q1` `PG` 门控）/`TPS2557DRBR`（1.35 A nom）/`TS3USB221DRCR`、组合预断门控、`TCA9534PWR`（`0x20`）、`USB2514B-AEZC`、`DS28E07P+`；**无 PCB/Gerber/PnP** |
-| **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`BA-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、ST `LSM6DSLTR`（LGA-14L，I²C `0x6A`，`WHO_AM_I=0x6A`，`core.cpp:1102–1103`）、感知主板接口 `J5`（`W54`）、可选 `DNP` `DN4` USB、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
+| **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`BA-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、ST `LSM6DSLTR`（LGA-14L，I²C `0x6A`，`WHO_AM_I=0x6A`，`core.cpp:1102–1103`）、感知主板接口 `J5`（`W54`，`GH1.25-7P`，5 V 预算 800 / 1100 mA 含感知主板）、可选 `DNP` `DN4` USB、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
 | **夹爪板（P1）**（Hand P1 Board） | 整机 ×2 | [`hand-p1-board/`](hand-p1-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`P1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `S6` 夹爪舵机、Nuvoton `NAU7802SGI` 24 位 ADC（SOP-16 真实 16 脚，`0x2A`，**须接 2 kg 称重梁**）、无外部 NTC（温度读 `S6` 内部 `0x3F`）、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
 | **V1 吸盘手控制板**（Hand V1 Board） | 选配 ×1 | [`hand-v1-board/`](hand-v1-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`V1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | ST `STM32G030F6P6` 智能模块 MCU（I²C1 `0x40` + 私有 I²C2 AF6 `INA219` `0x45`，**固件尚未入库**）、370 泵 + **常开**电磁阀 `AO3400A`（`1G/2S/3D`）+ `SS34`（`100 kΩ` 下拉断电泄压）、`XGZP6847A` 真空传感器、NTC、`DS28E07P+`；**无 PCB/Gerber/PnP** |
 | **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`），`DS28E07P+` TSOC-6 + 原创 6 焊盘边缘封装；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；固件 `wrist_needs_12v`（`core.cpp:77,985,1291,1417`）保持腕口 `12 V` 断开，仍建议 `B2` 物理绝缘；**无 PCB/Gerber/PnP** |
 | **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`），`RWC_Passive_ID` 符号库与封装保持纯 **CERN-OHL-W-2.0**；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；**无 PCB/Gerber/PnP** |
-| **感知系统**（Guard Board） | 整机 ×1 套 | [`guard-board/`](guard-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`G-draft-0.1`，3 页，`0 TBD-PINOUT`） | 感知主板 ×1（`RP2040`，腰口 I²C 从机 `0x30`）、领圈半环 ×2（`TCA9548A` + 共 12 只 `VL53L5CX` 小板）、边沿小板 ×8（`VL53L4CD`）、防撞圈 4 路闭合回路；两只传感器的引脚来自公开的开源板，不是原厂手册；**固件尚未编写，无 PCB/Gerber/PnP** |
+| **感知系统**（Guard Board） | 整机 ×1 套 | [`guard-board/`](guard-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`G-draft-0.1`，3 页，`0 TBD-PINOUT`） | 感知主板 ×1（`RP2040`，腰口 I²C 从机 `0x30`）、领圈半环 ×2（`TCA9548A` + 共 12 只 `VL53L5CX` 小板）、边沿小板 ×8（`VL53L4CD`）、防撞圈 4 路闭合回路；两只传感器的引脚已对 ST 手册核过（`DS13754` Rev 2、`DS13812` Rev 8，前者不是最新版）；5 V 典型 0.60 A、最大 0.93 A（计算值）；**固件尚未编写，无 PCB/Gerber/PnP** |
 
 ## `TBD-PINOUT` 与 ERC 汇总（10 个工程）
 
 | 工程 | 器件数 | 网络数 | `TBD-PINOUT`（符号 / 实例） | 结构校验（Err / Warn） | KiCad `10.0.9` ERC |
 |---|---:|---:|---:|---:|---|
 | `core-board-h` | 443 | 236 | **0 / 0** | 0 / 4 | **PASS (`0e / 0w`)** |
-| `power-board` | 109 | 45 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
+| `power-board` | 112 | 47 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
 | `port-boards-ab` | 32 | 22 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
 | `arm-board` | 109 | 60 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
 | `head-board` | 60 | 38 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
@@ -34,8 +34,8 @@
 | `hand-p1-board` | 42 | 18 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
 | `hand-v1-board` | 55 | 23 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
 | `passive-id-board` | 10 | 9 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
-| `guard-board` | 135 | 107 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
-| **合计** | **893** | **462** | **0 / 0** | **0 / 4** | **9/9 ERC PASS（0e/0w）** |
+| `guard-board` | 137 | 107 | **0 / 0** | 0 / 0 | **PASS (`0e / 0w`)** |
+| **合计** | **1040** | **573** | **0 / 0** | **0 / 4** | **10/10 ERC PASS（0e/0w）** |
 
 > 注：全部 10 个工程已清零所有 `TBD-PINOUT` 并通过实机 `kicad-cli 10.0.9` ERC（`0 errors, 0 warnings`）。`core-board-h` 的 4 条结构校验警告为 ESP32-S3 启动配置脚（`GPIO0`/`3`/`45`/`46`）人工核对提醒。**本目录仍为原理图阶段，不含任何 PCB 布线、Gerber 或贴片坐标文件。**
 
@@ -67,8 +67,8 @@ python3 -B hardware/humanoid-a/electronics/verify_all.py --erc  # 追加 KiCad 1
   - 颈口上行（`W20`）：`port-boards-ab JB1/JB2` ↔ `head-board J1A/J1B`（`14` 针；`DN1` 固定接 `OV2735` 匹配 `deploy/99-rwc.rules`）
 - **A/B 面口板 ↔ 底盘板 A**（`W50` 14 针由 `base-board-a/tools/verify_sch.py` 逐脚校验）：
   - 腰口上行（`W50`）：`port-boards-ab JB1/JB2` ↔ `base-board-a J1A/J1B`（`14` 针；4 路轮舵机星形并联同一条 `BUS_SERVO`）
-- **底盘板 A ↔ 感知主板**（`W54` 7 针由两边的 `tools/verify_sch.py` 逐脚校验）：
-  - `base-board-a J5` ↔ `guard-board J1`（`1–2:+5V, 3–4:GND, 5:I2C_SDA, 6:I2C_SCL, MP:GND`；从机地址 `0x30`，上拉只在核心板 H）；`W55`、`W56` 两端都在 `guard-board` 工程内，由它自己的脚本校验
+- **底盘板 A ↔ 感知主板**（`W54` 7 针加焊片由两边的 `tools/verify_sch.py` 逐脚校验）：
+  - `base-board-a J5` ↔ `guard-board J1`（`GH1.25-7P`：`1–2:+5V, 3–4:GND, 5:I2C_SDA, 6:I2C_SCL, 7:GND, MP:GND`；3.3 V 的 `W56` 是 6 针，两种互相插不进；从机地址 `0x30`，上拉只在核心板 H）；`W55`、`W56` 两端都在 `guard-board` 工程内，由它自己的脚本校验
 - **A/B 面口板 / 臂板腕口 ↔ 夹爪板 P1**（29 针由 `hand-p1-board/tools/verify_sch.py` 逐脚校验）：
   - 腕口上行（`W40`）：`port-boards-ab JB1/JB2` ↔ `hand-p1-board J1A/J1B`（`14` 针）+ `arm-board J3A/J3B` 腕口链路（`15` 针）
 - **A/B 面口板 / 臂板腕口 ↔ V1 吸盘手控制板**（29 针由 `hand-v1-board/tools/verify_sch.py` 逐脚校验）：

@@ -66,7 +66,7 @@ constexpr float BATT_FLOOR = 9.0f;
 constexpr uint32_t BATT_HOLD_MS = 1000, BATT_FLOOR_MS = 200;
 constexpr uint32_t FOLD_MS = 8000;                // 低电收臂最多用多久，之后断力
 constexpr float FOLD_DEG_S = 45.0f;
-// 急停：按下 3 s 后 12 V 还在 = 切断路径坏了（母线电容放电最坏约 2.1 s）；检测线说没按、12 V 却断了 0.2 s = 当急停处理
+// 急停：按下 3 s 后 12 V 还在 = 切断路径坏了（母线电容放电最坏约 1.2 s）；检测线说没按、12 V 却断了 0.2 s = 当急停处理
 constexpr uint32_t RAIL_OFF_MS = 3000, RAIL_GONE_MS = 200;
 constexpr double BENCH_S = 600.0;                 // 检修模式最长多久
 constexpr uint8_t HF_GUARD = 0x10;                // 身份记录 h_flags（0x43）位 4：底盘装了感知系统
@@ -2610,11 +2610,12 @@ void Core::watch_battery(uint32_t now) {
     sys_event(-1, "safe_stop", kv, 2);
   }
   if (!folding_) return;
-  // 先把手臂慢慢垂到身侧再断力：断了力手臂会自己掉下来。电压跌穿底线就不等了
+  // 先把手臂慢慢垂到身侧再断力：断了力手臂会自己掉下来。电压跌穿底线就不等了；
+  // 读数 ≤ 1 V 不算跌穿：核心板和电机用同一块电池，板子还活着就是采样断线，照样先收臂
   bool folded = true;
   for (const auto& p : ports_)
     if (p.st == PState::Ready && key_is(p, "arm-h1a") && p.torque && (p.fold != 2 || p.settle)) folded = false;
-  if (!folded && !floor && now - t_fold_ < FOLD_MS) return;
+  if (!folded && !(floor && live) && now - t_fold_ < FOLD_MS) return;
   folding_ = false;
   for (auto& p : ports_) if (p.st == PState::Ready) relax(p);
 }

@@ -99,7 +99,7 @@ def write_block_diagram(out_path, banner):
     # Inside board: Row 2 — E-STOP cutoff & sense
     _box(out, 268, 396, 360, 110, "急停触点 1：高边切断（VBAT_PRE → +12V_SW）", [
         "Q3: SQJ409EP（触点 1 闭合才导通，中间没有逻辑和固件）",
-        "R4 8.2 kΩ 触点电流 1.5 mA @ 12.6 V + D3 BZT52C12",
+        "R4 8.2 kΩ（触点 1.5 mA）；Q6/D16 快关，R33 330 kΩ 慢开",
         "D4 SMF15A + D5 SS54 续流 + R6 1 kΩ (1206) + F4 30 A",
         "!单管非安全认证级（非 PL d / SIL 2）",
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
