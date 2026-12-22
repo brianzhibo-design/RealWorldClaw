@@ -111,10 +111,8 @@ export const H1A_SPECS = {
     boardEntriesTotal: 11,
     boardEntriesDrafted: 11,
     kicadProjectsCount: 9,
-    kicadComponentsCount: 855,
-    kicadNetsCount: 444,
-    tbdPinoutSymbols: 42,
-    tbdPinoutInstances: 75,
+    kicadComponentsCount: 893,
+    kicadNetsCount: 462,
     ccBySaH1aSymLibs: 8,
   },
 

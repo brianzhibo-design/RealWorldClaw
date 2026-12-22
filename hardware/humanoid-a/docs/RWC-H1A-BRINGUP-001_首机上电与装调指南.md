@@ -1,6 +1,6 @@
 # RWC-H1A-BRINGUP-001 首机上电与装调指南（草案）
 
-> **DRAFT — 设计阶段（2026-12 设计快照）：从未打印、从未制作物理样机、从未通电实测；全部 9 个 KiCad 10+ 原理图工程均未运行 ERC、含 `TBD-PINOUT` 占位、无 PCB/Gerber/PnP；严禁在未完成第 2 阶段门禁前直接制板或通电。**
+> **DRAFT — 设计阶段（2026-12 设计快照）：从未打印、从未制作物理样机、从未通电实测；全部 9 个 KiCad 10+ 原理图工程已通过 ERC、`TBD-PINOUT` 已清零，但都没有 PCB/Gerber/PnP；严禁在未完成第 2 阶段门禁前直接制板或通电。**
 
 本手册提供 RWC-H1A（人形机器人 A 工程版）首台样机从 3D 打印试件校准、制板前硬门禁、分板限流上电、逐口联调到下地前物理边界验证的完整装调顺序。凡标注“未实测”或“首台实测”的项目均为设计计算值或软件仿真行为，必须以首机实测结果为准。
 
@@ -39,8 +39,8 @@
    python3 -B hardware/humanoid-a/electronics/verify_all.py
    ```
    确认全部 **9/9 工程 PASS**（`0` 错误）、`0` 残留缓存、`LICENSING.md` 中英文 8 个 `CC BY-SA 4.0` 符号库核对通过、以及 `HARNESS-001` 覆盖 `cables.csv` 全部 `38/38` 有效线束。
-2. **清除全部 `TBD-PINOUT` 占位（`42` 工程符号条目 / `75` 实例）**：逐器件对照原厂 PDF 数据手册替换正式引脚与封装（重点核对 `TPS25982` 24 脚、`USB2514B` 36 脚散热焊盘、`NAU7802`、`TCA9534`、`DS28E07` 实选封装、`IMU` 与 `V1` 待定料号）。
-3. **在 KiCad 10+ 跑通 ERC 并完成 PCB**：全部 9 个工程实现 `kicad-cli sch erc --severity-all` 零错误，完成 2/4 层 PCB 布线、DRC、Gerber、钻孔与 PnP 坐标输出。
+2. **复核引脚**：`TBD-PINOUT` 占位已于 2026-12-18 全部清零；制板前由另一个人对照原厂 PDF 数据手册再核一遍引脚与封装（重点核对 `TPS25982` 24 脚、`USB2514B` 36 脚散热焊盘、`NAU7802`、`TCA9534`、`DS28E07` 封装、`LSM6DSLTR` 与 `V1` 控制板各料号）。
+3. **完成 PCB**：全部 9 个工程的 `kicad-cli sch erc --severity-all` 已为零错误，改动后重跑仍须为零；完成 2/4 层 PCB 布线、DRC、Gerber、钻孔与 PnP 坐标输出。
 4. **清零 `HARNESS-001` 第 4 节全部 13 项已知缺口**（见 [`HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)）：重点包括补录 `W25b`、`hand-v1` 内部 4 根线束与 MCU 固件、`passive-id-board` 飞线或改 `B1 UB2` 直贴、将 3× `USB2514B` 计入主 BOM、冻结 `hand-p1`/`hand-v1` 板外形与固定螺钉、以及将 `base-board-a` `C1`（`100u/25V`）由无极性 `Device:C` 改为极性电容符号。
 
 ---
@@ -153,7 +153,7 @@
 - [ ] **Stage 0**：已打印 `K1`（`04-500`）并通过 `6806-2RS` `Φ30.00 ± 0.02 mm`、热熔孔、`RWC-FT1`（硬 ≥ 15 N / 软 ≥ 10 N）复核
 - [ ] **Stage 0**：已购 1 只全向轮实测宽与孔距，仅打印匹配 1 种 `W-SHIM ×4` 并配 `M3×40/45`；已复核 `F24`/`F33` 实物孔距
 - [ ] **Stage 1**：已打印 `M1`（`05-300`）×4 并将底盘稳固架高（四轮离地 `32 mm`、`±2°` 仍 `≥ 26.8 mm`）
-- [ ] **Stage 2**：`verify_all.py` `9/9 PASS`、全部 `42/75` `TBD-PINOUT` 已核对 PDF、KiCad 10+ ERC 归零、PCB/Gerber/PnP 与 `HARNESS-001` 13 项缺口已闭环
+- [ ] **Stage 2**：`verify_all.py` `9/9 PASS`、引脚已由第二人对照 PDF 复核、KiCad 10+ ERC 重跑仍为零、PCB/Gerber/PnP 与 `HARNESS-001` 13 项缺口已闭环
 - [ ] **Stage 3**：1 对 `port-boards-ab` 试制完成，预断时序、`8 A` 温升与 `1 Mbps` TTL / USB 波形通过
 - [ ] **Stage 4**：台式限流电源验证 `power-board` 防反接、急停切断 `+12V_SW`、`VBAT_IN` 保持、`ESTOP_IN ≈ 3.00 V`；已完成 `W05`（`12 V`）vs `W06`/`W06b`（`5 V`）`XT30` 防混插核对
 - [ ] **Stage 5**：限流验证 `core-board-h` 默认全口断电、`DET` 硬件锁存（100 次冷启动 0 误上电 + 跨口隔离）、`1-Wire` 分片 `≤ 8.96 ms`、`/dev/rwc-core` 与 `INA219` `0x45` 应答
