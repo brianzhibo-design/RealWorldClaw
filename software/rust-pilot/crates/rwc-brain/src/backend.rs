@@ -5,7 +5,7 @@
 
 use std::fmt;
 
-use rwc_core::{BrainKind, RobotSnapshot};
+use rwc_core::{ArmState, BrainKind, GripperState, RobotSnapshot};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -158,40 +158,55 @@ pub trait BrainBackend: Send {
     fn parse_response_json(&self, response: &Value) -> Result<BrainAction, BrainError>;
 }
 
-/// Compact deterministic state summary embedded in VLM prompts.
+/// Compact deterministic state summary embedded in VLM prompts. Every measured value reads
+/// `UNKNOWN` or `STALE` while there is no current reading of it.
 pub fn compact_state_summary(s: &RobotSnapshot) -> String {
-    format!(
-        "state={} flags={:?} sim={} hz={:.0} vbat={:.1}V tilt={:.1}deg \
-         L_tcp=({:.0},{:.0},{:.0})mm R_tcp=({:.0},{:.0},{:.0})mm \
-         L_grip={:.0}mm/{:.1}N({}/{:.0}N) R_grip={:.0}mm/{:.1}N({}/{:.0}N) \
-         neck=({:.1},{:.1})deg base_v=({:.0},{:.0},{:.0}) odom=({:.0},{:.0},{:.0})",
+    let tcp = |a: &ArmState| {
+        a.feedback
+            .show(a.tcp_mm, |[x, y, z]| format!("({x:.0},{y:.0},{z:.0})mm"))
+    };
+    let grip = |g: &GripperState| {
+        g.feedback.show(Some(g), |g| {
+            format!(
+                "{:.0}mm/{:.1}N({}/{:.0}N)",
+                g.width_mm,
+                g.force_n,
+                g.kit.as_str(),
+                g.force_cap_n
+            )
+        })
+    };
+    let base = s.base.feedback;
+    let mut out = format!(
+        "state={} flags={:?} sim={} hz={:.0} vbat={:.1}V tilt={} L_tcp={} R_tcp={} \
+         L_grip={} R_grip={} neck={} base_v={} odom={}",
         s.safety_state.banner(),
         s.safety_flags,
         s.simulation,
         s.metrics.actual_hz,
         s.vbat_v,
-        s.base.tilt_deg,
-        s.left_arm.tcp_mm[0],
-        s.left_arm.tcp_mm[1],
-        s.left_arm.tcp_mm[2],
-        s.right_arm.tcp_mm[0],
-        s.right_arm.tcp_mm[1],
-        s.right_arm.tcp_mm[2],
-        s.left_gripper.width_mm,
-        s.left_gripper.force_n,
-        s.left_gripper.kit.as_str(),
-        s.left_gripper.force_cap_n,
-        s.right_gripper.width_mm,
-        s.right_gripper.force_n,
-        s.right_gripper.kit.as_str(),
-        s.right_gripper.force_cap_n,
-        s.head.yaw_deg,
-        s.head.pitch_deg,
-        s.base.vx_mm_s,
-        s.base.vy_mm_s,
-        s.base.wz_deg_s,
-        s.base.odom_x_mm,
-        s.base.odom_y_mm,
-        s.base.odom_yaw_deg,
-    )
+        base.show(Some(s.base.tilt_deg), |t| format!("{t:.1}deg")),
+        tcp(&s.left_arm),
+        tcp(&s.right_arm),
+        grip(&s.left_gripper),
+        grip(&s.right_gripper),
+        s.head
+            .feedback
+            .show(s.head.measured_deg(), |[yaw, pitch]| format!(
+                "({yaw:.1},{pitch:.1})deg"
+            )),
+        base.show(Some(&s.base), |b| format!(
+            "({:.0},{:.0},{:.0})",
+            b.vx_mm_s, b.vy_mm_s, b.wz_deg_s
+        )),
+        base.show(Some(&s.base), |b| format!(
+            "({:.0},{:.0},{:.0})",
+            b.odom_x_mm, b.odom_y_mm, b.odom_yaw_deg
+        )),
+    );
+    if !s.safety_reason.is_empty() {
+        out.push_str(" reason=");
+        out.push_str(&s.safety_reason);
+    }
+    out
 }

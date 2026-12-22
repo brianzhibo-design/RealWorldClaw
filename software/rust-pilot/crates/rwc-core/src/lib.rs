@@ -16,6 +16,7 @@ pub mod servo;
 pub mod sim;
 pub mod state;
 pub mod subprocess;
+pub mod track;
 pub mod traj;
 pub mod transport;
 
@@ -23,7 +24,7 @@ pub use bench::{format_report, run_benchmark, BenchReport, LatencySummary};
 pub use kin::Side;
 pub use loop_ctrl::{
     run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,
-    JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, MAX_HZ, MIN_HZ,
+    JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, E_PENDING, MAX_HZ, MIN_HZ,
 };
 pub use recorder::{EpisodeMetadata, EpisodeRecorder, ModuleManifestRef};
 pub use safety::{
@@ -40,9 +41,10 @@ pub use serial::SerialTransport;
 pub use servo::{ServoOutput, TargetBox, VisualServo, VisualServoConfig};
 pub use sim::SimTransport;
 pub use state::{
-    ArmState, BaseState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, FingertipKit,
-    GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot, SafetyStateName,
+    ArmState, BaseState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback,
+    FingertipKit, GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot, SafetyStateName,
 };
 pub use subprocess::SubprocessTransport;
+pub use track::{ARRIVE_TOL_DEG, FRESH_S};
 pub use traj::{min_jerk, trap_s, AxisInterpolator, VelocityRamp};
 pub use transport::{Transport, TransportError};

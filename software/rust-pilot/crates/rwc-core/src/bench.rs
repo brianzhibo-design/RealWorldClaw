@@ -34,7 +34,7 @@ pub struct BenchReport {
 }
 
 /// Run the full benchmark suite:
-/// - `compute_ticks` unthrottled control ticks (safety + kinematics + interpolators + `SimTransport`)
+/// - `compute_ticks` unthrottled control ticks (safety + readings + tabletop scene + `SimTransport`)
 /// - `paced_ticks` monotonic sleep/spin-yield ticks at `target_hz` (measuring wake jitter)
 /// - `wire_ops` full COBS + CRC-32 + MessagePack `INVOKE` encode/decode round-trips
 pub fn run_benchmark(

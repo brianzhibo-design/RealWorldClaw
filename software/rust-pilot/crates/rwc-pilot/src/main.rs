@@ -261,14 +261,15 @@ fn format_demo_pick_report(r: &DemoPickReport) -> String {
     );
     let _ = writeln!(out, "|---:|---|---|---:|---:|---|---|---|");
     for s in &r.steps {
+        let tcp = s.tcp_mm.map_or_else(
+            || "unknown".to_owned(),
+            |[x, y, z]| format!("({x:+.1}, {y:+.1}, {z:+.1})"),
+        );
         let _ = writeln!(
             out,
-            "| {:.2} | {} | ({:+.1}, {:+.1}, {:+.1}) | {:.1} | {:.2} | ({:+.1}, {:+.1}, {:+.1}) | {} | {} |",
+            "| {:.2} | {} | {tcp} | {:.1} | {:.2} | ({:+.1}, {:+.1}, {:+.1}) | {} | {} |",
             s.t_s,
             s.phase.as_str(),
-            s.tcp_mm[0],
-            s.tcp_mm[1],
-            s.tcp_mm[2],
             s.grip_width_mm,
             s.grip_force_n,
             s.block_pos_mm[0],
@@ -533,6 +534,10 @@ fn main() -> ExitCode {
             "{}",
             rwc_brain::format_status_ribbon(&snap, rwc_core::Side::Right, 20.0)
         );
+        if let Some(why) = &snap.link_error {
+            eprintln!("rwc-pilot: {why}");
+            return ExitCode::FAILURE;
+        }
         if let Some(lim) = limit {
             if start.elapsed() >= lim {
                 break;

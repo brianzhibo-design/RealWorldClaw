@@ -124,24 +124,23 @@ pub const KEYMAP: &[KeyBinding] = &[
 ];
 
 /// High-contrast single-line status ribbon engineered for deterministic desktop-agent OCR.
+///
+/// Every measured value reads `UNKNOWN` or `STALE` while there is no current reading of it.
 pub fn format_status_ribbon(snap: &RobotSnapshot, active_side: Side, step_mm: f64) -> String {
     let flags = if snap.safety_flags.is_empty() {
         "NONE".to_owned()
     } else {
         snap.safety_flags.join(",")
     };
-    let arm = match active_side {
-        Side::Left => &snap.left_arm,
-        Side::Right => &snap.right_arm,
-    };
+    let arm = snap.arm(active_side);
     let grip = match active_side {
         Side::Left => &snap.left_gripper,
         Side::Right => &snap.right_gripper,
     };
-    format!(
+    let base = snap.base.feedback;
+    let mut ribbon = format!(
         "RWC-H1A | STATE={} | SIM={} | HZ={:.0}/{} | P99={:.2}ms | ARM={} | STEP={:.0}mm | \
-         TCP=({:+.0},{:+.0},{:+.0}) | GRIP={:.0}mm {:.1}/{:.0}N({}) | NECK=({:+.0},{:+.0}) | \
-         BASE=({:+.0},{:+.0},{:+.0}) | TILT={:.1} | BIN={}/{} | FLAGS={}",
+         TCP={} | GRIP={} | NECK={} | BASE={} | TILT={} | BIN={}/{} | FLAGS={}",
         snap.safety_state.banner(),
         u8::from(snap.simulation),
         snap.metrics.actual_hz,
@@ -149,23 +148,37 @@ pub fn format_status_ribbon(snap: &RobotSnapshot, active_side: Side, step_mm: f6
         snap.metrics.jitter_p99_us / 1000.0,
         active_side.as_str().to_ascii_uppercase(),
         step_mm,
-        arm.tcp_mm[0],
-        arm.tcp_mm[1],
-        arm.tcp_mm[2],
-        grip.width_mm,
-        grip.force_n,
-        grip.force_cap_n,
-        grip.kit.as_str().to_ascii_uppercase(),
-        snap.head.yaw_deg,
-        snap.head.pitch_deg,
-        snap.base.vx_mm_s,
-        snap.base.vy_mm_s,
-        snap.base.wz_deg_s,
-        snap.base.tilt_deg,
+        arm.feedback
+            .show(arm.tcp_mm, |[x, y, z]| format!("({x:+.0},{y:+.0},{z:+.0})")),
+        grip.feedback.show(Some(grip), |g| format!(
+            "{:.0}mm {:.1}/{:.0}N({})",
+            g.width_mm,
+            g.force_n,
+            g.force_cap_n,
+            g.kit.as_str().to_ascii_uppercase()
+        )),
+        snap.head
+            .feedback
+            .show(snap.head.measured_deg(), |[yaw, pitch]| format!(
+                "({yaw:+.0},{pitch:+.0})"
+            )),
+        base.show(Some(&snap.base), |b| format!(
+            "({:+.0},{:+.0},{:+.0})",
+            b.vx_mm_s, b.vy_mm_s, b.wz_deg_s
+        )),
+        base.show(Some(snap.base.tilt_deg), |t| format!("{t:.1}")),
         snap.scene.blocks_in_bin,
         snap.scene.total_blocks,
         flags,
-    )
+    );
+    if snap.resume_pending {
+        ribbon.push_str(" | RESUME=PRESS CONFIRM BUTTON ON ROBOT");
+    }
+    if !snap.safety_reason.is_empty() {
+        ribbon.push_str(" | REASON=");
+        ribbon.push_str(&snap.safety_reason);
+    }
+    ribbon
 }
 
 /// Overlay calibration descriptor emitted in `SkydiveBridge` metadata.
@@ -199,6 +212,8 @@ pub const STUDIO_PALETTE: OverlayPalette = OverlayPalette {
 };
 
 /// Map a deterministic key name (`"W"`, `"SPACE"`, `"UP"`, etc.) to a [`ControlCommand`].
+///
+/// The neck keys give `None` while the head is still moving or its position is not known.
 pub fn key_to_command(
     key: &str,
     active_side: Side,
@@ -300,26 +315,10 @@ pub fn key_to_command(
             force_n: 6.0,
             speed_mm_s: 20.0,
         },
-        "UP" => ControlCommand::LookAt {
-            yaw_deg: snap.head.yaw_deg,
-            pitch_deg: snap.head.pitch_deg + neck_step,
-            speed_deg_s: 60.0,
-        },
-        "DOWN" => ControlCommand::LookAt {
-            yaw_deg: snap.head.yaw_deg,
-            pitch_deg: snap.head.pitch_deg - neck_step,
-            speed_deg_s: 60.0,
-        },
-        "LEFT" => ControlCommand::LookAt {
-            yaw_deg: snap.head.yaw_deg + neck_step,
-            pitch_deg: snap.head.pitch_deg,
-            speed_deg_s: 60.0,
-        },
-        "RIGHT" => ControlCommand::LookAt {
-            yaw_deg: snap.head.yaw_deg - neck_step,
-            pitch_deg: snap.head.pitch_deg,
-            speed_deg_s: 60.0,
-        },
+        "UP" => snap.head.step_look(0.0, neck_step, 60.0)?,
+        "DOWN" => snap.head.step_look(0.0, -neck_step, 60.0)?,
+        "LEFT" => snap.head.step_look(neck_step, 0.0, 60.0)?,
+        "RIGHT" => snap.head.step_look(-neck_step, 0.0, 60.0)?,
         "FACE:HAPPY" => ControlCommand::SetFace {
             expr: FaceExpr::Happy,
         },
@@ -433,6 +432,7 @@ impl BrainBackend for SkydiveBridge {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::backend::compact_state_summary;
     use crate::mcp::dynamic_tool_schemas;
     use rwc_core::{Controller, SafetyLimits, SimTransport};
 
@@ -471,5 +471,41 @@ mod tests {
         assert_eq!(req["cost"], "zero-api-local-gui");
         let act = bridge.parse_response_json(&json!({"key": "G"})).unwrap();
         assert_eq!(act.tool_calls[0].name, "set_gripper");
+    }
+
+    #[test]
+    fn texts_say_so_when_there_is_no_current_reading() {
+        let mut c = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        let check = |c: &Controller, word: &str| {
+            let snap = c.snapshot();
+            let ribbon = format_status_ribbon(&snap, Side::Right, 20.0);
+            for item in ["TCP", "GRIP", "NECK", "BASE", "TILT"] {
+                let want = format!(" | {item}={word}");
+                assert!(ribbon.contains(&want), "{want} in {ribbon}");
+            }
+            let text = compact_state_summary(&snap);
+            for item in ["tilt", "L_tcp", "R_tcp", "L_grip", "R_grip", "neck", "odom"] {
+                let want = format!(" {item}={word}");
+                assert!(text.contains(&want), "{want} in {text}");
+            }
+            assert!(key_to_command("UP", Side::Right, 20.0, &snap).is_none());
+            ribbon + &text
+        };
+        check(&c, "UNKNOWN"); // not connected yet
+        c.connect().unwrap();
+        let ribbon = format_status_ribbon(&c.snapshot(), Side::Right, 20.0);
+        assert!(!ribbon.contains("UNKNOWN") && !ribbon.contains("STALE"));
+
+        // The E-STOP takes the power from the servos: nothing is read any more.
+        c.execute_estop("test");
+        for _ in 0..20 {
+            c.step_once(0.005).unwrap();
+        }
+        let text = check(&c, "STALE");
+        assert!(text.contains(" | REASON=test") && text.contains(" reason=test"));
     }
 }

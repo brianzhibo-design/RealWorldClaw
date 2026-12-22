@@ -599,8 +599,7 @@ impl TabletopScene {
 
     pub fn snapshot(
         &self,
-        head_yaw_deg: f64,
-        head_pitch_deg: f64,
+        neck_deg: Option<[f64; 2]>,
         locked_block: Option<&str>,
         demo_phase: DemoPhase,
         demo_peak_force_n: f64,
@@ -618,12 +617,9 @@ impl TabletopScene {
                 mass_g: b.mass_g,
                 held_by: b.held_by,
                 in_bin: b.in_bin,
-                camera_box: Self::project_point_box(
-                    b.pos_mm,
-                    b.size_mm,
-                    head_yaw_deg,
-                    head_pitch_deg,
-                ),
+                camera_box: neck_deg.and_then(|[yaw, pitch]| {
+                    Self::project_point_box(b.pos_mm, b.size_mm, yaw, pitch)
+                }),
             })
             .collect();
         SceneSnapshot {

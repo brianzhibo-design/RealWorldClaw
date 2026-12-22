@@ -87,6 +87,10 @@ pub mod safe_bits {
     pub const BATTERY: u8 = 0x04;
     pub const TILT: u8 = 0x08;
     pub const OVER_FORCE: u8 = 0x10;
+    /// The link to the core is gone (closed line, write error).
+    pub const LINK_LOST: u8 = 0x20;
+    /// The core refused or aborted an action, or reported a critical event.
+    pub const CORE_FAULT: u8 = 0x40;
 }
 
 /// Ordered actuator shutdown steps emitted on `E-STOP` (matching `h-core` `safe_stop_all`).
@@ -249,6 +253,12 @@ impl<S> Supervisor<S> {
         }
         if (self.bits & safe_bits::OVER_FORCE) != 0 {
             out.push("over_force".to_owned());
+        }
+        if (self.bits & safe_bits::LINK_LOST) != 0 {
+            out.push("link_lost".to_owned());
+        }
+        if (self.bits & safe_bits::CORE_FAULT) != 0 {
+            out.push("core_fault".to_owned());
         }
         out
     }
@@ -636,8 +646,10 @@ impl SafetyMachine {
         receipt
     }
 
+    /// Transition to `Fault`. A latched E-STOP stays an E-STOP and only gains the flag.
     pub fn enter_fault(&mut self, bit: u8, reason: impl Into<String>) {
-        if matches!(self, Self::EStopped(_)) {
+        if let Self::EStopped(s) = self {
+            s.bits |= bit;
             return;
         }
         let placeholder = SafetyMachine::new(*self.limits());

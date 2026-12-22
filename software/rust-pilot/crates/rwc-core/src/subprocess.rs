@@ -4,17 +4,17 @@
 //! listens on two loopback TCP sockets: `<fport>` for raw COBS+`0x00` frames and `<cport>`
 //! for line-oriented hardware-simulation commands (`attach`, `detach`, `estop`, `confirm`, `quit`).
 
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use rwc_proto::{frame_parse, Deframer, Frame};
+use rwc_proto::{Deframer, Frame};
 
 use crate::kin::Side;
 use crate::sim::SimTransport;
-use crate::transport::{Transport, TransportError};
+use crate::transport::{read_frames, write_frame, Transport, TransportError};
 
 pub struct SubprocessTransport {
     child: Child,
@@ -119,39 +119,11 @@ impl Transport for SubprocessTransport {
     }
 
     fn send_frame(&mut self, frame: &Frame) -> Result<(), TransportError> {
-        let wire = frame.to_wire()?;
-        let mut offset = 0usize;
-        while offset < wire.len() {
-            match self.frame_stream.write(&wire[offset..]) {
-                Ok(0) => return Err(TransportError::Disconnected),
-                Ok(k) => offset += k,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    std::thread::yield_now();
-                }
-                Err(e) => return Err(TransportError::Io(e)),
-            }
-        }
-        Ok(())
+        write_frame(&mut self.frame_stream, frame)
     }
 
     fn poll_frames(&mut self) -> Result<Vec<Frame>, TransportError> {
-        let mut buf = [0u8; 4096];
-        let mut out = Vec::new();
-        loop {
-            match self.frame_stream.read(&mut buf) {
-                Ok(0) => return Err(TransportError::Disconnected),
-                Ok(n) => {
-                    self.deframer.feed(&buf[..n], |raw| {
-                        if let Ok(fr) = frame_parse(raw) {
-                            out.push(fr);
-                        }
-                    });
-                }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                Err(e) => return Err(TransportError::Io(e)),
-            }
-        }
-        Ok(out)
+        read_frames(&mut self.frame_stream, &mut self.deframer)
     }
 
     fn frame_errors(&self) -> u32 {

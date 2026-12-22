@@ -263,58 +263,80 @@ pub struct LeRobotExportReport {
     pub episodes: Vec<EpisodeExportSummary>,
 }
 
-/// Extract the 25-D `observation.state` vector from a [`RobotSnapshot`].
-pub fn extract_observation_state(snap: &RobotSnapshot) -> [f64; OBS_STATE_DIM] {
+/// Both grippers and the base were read back a moment ago.
+fn rest_is_fresh(snap: &RobotSnapshot) -> bool {
     [
-        snap.left_arm.q_deg[0],
-        snap.left_arm.q_deg[1],
-        snap.left_arm.q_deg[2],
-        snap.left_arm.q_deg[3],
-        snap.left_arm.q_deg[4],
-        snap.right_arm.q_deg[0],
-        snap.right_arm.q_deg[1],
-        snap.right_arm.q_deg[2],
-        snap.right_arm.q_deg[3],
-        snap.right_arm.q_deg[4],
-        snap.left_arm.tcp_mm[0],
-        snap.left_arm.tcp_mm[1],
-        snap.left_arm.tcp_mm[2],
-        snap.right_arm.tcp_mm[0],
-        snap.right_arm.tcp_mm[1],
-        snap.right_arm.tcp_mm[2],
+        snap.left_gripper.feedback,
+        snap.right_gripper.feedback,
+        snap.base.feedback,
+    ]
+    .iter()
+    .all(|f| f.is_fresh())
+}
+
+/// Extract the 25-D `observation.state` vector from a [`RobotSnapshot`]. Everything but the base
+/// speeds is measured, see [`rwc_core::BaseState`]; `None` while anything has no current reading.
+pub fn extract_observation_state(snap: &RobotSnapshot) -> Option<[f64; OBS_STATE_DIM]> {
+    let (left, right) = (&snap.left_arm, &snap.right_arm);
+    let (lq, rq) = (left.q_deg?, right.q_deg?);
+    let (lt, rt) = (left.tcp_mm?, right.tcp_mm?);
+    let [yaw, pitch] = snap.head.measured_deg()?;
+    rest_is_fresh(snap).then_some([
+        lq[0],
+        lq[1],
+        lq[2],
+        lq[3],
+        lq[4],
+        rq[0],
+        rq[1],
+        rq[2],
+        rq[3],
+        rq[4],
+        lt[0],
+        lt[1],
+        lt[2],
+        rt[0],
+        rt[1],
+        rt[2],
         snap.left_gripper.width_mm,
         snap.left_gripper.force_n,
         snap.right_gripper.width_mm,
         snap.right_gripper.force_n,
-        snap.head.yaw_deg,
-        snap.head.pitch_deg,
+        yaw,
+        pitch,
         snap.base.vx_mm_s,
         snap.base.vy_mm_s,
         snap.base.wz_deg_s,
-    ]
+    ])
 }
 
-/// Extract the 17-D `action` vector from a [`RobotSnapshot`].
-pub fn extract_action_vector(snap: &RobotSnapshot) -> [f64; ACTION_DIM] {
-    [
-        snap.left_arm.target_deg[0],
-        snap.left_arm.target_deg[1],
-        snap.left_arm.target_deg[2],
-        snap.left_arm.target_deg[3],
-        snap.left_arm.target_deg[4],
-        snap.right_arm.target_deg[0],
-        snap.right_arm.target_deg[1],
-        snap.right_arm.target_deg[2],
-        snap.right_arm.target_deg[3],
-        snap.right_arm.target_deg[4],
+/// Extract the 17-D `action` vector from a [`RobotSnapshot`]. An axis without a target holds its
+/// measured position; `None` while that is not known.
+pub fn extract_action_vector(snap: &RobotSnapshot) -> Option<[f64; ACTION_DIM]> {
+    let (left, right) = (&snap.left_arm, &snap.right_arm);
+    let l = left.target_deg.or(left.q_deg)?;
+    let r = right.target_deg.or(right.q_deg)?;
+    let [yaw, pitch] = snap.head.target_deg.or(snap.head.measured_deg())?;
+    let [vx, vy, wz] = snap.base.cmd;
+    rest_is_fresh(snap).then_some([
+        l[0],
+        l[1],
+        l[2],
+        l[3],
+        l[4],
+        r[0],
+        r[1],
+        r[2],
+        r[3],
+        r[4],
         snap.left_gripper.width_mm,
         snap.right_gripper.width_mm,
-        snap.head.yaw_deg,
-        snap.head.pitch_deg,
-        snap.base.vx_mm_s,
-        snap.base.vy_mm_s,
-        snap.base.wz_deg_s,
-    ]
+        yaw,
+        pitch,
+        vx,
+        vy,
+        wz,
+    ])
 }
 
 fn task_prompt_for_block(block_id: &str) -> String {
@@ -424,8 +446,14 @@ pub fn export_lerobot_dataset(
             if should_sample {
                 last_sampled_tick = Some(tick);
                 let snap = ctrl.snapshot();
-                let obs = extract_observation_state(&snap);
-                let act = extract_action_vector(&snap);
+                let (Some(obs), Some(act)) = (
+                    extract_observation_state(&snap),
+                    extract_action_vector(&snap),
+                ) else {
+                    return Err(LeRobotError::Rollout(format!(
+                        "no current reading of every module at tick {tick} of episode {ep}"
+                    )));
+                };
                 let frame_idx = records.len() as u64;
                 let timestamp = ((tick as f64 * dt) * 1_000_000.0).round() / 1_000_000.0;
 
@@ -704,6 +732,22 @@ mod tests {
         assert!(s1.mean.iter().all(|v| v.is_finite()));
         assert!(s1.std.iter().all(|v| v.is_finite()));
         assert_eq!(s1.std, vec![0.0, 0.0]);
+    }
+
+    #[test]
+    fn no_observation_or_action_without_current_readings() {
+        let mut c = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        let snap = c.snapshot();
+        assert_eq!(extract_observation_state(&snap), None);
+        assert_eq!(extract_action_vector(&snap), None);
+        c.connect().unwrap();
+        let snap = c.snapshot();
+        assert!(extract_observation_state(&snap).is_some());
+        assert!(extract_action_vector(&snap).is_some());
     }
 
     #[test]

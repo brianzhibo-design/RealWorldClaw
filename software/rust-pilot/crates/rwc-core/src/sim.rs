@@ -13,6 +13,7 @@ use rwc_proto::{
 
 use crate::kin::{self, Side, BASE_R, POSE_REST};
 use crate::state::FingertipKit;
+use crate::traj::min_jerk;
 use crate::transport::{Transport, TransportError};
 
 const FINRAY_FORCE_MAX: f64 = 8.0;
@@ -25,6 +26,18 @@ struct SimObject {
     stiffness_n_per_mm: f64,
 }
 
+/// The action a port is running. As on `h-core`, it ends with exactly one `ACTION_DONE`.
+#[derive(Debug, Clone)]
+struct SimRun {
+    seq: u16,
+    call_id: String,
+}
+
+/// How a running action ended: status, code and reason of its `ACTION_DONE`.
+type Ending = (&'static str, ErrCode, &'static str);
+const DONE: Ending = ("done", ErrCode::Ok, "");
+const OVER_FORCE: Ending = ("aborted", ErrCode::Limit, "grip_force over limit");
+
 #[derive(Debug, Clone)]
 struct SimPort {
     id: u8,
@@ -35,10 +48,14 @@ struct SimPort {
     torque: bool,
     serial: u32,
     detail: String,
-    // Joints (arm=5, head=2)
+    run: Option<SimRun>,
+    // Joints (arm=5, head=2): one minimum-jerk curve q0 -> q1 per command
     q: [f64; 5],
-    q_target: [f64; 5],
-    speed: f64,
+    dq: [f64; 5],
+    q0: [f64; 5],
+    q1: [f64; 5],
+    t: f64,
+    t_len: f64,
     // Gripper (hand-p1)
     width: f64,
     w_target: f64,
@@ -68,9 +85,13 @@ impl SimPort {
             torque: false,
             serial: 1000 + u32::from(id),
             detail: String::new(),
+            run: None,
             q: [0.0; 5],
-            q_target: [0.0; 5],
-            speed: 45.0,
+            dq: [0.0; 5],
+            q0: [0.0; 5],
+            q1: [0.0; 5],
+            t: 0.0,
+            t_len: 0.0,
             width: OPEN_MM,
             w_target: OPEN_MM,
             force: 0.0,
@@ -89,6 +110,45 @@ impl SimPort {
             ttl_s: 0.0,
             odom: [0.0; 3],
         }
+    }
+
+    /// Stop where the port is now.
+    fn halt(&mut self) {
+        self.t_len = 0.0;
+        self.dq = [0.0; 5];
+        self.g_mode = 0;
+        self.w_target = self.width;
+        self.cmd = [0.0; 3];
+        self.v = [0.0; 3];
+        self.ttl_s = 0.0;
+    }
+
+    /// Plan a new curve from standstill, like `h-core` does for every `move_joints` and `look`.
+    fn plan(&mut self, q1: [f64; 5], speed: f64, t_min_s: f64) {
+        let dmax = (0..5).fold(0.0_f64, |m, k| m.max((q1[k] - self.q[k]).abs()));
+        self.q0 = self.q;
+        self.q1 = q1;
+        self.t = 0.0;
+        self.t_len = (1.875 * dmax / speed).max(t_min_s);
+        self.torque = true;
+    }
+
+    fn step_joints(&mut self, dt_s: f64) -> Option<Ending> {
+        if self.t >= self.t_len {
+            return None;
+        }
+        self.t += dt_s;
+        let s = min_jerk(self.t / self.t_len);
+        for k in 0..5 {
+            let q = self.q0[k] + (self.q1[k] - self.q0[k]) * s;
+            self.dq[k] = (q - self.q[k]) / dt_s;
+            self.q[k] = q;
+        }
+        if self.t < self.t_len {
+            return None;
+        }
+        self.dq = [0.0; 5];
+        Some(DONE)
     }
 }
 
@@ -143,10 +203,6 @@ impl SimTransport {
         for (port, key) in defaults {
             let _ = sim.attach_internal(port, key, false);
         }
-        sim.ports[1].q = POSE_REST;
-        sim.ports[1].q_target = POSE_REST;
-        sim.ports[2].q = POSE_REST;
-        sim.ports[2].q_target = POSE_REST;
         sim
     }
 
@@ -202,6 +258,25 @@ impl SimTransport {
         );
     }
 
+    /// End the action running on `port`, if any.
+    fn finish(&mut self, port: usize, (status, code, reason): Ending) {
+        let Some(run) = self.ports[port].run.take() else {
+            return;
+        };
+        self.push_reply(
+            MsgType::ActionDone,
+            run.seq,
+            flags::FINAL,
+            MpVal::map([
+                ("call_id", MpVal::from(run.call_id)),
+                ("port", MpVal::from(port)),
+                ("status", MpVal::from(status)),
+                ("code", MpVal::from(code as u8)),
+                ("result", MpVal::map([("reason", MpVal::from(reason))])),
+            ]),
+        );
+    }
+
     fn safe_stop_names(&self) -> Vec<String> {
         let mut out = Vec::new();
         if (self.safe_bits & 0x04) != 0 {
@@ -239,13 +314,9 @@ impl SimTransport {
     fn safe_stop_all(&mut self, bit: u8, relax_all: bool) {
         self.safe_bits |= bit;
         self.last_stop_log.clear();
-        for p in &mut self.ports {
-            p.q_target = p.q;
-            p.g_mode = 0;
-            p.w_target = p.width;
-            p.cmd = [0.0; 3];
-            p.v = [0.0; 3];
-            p.ttl_s = 0.0;
+        for port in 0..NPORT {
+            self.finish(port, ("aborted", ErrCode::SafeStop, "safe_stop"));
+            self.ports[port].halt();
         }
         self.last_stop_log.push("zero_wheel_velocities");
         self.last_stop_log.push("halt_trajectories");
@@ -310,15 +381,13 @@ impl SimTransport {
         p.torque = p.output;
         p.kit = FingertipKit::Hard;
         p.detail.clear();
-        p.g_mode = 0;
         p.force = 0.0;
         p.holding = false;
         p.width = OPEN_MM;
-        p.w_target = OPEN_MM;
         if key == "arm-h1a" {
             p.q = POSE_REST;
-            p.q_target = POSE_REST;
         }
+        p.halt();
         if emit_ev {
             self.emit_event(
                 i32::from(port),
@@ -338,11 +407,12 @@ impl SimTransport {
         if idx >= NPORT {
             return Err(TransportError::Protocol(format!("invalid port {port}")));
         }
-        for child in 4..NPORT {
-            if PORT_PARENTS[child] == Some(port) && self.ports[child].state != "empty" {
+        for (child, parent) in PORT_PARENTS.iter().enumerate() {
+            if *parent == Some(port) && self.ports[child].state != "empty" {
                 self.detach_internal(child as u8, emit_ev)?;
             }
         }
+        self.finish(idx, ("aborted", ErrCode::NoModule, "detached"));
         let p = &mut self.ports[idx];
         p.spec = None;
         p.state = "empty";
@@ -350,7 +420,7 @@ impl SimTransport {
         p.output = false;
         p.torque = false;
         p.detail.clear();
-        p.g_mode = 0;
+        p.halt();
         p.force = 0.0;
         p.holding = false;
         if emit_ev {
@@ -498,14 +568,11 @@ impl SimTransport {
             }
             MsgType::StopAll => {
                 let mut stopped = Vec::new();
-                for p in &mut self.ports {
-                    if p.state == "ready" {
-                        p.q_target = p.q;
-                        p.g_mode = 0;
-                        p.w_target = p.width;
-                        p.cmd = [0.0; 3];
-                        p.v = [0.0; 3];
-                        stopped.push(MpVal::from(p.id));
+                for port in 0..NPORT {
+                    if self.ports[port].state == "ready" {
+                        self.finish(port, ("aborted", ErrCode::Ok, "stop_all"));
+                        self.ports[port].halt();
+                        stopped.push(MpVal::from(port));
                     }
                 }
                 self.last_stop_log = vec!["zero_wheel_velocities", "halt_trajectories"];
@@ -538,9 +605,7 @@ impl SimTransport {
                             p.latched = true;
                             p.output = true;
                             p.torque = true;
-                            p.q_target = p.q;
-                            p.cmd = [0.0; 3];
-                            p.v = [0.0; 3];
+                            p.halt();
                         }
                     }
                     self.push_reply(
@@ -589,6 +654,11 @@ impl SimTransport {
                 ("q_s3", MpVal::from(p.q[2])),
                 ("q_s4", MpVal::from(p.q[3])),
                 ("q_s5", MpVal::from(p.q[4])),
+                ("dq_s1", MpVal::from(p.dq[0])),
+                ("dq_s2", MpVal::from(p.dq[1])),
+                ("dq_s3", MpVal::from(p.dq[2])),
+                ("dq_s4", MpVal::from(p.dq[3])),
+                ("dq_s5", MpVal::from(p.dq[4])),
             ]),
             "base-h1a" => MpVal::map([
                 ("odom_x", MpVal::from(p.odom[0])),
@@ -667,41 +737,19 @@ impl SimTransport {
                 ]),
             );
         };
-        if action == "stop" {
-            let p = &mut self.ports[port];
-            p.q_target = p.q;
-            p.g_mode = 0;
-            p.cmd = [0.0; 3];
-            p.v = [0.0; 3];
-            self.push_reply(
-                MsgType::InvokeAck,
-                fr.seq,
-                0,
-                MpVal::map([
-                    ("call_id", MpVal::from(call_id.as_str())),
-                    ("status", MpVal::from("accepted")),
-                    ("applied", MpVal::empty_map()),
-                    ("code", MpVal::from(ErrCode::Ok as u8)),
-                ]),
-            );
-            self.push_reply(
-                MsgType::ActionDone,
-                fr.seq,
-                flags::FINAL,
-                MpVal::map([
-                    ("call_id", MpVal::from(call_id.as_str())),
-                    ("status", MpVal::from("done")),
-                    ("code", MpVal::from(ErrCode::Ok as u8)),
-                ]),
-            );
-            return;
-        }
-        if self.safe_bits != 0 {
+        // These two need no motor output, so a safe stop does not block them.
+        if self.safe_bits != 0 && action != "stop" && action != "set_fingertip_kit" {
             reject(self, ErrCode::SafeStop, "safe_stop active");
             return;
         }
         let get_f = |k: &str| args.and_then(|a| a.get(k)).and_then(MpVal::as_f64);
+        let mut applied = args.cloned().unwrap_or_else(MpVal::empty_map);
+        let mut done_now = false;
         match (key, action.as_str()) {
+            (_, "stop") => {
+                self.ports[port].halt();
+                done_now = true;
+            }
             ("arm-h1a", "move_joints") => {
                 let raw = [
                     get_f("s1").unwrap_or(0.0),
@@ -712,20 +760,27 @@ impl SimTransport {
                 ];
                 let q = kin::clamp_q(raw);
                 let spd = get_f("speed").unwrap_or(45.0).clamp(5.0, 90.0);
-                let p = &mut self.ports[port];
-                p.q_target = q;
-                p.speed = spd;
-                p.torque = true;
+                let t_min = (get_f("duration_ms").unwrap_or(0.0) / 1000.0).max(0.2);
+                self.ports[port].plan(q, spd, t_min);
+                applied = MpVal::map([
+                    ("s1", MpVal::from(q[0])),
+                    ("s2", MpVal::from(q[1])),
+                    ("s3", MpVal::from(q[2])),
+                    ("s4", MpVal::from(q[3])),
+                    ("s5", MpVal::from(q[4])),
+                    ("speed", MpVal::from(spd)),
+                ]);
             }
             ("head-h1a", "look") => {
                 let (y, pt) =
                     kin::clamp_neck(get_f("yaw").unwrap_or(0.0), get_f("pitch").unwrap_or(0.0));
                 let spd = get_f("speed").unwrap_or(60.0).clamp(5.0, 120.0);
-                let p = &mut self.ports[port];
-                p.q_target[0] = y;
-                p.q_target[1] = pt;
-                p.speed = spd;
-                p.torque = true;
+                self.ports[port].plan([y, pt, 0.0, 0.0, 0.0], spd, 0.15);
+                applied = MpVal::map([
+                    ("yaw", MpVal::from(y)),
+                    ("pitch", MpVal::from(pt)),
+                    ("speed", MpVal::from(spd)),
+                ]);
             }
             ("base-h1a", "set_velocity") => {
                 if self.tilt_deg > 8.0 {
@@ -781,12 +836,14 @@ impl SimTransport {
                 } else {
                     FingertipKit::Hard
                 };
+                done_now = true;
             }
             _ => {
                 reject(self, ErrCode::UnknownItem, "unknown action");
                 return;
             }
         }
+        self.finish(port, ("aborted", ErrCode::Ok, "superseded"));
         self.push_reply(
             MsgType::InvokeAck,
             fr.seq,
@@ -794,11 +851,18 @@ impl SimTransport {
             MpVal::map([
                 ("call_id", MpVal::from(call_id.as_str())),
                 ("status", MpVal::from("accepted")),
-                ("applied", MpVal::empty_map()),
+                ("applied", applied),
                 ("code", MpVal::from(ErrCode::Ok as u8)),
                 ("detail", MpVal::from("")),
             ]),
         );
+        self.ports[port].run = Some(SimRun {
+            seq: fr.seq,
+            call_id,
+        });
+        if done_now {
+            self.finish(port, DONE);
+        }
     }
 
     /// Build a sample 128-byte EEPROM image (useful for `SubprocessTransport` `attach` commands).
@@ -856,20 +920,14 @@ impl Transport for SimTransport {
         if self.safe_bits != 0 {
             return;
         }
-        for p in &mut self.ports {
+        let mut ended: [Option<Ending>; NPORT] = [None; NPORT];
+        for (p, ended) in self.ports.iter_mut().zip(&mut ended) {
             if p.state != "ready" || !p.output {
                 continue;
             }
             let key = p.spec.map_or("", |s| s.key);
             match key {
-                "arm-h1a" | "head-h1a" => {
-                    let nj = if key == "head-h1a" { 2 } else { 5 };
-                    let max_step = p.speed * dt_s;
-                    for k in 0..nj {
-                        let d = p.q_target[k] - p.q[k];
-                        p.q[k] += d.clamp(-max_step, max_step);
-                    }
-                }
+                "arm-h1a" | "head-h1a" => *ended = p.step_joints(dt_s),
                 "base-h1a" => {
                     if self.tilt_deg > 8.0 {
                         p.cmd = [0.0; 3];
@@ -893,6 +951,9 @@ impl Transport for SimTransport {
                     p.odom[0] += (p.v[0] * cy - p.v[1] * sy) * dt_s;
                     p.odom[1] += (p.v[0] * sy + p.v[1] * cy) * dt_s;
                     p.odom[2] += p.v[2] * dt_s;
+                    if p.ttl_s <= 0.0 && p.v.iter().all(|v| v.abs() < 1e-3) {
+                        *ended = Some(DONE);
+                    }
                 }
                 "hand-p1" => {
                     let cap = match p.kit {
@@ -903,17 +964,20 @@ impl Transport for SimTransport {
                         if p.w_target < p.width && p.kit == FingertipKit::FinRay && p.force >= cap {
                             p.g_mode = 0;
                             p.w_target = p.width;
+                            *ended = Some(("aborted", ErrCode::Limit, "soft tip force cap"));
                         } else {
                             let d = p.w_target - p.width;
                             let st = p.g_speed * dt_s;
                             p.width = (p.width + d.clamp(-st, st)).clamp(0.0, OPEN_MM);
                             if (p.w_target - p.width).abs() < 1e-4 {
                                 p.g_mode = 0;
+                                *ended = Some(DONE);
                             }
                         }
                     } else if p.g_mode == 2 {
                         if p.force >= p.f_target || p.width <= 0.0 {
                             p.g_mode = 0;
+                            *ended = Some(DONE);
                         } else {
                             let mut st = p.g_speed * dt_s;
                             if p.force > 0.3 {
@@ -929,6 +993,7 @@ impl Transport for SimTransport {
                         _ => 0.0,
                     };
                     if p.force > cap {
+                        *ended = Some(OVER_FORCE);
                         p.width = (p.width + 2.0).min(OPEN_MM);
                         p.w_target = p.width;
                         p.g_mode = 0;
@@ -942,6 +1007,14 @@ impl Transport for SimTransport {
                     p.holding = p.force > 0.5 && p.width > 0.0;
                 }
                 _ => {}
+            }
+        }
+        for (port, ending) in ended.into_iter().enumerate() {
+            let Some(e) = ending else { continue };
+            self.finish(port, e);
+            if e == OVER_FORCE {
+                let data = MpVal::map([("property", MpVal::from("grip_force"))]);
+                self.emit_event(port as i32, "over_force", data, "critical");
             }
         }
     }
@@ -958,10 +1031,16 @@ impl Transport for SimTransport {
     }
 
     fn set_sim_tilt(&mut self, tilt_deg: f64) -> Result<(), TransportError> {
+        let tipped = tilt_deg > 8.0 && self.tilt_deg <= 8.0;
         self.tilt_deg = tilt_deg;
-        if tilt_deg > 8.0 {
-            self.ports[3].cmd = [0.0; 3];
-            self.ports[3].v = [0.0; 3];
+        if tipped {
+            self.finish(3, ("aborted", ErrCode::Limit, "tilt over limit"));
+            self.ports[3].halt();
+            let data = MpVal::map([
+                ("value", MpVal::from(tilt_deg)),
+                ("limit", MpVal::from(8.0)),
+            ]);
+            self.emit_event(3, "tilt_stop", data, "critical");
         }
         Ok(())
     }
