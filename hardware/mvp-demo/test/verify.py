@@ -5,7 +5,7 @@ Tests MQTT communication with ESP32 device.
 
 Usage:
     pip install paho-mqtt
-    python verify.py [--broker localhost:8000] [--device esp32-mvp-001]
+    python verify.py [--broker localhost] [--port 1883] [--device esp32-mvp-001]
 """
 
 import argparse
@@ -17,9 +17,23 @@ import paho.mqtt.client as mqtt
 TIMEOUT = 10  # seconds
 
 
+def make_client(client_id: str) -> mqtt.Client:
+    if hasattr(mqtt, "CallbackAPIVersion"):  # paho-mqtt 2.x
+        return mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
+    return mqtt.Client(client_id=client_id)
+
+
 def test_device(broker: str, port: int, device_id: str):
     results = {"telemetry": False, "relay_on": False, "relay_off": False, "ping": False}
-    received = []
+    state = {"relay": None}  # relay state in the latest telemetry
+
+    def wait_for(done, seconds: float) -> bool:
+        end = time.monotonic() + seconds
+        while not done():
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.1)
+        return True
 
     def on_message(client, userdata, msg):
         try:
@@ -29,18 +43,18 @@ def test_device(broker: str, port: int, device_id: str):
         topic = msg.topic
         if topic.endswith("/telemetry"):
             if "temperature" in data and "humidity" in data:
+                state["relay"] = data.get("relay")
+                if not results["telemetry"]:
+                    print(f"  ✅ Telemetry: T={data['temperature']}°C H={data['humidity']}% relay={data.get('relay')}")
                 results["telemetry"] = True
-                print(f"  ✅ Telemetry: T={data['temperature']}°C H={data['humidity']}% relay={data.get('relay')}")
-                received.append("telemetry")
         elif topic.endswith("/status"):
             if data.get("status") == "pong":
                 results["ping"] = True
                 print("  ✅ Ping/Pong OK")
-                received.append("ping")
 
-    client = mqtt.Client(client_id=f"rwc-test-{int(time.time())}")
+    client = make_client(f"rwc-test-{int(time.time())}")
     client.on_message = on_message
-    
+
     print(f"🔌 Connecting to {broker}:{port}...")
     try:
         client.connect(broker, port, 60)
@@ -55,32 +69,29 @@ def test_device(broker: str, port: int, device_id: str):
 
     # Test 1: Wait for telemetry
     print("\n📊 Test 1: Waiting for telemetry data...")
-    t0 = time.time()
-    while not results["telemetry"] and time.time() - t0 < TIMEOUT:
-        time.sleep(0.1)
-    if not results["telemetry"]:
+    if not wait_for(lambda: results["telemetry"], TIMEOUT):
         print("  ❌ No telemetry received (is device powered on?)")
 
     # Test 2: Ping
     print("\n🏓 Test 2: Ping...")
     client.publish(f"{prefix}/command", json.dumps({"action": "ping"}))
-    t0 = time.time()
-    while not results["ping"] and time.time() - t0 < 5:
-        time.sleep(0.1)
-    if not results["ping"]:
+    if not wait_for(lambda: results["ping"], 5):
         print("  ❌ No pong response")
 
-    # Test 3: Relay ON
-    print("\n💡 Test 3: Relay ON...")
-    client.publish(f"{prefix}/command", json.dumps({"action": "relay_on"}))
-    time.sleep(2)
-    # Check next telemetry for relay=true
-    print("  ℹ️  Listen for click sound from relay module")
-
-    # Test 4: Relay OFF
-    print("\n🔌 Test 4: Relay OFF...")
-    client.publish(f"{prefix}/command", json.dumps({"action": "relay_off"}))
-    time.sleep(2)
+    # Tests 3 and 4: switch the relay and wait until the telemetry says so.
+    # This shows that the board obeyed; only the click shows that the relay moved.
+    for action, want, title in (
+        ("relay_on", True, "💡 Test 3: Relay ON..."),
+        ("relay_off", False, "🔌 Test 4: Relay OFF..."),
+    ):
+        print(f"\n{title}")
+        state["relay"] = None  # ignore telemetry from before the command
+        client.publish(f"{prefix}/command", json.dumps({"action": action}))
+        results[action] = wait_for(lambda want=want: state["relay"] is want, TIMEOUT)
+        if results[action]:
+            print(f"  ✅ Telemetry reports relay={want} — did you hear the click?")
+        else:
+            print(f"  ❌ Telemetry never reported relay={want}")
 
     client.loop_stop()
     client.disconnect()
@@ -97,7 +108,7 @@ def test_device(broker: str, port: int, device_id: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="RWC MVP Hardware Verification")
-    parser.add_argument("--broker", default="localhost:8000")
+    parser.add_argument("--broker", default="localhost", help="host name or IP of the MQTT broker")
     parser.add_argument("--port", type=int, default=1883)
     parser.add_argument("--device", default="esp32-mvp-001")
     args = parser.parse_args()
