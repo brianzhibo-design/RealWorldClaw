@@ -1316,7 +1316,7 @@
    "bumper_loops": 4,
    "range_sensors": 12,
    "speed_mm_s": {
-    "ok": 170.0,
+    "ok": 120.0,
     "limited": 100.0,
     "none": 60.0
    },

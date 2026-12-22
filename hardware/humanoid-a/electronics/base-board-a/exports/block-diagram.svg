@@ -113,8 +113,8 @@
 <path d="M 968 460 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
 <line x1="960" y1="486" x2="1260" y2="486" stroke="#0284c7" stroke-width="1"/>
 <text x="970" y="477" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">感知主板 guard-board（J5 · W54）</text>
-<text x="970" y="503" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">GH1.25-6P：1-2 +5V  3-4 GND  5-6 I²C</text>
-<text x="970" y="519" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">从机 0x30；5 V 峰值约 1.0 A</text>
+<text x="970" y="503" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">GH1.25-7P：1-2 +5V  3-4、7 GND  5-6 I²C</text>
+<text x="970" y="519" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">从机 0x30；5 V 最大约 0.93 A</text>
 <text x="970" y="536" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">H1–H4 安装孔 A12：4× M3×6，NC</text>
 <path d="M 244.0 204.0 L 296.0 204.0" fill="none" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#arr-r)"/>
 <path d="M 244.0 400.0 L 262.0 400.0 L 262.0 248.0 L 296.0 248.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>

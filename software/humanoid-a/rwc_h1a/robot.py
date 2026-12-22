@@ -480,12 +480,17 @@ class Robot:
               "estop": self.core.get("estop", False), "safe_stop": self.core.get("safe_stop", []),
               "face": getattr(self.face, "face_type", None), "core_connected": getattr(self.c, "ready", True),
               "modules": {}, "warnings": []}
-        if not st["core_connected"]:
+        r = None
+        if st["core_connected"]:
+            try:
+                r = await self.c.list_ports()
+            except LinkDown:                             # 正问着，线断了：和没连上一样回
+                st["core_connected"] = False
+        if r is None:
             st.update(battery_v=None, estop=None, safe_stop=[], arms={}, hands={})
             st["warnings"].append("核心板没连上，看不到各部位的状态，也动不了。" + LINK_HINT)
             st["recent_alerts"] = self._recent_alerts()
             return st
-        r = await self.c.list_ports()
         self.core = r.get("core", self.core)
         st.update(battery_v=self.core.get("vbat"), estop=self.core.get("estop"), safe_stop=self.core.get("safe_stop", []))
         for k in ("estop_fault", "bench_s"):                                    # 平时没有这两项

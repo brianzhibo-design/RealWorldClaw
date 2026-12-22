@@ -8,8 +8,8 @@ them are checked by verify_sch.py, not hidden behind a global net.
   (CC BY-SA 4.0), so the whole .kicad_sym file carries that licence.
 - RP2040, W25Q32JVSS, TCA9548APWR, AO3401A, crystal, LED and resistor array are drawn here from
   the pin numbers in the KiCad 10 libraries.
-- VL53L5CX and VL53L4CD are not in the KiCad libraries. Pin numbers and pad positions were read
-  from published boards (see lib/README.md for the files) and drawn again here; nothing is copied.
+- VL53L5CX and VL53L4CD are not in the KiCad libraries. Pin numbers and pad positions follow the
+  ST datasheets DS13754 and DS13812 (see lib/README.md) and are drawn here; nothing is copied.
 - Footprints in RWC_Guard.pretty/ are original work under CERN-OHL-W-2.0.
 """
 import copy
@@ -180,8 +180,8 @@ def _mux():
                  (sc, "SC%d" % ch, "output", "R", 16.51 - 5.08 * ch)]
     pins += [(23, "SDA", "bidirectional", "L", 19.05), (22, "SCL", "input", "L", 16.51),
              (3, "~{RESET}", "input", "L", 8.89), (1, "A0", "input", "L", -11.43), (2, "A1", "input", "L", -13.97),
-             (21, "A2", "input", "L", -16.51), (24, "VCC", "power_in", "T", 3.81), (12, "GND", "power_in", "B", 3.81)]
-    return _box("TCA9548APWR", "U", (-12.7, -22.86, 10.16, 24.13), pins,
+             (21, "A2", "input", "L", -16.51), (24, "VCC", "power_in", "T", 2.54), (12, "GND", "power_in", "B", 2.54)]
+    return _box("TCA9548APWR", "U", (-15.24, -22.86, 15.24, 24.13), pins,
                 footprint="Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm",
                 datasheet="https://www.ti.com/lit/ds/symlink/tca9548a.pdf",
                 desc="8-channel I2C switch with reset, address 0x70 + A2..A0, TSSOP-24")
@@ -194,12 +194,13 @@ def _tof():
             ("C3", "SDA", "bidirectional", "R", 15.24), ("C4", "SCL", "input", "R", 12.7),
             ("A5", "LPn", "input", "R", 5.08), ("A3", "INT", "open_collector", "R", 0.0),
             ("A1", "I2C_RST", "input", "R", -5.08)]
-    gnd = (("C1", "GND"), ("C7", "GND"), ("B4", "EP"), ("A2", "RSVD"), ("A6", "RSVD"), ("A7", "RSVD"), ("C6", "RSVD"))
+    gnd = (("C1", "GND"), ("C7", "GND"), ("B4", "THERMALPAD"), ("A2", "RSVD4"), ("A6", "RSVD1"), ("A7", "RSVD2"),
+           ("C6", "RSVD3"))
     pins += [(n, nm, "power_in", "B", -7.62 + 2.54 * i) for i, (n, nm) in enumerate(gnd)]
     return _box("VL53L5CX", "U", (-12.7, -17.78, 12.7, 19.05), pins, footprint=LIB + ":" + FP_TOF,
                 datasheet="https://www.st.com/resource/en/datasheet/vl53l5cx.pdf",
                 desc="Multizone time-of-flight sensor, I2C 0x29 (8-bit 0x52), LGA-16; RSVD pads at the bottom go to GND",
-                pin_verified="verified-2-designs")
+                pin_verified="verified-datasheet")
 
 
 def _edge():
@@ -208,11 +209,11 @@ def _edge():
             (9, "SDA", "bidirectional", "R", 7.62), (10, "SCL", "input", "R", 5.08),
             (5, "XSHUT", "input", "R", 0.0), (7, "GPIO1", "open_collector", "R", -5.08)]
     pins += [(n, nm, "power_in", "B", -5.08 + 2.54 * i)
-             for i, (n, nm) in enumerate(((2, "AVSSVCSEL"), (3, "GND"), (4, "GND"), (6, "GND"), (12, "GND")))]
+             for i, (n, nm) in enumerate(((2, "AVSSVCSEL"), (3, "GND"), (4, "GND2"), (6, "GND3"), (12, "GND4")))]
     return _box("VL53L4CD", "U", (-12.7, -17.78, 12.7, 11.43), pins, footprint=LIB + ":" + FP_EDGE,
                 datasheet="https://www.st.com/resource/en/datasheet/vl53l4cd.pdf",
                 desc="Single-zone time-of-flight sensor, I2C 0x29 (8-bit 0x52), LGA-12",
-                pin_verified="verified-2-designs")
+                pin_verified="verified-datasheet")
 
 
 def _pmos():
@@ -351,17 +352,18 @@ def build(out_path, core_board_dir):
     syms = [_derive(core_board_dir, src, name, desc) for src, name, desc in RAILS]
     syms += [
         _rp2040(),
-        _box("W25Q32JVSS", "U", (-13.97, -11.43, 8.89, 11.43),
+        _box("W25Q32JVSS", "U", (-12.7, -11.43, 12.7, 11.43),
              [(1, "~{CS}", "input", "R", 6.35), (5, "DI/IO0", "bidirectional", "R", 3.81),
               (2, "DO/IO1", "bidirectional", "R", 1.27), (3, "~{WP}/IO2", "bidirectional", "R", -1.27),
               (7, "~{HOLD}/IO3", "bidirectional", "R", -3.81), (6, "CLK", "input", "R", -6.35),
-              (8, "VCC", "power_in", "T", 3.81), (4, "GND", "power_in", "B", 3.81)],
+              (8, "VCC", "power_in", "T", -5.08), (4, "GND", "power_in", "B", -5.08)],
              footprint="Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
              datasheet="https://www.winbond.com/resource-files/w25q32jv%20revg%2003272018%20plus.pdf",
              desc="32 Mbit quad SPI flash, SOIC-8 208 mil"),
         _mux(), _tof(), _edge(), _pmos(), _crystal(), _led(), _rpack(), _sw_nc(), _splice(),
         _conn("Conn_01x04_MountingPin", 4, gh % (4, 4), "JST GH 1.25 mm 4-pin header with mounting tabs", True),
         _conn("Conn_01x06_MountingPin", 6, gh % (6, 6), "JST GH 1.25 mm 6-pin header with mounting tabs", True),
+        _conn("Conn_01x07_MountingPin", 7, gh % (7, 7), "JST GH 1.25 mm 7-pin header with mounting tabs", True),
         _conn("Conn_01x08_MountingPin", 8, gh % (8, 8), "JST GH 1.25 mm 8-pin header with mounting tabs", True),
         _conn("WirePads_01x04", 4, LIB + ":" + FP_PAD4, "4 wire solder pads", False),
         _conn("WirePads_01x05", 5, LIB + ":" + FP_PAD5, "5 wire solder pads", False),

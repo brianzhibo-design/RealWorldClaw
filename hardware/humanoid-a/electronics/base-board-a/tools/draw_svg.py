@@ -217,8 +217,8 @@ def write_block_diagram(out_path, banner):
         90,
         "感知主板 guard-board（J5 · W54）",
         [
-            "GH1.25-6P：1-2 +5V  3-4 GND  5-6 I²C",
-            "从机 0x30；5 V 峰值约 1.0 A",
+            "GH1.25-7P：1-2 +5V  3-4、7 GND  5-6 I²C",
+            "从机 0x30；5 V 最大约 0.93 A",
             "*H1–H4 安装孔 A12：4× M3×6，NC",
         ],
         hdr_fill="#e0f2fe",

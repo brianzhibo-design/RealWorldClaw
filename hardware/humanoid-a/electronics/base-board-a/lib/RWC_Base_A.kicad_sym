@@ -1122,7 +1122,7 @@
 				)
 			)
 			(pin passive line
-				(at 0.00 -8.89 90)
+				(at 3.81 -8.89 90)
 				(length 2.54)
 				(name "MountPin"
 					(effects
@@ -1141,7 +1141,7 @@
 			)
 		)
 	)
-	(symbol "Conn_01x06_MountingPin"
+	(symbol "Conn_01x07_MountingPin"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1151,7 +1151,7 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "J"
-			(at -5.08 10.16 0)
+			(at -5.08 11.43 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1159,8 +1159,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Conn_01x06_MountingPin"
-			(at -5.08 -11.43 0)
+		(property "Value" "Conn_01x07_MountingPin"
+			(at -5.08 -12.7 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1168,8 +1168,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical"
-			(at 0 -13.97 0)
+		(property "Footprint" "Connector_JST:JST_GH_BM07B-GHS-TBT_1x07-1MP_P1.25mm_Vertical"
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1178,7 +1178,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 0 -13.97 0)
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1186,8 +1186,8 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "6-pin JST GH 1.25 mm header with mounting tabs (W54 to guard-board J1)"
-			(at 0 -13.97 0)
+		(property "Description" "7-pin JST GH 1.25 mm header with mounting tabs (W54 to guard-board J1)"
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1196,7 +1196,7 @@
 			)
 		)
 		(property "Pin_Verified" "generic-connector-draft"
-			(at 0 -13.97 0)
+			(at 0 -15.24 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1204,10 +1204,10 @@
 				(hide yes)
 			)
 		)
-		(symbol "Conn_01x06_MountingPin_0_1"
+		(symbol "Conn_01x07_MountingPin_0_1"
 			(rectangle
-				(start -5.08 8.89)
-				(end 5.08 -8.89)
+				(start -5.08 10.16)
+				(end 5.08 -10.16)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -1217,9 +1217,9 @@
 				)
 			)
 		)
-		(symbol "Conn_01x06_MountingPin_1_1"
+		(symbol "Conn_01x07_MountingPin_1_1"
 			(pin passive line
-				(at -7.62 6.35 0)
+				(at -7.62 7.62 0)
 				(length 2.54)
 				(name "Pin_1"
 					(effects
@@ -1237,7 +1237,7 @@
 				)
 			)
 			(pin passive line
-				(at -7.62 3.81 0)
+				(at -7.62 5.08 0)
 				(length 2.54)
 				(name "Pin_2"
 					(effects
@@ -1255,7 +1255,7 @@
 				)
 			)
 			(pin passive line
-				(at -7.62 1.27 0)
+				(at -7.62 2.54 0)
 				(length 2.54)
 				(name "Pin_3"
 					(effects
@@ -1273,7 +1273,7 @@
 				)
 			)
 			(pin passive line
-				(at -7.62 -1.27 0)
+				(at -7.62 0.00 0)
 				(length 2.54)
 				(name "Pin_4"
 					(effects
@@ -1291,7 +1291,7 @@
 				)
 			)
 			(pin passive line
-				(at -7.62 -3.81 0)
+				(at -7.62 -2.54 0)
 				(length 2.54)
 				(name "Pin_5"
 					(effects
@@ -1309,7 +1309,7 @@
 				)
 			)
 			(pin passive line
-				(at -7.62 -6.35 0)
+				(at -7.62 -5.08 0)
 				(length 2.54)
 				(name "Pin_6"
 					(effects
@@ -1327,7 +1327,25 @@
 				)
 			)
 			(pin passive line
-				(at 0.00 -11.43 90)
+				(at -7.62 -7.62 0)
+				(length 2.54)
+				(name "Pin_7"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "7"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 3.81 -12.70 90)
 				(length 2.54)
 				(name "MountPin"
 					(effects
@@ -1755,7 +1773,7 @@
 				)
 			)
 			(pin passive line
-				(at 0.00 -13.97 90)
+				(at 3.81 -13.97 90)
 				(length 2.54)
 				(name "MountPin"
 					(effects

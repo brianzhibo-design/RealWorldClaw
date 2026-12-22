@@ -6,7 +6,7 @@
 
 namespace rwc {
 constexpr uint8_t GUARD_ADDR = 0x30, GUARD_LEN = 32;
-constexpr double GUARD_UNIT_MM = 4.0, GUARD_FAR = 1020.0, GUARD_STOP_ACC = 790.0;
+constexpr double GUARD_UNIT_MM = 4.0, GUARD_FAR = 1020.0, GUARD_STOP_ACC = 560.0;
 constexpr uint32_t GUARD_STALE_MS = 200, GUARD_BOOT_MS = 6000;
 enum : uint8_t { G_READY = 0x01, G_EDGE_OK = 0x02, G_BUMP_OK = 0x04, G_RANGE_OK = 0x08, G_RANGE_FITTED = 0x10 };
 enum class Way : uint8_t { Ok, Slow, Blocked, Edge, Bump, Lifted };

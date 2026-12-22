@@ -10,7 +10,7 @@ namespace rwc {
 namespace {
 constexpr double PI_D = 3.14159265358979323846, RAD = PI_D / 180.0;
 constexpr double WHEEL_ARM = 194.0;                                  // 轮子着地点到中心
-constexpr double CAP_FULL = 170.0, CAP_BUMP = 100.0, CAP_NONE = 60.0, ESCAPE = 60.0;
+constexpr double CAP_FULL = 120.0, CAP_BUMP = 100.0, CAP_NONE = 60.0, ESCAPE = 60.0;
 constexpr double MARGIN = 30.0, TTC_S = 1.0, V_STOP = 8.0, CREEP = 30.0;
 constexpr double YAW_MARGIN = 3.0, YAW_STOP = 3.0, YAW_CREEP = 10.0, YAW_FREE = 5.0;
 constexpr double KP = 5.0;

@@ -30,7 +30,7 @@
 <path d="M 28 130 h 204 a 8 8 0 0 1 8 8 v 18 h -220 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="20" y1="156" x2="240" y2="156" stroke="#dc2626" stroke-width="1"/>
 <text x="30" y="147" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">底盘板 A（J5，W54）</text>
-<text x="30" y="173" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">1-2: +5 V  3-4: GND</text>
+<text x="30" y="173" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">1-2: +5 V  3-4、7: GND</text>
 <text x="30" y="189" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">5-6: I2C_SDA / SCL</text>
 <text x="30" y="206" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">同一条腰口 I²C 上还有</text>
 <text x="30" y="222" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">IMU 0x6A；上拉在核心板</text>
@@ -44,7 +44,7 @@
 <text x="320" y="193" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D1 SMF5.0A · C1 22 µF</text>
 <text x="320" y="209" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U1 TLV62569（2 A）</text>
 <text x="320" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">只允许一个半环在测距：</text>
-<text x="320" y="242" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">全部同时测约 1.5 A，会跳闸</text>
+<text x="320" y="242" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">全部同时测最多 1.35 A，可能跳闸</text>
 <rect x="310" y="286" width="260" height="186" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
 <path d="M 318 286 h 244 a 8 8 0 0 1 8 8 v 18 h -260 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
 <line x1="310" y1="312" x2="570" y2="312" stroke="#0284c7" stroke-width="1"/>
@@ -69,7 +69,7 @@
 <text x="650" y="167" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#78350f">Q1 / Q2 AO3401A 电源开关</text>
 <text x="650" y="193" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">+3V3_C: 领圈  +3V3_E: 边沿</text>
 <text x="650" y="209" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">默认关，低电平开</text>
-<text x="650" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">传感器卡死时断电重启</text>
+<text x="650" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">约 23 V/ms 上升；卡死时断电重启</text>
 <rect x="640" y="286" width="250" height="88" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
 <path d="M 648 286 h 234 a 8 8 0 0 1 8 8 v 18 h -250 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
 <line x1="640" y1="312" x2="890" y2="312" stroke="#0284c7" stroke-width="1"/>

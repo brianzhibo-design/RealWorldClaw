@@ -320,6 +320,7 @@ def verify(proj_dir=PROJ_DIR):
         ("4", "GND", "GND"),
         ("5", "I2C_SDA", "WAIST_SDA"),
         ("6", "I2C_SCL", "WAIST_SCL"),
+        ("7", "GND", "GND"),
         ("MP", "GND", "GND"),
     ):
         cross += 1

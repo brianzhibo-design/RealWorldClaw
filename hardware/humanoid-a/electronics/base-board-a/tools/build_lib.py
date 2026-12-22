@@ -20,7 +20,7 @@ if CORE_H_TOOLS not in sys.path:
     sys.path.append(CORE_H_TOOLS)
 
 from kicadlib import load_from_embedded  # noqa: E402
-from sexp import Sym, dump, find_all, parse  # noqa: E402
+from sexp import Sym, dump, find, find_all, parse  # noqa: E402
 
 S = Sym
 SYM_VERSION = "20251024"
@@ -224,10 +224,10 @@ def build(out_path, core_board_dir):
             with_mp=True,
         ),
         _conn(
-            "Conn_01x06_MountingPin",
-            6,
-            "Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical",
-            "6-pin JST GH 1.25 mm header with mounting tabs (W54 to guard-board J1)",
+            "Conn_01x07_MountingPin",
+            7,
+            "Connector_JST:JST_GH_BM07B-GHS-TBT_1x07-1MP_P1.25mm_Vertical",
+            "7-pin JST GH 1.25 mm header with mounting tabs (W54 to guard-board J1)",
             with_mp=True,
         ),
         _conn(

@@ -38,7 +38,7 @@ def write_block_diagram(out_path, banner, rev):
     _text(out, 24, 94, 12, "感知主板 ×1 · 领圈半环 ×2 · 多区测距小板 ×12 · 边沿小板 ×8 · 防撞圈回路 ×4 · 固件尚未编写", color="#475569")
 
     _box(out, 20, 130, 220, 134, "底盘板 A（J5，W54）", [
-        "1-2: +5 V  3-4: GND",
+        "1-2: +5 V  3-4、7: GND",
         "5-6: I2C_SDA / SCL",
         "同一条腰口 I²C 上还有",
         "IMU 0x6A；上拉在核心板",
@@ -50,7 +50,7 @@ def write_block_diagram(out_path, banner, rev):
         "D1 SMF5.0A · C1 22 µF",
         "U1 TLV62569（2 A）",
         "只允许一个半环在测距：",
-        "全部同时测约 1.5 A，会跳闸",
+        "全部同时测最多 1.35 A，可能跳闸",
     ], **AMBER)
     _box(out, 310, 286, 260, 186, "U2 RP2040", [
         "GP0/1: 腰口从机 0x30",
@@ -69,7 +69,7 @@ def write_block_diagram(out_path, banner, rev):
     _box(out, 640, 150, 250, 104, "Q1 / Q2 AO3401A 电源开关", [
         "+3V3_C: 领圈  +3V3_E: 边沿",
         "默认关，低电平开",
-        "传感器卡死时断电重启",
+        "约 23 V/ms 上升；卡死时断电重启",
     ], **AMBER)
     _box(out, 640, 286, 250, 88, "JC1 / JC2（W56 ×2）", [
         "1-2: +3V3_C  3-4: GND",

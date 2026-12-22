@@ -175,7 +175,7 @@ pub const MOD_BASE_H1A: ModuleSpec = ModuleSpec {
     vendor_id: 1,
     product_id: 0x1003,
     manifest_version: (1, 1, 0),
-    digest: [0xAF, 0x90, 0x4E, 0x8D, 0x08, 0x87, 0x49, 0xBC],
+    digest: [0xAE, 0x78, 0x31, 0xD5, 0x8A, 0x35, 0x2E, 0x2A],
     class: ModuleClass::Function,
     port_kind: PortKind::Waist,
     smart: false,

@@ -792,7 +792,7 @@
 					(hide yes)
 				)
 			)
-			(property "Pin_Verified" "verified-2-designs"
+			(property "Pin_Verified" "verified-datasheet"
 				(at 0 0 0)
 				(effects
 					(font
@@ -980,7 +980,7 @@
 				(pin power_in line
 					(at 0 -20.32 90)
 					(length 2.54)
-					(name "GND"
+					(name "GND2"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -998,7 +998,7 @@
 				(pin power_in line
 					(at 2.54 -20.32 90)
 					(length 2.54)
-					(name "GND"
+					(name "GND3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1016,7 +1016,7 @@
 				(pin power_in line
 					(at 5.08 -20.32 90)
 					(length 2.54)
-					(name "GND"
+					(name "GND4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1871,7 +1871,7 @@
 		)
 		(uuid "f40dc58f-513f-5a99-a0f4-92bfbddf6249")
 	)
-	(text "About 25 mA while ranging, 40 mA peak (values printed on a Pololu carrier page)."
+	(text "While ranging 22 mA typical, 24 mA maximum, 40 mA peak (ST DS13812 Rev 8, Table 14)."
 		(exclude_from_sim no)
 		(at 17.78 134.62 0)
 		(effects
@@ -2110,7 +2110,7 @@
 		(dnp no)
 		(uuid "6c50544c-0659-52de-b2ae-fd0e8402a108")
 		(property "Reference" "J301"
-			(at 27.94 37.135 0)
+			(at 27.94 36.635 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2200,7 +2200,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "J301")
 					(unit 1)
 				)
@@ -2217,7 +2217,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "af192cc0-c61d-51a9-a0cc-e956badebe80")
+		(uuid "a965e7e2-332e-57c3-a50d-aaab511eaf67")
 		(property "Reference" "#PWR0401"
 			(at 39.37 41.91 0)
 			(hide yes)
@@ -2273,11 +2273,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "3c725773-223a-527f-bfc8-f37f8c6ecf32")
+			(uuid "0e7f78a6-ba08-5a7d-9175-7408ff8b58ae")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0401")
 					(unit 1)
 				)
@@ -2294,7 +2294,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "a4ca7888-fff8-574d-b43d-b5ed5e17d954")
+		(uuid "d4c8b183-ee64-517f-9658-e0dd6732771c")
 		(property "Reference" "#FLG0402"
 			(at 55.88 41.91 0)
 			(hide yes)
@@ -2350,11 +2350,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "711484ff-a046-52a7-ad24-5ffe56f51f20")
+			(uuid "cea04596-0347-544a-9fd5-f6bc35eee020")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#FLG0402")
 					(unit 1)
 				)
@@ -2371,7 +2371,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "95187505-04e7-5c05-af62-82115060cf6f")
+		(uuid "e44d5ead-ebe3-5103-b3ed-8feaf175b17a")
 		(property "Reference" "#PWR0403"
 			(at 55.88 58.42 0)
 			(hide yes)
@@ -2427,11 +2427,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "b5cbb763-f3bd-5108-ad01-f886e1209c6c")
+			(uuid "51e0f13a-f8d6-5337-940f-6ebd44c10f12")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0403")
 					(unit 1)
 				)
@@ -2448,7 +2448,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "b9ff2eab-18fa-5ac4-8779-ad00589fbb49")
+		(uuid "2d1b138f-bf8f-572a-a17a-088461244bcb")
 		(property "Reference" "#FLG0404"
 			(at 66.04 58.42 0)
 			(hide yes)
@@ -2504,11 +2504,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "e7ef74e3-7985-522f-aac9-fd10a791cd66")
+			(uuid "71d49ca3-40a4-5555-b8a7-f0b05779a4ae")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#FLG0404")
 					(unit 1)
 				)
@@ -2527,7 +2527,7 @@
 		(dnp no)
 		(uuid "7e98b3d2-be5c-55af-8c83-bda2d12b6284")
 		(property "Reference" "U301"
-			(at 127 47.295 0)
+			(at 127 46.795 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2592,7 +2592,7 @@
 				)
 			)
 		)
-		(property "Pin_Verified" "verified-2-designs"
+		(property "Pin_Verified" "verified-datasheet"
 			(at 114.3 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -2641,7 +2641,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "U301")
 					(unit 1)
 				)
@@ -2658,7 +2658,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4af0c56c-f242-5bf6-ac5a-5722c0a3337e")
+		(uuid "8b8f2c88-8107-585f-adb6-23a60829574d")
 		(property "Reference" "#PWR0405"
 			(at 96.52 53.34 0)
 			(hide yes)
@@ -2714,11 +2714,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "77286e14-6a99-5115-9b87-2c13208b6e17")
+			(uuid "e4e1a450-49d3-5fca-8852-0528703abd8d")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0405")
 					(unit 1)
 				)
@@ -2735,7 +2735,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4851e378-4afb-5188-99d2-d29a9aecc5b4")
+		(uuid "2a7ed159-0062-569f-b055-29eb59fb98b7")
 		(property "Reference" "#PWR0406"
 			(at 114.3 83.82 0)
 			(hide yes)
@@ -2791,11 +2791,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "f410b3b5-c5a5-57f7-9478-5dbe0630858d")
+			(uuid "59ea0cc8-8219-5719-a182-dc9e40d312d6")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0406")
 					(unit 1)
 				)
@@ -2898,7 +2898,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "C301")
 					(unit 1)
 				)
@@ -2915,7 +2915,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "7276a480-bfca-5d2c-bc2d-78773e4c5468")
+		(uuid "92415b6e-ece1-5cb4-81fc-7e743346a7a6")
 		(property "Reference" "#PWR0407"
 			(at 25.4 88.9 0)
 			(hide yes)
@@ -2971,11 +2971,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "e04ba4a4-8374-5f2a-a460-59020f3c6cdb")
+			(uuid "ea83adde-7a54-5822-bc7a-589e23e4567c")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0407")
 					(unit 1)
 				)
@@ -2992,7 +2992,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "18842db0-c34e-5fb0-a8ac-cf362f23633a")
+		(uuid "c6bfd969-1dd9-5a19-ad01-e80e77dd72ec")
 		(property "Reference" "#PWR0408"
 			(at 25.4 96.52 0)
 			(hide yes)
@@ -3048,11 +3048,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "253633d4-b32a-54c5-a0a1-5989a576b1b5")
+			(uuid "aedb22bb-0835-5593-a56e-a016ac88fd12")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0408")
 					(unit 1)
 				)
@@ -3155,7 +3155,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "C302")
 					(unit 1)
 				)
@@ -3172,7 +3172,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "c64c828c-6b32-5980-b5b1-725c2a8df41d")
+		(uuid "8ed0f575-096e-55fa-80cd-29f17e5c3f9c")
 		(property "Reference" "#PWR0409"
 			(at 45.72 88.9 0)
 			(hide yes)
@@ -3228,11 +3228,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6b4aa2e6-8792-5e33-919e-3e7613e3a530")
+			(uuid "f3b8c488-f7bc-542d-a55b-6ee4b46d5282")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0409")
 					(unit 1)
 				)
@@ -3249,7 +3249,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "8be48ccf-b6f9-5517-8353-8cc5e627fb75")
+		(uuid "a1fecddc-937c-5d53-9122-7c4ff3914855")
 		(property "Reference" "#PWR0410"
 			(at 45.72 96.52 0)
 			(hide yes)
@@ -3305,11 +3305,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "587b0aa5-2bf1-53de-8ec6-f19b72b09127")
+			(uuid "8f6303fe-cabc-5dc5-8db9-97abef294943")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0410")
 					(unit 1)
 				)
@@ -3412,7 +3412,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "R301")
 					(unit 1)
 				)
@@ -3429,7 +3429,7 @@
 		(on_board no)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "e2a40d1f-35d1-5c36-80ec-730a434d3667")
+		(uuid "b15dc564-1d23-5111-9c41-6d9dffc35176")
 		(property "Reference" "#PWR0411"
 			(at 66.04 88.9 0)
 			(hide yes)
@@ -3485,11 +3485,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "8f7a97b4-d4cf-5151-9ada-90accc8c4c7a")
+			(uuid "eae68a9d-9744-571b-8aae-2a0804e7e0ff")
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "#PWR0411")
 					(unit 1)
 				)
@@ -3509,25 +3509,25 @@
 		(dnp no)
 		(uuid "e13f85aa-4e8e-57ce-b6b3-f135e33e1e7b")
 		(property "Reference" "J351"
-			(at 193.04 40.945 0)
+			(at 195.58 40.445 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify bottom)
+				(justify left bottom)
 			)
 		)
 		(property "Value" "W55_7-8"
-			(at 193.04 42.545 0)
+			(at 195.58 42.545 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify bottom)
+				(justify left bottom)
 			)
 		)
 		(property "Footprint" ""
@@ -3593,7 +3593,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "J351")
 					(unit 1)
 				)
@@ -3612,7 +3612,7 @@
 		(dnp no)
 		(uuid "45a8498b-4bed-578a-a9bb-83a2fee4c422")
 		(property "Reference" "SW351"
-			(at 213.36 40.183 0)
+			(at 213.36 39.683 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3685,7 +3685,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "SW351")
 					(unit 1)
 				)
@@ -3704,7 +3704,7 @@
 		(dnp no)
 		(uuid "4b05c3b3-092b-555b-a83f-7afbf580c1b1")
 		(property "Reference" "SW352"
-			(at 238.76 40.183 0)
+			(at 238.76 39.683 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -3788,7 +3788,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "SW352")
 					(unit 1)
 				)
@@ -3891,7 +3891,7 @@
 		)
 		(instances
 			(project "guard-board"
-				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/cf02f8b4-dc10-5420-a67d-abf8fadb0b0c"
+				(path "/2c7c19e1-d469-52be-a9bd-1d7c72dac71f/47eaf184-538f-54d2-8171-48085e0a8586"
 					(reference "R351")
 					(unit 1)
 				)

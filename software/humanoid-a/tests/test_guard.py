@@ -86,6 +86,16 @@ class GuardCases:
         await self.refused(F.E_BLOCKED, dy=50)
         await self.refused(F.E_BLOCKED, dyaw=45)
 
+    async def test_unseen_obstacle_on_the_diagonal(self):
+        """斜着开时轮子刹得最慢，也要停在防撞圈的行程里。"""
+        c = 230 + 245 + 100                                           # 圆心在 45° 方向，离防撞圈 230 mm
+        self.core.thing(c * math.sqrt(0.5), c * math.sqrt(0.5), 100, TOUCH)
+        d = await self.go(dx=300, dy=300)
+        self.assertEqual((d["status"], d["code"]), ("failed", F.E_BLOCKED))
+        await self.wait_event("bump")
+        x, y, _ = await self.settle()
+        self.assertLess(math.hypot(x, y) - 230, 25)
+
     # ---------------- 踩空
     async def test_table_edge(self):
         self.core.drop(0, 1, 500)

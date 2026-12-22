@@ -17,7 +17,8 @@ DRAFT - unpriced / not merged into main BOM,1,C18,100n,Device:C,Capacitor_SMD:C_
 DRAFT - unpriced / not merged into main BOM,1,C19,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Decoupling U2 pin 50 (DVDD),main,1,1
 DRAFT - unpriced / not merged into main BOM,1,C20,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Decoupling U3 pin 8 (VCC),main,1,1
 DRAFT - unpriced / not merged into main BOM,1,C21,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Decoupling U4 pin 24 (VCC),main,1,1
-DRAFT - unpriced / not merged into main BOM,2,"C22,C23",4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,"Gate-source: slow turn-on, limits inrush",main,1,2
+DRAFT - unpriced / not merged into main BOM,2,"C22,C23",150n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Gate-source: keeps the switch off while 3.3 V comes up,main,1,2
+DRAFT - unpriced / not merged into main BOM,2,"C28,C29",33n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,"Gate-drain: sets the rise of the switched rail, see the note in this block",main,1,2
 DRAFT - unpriced / not merged into main BOM,1,C201,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,Decoupling U201 pin 24 (VCC),half_ring,2,2
 DRAFT - unpriced / not merged into main BOM,1,C251,4.7u,Device:C,Capacitor_SMD:C_0603_1608Metric,verified-core-board-lib,Capacitor,"Decoupling U251 pin B1 (AVDD), also pad B7",tof_satellite,12,12
 DRAFT - unpriced / not merged into main BOM,1,C252,100n,Device:C,Capacitor_SMD:C_0402_1005Metric,verified-core-board-lib,Capacitor,"Decoupling U251 pin B7 (AVDD), also pad B1",tof_satellite,12,12
@@ -27,7 +28,7 @@ DRAFT - unpriced / not merged into main BOM,1,C302,100n,Device:C,Capacitor_SMD:C
 DRAFT - unpriced / not merged into main BOM,1,D1,SMF5.0A,Diode:SMF5V0A,Diode_SMD:D_SOD-123F,verified-core-board-lib,5 V TVS diode,,main,1,1
 DRAFT - unpriced / not merged into main BOM,1,D2,GREEN,RWC_Guard:LED,LED_SMD:LED_0603_1608Metric,verified-kicad-lib,Indicator LED 0603,Power LED,main,1,1
 DRAFT - unpriced / not merged into main BOM,1,D3,BLUE,RWC_Guard:LED,LED_SMD:LED_0603_1608Metric,verified-kicad-lib,Indicator LED 0603,"Status LED, driven by firmware",main,1,1
-DRAFT - unpriced / not merged into main BOM,1,J1,GH1.25-6P_W54,RWC_Guard:Conn_01x06_MountingPin,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-6P header,"W54 (120 mm) from base-board-a J5, pin for pin",main,1,1
+DRAFT - unpriced / not merged into main BOM,1,J1,GH1.25-7P_W54,RWC_Guard:Conn_01x07_MountingPin,Connector_JST:JST_GH_BM07B-GHS-TBT_1x07-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-7P header,"W54 (120 mm) from base-board-a J5, pin for pin",main,1,1
 DNP - optional / not in main BOM,1,J2,GH1.25-4P_USB,RWC_Guard:Conn_01x04_MountingPin,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-4P header,"DNP. Bench only: USB for flashing in BOOTSEL mode; pin 1 VBUS is not used, power comes from J1",main,1,1
 DRAFT - unpriced / not merged into main BOM,1,J201,GH1.25-6P_W56,RWC_Guard:Conn_01x06_MountingPin,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-6P header,"W56 from JC1 or JC2, pin for pin",half_ring,2,2
 DRAFT - unpriced / not merged into main BOM,1,J202,PAD_5P,RWC_Guard:WirePads_01x05,RWC_Guard:WirePad_1x05_P2.00mm,generic-connector-draft,5 wire solder pads,"Wires to satellite 1 (lower row), pads in the order of J251",half_ring,2,2
@@ -47,8 +48,8 @@ DRAFT - unpriced / not merged into main BOM,1,JH3,GH1.25-8P_W55,RWC_Guard:Conn_0
 DRAFT - unpriced / not merged into main BOM,1,JH4,GH1.25-8P_W55,RWC_Guard:Conn_01x08_MountingPin,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical,generic-connector-draft,GH1.25-8P header,W55 to hood RR: two edge satellites and the bumper loop,main,1,1
 DRAFT - unpriced / not merged into main BOM,1,L1,2.2uH,Device:L,Inductor_SMD:L_1008_2520Metric,verified-core-board-lib,3.3 V buck inductor,,main,1,1
 DRAFT - unpriced / not merged into main BOM,2,"Q1,Q2",AO3401A,RWC_Guard:AO3401A,Package_TO_SOT_SMD:SOT-23,verified-kicad-lib,"30 V 4 A P-channel MOSFET, 3.3 V switch","High-side switch, off while the gate is not driven low",main,1,2
-DRAFT - unpriced / not merged into main BOM,1,R1,100k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,1
-DRAFT - unpriced / not merged into main BOM,1,R2,22k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,1
+DRAFT - unpriced / not merged into main BOM,1,R1,100k 1%,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,1
+DRAFT - unpriced / not merged into main BOM,1,R2,22k 1%,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,1
 DRAFT - unpriced / not merged into main BOM,1,R3,1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,Limits the crystal drive level,main,1,1
 DRAFT - unpriced / not merged into main BOM,7,"R4,R8,R9,R27,R28,R29,R30",1k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,7
 DRAFT - unpriced / not merged into main BOM,2,"R5,R12",10k,Device:R,Resistor_SMD:R_0402_1005Metric,verified-core-board-lib,Resistor,,main,1,2
@@ -77,6 +78,6 @@ DRAFT - unpriced / not merged into main BOM,1,U3,W25Q32JVSSIQ,RWC_Guard:W25Q32JV
 DRAFT - unpriced / not merged into main BOM,2,"U4,U201",TCA9548APWR,RWC_Guard:TCA9548APWR,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm,verified-kicad-lib,8-channel I2C switch with reset,,main,1,2
 DRAFT - unpriced / not merged into main BOM,1,U5,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-channel ESD array,ESD for the waist I2C and the USB port,main,1,1
 DRAFT - unpriced / not merged into main BOM,1,U6,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,Package_SON:USON-10_2.5x1.0mm_P0.5mm,verified-core-board-lib,4-channel ESD array,ESD for the four bumper lines,main,1,1
-DRAFT - unpriced / not merged into main BOM,1,U251,VL53L5CXV0GC/1,RWC_Guard:VL53L5CX,RWC_Guard:ST_VL53L5CX_LGA-16_6.4x3.0mm,verified-2-designs,"Multizone time-of-flight sensor, I2C 0x29",x12 per robot. Exposed pad B4 needs thermal vias,tof_satellite,12,12
-DRAFT - unpriced / not merged into main BOM,1,U301,VL53L4CDV0DH/1,RWC_Guard:VL53L4CD,RWC_Guard:ST_VL53L4CD_LGA-12_4.4x2.4mm,verified-2-designs,"Single-zone time-of-flight sensor, I2C 0x29",x8 per robot,edge_satellite,8,8
+DRAFT - unpriced / not merged into main BOM,1,U251,VL53L5CXV0GC/1,RWC_Guard:VL53L5CX,RWC_Guard:ST_VL53L5CX_LGA-16_6.4x3.0mm,verified-datasheet,"Multizone time-of-flight sensor, I2C 0x29",x12 per robot. Exposed pad B4 needs thermal vias,tof_satellite,12,12
+DRAFT - unpriced / not merged into main BOM,1,U301,VL53L4CDV0DH/1,RWC_Guard:VL53L4CD,RWC_Guard:ST_VL53L4CD_LGA-12_4.4x2.4mm,verified-datasheet,"Single-zone time-of-flight sensor, I2C 0x29",x8 per robot,edge_satellite,8,8
 DRAFT - unpriced / not merged into main BOM,1,Y1,ABM8-272-T3,RWC_Guard:Crystal_12MHz_GND24,Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm,verified-kicad-lib,"12 MHz crystal, CL 10 pF",,main,1,1

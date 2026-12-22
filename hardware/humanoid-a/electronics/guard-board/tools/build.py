@@ -48,7 +48,7 @@ NOTICE = {1: "DO NOT manufacture or energize. NO PCB layout, NO Gerber, NO PnP, 
 
 LOC = build_lib.LIB + ":"
 _GH = "Connector_JST:JST_GH_BM%02dB-GHS-TBT_1x%02d-1MP_P1.25mm_Vertical"
-_CORE, _KLIB, _TWO, _DRAFT = "verified-core-board-lib", "verified-kicad-lib", "verified-2-designs", "generic-connector-draft"
+_CORE, _KLIB, _DS, _DRAFT = "verified-core-board-lib", "verified-kicad-lib", "verified-datasheet", "generic-connector-draft"
 
 # key: (source, symbol, default value, footprint, pin_verified, description)
 CATALOG = {
@@ -74,11 +74,12 @@ CATALOG = {
              "12 MHz crystal, CL 10 pF"),
     "LED": ("loc", "LED", "GREEN", "LED_SMD:LED_0603_1608Metric", _KLIB, "Indicator LED 0603"),
     "RN": ("loc", "R_Pack04", "4x4.7k", "Resistor_SMD:R_Array_Convex_4x0402", _KLIB, "4 x 4.7k resistor array"),
-    "TOF": ("loc", "VL53L5CX", "VL53L5CXV0GC/1", LOC + build_lib.FP_TOF, _TWO,
+    "TOF": ("loc", "VL53L5CX", "VL53L5CXV0GC/1", LOC + build_lib.FP_TOF, _DS,
             "Multizone time-of-flight sensor, I2C 0x29"),
-    "EDGE": ("loc", "VL53L4CD", "VL53L4CDV0DH/1", LOC + build_lib.FP_EDGE, _TWO, "Single-zone time-of-flight sensor, I2C 0x29"),
+    "EDGE": ("loc", "VL53L4CD", "VL53L4CDV0DH/1", LOC + build_lib.FP_EDGE, _DS, "Single-zone time-of-flight sensor, I2C 0x29"),
     "J04": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P", _GH % (4, 4), _DRAFT, "GH1.25-4P header"),
     "J06": ("loc", "Conn_01x06_MountingPin", "GH1.25-6P", _GH % (6, 6), _DRAFT, "GH1.25-6P header"),
+    "J07": ("loc", "Conn_01x07_MountingPin", "GH1.25-7P", _GH % (7, 7), _DRAFT, "GH1.25-7P header"),
     "J08": ("loc", "Conn_01x08_MountingPin", "GH1.25-8P", _GH % (8, 8), _DRAFT, "GH1.25-8P header"),
     "PAD4": ("loc", "WirePads_01x04", "PAD_4P", LOC + build_lib.FP_PAD4, _DRAFT, "4 wire solder pads"),
     "PAD5": ("loc", "WirePads_01x05", "PAD_5P", LOC + build_lib.FP_PAD5, _DRAFT, "5 wire solder pads"),
@@ -126,8 +127,15 @@ class SB:
             props["Notes"] = note
         p = self.s.add(lib, ref, value or dval, x, y, rot, mirror, footprint=footprint or dfp, props=props,
                        in_bom=in_bom, on_board=on_board, dnp=dnp, datasheet=lib.props.get("Datasheet", ("",))[0])
-        {"r": p.fields_right, "l": p.fields_left, "a": p.fields_above, "b": p.fields_below}.get(
-            f, lambda: p.fields_ic(f))()
+        {"r": p.fields_right, "l": p.fields_left, "a": p.fields_above, "b": p.fields_below,
+         "high": lambda: p.fields_above(gap=2.54)}.get(f, lambda: p.fields_ic(f))()
+        if mirror == "y" and f in ("top", "topright"):  # KiCad flips the justification of a mirrored symbol
+            for fld in p.fields.values():
+                fld.justify = " ".join({"left": "right", "right": "left"}.get(j, j) for j in fld.justify.split())
+        if f in ("a", "high", "top", "topright"):      # schgen puts the two lines 1.6 mm apart: too tight to read
+            p.fields["Reference"].y = round(p.fields["Reference"].y - 0.5, 4)
+        elif f == "b":
+            p.fields["Value"].y = round(p.fields["Value"].y + 0.5, 4)
         return p
 
     def Rv(self, ref, val, x, y, **kw):
@@ -221,7 +229,7 @@ def build_main(sh, sub_sheets):
 
 def main_power(b):
     b.block(15.24, 15.24, 190.5, 142.24, "1  Supply from base board A (W54) and 3.33 V buck")
-    j1 = b.U("J06", "J1", 30.48, 50.8, mirror="y", value="GH1.25-6P_W54", f="a",
+    j1 = b.U("J07", "J1", 30.48, 50.8, mirror="y", value="GH1.25-7P_W54", f="topright",
              note="W54 (120 mm) from base-board-a J5, pin for pin")
     b.w(j1.P(2), (43.18, j1.P(2)[1]), (43.18, j1.P(1)[1]))
     y5 = j1.P(1)[1]
@@ -241,11 +249,13 @@ def main_power(b):
     b.gnd(43.18, j1.P(4)[1], 90)
     b.stub(j1, 5, "WAIST_SDA", 12.7)
     b.stub(j1, 6, "WAIST_SCL", 12.7)
+    b.w(j1.P(7), (43.18, j1.P(7)[1]))
+    b.gnd(43.18, j1.P(7)[1], 90)
     b.gnd(*j1.P("MP"))
-    b.text("5 V budget on J1: 0.65 A typical, 1.0 A peak, only while the firmware\n"
-           "keeps the two half rings from ranging at the same time.\n"
-           "All 12 multizone sensors at once would need about 1.5 A: the waist\n"
-           "eFuse (1.20 A minimum) trips and takes base board A down with it.", 109.22, 27.94)
+    b.text("5 V current on J1: 0.60 A typical, 0.93 A maximum (tools/verify_sch.py),\n"
+           "only while the firmware keeps the two half rings from ranging at the\n"
+           "same time. All 12 multizone sensors at once need up to 1.35 A: the waist\n"
+           "eFuse (1.20 A minimum) can trip and take base board A down with it.", 109.22, 27.94)
 
     u1 = b.U("TLV62569", "U1", 73.66, 99.06, f="top")
     yv, ys, yf = u1.P(4)[1], u1.P(3)[1], u1.P(5)[1]
@@ -258,8 +268,8 @@ def main_power(b):
     l1 = b.U("L", "L1", 88.9, ys, 90, f="a")
     b.w(u1.P(3), l1.P(1))
     b.w(l1.P(2), (147.32, ys))
-    b.Rv("R1", "100k", 101.6, ys)
-    b.Rv("R2", "22k", 101.6, ys + 7.62)
+    b.Rv("R1", "100k 1%", 101.6, ys)
+    b.Rv("R2", "22k 1%", 101.6, ys + 7.62)
     b.gnd(101.6, ys + 15.24)
     b.w(u1.P(5), (85.09, yf), (85.09, ys + 7.62), (101.6, ys + 7.62))
     b.Cv("C4", "22u", 114.3, ys, footprint=C0805)
@@ -273,14 +283,15 @@ def main_power(b):
     b.U("LED", "D2", 170.18, 100.33, note="Power LED")
     b.gnd(170.18, 104.14)
     b.text("VOUT = 0.6 V x (1 + 100k/22k) = 3.33 V, 2 A max; same circuit as base-board-a U3.\n"
-           "J1 <-> base-board-a J5: 1-2 +5V, 3-4 GND, 5 I2C_SDA, 6 I2C_SCL, MP GND.", 20.32, 129.54)
+           "J1 <-> base-board-a J5: 1-2 +5V, 3-4 GND, 5 I2C_SDA, 6 I2C_SCL, 7 GND, MP GND.\n"
+           "7 pins on purpose: the 3.3 V collar cable W56 has 6, so 5 V cannot reach the sensors.", 20.32, 129.54)
 
 
 def main_switches(b):
     b.block(15.24, 147.32, 190.5, 289.56, "2  Switched 3.3 V rails and collar ports (W56)")
-    for i, (q, rpu, rs, cg, rb, en, rail) in enumerate((
-        ("Q1", "R17", "R18", "C22", "R19", "EN_COLLAR_N", "+3V3_C"),
-        ("Q2", "R20", "R21", "C23", "R22", "EN_EDGE_N", "+3V3_E"),
+    for i, (q, rpu, rs, cgs, cgd, rb, en, rail) in enumerate((
+        ("Q1", "R17", "R18", "C22", "C28", "R19", "EN_COLLAR_N", "+3V3_C"),
+        ("Q2", "R20", "R21", "C23", "C29", "R22", "EN_EDGE_N", "+3V3_E"),
     )):
         y = 182.88 + 58.42 * i
         t = b.U("PMOS", q, 73.66, y, f="r", note="High-side switch, off while the gate is not driven low")
@@ -290,22 +301,25 @@ def main_switches(b):
         b.w((48.26, top), (48.26, y - 7.62))
         b.Rv(rpu, "10k", 48.26, y - 7.62, note="Gate pull-up: switch is off by default")
         b.w((60.96, top), (60.96, y - 7.62))
-        b.Cv(cg, "4.7u", 60.96, y - 7.62, footprint=C0603, note="Gate-source: slow turn-on, limits inrush")
+        b.Cv(cgs, "150n", 60.96, y - 7.62, note="Gate-source: keeps the switch off while 3.3 V comes up")
         b.Rh(rs, "2.2k", 34.29, y, f="b")
         b.w((41.91, y), t.P(1))
         b.w((31.75, y), (34.29, y))
         b.lab(en, 31.75, y, "L")
         yd = y + 10.16
         b.w(t.P(3), (t.P(3)[0], yd), (109.22, yd))
+        b.Cv(cgd, "33n", 60.96, y, note="Gate-drain: sets the rise of the switched rail, see the note in this block")
+        b.w((60.96, y + 7.62), (60.96, yd), (t.P(3)[0], yd))
         b.Rv(rb, "1k", 86.36, yd, note="Discharges the sensor capacitors when the switch opens")
         b.gnd(86.36, yd + 7.62)
         b.flag(97.79, yd)
         b.pwr(rail, 109.22, yd)
     b.text("GPIO9 / GPIO10 low = on. Off at reset: 10k to the source.\n"
-           "2.2k and 4.7u turn the switch on over about 5 ms; without\n"
-           "them 60 uF of sensor capacitors would pull 3.3 V down.", 20.32, 271.78)
+           "The rail must rise faster than 12 V/ms (VL53L5CX datasheet, Table 6) but not at once: about 60 uF hang on it.\n"
+           "33n gate-drain gives about 23 V/ms and 1.5 A for 0.15 ms (calculated). Switch on one rail at a time.\n"
+           "To restart the sensors keep a rail off for 300 ms: 1k has to empty the capacitors.", 20.32, 270.51)
     for ref, y, half, gp in (("JC1", 182.88, "FRONT", "4/5"), ("JC2", 241.3, "REAR", "6/7")):
-        j = b.U("J06", ref, 172.72, y, value="GH1.25-6P_W56", f="a", note="W56 to the %s collar half" % half.lower())
+        j = b.U("J06", ref, 172.72, y, value="GH1.25-6P_W56", f="top", note="W56 to the %s collar half" % half.lower())
         b.port(j, "+3V3_C", "GND", (1, 2), (3, 4), -1)
         b.stub(j, 5, half + "_SDA", 13.97)
         b.stub(j, 6, half + "_SCL", 13.97)
@@ -318,7 +332,7 @@ def main_switches(b):
 
 def main_waist(b):
     b.block(15.24, 294.64, 190.5, 403.86, "3  Waist I2C (target 0x30) and USB for flashing (DNP)")
-    u5 = b.U("TPD4E", "U5", 63.5, 330.2, f="a", note="ESD for the waist I2C and the USB port")
+    u5 = b.U("TPD4E", "U5", 63.5, 330.2, f="high", note="ESD for the waist I2C and the USB port")
     for pin, net in ((1, "USB_CON_DP"), (2, "USB_CON_DM"), (4, "WAIST_SDA"), (5, "WAIST_SCL")):
         b.stub(u5, pin, net)
     b.nc(u5, 6, 7, 9, 10)
@@ -387,14 +401,14 @@ def main_mcu(b):
         b.text(s, 345.44, y + 0.3)
 
     # Flash next to the QSPI pins
-    u3 = b.U("FLASH", "U3", 228.6, u2.P(54)[1] - 1.27, f="top")
+    u3 = b.U("FLASH", "U3", 228.6, u2.P(54)[1] - 1.27, f="topright")
     for fp, mp, net in ((1, 56, "QSPI_SS"), (5, 53, "QSPI_SD0"), (2, 55, "QSPI_SD1"), (3, 54, "QSPI_SD2"),
                         (7, 51, "QSPI_SD3"), (6, 52, "QSPI_SCLK")):
         b.w(u3.P(fp), u2.P(mp))
-        b.lab(net, 246.38, u3.P(fp)[1])
+        b.lab(net, 250.19, u3.P(fp)[1])
     b.pwr("+3V3", *u3.P(8))
     b.gnd(*u3.P(4))
-    b.decap("C20", "100n", 205.74, u3.P(8)[1] + 5.08, "+3V3", note="Decoupling U3 pin 8 (VCC)")
+    b.decap("C20", "100n", 203.2, u3.P(8)[1] + 5.08, "+3V3", note="Decoupling U3 pin 8 (VCC)")
 
     # Crystal: XIN direct, XOUT through 1k
     xi, xo = u2.P(20), u2.P(21)
@@ -435,6 +449,9 @@ def main_mcu(b):
            "  front   PIO           0x71 on the ring; one VL53L5CX 0x29 behind each of 6 channels\n"
            "  rear    PIO           same as front, on its own bus\n"
            "Read with one channel open at a time: every open channel adds 4.7k pull-ups to the bus.\n"
+           "Exception: load the VL53L5CX program (86 kB after every power-up) with all 6 channels open,\n"
+           "both halves in parallel. One sensor after the other takes about 12 s; the core board waits 6 s.\n"
+           "All open: 580 ohm, 5.8 mA; set the bus pins to 12 mA drive.\n"
            "\n"
            "Unused: GPIO11-15 and GPIO18-24. Firmware is not written yet.", 205.74, 233.68)
 
@@ -452,7 +469,7 @@ def main_bumper(b):
         b.Cv("C%d" % (24 + i), "100n", x + 22.86, y)
         b.gnd(x + 22.86, y + 7.62)
         b.lab("ADC_" + h, x + 25.4, y)
-    u6 = b.U("TPD4E", "U6", 236.22, 361.95, f="a", note="ESD for the four bumper lines")
+    u6 = b.U("TPD4E", "U6", 236.22, 361.95, f="high", note="ESD for the four bumper lines")
     for pin, h in ((1, "FR"), (2, "FL"), (4, "RL"), (5, "RR")):
         b.stub(u6, pin, "BUMP_" + h)
     b.nc(u6, 6, 7, 9, 10)
@@ -492,7 +509,7 @@ def main_edge(b):
             b.w(rn.P(pin), (xr, rn.P(pin)[1]))
         b.w((xr, rn.P(8)[1]), (xr, rn.P(5)[1]))
         b.pwr("+3V3_E", xr, rn.P(8)[1])
-        j = b.U("J08", "JH%d" % (1 + i), 561.34, 48.26 + 58.42 * i, value="GH1.25-8P_W55", f="a",
+        j = b.U("J08", "JH%d" % (1 + i), 561.34, 48.26 + 58.42 * i, value="GH1.25-8P_W55", f="top",
                 note="W55 to hood %s: two edge satellites and the bumper loop" % h)
         x = j.P(1)[0]
         b.w(j.P(1), (x - 5.08, j.P(1)[1]))
@@ -550,7 +567,7 @@ def main_misc(b, sub_sheets):
 def build_collar(sh):
     b = SB(sh)
     b.block(15.24, 15.24, 281.94, 246.38, "1  Collar half ring (x2 per robot, the same board front and rear)")
-    j = b.U("J06", "J201", 30.48, 50.8, mirror="y", value="GH1.25-6P_W56", f="a", note="W56 from JC1 or JC2, pin for pin")
+    j = b.U("J06", "J201", 30.48, 50.8, mirror="y", value="GH1.25-6P_W56", f="topright", note="W56 from JC1 or JC2, pin for pin")
     b.port(j, "RING_3V3", "RING_GND", (1, 2), (3, 4), 1)
     b.stub(j, 5, "RING_SDA", 20.32)
     b.stub(j, 6, "RING_SCL", 20.32)
@@ -656,8 +673,8 @@ def build_collar(sh):
     b.Rv("R254", "47k", 360.68, 195.58, note="I2C_RST is active high: low = running")
     b.lab("TOF_RST", 360.68, 195.58, "U")
     b.pwr("TOF_GND", 360.68, 203.2)
-    b.text("AVDD and IOVDD both on 3.3 V. Per sensor about 95 mA typical and 130 mA\n"
-           "maximum while ranging (from ST power figures 313 / 430 mW).\n"
+    b.text("AVDD and IOVDD both on 3.3 V (3.0 V minimum at the pins). While ranging\n"
+           "95 mA typical, 130 mA maximum per sensor (ST DS13754 Rev 2, Table 12).\n"
            "Address 0x29 after power-up; the mux channel tells the sensors apart.", 292.1, 228.6)
 
 
@@ -699,11 +716,11 @@ def build_edge(sh):
            "Main board JH1-JH4: 1 3.3 V, 2 GND, 3-4 SDA/SCL of satellite a, 5-6 SDA/SCL of satellite b,\n"
            "7 bumper loop, 8 ground of the loop.\n"
            "Address 0x29 after power-up; each satellite has its own channel of U4.\n"
-           "About 25 mA while ranging, 40 mA peak (values printed on a Pololu carrier page).\n"
+           "While ranging 22 mA typical, 24 mA maximum, 40 mA peak (ST DS13812 Rev 8, Table 14).\n"
            "GPIO1 is an open-drain output and stays open: the main board polls.", 17.78, 121.92)
 
     b.block(177.8, 12.7, 284.48, 157.48, "2  Bumper loop (x4 per robot, wiring in the hood)")
-    j = b.U("JOINT", "J351", 193.04, 45.72, mirror="y", f="a", on_board=False, note="Cores 7 and 8 of W55")
+    j = b.U("JOINT", "J351", 193.04, 45.72, mirror="y", f="topright", on_board=False, note="Cores 7 and 8 of W55")
     b.w(j.P(1), (208.28, j.P(1)[1]))
     s1 = b.U("SWNC", "SW351", 213.36, j.P(1)[1], f="a", on_board=False)
     s2 = b.U("SWNC", "SW352", 238.76, j.P(1)[1], f="a", on_board=False, note="Number of switches from CAD; all in series")
