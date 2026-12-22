@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/flavor-signal/0.1",
+  "title": "RWC 风味读数单",
+  "description": "一份样品、一次测量的全部结果。测不了、低于检出限、不可信时 value 必须是 null，不能写 0。草案，没有实物。",
+  "type": "object",
+  "required": ["schema", "sheet_id", "created_at", "data_origin", "module", "sample", "quantities", "reference", "comparisons", "targets", "robot_log", "faults", "self_test", "brine_check", "cannot_judge"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "rwc.flavor-signal/0.1"},
+    "sheet_id": {"type": "string", "minLength": 1},
+    "created_at": {"$ref": "#/$defs/time"},
+    "data_origin": {"enum": ["measured", "simulated"], "description": "模拟数据必须写 simulated，三种读法都会带上这个标记"},
+    "module": {"$ref": "#/$defs/module"},
+    "sample": {"$ref": "#/$defs/sample"},
+    "quantities": {"type": "array", "items": {"$ref": "#/$defs/quantity"}},
+    "reference": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/reference"}]},
+    "comparisons": {"type": "array", "items": {"$ref": "#/$defs/comparison"}},
+    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+    "robot_log": {"type": "array", "items": {"$ref": "#/$defs/log_event"}},
+    "faults": {"type": "array", "items": {"$ref": "#/$defs/fault"}},
+    "self_test": {"type": "array", "items": {"$ref": "#/$defs/self_test"}},
+    "brine_check": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/brine_check"}], "description": "上次用标准盐水自检的时间和偏差；从没做过写 null"},
+    "cannot_judge": {
+      "description": "这份读数单不能用来判断的事，前三项必须在",
+      "type": "array",
+      "items": {"enum": ["food_safety", "allergen", "spoilage", "medical", "liking"]},
+      "uniqueItems": true,
+      "allOf": [{"contains": {"const": "food_safety"}}, {"contains": {"const": "allergen"}}, {"contains": {"const": "spoilage"}}]
+    }
+  },
+  "$defs": {
+    "time": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$", "description": "ISO 8601，必须带时区"},
+    "unit": {
+      "description": "前一段是模块标准 9.2 已有的单位，后一段是要新增的（见 standard-gaps.zh.md）",
+      "enum": ["mm", "m", "deg", "rad", "mm/s", "deg/s", "N", "N·m", "mA", "A", "V", "W", "°C", "%", "Pa", "lx", "ms", "s", "Hz", "count",
+        "mS/cm", "1/cm", "mg/L", "mg/kg", "g/100g", "mmol/L", "pH", "1", "SHU", "g", "µA", "nA", "mV", "Ω", "kΩ", "AU", "mPa·s", "mL/min", "µL", "K"]
+    },
+    "maybe_number": {"type": ["number", "null"]},
+    "weight": {
+      "type": "object", "required": ["value", "std"], "additionalProperties": false,
+      "properties": {"value": {"type": "number", "minimum": 0}, "std": {"type": "number", "minimum": 0}}
+    },
+    "module": {
+      "type": "object",
+      "required": ["model", "vendor_id", "product_id", "serial", "stage", "fw_version", "consumables"],
+      "additionalProperties": false,
+      "properties": {
+        "model": {"type": "string"},
+        "vendor_id": {"type": "integer", "minimum": 1, "maximum": 65534},
+        "product_id": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "serial": {"type": "string"},
+        "stage": {"enum": ["L", "I", "R"], "description": "L 实验室版，I 工业版，R 机器人日常版"},
+        "hw_version": {"type": "string"},
+        "fw_version": {"type": "string"},
+        "manifest_digest": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "consumables": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["kind", "batch", "uid"], "additionalProperties": false,
+            "properties": {
+              "kind": {"enum": ["P1", "C1", "G1"]},
+              "batch": {"type": "string"},
+              "uid": {"type": "string"},
+              "expires": {"$ref": "#/$defs/time"},
+              "calibrated_at": {"$ref": "#/$defs/time", "description": "P1 必填：标定存在探头里，跟着探头走"},
+              "uses": {"type": "integer", "minimum": 0}
+            },
+            "if": {"properties": {"kind": {"const": "P1"}}},
+            "then": {"required": ["calibrated_at"]}
+          }
+        }
+      }
+    },
+    "sample": {
+      "type": "object", "required": ["id", "name", "taken_at", "taking"], "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "recipe_id": {"type": "string"},
+        "taken_at": {"$ref": "#/$defs/time"},
+        "taking": {"enum": ["in_place", "ladled"], "description": "in_place 探头直接伸进锅里；ladled 舀出来测（液面不到 32 mm 时，舀约 10 mL 到小杯）"},
+        "depth_mm": {"type": "number", "minimum": 0, "description": "测量处的液面深度，探头至少要 32 mm"},
+        "volume_ml": {"type": "number", "exclusiveMinimum": 0, "description": "舀了多少"},
+        "mass_g": {"type": "number", "exclusiveMinimum": 0, "description": "测量时锅里的重量，用来算该补多少"},
+        "same_portion": {"type": "boolean", "description": "各项是不是同一份样品、同一时刻测的；不是就不能互相核对"},
+        "note": {"type": "string"}
+      }
+    },
+    "brine_check": {
+      "description": "孔壁均匀结垢时上下两半一起偏低，只有标准盐水能查出来",
+      "type": "object", "required": ["at", "part_id", "standard_ms_cm", "deviation_pct", "deviation_std_pct"], "additionalProperties": false,
+      "properties": {
+        "at": {"$ref": "#/$defs/time"},
+        "part_id": {"type": "string", "description": "自检的是哪支探头"},
+        "standard_ms_cm": {"type": "number", "exclusiveMinimum": 0},
+        "deviation_pct": {"type": "number", "description": "（读数 − 标准值）÷ 标准值，负数表示偏低"},
+        "deviation_std_pct": {"type": "number", "minimum": 0}
+      }
+    },
+    "reference": {
+      "type": "object", "required": ["sample_id", "name", "kind", "measured_at"], "additionalProperties": false,
+      "properties": {
+        "sample_id": {"type": "string"},
+        "name": {"type": "string"},
+        "kind": {"enum": ["approved_portion", "standard_solution", "standard_gas"]},
+        "measured_at": {"$ref": "#/$defs/time"},
+        "approved_by": {"type": "string", "description": "谁定的“合格”。模块自己不定"}
+      }
+    },
+    "target": {
+      "type": "object", "required": ["quantity_id", "unit"], "additionalProperties": false,
+      "properties": {
+        "quantity_id": {"type": "string"}, "unit": {"$ref": "#/$defs/unit"},
+        "min": {"type": "number"}, "max": {"type": "number"},
+        "source": {"type": "string", "description": "配方编号或人"}
+      }
+    },
+    "log_event": {
+      "description": "机器人自己的记录：放了什么、多重、火候",
+      "type": "object", "required": ["kind", "at"], "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["dose", "weigh", "heat", "stir", "other"]},
+        "at": {"$ref": "#/$defs/time"},
+        "ref": {"type": "string"},
+        "ingredient": {"type": "string"},
+        "mass_g": {"type": "number", "minimum": 0},
+        "mass_std_g": {"type": "number", "minimum": 0},
+        "composition": {"description": "每克配料里含多少克某成分；没登记的不能当 0", "type": "object", "additionalProperties": {"$ref": "#/$defs/weight"}},
+        "temperature_c": {"type": "number"},
+        "power_w": {"type": "number", "minimum": 0},
+        "duration_s": {"type": "number", "minimum": 0},
+        "note": {"type": "string"}
+      },
+      "if": {"properties": {"kind": {"const": "dose"}}},
+      "then": {"required": ["ingredient", "mass_g", "mass_std_g"]}
+    },
+    "fault": {
+      "type": "object", "required": ["code", "severity", "source", "affects", "text", "advice", "at"], "additionalProperties": false,
+      "properties": {
+        "code": {"type": "string", "pattern": "^[A-Z0-9_]+$"},
+        "severity": {"enum": ["info", "warning", "critical"]},
+        "source": {"type": "string"},
+        "affects": {"type": "array", "items": {"type": "string"}},
+        "text": {"type": "string"},
+        "advice": {"type": "string"},
+        "at": {"$ref": "#/$defs/time"}
+      }
+    },
+    "self_test": {
+      "type": "object", "required": ["id", "status", "at", "text"], "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string"},
+        "status": {"enum": ["pass", "fail", "not_run"]},
+        "at": {"$ref": "#/$defs/time"},
+        "value": {"$ref": "#/$defs/maybe_number"},
+        "limit": {"$ref": "#/$defs/maybe_number"},
+        "unit": {"$ref": "#/$defs/unit"},
+        "text": {"type": "string"}
+      }
+    },
+    "fusion": {
+      "type": "object", "required": ["consistent", "chi2", "dof", "p", "members", "suspects"], "additionalProperties": false,
+      "properties": {
+        "consistent": {"type": "boolean"},
+        "chi2": {"type": "number"}, "dof": {"type": "integer", "minimum": 1}, "p": {"type": "number", "minimum": 0, "maximum": 1},
+        "members": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "required": ["source", "method", "value", "std", "weight"], "additionalProperties": false,
+            "properties": {"source": {"type": "string"}, "method": {"type": "string"}, "value": {"type": "number"}, "std": {"type": "number", "minimum": 0}, "weight": {"type": "number"}}
+          }
+        },
+        "suspects": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["source", "method", "why"], "additionalProperties": false,
+            "properties": {"source": {"type": "string"}, "method": {"type": "string"}, "why": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "result": {
+      "description": "数值、单位、误差、可信度、时间、依据。量和比较共用",
+      "type": "object",
+      "required": ["name", "channel", "kind", "status", "value", "unit", "uncertainty", "confidence", "detection_limit", "upper_limit", "suspect_value", "measured_at", "method", "provenance", "assumptions", "faults", "fusion"],
+      "properties": {
+        "name": {"type": "string"},
+        "channel": {"enum": ["taste", "chemesthesis", "touch", "smell"], "description": "chemesthesis：痛和冷热，辣属于这一类"},
+        "kind": {"enum": ["amount", "relative", "sensation"], "description": "amount 有多少；relative 只能和参照比；sensation 按公式换算到感觉"},
+        "status": {"enum": ["ok", "below_detection_limit", "above_range", "not_measured", "not_measurable", "untrusted", "not_calibrated"]},
+        "value": {"$ref": "#/$defs/maybe_number"},
+        "unit": {"$ref": "#/$defs/unit"},
+        "uncertainty": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object", "required": ["std", "interval90"], "additionalProperties": false,
+              "properties": {
+                "std": {"type": "number", "minimum": 0},
+                "interval90": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+              }
+            }
+          ]
+        },
+        "confidence": {
+          "type": "object", "required": ["level", "reasons"], "additionalProperties": false,
+          "properties": {
+            "level": {"enum": ["high", "medium", "low", "none"]},
+            "reasons": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+          }
+        },
+        "detection_limit": {"$ref": "#/$defs/maybe_number"},
+        "upper_limit": {"$ref": "#/$defs/maybe_number"},
+        "suspect_value": {"$ref": "#/$defs/maybe_number", "description": "不可信时留给维修的人看的数，程序不许使用"},
+        "measured_at": {"$ref": "#/$defs/time"},
+        "method": {
+          "type": "object", "required": ["name", "principle", "source"], "additionalProperties": false,
+          "properties": {
+            "name": {"type": "string"},
+            "principle": {"enum": ["electrical", "amperometric", "potentiometric", "optical", "thermal", "force", "gas", "dosing_record", "fusion"]},
+            "source": {"type": "string", "description": "出自哪个部件；同一来源的两次读数不算两份证据"}
+          }
+        },
+        "provenance": {
+          "type": "object", "required": ["raw_refs", "calibration_id", "part_id", "calibrated_at"], "additionalProperties": false,
+          "properties": {
+            "raw_refs": {"type": "array", "items": {"type": "string"}},
+            "calibration_id": {"type": ["string", "null"], "description": "标定批次"},
+            "part_id": {"type": ["string", "null"], "description": "探头或胶囊的编号"},
+            "calibrated_at": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/time"}]}
+          }
+        },
+        "assumptions": {"type": "array", "items": {"type": "string"}, "description": "结果成立要靠的假定，例如“按普通食盐算”"},
+        "faults": {"type": "array", "items": {"type": "string"}},
+        "fusion": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/fusion"}]}
+      },
+      "if": {"properties": {"status": {"const": "ok"}}},
+      "then": {
+        "properties": {
+          "value": {"type": "number"}, "uncertainty": {"type": "object"}, "suspect_value": {"type": "null"},
+          "confidence": {"properties": {"level": {"enum": ["high", "medium", "low"]}}}
+        }
+      },
+      "else": {
+        "properties": {
+          "value": {"type": "null"}, "uncertainty": {"type": "null"},
+          "confidence": {"properties": {"level": {"const": "none"}}}
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "below_detection_limit"}}}, "then": {"properties": {"detection_limit": {"type": "number"}}}},
+        {"if": {"properties": {"status": {"enum": ["below_detection_limit", "above_range", "not_measured", "not_measurable", "not_calibrated"]}}}, "then": {"properties": {"suspect_value": {"type": "null"}}}}
+      ]
+    },
+    "quantity": {
+      "allOf": [{"$ref": "#/$defs/result"}],
+      "required": ["id"],
+      "properties": {"id": {"type": "string", "pattern": "^(taste|chemesthesis|touch|smell)\\.[a-z0-9_]+$"}},
+      "unevaluatedProperties": false
+    },
+    "comparison": {
+      "description": "和参照比出来的结果。ratio：样品 ÷ 参照；difference：样品 − 参照",
+      "allOf": [{"$ref": "#/$defs/result"}],
+      "required": ["quantity_id", "mode", "reference_id"],
+      "properties": {
+        "quantity_id": {"type": "string", "pattern": "^(taste|chemesthesis|touch|smell)\\.[a-z0-9_]+$"},
+        "mode": {"enum": ["ratio", "difference"]},
+        "reference_id": {"type": "string"}
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}
