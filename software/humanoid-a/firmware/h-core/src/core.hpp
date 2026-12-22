@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "guard.hpp"
 #include "hal.hpp"
 #include "mpack.hpp"
 #include "proto.hpp"
@@ -33,6 +34,19 @@ struct Run {
   uint16_t ref = 0;
   int act = -1;
   uint32_t deadline = 0;
+  bool human = false;          // 人在遥控
+};
+
+struct Goal {                  // move_relative：目标（里程计坐标，mm、度）和进度
+  bool on = false;
+  float x = 0, y = 0, yaw = 0, v = 0, w = 0, acc = 0, x0 = 0, y0 = 0, best = 1e9f, idle = 0;
+};
+
+struct Ring {                  // 感知系统（测距、边沿检测、防撞圈）
+  bool fitted = false, seen = false, was_ready = false;
+  GuardBlock b;                // 最近读到的一轮
+  uint32_t t_on = 0, t_seq = 0, t_poll = 0;
+  uint32_t bench_until = 0;    // 检修模式到什么时候；0 = 没开
 };
 
 struct Port {
@@ -55,6 +69,8 @@ struct Port {
   float qm[MAXJ] = {0};
   float T = 0, tt = 0;
   bool moving = false, torque = true;
+  float sag[MAXJ] = {0};      // 停稳时规划和实测差多少（自重下垂）；底盘开着时不更新
+  uint8_t fold = 0;           // 低电收臂：1 正在收，2 收好了
   int rr = 0;
   uint8_t settle = 0;         // 1 规划走完，等实测到位；2 刚停住，等着看有没有顶着东西
   uint8_t fresh = 0;          // 从开始等到现在，哪些关节有了新读数（位）
@@ -78,9 +94,15 @@ struct Port {
   uint32_t t_over_force = 0;  // 上次过力回退 2 mm 的时刻（持续过力按冷却间隔继续退）
   // 底盘
   float v[3] = {0, 0, 0}, cmd[3] = {0, 0, 0}, accel = 400, ttl = 0, odom[3] = {0, 0, 0};
-  bool braked = true, plan = false;
-  float pl_T = 0, pl_t = 0, pl_d[3] = {0, 0, 0}, pl_s = 0, pl_yaw0 = 0;
-  float tilt = 0, tilt_dir = 0;
+  bool braked = true;
+  Goal goal;
+  float rim[4] = {0};         // 实测轮缘速度（mm/s，逆时针切向为正），由舵机读回的位置算
+  uint16_t wpos[4] = {0};     // 上次读到的位置
+  uint32_t t_wpos[4] = {0}, t_stall[4] = {0};
+  uint8_t wref = 0;           // 哪些轮子有了位置基准（位）
+  float blocked_s = 0, clear_s = 0;
+  Ring ring;
+  TiltFilter up;
   bool imu = false, tilt_warned = false;
   // 示教
   bool teach_on = false, teach_btn = false;
@@ -134,6 +156,12 @@ class Core {
   uint32_t last_rx_ = 0;
   uint8_t safe_ = 0;                 // bit0 上位机超时，bit1 急停，bit2 电池过低
   bool estop_ = false;
+  // 急停的两条路：检测线（第二对触点）和急停后面的 12 V（第一对触点）互相核对
+  bool es_line_ = false, es_opened_ = false, rail_seen_ = false;
+  uint32_t t_line_ = 0, t_rail_ = 0;
+  char estop_fault_[64] = {0};       // 两条路说法不一致：完整地按一次、旋开一次才清
+  bool folding_ = false;             // 低电：正在收臂，收完断力
+  uint32_t t_fold_ = 0;
   bool disarmed_ = false;            // 硬件 DET 锁存总使能（SYS_ARM）已拉低（启动期间或急停待恢复）
   uint16_t seq_ = 0;
   uint32_t last_tick_ = 0;
@@ -182,7 +210,7 @@ class Core {
   struct Pending {
     bool used = false;
     uint32_t expires = 0;
-    uint8_t kind = 0;               // 1 调低上限 2 设上位机超时 3 需要确认的动作 4 恢复保护停止 5 上位机请人确认
+    uint8_t kind = 0;               // 1 调低上限 2 设上位机超时 3 需要确认的动作 4 恢复保护停止 5 上位机请人确认 6 检修模式
     uint8_t port = 0;
     int8_t limit = -1;
     bool has_max = false, has_min = false, restore = false;
@@ -193,7 +221,7 @@ class Core {
   struct QEvent { bool used = false; uint64_t t = 0; int8_t port = -1; char ev[24]; char src[8]; char sev[10]; uint8_t n = 0; QKv kv[3]; };
   QEvent q_[16];
   const char* why_ = nullptr;      // begin() 拒绝动作时的原因（中文），写进 ACTION_DONE 的 detail
-  struct PendInvoke { int ai = -1; double v[8] = {0}; bool clamped = false; char call_id[32] = {0}; uint32_t timeout = 0; } pinv_;
+  struct PendInvoke { int ai = -1; bool human = false; double v[8] = {0}; bool clamped = false; char call_id[32] = {0}; uint32_t timeout = 0; } pinv_;
   mp::Doc doc_;
   uint8_t tx_[MAX_FRAME];
   uint8_t wire_[MAX_FRAME + MAX_FRAME / 254 + 8];
@@ -212,6 +240,9 @@ class Core {
   float read_vbat_v();
   bool batt_bad(float vb) const;
   void watch_battery(uint32_t now);
+  void start_fold(Port& p);
+  void estop_broken(const char* why);
+  const char* power_bad();           // 还不能恢复上力的原因；可以恢复返回 nullptr
   uint64_t t_us() { return hal_.micros(); }
   // 消息
   void h_hello(const mp::Doc& d, uint16_t ref);
@@ -256,6 +287,20 @@ class Core {
   void drive_joints(Port& p, float dt);
   void drive_gripper(Port& p, float dt);
   void drive_base(Port& p, float dt);
+  bool toward_goal(Port& p, float dt, float want[3]);
+  void stop_base(Port& p, const char* ev, uint8_t code, const char* why);
+  void poll_ring(Port& p, uint32_t now);
+  void ring_powered(Port& p);
+  void imu_init(int port);
+  int guard_state(const Port& p) const;
+  bool bench_on(const Port& p) const { return p.ring.bench_until && static_cast<int32_t>(p.ring.bench_until - hal_.millis()) > 0; }
+  const GuardBlock* guard_seen(const Port& p) const { return bench_on(p) || guard_state(p) == 0 ? nullptr : &p.ring.b; }
+  bool guard_unready(const Port& p, uint8_t& code, char* why, size_t cap) const;
+  bool base_refuse(const Port& p, const char* action, const double* v, bool human, uint8_t& code, char* why, size_t cap) const;
+  bool base_moving() const;
+  float rim_cmd(const Port& p, int k) const;
+  void wheel_moved(Port& p, int k, uint16_t pos);
+  void watch_touch(Port& p, float dt);
   void drive_smart(Port& p);
   void readback(Port& p);
   void start_settle(Port& p, uint8_t kind);
@@ -274,7 +319,7 @@ class Core {
   void prop_write(const Port& p, int pi, mp::Writer& w) const;
   int prop_index(const Port& p, const char* id) const;
   void start_invoke(Port& p, int ai, const double* v, bool clamped, uint16_t ref, const char* call_id, uint32_t timeout,
-                    const char* detail);
+                    const char* detail, bool human);
   // 舵机和 I²C
   int bus_of(int port) const { return port < 4 ? port : (port == 4 ? 1 : 2); }
   bool left(int port) const { return port == 2 || port == 5; }

@@ -1884,7 +1884,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "4-pin JST PH 2.0 mm power-button connector (draft pin order)"
+		(property "Description" "4-pin connector (PH2.0 power button / XH2.54 E-STOP per instance, draft pin order)"
 			(at 0 -11.43 0)
 			(effects
 				(font

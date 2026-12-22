@@ -25,7 +25,7 @@ C12,27p,Device:C,/,1,1,passive,HUB_XI,verified-core-board-lib,Capacitor_SMD:C_04
 C12,27p,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C13,27p,Device:C,/,1,1,passive,HUB_XO,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C13,27p,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
-C14,100n,Device:C,/,1,1,passive,ESTOP_SENSE,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C14,100n,Device:C,/,1,1,passive,ESTOP_OK,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C14,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C15,100n,Device:C,/,1,1,passive,VBAT_ADC,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C15,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
@@ -59,6 +59,8 @@ C29,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_040
 C29,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C30,100n,Device:C,/,1,1,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C30,100n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C31,10n,Device:C,/,1,1,passive,RAIL12_OK,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C31,10n,Device:C,/,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
 C101,10u,Device:C,/P1_Port0_Neck,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_1206_3216Metric
 C101,10u,Device:C,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Capacitor_SMD:C_1206_3216Metric
 C102,100n,Device:C,/P1_Port0_Neck,1,1,passive,+5V,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
@@ -247,7 +249,7 @@ D1,SMF15A,RWC_Core_H:SMF15A,/,1,A1,passive,+12V,verified-datasheet,Diode_SMD:D_S
 D1,SMF15A,RWC_Core_H:SMF15A,/,2,A2,passive,GND,verified-datasheet,Diode_SMD:D_SOD-123F
 D2,SMF5.0A,Diode:SMF5V0A,/,1,A1,passive,+5V,verified-core-board-lib,Diode_SMD:D_SOD-123F
 D2,SMF5.0A,Diode:SMF5V0A,/,2,A2,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-123F
-D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,ESTOP_IN,verified-core-board-lib,Diode_SMD:D_SOD-523
+D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,ESTOP_OK_IN,verified-core-board-lib,Diode_SMD:D_SOD-523
 D3,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
 D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,1,K,passive,VBAT_ADC,verified-core-board-lib,Diode_SMD:D_SOD-523
 D4,ESD5Z6.0T1G,Diode:ESD5Zxx,/,2,A,passive,GND,verified-core-board-lib,Diode_SMD:D_SOD-523
@@ -344,7 +346,7 @@ J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,A12,GND,passive,GND,verifi
 J5,USB-C_W08b,Connector:USB_C_Receptacle_USB2.0_16P,/,B12,GND,passive,GND,verified-core-board-lib,Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12
 J6,XT30_5V_IN,RWC_Core_H:Conn_01x02,/,1,Pin_1,passive,Net-(F2-Pad1),generic-connector-draft,Connector_AMASS:AMASS_XT30U-M_1x02_P5.0mm_Vertical
 J6,XT30_5V_IN,RWC_Core_H:Conn_01x02,/,2,Pin_2,passive,GND,generic-connector-draft,Connector_AMASS:AMASS_XT30U-M_1x02_P5.0mm_Vertical
-J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03_MountingPin,/,1,Pin_1,passive,ESTOP_IN,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
+J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03_MountingPin,/,1,Pin_1,passive,ESTOP_OK_IN,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
 J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03_MountingPin,/,2,Pin_2,passive,VBAT_IN,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
 J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03_MountingPin,/,3,Pin_3,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
 J7,GH1.25-3P_PWR_SIG,RWC_Core_H:Conn_01x03_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical
@@ -482,9 +484,9 @@ R11,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_
 R11,10k,Device:R,/,2,2,passive,HUB_LPWR,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R12,10k,Device:R,/,1,1,passive,HUB_NREM1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R12,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
-R13,1k,Device:R,/,1,1,passive,ESTOP_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
-R13,1k,Device:R,/,2,2,passive,ESTOP_SENSE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
-R14,100k,Device:R,/,1,1,passive,ESTOP_SENSE,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k,Device:R,/,1,1,passive,ESTOP_OK_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k,Device:R,/,2,2,passive,ESTOP_OK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R14,100k,Device:R,/,1,1,passive,ESTOP_OK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R14,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R15,100k,Device:R,/,1,1,passive,VBAT_IN,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R15,100k,Device:R,/,2,2,passive,VBAT_ADC,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
@@ -532,10 +534,12 @@ R36,10k,Device:R,/,1,1,passive,SYS_ARM,verified-core-board-lib,Resistor_SMD:R_04
 R36,10k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R37,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R37,10k,Device:R,/,2,2,passive,~{EXP_INT},verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
-R38,100k,Device:R,/,1,1,passive,EXP_P17,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R38,100k,Device:R,/,1,1,passive,RAIL12_OK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R38,100k,Device:R,/,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R39,10k,Device:R,/,1,1,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R39,10k,Device:R,/,2,2,passive,HUB_OCS_N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R40,180k,Device:R,/,1,1,passive,+12V,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R40,180k,Device:R,/,2,2,passive,RAIL12_OK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R101,82.5k,Device:R,/P1_Port0_Neck,1,1,passive,Net-(R101-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R101,82.5k,Device:R,/P1_Port0_Neck,2,2,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
 R102,182,Device:R,/P1_Port0_Neck,1,1,passive,/P1_Port0_Neck/EF12_ILM,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
@@ -771,7 +775,7 @@ TP2,U0RXD,Connector:TestPoint,/,1,1,passive,U0RXD,verified-core-board-lib,TestPo
 TP3,EN,Connector:TestPoint,/,1,1,passive,EN,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP4,IO0_BOOT,Connector:TestPoint,/,1,1,passive,IO0_BOOT,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP5,~{EXP_INT},Connector:TestPoint,/,1,1,passive,~{EXP_INT},verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
-TP6,EXP_P17,Connector:TestPoint,/,1,1,passive,EXP_P17,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP6,RAIL12_OK,Connector:TestPoint,/,1,1,passive,RAIL12_OK,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP7,~{RST_SYS},Connector:TestPoint,/,1,1,passive,~{RST_SYS},verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP8,+12V,Connector:TestPoint,/,1,1,passive,+12V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
 TP9,+5V,Connector:TestPoint,/,1,1,passive,+5V,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
@@ -819,7 +823,7 @@ U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,31,IO38,bidirectional,DET_P1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,32,IO39,bidirectional,DET_P2,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,33,IO40,bidirectional,DET_P3,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,34,IO41,bidirectional,DET_P4,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
-U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,35,IO42,bidirectional,ESTOP_SENSE,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
+U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,35,IO42,bidirectional,ESTOP_OK,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,36,RXD0,bidirectional,U0RXD,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,37,TXD0,bidirectional,U0TXD,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
 U1,ESP32-S3-WROOM-1-N8,RF_Module:ESP32-S3-WROOM-1,/,38,IO2,bidirectional,LATCH_RST,verified-core-board-lib,RF_Module:ESP32-S3-WROOM-1
@@ -899,7 +903,7 @@ U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,16,P13,bidirectional,P4_FLT_N,ver
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,17,P14,bidirectional,LED_R,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,18,P15,bidirectional,LED_G,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,19,P16,bidirectional,LED_B,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
-U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,20,P17,bidirectional,EXP_P17,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
+U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,20,P17,bidirectional,RAIL12_OK,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,21,A0,input,+3V3,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,22,SCL,input,I2C_SCL,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
 U6,TCA9535PWR,Interface_Expansion:TCA9535PWR,/,23,SDA,bidirectional,I2C_SDA,verified-core-board-lib,Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm
@@ -928,12 +932,12 @@ U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,2,2,input,SYS_ARM,verified-core-board-lib,
 U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,3,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,4,4,output,RST_A,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
 U9,SN74LVC1G08DBVR,74xGxx:74LVC1G08,/,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-23-5
-U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,1,IN1,input,RST_A,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,1,IN1,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
 U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,2,GND,power_in,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
-U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,3,IN0,input,GND,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,3,IN0,input,RST_A,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
 U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,4,Y,output,~{RST_SYS},verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
 U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,5,VCC,power_in,+3V3,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
-U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,6,IN2,input,ESTOP_SENSE,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
+U10,SN74LVC1G97DCKR,74xGxx:74LVC1G97,/,6,IN2,input,ESTOP_OK,verified-core-board-lib,Package_TO_SOT_SMD:SOT-363_SC-70-6
 U101,TPS2557DRBR,RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,1,GND,power_in,GND,verified-datasheet,Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm_ThermalVias
 U101,TPS2557DRBR,RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,2,IN,power_in,+5V,verified-datasheet,Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm_ThermalVias
 U101,TPS2557DRBR,RWC_Core_H:TPS2557DRB,/P1_Port0_Neck,3,IN,passive,+5V,verified-datasheet,Package_SON:VSON-8-1EP_3x3mm_P0.65mm_EP1.65x2.4mm_ThermalVias

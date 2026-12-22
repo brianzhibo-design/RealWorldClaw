@@ -6,7 +6,7 @@
   "hw_versions": [
    "1.0"
   ],
-  "manifest_version": "1.0.0",
+  "manifest_version": "1.1.0",
   "model": "RWC-H1A-BASE",
   "class": "function",
   "name": {
@@ -19,8 +19,8 @@
   "i2c_speed_khz": 400
  },
  "power": {
-  "v5_max_ma": 300,
-  "v5_peak_ma": 500,
+  "v5_max_ma": 800,
+  "v5_peak_ma": 1100,
   "v12_max_ma": 3000,
   "v12_peak_ma": 8000,
   "input_cap_uf": 220,
@@ -500,6 +500,228 @@
     "zh": "是否有动作在执行",
     "en": "An action is running"
    }
+  },
+  {
+   "id": "guard",
+   "index": 18,
+   "type": "enum",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 5,
+   "description": {
+    "zh": "感知系统（测距、边沿检测、防撞圈）的状态：none 没装，最快 60 mm/s；starting 正在启动，不能开车；ok 正常；limited 测距不能用，最快 100 mm/s；fault 故障，不能开车",
+    "en": "State of the obstacle, edge and bumper sensing"
+   },
+   "values": [
+    "none",
+    "starting",
+    "ok",
+    "limited",
+    "fault"
+   ]
+  },
+  {
+   "id": "free_r",
+   "index": 19,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往右还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel right; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_fr",
+   "index": 20,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往右前还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel front right; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_f",
+   "index": 21,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往前还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel forward; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_fl",
+   "index": 22,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往左前还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel front left; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_l",
+   "index": 23,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往左还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel left; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_bl",
+   "index": 24,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往左后还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel back left; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_b",
+   "index": 25,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往后还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel backward; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "free_br",
+   "index": 26,
+   "type": "number",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 30,
+   "description": {
+    "zh": "往右后还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到（黑色和透明的东西可能看不见）；没有测距时没有值",
+    "en": "Free travel back right; 1020 = nothing seen within about 1 m"
+   },
+   "unit": "mm",
+   "range": [
+    0.0,
+    1020.0
+   ]
+  },
+  {
+   "id": "edge",
+   "index": 27,
+   "type": "integer",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "哪几只边沿传感器下面没有地：位 0 起从右前轮舱的右侧逆时针数",
+    "en": "Edge sensors over a drop, bit field"
+   },
+   "unit": "",
+   "range": [
+    0,
+    255
+   ]
+  },
+  {
+   "id": "bump",
+   "index": 28,
+   "type": "integer",
+   "access": "read",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "rate_hz": 50,
+   "description": {
+    "zh": "哪几段防撞圈碰到了东西：位 0 右前、1 左前、2 左后、3 右后",
+    "en": "Bumper sections pressed, bit field"
+   },
+   "unit": "",
+   "range": [
+    0,
+    15
+   ]
   }
  ],
  "actions": [
@@ -594,8 +816,8 @@
     "odom_yaw"
    ],
    "description": {
-    "zh": "按里程计走一段（梯形加减速），到了自动停",
-    "en": "Drive a bounded distance by odometry, then stop"
+    "zh": "按实测里程计走一段，到了自动停；路上有东西会减速，过不去、碰到或踩空就停下并说明原因",
+    "en": "Drive a bounded distance by measured odometry; slows for and stops at obstacles, contact and drops"
    }
   },
   {
@@ -846,6 +1068,106 @@
    }
   },
   {
+   "id": "edge",
+   "index": 4,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "why",
+     "type": "string",
+     "description": {
+      "zh": "哪边、只能往哪退",
+      "en": "Which side, and which way is allowed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "前进方向没有地面（台阶或桌边），已停",
+    "en": "No floor ahead; stopped"
+   }
+  },
+  {
+   "id": "bump",
+   "index": 5,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "why",
+     "type": "string",
+     "description": {
+      "zh": "哪边、只能往哪退",
+      "en": "Which side, and which way is allowed"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "防撞圈碰到东西，已停",
+    "en": "Bumper pressed; stopped"
+   }
+  },
+  {
+   "id": "guard_lost",
+   "index": 6,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "why",
+     "type": "string",
+     "description": {
+      "zh": "原因",
+      "en": "Cause"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "开着车时感知系统失联或出故障，已停",
+    "en": "Sensing lost while driving; stopped"
+   }
+  },
+  {
+   "id": "base_blocked",
+   "index": 7,
+   "severity": "critical",
+   "source": "core",
+   "data": [
+    {
+     "id": "why",
+     "type": "string",
+     "description": {
+      "zh": "原因",
+      "en": "Cause"
+     }
+    }
+   ],
+   "core_reaction": "stop",
+   "callers": [
+    "agent",
+    "human"
+   ],
+   "description": {
+    "zh": "开着车时轮子转不动，或手臂碰到东西，已停",
+    "en": "A wheel stuck, or an arm hit something, while driving; stopped"
+   }
+  },
+  {
    "id": "limit_exceeded",
    "index": 254,
    "severity": "critical",
@@ -977,10 +1299,35 @@
   "i2c": [
    {
     "addr": 106,
-    "part": "IMU（6 轴，型号未定）",
-    "use": "倾角；预留"
+    "part": "LSM6DSL（6 轴 IMU）",
+    "use": "倾角：陀螺仪和加速度计合起来算"
+   },
+   {
+    "addr": 48,
+    "part": "感知主板 guard-board（RP2040）",
+    "use": "测距、边沿检测、防撞圈，见 x_h.guard"
    }
   ],
+  "guard": {
+   "addr": 48,
+   "block_bytes": 32,
+   "block_ver": 1,
+   "edge_sensors": 8,
+   "bumper_loops": 4,
+   "range_sensors": 12,
+   "speed_mm_s": {
+    "ok": 170.0,
+    "limited": 100.0,
+    "none": 60.0
+   },
+   "stop_margin_mm": 30.0,
+   "ttc_s": 1.0,
+   "outline_mm": {
+    "axis": 225.0,
+    "diagonal": 245.0
+   },
+   "note": "寄存器表见 RWC-H1A-PR-001 第 9.7 节。装没装由识别芯片 h_flags 位 4 说明；没装就限速"
+  },
   "kinematics": {
    "type": "x_omni",
    "wheel_radius_mm": 50.0,

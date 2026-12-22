@@ -8,7 +8,8 @@ const char* err_name(uint8_t c) {
   static const char* const N[] = {"OK", "E_FRAME", "E_VERSION", "E_UNSUPPORTED", "E_PAYLOAD", "E_NO_PORT", "E_NO_MODULE",
                                   "E_NOT_READY", "E_UNKNOWN_ITEM", "E_PERMISSION", "W_CLAMPED", "E_LIMIT", "E_BUSY",
                                   "E_TIMEOUT", "E_BUS", "E_BUDGET", "E_OVERCURRENT", "E_ID_INVALID", "E_MANIFEST_MISSING",
-                                  "E_MANIFEST_MISMATCH", "E_SAFE_STOP", "E_CONFIRM", "E_RESOURCE", "E_INTERNAL"};
+                                  "E_MANIFEST_MISMATCH", "E_SAFE_STOP", "E_CONFIRM", "E_RESOURCE", "E_INTERNAL",
+                                  "E_BLOCKED"};
   return c < sizeof(N) / sizeof(N[0]) ? N[c] : "?";
 }
 

@@ -16,6 +16,7 @@ from ..manifest import Registry, default_dir
 from ..proto import frame as F
 from ..proto.cobs import Deframer
 from . import modules as M
+from . import world as W
 
 PORT_KIND = {0: "neck", 1: "shoulder", 2: "shoulder", 3: "waist", 4: "wrist", 5: "wrist"}
 PORT_NAME = {0: "颈口", 1: "右肩口", 2: "左肩口", 3: "腰口", 4: "右腕口", 5: "左腕口"}
@@ -47,6 +48,10 @@ class SimCore:
     HOT_RELEASE = 10.0                  # 过热锁定降到上限以下多少度才解除
     LOST_S, BACK_S = 0.25, 0.5          # 舵机多久没应答算失联、应答多久算回来
     CONFIRM_S = 10.0                    # 按确认键的时限
+    FOLD_S = 8.0                        # 低电收臂最多用多久，之后断力
+    RAIL_OFF_S = 3.0                    # 急停按下后，12 V 多久还在就算切断路径坏了（母线电容放电约 1.5 s）
+    RAIL_GONE_S = 0.2                   # 检测线说没按、12 V 却没了，持续这么久就当急停处理
+    BENCH_S = 600.0                     # 检修模式最长多久
 
     def __init__(self, registry: Registry | None = None, layout=None, host_timeout=1.0):
         self.reg = registry or Registry.load_dir(default_dir())
@@ -66,6 +71,14 @@ class SimCore:
         self.pending_confirm = []       # (到期时间, 回调, 请求帧)：最多一件
         self.out_queue = []             # 链路断开期间攒下的系统事件
         self.vbat = 12.1
+        self.world = W.World()          # 底盘周围有什么（测试、演示用）
+        self.es_line = False            # 急停检测线断开（第二对触点）
+        self.es_rail = True             # 急停后面的 12 V 母线有电（第一对触点）
+        self.es_opened = False          # 这次按下以后，12 V 确实断过
+        self.es_t = 0.0                 # 按下多久了
+        self.rail_seen, self.rail_t = False, 0.0
+        self.estop_fault = ""           # 两条路说法不一致：要完整地按一次、旋开一次才清
+        self.fold_t = None              # 低电收臂已经用了多久
         self._batt_seen = False
         self._batt_warned = False
         self._low_s = {"warn": 0.0, "cut": 0.0, "floor": 0.0}   # 电压低于各条线已有多久
@@ -80,12 +93,12 @@ class SimCore:
         return int((time.monotonic() - self.t0) * 1e6)
 
     # ------------------------------------------------------------ 物理操作（测试、演示用）
-    def attach(self, pid, key, tamper_digest=False):
+    def attach(self, pid, key, tamper_digest=False, guard=True):
         p = self.ports[pid]
         m = self.reg.by_key.get(key)
         if m is None:
             raise KeyError(key)
-        rec = bytearray(ident.build_record(m, serial=p.serial))
+        rec = bytearray(ident.build_record(m, serial=p.serial, guard=guard))
         if tamper_digest:
             rec[0x30] ^= 0xFF
             rec[0x5E:0x60] = ident.crc16_ccitt_false(bytes(rec[:0x5E])).to_bytes(2, "little")
@@ -170,20 +183,79 @@ class SimCore:
     def set_vbat(self, v):
         self.vbat = float(v)
 
-    def set_estop(self, pressed: bool):
-        if pressed == self.estop:
-            return
-        self.estop = pressed
-        if pressed:
+    def set_estop(self, pressed: bool, fault=""):
+        """按下、旋开急停。fault="rail"：12 V 没被切掉（MOS 管短路、第一对触点粘住）；fault="line"：检测线没断（第二对触点粘住）。"""
+        self.es_line = bool(pressed) and fault != "line"
+        self.es_rail = not pressed or fault == "rail"
+        self._watch_estop(0.0)
+
+    def _watch_estop(self, dt):
+        """急停的两条路互相核对（同固件 poll_estop）：检测线断了，或 12 V 没了，都停；说法不一致就记故障。"""
+        if self.es_rail:
+            self.rail_seen, self.rail_t = True, 0.0
+        else:
+            self.rail_t += dt
+        pressed = self.es_line or (self.rail_seen and self.rail_t >= self.RAIL_GONE_S)
+        if pressed and not self.estop:
+            self.estop, self.es_opened = True, False
             self.safe_stop.add("estop")
+            self.fold_t = None
             for p in self.ports.values():
                 if p.module:
                     self._abort_port(p.id, F.E_SAFE_STOP, "急停")
                     p.module.relax()
             self._sys_event("estop_pressed", -1)
-            self._sys_event("safe_stop", -1, cause="estop")
-        else:
+            self._sys_event("safe_stop", -1, cause="estop" if self.es_line else "rail_off")
+            if not self.es_line:
+                self._estop_fault("检测线说没按，12 V 却断了")
+        elif not pressed and self.estop:
+            self.estop = False
+            if self.es_opened:                            # 这次两条路都断开过，又都接通了
+                self.estop_fault = ""
             self._sys_event("estop_released", -1, note="要人工 resume 才能恢复")
+        if not self.es_line:
+            self.es_t = 0.0
+        elif self.es_t < self.RAIL_OFF_S:                 # 按下以后，12 V 要在 3 s 内断掉
+            self.es_opened = self.es_opened or not self.es_rail
+            self.es_t += dt
+        elif not self.es_opened:
+            self._estop_fault("急停按下了，12 V 却没断")
+
+    def _estop_fault(self, why):
+        if not self.estop_fault:
+            self.estop_fault = why
+            self._sys_event("estop_fault", -1, why=why)
+
+    def _power_bad(self):
+        """还不能恢复上力的原因；可以恢复返回空。"""
+        if self.estop:
+            return "急停还按着" if self.es_line else "急停后面的 12 V 没有电，检查急停按钮、接线和电源板"
+        if self.estop_fault:
+            return f"急停要检修：{self.estop_fault}。查好后按一次急停再旋开"
+        if self._batt_bad():
+            return "电量太低或采样异常，先检查电源"
+        return ""
+
+    def thing(self, x, y, r, kind=W.SEEN | W.TOUCH):
+        """底盘周围放一个圆柱（mm，世界坐标）。"""
+        self.world.things.append((x, y, r, kind))
+
+    def drop(self, nx, ny, c):
+        """nx·x + ny·y > c 的地方没有地面。"""
+        self.world.voids.append((nx, ny, c))
+
+    def clear_world(self):
+        self.world.things.clear()
+        self.world.voids.clear()
+
+    def base_pose(self):
+        return tuple(self.module_at(3).pose)
+
+    def ring_set(self, alive=True, status=0x1F, fault=0, boot=0.0):
+        """感知系统：应不应答、状态位、故障号、上电后几秒准备好。"""
+        self.world.boot_s = boot
+        r = self.module_at(3).ring
+        r.alive, r.status, r.fault = alive, status, fault
 
     def press_teach(self, pid, down=True):
         m = self.module_at(pid)
@@ -277,12 +349,27 @@ class SimCore:
         if self.writer is not None:
             self.writer.write(F.Frame(typ, payload, seq=self.seq, ref=ref, flags=flags).to_bytes())
 
+    def port_event(self, pid, ev, **data):
+        """核心替模块发的清单事件（同固件 emit(..., "core", ...)）。"""
+        spec = self.ports[pid].manifest.events.get(ev, {})
+        self._send(F.EVENT, {"port": pid, "event": ev, "source": "core", "severity": spec.get("severity", "critical"),
+                             "data": data, "t_us": self.t_us()})
+
+    def base_moving(self):
+        b = self.module_at(3)
+        return b is not None and b.moving()
+
+    def arm_touched(self, why):
+        """手臂碰到东西：底盘开着就一起停。"""
+        if self.base_moving():
+            self.module_at(3).stop_for("base_blocked", F.E_BLOCKED, why)
+
     def _err(self, fr, code, detail=""):
         self._send_raw(F.ERROR, {"code": code, "name": F.ERR_NAMES.get(code, "?"), "ref": fr.seq, "detail": detail}, ref=fr.seq)
 
     def _sys_event(self, ev, pid, **data):
         p = {"port": pid, "event": ev, "source": "core", "t_us": self.t_us(), "data": data,
-             "severity": "critical" if ev in ("safe_stop", "estop_pressed", "host_timeout", "overcurrent", "servo_lost")
+             "severity": "critical" if ev in ("safe_stop", "estop_pressed", "estop_fault", "host_timeout", "overcurrent", "servo_lost")
              else ("warning" if ev == "battery_low" else "info")}
         if self.writer is not None and self.hello_done:
             self._send(F.EVENT, p)
@@ -355,8 +442,10 @@ class SimCore:
                 except ident.IdentityError:
                     d["model"] = "?"
             out.append(d)
-        self._send(F.PORTS, {"ports": out, "core": {"vbat": self.vbat, "estop": self.estop, "safe_stop": sorted(self.safe_stop),
-                                                    "frame_errors": self.frame_errors}}, ref=fr.seq)
+        core = {"vbat": self.vbat, "estop": self.estop, "safe_stop": sorted(self.safe_stop), "frame_errors": self.frame_errors}
+        if self.estop_fault:
+            core["estop_fault"] = self.estop_fault
+        self._send(F.PORTS, {"ports": out, "core": core}, ref=fr.seq)
 
     def _get_identity(self, fr):
         pid = fr.payload.get("port")
@@ -432,7 +521,7 @@ class SimCore:
         self._start(fr, prt, action, applied, call_id, status, code, detail)
 
     def _blocked(self, prt, action, spec, applied, caller):
-        """清单检查之外的两条核心规则（同固件 Core::blocked）：有舵机失联不动；过热没降下来，不接受 agent 的动作。
+        """清单检查之外的核心规则（同固件 Core::blocked）：有舵机失联不动；过热没降下来，不接受 agent 的动作；底盘要那个方向走得通。
 
         停、断力、示教开关、换指尖不受影响；过热时张开夹爪、放开吸盘也不拦，要让人能把东西取下来。"""
         if "output_enabled" not in spec.get("preconditions", []):
@@ -445,6 +534,8 @@ class SimCore:
         if prt.hot and caller == "agent" and not lets_go:
             pid, v, hi = prt.hottest
             return F.E_LIMIT, f"{pid} 过热（{v:.0f} °C），降到 {hi - self.HOT_RELEASE:.0f} °C 以下再动"
+        if isinstance(prt.module, M.BaseSim):
+            return prt.module.refuse(action, applied, caller)
         return None
 
     def _start(self, fr, prt, action, applied, call_id, status, code, detail):
@@ -456,9 +547,10 @@ class SimCore:
                 self._send(F.INVOKE_ACK, {"call_id": call_id, "status": "rejected", "applied": {}, "code": F.E_BUSY}, ref=fr.seq)
                 return
             mod.run.finish("aborted", F.OK, reason="superseded")
-            self._flush_done(prt.id, mod.run)
+            self.flush(prt.id, mod.run)
         deadline_ms = fr.payload.get("deadline_ms") or spec.get("timeout_ms", 5000)
-        run = M.Run(call_id, action, time.monotonic() + min(float(deadline_ms), float(spec.get("timeout_ms", 5000))) / 1000.0)
+        run = M.Run(call_id, action, time.monotonic() + min(float(deadline_ms), float(spec.get("timeout_ms", 5000))) / 1000.0,
+                    fr.payload.get("caller", "agent"))
         mod.run = run
         self._send(F.INVOKE_ACK, {"call_id": call_id, "status": status, "applied": applied, "code": code, "detail": detail},
                    ref=fr.seq)
@@ -468,9 +560,9 @@ class SimCore:
         self.runs[call_id] = (prt.id, run)
         run.ref = fr.seq
         if run.status is not None:
-            self._flush_done(prt.id, run)
+            self.flush(prt.id, run)
 
-    def _flush_done(self, pid, run):
+    def flush(self, pid, run):
         if getattr(run, "sent", False):
             return
         run.sent = True
@@ -482,7 +574,7 @@ class SimCore:
         prt = self.ports[pid]
         if prt.module and prt.module.run and prt.module.run.status is None:
             prt.module.run.finish("aborted", code, reason=reason)
-            self._flush_done(pid, prt.module.run)
+            self.flush(pid, prt.module.run)
 
     def _subscribe(self, fr):
         prt = self._port_or_err(fr)
@@ -578,16 +670,13 @@ class SimCore:
         if p.get("caller") != "human":
             return self._err(fr, F.E_PERMISSION, "只接受人工")
         if op == "resume":                                # 放宽保护要人在现场：检查过后再按一下确认键
-            if self.estop:
-                return self._err(fr, F.E_SAFE_STOP, "急停还按着")
-            if self._batt_bad():
-                return self._err(fr, F.E_SAFE_STOP, "电量太低或采样异常，先检查电源")
+            if self._power_bad():
+                return self._err(fr, F.E_SAFE_STOP, self._power_bad())
 
             def apply():
-                if self.estop:
-                    return self._err(fr, F.E_SAFE_STOP, "急停还按着")
-                if self._batt_bad():
-                    return self._err(fr, F.E_SAFE_STOP, "电量太低或采样异常，先检查电源")
+                if self._power_bad():
+                    return self._err(fr, F.E_SAFE_STOP, self._power_bad())
+                self.fold_t = None
                 cut = "estop" in self.safe_stop           # 急停断过 12 V：逐口重新上电，上力前核对每只舵机（同固件 rearm_step）
                 self.safe_stop.clear()
                 for prt in self.ports.values():
@@ -595,12 +684,30 @@ class SimCore:
                         continue
                     prt.module.output_enabled = True
                     prt.module.halt()
+                    if cut and isinstance(prt.module, M.BaseSim):     # 断过 5 V：感知系统重新启动
+                        prt.module.power_cycled()
                 self._sys_event("resumed", -1)
                 self._send(F.PORT_CTRL, {"op": op, "code": F.OK}, ref=fr.seq)
             return self._need_confirm(fr, apply, note="请在 10 s 内按背部确认键，确认恢复")
         if op == "confirm":                               # 上位机请现场的人按一下（发操作员令牌前等）
             return self._need_confirm(fr, lambda: self._send(F.PORT_CTRL, {"op": op, "code": F.OK}, ref=fr.seq),
                                       note=str(p.get("note") or "请在 10 s 内按背部确认键")[:40])
+        if op == "bench":                                 # 检修模式：感知系统不参与，人看着，限速（架起来试轮子、传感器坏了要挪开）
+            val = float(p.get("seconds", self.BENCH_S))
+            base = self.module_at(3)
+            if base is None:
+                return self._err(fr, F.E_NO_MODULE)
+            if not 0.0 <= val <= self.BENCH_S:
+                return self._err(fr, F.E_LIMIT, f"0–{self.BENCH_S:.0f} s")
+
+            def apply():
+                if self.module_at(3) is not base:
+                    return self._err(fr, F.E_NO_MODULE)
+                base.bench_s = val
+                self._send(F.PORT_CTRL, {"op": op, "code": F.OK, "seconds": val}, ref=fr.seq)
+            if val == 0.0:                                # 收紧不用按键
+                return apply()
+            return self._need_confirm(fr, apply, note="请在 10 s 内按背部确认键，确认检修模式")
         if op == "set_host_timeout":
             val = float(p.get("seconds", 1.0))
             if not 0.2 <= val <= 5.0:
@@ -646,6 +753,7 @@ class SimCore:
             self.hello_done = False                       # 之后的事件先攒着，等新的 HELLO
             self._sys_event("host_timeout", -1, seconds=self.host_timeout)
             self._sys_event("safe_stop", -1, cause="host_timeout")
+        self._watch_estop(dt)
         self._watch_battery(dt)
         if self.pending_confirm and self.pending_confirm[0][0] < now:   # 没人按：回 E_CONFIRM，不让上位机干等
             _, _, fr0 = self.pending_confirm.pop()
@@ -663,7 +771,7 @@ class SimCore:
                 run.finish("aborted", F.E_TIMEOUT, reason="deadline")
                 mod.halt()
             if run and run.status is not None and not getattr(run, "sent", False):
-                self._flush_done(prt.id, run)
+                self.flush(prt.id, run)
             self._monitor(prt)
             while mod.events:
                 eid, data = mod.events.pop(0)
@@ -697,13 +805,28 @@ class SimCore:
             self._sys_event("battery_low", -1, vbat=v)
         if v > self.BATT_WARN + 0.2:
             self._batt_warned = False
-        if (self._low_s["cut"] >= 1.0 or self._low_s["floor"] >= 0.2) and "battery" not in self.safe_stop:
+        floor = self._low_s["floor"] >= 0.2
+        if (self._low_s["cut"] >= 1.0 or floor) and "battery" not in self.safe_stop:
             self.safe_stop.add("battery")
+            self.fold_t = 0.0
             for prt in self.ports.values():
                 if prt.module:
                     self._abort_port(prt.id, F.E_SAFE_STOP, "battery" if live else "battery_sensor")
-                    prt.module.relax()
+                    held = prt.module.torque
+                    prt.module.halt() if held else prt.module.relax()
+                    if held and isinstance(prt.module, M.ArmSim) and not prt.module.teach_button:
+                        prt.module.start_fold()
             self._sys_event("safe_stop", -1, cause="battery", vbat=v)
+        if self.fold_t is None:
+            return
+        # 先把手臂慢慢垂到身侧，再断力：断了力手臂会自己掉下来。电压跌穿底线就不等了
+        self.fold_t += dt
+        arms = [p.module for p in self.ports.values() if isinstance(p.module, M.ArmSim) and p.module.torque]
+        if floor or self.fold_t >= self.FOLD_S or all(a.fold == "done" and not a.settle for a in arms):
+            self.fold_t = None
+            for prt in self.ports.values():
+                if prt.module:
+                    prt.module.relax()
 
     def _watch_servos(self, prt, dt):
         """舵机在线监视（同固件 watch_servo）：失联时停下、报 servo_lost；恢复应答后按现在的位置接着保持，报 servo_back。"""
@@ -718,7 +841,7 @@ class SimCore:
                 s.lost, s.rebooted, s.watch_s = True, reboot, 0.0
                 if mod.run and mod.run.status is None:
                     mod.run.finish("failed", F.E_BUS, detail=s.text)
-                    self._flush_done(prt.id, mod.run)
+                    self.flush(prt.id, mod.run)
                 # 轮舵机断了通信，会按最后收到的速度一直转，发停也收不到：失联前后底盘还在走，就只能切掉这个口的电
                 runaway = not reboot and isinstance(mod, M.BaseSim) and mod.still_s < self.LOST_S + 0.1
                 mod.halt()
@@ -806,10 +929,16 @@ def main():
     ap = argparse.ArgumentParser(description="RWC-H1A 核心板模拟器")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7300)
+    ap.add_argument("--thing", action="append", default=[], metavar="X,Y,R", help="在 (X, Y) 放一根半径 R 的柱子（mm，机器人开机时在原点、朝 +y）")
+    ap.add_argument("--unseen", action="append", default=[], metavar="X,Y,R", help="同上，但测距看不见（黑色、透明），只有防撞圈碰得到")
+    ap.add_argument("--drop", action="append", default=[], metavar="NX,NY,C", help="NX·x + NY·y > C 的地方没有地面，例如 0,1,600 = 前方 600 mm 是台阶")
     a = ap.parse_args()
 
     async def run():
         core = SimCore()
+        for spec, kind in [(v, W.SEEN | W.TOUCH) for v in a.thing] + [(v, W.TOUCH) for v in a.unseen]:
+            core.world.things.append((*map(float, spec.split(",")), kind))
+        core.world.voids += [tuple(map(float, v.split(","))) for v in a.drop]
         srv = await core.serve(a.host, a.port)
         print(f"核心板模拟器在 {a.host}:{a.port}，6 个口：" + "、".join(f"{PORT_NAME[k]}={v}" for k, v in DEFAULT_LAYOUT.items()))
         async with srv:

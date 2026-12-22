@@ -98,7 +98,7 @@ def write_block_diagram(path, banner):
     w, h = 1600, 990
     out = _svg_open(w, h, "RWC-H1A Core Board H Block Diagram")
     _banner(out, w, banner)
-    out.append('<text x="24" y="76" font-family="%s" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.2)</text>' % FONT)
+    out.append('<text x="24" y="76" font-family="%s" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.3)</text>' % FONT)
     out.append('<text x="1576" y="76" text-anchor="end" font-family="%s" font-size="12" fill="#475569">9 KiCad 10 sheets (3 .kicad_sch files) | 0 TBD-PINOUT | KiCad 10.0.9 ERC 0e/0w</text>' % FONT)
 
     # Outer core board frame (gutters reserved for orthogonal routing!)
@@ -157,7 +157,7 @@ def write_block_diagram(path, banner):
         "J5 → J1 XT30: +12V (W05)",
         "J8 → J6 XT30: +5V (W06b, key!)",
         "J7 → J2 GH-4P: INA219 0x45 (W07)",
-        "J9 → J7 GH-3P: ESTOP/VBAT (W07b)",
+        "J9 → J7 GH-3P: ESTOP_OK/VBAT (W07b)",
         "Dual TPS568230 (8 A + 8 A)",
     ], hdr_fill="#fee2e2", stroke="#dc2626")
 
@@ -207,14 +207,14 @@ def write_block_diagram(path, banner):
     _box(out, 364, 464, 244, 120, "Reset & E-STOP Gate", [
         "U8 MAX809S (2.93 V) → ~POR",
         "U9 '1G08: ~POR · SYS_ARM",
-        "U10 '1G97: · ~ESTOP_SENSE",
+        "U10 '1G97: · ESTOP_OK",
         "Clears 4× det_latch + U7 RST",
         "SYS_ARM/LATCH_RST: 10k PD",
     ], hdr_fill="#fce7f3", stroke="#be185d")
 
     _box(out, 364, 616, 244, 106, "Sense & RGB Drivers", [
-        "J7.1 ESTOP → 1k+100k PD → IO42",
-        "  (active-H; open wire = LOW)",
+        "J7.1 ESTOP_OK → 1k+100k PD → IO42",
+        "  (low or open wire = pressed)",
         "J7.2 VBAT → 100k/22k → IO1",
         "Q1-Q3 2N7002 ← P1.4-1.6 → J8",
     ], hdr_fill="#fef3c7", stroke="#b45309")
@@ -230,7 +230,7 @@ def write_block_diagram(path, banner):
         "  IO8/9     I2C SDA/SCL (2.2k)",
         "  IO10/11/12/21 ID_P1..P4 (OD)",
         "  IO38..41  DET_P1..P4 (10k PU)",
-        "  IO42      ESTOP_SENSE (hi=on)",
+        "  IO42      ESTOP_OK (lo=pressed)",
         "  IO47      ~CONFIRM (lo=on)",
         "  IO1       VBAT_ADC (2.27V)",
         "  IO2       LATCH_RST (FW ok)",
@@ -244,7 +244,7 @@ def write_block_diagram(path, banner):
         "P0.4-0.7: EN_12V_MCU (100k PD)",
         "P1.0-1.3: ~FLT in (10k PU)",
         "P1.4-1.6: LED_R/G/B (active-H)",
-        "P1.7 spare (100k PD + TP6)",
+        "P1.7 RAIL12_OK in (+12V 180k/100k)",
     ], hdr_fill="#e0e7ff", stroke="#4338ca")
 
     _box(out, 658, 610, 280, 116, "U7 TCA9546APWR (I2C 0x70)", [
@@ -299,7 +299,7 @@ def write_block_diagram(path, banner):
 
 
 def write_det_latch(path, banner):
-    w, h = 1600, 1110
+    w, h = 1600, 1150
     out = _svg_open(w, h, "RWC-H1A Core Board H DET Hardware Latch Logic and Timing")
     _banner(out, w, banner)
     out.append('<text x="24" y="76" font-family="%s" font-size="20" font-weight="700" fill="#0f172a">DET Hardware Hot-Plug Latch — Logic, Timing &amp; Truth Table (det_latch.kicad_sch)</text>' % FONT)
@@ -312,7 +312,7 @@ def write_det_latch(path, banner):
     _box(out, 46, 140, 235, 118, "Top Sheet Reset Gate", [
         "U8 MAX809S → ~POR",
         "U9 '1G08: ~POR · SYS_ARM",
-        "U10 '1G97: · ~ESTOP_SENSE",
+        "U10 '1G97: · ESTOP_OK",
         "→ ~RST_SYS (global clear)",
     ], hdr_fill="#fce7f3", stroke="#be185d")
 
@@ -413,7 +413,7 @@ def write_det_latch(path, banner):
     waves = [
         ("~POR (U8)", "#be185d", [(0, 0), (1, 1), (9, 1)]),
         ("SYS_ARM (IO48)", "#be185d", [(0, 0), (1, 1), (9, 1)]),
-        ("ESTOP (IO42)", "#dc2626", [(0, 0), (7, 1), (8, 0), (9, 0)]),
+        ("ESTOP_OK (IO42)", "#dc2626", [(0, 1), (7, 0), (8, 1), (9, 1)]),
         ("DET_N (0=seated)", "#0284c7", [(0, 0), (1, 1), (2, 0), (4, 1), (5, 0), (9, 0)]),
         ("LATCH_RST (IO2)", "#0f766e", [(0, 0), (0.35, 1), (0.55, 0), (1.35, 1), (1.55, 0),
                                         (3.2, 1), (3.4, 0), (5.4, 1), (5.6, 0), (6.45, 1), (6.65, 0), (9, 0)]),
@@ -443,13 +443,13 @@ def write_det_latch(path, banner):
     out.append('<text x="996" y="771" text-anchor="middle" font-family="%s" font-size="11.0" font-weight="600" fill="#9a3412">Cross-port LATCH_RST pulse in Phase 6 is blocked by U52 because EN_5V_MCU is still HIGH.</text>' % FONT)
 
     # Bottom panel: Truth table
-    out.append('<rect x="24" y="798" width="1552" height="294" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>')
+    out.append('<rect x="24" y="798" width="1552" height="334" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>')
     out.append('<text x="42" y="822" font-family="%s" font-size="14" font-weight="700" fill="#0f172a">3. Verified Sequential Truth Table (Checked Against Extracted Gate-Level Netlist in tools/verify_sch.py)</text>' % FONT)
 
     cols = [
-        ("Scenario", 240), ("~POR", 58), ("ARM", 58), ("ESTOP", 64), ("DET_N", 64), ("PB_N", 58),
+        ("Scenario", 240), ("~POR", 58), ("ARM", 58), ("ESTOP_OK", 76), ("DET_N", 64), ("PB_N", 58),
         ("LATCH_RST", 92), ("EN_5V_MCU", 92), ("Q (ARMED)", 88), ("EN_5V/12V", 92),
-        ("~USB_OE", 78), ("TRIP (~FLT=L)", 108), ("Hardware Behavior / Note", 420),
+        ("~USB_OE", 78), ("TRIP (~FLT=L)", 108), ("Hardware Behavior / Note", 408),
     ]
     tx, ty = 42, 836
     rh = 22
@@ -462,17 +462,18 @@ def write_det_latch(path, banner):
         cx += cw
 
     rows = [
-        ("1. POR (even w/ glitch)", "0", "0", "0", "X", "0", "↑", "0/1", "0", "OFF", "1 (off)", "0 if EN5=0", "Async ~CLR=0; module cannot power on at boot"),
-        ("2. Unseated (arm try)", "1", "1", "0", "1", "0", "↑", "0/1", "0", "OFF", "1 (off)", "1 if EN5=1", "DET_OK=0 holds ~CLR=0; clock ignored"),
-        ("3. Seated, unarmed", "1", "1", "0", "0", "0", "0", "0/1", "0", "OFF", "1 (off)", "1 if EN5=1", "No rising edge yet; Q holds 0 even if EN5=1"),
-        ("4. Seated, armed", "1", "1", "0", "0", "0", "↑ then 0", "0→1", "1", "ON", "0 (on)", "0 (ok)", "Pulse LATCH_RST while EN5=0, then enable 5V→12V"),
-        ("5. Mid-run detach", "1", "1", "0", "0→1", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "Immediate async clear; cuts 5V/12V/USB/BUS"),
-        ("6a. Bounce (no reset)", "1", "1", "0", "1→0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "Stays latched OFF; Q01 flags ~FLT to MCU"),
-        ("6b. Bounce + x-port ↑", "1", "1", "0", "0", "0", "↑", "1", "0", "OFF", "1 (off)", "1 (fault)", "U52 gates CLK_INT=0 while EN_5V_MCU=1"),
-        ("7. Drop EN5 & re-arm", "1", "1", "0", "0", "0", "↑ then 0", "0→1", "1", "ON", "0 (on)", "0 (ok)", "Firmware clears EN5=0 first, re-IDs, then pulses"),
-        ("8. E-STOP active/rel.", "1", "1", "1→0", "0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "U10 clears ~RST_SYS; stays OFF after release"),
-        ("9. MCU soft reset", "1", "0→1", "0", "0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "SYS_ARM 10k PD clears ports (TCA9535 has no RST)"),
-        ("10. Pre-break open", "1", "1", "0", "0", "1→0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "U13 cuts power before DET pogo breaks contact"),
+        ("1. POR (even w/ glitch)", "0", "0", "1", "X", "0", "↑", "0/1", "0", "OFF", "1 (off)", "0 if EN5=0", "Async ~CLR=0; module cannot power on at boot"),
+        ("2. Unseated (arm try)", "1", "1", "1", "1", "0", "↑", "0/1", "0", "OFF", "1 (off)", "1 if EN5=1", "DET_OK=0 holds ~CLR=0; clock ignored"),
+        ("3. Seated, unarmed", "1", "1", "1", "0", "0", "0", "0/1", "0", "OFF", "1 (off)", "1 if EN5=1", "No rising edge yet; Q holds 0 even if EN5=1"),
+        ("4. Seated, armed", "1", "1", "1", "0", "0", "↑ then 0", "0→1", "1", "ON", "0 (on)", "0 (ok)", "Pulse LATCH_RST while EN5=0, then enable 5V→12V"),
+        ("5. Mid-run detach", "1", "1", "1", "0→1", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "Immediate async clear; cuts 5V/12V/USB/BUS"),
+        ("6a. Bounce (no reset)", "1", "1", "1", "1→0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "Stays latched OFF; Q01 flags ~FLT to MCU"),
+        ("6b. Bounce + x-port ↑", "1", "1", "1", "0", "0", "↑", "1", "0", "OFF", "1 (off)", "1 (fault)", "U52 gates CLK_INT=0 while EN_5V_MCU=1"),
+        ("7. Drop EN5 & re-arm", "1", "1", "1", "0", "0", "↑ then 0", "0→1", "1", "ON", "0 (on)", "0 (ok)", "Firmware clears EN5=0 first, re-IDs, then pulses"),
+        ("8. E-STOP active/rel.", "1", "1", "0→1", "0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "U10 clears ~RST_SYS; stays OFF after release"),
+        ("9. MCU soft reset", "1", "0→1", "1", "0", "0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "SYS_ARM 10k PD clears ports (TCA9535 has no RST)"),
+        ("10. Pre-break open", "1", "1", "1", "0", "1→0", "0", "1", "0", "OFF", "1 (off)", "1 (fault)", "U13 cuts power before DET pogo breaks contact"),
+        ("11. ESTOP_OK wire open", "1", "1", "0", "0", "0", "↑ then 0", "0→1", "0", "OFF", "1 (off)", "1 if EN5=1", "R14 pulls low (W07b open, power board off): cannot arm"),
     ]
     for ri, rvals in enumerate(rows):
         ry = ty + rh + ri * rh

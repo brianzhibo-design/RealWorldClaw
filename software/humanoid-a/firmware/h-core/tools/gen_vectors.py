@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, ROOT)
 
-from rwc_h1a import ident  # noqa: E402
+from rwc_h1a import guard, ident  # noqa: E402
 from rwc_h1a.manifest import Registry, default_dir  # noqa: E402
 from rwc_h1a.proto import cobs, mpack  # noqa: E402
 from rwc_h1a.proto import frame as F  # noqa: E402
@@ -262,6 +262,31 @@ def main():
         rows.append(f"{{{cstr(k)}, {cstr(aid)}, INVA{i}, {len(enc)}, {1 if caller == 'agent' else 2}, {lid}, {lmax!r}, "
                     f"{lmin!r}, {hmax}, {hmin}, {code}, {len(vals)}, INVV{i}}}")
     lines.append("static const InvVec INV_VECS[] = {" + ",\n".join(rows) + "};")
+    # ---------------- 底盘停车规则：随机的寄存器块和速度，上位机 guard.limit 给标准答案
+    rows = []
+    for i in range(400):
+        b = None
+        if i % 10:
+            st = random.choice([0x1F, 0x1F, 0x1F, 0x07, 0x17])
+            b = guard.Block(st, random.randint(0, 30), i & 0xFF, random.choice([0, 0, 0, 1, 2, 6, 0x0F, 0x11, 0xFF]),
+                            random.choice([0, 0, 0, 1, 2, 3, 5]), [random.choice([255, random.randint(0, 60)]) for _ in range(16)],
+                            random.choice([255, random.randint(0, 60)]), random.choice([255, random.randint(0, 60)]),
+                            random.randint(0, 0xFFFF), random.randint(0, 255))
+        a, v = random.uniform(-math.pi, math.pi), random.choice([0.0, random.uniform(5, 240)])
+        if b and (b.edge or b.bump) and random.random() < 0.6:      # 多给一些能退开的方向
+            a = random.choice([-3, -1, 1, 3]) * math.pi / 4 + random.uniform(-0.2, 0.2)
+        vx, vy, wz, human = v * math.cos(a), v * math.sin(a), random.choice([0.0, 0.0, random.uniform(-60, 60)]), i % 3 == 0
+        scale, why, side, room = guard.limit(b, vx, vy, wz, human)
+        lines.append(f"static const uint8_t GB{i}[] = {carr(b.pack() if b else b'')};")
+        rows.append(f"{{{'true' if b else 'false'}, GB{i}, {vx!r}, {vy!r}, {wz!r}, {'true' if human else 'false'}, {scale!r}, {why}, "
+                    f"{side}, {float(room)!r}, {cstr(guard.text(why, side, room) if scale <= 0 else '')}}}")
+    lines.append("struct GuardVec { bool has; const uint8_t* raw; double vx, vy, wz; bool human; double scale; int why, side; double room; "
+                 "const char* text; };")
+    lines.append("static const GuardVec GUARD_VECS[] = {" + ",\n".join(rows) + "};")
+    lines.append("struct ApproachVec { double left, vmax, acc, v; };")
+    lines.append("static const ApproachVec APPROACH_VECS[] = {" + ",".join(
+        f"{{{x!r}, {m!r}, {c!r}, {guard.approach(x, m, c)!r}}}" for x in (0.5, 3.0, 16.0, 40.0, 900.0) for m, c in ((170.0, 400.0), (60.0, 118.1)))
+        + "};")
     lines.append("}  // namespace vec")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fp:

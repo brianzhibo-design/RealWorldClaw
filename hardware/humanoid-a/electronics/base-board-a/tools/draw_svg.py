@@ -21,7 +21,7 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        "RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>" % FONT
+        "RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.3 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>" % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
@@ -212,16 +212,18 @@ def write_block_diagram(out_path, banner):
     _box(
         out,
         960,
-        466,
+        460,
         300,
-        70,
-        "安装孔 A12（H1–H4）",
+        90,
+        "感知主板 guard-board（J5 · W54）",
         [
-            "4× M3×6 (NC 悬空)，孔距取自 CAD",
+            "GH1.25-6P：1-2 +5V  3-4 GND  5-6 I²C",
+            "从机 0x30；5 V 峰值约 1.0 A",
+            "*H1–H4 安装孔 A12：4× M3×6，NC",
         ],
-        hdr_fill="#f1f5f9",
-        stroke="#64748b",
-        hdr_text="#334155",
+        hdr_fill="#e0f2fe",
+        stroke="#0284c7",
+        hdr_text="#0c4a6e",
     )
 
     _arrow(out, [(244, 204), (296, 204)], "#b91c1c", 2.2, "arr-r", False, "6P", 270, 196, "middle", labels)

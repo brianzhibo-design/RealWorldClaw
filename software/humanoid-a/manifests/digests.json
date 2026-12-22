@@ -17,8 +17,8 @@
   "vendor_id": 1,
   "product_id": 4099,
   "model": "RWC-H1A-BASE",
-  "manifest_version": "1.0.0",
-  "manifest_digest": "67d172116350932b"
+  "manifest_version": "1.1.0",
+  "manifest_digest": "af904e8d088749bc"
  },
  "hand-p1": {
   "vendor_id": 1,
