@@ -16,7 +16,7 @@ describe("Home page", () => {
     expect(screen.getByText("K1")).toBeInTheDocument();
     expect(screen.getByText("W-SHIM")).toBeInTheDocument();
     expect(screen.getByText("M1")).toBeInTheDocument();
-    expect(screen.getByText(/All 9 KiCad 10\+ schematic projects are un-ERC/i)).toBeInTheDocument();
+    expect(screen.getByText(/All 9 KiCad 10\+ schematic projects pass ERC/i)).toBeInTheDocument();
     expect(screen.getByText(/Distinct from H1A/i)).toBeInTheDocument();
   });
 
