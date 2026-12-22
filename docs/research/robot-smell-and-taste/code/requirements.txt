@@ -1,0 +1,5 @@
+# Versions the published results were computed with (Python 3.13).
+# scikit-learn must be 1.10 or newer: LogisticRegression takes `alpha` instead of `C`.
+matplotlib==3.11.2
+numpy==2.5.5
+scikit-learn==1.10.0

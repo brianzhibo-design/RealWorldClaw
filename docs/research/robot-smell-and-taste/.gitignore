@@ -1,0 +1,14 @@
+# Raw data are downloaded by each user, not redistributed (see README.md)
+/data/
+# LaTeX and Node leftovers
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.xdv
+/tex/*.pdf
+/brief/page.html
+/brief/package-lock.json

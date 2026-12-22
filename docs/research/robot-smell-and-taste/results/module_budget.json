@@ -1,0 +1,284 @@
+{
+ "assumed": {
+  "ambient": 25.0,
+  "cup": 37.0,
+  "sample_g": 2.0,
+  "cup_JK": 11.0,
+  "cup_W": 1.5,
+  "cup_loss_WK": 0.012,
+  "trap_JK": 0.073,
+  "trap_loss_WK": 0.0027,
+  "fan_factor": 3.0,
+  "ramp": 4.0,
+  "T0": 30.0,
+  "T1": 240.0,
+  "draw_mL": 5.0,
+  "draw_flow": 30.0,
+  "pump_W": 0.3,
+  "fan_W": 0.15,
+  "sensor_W": 0.2,
+  "logic_W": 0.25,
+  "driver": 0.9,
+  "limit_W": 3.5
+ },
+ "wear": {
+  "cycles": 100,
+  "blank": 1,
+  "reference": 3
+ },
+ "cost": {
+  "film": 10.0,
+  "strip": 2.0,
+  "wash": 0.05
+ },
+ "steps": {
+  "warm_room": 130.95238095238096,
+  "warm_fridge": 315.10416666666663,
+  "draw": 10.0,
+  "ramp": 60.5,
+  "cool": 23.99616189788371
+ },
+ "timeline": {
+  "reference stored on a film": {
+   "seconds": 201.45238095238096,
+   "peak_W": 3.00694193188163,
+   "joule": 384.21803218090974,
+   "steps": [
+    {
+     "step": "ramp",
+     "start": 0.0,
+     "seconds": 60.5,
+     "peak": 3.00694193188163,
+     "cup": true
+    },
+    {
+     "step": "cool",
+     "start": 60.5,
+     "seconds": 23.99616189788371,
+     "peak": 2.1,
+     "cup": true
+    },
+    {
+     "step": "warm_room",
+     "start": 84.49616189788371,
+     "seconds": 46.456219054497254,
+     "peak": 1.95,
+     "cup": true
+    },
+    {
+     "step": "draw",
+     "start": 130.95238095238096,
+     "seconds": 10.0,
+     "peak": 0.9099999999999999,
+     "cup": false
+    },
+    {
+     "step": "ramp",
+     "start": 140.95238095238096,
+     "seconds": 60.5,
+     "peak": 1.66694193188163,
+     "cup": false
+    }
+   ]
+  },
+  "reference is a kept portion from the fridge": {
+   "seconds": 516.5565476190476,
+   "peak_W": 3.00694193188163,
+   "joule": 1001.6711571809096,
+   "steps": [
+    {
+     "step": "warm_fridge",
+     "start": 0.0,
+     "seconds": 315.10416666666663,
+     "peak": 1.95,
+     "cup": true
+    },
+    {
+     "step": "draw",
+     "start": 315.10416666666663,
+     "seconds": 10.0,
+     "peak": 2.25,
+     "cup": true
+    },
+    {
+     "step": "ramp",
+     "start": 325.10416666666663,
+     "seconds": 60.5,
+     "peak": 3.00694193188163,
+     "cup": true
+    },
+    {
+     "step": "cool",
+     "start": 385.60416666666663,
+     "seconds": 23.99616189788371,
+     "peak": 2.1,
+     "cup": true
+    },
+    {
+     "step": "warm_room",
+     "start": 409.60032856455035,
+     "seconds": 36.456219054497254,
+     "peak": 1.95,
+     "cup": true
+    },
+    {
+     "step": "draw",
+     "start": 446.0565476190476,
+     "seconds": 10.0,
+     "peak": 0.9099999999999999,
+     "cup": false
+    },
+    {
+     "step": "ramp",
+     "start": 456.0565476190476,
+     "seconds": 60.5,
+     "peak": 1.66694193188163,
+     "cup": false
+    }
+   ]
+  }
+ },
+ "further_reading_s": 94.49616189788371,
+ "strategy": [
+  {
+   "dishes": 20,
+   "plan": "deep reading of every dish, 2 sessions a day",
+   "ramps": 28,
+   "film_days": 3.5714285714285716,
+   "cny_month": 114.00000000000001,
+   "cny_dish": 0.19,
+   "minutes_day": 44.098208885679064
+  },
+  {
+   "dishes": 20,
+   "plan": "strip on every dish",
+   "ramps": 0,
+   "film_days": null,
+   "cny_month": 1230.0,
+   "cny_dish": 2.05,
+   "minutes_day": 0.0
+  },
+  {
+   "dishes": 20,
+   "plan": "probe on every dish, deep reading of 2 batches a day",
+   "ramps": 10,
+   "film_days": 10.0,
+   "cny_month": 60.0,
+   "cny_dish": 0.1,
+   "minutes_day": 15.749360316313952
+  },
+  {
+   "dishes": 20,
+   "plan": "the same + strips on 5 % of dishes",
+   "ramps": 10,
+   "film_days": 10.0,
+   "cny_month": 120.0,
+   "cny_dish": 0.2,
+   "minutes_day": 15.749360316313952
+  },
+  {
+   "dishes": 100,
+   "plan": "deep reading of every dish, 2 sessions a day",
+   "ramps": 108,
+   "film_days": 0.9259259259259259,
+   "cny_month": 474.0,
+   "cny_dish": 0.158,
+   "minutes_day": 170.0930914161907
+  },
+  {
+   "dishes": 100,
+   "plan": "strip on every dish",
+   "ramps": 0,
+   "film_days": null,
+   "cny_month": 6150.0,
+   "cny_dish": 2.05,
+   "minutes_day": 0.0
+  },
+  {
+   "dishes": 100,
+   "plan": "probe on every dish, deep reading of 2 batches a day",
+   "ramps": 10,
+   "film_days": 10.0,
+   "cny_month": 180.0,
+   "cny_dish": 0.06,
+   "minutes_day": 15.749360316313952
+  },
+  {
+   "dishes": 100,
+   "plan": "the same + strips on 5 % of dishes",
+   "ramps": 10,
+   "film_days": 10.0,
+   "cny_month": 480.0,
+   "cny_dish": 0.16,
+   "minutes_day": 15.749360316313952
+  }
+ ],
+ "yield": [
+  {
+   "module": 0.9,
+   "untested": 0.5904900000000001,
+   "tested": 0.99
+  },
+  {
+   "module": 0.95,
+   "untested": 0.7737809374999998,
+   "tested": 0.99
+  },
+  {
+   "module": 0.98,
+   "untested": 0.9039207967999999,
+   "tested": 0.99
+  },
+  {
+   "module": 0.99,
+   "untested": 0.9509900498999999,
+   "tested": 0.99
+  }
+ ],
+ "module_yield_needed": 0.9897937816869885,
+ "test": {
+  "leak, heater, blank and one reference ramp (3 min)": 40000.0,
+  "six gases at five levels, 5 min each (2.5 h)": 800.0
+ },
+ "bom": {
+  "items": [
+   [
+    "2 gas sensors (BME688 class; public prices USD 6.3-8.3 each)",
+    13,
+    17
+   ],
+   [
+    "electrochemical front end (AD5941 class; list price USD 6.8 at 1000)",
+    7,
+    8
+   ],
+   [
+    "microcontroller, power, connectors, board (estimate)",
+    5,
+    8
+   ],
+   [
+    "5 V diaphragm pump (public single-piece price USD 5.5)",
+    3,
+    6
+   ],
+   [
+    "trap holder, heater, sensor cell, inert tubing (estimate)",
+    6,
+    12
+   ],
+   [
+    "cup, lid, seals, strip contacts, probe (estimate)",
+    5,
+    10
+   ],
+   [
+    "assembly and test (estimate)",
+    8,
+    15
+   ]
+  ],
+  "low": 47,
+  "high": 76
+ }
+}
