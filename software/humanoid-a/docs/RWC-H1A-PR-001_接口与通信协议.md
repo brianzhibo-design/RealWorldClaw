@@ -152,7 +152,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 |---|---|---|---|---|---|
 | `head-h1a` | RWC-H1A-HEAD | 1 / 4097 (0x1001) | 颈 | `h_bus` | `671028aecb188fac` |
 | `arm-h1a` | RWC-H1A-ARM | 1 / 4098 (0x1002) | 肩 | `h_bus` | `55cdc8bef1746d0e` |
-| `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `67d172116350932b` |
+| `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `af904e8d088749bc` |
 | `hand-p1` | RWC-HAND-P1 | 1 / 4353 (0x1101) | 腕 | `h_bus` | `a3d321c492e34066` |
 | `hand-v1` | RWC-HAND-V1 | 1 / 4354 (0x1102) | 腕 | `smart`（I²C 0x40） | `228e08cb658bbc21` |
 | `tool-t1` | RWC-TOOL-T1 | 1 / 4355 (0x1103) | 腕 | `passive`（无源，只有识别芯片） | `433774ff413c7e14` |
@@ -201,7 +201,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 |---|---|---|---|
 | 头 | 900 / 1100 | 1500 / 3000 | 100 |
 | 臂 | 600 / 900 | 4000 / 8000 | 220 |
-| 底盘 | 300 / 500 | 3000 / 8000 | 220 |
+| 底盘（含感知系统） | 800 / 1100 | 3000 / 8000 | 220 |
 | 夹爪 | 50 / 80 | 800 / 2500 | 47 |
 | 吸盘手 | 60 / 100 | 500 / 900 | 47 |
 | 触控笔 | 0 / 0 | 0 / 0 | 0 |
@@ -533,12 +533,13 @@ CRC 不对时核心把标定当作“没标定”（`Calib.valid = false`，零�
 | 0x20 | TCA9534 | 臂板 | 1 或 2（所在肩口） | 腕口使能、在位、示教键、过流（下表） |
 | 0x21 | TCA9535 | 核心板，主总线 | —（不经多路开关） | 口电源使能、故障输入、灯环；**核心保留** |
 | 0x2A | NAU7802 | 夹爪 | 随父口 1 或 2 | A 指称重梁，清单写 80 Hz |
+| 0x30 | 感知主板（RP2040） | 底盘，`guard-board` | 3 | 测距、边沿检测、防撞圈，汇成一个 32 字节的寄存器块（第 9.7 节） |
 | 0x40 | 智能模块 | 吸盘手 | 随父口 1 或 2 | v2 标准寄存器块（第 6.4 节） |
 | 0x45 | INA219（可选） | 电源板，主总线（J2/W07） | —（不经多路开关） | 整机总线电压（4 mV/LSB）与总电流（R1 = 2 mΩ，±320 mV PGA，5 mA/LSB）；10 Hz 轮询，NACK 自动回退至核心板 ADC |
 | 0x6A | IMU（6 轴，底盘板原理图选 ST LSM6DSLTR） | 底盘 | 3 | 倾角 |
 | 0x70 | TCA9546A | 核心板，主总线 | — | 通道开关；**核心保留** |
 
-固件只读 IMU 的 0x0F（WHO_AM_I，接受 0x6A、0x6C、0x69）、写 0x10、读 0x28 起 6 字节（三轴加速度，各 int16）。底盘板原理图选的 LSM6DSLTR 的 WHO_AM_I 就是 0x6A，寄存器地址也对得上（按数据手册，未上板）；清单文字里还写着“型号未定”，改它会改变清单摘要和已写好的识别芯片，等下次改清单时一起改。
+固件读 IMU 的 0x0F（WHO_AM_I，接受 0x6A、0x6C、0x69），写 0x10、0x11（加速度 ±2 g、陀螺仪 ±250 °/s，都是 104 Hz），读三轴角速度和三轴加速度。倾角由两者合起来算（`guard.cpp` 的 `TiltFilter`）：平时跟加速度计，磕碰和刹车的瞬间靠陀螺仪，站着不动时顺便校零偏。底盘板原理图选的 LSM6DSLTR 的 WHO_AM_I 就是 0x6A，寄存器地址也对得上（按数据手册，未上板）；清单文字里还写着“型号未定”，改它会改变清单摘要和已写好的识别芯片，等下次改清单时一起改。
 
 #### 6.3.3 臂板 TCA9534（0x20）各脚
 
@@ -725,7 +726,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 0x28 | STOP_ALL | 上→核 | `caller`（固件不读） | STOP_ALL（回复也用 0x28） | 是 | H 档补充；回复载荷 `stopped[]`、`code` |
 | 0x30 | TELEMETRY | 核→上 | `sub_id`、`port`、`t_us`、`values{}` | — | 是 | |
 | 0x31 | EVENT | 核→上 | `port`、`event`、`source`、`t_us`、`data{}`、`severity` | — | 是 | 第 7.11 节 |
-| 0x40 | PORT_CTRL | 上→核 | `op`、`port`、`caller`、（`seconds`、`note`） | PORT_CTRL | 部分 | 只接受 `caller` = `human`；`op` 见第 7.14 节：`resume`、`confirm`、`set_host_timeout`、`reset` |
+| 0x40 | PORT_CTRL | 上→核 | `op`、`port`、`caller`、（`seconds`、`note`） | PORT_CTRL | 部分 | 只接受 `caller` = `human`；`op` 见第 7.14 节：`resume`、`confirm`、`set_host_timeout`、`reset`、`bench` |
 | 0x50 | LIMITS_GET | 上→核 | `port` | LIMITS | 是 | |
 | 0x51 | LIMITS | 核→上 | `port`、`limits[]` | — | 是 | 第 7.15 节 |
 | 0x52 | LIMITS_LOWER | 上→核 | `port`、`limit`、`caller`、`max`、`min`、`restore` | LIMITS（按确认键后） | 是 | 第 7.15 节 |
@@ -743,6 +744,8 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `core.ibat_ma` | **可选**，整机总电流，mA（仅电源板 INA219 `0x45` 在线时返回，R1 = 2 mΩ → 5 mA/LSB，放电为正、充电为负；未接/NACK 时省略以保持向后兼容） |
 | `core.estop` | 急停是否按下 |
 | `core.safe_stop` | 保护停止原因列表 |
+| `core.estop_fault` | **可选**，字符串。急停的两条路说法不一致，写着哪里不对；没有故障时不带这个键（第 9.5 节） |
+| `core.bench_s` | **可选**，检修模式还剩几秒；没开时不带这个键 |
 | `core.frame_errors` | 收到的坏帧计数 |
 
 ### 7.8 错误码总表
@@ -775,6 +778,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 21 | E_CONFIRM | 需要核心板按键确认而未按 | 10 s 内没有按确认键（`detail` = 10 s 内没有按确认键），或待办被新的确认请求取代（`detail` = 被新的确认请求取代）；作为 `ERROR` 回给被等待的那条请求（第 7.16 节） |
 | 22 | E_RESOURCE | AUX 所需外设不足；本机用于订阅满 | `SUBSCRIBE` 已有 16 个订阅 |
 | 23 | E_INTERNAL | 核心内部错误 | 未产生 |
+| 24 | E_BLOCKED | 碰到东西、被挡住，或前面没有地面，已经停下 | 底盘：开车前那个方向就走不了（`INVOKE_ACK`）、半路被挡住 3 s、踩空、防撞圈碰到、轮子转不动。手臂：动着时碰到东西。`detail` 写着哪边、还能往哪退（第 9.6 节）。H 档补充，v2 草案没有 |
 
 ### 7.9 调用流程
 
@@ -927,9 +931,10 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `port_detached` | 该口 | `info` | — | 拔出，或父口断开 |
 | `overcurrent` | 该口 | `critical` | — | eFuse 故障 |
 | `host_timeout` | −1 | `critical` | `seconds` | 上位机失联超时 |
-| `safe_stop` | −1 | `critical` | `cause`（`host_timeout`、`estop`、`battery`）；电量低时另有 `vbat` | 进入保护停止 |
+| `safe_stop` | −1 | `critical` | `cause`（`host_timeout`、`estop`、`rail_off`、`battery`）；电量低时另有 `vbat`。`rail_off` = 检测线说没按，12 V 却断了 | 进入保护停止 |
 | `estop_pressed` | −1 | `critical` | — | 急停按下 |
 | `estop_released` | −1 | `info` | `note` = 要人工 resume 才能恢复 | 急停释放 |
+| `estop_fault` | −1 | `critical` | `why` | 急停的两条路说法不一致（第 9.5 节） |
 | `battery_low` | −1 | `warning` | `vbat` | 电压连续 1 s 低于 10.8 V（回到 11.0 V 以上后才能再报） |
 | `confirm_requested` | 目标口，或 −1 | `info` | `ref`（请求的 `seq`）、`note`：调低限值、设失联超时、要确认的动作写“请在 10 s 内按核心板确认键（背部电源键旁）”；`resume` 写“请在 10 s 内按背部确认键，确认恢复”；`confirm` 写请求里的 `note`，没给则“请在 10 s 内按背部确认键” | 有待确认的操作（第 7.16 节） |
 | `confirm_long_press` | −1 | `info` | — | 确认键长按 3 s |
@@ -938,7 +943,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `servo_back` | 该口 | `info` | `servo`、`joint` | 失联的舵机又连续应答了 10 次，又能接动作（没力的已按实测位置重新上力） |
 | `disconnected` | 该口 | `warning` | `reason`（拔出的原因，如“模块被拔出”“上级口断开”“上级口复位”） | 口为 `ready` 且清单声明了该事件时，在口被清除前发出，先于 `port_detached`（第 5.4 节）。清单把 `reason`（字符串）声明为它的 `data` |
 
-`severity` 由固件按事件名决定：`safe_stop`、`estop_pressed`、`host_timeout`、`overcurrent`、`servo_lost` 为 `critical`；`battery_low` 为 `warning`；其余 `info`（`core.cpp` 的 `sys_event`）。模拟器的规则相同，只是没有过流，不会发 `overcurrent`。
+`severity` 由固件按事件名决定：`safe_stop`、`estop_pressed`、`estop_fault`、`host_timeout`、`overcurrent`、`servo_lost` 为 `critical`；`battery_low` 为 `warning`；其余 `info`（`core.cpp` 的 `sys_event`）。模拟器的规则相同，只是没有过流，不会发 `overcurrent`。
 
 另有一类由核心监测属性越限而发的事件，`source` 也是 `core`、`severity` 为 `critical`，`data` 为 `property`、`value`、`limit`（其中 `limit` 按实际越界方向填写 `lo` 或 `hi`）：事件名按属性选——`grip_force` → `over_force`，`tilt` → `tilt_stop`，名字以 `temp` 开头 → `overheat`；若该模块清单没有声明这个事件名，则发通用的 `limit_exceeded`（索引 254；头、臂、底盘、夹爪、吸盘手的清单都声明了它，无源工具没有属性，没有）。（见 `core.cpp` 的 `monitor`。）这些事件的 `data` 与清单声明一致（`property`、`value`、`limit`）。
 
@@ -955,6 +960,10 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 底盘 | `tilt_warning` | 0 | module | `warning` | `none` | `tilt` | 是（倾角 > 5° 发一次，≤ 4° 后才能再发；`data` 为 `tilt`） |
 | 底盘 | `tilt_stop` | 1 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，倾角 > 8°） |
 | 底盘 | `overheat` | 3 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测） |
+| 底盘 | `edge` | 4 | core | `critical` | `stop` | `why`（哪边、只能往哪退） | 是（开着车时行进方向踩空） |
+| 底盘 | `bump` | 5 | core | `critical` | `stop` | `why` | 是（开着车时防撞圈碰到东西） |
+| 底盘 | `guard_lost` | 6 | core | `critical` | `stop` | `why` | 是（开着车时感知系统 0.2 s 没有新数据，或自己报故障） |
+| 底盘 | `base_blocked` | 7 | core | `critical` | `stop` | `why` | 是（开着车时轮子转不动，或手臂碰到东西） |
 | 底盘 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 清单声明；底盘带上限的属性只有温度和倾角，各有自己的事件，目前没有触发路径 |
 | 夹爪 | `over_force` | 0 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，夹持力超过生效上限；立即松开 2 mm 卸力，若持续过力每 200 ms 再松 2 mm 至全开 56 mm 或力回落，不重复刷事件） |
 | 夹爪 | `grasp_lost` | 1 | module | `warning` | `none` | `force` | 是（握住后力从 0.5 N 以上降到 0.5 N 及以下，`data` 为 `force`） |
@@ -1011,8 +1020,8 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 原因（`safe_stop` 列表里的名字） | 触发 | 核心反应 | 恢复 |
 |---|---|---|---|
 | `host_timeout` | 上位机失联超过 `host_timeout_ms` | 各口 `halt`（舵机保持当前位置，不断电；底盘刹住）；输出许可关；需要输出的动作被拒 | 新的 `HELLO` 即清除；不要求按键，也不走 `PORT_CTRL resume`（失联后握手状态已清，`resume` 会先收到 `E_VERSION`）。恢复后被中止的动作不自动继续 |
-| `estop` | 急停开关按下（GPIO42 高）。硬件已经直接切了 12 V，固件跟着置状态 | 各口 `relax`（断力：手臂自然下垂，底盘自由滑行）；动作 `aborted`，码 `E_SAFE_STOP`，`reason` = 急停；发 `estop_pressed`、`safe_stop` | 人把急停旋开（发 `estop_released`），再发 `PORT_CTRL resume`，并在 10 s 内按确认键。急停还按着时回 `E_SAFE_STOP`（`detail` = 急停还按着）；等按键的这 10 s 里又按了急停，也回这个 |
-| `battery` | 电池电压连续 1 s 低于 9.9 V；或连续 200 ms 低于 9.0 V，含曾见 `> 1.0 V` 有效读数后跌至 `≤ 1.0 V`（采样异常/断线）。电机起步的瞬间跌压、偶尔一次坏读数不触发 | 各口 `relax`；动作 `aborted`，码 `E_SAFE_STOP`，`reason` = battery（采样跌零为 `battery_sensor`）；发 `safe_stop`（带 `vbat`） | 电压 ≥ 10.5 V（9.9 + 0.6）才许 `PORT_CTRL resume`，否则回 `E_SAFE_STOP`（`detail` = 电量太低或采样异常，先检查电源）；通过后还要在 10 s 内按确认键。开机起始终 `≤ 1.0 V` 视为无电池读数，不检查 |
+| `estop` | 急停按下、检测线断了（GPIO42 低），或 12 V 自己没了 0.2 s 以上。硬件已经直接切了 12 V，固件跟着置状态 | 各口 `relax`（断力：手臂自然下垂，底盘自由滑行）；动作 `aborted`，码 `E_SAFE_STOP`，`reason` = 急停；发 `estop_pressed`、`safe_stop` | 人把急停旋开（发 `estop_released`），再发 `PORT_CTRL resume`，并在 10 s 内按确认键。急停还按着时回 `E_SAFE_STOP`（`detail` = 急停还按着）；等按键的这 10 s 里又按了急停，也回这个。急停本身有故障（`estop_fault`）时也不许恢复，见第 9.5 节 |
+| `battery` | 电池电压连续 1 s 低于 9.9 V；或连续 200 ms 低于 9.0 V，含曾见 `> 1.0 V` 有效读数后跌至 `≤ 1.0 V`（采样异常/断线）。电机起步的瞬间跌压、偶尔一次坏读数不触发 | 底盘停住，两臂慢慢垂到身侧（45 °/s，最多 8 s），然后各口 `relax`；低于 9.0 V 不等，直接断力。动作 `aborted`，码 `E_SAFE_STOP`，`reason` = battery（采样跌零为 `battery_sensor`）；发 `safe_stop`（带 `vbat`） | 电压 ≥ 10.5 V（9.9 + 0.6）才许 `PORT_CTRL resume`，否则回 `E_SAFE_STOP`（`detail` = 电量太低或采样异常，先检查电源）；通过后还要在 10 s 内按确认键。开机起始终 `≤ 1.0 V` 视为无电池读数，不检查 |
 
 - 电压连续 1 s 低于 10.8 V 先发一次 `battery_low`（警告），回到 11.0 V 以上才能再报。核心以 10 Hz（每 100 ms）轮询主 I²C 总线上的电源板 INA219（`0x45`，R1 = 2 mΩ，`0x00` 配 `0x399F`，读 `0x01` 分流电压 `5 mA/LSB` 与 `0x02` 总线电压 `4 mV/LSB`）；在线时以 INA219 总线电压作为 `vbat` 判据并上报可选 `core.ibat_ma`，未接或 NACK 时无缝回退至核心板 ADC：电池电压经 100 kΩ / 22 kΩ 分压后由 ADC 读，读数做简单低通（新值占 0.2）以免舵机电流尖峰误报（`hal_esp32.cpp` 的 `vbat` 与 `read_power_ina219`）。
 - 保护停止期间，会动的动作被拒（`E_SAFE_STOP`）。不需要输出的动作仍可调用：`stop`、`relax`、`teach_mode`、`set_fingertip_kit`。
@@ -1025,6 +1034,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
   上位机超时引起的保护停止不是靠它清除的：重新发 `HELLO` 就清除 `host_timeout`。
 - `PORT_CTRL confirm`（只接受 `human`，H 档补充）：`note`（字符串，固件缓冲区 124 字节，最多取 123 字节；截断时按 UTF-8 字符边界退，不留半个字。上位机最多发 40 个字）。核心发 `confirm_requested`（`data.note` = 请求里的 `note`，没给则“请在 10 s 内按背部确认键”）；10 s 内短按确认键，回 `PORT_CTRL`（`op` = confirm，`code` = 0），否则回 `E_CONFIRM`。不改变核心的任何状态。上位机在发操作员令牌之前用它请现场的人确认（`robot.py` 的 `physical_confirm`）。固件从请求里取字符串一律经 `mpack.cpp` 的 `Doc::copy_str`，截断都按字符边界（单元检查覆盖）。
 - `PORT_CTRL reset`（只接受 `human`）：对一个有有效记录的口，结束进行中的动作（`reason` = reset），把它的腕口一并拔出，断电，回到 `empty`，下一拍重新识别、重新上电；回复 `op` = reset、`code` = 0、`state` = powering。没有有效记录回 `E_NO_MODULE`。
+- `PORT_CTRL bench`（检修模式，只接受 `human`，H 档补充）：`seconds` 0–600，缺省 600。开着的时候感知系统不参与停车，底盘限速 60 mm/s，灯环黄色常亮；用来架起来试轮子，或传感器坏了要把机器人挪开。打开要在 10 s 内按确认键；`seconds` = 0 是关掉，不用按键。底盘拔出、`reset` 或到时间都自动关掉。底盘口没有就绪的 `base-h1a` 回 `E_NO_MODULE`。
 - v2 草案还列了 `release_unknown`、`confirm_locked`、`set_priority` 三个 `op`，固件回 `E_UNSUPPORTED`。
 
 ### 7.15 限值读取与调低
@@ -1044,7 +1054,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 通用腕座（G1） | — | — |
 
 - 人工调低在口拔出或 `reset` 重新就绪后清除（`attach_ready` 清 `low[]`）；核心重启也清除（不存盘）。
-- 哪些要按确认键：`LIMITS_LOWER`、`PORT_CTRL set_host_timeout`、`PORT_CTRL resume`、`PORT_CTRL confirm`、清单里标 `confirm: physical` 的动作（目前没有）。`reset` 不要求。
+- 哪些要按确认键：`LIMITS_LOWER`、`PORT_CTRL set_host_timeout`、`PORT_CTRL resume`、`PORT_CTRL confirm`、`PORT_CTRL bench`（`seconds` > 0）、清单里标 `confirm: physical` 的动作（目前没有）。`reset` 不要求。
 
 ### 7.16 确认键
 
@@ -1273,7 +1283,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 
 **上力只有一种做法**（`servos_hold`：停住、恢复、示教松手、断线、舵机恢复都走它）。先问每个关节有没有力、在哪：有力的停在规划角；没力的从实测角接着保持；没应答的既不写目标也不上力。所以一条臂的 12 V 跌一下、五只舵机一起重启时，手臂停在垂下的地方，不会弹回原来的姿势。
 
-**到位。** 规划曲线走完只说明目标都发出去了。头和臂：等每个关节都有新读数、且都在目标 5° 以内，才报 `done`；0.8 s 后还差得多，报 `failed`、`E_TIMEOUT`，写明差得最多的关节，并停在实测位置，不再顶着障碍物或人。夹爪：张开到离目标 3 mm 以内、合拢到底到 3 mm 以内（或夹着东西）算到位。被 `stop` 等停住以后也同样检查一次：顶着东西就松到实测位置，不发事件。
+**到位。** 规划曲线走完只说明目标都发出去了。头和臂：等每个关节都有新读数、且都在目标 5° 以内，才报 `done`；0.8 s 后还差得多，报 `failed`、`E_TIMEOUT`，写明差得最多的关节，并停在实测位置，不再顶着障碍物或人。半路就被挡住的，不等走完就停（`E_BLOCKED`，第 9.6 节）。夹爪：张开到离目标 3 mm 以内、合拢到底到 3 mm 以内（或夹着东西）算到位。被 `stop` 等停住以后也同样检查一次：顶着东西就松到实测位置，不发事件。
 
 **过热锁定。** 属性越过温度上限时照旧停住并发 `overheat`。此后直到这个口的所有温度都降到上限以下 10 °C，核心拒绝 `agent` 的动作（`E_LIMIT`）；`human` 不受限（上位机的自动收臂用这个身份），夹爪张开、吸盘 `release` 也不受限，要让人能把东西取下来。
 
@@ -1285,6 +1295,81 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | `SERVO_BOOT_MS` 等舵机启动 | 1 s | 舵机启动时间没有数据 |
 
 模拟器按同样的规则走，时间换成 0.25 s 判失联、0.5 s 判恢复。同一批用例（`tests/test_sim.py` 的 `TestServoFaults`）两边都跑；固件另有几条（`tests/test_firmware.py` 的 `FwHardware`）查上力前写的目标。固件的每条用例结束时都查一遍：没有一只舵机在上力的瞬间跳过 5° 以上。
+
+### 9.5 急停：两条路互相核对
+
+急停按钮有两组独立的常闭触点，按下时各切各的：
+
+| 触点 | 切什么 | 固件从哪里看到 |
+|---|---|---|
+| 1 | 电源板的 Q3 关断整条 12 V 主路 | `RAIL12_OK`（TCA9535 P1.7）：高 = 有电 |
+| 2 | `ESTOP_OK` 变低，核心板用硬件清掉四个口的锁存，每个口自己断电 | GPIO42：高 = 没按，低 = 按下 |
+
+`ESTOP_OK` 高才算正常，所以断线、插头掉了、电源板没电都等于按下。固件每 10 ms 看一次，规则在 `core.cpp` 的 `poll_estop`：
+
+| 情况 | 核心反应 |
+|---|---|
+| 检测线变低 | 立刻按急停处理（第 7.14 节） |
+| 检测线说没按，12 V 却断了 0.2 s 以上（开机后见过 12 V 才算） | 也按急停处理，`safe_stop` 的 `cause` = `rail_off`，同时发 `estop_fault` |
+| 按下 3 s 后 12 V 还在 | 发 `estop_fault`：“急停按下了，12 V 却没断”。3 s 是等电容放电（最坏约 2.1 s） |
+
+`estop_fault` 期间 `resume` 回 `E_SAFE_STOP`，`detail` 写着哪里不对。清除办法只有一个：查好以后完整地按一次、旋开一次，两条路都断开过、又都接通。重启核心板也会清掉记录，但毛病还在的话，下一次按急停会再报出来。
+
+这套核对发现不了的情况、单个零件坏掉的后果，见电源板设计说明的单点故障表。
+
+### 9.6 底盘停车规则和“碰到东西”
+
+规则在 `firmware/h-core/src/guard.cpp`，上位机的 `rwc_h1a/guard.py` 是同一套（同一批用例两边都跑）。每 10 ms 算一次当前方向最多能走多快。
+
+**感知系统的状态**（底盘属性 `guard`）：
+
+| 状态 | 什么时候 | 车速上限（按走得最快的那只轮子算） |
+|---|---|---|
+| `ok` | 都正常 | 170 mm/s |
+| `limited` | 测距不能用或没装，边沿和防撞圈正常 | 100 mm/s |
+| `none` | 识别芯片说没装感知系统 | 60 mm/s |
+| `starting` | 上电后 6 s 内还没好（通常约 3 s） | 不许开，`E_NOT_READY` |
+| `fault` | 0.2 s 没有新数据，或感知主板自己报故障 | 不许开，`E_NOT_READY`；开着车时停下并发 `guard_lost` |
+
+检修模式开着时，按“没装”处理。
+
+**三道规则，从硬到软：**
+
+1. 踩空或防撞圈碰到：立刻停（`edge` 或 `bump` 事件，`E_BLOCKED`）。之后只许往反方向退，最快 60 mm/s，不许转；一个轮舱报警时，退的方向和正反方向差 45° 以内都行，相邻两个轮舱报警时要在 16° 以内。对角的轮舱都报警，或八只边沿传感器全报（被抬起来了），哪边都不许动。
+2. 测距：离停车点还剩多少毫米，速度就不超过每秒多少毫米。停车点在障碍物前 30 mm。`agent` 在停车点停住；`human` 可以用不超过 30 mm/s 的速度贴上去，但只限防撞圈碰得到的东西。
+3. 转动同理：离停车点还剩多少度，转速就不超过每秒多少度，停车点留 3°。
+
+被挡住时先原地等：3 s 内让开了就接着走，没让开就结束，`failed`、`E_BLOCKED`。减速和停车按 790 mm/s² 刹，不按动作给的加速度。
+
+**轮子转不动**：轮缘的实测速度比指令慢了 20 mm/s 以上、持续 0.3 s，停下并发 `base_blocked`。
+
+**手臂碰到东西**：动着时，实测角度落后规划超过 8° + 0.2 s × 角速度；停着而底盘在开时，被顶偏超过 6°。整条臂停在实测位置，不再顶着；动作结束为 `failed`、`E_BLOCKED`；底盘正在开就一起停（`base_blocked`）。
+
+这些数都是算出来的，没有在实物上量过。推导见 [RWC-H1A-SENSE-001](../../../hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md)。
+
+### 9.7 感知系统的寄存器块（0x30）
+
+感知主板是腰口 I²C 总线上的从机，核心每 20 ms 从 0x00 一次读 32 字节；读开始时主板锁存一份快照，读到的一定是同一轮的数据。多字节都是小端。
+
+| 偏移 | 名称 | 含义 |
+|---|---|---|
+| 0x00 | ID | 0x47 |
+| 0x01 | VER | 1 |
+| 0x02 | STATUS | 位 0 READY、位 1 EDGE_OK、位 2 BUMP_OK、位 3 RANGE_OK、位 4 RANGE_FITTED（装了测距）、位 7 FAULT |
+| 0x03 | FAULT | 0 没有；1–8 第几只边沿传感器；9–12 第几段防撞圈；17–28 第几只测距传感器 |
+| 0x04 | SEQ | 每算完一轮加 1。不变就是旧数据 |
+| 0x05 | EDGE | 每位一只边沿传感器，1 = 下面没有地。位 0 起逆时针：右前轮舱的右、左，左前的右、左，左后，右后 |
+| 0x06 | BUMP | 位 0 右前、位 1 左前、位 2 左后、位 3 右后；1 = 碰到或断线 |
+| 0x07 | — | 保留，0 |
+| 0x08–0x17 | FREE[16] | 沿 k × 22.5° 方向（0 = 右，逆时针）整台机器人还能平移多远，4 mm 一格；255 = 1 m 内没有东西 |
+| 0x18、0x19 | FREE_CCW、FREE_CW | 还能左转、右转多少度；255 = 没有东西 |
+| 0x1A–0x1B | HARD | 每位一个方向：1 = 那个东西防撞圈碰不到（高处的桌沿之类） |
+| 0x1C | NEAR | 最近的东西有多远，4 mm 一格 |
+| 0x1D | — | 保留，0 |
+| 0x1E–0x1F | CRC | CRC-16/CCITT-FALSE，算 0x00–0x1D |
+| 0x20 | MASK（可写） | 位 0 右臂抬起、位 1 左臂抬起：忽略那只手臂自己挡住的区域。固件现在不写，留给手臂会挡住测距的姿势 |
+
+编号、版本或 CRC 不对的一次读数直接丢掉；连续 0.2 s 没有新的就当故障。感知主板自己的程序还没有写，固件和模拟器现在用的是按这张表造出来的数据。
 
 ---
 
@@ -1365,7 +1450,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | DET（口 0、1、2、3） | 38、39、40、41 | 低 = 到位（模块侧接地），板上 10 kΩ 外部上拉（`GPIO_FLOATING`，非内部上拉，见 `hal_esp32.cpp:95`；硬件锁存草案见 `hardware/humanoid-a/electronics/core-board-h/`，已通过 KiCad ERC，未布线） |
 | 硬件锁存脉冲 `PIN_LATCH_RST` | 2 | 4 口共用短脉冲（`0 → 1 → 0`，2 µs），经 `U52` 仅布防 `EN_5V_MCU = 0` 且在位的口；板上 10 kΩ 下拉，启动置低、常态保持低（非启动脚；未上板实测） |
 | 锁存总使能 `PIN_SYS_ARM` | 48 | 高 = 允许布防；低 = 异步清零全部 4 口锁存并复位 `TCA9546A`；板上 10 kΩ 下拉，启动与急停保持低，非急停初始化完成后拉高（非启动脚；未上板实测） |
-| 急停检测 `ESTOP_SENSE` | 42 | 高 = 按下 |
+| 急停检测 `ESTOP_OK` | 42 | 高 = 正常；低 = 按下、断线或电源板没电（第 9.5 节） |
 | 确认键 `CONFIRM_BTN` | 47 | 低 = 按下，内部上拉 |
 | 电池电压 ADC `VBAT` | 1 | 分压 100 kΩ / 22 kΩ，12.6 V 时约 2.27 V |
 | 未用 | 0、3、45、46、26–32、33–37 | 0、3、45、46 是启动或下载引脚，26–37 被模组内部闪存占用 |
@@ -1383,9 +1468,9 @@ TCA9535（0x21，直接挂在主总线上）：
 | P1.4 | 输出 | 灯环红 |
 | P1.5 | 输出 | 灯环绿 |
 | P1.6 | 输出 | 灯环蓝 |
-| P1.7 | — | 不用 |
+| P1.7 | 输入 | `RAIL12_OK`：12 V 主路有没有电（高 = 有，第 9.5 节） |
 
-配置寄存器：端口 0 = 0x00（全输出），端口 1 = 0x0F（P1.0–1.3 输入，其余输出）。
+配置寄存器：端口 0 = 0x00（全输出），端口 1 = 0x8F（P1.0–1.3、P1.7 输入，其余输出）。
 
 TCA9546A（0x70）：通道 0–3 对应口 0–3，见第 6.3 节。臂板 TCA9534（0x20）的脚见第 6.3.3 节。
 
@@ -1399,7 +1484,8 @@ TCA9546A（0x70）：通道 0–3 对应口 0–3，见第 6.3 节。臂板 TCA9
 | 2 | 有待确认的操作 | 黄（红 + 绿）闪，250 ms 一相 |
 | 3 | 确认键按住满 1 s | 蓝 |
 | 4 | 没有上位机（未握手） | 绿闪，500 ms 一相 |
-| 5 | 其余（正常） | 绿，常亮 |
+| 5 | 检修模式 | 黄，常亮 |
+| 6 | 其余（正常） | 绿，常亮 |
 
 #### 11.1.4 运行参数
 
@@ -1434,18 +1520,19 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 
 | 项目 | 内容 | 结果 |
 |---|---|---|
-| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 998 项检查（含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、电压瞬间跌落与持续欠压的区分、1-Wire 错拍轮询 6 项、1-Wire 单口异步分片与急停冷启动构造竞态 60 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、DET 硬件锁存与 `GPIO2`/`GPIO48` 驱动 43 项、腕口无源工具/`v12_max_ma == 0` 12 V 断开与急停复电/热插拔回归 13 项、`rearm_ports` 逐口 20 ms 错峰复电与中途急停中止 14 项、电源板 `INA219` `0x45`/`2 mΩ` 解码/10 Hz 轮询与 NACK 回退 11 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
+| 核心板固件单元对照 | 核心固件的 C++ 单元测试，共 3054 项检查（含停车规则、寄存器块和倾角滤波约 2000 项、含 UTF-8 截断 13 项、电池 0 V 启动/跌零 3 项、电压瞬间跌落与持续欠压的区分、1-Wire 错拍轮询 6 项、1-Wire 单口异步分片与急停冷启动构造竞态 60 项、`LIST_PORTS` 6 口满 `detail` UTF-8 安全与持续过力回退/下限 `lo` 24 项、DET 硬件锁存与 `GPIO2`/`GPIO48` 驱动 43 项、腕口无源工具/`v12_max_ma == 0` 12 V 断开与急停复电/热插拔回归 13 项、`rearm_ports` 逐口 20 ms 错峰复电与中途急停中止 14 项、电源板 `INA219` `0x45`/`2 mΩ` 解码/10 Hz 轮询与 NACK 回退 11 项、7 模块身份对照），其中包括 568 条“与上位机实现对照的参数检查”（同一输入分别交给固件和上位机的 `manifest.py`，比较结果） | 全部通过（不一致 0 条） |
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
-| 上位机：断线重连 | `tests/test_link.py`：拔线、快速拔插、开机时没有核心板、核心板卡死或重启、真的打开一个串口（伪终端）反复拔插不漏句柄、守护进程等核心板、报文号回绕 | 9 项通过 |
+| 上位机：断线重连 | `tests/test_link.py`：拔线、快速拔插、开机时没有核心板、核心板卡死或重启、真的打开一个串口（伪终端）反复拔插不漏句柄、守护进程等核心板、报文号回绕、失联后重新握手 | 12 项通过 |
 | 上位机：安全 | `tests/test_safety.py` | 46 项通过 |
 | 上位机：面部屏链路 | `tests/test_face_link.py`（面型号读写、启动时按配置改写） | 4 项通过 |
-| 上位机：模拟器 | `tests/test_sim.py` | 36 项通过 |
-| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例。每条用例收尾时查一次“重新上力时目标离实际位置有没有超过 5°”，有就算失败（真机上就是手臂猛地一甩） | 67 项通过 |
-| 整套 agent 接口 | `tests/test_api.py`（接模拟器）19 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复） 19 项 | 全部通过 |
+| 上位机：模拟器 | `tests/test_sim.py` | 44 项通过 |
+| 上位机：停车规则 | `tests/test_guard.py`，同一批用例在模拟器和固件上各跑一遍：墙前停住、突然出现的障碍、让开后继续、看不见的东西由防撞圈接住、桌边、被抬起来、感知系统中途失联、传感器坏、轮子转不动、手臂碰到东西、急停两条路不一致、低电先收臂；固件另查上电启动过程和倾斜停车 | 32 项通过 |
+| 上位机用例接到固件 | `tests/test_firmware.py`：把模拟器那套行为用例原样接到 C++ 固件（在电脑上编译运行）上，再加固件特有的硬件保护用例。每条用例收尾时查一次“重新上力时目标离实际位置有没有超过 5°”，有就算失败（真机上就是手臂猛地一甩） | 75 项通过 |
+| 整套 agent 接口 | `tests/test_api.py`（接模拟器）21 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复、避障、检修模式） 21 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-22）重新运行了 `sh tests/run_all.sh`（Python 合计 214 项，核心板固件 998 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。第 9.4 节的固件新用例拿到改之前的固件上跑，全部失败。
+本次修订（2026-12-22）重新运行了 `sh tests/run_all.sh`（Python 合计 269 项，核心板固件 3054 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。第 9.4 节的固件新用例拿到改之前的固件上跑，全部失败。
 
 ## 附录 B 未验证项
 

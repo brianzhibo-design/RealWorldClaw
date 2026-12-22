@@ -224,6 +224,7 @@ python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now
 | 列出令牌 `GET /v1/tokens` | 否 | 否 | 是 |
 | 吊销令牌 `DELETE /v1/tokens/<id>` | 否 | 否 | 是 |
 | 恢复保护停止 `POST /v1/resume`（还要现场按确认键，见 6.2） | 否 | 否 | 是 |
+| 开检修模式 `POST /v1/bench`（避障、防跌落、防撞圈不参与停车；打开要现场按确认键） | 否 | 否 | 是 |
 | 告诉机器人换了面 `POST /v1/face_type` | 否 | 否 | 是 |
 
 说明：
@@ -420,6 +421,7 @@ rwc tokens --revoke a1b2c3d4  # 吊销
 | 打开配对窗口 | 要，长按 3 秒 | `rwc_h1a/auth.py`、固件 `firmware/h-core/src/core.cpp`（`confirm_long_press`） |
 | 配对要 operator 令牌 | 要，配对码对了之后 10 秒内短按 | `rwc_h1a/server.py` 的 `_pair`、`rwc_h1a/robot.py` 的 `physical_confirm` |
 | 恢复保护停止 | 要，请求后 10 秒内短按 | `rwc_h1a/server.py` 的 `/v1/resume`、`rwc_h1a/robot.py` 的 `resume` |
+| 开检修模式（关掉不用） | 要，请求后 10 秒内短按 | `rwc_h1a/server.py` 的 `/v1/bench`、`rwc_h1a/robot.py` 的 `bench` |
 | 改核心板的限值（调低，或恢复到清单值） | 要，请求后 10 秒内按键 | `rwc_h1a/sim/core_sim.py` 的 `_limits_lower`、`_need_confirm` |
 | 改上位机超时（0.2–5 秒） | 要，请求后 10 秒内按键 | `rwc_h1a/sim/core_sim.py` 的 `_port_ctrl`，固件 `core.cpp` 的 `h_port_ctrl` |
 | 清单里标了需要物理确认的动作 | 要 | `rwc_h1a/manifest.py`：这类动作不生成 agent 工具 |
@@ -633,4 +635,4 @@ ls -l /dev/rwc-*                   # 固定名是否存在
 
 `rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`face.py`、`media.py`；`deploy/install.sh`、`rwc-robotd.service`、`rwc.service`、`99-rwc.rules`、`probe-usb.sh`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`。
 
-测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加八组 Python 用例，共 214 条），明细见 API-001 附录后的“测试”一节。
+测试：`sh tests/run_all.sh` 一条命令跑全部（两块固件的编译和检查，加九组 Python 用例，共 269 条），明细见 API-001 附录后的“测试”一节。
