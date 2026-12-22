@@ -2,7 +2,7 @@
 
 使用前必须将 4 只全向轮放在 M1 抬升维护支架上并离开桌面/地面至少 20 mm，
 再显式传入 `--wheels-lifted`。支持 `--dry-run` 离线预览与速度/时长边界钳位；
-真实联机执行时在 `finally` 中始终下发 `stop_all`（`api.stop()`）。
+真实联机执行时在 `finally` 中始终下发 `stop_all`（`api.stop()`）。装了感知系统的，先进检修模式，结束时关掉。
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ STEP_DEFAULT_S = 0.3
 
 # move_base 工具 schema 的 speed_mm_s 最小值为 20 mm/s（见 rwc_h1a/robot.py）
 MOVE_BASE_MIN_SPEED_MM_S = 20.0
+BENCH_S = 60                         # 检修模式开多久：六步加等待用不到 30 s
 
 LIFT_ERROR_MSG = (
     "安全拒绝：未传入 --wheels-lifted，已中止底盘点动测试（未连接机器人）。\n"
@@ -145,6 +146,16 @@ def run_cli(args, api_factory=None, *, stdout=None, stderr=None) -> int:
         api_factory = lambda: api_for(getattr(args, "robot", None))[0]  # noqa: E731
     api = api_factory()
     exc_seen: BaseException | None = None
+    # 架起来以后，边沿传感器会说“没有地面”，不许开车：先开检修模式。没装感知系统的不用
+    sensing = ((api.status() or {}).get("base") or {}).get("sensing", "none")
+    bench = sensing != "none"
+    if bench:
+        print("请在 10 秒内按一下机器人背部的确认键：进入检修模式（感知系统不参与，限速 60 mm/s）……", file=err, flush=True)
+        try:
+            api.bench(BENCH_S)
+        except Exception as e:
+            print(f"没有进入检修模式：{e}\n要 operator 角色，而且有人在 10 秒内按确认键。", file=err)
+            return 3
     try:
         for idx, step in enumerate(plan["steps"], 1):
             print(f"[{idx}/{len(plan['steps'])}] 执行 {step['label']}（{step['desc']}）…", file=out, flush=True)
@@ -159,6 +170,12 @@ def run_cli(args, api_factory=None, *, stdout=None, stderr=None) -> int:
             print(f"警告：结束时下发 stop_all 失败：{stop_err}", file=err)
             if exc_seen is None:
                 raise
+        finally:
+            if bench:
+                try:
+                    api.bench(0)
+                except Exception as e:
+                    print(f"警告：检修模式没关掉（{e}），{BENCH_S} 秒后自己关", file=err)
     print("完成：6 步抬升点动结束，已下发 stop_all。", file=out, flush=True)
     return 0
 

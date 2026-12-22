@@ -173,6 +173,9 @@ def main(argv=None):
             sp.add_argument("--revoke")
         if n == "robots":
             sp.add_argument("--use")
+    be = sub.add_parser("bench", help="检修模式（operator）：避障、防跌落、防撞都不起作用，限速 60 mm/s，到时自动关")
+    be.add_argument("--seconds", type=float, default=120.0, help="开多久，最长 600（默认 120）")
+    be.add_argument("--off", action="store_true", help="现在就关")
     ft = sub.add_parser("face-type", help="换了前壳后告诉机器人（operator）：F0 标准面罩 F1 全屏面 F2 隐私面 F3 开放面")
     ft.add_argument("face", choices=["F0", "F1", "F2", "F3"])
     fk = sub.add_parser("fingertip", help="换了 P1 的指尖后告诉机器人（operator）：rwc fingertip right finray")
@@ -231,6 +234,10 @@ def main(argv=None):
         if a.cmd == "resume":
             print("请在 10 秒内按一下机器人背部的确认键……", file=sys.stderr)
             return show(api.request("POST", "/v1/resume", {}, timeout=20))
+        if a.cmd == "bench":
+            if not a.off:
+                print("检修模式里机器人看不见障碍和台阶，要有人看着。请在 10 秒内按一下机器人背部的确认键……", file=sys.stderr)
+            return show(api.bench(0 if a.off else a.seconds))
         if a.cmd == "face-type":
             return show(api.request("POST", "/v1/face_type", {"face": a.face}))
         if a.cmd == "fingertip":

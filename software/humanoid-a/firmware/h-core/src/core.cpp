@@ -385,11 +385,13 @@ void Core::h_list_ports(uint16_t ref) {
       }
     }
     wr.str("core");
-    wr.map(4u + (ina_ok_ ? 1u : 0u) + (estop_fault_[0] ? 1u : 0u));
+    const bool bench = bench_on(ports_[3]);
+    wr.map(4u + (ina_ok_ ? 1u : 0u) + (estop_fault_[0] ? 1u : 0u) + (bench ? 1u : 0u));
     wr.kv("vbat", static_cast<double>(read_vbat_v()));
     if (ina_ok_) wr.kvi("ibat_ma", ina_current_ma_);
     wr.kvb("estop", estop_);
     if (estop_fault_[0]) wr.kv("estop_fault", estop_fault_);
+    if (bench) wr.kvi("bench_s", (ports_[3].ring.bench_until - hal_.millis() + 999) / 1000);
     wr.str("safe_stop"); safe_list(wr, safe_);
     wr.kvi("frame_errors", dfr_.errors);
   };

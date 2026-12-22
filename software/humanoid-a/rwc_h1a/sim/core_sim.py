@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import math
 import time
 
 from .. import ident
@@ -446,6 +447,9 @@ class SimCore:
         core = {"vbat": self.vbat, "estop": self.estop, "safe_stop": sorted(self.safe_stop), "frame_errors": self.frame_errors}
         if self.estop_fault:
             core["estop_fault"] = self.estop_fault
+        base = self.module_at(3)
+        if isinstance(base, M.BaseSim) and base.bench_s > 0.0:
+            core["bench_s"] = math.ceil(base.bench_s)
         self._send(F.PORTS, {"ports": out, "core": core}, ref=fr.seq)
 
     def _get_identity(self, fr):

@@ -15,7 +15,7 @@ import time
 from collections import deque
 from contextlib import contextmanager
 
-from . import kin
+from . import guard, kin
 from .core_client import CoreClient, CoreError, LinkDown
 from .manifest import Registry, module_tools
 from .media import CameraError, estimate_speech_s, say as tts_say
@@ -57,10 +57,20 @@ HINTS = {
     F.E_PERMISSION: "这个操作只允许人在现场做。",
     F.E_TIMEOUT: "没按时做完，或没走到目标就停住了：多半是被东西挡住、负载太重或舵机没力。看一眼摄像头，绕开或放下东西再试。",
     F.E_CONFIRM: "要人在机器人跟前 10 秒内按一下背部确认键；没人按就不生效。",
+    F.E_BLOCKED: "碰到东西、被挡住，或者前面没有地面，已经停下。message 里写了是哪边、还能往哪走。先 camera_snapshot 看一眼，"
+                 "再往反方向退或绕开；不要原样重试。防撞圈一直报碰到、附近却没有东西，就请人检查。",
     F.E_BUS: "舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。看 robot_status 的 warnings："
              "关于它的那条没了再试，一直都在就请人检查接线和供电。",
 }
 HOT_HINT = "等它凉下来再动（robot_status 里看 temp_max_c）；急着放下东西可以 hand_open。反复过热说明负载太大或保持太久。"
+FREE_DIRS = {"forward": "f", "forward_left": "fl", "left": "l", "back_left": "bl", "back": "b", "back_right": "br", "right": "r",
+             "forward_right": "fr"}
+SENSING_ZH = {
+    "none": "没装感知系统：前面有没有东西、有没有台阶，机器人都不知道；车速限到 60 mm/s，要有人看着。",
+    "starting": "感知系统正在启动（约 3 s），这期间不能开车。",
+    "limited": "测距不能用：只剩防跌落和防撞圈，车速限到 100 mm/s；它要碰到东西才知道停。",
+    "fault": "感知系统有故障，不能开车；请人检查。要把它挪开，由操作员开检修模式（rwc bench）。",
+}
 OFFLINE_OK = {"robot_status", "face", "say", "camera_snapshot"}      # 核心板断线时照样能用的工具
 LINK_HINT = ("机器人电脑和核心板之间的线松了、核心板没电或在重启；后台每隔几秒自动重连。链路断开 1 秒，核心板会自己停下所有动作。"
              "过几秒再看 robot_status；一直连不上就请人检查。")
@@ -97,7 +107,9 @@ TOOLS = [
     ("camera_snapshot", "Take one picture. 拍一张照片。",
      _obj({"camera": {"type": "string", "enum": ["head", "right_wrist", "left_wrist"]}}, ["camera"]), "agent", False),
     ("move_base", "Drive the base relative to where it is now; forward/left/turn happen together. "
-                  "Max 1000 mm and 180° per call. 底盘相对移动，一次最多 1 m、180°。",
+                  "Max 1000 mm and 180° per call. It slows down and stops by itself for obstacles, drops and contact (E_BLOCKED); "
+                  "black or clear objects may go unseen until touched. "
+                  "底盘相对移动，一次最多 1 m、180°。遇到东西、台阶会自己减速停下并报 E_BLOCKED；黑色和透明的东西可能碰到才知道。",
      _obj({"forward_mm": _num("mm", -1000, 1000), "left_mm": _num("mm", -1000, 1000), "turn_deg": _num("deg，+ = 左转 / CCW", -180, 180),
            "speed_mm_s": _num("mm/s，默认 120", 20, AGENT["base_speed_max"])}, ["forward_mm", "left_mm", "turn_deg"]), "agent", True),
     ("arm_pose", "Move an arm to a named pose. 手臂到命名姿态。rest=收起 ready=准备 reach=前伸 table=够桌面 "
@@ -476,6 +488,9 @@ class Robot:
         r = await self.c.list_ports()
         self.core = r.get("core", self.core)
         st.update(battery_v=self.core.get("vbat"), estop=self.core.get("estop"), safe_stop=self.core.get("safe_stop", []))
+        for k in ("estop_fault", "bench_s"):                                    # 平时没有这两项
+            if self.core.get(k):
+                st[k] = self.core[k]
         if "ibat_ma" in self.core:
             st["battery_current_ma"] = self.core["ibat_ma"]
         for p in r["ports"]:
@@ -508,6 +523,9 @@ class Robot:
             b = self.state(3)
             st["base"] = {"odom": {"x_mm": _r(b.get("odom_x")), "y_mm": _r(b.get("odom_y")), "yaw_deg": _r(b.get("odom_yaw"))},
                           "tilt_deg": _r(b.get("tilt")), "moving": bool(b.get("busy"))}
+            self._sensing_status(st, b)
+        if st.get("estop_fault"):
+            st["warnings"].append(f"急停要检修：{st['estop_fault']}。修好并完整地按一次、旋开一次急停之前，不能恢复。")
         if st["estop"]:
             st["warnings"].append("急停被按下：所有动作不可用，需要人到现场处理。")
         elif list(st["safe_stop"]) == ["host_timeout"]:
@@ -526,6 +544,22 @@ class Robot:
             st["warnings"].append("配对窗口开着：这期间 agent 不能拍照，face 工具已锁定。")
         st["recent_alerts"] = self._recent_alerts()
         return st
+
+    def _sensing_status(self, st, b):
+        """底盘周围有什么、感知系统好不好。"""
+        g = b.get("guard")
+        if g is None:
+            return
+        st["base"]["sensing"] = g
+        if g == "ok":                                    # 1020 = 约 1 m 内没看到东西
+            st["base"]["free_mm"] = {k: _r(b.get(f"free_{p}")) for k, p in FREE_DIRS.items()}
+        if st.get("bench_s"):
+            st["warnings"].append(f"检修模式还剩 {st['bench_s']} s：避障、防跌落、防撞都不起作用，车速限到 60 mm/s，要有人看着。")
+        elif g != "ok":
+            st["warnings"].append(SENSING_ZH.get(g, f"感知系统：{g}"))
+        hit = guard.hoods_text(int(b.get("edge") or 0), int(b.get("bump") or 0)) if g in ("ok", "limited") else ""
+        if hit:
+            st["warnings"].append(f"底盘：{hit}。只能往反方向退。")
 
     def _recent_alerts(self):
         with self.cond:
@@ -818,6 +852,14 @@ class Robot:
         """恢复保护停止：核心板检查过后要人在 10 s 内按一下背部确认键（面部屏会提示）。"""
         with self.confirm_guard():
             return await self.c.port_ctrl("resume", timeout=13.0)
+
+    async def bench(self, seconds):
+        """检修模式：感知系统不参与，限速 60 mm/s，到时自己关。架起来试轮子、感知系统坏了要挪开时用。
+        打开要人在跟前按一下确认键；关掉（seconds=0）不用。"""
+        if seconds <= 0:
+            return await self.c.port_ctrl("bench", seconds=0.0)
+        with self.confirm_guard():
+            return await self.c.port_ctrl("bench", seconds=float(seconds), timeout=13.0)
 
     async def physical_confirm(self, text):
         """请机器人跟前的人短按一下背部确认键（例如发操作员令牌前）。10 s 没按抛 CoreError(E_CONFIRM)。"""

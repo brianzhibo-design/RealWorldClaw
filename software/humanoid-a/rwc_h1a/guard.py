@@ -147,6 +147,16 @@ def text(why, side, room=0.0):
     return f"{where} {room / 10:.0f} cm 处有东西，过不去" if where else "旁边有东西，转不过去"
 
 
+def hoods_text(edge, bump):
+    """现在踩空、碰到的是哪边；都没有返回空。"""
+    names = ("右前", "左前", "左后", "右后")
+    e = [n for k, n in enumerate(names) if (edge >> (2 * k)) & 3]
+    b = [n for k, n in enumerate(names) if (bump >> k) & 1]
+    if len(e) == 4:
+        return text(LIFTED, -1)
+    return "；".join(([f"{'、'.join(b)}的防撞圈碰到东西"] if b else []) + ([f"{'、'.join(e)}的轮子外侧没有地面"] if e else []))
+
+
 def fault_text(b):
     """自检没过时，说出是哪只传感器。"""
     f = b.fault

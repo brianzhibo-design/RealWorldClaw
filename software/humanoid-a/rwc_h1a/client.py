@@ -121,6 +121,10 @@ class RobotAPI:
         return self.request("POST", f"/v1/tools/{name}", {"args": args or {}},
                             timeout=5 if name == "stop_all" else None)
 
+    def bench(self, seconds):
+        """检修模式（operator）：打开要人在机器人跟前 10 秒内按一下背部确认键；0 = 关掉。"""
+        return self.request("POST", "/v1/bench", {"seconds": seconds}, timeout=20)
+
     def stop(self):
         return self.request("POST", "/v1/stop", {}, timeout=5)
 

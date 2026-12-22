@@ -370,21 +370,28 @@ class Handler(BaseHTTPRequestHandler):
                     res = dict(res)
                     res["image_base64"] = base64.b64encode(res.pop("image")).decode("ascii")
                 return self._send(200, res)
-            if p == "/v1/resume":
+            if p in ("/v1/resume", "/v1/bench"):
                 who = self._who("operator")
-                if not who or self._read_body() is None:
+                body = self._read_body() if who else None
+                if body is None:
                     return
+                tool, args = p[len("/v1/"):], {}
+                if tool == "bench":
+                    s = body.get("seconds", 120)
+                    if isinstance(s, bool) or not isinstance(s, (int, float)) or not 0 <= s <= 600:
+                        return self._err(400, "E_PAYLOAD", "seconds 要在 0–600 之间，0 = 关掉检修模式")
+                    args = {"seconds": s}
                 try:
-                    res = self.api.run(self.api.robot.resume(), timeout=15)
+                    res = self.api.run(self.api.robot.bench(s) if tool == "bench" else self.api.robot.resume(), timeout=15)
                 except Exception as e:                   # noqa: BLE001
                     timed_out = isinstance(e, (asyncio.TimeoutError, concurrent.futures.TimeoutError))
                     name = ("E_LINK" if isinstance(e, LinkDown) else "E_TIMEOUT" if timed_out
                             else F.ERR_NAMES.get(getattr(e, "code", None), "E_CORE"))
-                    self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=False, code=name)
+                    self.api.robot.audit.write(who=who["name"], role=who["role"], tool=tool, args=args, ok=False, code=name)
                     hint = {"E_CONFIRM": "要人在机器人跟前，10 秒内按一下背部确认键。", "E_LINK": LINK_HINT}.get(
-                        name, "急停还按着、电量太低时不能恢复；先到现场处理。")
-                    return self._err(409, name, f"没有恢复：{e}", hint)
-                self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=True)
+                        name, "急停还按着、电量太低时不能恢复；先到现场处理。" if tool == "resume" else "底盘口要有就绪的模块。")
+                    return self._err(409, name, f"{'没有恢复' if tool == 'resume' else '没有进入检修模式'}：{e}", hint)
+                self.api.robot.audit.write(who=who["name"], role=who["role"], tool=tool, args=args, ok=True)
                 return self._send(200, {"ok": True, "result": res})
             if p == "/v1/fingertip_kit":
                 who = self._who("operator")
