@@ -1,0 +1,142 @@
+# P1 探头（含手柄读数盒）的模块清单草稿。按 docs/specs/rwc-module-standard-v2-draft.zh.md 第 9 节写。
+# 没有打样、没有实测：量程、电流、速率都是设计目标，不是测出来的。
+# 单位 mS/cm、1/cm 不在标准的单位表里，见 standard-gaps.zh.md。x_ 开头的是扩展字段，核心会忽略。
+rwc_manifest: "2.0"
+
+identity:
+  vendor_id: 0xFFF0            # 自制实验用的厂商号，不得出售；正式号由模块库分配
+  product_id: 0x0301           # 示例值
+  hw_versions: ["0.1"]
+  manifest_version: "0.1.0"
+  model: "RWC-TASTE-P1"
+  class: sense
+  name: {zh: "咸淡探头", en: "Salinity probe"}
+
+interface:
+  type: smart
+  i2c_address: 0x42            # 示例值；每口独立总线，不会冲突
+  i2c_speed_khz: 400
+  aux1: {mode: IRQ}            # 读数好了就拉低
+  aux2: {mode: NC}
+  aux_link: none
+
+power:
+  vbus_max_ma: 60              # 设计目标
+  vbus_peak_ma: 100
+  input_cap_uf: 10
+  reports_current: true
+
+mechanical:
+  size: "3U"                   # 示例值，以 cad/ 的外形为准
+  fixation: locked             # 由机器人拿着伸进锅里，会动、会受力
+  lock_means: [m3]
+
+properties:
+  - {id: conductivity, index: 0, type: number, unit: "mS/cm", range: [0.5, 120.0], resolution: 0.01, access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "折算到 25 °C 的电导率，上下两半的平均", en: "Conductivity at 25 °C, mean of both halves"}}
+  - {id: conductivity_std, index: 1, type: number, unit: "mS/cm", range: [0.0, 120.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "电导率的一倍标准差", en: "Standard deviation of the conductivity"}}
+  - {id: reading_status, index: 2, type: enum, access: read, callers: [agent, human], rate_hz: 1,
+     x_values: {0: ok, 1: below_detection_limit, 2: above_range, 3: not_measured, 4: not_measurable, 5: untrusted, 6: not_calibrated},
+     description: {zh: "读数状态。不是 0 时，电导率寄存器给 NaN，不给 0", en: "Reading status. Unless 0, the conductivity register holds NaN, never 0"}}
+  - {id: halves_difference, index: 3, type: number, unit: "%", range: [-200.0, 200.0], resolution: 0.1, access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "上半比下半高多少；超过 1 %（假设的门槛）就可能有气泡或渣，提起来再放一次", en: "Upper half minus lower half; above 1 % (assumed limit) suspect a bubble or debris, lift and dip again"}}
+  - {id: temperature, index: 4, type: number, unit: "°C", range: [0.0, 100.0], resolution: 0.1, access: read, callers: [agent, human], rate_hz: 2,
+     description: {zh: "汤温", en: "Food temperature"}}
+  - {id: conductivity_upper, index: 5, type: number, unit: "mS/cm", range: [0.0, 250.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "上半的电导率，没有折算温度，给上位机重算用", en: "Upper half, not temperature corrected"}}
+  - {id: conductivity_lower, index: 6, type: number, unit: "mS/cm", range: [0.0, 250.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "下半的电导率，没有折算温度", en: "Lower half, not temperature corrected"}}
+  - {id: reading_age, index: 7, type: number, unit: s, range: [0.0, 86400.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "这个读数是多久以前测的", en: "Age of the reading"}}
+  - {id: probe_id_high, index: 8, type: integer, unit: count, range: [0, 16777215], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "探头头部芯片 48 位编号的高 24 位；读不到给 NaN", en: "Upper 24 bits of the 48-bit serial in the probe head"}}
+  - {id: probe_id_low, index: 9, type: integer, unit: count, range: [0, 16777215], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "编号的低 24 位", en: "Lower 24 bits of the serial"}}
+  - {id: calibration_valid, index: 10, type: boolean, access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "探头里存的标定数据校验通过；不通过时读数一律不可信", en: "Calibration stored in the probe passes its checksum"}}
+  - {id: calibration_day, index: 11, type: integer, unit: count, range: [0, 65535], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "标定日期：从 2020-01-01 起的第几天", en: "Calibration date, days since 2020-01-01"}}
+  - {id: cell_constant_upper, index: 12, type: number, unit: "1/cm", range: [0.4, 0.9], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "上半的电极常数，存在探头里", en: "Cell constant, upper half, stored in the probe"}}
+  - {id: cell_constant_lower, index: 13, type: number, unit: "1/cm", range: [0.4, 0.9], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "下半的电极常数，存在探头里", en: "Cell constant, lower half, stored in the probe"}}
+  - {id: brine_deviation, index: 14, type: number, unit: "%", range: [-100.0, 100.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "上次在底座里测标准盐水的偏差；没做过给 NaN。时间由上位机记，模块没有时钟", en: "Error at the last check in standard brine; NaN if never done. The host keeps the time"}}
+  - {id: self_check_error, index: 15, type: number, unit: "%", range: [-100.0, 100.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "接到机内标准电阻时的读数偏差，只查电路，不查电极脏不脏", en: "Error on the built-in reference resistor; checks the circuit, not the electrodes"}}
+  - {id: dips_since_calibration, index: 16, type: integer, unit: count, range: [0, 1000000], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "上次标定以来用了多少次", en: "Dips since the last calibration"}}
+
+actions:
+  - id: measure
+    index: 0
+    args:
+      - {id: settle, type: number, unit: s, range: [1.0, 30.0], description: {zh: "最多等温度稳定多久", en: "Longest wait for a steady temperature"}}
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 35000
+    preconditions: []          # 液面至少 32 mm、先上下提过两下：模块管不了，由机器人保证
+    interruptible: true
+    effects: [conductivity, conductivity_std, reading_status, halves_difference, temperature, reading_age]
+    description: {zh: "测一次电导和温度。液面至少 32 mm；先把探头在汤里上下提两下，换掉管里的旧汤", en: "Take one reading. Needs 32 mm of liquid; move the probe up and down twice first"}
+  - id: brine_check
+    index: 1
+    args:
+      - {id: standard, type: number, unit: "mS/cm", range: [1.0, 120.0], description: {zh: "底座里标准盐水在 25 °C 的电导率", en: "Conductivity of the brine in the base at 25 °C"}}
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 60000
+    preconditions: []
+    interruptible: true
+    effects: [brine_deviation, conductivity, reading_status, halves_difference, temperature, reading_age]
+    description: {zh: "在底座的标准盐水里自检，查孔壁均匀结垢。只报偏差，不改标定", en: "Check in standard brine for even fouling. Reports the error, never changes the calibration"}
+  - id: self_check
+    index: 2
+    args: []
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 2000
+    preconditions: []
+    interruptible: true
+    effects: [self_check_error, reading_status]
+    description: {zh: "量一下机内标准电阻，查电路", en: "Measure the built-in reference resistor"}
+  - id: stop
+    index: 3
+    args: []
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 100
+    preconditions: []
+    interruptible: false
+    effects: []
+    description: {zh: "停止测量，断开激励电流", en: "Stop and switch the excitation off"}
+  - id: calibrate
+    index: 4
+    args:
+      - {id: standard, type: number, unit: "mS/cm", range: [1.0, 120.0], description: {zh: "标准盐水在 25 °C 的电导率", en: "Conductivity of the standard at 25 °C"}}
+    callers: [human]
+    confirm: physical
+    timeout_ms: 60000
+    preconditions: []
+    interruptible: true
+    effects: [cell_constant_upper, cell_constant_lower, calibration_day, calibration_valid, dips_since_calibration]
+    description: {zh: "用标准盐水重标两半的电极常数，写回探头。只能由人做", en: "Recalibrate both halves and write the result into the probe"}
+
+events:
+  - {id: reading_ready, index: 0, severity: info, source: module, core_reaction: none, callers: [agent, human],
+     data: [{id: conductivity, type: number, unit: "mS/cm"}, {id: halves_difference, type: number, unit: "%"}],
+     description: {zh: "读数好了", en: "Reading ready"}}
+  - {id: halves_differ, index: 1, severity: warning, source: module, core_reaction: none, callers: [agent, human],
+     data: [{id: halves_difference, type: number, unit: "%"}],
+     description: {zh: "上下两半对不上：管孔里可能有气泡或渣，提起来再放一次", en: "Halves disagree: bubble or debris in the bore, lift and dip again"}}
+  - {id: probe_unreadable, index: 2, severity: warning, source: module, core_reaction: none, callers: [agent, human], data: [],
+     description: {zh: "探头没插好、断线，或编号、标定读不出来", en: "Probe unplugged, broken wire, or serial/calibration unreadable"}}
+  - {id: disconnected, index: 255, severity: warning, source: core, core_reaction: none, callers: [agent, human], data: [],
+     description: {zh: "模块掉线或被拔出", en: "Module disconnected"}}
+
+safe_state:
+  description: {zh: "断开激励电流，没有会动或发热的部件", en: "Excitation off; nothing moves or heats"}
+  registers: [{reg: 0x05, write: 0x02}, {reg: 0x05, write: 0x00}]
+
+x_flavor_signal: {schema: "rwc.flavor-signal/0.1", converter: probe_conductivity, quantities: [taste.conductivity, taste.salt, taste.salt_before, chemesthesis.temperature]}

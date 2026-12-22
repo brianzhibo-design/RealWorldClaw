@@ -1,0 +1,218 @@
+<svg font-family="Noto Sans CJK SC,Noto Sans SC,sans-serif" xmlns="http://www.w3.org/2000/svg" width="297mm" height="210mm" viewBox="0 0 297 210"><defs><marker id="a" viewBox="0 0 6 6" refX="5.6" refY="3" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0.8 L6,3 L0,5.2 z" fill="#666666"/></marker></defs>
+<text x="12" y="14.00" font-size="5.6" fill="#191919" text-anchor="start" font-weight="700">C1 尝味胶囊：布局、叠层、动作次序</text>
+<text x="285" y="14.00" font-size="2.9" fill="#666666" text-anchor="end">RWC-C1 草图 0.1 · 第 1 页，共 1 页</text>
+<polyline points="12,18 285,18" fill="none" stroke="#9a9a9a" stroke-width="0.25"/>
+<text x="12" y="204.00" font-size="2.9" fill="#c8541a" text-anchor="start">概念草图：没有打样，没有实测，不能照此生产。橙色 = 要等实测才能定。</text>
+<text x="98.0" y="25.00" font-size="3.1" fill="#666666" text-anchor="middle" font-weight="700">俯视布局 4:1（左边测水里的，右边测油里的）</text>
+<polygon points="46.0,31.4 72.0,28.6 98.0,32.6 124.0,28.6 150.0,31.4 150.0,157.0 146.0,161.0 132.0,161.0 120.0,181.0 102.0,181.0 90.0,161.0 50.0,161.0 46.0,157.0" fill="white" stroke="#191919" stroke-width="0.5"/>
+<polyline points="46.0,61.0 150.0,61.0" fill="none" stroke="#c8541a" stroke-width="0.35" stroke-dasharray="1.2 .8"/>
+<polygon points="99.2,62.2 148.0,62.2 148.0,157.8 116.4,157.8 116.4,113.0 99.2,113.0" fill="#fbe3e3" stroke="#fbe3e3" stroke-width="0"/>
+<rect x="109.6" y="159.4" width="2.8" height="21.6" rx="0" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.25"/>
+<rect x="51.2" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="57.6" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="64.0" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="70.4" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="76.8" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="83.2" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="89.60000000000001" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="96.0" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="102.4" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="108.80000000000001" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="115.2" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="121.60000000000001" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="128.0" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="134.4" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="140.8" y="43.0" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="51.2" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="57.6" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="64.0" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="70.4" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="76.8" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="83.2" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="89.60000000000001" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="96.0" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="102.4" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="108.80000000000001" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="115.2" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="121.60000000000001" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="128.0" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="134.4" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<rect x="140.8" y="51.8" width="4.0" height="6.8" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.15"/>
+<circle cx="73.2" cy="87.4" r="24.4" fill="none" stroke="#9a9a9a" stroke-width="0.2"/>
+<circle cx="73.2" cy="87.4" r="16.8" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.5"/>
+<text x="73.2" y="84.20" font-size="2.9" fill="#191919" text-anchor="middle">水泡</text>
+<text x="73.2" y="88.41" font-size="2.9" fill="#191919" text-anchor="middle">120 µL</text>
+<text x="73.2" y="92.61" font-size="2.9" fill="#191919" text-anchor="middle">稀释液兼标准液</text>
+<circle cx="123.6" cy="87.4" r="20.799999999999997" fill="none" stroke="#9a9a9a" stroke-width="0.2"/>
+<circle cx="123.6" cy="87.4" r="13.2" fill="white" stroke="#b03030" stroke-width="0.5"/>
+<text x="123.6" y="86.30" font-size="2.9" fill="#191919" text-anchor="middle">酒精泡</text>
+<text x="123.6" y="90.51" font-size="2.9" fill="#191919" text-anchor="middle">60 µL</text>
+<polygon points="61.6,63.8 84.8,63.8 84.8,111.0 61.6,111.0" fill="none" stroke="#1f6fc4" stroke-width="0.35" stroke-dasharray="1.2 .8"/>
+<polygon points="112.4,73.8 133.2,73.8 133.2,101.0 112.4,101.0" fill="none" stroke="#b03030" stroke-width="0.35" stroke-dasharray="1.2 .8"/>
+<rect x="91.2" y="71.0" width="6.8" height="32.8" rx="0.8" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.3"/>
+<text x="94.6" y="82.20" font-size="2.5" fill="#191919" text-anchor="middle">计</text>
+<text x="94.6" y="85.33" font-size="2.5" fill="#191919" text-anchor="middle">量</text>
+<text x="94.6" y="88.45" font-size="2.5" fill="#191919" text-anchor="middle">段</text>
+<text x="94.6" y="91.58" font-size="2.5" fill="#191919" text-anchor="middle">3.5</text>
+<text x="94.6" y="94.70" font-size="2.5" fill="#191919" text-anchor="middle">µL</text>
+<rect x="48.8" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.3"/>
+<text x="52.5" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E0</text>
+<rect x="57.120000000000005" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.3"/>
+<text x="60.82" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E1</text>
+<rect x="65.44" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.3"/>
+<text x="69.14" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E2</text>
+<rect x="73.76" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.3"/>
+<text x="77.46000000000001" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E3</text>
+<rect x="82.08" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#fde8da" stroke="#c8541a" stroke-width="0.3"/>
+<text x="85.78" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E4</text>
+<rect x="90.4" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#fde8da" stroke="#c8541a" stroke-width="0.3"/>
+<text x="94.1" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E5</text>
+<rect x="98.72" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#fde8da" stroke="#c8541a" stroke-width="0.3"/>
+<text x="102.42" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E6</text>
+<rect x="107.03999999999999" y="114.2" width="7.4" height="14.8" rx="0.8" fill="#fde8da" stroke="#c8541a" stroke-width="0.3"/>
+<text x="110.74" y="122.60" font-size="2.6" fill="#191919" text-anchor="middle">E7</text>
+<circle cx="55.8" cy="137.2" r="6.6" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.35"/>
+<text x="55.8" y="138.20" font-size="2.7" fill="#191919" text-anchor="middle">O1</text>
+<circle cx="69.2" cy="137.2" r="6.6" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.35"/>
+<text x="69.2" y="138.20" font-size="2.7" fill="#191919" text-anchor="middle">O2</text>
+<circle cx="82.6" cy="137.2" r="6.6" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.35"/>
+<text x="82.6" y="138.20" font-size="2.7" fill="#191919" text-anchor="middle">O3</text>
+<circle cx="96.0" cy="137.2" r="6.6" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.35"/>
+<text x="96.0" y="138.20" font-size="2.7" fill="#191919" text-anchor="middle">O4</text>
+<circle cx="109.4" cy="137.2" r="6.6" fill="#f1f1f1" stroke="#2c7a4b" stroke-width="0.35"/>
+<text x="109.4" y="138.20" font-size="2.7" fill="#191919" text-anchor="middle">O5</text>
+<rect x="48.8" y="146.2" width="36.8" height="12.0" rx="0.8" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.3"/>
+<text x="67.2" y="153.20" font-size="2.6" fill="#191919" text-anchor="middle">原汤室 W（上面盖滤膜）</text>
+<rect x="87.2" y="146.2" width="20.0" height="12.0" rx="0.8" fill="#f1f1f1" stroke="#666666" stroke-width="0.3"/>
+<text x="97.2" y="153.20" font-size="2.6" fill="#191919" text-anchor="middle">孪生室 S</text>
+<rect x="117.6" y="147.4" width="29.6" height="9.2" rx="0.8" fill="white" stroke="#b03030" stroke-width="0.3"/>
+<text x="132.39999999999998" y="153.00" font-size="2.6" fill="#191919" text-anchor="middle">原汤，不滤油</text>
+<rect x="133.6" y="114.2" width="13.2" height="19.2" rx="0.8" fill="white" stroke="#b03030" stroke-width="0.3"/>
+<text x="140.2" y="123.19" font-size="2.6" fill="#191919" text-anchor="middle">H1</text>
+<text x="140.2" y="126.44" font-size="2.6" fill="#191919" text-anchor="middle">辣</text>
+<circle cx="125.0" cy="123.4" r="6.6" fill="white" stroke="#b03030" stroke-width="0.35"/>
+<text x="125.0" y="124.40" font-size="2.7" fill="#191919" text-anchor="middle">H2</text>
+<polyline points="46.0,190.6 150.0,190.6" fill="none" stroke="#666666" stroke-width="0.2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="98.0" y="189.60" font-size="2.8" fill="#666666" text-anchor="middle">26</text>
+<polyline points="41.2,61.0 41.2,181.0" fill="none" stroke="#666666" stroke-width="0.2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="40.0" y="122.00" font-size="2.8" fill="#666666" text-anchor="end">30</text>
+<polyline points="64.4,67.4 38,64" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="64.4" cy="67.4" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="37" y="65.00" font-size="2.8" fill="#191919" text-anchor="end">混合室 X</text>
+<text x="37" y="69.06" font-size="2.8" fill="#191919" text-anchor="end">70 µL，在</text>
+<text x="37" y="73.12" font-size="2.8" fill="#191919" text-anchor="end">泡的背面</text>
+<polyline points="50.8,126.2 38,104" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="50.8" cy="126.2" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="37" y="105.00" font-size="2.8" fill="#191919" text-anchor="end">8 个电极室</text>
+<text x="37" y="109.06" font-size="2.8" fill="#191919" text-anchor="end">每室 1.7 µL</text>
+<polyline points="51.2,139.4 38,135" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="51.2" cy="139.4" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="37" y="136.00" font-size="2.8" fill="#191919" text-anchor="end">5 个光学室</text>
+<text x="37" y="140.06" font-size="2.8" fill="#191919" text-anchor="end">光程 1 mm</text>
+<text x="37" y="144.12" font-size="2.8" fill="#191919" text-anchor="end">（O1 0.25）</text>
+<polyline points="52.0,154.6 38,155" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="52.0" cy="154.6" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="37" y="156.00" font-size="2.8" fill="#191919" text-anchor="end">钠、钾、pH</text>
+<text x="37" y="160.06" font-size="2.8" fill="#191919" text-anchor="end">电导、滴定</text>
+<polyline points="142.8,37.8 153,36" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="142.8" cy="37.8" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="154" y="37.00" font-size="2.8" fill="#191919" text-anchor="start">手柄，继续向上</text>
+<text x="154" y="41.06" font-size="2.8" fill="#191919" text-anchor="start">27 mm，印批次码</text>
+<polyline points="144.4,54.6 153,51" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="144.4" cy="54.6" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="154" y="52.00" font-size="2.8" fill="#191919" text-anchor="start">30 个触点</text>
+<text x="154" y="56.06" font-size="2.8" fill="#191919" text-anchor="start">（2 排 × 15）</text>
+<text x="154" y="60.12" font-size="2.8" fill="#191919" text-anchor="start">在手柄根部</text>
+<polyline points="111.0,161.8 153,161" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="111.0" cy="161.8" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="154" y="162.00" font-size="2.8" fill="#191919" text-anchor="start">夹断点：吸完</text>
+<text x="154" y="166.06" font-size="2.8" fill="#191919" text-anchor="start">先把这里压死</text>
+<polyline points="111.0,178.6 153,177" fill="none" stroke="#666666" stroke-width="0.2"/>
+<circle cx="111.0" cy="178.6" r="0.5" fill="#666666" stroke="#666666" stroke-width="0"/>
+<text x="154" y="178.00" font-size="2.8" fill="#191919" text-anchor="start">吸嘴 5 mm，内有</text>
+<text x="154" y="182.06" font-size="2.8" fill="#191919" text-anchor="start">0.1 mm 筛网，只</text>
+<text x="154" y="186.12" font-size="2.8" fill="#191919" text-anchor="start">碰小杯里的汤</text>
+<text x="184" y="25.00" font-size="3.6" fill="#191919" text-anchor="start" font-weight="700">外形 1:1（62 × 26 × 6 mm，防误吞）</text>
+<polygon points="185,29 241,29 241,32.5 246,38.8 246,43.2 241,50.5 241,55 185,55 184,54 184,30" fill="white" stroke="#191919" stroke-width="0.5"/>
+<rect x="211.2" y="30.2" width="4.3" height="23.6" rx="0" fill="#e8c25a" stroke="#191919" stroke-width="0.2"/>
+<polyline points="216,29 216,55" fill="none" stroke="#c8541a" stroke-width="0.35" stroke-dasharray="1.2 .8"/>
+<circle cx="222.6" cy="48.2" r="4.2" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.3"/>
+<circle cx="222.6" cy="35.6" r="3.3" fill="white" stroke="#b03030" stroke-width="0.3"/>
+<rect x="229.5" y="30" width="10.5" height="24" rx="0.6" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.2"/>
+<rect x="188" y="35" width="14" height="14" rx="0" fill="#f1f1f1" stroke="#666666" stroke-width="0.2"/>
+<text x="195" y="43.00" font-size="2.7" fill="#666666" text-anchor="middle">批次码</text>
+<polyline points="184,58.5 216,58.5" fill="none" stroke="#666666" stroke-width="0.2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="200.0" y="61.70" font-size="2.8" fill="#666666" text-anchor="middle">手柄 32（干）</text>
+<polyline points="216,58.5 246,58.5" fill="none" stroke="#666666" stroke-width="0.2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="231.0" y="61.70" font-size="2.8" fill="#666666" text-anchor="middle">功能区 30（湿）</text>
+<text x="250" y="32.00" font-size="2.6" fill="#666666" text-anchor="start">手柄和主体一次注塑，</text>
+<text x="250" y="35.77" font-size="2.6" fill="#666666" text-anchor="start">中空加筋。基板的聚酯膜</text>
+<text x="250" y="39.54" font-size="2.6" fill="#666666" text-anchor="start">一直铺到末端：塑料就算</text>
+<text x="250" y="43.31" font-size="2.6" fill="#666666" text-anchor="start">裂了，碎块也连在膜上。</text>
+<text x="184" y="71.00" font-size="3.6" fill="#191919" text-anchor="start" font-weight="700">叠层（示意，不按比例；总厚 6 mm）</text>
+<polyline points="190,91 193,81 201,78 209,81 212,91" fill="#e6f1fe" stroke="#666666" stroke-width="0.6"/>
+<rect x="184" y="91" width="62" height="13" rx="0" fill="#fafafa" stroke="#191919" stroke-width="0.35"/>
+<rect x="189" y="97" width="25" height="7" rx="0" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.3"/>
+<rect x="226" y="97" width="9" height="11" rx="0" fill="#e4f4ea" stroke="#2c7a4b" stroke-width="0.3"/>
+<rect x="184" y="104" width="62" height="4" rx="0" fill="#fde8da" stroke="#c8541a" stroke-width="0.3"/>
+<rect x="189" y="104" width="25" height="4" rx="0" fill="#e6f1fe" stroke="#1f6fc4" stroke-width="0.3"/>
+<rect x="226" y="104" width="9" height="4" rx="0" fill="#e4f4ea" stroke="#e4f4ea" stroke-width="0"/>
+<rect x="184" y="108" width="62" height="4" rx="0" fill="#f1f1f1" stroke="#191919" stroke-width="0.35"/>
+<rect x="192" y="107" width="3" height="1" rx="0" fill="#191919" stroke="#191919" stroke-width="0"/>
+<rect x="197" y="107" width="3" height="1" rx="0" fill="#191919" stroke="#191919" stroke-width="0"/>
+<rect x="202" y="107" width="3" height="1" rx="0" fill="#191919" stroke="#191919" stroke-width="0"/>
+<rect x="207" y="107" width="3" height="1" rx="0" fill="#191919" stroke="#191919" stroke-width="0"/>
+<circle cx="230.5" cy="116" r="2" fill="white" stroke="#c8541a" stroke-width="0.4"/>
+<polyline points="230.5,114 230.5,86" fill="none" stroke="#c8541a" stroke-width="0.4" stroke-dasharray="1.2 .8" marker-end="url(#a)"/>
+<text x="227.5" y="117.00" font-size="2.7" fill="#c8541a" text-anchor="end">LED（机身里）</text>
+<text x="233" y="86.50" font-size="2.7" fill="#c8541a" text-anchor="start">光电二极管（机身里）</text>
+<text x="201" y="87.00" font-size="2.4" fill="#191919" text-anchor="middle">液泡 3.7 mm</text>
+<polyline points="246,97 249,97" fill="none" stroke="#666666" stroke-width="0.2"/>
+<text x="250" y="98.00" font-size="2.6" fill="#191919" text-anchor="start">透明塑料主体 1.8 mm</text>
+<text x="250" y="101.77" font-size="2.6" fill="#191919" text-anchor="start">注塑，光学室、混合室在背面</text>
+<polyline points="246,105 249,105" fill="none" stroke="#666666" stroke-width="0.2"/>
+<text x="250" y="106.00" font-size="2.6" fill="#191919" text-anchor="start">双面胶两层，共 0.25 mm</text>
+<text x="250" y="109.77" font-size="2.6" fill="#191919" text-anchor="start">模切出流道</text>
+<polyline points="246,110 249,113" fill="none" stroke="#666666" stroke-width="0.2"/>
+<text x="250" y="114.00" font-size="2.6" fill="#191919" text-anchor="start">聚酯基板 0.25 mm</text>
+<text x="250" y="117.77" font-size="2.6" fill="#191919" text-anchor="start">印电极、点干试剂</text>
+<text x="184" y="125.00" font-size="2.8" fill="#666666" text-anchor="start">光照的地方基板留透明窗；紫外窗改成开孔，贴薄的透紫外膜。</text>
+<text x="184" y="134.00" font-size="3.6" fill="#191919" text-anchor="start" font-weight="700">动作次序（约 3 分钟，设计目标）</text>
+<rect x="184" y="137.0" width="25" height="5.4" rx="1" fill="white" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="140.80" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">1 插入</text>
+<text x="212" y="140.80" font-size="2.8" fill="#191919" text-anchor="start">预热到 37 °C；空读一遍：漏电、黑白点</text>
+<polyline points="196.5,142.4 196.5,143.7" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="143.7" width="25" height="5.4" rx="1" fill="#e6f1fe" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="147.50" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">2 吸</text>
+<text x="212" y="147.50" font-size="2.8" fill="#191919" text-anchor="start">在底座小杯里蘸 3 秒，量吸满的时间</text>
+<polyline points="196.5,149.1 196.5,150.39999999999998" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="150.4" width="25" height="5.4" rx="1" fill="#fde8da" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="154.20" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">3 提起、夹断</text>
+<text x="212" y="154.20" font-size="2.8" fill="#191919" text-anchor="start">离开汤，机身往里抽一下，再压死吸嘴</text>
+<polyline points="196.5,155.8 196.5,157.1" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="157.1" width="25" height="5.4" rx="1" fill="white" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="160.90" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">4 读原汤</text>
+<text x="212" y="160.90" font-size="2.8" fill="#191919" text-anchor="start">钠、钾、pH、电导；电量滴定</text>
+<polyline points="196.5,162.5 196.5,163.79999999999998" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="163.8" width="25" height="5.4" rx="1" fill="#e6f1fe" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="167.60" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">5 压水泡</text>
+<text x="212" y="167.60" font-size="2.8" fill="#191919" text-anchor="start">先读稀释液（标准点），再把 3.5 µL 原汤推进混合室</text>
+<polyline points="196.5,169.20000000000002 196.5,170.5" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="170.5" width="25" height="5.4" rx="1" fill="white" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="174.30" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">6 混、核对</text>
+<text x="212" y="174.30" font-size="2.8" fill="#191919" text-anchor="start">来回推；两处电导相比，得到真实倍数</text>
+<polyline points="196.5,175.9 196.5,177.2" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="177.2" width="25" height="5.4" rx="1" fill="#fbe3e3" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="181.00" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">7 压酒精泡</text>
+<text x="212" y="181.00" font-size="2.8" fill="#191919" text-anchor="start">4 µL 原汤连油带水，用 36 µL 酒精提取</text>
+<polyline points="196.5,182.6 196.5,183.89999999999998" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="183.9" width="25" height="5.4" rx="1" fill="#e4f4ea" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="187.70" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">8 反应、读</text>
+<text x="212" y="187.70" font-size="2.8" fill="#191919" text-anchor="start">推进各室，约 2 分钟；扣空白、比加标室</text>
+<polyline points="196.5,189.3 196.5,190.6" fill="none" stroke="#666666" stroke-width="0.3"/>
+<rect x="184" y="190.6" width="25" height="5.4" rx="1" fill="#f1f1f1" stroke="#191919" stroke-width="0.3"/>
+<text x="196.5" y="194.40" font-size="2.8" fill="#191919" text-anchor="middle" font-weight="700">9 弃</text>
+<text x="212" y="194.40" font-size="2.8" fill="#191919" text-anchor="start">整颗连同小杯里的汤一起扔掉</text>
+<polyline points="181,156.45 285,156.45" fill="none" stroke="#c8541a" stroke-width="0.4" stroke-dasharray="1.2 .8"/>
+<text x="285" y="160.30" font-size="2.7" fill="#c8541a" text-anchor="end">线以下才有液体碰到试剂</text>
+</svg>

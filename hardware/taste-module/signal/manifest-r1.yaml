@@ -1,0 +1,164 @@
+# R1 读数机身的模块清单草稿：读 C1 尝味胶囊和 G1 气味滤头。按模块标准 v2.0 草案第 9 节写。
+# 没有打样、没有实测：量程、电流、温度上限都是设计目标。寄存器只送原始的物理读数，换算成味道在上位机的 flavor_signal.py 里做，
+# 因为每批胶囊的标定数据放不进 32 个浮点寄存器。
+rwc_manifest: "2.0"
+
+identity:
+  vendor_id: 0xFFF0            # 自制实验用，不得出售
+  product_id: 0x0302           # 示例值
+  hw_versions: ["0.1"]
+  manifest_version: "0.1.0"
+  model: "RWC-TASTE-R1"
+  class: function              # 有气泵、有加热片，按 R-M12 属于功能模块
+  name: {zh: "味道和气味读数机身", en: "Taste and smell reader"}
+
+interface:
+  type: smart
+  i2c_address: 0x43            # 示例值
+  i2c_speed_khz: 400
+  aux1: {mode: IRQ}
+  aux2: {mode: NC}
+  aux_link: none
+
+power:
+  vbus_max_ma: 650             # 设计目标；论文里类似模块的计算值约 3.0 W（600 mA）
+  vbus_peak_ma: 720
+  input_cap_uf: 22
+  reports_current: true
+
+mechanical:
+  size: "4U"                   # 示例值，外形还没定
+  fixation: locked
+  lock_means: [m3]
+
+limits:
+  - {id: film_temp_max, limit_index: 0, applies_to: [film_temperature, compare_smell.film_top],
+     max: 250.0, on_exceed: {arg: reject, property: stop}, human_adjustable: true}
+  - {id: body_temp_max, limit_index: 1, applies_to: [body_temperature],
+     max: 60.0, on_exceed: {property: stop}, human_adjustable: false}
+  - {id: pump_flow_max, limit_index: 2, applies_to: [pump_flow, compare_smell.flow],
+     max: 50.0, on_exceed: {arg: clamp, property: stop}, human_adjustable: false}
+
+properties:
+  - {id: reading_status, index: 0, type: enum, access: read, callers: [agent, human], rate_hz: 2,
+     x_values: {0: ok, 1: below_detection_limit, 2: above_range, 3: not_measured, 4: not_measurable, 5: untrusted, 6: not_calibrated},
+     description: {zh: "上一次读数的状态。测不了的寄存器给 NaN，不给 0", en: "Status of the last reading; unavailable registers hold NaN, never 0"}}
+  - {id: capsule_present, index: 1, type: boolean, access: read, callers: [agent, human], rate_hz: 2,
+     description: {zh: "插着胶囊", en: "Capsule present"}}
+  - {id: filter_present, index: 2, type: boolean, access: read, callers: [agent, human], rate_hz: 2,
+     description: {zh: "装着气味滤头", en: "Smell filter present"}}
+  - {id: capsule_batch, index: 3, type: integer, unit: count, range: [0, 16777215], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "胶囊批次码，用来取这一批的标定数据", en: "Capsule batch code, used to fetch its calibration"}}
+  - {id: capsule_number, index: 4, type: integer, unit: count, range: [0, 16777215], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "胶囊在本批里的编号，防止重复使用", en: "Number within the batch, blocks reuse"}}
+  - {id: conductivity_raw, index: 5, type: number, unit: "mS/cm", range: [0.5, 120.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "胶囊里原汤处的电导率", en: "Conductivity of the undiluted soup in the capsule"}}
+  - {id: conductivity_diluted, index: 6, type: number, unit: "mS/cm", range: [0.05, 20.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "稀释后的电导率；和上一项一起核对稀释倍数", en: "Conductivity after dilution; checks the dilution factor"}}
+  - {id: current_e0, index: 7, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "空白电极：汤里原有的还原性物质", en: "Blank electrode, reducing substances already in the soup"}}
+  - {id: current_e1, index: 8, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "葡萄糖", en: "Glucose"}}
+  - {id: current_e2, index: 9, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "蔗糖加葡萄糖", en: "Sucrose plus glucose"}}
+  - {id: current_e3, index: 10, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "果糖", en: "Fructose"}}
+  - {id: current_e4, index: 11, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "谷氨酸，和颜色那一路互相核对", en: "Glutamate, cross-checks the colour reading"}}
+  - {id: current_e5, index: 12, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "核苷酸", en: "Nucleotides"}}
+  - {id: current_e6, index: 13, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "核苷酸的空白（少第一种酶）", en: "Nucleotide blank without the first enzyme"}}
+  - {id: current_e7, index: 14, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "核苷酸加标，看酶还剩多少力气", en: "Nucleotide spike, shows remaining enzyme activity"}}
+  - {id: current_pepper, index: 15, type: number, unit: nA, range: [-1000.0, 100000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "酒精室碳电极的电流峰（辣椒素；姜也会算进来）", en: "Carbon electrode peak in alcohol, capsaicinoids (ginger adds to it)"}}
+  - {id: potential_ph, index: 16, type: number, unit: mV, range: [-1000.0, 1000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "氢离子电极的电压", en: "Potential of the pH electrode"}}
+  - {id: potential_sodium, index: 17, type: number, unit: mV, range: [-1000.0, 1000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "钠离子电极的电压", en: "Potential of the sodium electrode"}}
+  - {id: potential_potassium, index: 18, type: number, unit: mV, range: [-1000.0, 1000.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "钾离子电极的电压，用来发现低钠盐", en: "Potential of the potassium electrode; reveals low-sodium salt"}}
+  - {id: absorbance_main, index: 19, type: number, unit: AU, range: [0.0, 3.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "鲜味室的吸光度（450 nm）", en: "Absorbance of the umami well at 450 nm"}}
+  - {id: absorbance_side, index: 20, type: number, unit: AU, range: [0.0, 3.0], access: read, callers: [human], rate_hz: 1,
+     description: {zh: "空白室同一波长的吸光度，用来扣汤色和浑浊", en: "Absorbance of the blank well at the same wavelength"}}
+  - {id: capsule_temperature, index: 21, type: number, unit: "°C", range: [0.0, 80.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "胶囊温度", en: "Capsule temperature"}}
+  - {id: gas_reference, index: 22, type: number, unit: "kΩ", range: [0.1, 100000.0], access: read, callers: [human], rate_hz: 10,
+     description: {zh: "闻参照时气体传感器的电阻", en: "Gas sensor resistance on the reference"}}
+  - {id: gas_sample, index: 23, type: number, unit: "kΩ", range: [0.1, 100000.0], access: read, callers: [human], rate_hz: 10,
+     description: {zh: "闻样品时气体传感器的电阻", en: "Gas sensor resistance on the sample"}}
+  - {id: film_temperature, index: 24, type: number, unit: "°C", range: [0.0, 300.0], limit: film_temp_max, access: read, callers: [agent, human], rate_hz: 20, monitor_hz: 20,
+     description: {zh: "滤头捕集膜的温度", en: "Trap film temperature"}}
+  - {id: pump_flow, index: 25, type: number, unit: "mL/min", range: [0.0, 100.0], limit: pump_flow_max, access: read, callers: [agent, human], rate_hz: 5, monitor_hz: 5,
+     description: {zh: "气泵流量", en: "Air pump flow"}}
+  - {id: body_temperature, index: 26, type: number, unit: "°C", range: [-20.0, 100.0], limit: body_temp_max, access: read, callers: [agent, human], rate_hz: 1, monitor_hz: 1,
+     description: {zh: "机身温度", en: "Body temperature"}}
+  - {id: window_dirt, index: 27, type: number, unit: "%", range: [0.0, 100.0], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "没插胶囊时光强比出厂低了多少，说明窗口脏或灯老化", en: "Light lost since factory with no capsule: dirty window or aged LED"}}
+  - {id: filter_uses, index: 28, type: integer, unit: count, range: [0, 10000], access: read, callers: [agent, human], rate_hz: 1,
+     description: {zh: "这片滤头用过几次", en: "Uses of the smell filter"}}
+
+actions:
+  - id: read_capsule
+    index: 0
+    args: []
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 300000
+    preconditions: [output_enabled]
+    interruptible: true
+    effects: [reading_status, conductivity_raw, conductivity_diluted, current_e0, current_e1, current_e2, current_e3, current_e4, current_e5, current_e6, current_e7, current_pepper, potential_ph, potential_sodium, potential_potassium, absorbance_main, absorbance_side, capsule_temperature]
+    description: {zh: "读一颗已经吸好汤的胶囊；用过的胶囊会被拒绝", en: "Read a filled capsule; used capsules are refused"}
+  - id: compare_smell
+    index: 1
+    args:
+      - {id: film_top, type: number, unit: "°C", range: [50.0, 300.0], limit: film_temp_max, description: {zh: "膜最高升到多少度", en: "Highest film temperature"}}
+      - {id: flow, type: number, unit: "mL/min", range: [5.0, 100.0], limit: pump_flow_max, description: {zh: "抽气流量", en: "Air flow"}}
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 600000
+    preconditions: [output_enabled]
+    interruptible: true
+    effects: [reading_status, gas_reference, gas_sample, film_temperature, pump_flow, filter_uses]
+    description: {zh: "先闻参照、再闻样品，当场比", en: "Smell the reference, then the sample, on the spot"}
+  - id: self_check
+    index: 2
+    args: []
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 60000
+    preconditions: [output_enabled]
+    interruptible: true
+    effects: [reading_status, window_dirt, film_temperature, pump_flow]
+    description: {zh: "查电路、光窗、漏气和加热片", en: "Check circuit, window, leaks and heater"}
+  - id: stop
+    index: 3
+    args: []
+    callers: [agent, human]
+    confirm: none
+    timeout_ms: 100
+    preconditions: []
+    interruptible: false
+    effects: []
+    description: {zh: "立即停泵、断开加热片", en: "Stop pump and heater at once"}
+
+events:
+  - {id: reading_ready, index: 0, severity: info, source: module, core_reaction: none, callers: [agent, human], data: [],
+     description: {zh: "读数好了", en: "Reading ready"}}
+  - {id: over_temperature, index: 1, severity: critical, source: module, core_reaction: power_off, callers: [agent, human],
+     data: [{id: film_temperature, type: number, unit: "°C"}, {id: limit, type: number, unit: "°C"}],
+     description: {zh: "加热片超温，已断电", en: "Heater too hot; power removed"}}
+  - {id: leak, index: 2, severity: warning, source: module, core_reaction: stop, callers: [agent, human], data: [],
+     description: {zh: "胶囊漏液或滤头没压紧，擦干再试", en: "Capsule leak or filter not seated"}}
+  - {id: consumable_refused, index: 3, severity: warning, source: module, core_reaction: none, callers: [agent, human], data: [],
+     description: {zh: "耗材过期、用过或读不出批次码", en: "Consumable expired, used or unreadable"}}
+  - {id: disconnected, index: 255, severity: warning, source: core, core_reaction: none, callers: [agent, human], data: [],
+     description: {zh: "模块掉线或被拔出", en: "Module disconnected"}}
+
+safe_state:
+  description: {zh: "停泵，断开加热片，关灯；加热片另有不经过单片机的过温切断", en: "Pump, heater and LEDs off; the heater also has a cut-out that does not depend on the microcontroller"}
+  registers: [{reg: 0x05, write: 0x02}, {reg: 0x05, write: 0x00}]
+
+x_flavor_signal: {schema: "rwc.flavor-signal/0.1", converter: [enzyme_current, peak_current, ph_electrode, ion_electrode, absorbance, gas_against_reference], cannot_judge: [food_safety, allergen, spoilage]}

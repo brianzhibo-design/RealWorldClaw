@@ -1,0 +1,588 @@
+{
+ "schema": "rwc.flavor-signal/0.1",
+ "sheet_id": "SHEET-0003",
+ "created_at": "2026-12-22T12:16:00+08:00",
+ "data_origin": "simulated",
+ "module": {
+  "model": "RWC-TASTE-R1",
+  "vendor_id": 65520,
+  "product_id": 770,
+  "serial": "SIM-0001",
+  "stage": "R",
+  "hw_version": "0.1",
+  "fw_version": "0.1",
+  "consumables": [
+   {
+    "kind": "C1",
+    "batch": "C1-2026W48",
+    "uid": "C1-88121",
+    "expires": "2027-05-01T00:00:00+08:00",
+    "uses": 0
+   },
+   {
+    "kind": "G1",
+    "batch": "G1-2026W47",
+    "uid": "G1-0412",
+    "uses": 37
+   }
+  ]
+ },
+ "sample": {
+  "id": "POT-1155",
+  "name": "酸辣汤",
+  "taken_at": "2026-12-22T12:10:00+08:00",
+  "taking": "ladled",
+  "volume_ml": 10.0,
+  "same_portion": true,
+  "note": "没有称锅重"
+ },
+ "quantities": [
+  {
+   "id": "taste.glucose",
+   "name": "葡萄糖",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 24.339726835591797,
+   "unit": "mmol/L",
+   "uncertainty": {
+    "std": 1.1717598794766744,
+    "interval90": [
+     22.412181833852667,
+     26.267271837330927
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "稀释实测 20.4 倍，设计 20.0 倍，对得上"
+    ]
+   },
+   "detection_limit": 1.017897418561996,
+   "upper_limit": 81.43179348495968,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "enzyme_current",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-glucose.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "taste.glutamate",
+   "name": "谷氨酸",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 19.08895783479928,
+   "unit": "mmol/L",
+   "uncertainty": {
+    "std": 0.6865824923500791,
+    "interval90": [
+     17.959529634883403,
+     20.21838603471516
+    ]
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "2 种独立办法互相对得上"
+    ]
+   },
+   "detection_limit": 0.6107384511371976,
+   "upper_limit": 101.78974185619961,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "fuse",
+    "principle": "fusion",
+    "source": "C1 颜色+C1 电流"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-colour.bin",
+     "raw/C1-88121-glutamate.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3+C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": {
+    "consistent": true,
+    "chi2": 0.3587926022726354,
+    "dof": 1,
+    "p": 0.5491775590766221,
+    "members": [
+     {
+      "source": "C1 颜色",
+      "method": "absorbance",
+      "value": 18.759386358669143,
+      "std": 0.8798441471965591,
+      "weight": 0.5137686074628557
+     },
+     {
+      "source": "C1 电流",
+      "method": "enzyme_current",
+      "value": 19.437194252582454,
+      "std": 0.8996590075879376,
+      "weight": 0.4862313925371443
+     }
+    ],
+    "suspects": []
+   }
+  },
+  {
+   "id": "taste.inosinate",
+   "name": "肌苷酸",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "below_detection_limit",
+   "value": null,
+   "unit": "mmol/L",
+   "uncertainty": null,
+   "confidence": {
+    "level": "none",
+    "reasons": [
+     "低于检出限，不等于没有",
+     "稀释实测 20.4 倍，设计 20.0 倍，对得上"
+    ]
+   },
+   "detection_limit": 1.017897418561996,
+   "upper_limit": 81.43179348495968,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "enzyme_current",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-inosinate.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "taste.umami",
+   "name": "鲜度（折合味精）",
+   "channel": "taste",
+   "kind": "sensation",
+   "status": "not_measurable",
+   "value": null,
+   "unit": "g/100g",
+   "uncertainty": null,
+   "confidence": {
+    "level": "none",
+    "reasons": [
+     "肌苷酸没有可用的数值，协同这一项算不了；不能当 0"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "umami",
+    "principle": "fusion",
+    "source": "C1 颜色+C1 电流"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-colour.bin",
+     "raw/C1-88121-glutamate.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3+C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "taste.ph",
+   "name": "pH",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 3.925714556270864,
+   "unit": "pH",
+   "uncertainty": {
+    "std": 0.051227638668305965,
+    "interval90": [
+     3.8414450906615007,
+     4.009984021880228
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "单一办法，没有别的办法核对"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "ph_electrode",
+    "principle": "potentiometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-ph.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "chemesthesis.capsaicinoids",
+   "name": "辣椒素类",
+   "channel": "chemesthesis",
+   "kind": "amount",
+   "status": "ok",
+   "value": 10.796282160845532,
+   "unit": "mg/L",
+   "uncertainty": {
+    "std": 0.6089112831597607,
+    "interval90": [
+     9.794623100047726,
+     11.797941221643338
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "单一办法，没有别的办法核对"
+    ]
+   },
+   "detection_limit": 0.5,
+   "upper_limit": 120.0,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "peak_current",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-pepper.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [
+    "姜也会被算成辣椒"
+   ],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "chemesthesis.scoville",
+   "name": "斯科维尔约数",
+   "channel": "chemesthesis",
+   "kind": "sensation",
+   "status": "ok",
+   "value": 172.74051457352851,
+   "unit": "SHU",
+   "uncertainty": {
+    "std": 9.742580530556182,
+    "interval90": [
+     156.7139696007636,
+     188.76705954629344
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "只反映辣椒素含量；胡椒、姜、芥末的辣不算在内"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "scoville",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-pepper.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [
+    "姜也会被算成辣椒"
+   ],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "taste.sweetener",
+   "name": "代糖",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "not_measurable",
+   "value": null,
+   "unit": "mg/L",
+   "uncertainty": null,
+   "confidence": {
+    "level": "none",
+    "reasons": [
+     "酶电极只认糖，代糖测不了"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "none",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [],
+    "calibration_id": null,
+    "part_id": null,
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  },
+  {
+   "id": "taste.bitter",
+   "name": "苦（只能和合格的比）",
+   "channel": "taste",
+   "kind": "relative",
+   "status": "not_measurable",
+   "value": null,
+   "unit": "1",
+   "uncertainty": null,
+   "confidence": {
+    "level": "none",
+    "reasons": [
+     "这颗胶囊不测苦"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "none",
+    "principle": "potentiometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [],
+    "calibration_id": null,
+    "part_id": null,
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  }
+ ],
+ "reference": {
+  "sample_id": "REF-1150",
+  "name": "酸辣汤（认可的那份）",
+  "kind": "approved_portion",
+  "measured_at": "2026-12-22T11:55:00+08:00",
+  "approved_by": "店长"
+ },
+ "comparisons": [
+  {
+   "name": "葡萄糖",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 1.032850845638416,
+   "unit": "1",
+   "uncertainty": {
+    "std": 0.037409953838872356,
+    "interval90": [
+     0.971311471573471,
+     1.094390219703361
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "稀释实测 20.4 倍，设计 20.0 倍，对得上"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "compare",
+    "principle": "amperometric",
+    "source": "C1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-glucose.bin",
+     "raw/C1-88120-glucose.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null,
+   "quantity_id": "taste.glucose",
+   "mode": "ratio",
+   "reference_id": "REF-1150"
+  },
+  {
+   "name": "谷氨酸",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 1.5552382532356819,
+   "unit": "1",
+   "uncertainty": {
+    "std": 0.050765839701453805,
+    "interval90": [
+     1.4717284469267904,
+     1.6387480595445734
+    ]
+   },
+   "confidence": {
+    "level": "high",
+    "reasons": [
+     "2 种独立办法互相对得上"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "compare",
+    "principle": "fusion",
+    "source": "C1 颜色+C1 电流"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/C1-88121-colour.bin",
+     "raw/C1-88121-glutamate.bin",
+     "raw/C1-88120-glutamate.bin",
+     "raw/C1-88120-colour.bin"
+    ],
+    "calibration_id": "C1-2026W48-B3+C1-2026W48-B3",
+    "part_id": "C1-88121",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null,
+   "quantity_id": "taste.glutamate",
+   "mode": "ratio",
+   "reference_id": "REF-1150"
+  },
+  {
+   "name": "升温放出的气味总量",
+   "channel": "smell",
+   "kind": "relative",
+   "status": "untrusted",
+   "value": null,
+   "unit": "1",
+   "uncertainty": null,
+   "confidence": {
+    "level": "none",
+    "reasons": [
+     "参照过期：放了 3.01 天，最多 10 分钟"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T12:10:00+08:00",
+   "method": {
+    "name": "compare",
+    "principle": "gas",
+    "source": "G1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/G1-0412.bin",
+     "raw/G1-0412.bin"
+    ],
+    "calibration_id": "G1-2026W47",
+    "part_id": "G1-0412",
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null,
+   "quantity_id": "smell.released",
+   "mode": "ratio",
+   "reference_id": "REF-1150"
+  }
+ ],
+ "targets": [],
+ "robot_log": [],
+ "faults": [],
+ "self_test": [
+  {
+   "id": "c1_dilution",
+   "status": "pass",
+   "at": "2026-12-22T12:10:00+08:00",
+   "value": 20.35794837123992,
+   "limit": null,
+   "unit": "1",
+   "text": "稀释实测 20.4 倍，设计 20.0 倍，对得上"
+  },
+  {
+   "id": "g1_leak",
+   "status": "not_run",
+   "at": "2026-12-22T12:10:00+08:00",
+   "text": "这次没有做漏气检查"
+  }
+ ],
+ "brine_check": null,
+ "cannot_judge": [
+  "food_safety",
+  "allergen",
+  "spoilage",
+  "medical",
+  "liking"
+ ]
+}

@@ -1,0 +1,266 @@
+ref,value,lib_id,sheet_path,pin_num,pin_name,pin_type,net,pin_verified,footprint
+C1,470n/25V,Device:C,/,1,,passive,VBUS,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C1,470n/25V,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C2,10u/25V,Device:C,/,1,,passive,VIN,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C2,10u/25V,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C3,10n,Device:C,/,1,,passive,Net-(C3-Pad1),verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C3,10n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C4,4.7u/10V,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C4,4.7u/10V,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C5,1u,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C5,1u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C6,100n,Device:C,/,1,,passive,+3V3,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C6,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C7,100n,Device:C,/,1,,passive,NRST,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C7,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C8,10u/10V X7R,Device:C,/,1,,passive,Net-(C8-Pad1),verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C8,10u/10V X7R,Device:C,/,2,,passive,Net-(C8-Pad2),verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C9,10u/10V X7R,Device:C,/,1,,passive,Net-(C9-Pad1),verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C9,10u/10V X7R,Device:C,/,2,,passive,PROBE_I,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C10,10u/10V X7R,Device:C,/,1,,passive,Net-(C10-Pad1),verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C10,10u/10V X7R,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C11,470n X7R,Device:C,/,1,,passive,Net-(C11-Pad1),verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C11,470n X7R,Device:C,/,2,,passive,S_V1P,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C12,470n X7R,Device:C,/,1,,passive,Net-(C12-Pad1),verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C12,470n X7R,Device:C,/,2,,passive,S_V1N,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C13,470n X7R,Device:C,/,1,,passive,Net-(C13-Pad1),verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C13,470n X7R,Device:C,/,2,,passive,S_V2P,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C14,470n X7R,Device:C,/,1,,passive,Net-(C14-Pad1),verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C14,470n X7R,Device:C,/,2,,passive,S_V2N,verified-core-board-lib,Capacitor_SMD:C_0603_1608Metric
+C15,47p C0G,Device:C,/,1,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C15,47p C0G,Device:C,/,2,,passive,MA,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C16,47p C0G,Device:C,/,1,,passive,MB,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C16,47p C0G,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C17,100p C0G,Device:C,/,1,,passive,MA,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C17,100p C0G,Device:C,/,2,,passive,MB,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C18,1u,Device:C,/,1,,passive,VB,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C18,1u,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C19,100n X7R,Device:C,/,1,,passive,Net-(C19-Pad1),verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C19,100n X7R,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C20,1n C0G,Device:C,/,1,,passive,ADC_SIG,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C20,1n C0G,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C21,10u/10V,Device:C,/,1,,passive,3V3A,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C21,10u/10V,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0805_2012Metric
+C22,100n,Device:C,/,1,,passive,3V3A,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C22,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C23,100n,Device:C,/,1,,passive,3V3A,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C23,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C24,100n,Device:C,/,1,,passive,3V3A,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C24,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C25,100n,Device:C,/,1,,passive,3V3A,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C25,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C26,100n,Device:C,/,1,,passive,NTC_BOARD,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+C26,100n,Device:C,/,2,,passive,GND,verified-core-board-lib,Capacitor_SMD:C_0402_1005Metric
+D1,SMF6V0A,RWC_Taste_P1:SMF6V0A,/,1,K,passive,VBUS,kicad10 official symbol + datasheet excerpt,Diode_SMD:D_SMF
+D1,SMF6V0A,RWC_Taste_P1:SMF6V0A,/,2,A,passive,GND,kicad10 official symbol + datasheet excerpt,Diode_SMD:D_SMF
+D2,MBR0520LT1G,RWC_Taste_P1:MBR0520,/,1,K,passive,VIN,kicad10 official symbol + datasheet excerpt,Diode_SMD:D_SOD-123
+D2,MBR0520LT1G,RWC_Taste_P1:MBR0520,/,2,A,passive,VBUS,kicad10 official symbol + datasheet excerpt,Diode_SMD:D_SOD-123
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,1,D1+,passive,SDA_PAD,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,2,D1-,passive,SCL_PAD,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,3,GND,power_in,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,4,D2+,passive,ID_PAD,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,5,D2-,passive,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,6,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,7,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,8,GND,passive,GND,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,9,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D3,TPD4E05U06DQAR,Power_Protection:TPD4E05U06DQA,/,10,NC,free,NC,verified-core-board-lib,Package_SON:USON-10_2.5x1.0mm_P0.5mm
+D4,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_I,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D4,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D5,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_V1P,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D5,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D6,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_V1N,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D6,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D7,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_V2P,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D7,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D8,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_V2N,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D8,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D9,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_G,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D9,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D10,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,1,IO,passive,PROBE_DQ,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D10,TPD1E10B06DPYR,RWC_Taste_P1:TPD1E10B06,/,2,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm
+D11,GREEN,RWC_Taste_P1:LED,/,1,K,passive,GND,kicad10 official symbol + datasheet excerpt,LED_SMD:LED_0603_1608Metric
+D11,GREEN,RWC_Taste_P1:LED,/,2,A,passive,Net-(D11-Pad2),kicad10 official symbol + datasheet excerpt,LED_SMD:LED_0603_1608Metric
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,1,VBUS,passive,VBUS,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,2,DET,passive,GND,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,3,SDA,passive,SDA_PAD,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,4,SCL,passive,SCL_PAD,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,5,GND,passive,GND,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,6,AUX1,passive,NC,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,7,AUX2,passive,NC,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J1,RWC-8PAD-B,RWC_Taste_P1:RWC_8Pad_B,/,8,ID,passive,ID_PAD,kicad10 official symbol + datasheet excerpt,RWC_Taste_P1:RWC_8Pad_ModuleB_P2.54mm
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,1,I,passive,PROBE_I,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,2,V1+,passive,PROBE_V1P,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,3,V1-,passive,PROBE_V1N,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,4,V2+,passive,PROBE_V2P,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,5,V2-,passive,PROBE_V2N,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,6,G,passive,PROBE_G,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,7,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,8,DQ,passive,PROBE_DQ,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J2,BM08B-GHS-TBT,RWC_Taste_P1:Probe_JST_GH_8,/,MP,MP,passive,GND,kicad10 official symbol + datasheet excerpt,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,1,VCC,passive,+3V3,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,2,SWDIO,passive,SWDIO,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,3,nRESET,passive,NRST,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,4,SWCLK,passive,SWCLK,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,5,GND,passive,GND,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+J3,TC2030-NL,RWC_Taste_P1:TC2030_SWD,/,6,SWO,passive,NC,kicad10 official symbol + datasheet excerpt,Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical
+Q1,BSS138,RWC_Taste_P1:BSS138,/,1,G,input,+3V3,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+Q1,BSS138,RWC_Taste_P1:BSS138,/,2,S,passive,SDA,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+Q1,BSS138,RWC_Taste_P1:BSS138,/,3,D,passive,SDA_PAD,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+Q2,BSS138,RWC_Taste_P1:BSS138,/,1,G,input,+3V3,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+Q2,BSS138,RWC_Taste_P1:BSS138,/,2,S,passive,SCL,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+Q2,BSS138,RWC_Taste_P1:BSS138,/,3,D,passive,SCL_PAD,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23
+R1,4.7k,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R1,4.7k,Device:R,/,2,,passive,SDA_PAD,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R2,4.7k,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R2,4.7k,Device:R,/,2,,passive,SCL_PAD,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R3,10k,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R3,10k,Device:R,/,2,,passive,SDA,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R4,10k,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R4,10k,Device:R,/,2,,passive,SCL,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R5,100k,Device:R,/,1,,passive,SWCLK,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R5,100k,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R6,1.65k 1%,Device:R,/,1,,passive,DRIVE,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R6,1.65k 1%,Device:R,/,2,,passive,Net-(C8-Pad1),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R7,150 0.1% 25ppm,Device:R,/,1,,passive,Net-(C8-Pad2),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R7,150 0.1% 25ppm,Device:R,/,2,,passive,Net-(R7-Pad2),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R8,39.2 0.1% 25ppm,Device:R,/,1,,passive,Net-(R7-Pad2),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R8,39.2 0.1% 25ppm,Device:R,/,2,,passive,Net-(C9-Pad1),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R9,47 1%,Device:R,/,1,,passive,PROBE_G,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R9,47 1%,Device:R,/,2,,passive,Net-(C10-Pad1),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R10,1M 1%,Device:R,/,1,,passive,PROBE_G,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R10,1M 1%,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R11,1M 1%,Device:R,/,1,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R11,1M 1%,Device:R,/,2,,passive,Net-(R7-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,1k 1%,Device:R,/,1,,passive,PROBE_V1P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R12,1k 1%,Device:R,/,2,,passive,Net-(C11-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k 1%,Device:R,/,1,,passive,PROBE_V1N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R13,1k 1%,Device:R,/,2,,passive,Net-(C12-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R14,1k 1%,Device:R,/,1,,passive,PROBE_V2P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R14,1k 1%,Device:R,/,2,,passive,Net-(C13-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R15,1k 1%,Device:R,/,1,,passive,PROBE_V2N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R15,1k 1%,Device:R,/,2,,passive,Net-(C14-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R16,1M 1%,Device:R,/,1,,passive,S_V1P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R16,1M 1%,Device:R,/,2,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R17,1M 1%,Device:R,/,1,,passive,S_V1N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R17,1M 1%,Device:R,/,2,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R18,1M 1%,Device:R,/,1,,passive,S_V2P,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R18,1M 1%,Device:R,/,2,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R19,1M 1%,Device:R,/,1,,passive,S_V2N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R19,1M 1%,Device:R,/,2,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R20,1M 1%,Device:R,/,1,,passive,S_V1N,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R20,1M 1%,Device:R,/,2,,passive,TST,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R21,1k 1%,Device:R,/,1,,passive,Net-(C8-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R21,1k 1%,Device:R,/,2,,passive,S_N2,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R22,1k 1%,Device:R,/,1,,passive,Net-(R7-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R22,1k 1%,Device:R,/,2,,passive,S_N1,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R23,1k 1%,Device:R,/,1,,passive,Net-(C9-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R23,1k 1%,Device:R,/,2,,passive,S_N0,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R24,24.9k 1%,Device:R,/,1,,passive,3V3A,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R24,24.9k 1%,Device:R,/,2,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R25,10k 1%,Device:R,/,1,,passive,VB,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R25,10k 1%,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R26,20k 1%,Device:R,/,1,,passive,3V3A,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R26,20k 1%,Device:R,/,2,,passive,Net-(C19-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R27,20k 1%,Device:R,/,1,,passive,Net-(C19-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R27,20k 1%,Device:R,/,2,,passive,GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R28,10k 0.1% 25ppm,Device:R,/,1,,passive,RGA,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R28,10k 0.1% 25ppm,Device:R,/,2,,passive,RGB,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R29,1.02k 0.1% 25ppm,Device:R,/,1,,passive,RGA,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R29,1.02k 0.1% 25ppm,Device:R,/,2,,passive,Net-(R29-Pad2),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R30,1.02k 0.1% 25ppm,Device:R,/,1,,passive,Net-(R30-Pad1),verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R30,1.02k 0.1% 25ppm,Device:R,/,2,,passive,RGB,verified-core-board-lib,Resistor_SMD:R_0603_1608Metric
+R31,75k 1%,Device:R,/,1,,passive,DITHER,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R31,75k 1%,Device:R,/,2,,passive,Net-(C19-Pad1),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R32,1k,Device:R,/,1,,passive,INA_OUT,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R32,1k,Device:R,/,2,,passive,ADC_SIG,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R33,10,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R33,10,Device:R,/,2,,passive,3V3A,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R34,1.5k 1%,Device:R,/,1,,passive,DQ_PU,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R34,1.5k 1%,Device:R,/,2,,passive,PROBE_DQ,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R35,100,Device:R,/,1,,passive,PROBE_DQ,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R35,100,Device:R,/,2,,passive,DQ,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R36,10k 1%,Device:R,/,1,,passive,+3V3,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R36,10k 1%,Device:R,/,2,,passive,NTC_BOARD,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R37,1k,Device:R,/,1,,passive,LED,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+R37,1k,Device:R,/,2,,passive,Net-(D11-Pad2),verified-core-board-lib,Resistor_SMD:R_0402_1005Metric
+TH1,NCP18XH103F03RB,RWC_Taste_P1:NTC,/,1,1,passive,NTC_BOARD,kicad10 official symbol + datasheet excerpt,Resistor_SMD:R_0603_1608Metric
+TH1,NCP18XH103F03RB,RWC_Taste_P1:NTC,/,2,2,passive,GND,kicad10 official symbol + datasheet excerpt,Resistor_SMD:R_0603_1608Metric
+TP1,+3V3,Connector:TestPoint,/,1,1,passive,+3V3,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP2,3V3A,Connector:TestPoint,/,1,1,passive,3V3A,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP3,GND,Connector:TestPoint,/,1,1,passive,GND,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP4,VB,Connector:TestPoint,/,1,1,passive,VB,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP5,REF,Connector:TestPoint,/,1,1,passive,REF,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP6,INA_OUT,Connector:TestPoint,/,1,1,passive,INA_OUT,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP7,PROBE_DQ,Connector:TestPoint,/,1,1,passive,PROBE_DQ,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP8,PROBE_I,Connector:TestPoint,/,1,1,passive,PROBE_I,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP9,PROBE_V1P,Connector:TestPoint,/,1,1,passive,PROBE_V1P,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP10,PROBE_V1N,Connector:TestPoint,/,1,1,passive,PROBE_V1N,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP11,PROBE_V2P,Connector:TestPoint,/,1,1,passive,PROBE_V2P,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP12,PROBE_V2N,Connector:TestPoint,/,1,1,passive,PROBE_V2N,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+TP13,PROBE_G,Connector:TestPoint,/,1,1,passive,PROBE_G,verified-core-board-lib,TestPoint:TestPoint_Pad_D1.0mm
+U1,LP2985-33DBVR,RWC_Taste_P1:LP2985-33,/,1,VIN,power_in,VIN,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U1,LP2985-33DBVR,RWC_Taste_P1:LP2985-33,/,2,GND,power_in,GND,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U1,LP2985-33DBVR,RWC_Taste_P1:LP2985-33,/,3,ON/OFF,input,VIN,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U1,LP2985-33DBVR,RWC_Taste_P1:LP2985-33,/,4,BP,passive,Net-(C3-Pad1),kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U1,LP2985-33DBVR,RWC_Taste_P1:LP2985-33,/,5,VOUT,power_out,+3V3,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,1,GND,power_in,GND,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,2,IO,bidirectional,ID_PAD,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,3,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,4,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,5,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U2,DS28E07P+,RWC_Taste_P1:DS28E07,/,6,NC,no_connect,NC,verified-datasheet,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,1,PB7/I2C1_SDA,bidirectional,SDA,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,2,PB9/PC14,bidirectional,NC,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,3,PC15,bidirectional,NC,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,4,VDD,power_in,+3V3,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,5,VSS,power_in,GND,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,6,NRST,input,NRST,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,7,PA0/ADC_IN0,bidirectional,ADC_SIG,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,8,PA1/ADC_IN1,bidirectional,NTC_BOARD,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,9,PA2/USART2_TX,bidirectional,DQ,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,10,PA3,bidirectional,DQ_PU,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,11,PA4,bidirectional,LED,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,12,PA5,bidirectional,TST,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,13,PA6/TIM3_CH1,bidirectional,DRIVE,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,14,PA7/TIM14_CH1,bidirectional,DITHER,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,15,PB0,bidirectional,GAIN,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,16,PA11,bidirectional,MUX_A0,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,17,PA12,bidirectional,MUX_A1,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,18,PA13/SWDIO,bidirectional,SWDIO,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,19,PA14/SWCLK/BOOT0,bidirectional,SWCLK,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U3,STM32G030F6P6,RWC_Taste_P1:STM32G030F6Px,/,20,PB6/I2C1_SCL,bidirectional,SCL,kicad10 official symbol + datasheet excerpt,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,1,A0,input,MUX_A0,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,2,EN,input,3V3A,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,3,VSS,power_in,GND,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,4,S1A,passive,S_N2,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,5,S2A,passive,S_N1,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,6,S3A,passive,S_V1P,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,7,S4A,passive,S_V2P,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,8,DA,passive,MA,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,9,DB,passive,MB,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,10,S4B,passive,S_V2N,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,11,S3B,passive,S_V1N,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,12,S2B,passive,S_N0,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,13,S1B,passive,S_N1,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,14,VDD,power_in,3V3A,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,15,GND,power_in,GND,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U4,TMUX1109PWR,RWC_Taste_P1:TMUX1109PW,/,16,A1,input,MUX_A1,"datasheet excerpt only, check PDF before layout",Package_SO:TSSOP-16_4.4x5mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,1,-IN,input,MB,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,2,RG,passive,RGA,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,3,RG,passive,RGB,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,4,+IN,input,MA,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,5,-VS,power_in,GND,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,6,REF,input,REF,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,7,VOUT,output,INA_OUT,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U5,INA826AIDGKR,RWC_Taste_P1:INA826AIDGK,/,8,+VS,power_in,3V3A,"datasheet excerpt only, check PDF before layout",Package_SO:VSSOP-8_3x3mm_P0.65mm
+U6,TS5A3166DBVR,RWC_Taste_P1:TS5A3166DBV,/,1,NO,passive,Net-(R29-Pad2),kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U6,TS5A3166DBVR,RWC_Taste_P1:TS5A3166DBV,/,2,COM,passive,Net-(R30-Pad1),kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U6,TS5A3166DBVR,RWC_Taste_P1:TS5A3166DBV,/,3,GND,power_in,GND,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U6,TS5A3166DBVR,RWC_Taste_P1:TS5A3166DBV,/,4,IN,input,GAIN,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U6,TS5A3166DBVR,RWC_Taste_P1:TS5A3166DBV,/,5,V+,power_in,3V3A,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U7,MCP6001T-I/OT,RWC_Taste_P1:MCP6001T-OT,/,1,OUT,output,REF,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U7,MCP6001T-I/OT,RWC_Taste_P1:MCP6001T-OT,/,2,VSS,power_in,GND,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U7,MCP6001T-I/OT,RWC_Taste_P1:MCP6001T-OT,/,3,+IN,input,Net-(C19-Pad1),kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U7,MCP6001T-I/OT,RWC_Taste_P1:MCP6001T-OT,/,4,-IN,input,REF,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5
+U7,MCP6001T-I/OT,RWC_Taste_P1:MCP6001T-OT,/,5,VDD,power_in,3V3A,kicad10 official symbol + datasheet excerpt,Package_TO_SOT_SMD:SOT-23-5

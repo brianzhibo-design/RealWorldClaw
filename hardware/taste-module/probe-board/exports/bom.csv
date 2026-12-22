@@ -1,0 +1,48 @@
+数量,位号,值或型号,封装,说明,数据手册,LCSC,单片价USD,批量价USD
+1,C1,470n/25V,Capacitor_SMD:C_0603_1608Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C2,10u/25V,Capacitor_SMD:C_0805_2012Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C3,10n,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C4,4.7u/10V,Capacitor_SMD:C_0603_1608Metric,Capacitor,通用件,未查到,未查到,未查到
+2,C5 C18,1u,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+7,C6 C7 C22 C23 C24 C25 C26,100n,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+3,C8 C9 C10,10u/10V X7R,Capacitor_SMD:C_0805_2012Metric,Capacitor,通用件,未查到,未查到,未查到
+4,C11 C12 C13 C14,470n X7R,Capacitor_SMD:C_0603_1608Metric,Capacitor,通用件,未查到,未查到,未查到
+2,C15 C16,47p C0G,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C17,100p C0G,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C19,100n X7R,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C20,1n C0G,Capacitor_SMD:C_0402_1005Metric,Capacitor,通用件,未查到,未查到,未查到
+1,C21,10u/10V,Capacitor_SMD:C_0805_2012Metric,Capacitor,通用件,未查到,未查到,未查到
+1,D1,SMF6V0A,Diode_SMD:D_SMF,"6.0 V unidirectional TVS, SMF (Vishay SMF6V0A)",Vishay 85881（可换 Littelfuse SMF6.0A，C207260）,未查到,未查到,未查到
+1,D2,MBR0520LT1G,Diode_SMD:D_SOD-123,"20 V 0.5 A Schottky, SOD-123 (onsemi MBR0520L)",onsemi MBR0520L,C23848,0.072,0.039
+1,D3,TPD4E05U06DQAR,Package_SON:USON-10_2.5x1.0mm_P0.5mm,4-channel 0.5 pF ESD array,TI TPD4E05U06,C138714,0.075,0.040
+7,D4 D5 D6 D7 D8 D9 D10,TPD1E10B06DPYR,Package_SON:Texas_DPY0002A_0.6x1mm_P0.65mm,"Bidirectional 5.5 V 12 pF ESD diode, X1SON-2 (TI TPD1E10B06)",TI TPD1E10B06,C48260,0.035,0.019
+1,D11,GREEN,LED_SMD:LED_0603_1608Metric,Green LED 0603,通用件,未查到,未查到,未查到
+1,J2,BM08B-GHS-TBT,Connector_JST:JST_GH_BM08B-GHS-TBT_1x08-1MP_P1.25mm_Vertical,JST GH 8-pin to panel M8 socket,JST GH,未查到,未查到,未查到
+2,Q1 Q2,BSS138,Package_TO_SOT_SMD:SOT-23,"50 V N-MOSFET, SOT-23 1=G 2=S 3=D (onsemi BSS138)",onsemi BSS138,未查到,未查到,未查到
+2,R1 R2,4.7k,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+2,R3 R4,10k,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R5,100k,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R6,1.65k 1%,Resistor_SMD:R_0603_1608Metric,Resistor,通用件,未查到,未查到,未查到
+1,R7,150 0.1% 25ppm,Resistor_SMD:R_0603_1608Metric,Resistor,Yageo RT0603BRD07150RL,C705726,0.025,0.014
+1,R8,39.2 0.1% 25ppm,Resistor_SMD:R_0603_1608Metric,Resistor,Yageo RT0603BRB0739R2L（10 ppm）,C860363,未查到,未查到
+1,R9,47 1%,Resistor_SMD:R_0603_1608Metric,Resistor,通用件,未查到,未查到,未查到
+7,R10 R11 R16 R17 R18 R19 R20,1M 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+7,R12 R13 R14 R15 R21 R22 R23,1k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R24,24.9k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+2,R25 R36,10k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+2,R26 R27,20k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R28,10k 0.1% 25ppm,Resistor_SMD:R_0603_1608Metric,Resistor,通用件,未查到,未查到,未查到
+2,R29 R30,1.02k 0.1% 25ppm,Resistor_SMD:R_0603_1608Metric,Resistor,通用件,未查到,未查到,未查到
+1,R31,75k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+2,R32 R37,1k,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R33,10,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R34,1.5k 1%,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,R35,100,Resistor_SMD:R_0402_1005Metric,Resistor,通用件,未查到,未查到,未查到
+1,TH1,NCP18XH103F03RB,Resistor_SMD:R_0603_1608Metric,NTC 10k 1% 0603 (Murata NCP18XH103F03RB),Murata NCP18XH103F03RB,C13564,0.036,0.019
+1,U1,LP2985-33DBVR,Package_TO_SOT_SMD:SOT-23-5,"3.3 V 150 mA LDO, 16 V input, SOT-23-5 (TI LP2985)",TI LP2985 Rev.S,C95414,0.255,0.161
+1,U2,DS28E07P+,Package_SO_J-Lead:TSOC-6_3.76x3.94mm_P1.27mm,"1024-bit 1-Wire EEPROM, TSOC-6 (Analog Devices / Maxim DS28E07P+, Doc 19-5788: 1=GND, 2=IO, 3-6=NC)",Maxim 19-5788,C1349849,1.250,0.460
+1,U3,STM32G030F6P6,Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm,"Cortex-M0+ MCU, TSSOP-20 (ST DS12991)",ST DS12991,C724040,0.810,0.430
+1,U4,TMUX1109PWR,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,"Dual 4:1 low-leakage analog mux, TSSOP-16 (TI TMUX1109)",TI SCDS406A,C2673338,3.370,2.120
+1,U5,INA826AIDGKR,Package_SO:VSSOP-8_3x3mm_P0.65mm,"Instrumentation amplifier, gain = 1 + 49.4k/RG, VSSOP-8 (TI INA826)",TI SBOS562G,C51631,1.230,0.730
+1,U6,TS5A3166DBVR,Package_TO_SOT_SMD:SOT-23-5,"0.9 ohm SPST analog switch, SOT-23-5 (TI TS5A3166)",TI SCDS186E,C353035,0.340,0.190
+1,U7,MCP6001T-I/OT,Package_TO_SOT_SMD:SOT-23-5,"1 MHz rail-to-rail op amp, SOT-23-5 (Microchip MCP6001)",Microchip DS20001733,C116490,未查到,未查到

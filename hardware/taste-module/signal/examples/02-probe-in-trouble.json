@@ -1,0 +1,464 @@
+{
+ "schema": "rwc.flavor-signal/0.1",
+ "sheet_id": "SHEET-0002",
+ "created_at": "2026-12-22T11:45:00+08:00",
+ "data_origin": "simulated",
+ "module": {
+  "model": "RWC-TASTE-P1",
+  "vendor_id": 65520,
+  "product_id": 769,
+  "serial": "SIM-0001",
+  "stage": "R",
+  "hw_version": "0.1",
+  "fw_version": "0.1",
+  "consumables": [
+   {
+    "kind": "P1",
+    "batch": "P1-2026W50",
+    "uid": "SIM-P1-0007",
+    "calibrated_at": "2026-12-16T09:00:00+08:00",
+    "uses": 212
+   }
+  ]
+ },
+ "sample": {
+  "id": "POT-1120",
+  "name": "紫菜蛋花汤",
+  "recipe_id": "R-017",
+  "taken_at": "2026-12-22T11:44:00+08:00",
+  "mass_g": 985.5,
+  "same_portion": true,
+  "taking": "ladled",
+  "depth_mm": 33.0,
+  "volume_ml": 10.0
+ },
+ "quantities": [
+  {
+   "id": "taste.salt",
+   "name": "盐（按氯化钠算）",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 1.080055212185268,
+   "unit": "g/100g",
+   "uncertainty": {
+    "std": 0.04403341342805662,
+    "interval90": [
+     1.0076202470961149,
+     1.1524901772744212
+    ]
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "单一办法，没有别的办法核对"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T11:44:00+08:00",
+   "method": {
+    "name": "fuse",
+    "principle": "fusion",
+    "source": "robot_log+P1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "scale/1120",
+     "scale/1125",
+     "scale/1141",
+     "raw/SHEET-0002-a.bin",
+     "raw/SHEET-0002-b.bin"
+    ],
+    "calibration_id": "P1-0007-20261216",
+    "part_id": "SIM-P1-0007",
+    "calibrated_at": "2026-12-16T09:00:00+08:00"
+   },
+   "assumptions": [
+    "按普通食盐算"
+   ],
+   "faults": [
+    "P1_HALVES_DIFFER"
+   ],
+   "fusion": {
+    "consistent": true,
+    "chi2": 0.3618439617073308,
+    "dof": 1,
+    "p": 0.5474839256619322,
+    "members": [
+     {
+      "source": "robot_log",
+      "method": "robot_log",
+      "value": 1.0694063926940638,
+      "std": 0.04745870782479702,
+      "weight": 0.8564799822669819
+     },
+     {
+      "source": "P1",
+      "method": "salt_from_step",
+      "value": 1.1436038437493823,
+      "std": 0.11445362508868008,
+      "weight": 0.1435200177330182
+     }
+    ],
+    "suspects": []
+   }
+  },
+  {
+   "id": "taste.salt_before",
+   "name": "加盐前的盐（按氯化钠算）",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 0.5887975387908329,
+   "unit": "g/100g",
+   "uncertainty": {
+    "std": 0.11454874678508625,
+    "interval90": [
+     0.400364850329366,
+     0.7772302272522997
+    ]
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "单一办法，没有别的办法核对"
+    ]
+   },
+   "detection_limit": 0.25162981214681107,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T11:44:00+08:00",
+   "method": {
+    "name": "salt_from_step",
+    "principle": "electrical",
+    "source": "P1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/SHEET-0002-a.bin",
+     "raw/SHEET-0002-b.bin"
+    ],
+    "calibration_id": "P1-0007-20261216",
+    "part_id": "SIM-P1-0007",
+    "calibrated_at": "2026-12-16T09:00:00+08:00"
+   },
+   "assumptions": [
+    "按普通食盐算"
+   ],
+   "faults": [
+    "P1_HALVES_DIFFER"
+   ],
+   "fusion": null
+  },
+  {
+   "id": "taste.conductivity",
+   "name": "电导率（折算到 25 °C）",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 21.762569284418568,
+   "unit": "mS/cm",
+   "uncertainty": {
+    "std": 1.057151448665523,
+    "interval90": [
+     20.023555151363784,
+     23.501583417473352
+    ]
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "探头上下两半读数对不上（相差 3.2 %）；平均值可能偏低",
+     "上次标准盐水自检是 3.15 天前，最多隔 1 天"
+    ]
+   },
+   "detection_limit": 0.5,
+   "upper_limit": 120.0,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T11:44:00+08:00",
+   "method": {
+    "name": "probe_conductivity",
+    "principle": "electrical",
+    "source": "P1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/SHEET-0002-b.bin"
+    ],
+    "calibration_id": "P1-0007-20261216",
+    "part_id": "SIM-P1-0007",
+    "calibrated_at": "2026-12-16T09:00:00+08:00"
+   },
+   "assumptions": [],
+   "faults": [
+    "P1_HALVES_DIFFER",
+    "P1_BRINE_OVERDUE"
+   ],
+   "fusion": null
+  },
+  {
+   "id": "chemesthesis.temperature",
+   "name": "温度",
+   "channel": "chemesthesis",
+   "kind": "amount",
+   "status": "ok",
+   "value": 61.358956529771156,
+   "unit": "°C",
+   "uncertainty": {
+    "std": 0.2,
+    "interval90": [
+     61.029956529771155,
+     61.68795652977116
+    ]
+   },
+   "confidence": {
+    "level": "medium",
+    "reasons": [
+     "单一办法，没有别的办法核对"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T11:44:00+08:00",
+   "method": {
+    "name": "probe_chip",
+    "principle": "thermal",
+    "source": "P1"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/SHEET-0002-b.bin"
+    ],
+    "calibration_id": null,
+    "part_id": null,
+    "calibrated_at": null
+   },
+   "assumptions": [],
+   "faults": [],
+   "fusion": null
+  }
+ ],
+ "reference": {
+  "sample_id": "REF-0931",
+  "name": "紫菜蛋花汤（主厨认可的那份）",
+  "kind": "approved_portion",
+  "approved_by": "主厨",
+  "measured_at": "2026-12-22T09:30:00+08:00"
+ },
+ "comparisons": [
+  {
+   "name": "盐（按氯化钠算）",
+   "channel": "taste",
+   "kind": "amount",
+   "status": "ok",
+   "value": 1.1107907517177817,
+   "unit": "1",
+   "uncertainty": {
+    "std": 0.041368944689204656,
+    "interval90": [
+     1.04273883770404,
+     1.1788426657315234
+    ]
+   },
+   "confidence": {
+    "level": "low",
+    "reasons": [
+     "探头上下两半读数对不上（相差 3.2 %）；平均值可能偏低",
+     "上次标准盐水自检是 3.15 天前，最多隔 1 天"
+    ]
+   },
+   "detection_limit": null,
+   "upper_limit": null,
+   "suspect_value": null,
+   "measured_at": "2026-12-22T11:44:00+08:00",
+   "method": {
+    "name": "fuse",
+    "principle": "fusion",
+    "source": "P1+robot_log"
+   },
+   "provenance": {
+    "raw_refs": [
+     "raw/SHEET-0002-b.bin",
+     "raw/ref-0931.bin",
+     "scale/1120",
+     "scale/1125",
+     "scale/1141",
+     "scale/0910",
+     "scale/0915",
+     "scale/0925"
+    ],
+    "calibration_id": "P1-0007-20261216",
+    "part_id": "SIM-P1-0007",
+    "calibrated_at": "2026-12-16T09:00:00+08:00"
+   },
+   "assumptions": [
+    "按普通食盐算"
+   ],
+   "faults": [
+    "P1_HALVES_DIFFER",
+    "P1_BRINE_OVERDUE"
+   ],
+   "fusion": {
+    "consistent": true,
+    "chi2": 0.3234360483742391,
+    "dof": 1,
+    "p": 0.5695499860151579,
+    "members": [
+     {
+      "source": "P1",
+      "method": "salt_ratio_from_probe",
+      "value": 1.0958372903026543,
+      "std": 0.049017700225559374,
+      "weight": 0.7122673248231479
+     },
+     {
+      "source": "robot_log",
+      "method": "compare",
+      "value": 1.147807270444592,
+      "std": 0.07712227825933389,
+      "weight": 0.28773267517685197
+     }
+    ],
+    "suspects": []
+   },
+   "quantity_id": "taste.salt",
+   "mode": "ratio",
+   "reference_id": "REF-0931"
+  }
+ ],
+ "targets": [
+  {
+   "quantity_id": "taste.salt",
+   "unit": "g/100g",
+   "max": 1.2,
+   "source": "R-017"
+  }
+ ],
+ "robot_log": [
+  {
+   "kind": "dose",
+   "at": "2026-12-22T11:20:00+08:00",
+   "ref": "scale/1120",
+   "ingredient": "高汤",
+   "mass_g": 970.0,
+   "mass_std_g": 3.0,
+   "composition": {
+    "nacl": {
+     "value": 0.0012,
+     "std": 0.0004
+    }
+   }
+  },
+  {
+   "kind": "dose",
+   "at": "2026-12-22T11:25:00+08:00",
+   "ref": "scale/1125",
+   "ingredient": "生抽",
+   "mass_g": 25.0,
+   "mass_std_g": 0.3,
+   "composition": {
+    "nacl": {
+     "value": 0.155,
+     "std": 0.01
+    }
+   }
+  },
+  {
+   "kind": "weigh",
+   "at": "2026-12-22T11:39:00+08:00",
+   "ref": "scale/1139",
+   "mass_g": 980.0,
+   "mass_std_g": 3.0
+  },
+  {
+   "kind": "dose",
+   "at": "2026-12-22T11:41:00+08:00",
+   "ref": "scale/1141",
+   "ingredient": "盐",
+   "mass_g": 5.5,
+   "mass_std_g": 0.05,
+   "composition": {
+    "nacl": {
+     "value": 1.0,
+     "std": 0.0
+    }
+   }
+  },
+  {
+   "kind": "heat",
+   "at": "2026-12-22T11:30:00+08:00",
+   "power_w": 1200.0,
+   "duration_s": 540.0,
+   "note": "小滚"
+  },
+  {
+   "kind": "stir",
+   "at": "2026-12-22T11:42:00+08:00",
+   "duration_s": 40.0
+  }
+ ],
+ "faults": [
+  {
+   "code": "P1_HALVES_DIFFER",
+   "severity": "warning",
+   "source": "P1",
+   "affects": [
+    "taste.conductivity",
+    "taste.salt",
+    "taste.salt_before"
+   ],
+   "text": "探头上下两半读数对不上",
+   "advice": "管孔里可能有气泡或渣，提起来再放一次",
+   "at": "2026-12-22T11:45:00+08:00"
+  },
+  {
+   "code": "P1_BRINE_OVERDUE",
+   "severity": "warning",
+   "source": "P1",
+   "affects": [
+    "taste.conductivity",
+    "taste.salt"
+   ],
+   "text": "太久没用标准盐水自检，孔壁均匀结垢发现不了",
+   "advice": "放回底座，用标准盐水自检一次",
+   "at": "2026-12-22T11:45:00+08:00"
+  }
+ ],
+ "self_test": [
+  {
+   "id": "p1_halves",
+   "status": "pass",
+   "at": "2026-12-22T11:40:00+08:00",
+   "value": 0.08072151106160343,
+   "limit": 1.0,
+   "unit": "%",
+   "text": "上下两半相差 0.1 %"
+  },
+  {
+   "id": "p1_halves",
+   "status": "fail",
+   "at": "2026-12-22T11:44:00+08:00",
+   "value": 3.171336156670285,
+   "limit": 1.0,
+   "unit": "%",
+   "text": "上下两半相差 3.2 %，管孔里可能有气泡或渣，提起来再放一次"
+  }
+ ],
+ "brine_check": {
+  "at": "2026-12-19T08:05:00+08:00",
+  "part_id": "SIM-P1-0007",
+  "standard_ms_cm": 17.6,
+  "deviation_pct": -0.4,
+  "deviation_std_pct": 0.5
+ },
+ "cannot_judge": [
+  "food_safety",
+  "allergen",
+  "spoilage",
+  "medical",
+  "liking"
+ ]
+}
