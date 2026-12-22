@@ -2,7 +2,7 @@
 
 [中文](README.zh.md) · Paper: [English PDF](paper_en.pdf), [中文 PDF](paper_zh.pdf) · [One-page brief (Chinese)](brief_zh.pdf)
 
-**Status: design, tests on public data, and simulation. No hardware has been built or tested.** Preprint draft v0.1 of 22 December 2026, not peer reviewed.
+**Status: design, tests on public data, and simulation. No hardware has been built or tested.** Preprint draft v0.2 of 22 December 2026, not peer reviewed.
 
 A robot that must smell and taste for months is not limited by the sensitivity of its sensors. It is limited by sensors that drift, get poisoned and all say much the same thing. This scheme does not look for a more sensitive sensor. It lets the robot compare each sample with an approved one on the spot, and spends consumables only when the cheap checks disagree.
 
@@ -13,6 +13,8 @@ A robot that must smell and taste for months is not limited by the sensitivity o
 | 2 disposables | strip for sodium, potassium, pH, acid and glutamate; a drop of acid or alkali | unknown or suspect dishes |
 | 3 smell, compared | trap film, temperature ramp, fresh reference from the approved dish | a few batches a day |
 
+Two products follow: first a **bench instrument** for central kitchens and food plants (levels 1 to 3), then the **robot** (levels 0 and 1 on every dish, smell only on suspicion).
+
 ## Main results
 
 | Finding | Number | Basis |
@@ -22,10 +24,14 @@ A robot that must smell and taste for months is not limited by the sensitivity o
 | A reference one or more months old is no better than none | off by a factor of 1.68 against 1.72 on the same cases | public data |
 | Look-alike sensors that were never calibrated do as well as the calibrated ones | off by a factor of 1.19 in both cases | public data |
 | One sensor behind a trap film tells more apart than sixteen bare sensors | about 4 against 2 independent quantities | simulation |
+| Behind the film, a 1 m column and a photoionisation detector (bench version) show many more peaks | 16 instead of 2 in mixtures of 50 odours | simulation |
+| For "same or not" the column helps less | one of 50 odours becomes three times stronger: noticed in 45% of cases instead of 27% | simulation |
 | Adding weighed salt calibrates the conductivity probe | 90% of salt errors within 0.18 percentage points, however far the probe has drifted | simulation |
 | Six taste readings together catch more cooking mistakes than any one of them | 73% against at most 51% | simulation |
 
-What it cannot do: name an arbitrary smell, or decide whether food is safe to eat.
+How many references are needed follows from a simple count: one for each gain that drifts on its own. Metal-oxide sensors have one gain per gas, so the reference must be the same dish. A photoionisation detector has a single gain for all gases, so two stable standards are enough, and odour profiles can be stored and shared as data.
+
+What it cannot do: name an arbitrary smell, decide whether food is safe to eat, or measure bitterness, pungency, astringency and texture.
 
 Known weak points: the life of the sorbent film when heated in air, fouling by oil, and the cost of consumables. Cost, yield and manufacturing figures are estimates; most parts have not been quoted.
 
@@ -35,6 +41,8 @@ Known weak points: the life of the sorbent film when heated in air, fouling by o
 |---|---|
 | `paper_en.pdf`, `paper_zh.pdf`, `tex/` | the paper and its LaTeX source |
 | `brief_zh.pdf`, `brief/` | one-page brief in Chinese and its source |
+| `experiments/01-salt-step/` | experiment 1: procedure and record sheet (Chinese), fit for an ordinary kitchen |
+| `review-notes.zh.md` | point-by-point answers to two reviews of v0.1 (Chinese) |
 | `code/` | the analyses and simulations; assumed values stand at the top of each script |
 | `results/` | the numbers behind the paper, one JSON file per script |
 | `figures/` | the figures drawn from `results/` |
@@ -60,7 +68,7 @@ Data: [UCI 270](https://doi.org/10.24432/C5MK6M) (gas sensor array drift; its pa
 
 ## Prove it wrong
 
-Table 7 of the paper lists 11 experiments. Each one names the result that would show the scheme to be wrong, and what would change then. The first six are the cheapest. Reports are welcome, failures above all.
+Table 8 of the paper lists 14 experiments. Each one names the result that would show the scheme to be wrong, and what would change then. Start with [experiment 1](experiments/01-salt-step/README.md): it needs a pot, a scale and a conductivity meter. Reports are welcome, failures above all.
 
 ## Licence
 

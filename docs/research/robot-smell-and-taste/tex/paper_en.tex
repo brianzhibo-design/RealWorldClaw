@@ -9,14 +9,14 @@
 \hypersetup{pdftitle={Store Odours as Molecules, Not Data: A Low-Maintenance Sense of Smell and Taste for Robots}}
 \title{\bfseries\sffamily\Large Store Odours as Molecules, Not Data:\\A Low-Maintenance Sense of Smell and Taste for Robots}
 \author{(authors and affiliations to be added)}
-\date{22 December 2026\quad Preprint draft v0.1, not peer reviewed}
+\date{22 December 2026\quad Preprint draft v0.2, not peer reviewed}
 \begin{document}\maketitle
 \begin{abstract}\noindent
-A robot that must smell and taste for months in a kitchen or a plant is not limited by the sensitivity of its sensors. It is limited by sensors that drift, get poisoned and all say much the same thing. Starting from first principles, we propose an open-source scheme built on comparison. The smell of an approved sample is stored as molecules and sniffed again before each use. One sorbent film and a temperature ramp replace a large sensor array, so that odours are told apart by when they are released. The robot's own act of adding salt calibrates its probe. Several senses examine the same portion and check each other. Consumables are spent only when the cheap checks disagree.
+A robot that must smell and taste for months in a kitchen or a plant is not limited by the sensitivity of its sensors. It is limited by sensors that drift, get poisoned and all say much the same thing. Starting from first principles, we propose an open-source scheme built on comparison. The smell of an approved sample is stored as molecules and sniffed again before each use. One sorbent film and a temperature ramp replace a large sensor array, so that odours are told apart by when they are released. The robot's own act of adding salt calibrates its probe. Several senses examine the same portion and check each other. Consumables are spent only when the cheap checks disagree. How much reference material is needed follows from a count: one reference for each gain that drifts on its own. Metal-oxide sensors have one gain per gas and need the same dish. A photoionisation detector has a single gain for all gases, so two stable standards are enough, and odour profiles can then be stored and shared as data. A bench version for food plants is built on this.
 
-Public measurements support the premise. In 36 months of metal-oxide sensor data, concentration readings without a reference are off by a factor of 1.35--3.86; three fresh sniffs of the same gas bring this down to 1.10--1.29. A reference taken one or more months earlier is no better than none. Look-alike arrays that were never calibrated, using another array's curves plus a fresh reference, do as well as the calibrated array (both 1.19). In simulation, the film and ramp with one sensor resolve about 4 independent quantities, against about 2 for 16 bare sensors. Reading a conductivity probe before and after salting keeps 90\% of salt errors within 0.18 percentage points even when the probe's sensitivity is unknown. Six taste readings together catch 73\% of cooking mistakes on average; no single reading catches more than 51\%.
+Public measurements support the premise. In 36 months of metal-oxide sensor data, concentration readings without a reference are off by a factor of 1.35--3.86; three fresh sniffs of the same gas bring this down to 1.10--1.29. A reference taken one or more months earlier is no better than none. Look-alike arrays that were never calibrated, using another array's curves plus a fresh reference, do as well as the calibrated array (both 1.19). In simulation, the film and ramp with one sensor resolve about 4 independent quantities, against about 2 for 16 bare sensors. A 1 m capillary column with a photoionisation detector raises the number of visible peaks in a mixture of 50 odours from 2 to 16. Reading a conductivity probe before and after salting keeps 90\% of salt errors within 0.18 percentage points even when the probe's sensitivity is unknown. Six taste readings together catch 73\% of cooking mistakes on average; no single reading catches more than 51\%.
 
-No hardware has been built. The sections on feasibility, manufacturing and cost are estimates. We list 11 experiments that could prove the scheme wrong, each with a pass/fail criterion. Paper, code and results are open source, and no patent will be filed.
+No hardware has been built. The sections on feasibility, manufacturing and cost are estimates. We list 14 experiments that could prove the scheme wrong, each with a pass/fail criterion. Paper, code and results are open source, and no patent will be filed.
 
 \medskip\noindent\textbf{Keywords:} electronic nose; electronic tongue; sensor drift; reference measurement; multisensory fusion; robotics; open hardware
 \end{abstract}
@@ -31,7 +31,7 @@ Robots see, hear and touch, but rarely smell or taste. Electronic noses have bee
 
 Most remedies add sensors or algorithms. We take another direction. A robot is not an instrument on a bench: it has hands, it can weigh, open and close a lid, add something to the sample, and repeat a measurement without complaint. The difficulty can therefore be \textbf{moved from the sensor to the reference and to the robot's actions}.
 
-Section~\ref{sec:principle} derives five principles, Section~\ref{sec:design} turns them into a four-level scheme, Section~\ref{sec:data} tests the reference principle on public data and Section~\ref{sec:sim} simulates the rest. Sections~\ref{sec:feas}--\ref{sec:alt} discuss feasibility, manufacturing and alternatives, and Section~\ref{sec:falsify} states which results would prove us wrong.
+Section~\ref{sec:principle} derives six principles, Section~\ref{sec:design} turns them into a four-level scheme, Section~\ref{sec:data} tests the reference principle on public data and Section~\ref{sec:sim} simulates the rest. Sections~\ref{sec:feas}--\ref{sec:alt} discuss feasibility, manufacturing and alternatives, and Section~\ref{sec:falsify} states which results would prove us wrong.
 
 Most of the building blocks have precedents, and we do not claim them as new: trapping followed by release at varying temperature \cite{isaka1999,nakamoto2000,leidinger2016}; drift correction with reference samples \cite{haugen2000,rudnitskaya2018}, also after sensor replacement \cite{tomic2004}; repeated switching to a reference source, from microwave radiometry \cite{dicke1946}; robots that taste salt with a conductance probe \cite{sochacki2021,sochacki2022}; and the fusion of artificial senses, reviewed in \cite{calvini2022}. Our contribution is to combine them under one principle, to give numbers for it, and to state the criteria for rejecting it.
 
@@ -44,6 +44,13 @@ Over a limited range, a MOX sensor responds to gas $g$ roughly as $S=k_g\,c^{\,n
 and $k_g$ cancels. With another gas $h$ as the reference, $k_g/k_h$ remains, and the two drift separately. Earlier work likewise found that calibration samples must be highly correlated with the real samples in sensor response \cite{haugen2000}. Clean air or an ethanol standard therefore does not solve the problem. The best reference is the approved dish itself.
 
 A reference stored as numbers records the old $k_g$. A reference stored as molecules measures the present $k_g$ each time it is sniffed. Hence the title: \textbf{store molecules, not data}.
+
+\subsection{One reference for each gain that drifts on its own}
+Eq.~\eqref{eq:ratio} needs the same gas because every gas has its own gain, and each unknown gain takes one measurement to find. This turns into a rule for choosing detectors: \textbf{count the gains that drift independently; that is the number of references needed.} A photoionisation detector (PID) ionises whatever its lamp reaches. For gas $g$ it reads $S_g=G\,s_g\,c_g$, where $s_g$ belongs to the molecule and does not age, and $G$ (lamp, window, amplifier) is common to all gases. $G$ can fall a long way: a microfluidic PID kept 39\% of its sensitivity after 2\,200 hours in room air \cite{pidageing2023}. But any stable standard $h$ determines it:
+\begin{equation}\frac{S_g}{S_h}=\frac{s_g}{s_h}\cdot\frac{c_g}{c_h}.\label{eq:shared}\end{equation}
+Nothing on the right-hand side ages. With such a detector a smell \emph{can} be kept as data and compared between instruments. In practice $G$ has two parts, because a krypton lamp emits at 10.03 and 10.64 eV \cite{nistkr} and a dirty window, for which a film a few nanometres thick is enough \cite{pidfouling}, need not dim both lines equally. Two gains need two standards.
+
+There is a price: a PID reads the sum of everything it ionises, so the molecules must be separated first (Section~\ref{sec:bench}). And the shortcut does not carry over to metal oxides. In the data of Section~\ref{sec:data}, using another gas as the reference beats using none in only 13 of 30 pairs.
 
 \subsection{Look at when it comes out, not how much}
 Let the concentration in the sensor cell be $c(t)$ and the reading $y(t)=f(c(t))$. As long as $f$ is monotonic,
@@ -71,7 +78,7 @@ If two readings have independent errors with variances $\sigma_1^2,\sigma_2^2$, 
 
 \section{The scheme}\label{sec:design}
 \begin{figure}[!htb]\centering\resizebox{\textwidth}{!}{\input{schematic}}
-\caption{Overview. (a) Four levels of checking; each is more informative, slower and more expensive than the one before. (b) Gas path of level 3. Reference and sample share the same slot and the same sensor, so ageing and unit-to-unit differences cancel in the ratio.}\label{fig:scheme}\end{figure}
+\caption{Overview. (a) Four levels of checking; each is more informative, slower and more expensive than the one before. (b) Gas path of level 3. Reference and sample share the same slot and the same sensor, so ageing and unit-to-unit differences cancel in the ratio. (c) Bench version of level 3: a short column separates the molecules, and two stable standards replace the reference dish.}\label{fig:scheme}\end{figure}
 
 \subsection{Four levels}
 The central idea is that \textbf{most dishes do not need to be smelled}. The robot knows what it put in, and a cheap probe confirms the salt within seconds. Chemistry and smell are used only when the two disagree, when the recipe is unknown, or for a few scheduled batches a day (Figure~\ref{fig:scheme}a, Table~\ref{tab:levels}).
@@ -94,11 +101,23 @@ M1\quad artificial mouth&closed cup of 20 mm inner diameter, 2 mL sample and abo
 M2\quad trap film&about 0.5 mg of porous hydrophobic sorbent (such as Tenax TA) as a layer of about 13 µm in a 30×3×0.3 mm channel; ramp 4\degC/s; heat capacity with heater about 0.07 J/K&life under repeated heating in air; water vapour\\
 M3\quad sensor cell&50 µL or less, 1--4 MOX sensors, closed when idle; a separate, cheap, always-open sensor for gas leaks and burning&fumes leaking in\\
 M4\quad reference&same day: a kept portion from the fridge; later: a reference film loaded with the approved odour, the same part as M2, good for one ramp per loading&shelf life of the loaded film\\
-M5\quad strip&sodium and potassium membranes and a pH electrode sharing one silver-chloride electrode; titration electrodes; glutamate enzyme electrode; reads a drop of standard first&strip-to-strip scatter; shelf life of the enzyme\\
+M5\quad strip&filter film that wets with water and repels oil, as used in front of a sensor for oily waste water \cite{oilmembrane}; sodium and potassium membranes and a pH electrode sharing one silver-chloride electrode; titration electrodes; glutamate enzyme electrode; reads a drop of standard first&oil and starch that pass the filter; strip-to-strip scatter; shelf life of the enzyme\\
 M6\quad control&5 V supply; local limits on temperature and time, watchdog; reports the comparison, raw curves on request&synchronisation with the robot's actions\\\bottomrule\end{tabularx}\end{table}
 
 \subsection{Time and energy of one comparison}
 If the reference is already on a film, its ramp runs while the sample warms up. One comparison then takes about 3.4 minutes, peaks at 3.0 W and uses 0.11 Wh. If the reference is a kept portion from the fridge, a second cup has to be warmed and the comparison takes about 8.6 minutes. We recommend three reference readings; each extra reading adds about 94 s, for totals of about 6.5 and 11.8 minutes \M. One ramp empties a loaded film, so three reference readings need three loaded films, or three draws from one kept portion. The peak stays below the 3.5 W (5 V, 700 mA) allowed by the draft RealWorldClaw module standard, so no separate supply is needed. The unit table of that draft lacks pH and concentration, which should be added.
+
+\subsection{A bench version that shows what has changed}\label{sec:bench}
+The robot version answers ``same or not''. A central kitchen or a food plant also asks \emph{what} has changed. It has a bench, a mains socket and a few minutes per batch. For this use, level 3 is built differently (Table~\ref{tab:bench}, Figure~\ref{fig:scheme}c): the film releases into a short capillary column, filtered air carries the molecules, as in some portable gas chromatographs \cite{airgc2007,airgc2024}, and a PID reads the outlet. By Eq.~\eqref{eq:shared}, two permeation tubes take the place of the reference dish.
+
+\begin{table}[!htb]\centering\small\caption{Bench version of level 3 \I}\label{tab:bench}
+\begin{tabularx}{\textwidth}{@{}P{2.0cm}LL@{}}\toprule
+\textbf{Part}&\textbf{Design value}&\textbf{Reason, or largest unknown}\\\midrule
+Column&1 m long, 0.25 mm bore, 0.5 µm film, 2 mL/min of filtered air, 40 to 240\degC&The usual silicone films shed siloxanes, and faster in air \cite{columnbleed}. These poison MOX sensors and can coat the PID's window \cite{pidsiloxane}, so another film is preferable. Its life in hot air is unknown\\
+Detector&10.6 eV PID with a flow-through cell of 1.3 µL \cite{zhu2015pid}, or a commercial sensor and a slower oven (20\degC/min, 3.4 min per run)&Commercial miniature PIDs take up to 3 s to reach 90\% \cite{minipid2}. In a 45 s run the peaks are less than half a second wide\\
+Two standards&Permeation tubes held within ±0.1\degC. One leaves the column early, the other late; one is ionised below 10.03 eV, the other only by the 10.64 eV line&They fix the time axis and both gains. Their output changes by up to 10\% per degree \cite{astmd3609}\\
+Water&Flush the loaded film with dry air before heating&Humid air lowers the reading of some PIDs by up to 60\% \cite{raetn163}; membrane dryers are unsuitable for polar molecules \cite{nafion2019}\\
+Blind spots&Acetic acid and ethanol read 22 and 10 times weaker than the calibration gas isobutene, methanol not at all \cite{watchgascf}; nor do water and most permanent gases&Leave acids to level 2\\\bottomrule\end{tabularx}\end{table}
 
 \section{Testing the reference principle on public data}\label{sec:data}
 \subsection{Data and method}
@@ -132,6 +151,17 @@ The film is treated as ten equilibrium stages. Sorbent strength is estimated fro
 \item Sample volume and sorbent strength can shrink together. From 10 to 5 mL the number of separable peaks stays at about 5.3, while the highest release temperature falls from 237 to 219\degC\ \M. Sorbent strength is only an estimate, but scaling it from three times down to one hundredth keeps the number at 5.2--5.4 and changes only the release temperatures; if the real sorbent is weaker, the lightest odorants break through first and less air must be drawn. At ten readings of 5 mL a day, the sensor meets about one tenth of the siloxane it would meet if left open for four hours a day.
 \end{itemize}
 
+\subsection{A short column}
+\begin{figure}[!htb]\centering\includegraphics[width=.98\textwidth]{../figures/column_en.pdf}
+\caption{Simulated effect of a 1 m column. (a) One random mixture of 50 odours. (b) Peaks seen in mixtures of 50 odours, mean of 32 mixtures; dark: at least 90\% of the peak is one compound. (c) Chance to notice, at 1\% false alarms, that one odour has become three times stronger while every odour scatters by 20\% between good batches.}\label{fig:column}\end{figure}
+The column is computed with Golay's equation \cite{golay1958}. The flow-through detector has the published peak width, 0.25 s \cite{zhu2015pid}. As before, odours are described by their boiling point alone; their amounts scatter widely (log-normal, $\sigma=1.2$). Foods have about 3 to 40 key odorants each \cite{dunkel2014}; the mixtures here hold 10 to 100.
+\begin{itemize}
+\item \textbf{Separation improves a lot.} Of 50 odours the trap alone shows 2 peaks. With the column and a flow-through PID there are 16, and 8 of them are essentially one compound (Figure~\ref{fig:column}b) \M. Chance overlap alone would allow about 23 peaks \cite{davis1983}; the rest hide under stronger neighbours.
+\item \textbf{A commercial detector is too slow for a fast run.} The same 45 s run read by a commercial PID shows 10 peaks, almost none of them pure. Slowing the oven to 20\degC/min restores 14 and 7, at the cost of a run of 3.4 minutes \M.
+\item \textbf{Comparison improves less.} If one of 50 odours becomes three times stronger, the trap with one MOX sensor notices it in 12\% of cases, the trap with four in 27\%, the column with PID in 45\%. With 10 odours the figures are 32, 62 and 70\% (Figure~\ref{fig:column}c) \M. The column earns its place where one must know \emph{what} has changed, much less for ``same or not''.
+\item \textbf{One standard is not enough.} If a dirty window passes 50\% of the light at 10.03 eV but only 20\% at 10.64 eV, a standard ionised by both lines leaves the odours that only the second line reaches at 0.46 of their true value \M.
+\end{itemize}
+
 \subsection{Taste}
 \begin{figure}[!htb]\centering\includegraphics[width=\textwidth]{../figures/taste_en.pdf}
 \caption{Simulated salt readings; errors are the values that 90\% of results do not exceed. (a) Unknown dish: the strip clearly beats conductivity, and low-sodium salt requires the potassium electrode. (b) The robot adds the salt itself: comparing before and after is immune to probe drift. (c) Known dish: with steady ingredients the probe beats the strip.}\label{fig:taste}\end{figure}
@@ -140,6 +170,8 @@ We generate about two thousand random recipes with salt, glutamate, organic acid
 \item \textbf{Unknown dish.} With the sodium|silver-chloride pair and a glutamate enzyme, 90\% of salt errors are within 0.11 percentage points; a conductivity probe with the best possible calibration reaches 0.25. With low-sodium salt (30\% potassium chloride), conductivity degrades to 0.69, while the strip with a potassium electrode reaches 0.09 (Figure~\ref{fig:taste}a) \M.
 \item \textbf{The robot salts the dish.} A factory-calibrated probe whose sensitivity has drifted by 0, 10 or 30\% is off by 0.25, 0.34 or 0.66 points. The before-and-after comparison stays at 0.18 (Figure~\ref{fig:taste}b) \M, and at no more than 0.19 if the temperature differs by 1\degC\ between the readings or the assumed concentration curve is inaccurate. The step also checks the probe: if the reading does not rise as expected, either the salt has not dissolved or the probe is faulty.
 \item \textbf{Known dish.} Against an approved portion, with other ingredients varying by 8\%, the probe has a relative error of 4.9\% and the strip 7.1\%. The strip wins only when ingredients vary by more than about 13\%, or when the probe repeats worse than 2\% (Figure~\ref{fig:taste}c) \M. Strips should therefore be kept for unknown recipes.
+\item \textbf{pH does not replace titration.} Sourness follows the acid molecules that still carry a proton, plus free hydrogen ions \cite{johanningsmeier2005,neta2007}. Over 4\,000 random dishes that also contain amino acids, peptides and phosphate, pH alone explains 46\% of the variance of this quantity, titrated acid alone 97\%, both together 98\% \M.
+\item \textbf{Refraction does not measure sugar.} Every dissolved solid refracts. Read as sugar, with salt and glutamate known exactly, a refractometer is off by more than 0.5 g per 100 mL in 91\% of the dishes, by 2.1 at the median \M. It is useful only against an approved portion, where the background cancels.
 \end{itemize}
 
 \subsection{Multisensory fusion}
@@ -163,7 +195,8 @@ Salt: weighing, conductivity, before and after salting&parts exist&probe and sca
 Sour, savoury and low-sodium salt (strip)&1--2 years&blood-test cards have long combined ion and enzyme electrodes \cite{jacobs1993}; a glutamate enzyme electrode has measured seasonings \cite{beyene2003}&unit price; food is messier than blood; strip-to-strip scatter; shelf life\\
 Trap and ramp&to be verified&principle and precedents exist&film degrades when heated in air; water vapour\\
 Hint of spoilage (alkali releases amines)&to be verified&the Chinese standard for volatile basic nitrogen \cite{gb5009228} also adds alkali and distils&meat and fish only; not a safety verdict\\
-Naming any smell&not in the near term&one ramp separates about five peaks, foods release dozens to hundreds of odorants&should not be promised\\\bottomrule\end{tabularx}\end{table}
+``What has changed?'' (bench version)&parts exist&a portable instrument with a micro-trap, a 5.2 m column and a 10.6 eV PID, and no gas bottle, is on sale \cite{frog5000}&slow detector; dirty window; film ageing in hot air\\
+Naming any smell&not in the near term&one ramp separates about five peaks, a short column shows 16 peaks for 50 odours; a peak is still not a name&should not be promised\\\bottomrule\end{tabularx}\end{table}
 
 Table~\ref{tab:feas} sums up: \textbf{feasible as a comparator, not as a universal nose.} ``Feasible'' means that the parts exist and public data support the principle, not that it has been shown on food. The three main risks are, in order, the life of the sorbent film under repeated heating in air, fouling by oil, and the cost of consumables per test. The first is the largest: a manufacturer quotes up to about 100 thermal cycles for sorbent tubes \cite{agilenttubes}, with oxygen-free carrier gas. In air it may be fewer.
 
@@ -178,7 +211,7 @@ The best part is no part. Each deletion needs a reason (Table~\ref{tab:delete}).
 \textbf{Deleted}&\textbf{Replaced by}&\textbf{Grounds}\\\midrule
 A dozen or more gas sensors&1--4 sensors and one trap film&16 are worth about 2 \D; 4.2 against 2.1 \M\\
 Multi-gas calibration of each unit&curves per sensor type and three fresh reference sniffs&error of 1.19 either way \D\\
-Micro-GC column and gas bottle&steadily heated film and filtered air&can compare, cannot identify \M\\
+Gas bottle; in the robot version also the column&filtered air; steadily heated film&enough to compare, not to say what has changed \M\\
 Liquid reference electrode&sodium electrode facing silver chloride&Eq.~\eqref{eq:nacl}\\
 A strip for every dish&probe and the robot's own salt&0.18 against 0.25 points for a factory-calibrated probe \M\\
 Solenoid valve&the robot turns the lid to switch the air inlet&the robot has hands \I\\
@@ -206,7 +239,7 @@ If every dish were smelled, a film would wear out in less than a day and the gas
 \begin{itemize}
 \item \textbf{Materials.} No silicone in seals, tubing, grease, mould release or potting: siloxanes poison MOX sensors irreversibly \cite{schultealbert2020} and are also retained by Tenax \cite{li2020}. In a two-week accelerated test, silicone and a biocompatible 3D-printing resin both harmed the sensors, while PEEK did not \cite{lotesoriere2025}. Printed parts, the default in open hardware, should therefore not go straight into the gas path. The cup must meet food-contact rules.
 \item \textbf{Replacement.} Film and strip share one card format that the robot changes by itself, without a service visit.
-\item \textbf{Cost.} At about a thousand units, parts, assembly and test come to roughly USD 47--76 per unit (two sensors 13--17, electrochemical front end 7--8, control and power 5--8, pump 3--6, trap and cell 6--12, cup, seals and probe 5--10, assembly and test 8--15). Sensors, front end and pump have public prices; the rest is estimated without quotations \I.
+\item \textbf{Cost.} At about a thousand units, parts, assembly and test come to roughly USD 47--76 per unit (two sensors 13--17, electrochemical front end 7--8, control and power 5--8, pump 3--6, trap and cell 6--12, cup, seals and probe 5--10, assembly and test 8--15). Sensors, front end and pump have public prices; the rest is estimated without quotations \I. The bench version costs more: in web shops, single 10.6 eV PID sensors were listed at about USD 370--1\,240 in December 2026 \cite{winsenpid,rspid}, more than the whole robot version.
 \item \textbf{Do not start with strips.} Printed strips come in large minimum lots, and enzymes expire. The first machines should use reusable probes, and strips should follow actual demand. Screen-printed sodium ceramics are sintered at 1\,100\degC\ \cite{mudenda2015} and ruthenium-oxide pH electrodes at 800--900\degC\ \cite{uppuluri2021}. No plastic survives that, so they suit reusable ceramic probes; disposable strips need a polymer sodium membrane that can be printed on plastic \cite{urbanowicz2019}. Glucose strips show how cheap enzyme electrodes can become \cite{heller2008}.
 \item \textbf{Blood-test cards can stand in for level 2.} Physiological saline is 0.9\% salt. One commercial blood card measures sodium from 100 to 180 mmol/L \cite{istatchem8}, or 0.58--1.05\% salt; many soups fall in this range and saltier ones need only a twofold dilution. Measuring twenty or thirty soups with such cards would show whether a strip is worth developing. Potassium and acidity may lie outside their range \I.
 \item \textbf{Stages.} First a bench set-up: two or three people, about ten weeks, and materials for a few tens of thousands of CNY, to run the first six experiments of Section~\ref{sec:falsify}. Then 20--50 prototypes in real kitchens for three months. Tooling only after both are passed \I.
@@ -221,12 +254,15 @@ Bare MOX array&cheapest, off the shelf&about 2 independent quantities; drift&ala
 One MOX, temperature-cycled \cite{schultealbert2023}&no extra parts; can monitor its own poisoning&information still from one surface reaction&control arm for level 3; if it does as well, delete the trap\\
 Trap, ramp and same-odour reference&about 4--8 independent quantities; positions that resist drift&film life; minutes per test&level 3 of this paper\\
 Colour card and the robot's camera \cite{li2019}&single use, hence no drift; printable; no heater or pump&sensitivity, humidity, one card per test&test in parallel with level 3: half the card sees the reference and half the sample, compared in one photograph\\
-Micro-GC, ion mobility, mass spectrometry&separate and even identify molecules&price, carrier gas, ionisation source&in the laboratory, to assign values to references\\
+Short column and PID, two standards&10--16 visible peaks; one shared gain, so profiles can be kept as data&detector speed, lamp window, price; blind to some acids and alcohols&bench version of level 3\\
+Ion mobility, mass spectrometry&can identify molecules&price, vacuum or ionisation source&in the laboratory, to assign values to references\\
 Optical, photoacoustic&little drift&each source sees a few small molecules&single targets such as ammonia, ethylene, ethanol\\
 Biological receptors, live cells&closest to people&short life; even rat taste-bud cells last only about 10 days \cite{beidler1965} and are constantly renewed&watch in the long term\\\midrule
 \multicolumn{4}{@{}l}{\textit{Taste}}\\
 Conductivity probe&cheap, seconds, reusable&cannot tell ions apart; sensitive to ingredients&level 1 of this paper\\
 Ion strip&tells ions apart; also acid and savoury&one per test; shelf life&level 2 of this paper\\
+Refractometer&seconds, no consumables&reads all dissolved solids, not sugar&only against an approved portion\\
+Wipeable window: refraction, dielectric constant, ultrasound, temperature&no cup, no consumables&every reading mixes many ingredients&untested candidate for the robot; compare with the approved portion only\\
 Near infrared&contact-free; good for oil, water, sugar&needs a model per dish; sees salt only indirectly&fixed production lines\\
 Chip electrophoresis with contactless conductivity \cite{tuma2022,hauser2025}&separates Na, K, Ca and Mg in about 2 minutes&high voltage, filtering, dilution; K and ammonium overlap&next generation of level 2\\\bottomrule\end{tabularx}\end{table}
 
@@ -236,9 +272,11 @@ No route is best at everything (Table~\ref{tab:alt}). \textbf{The better solutio
 
 \textbf{Second, separate smells by heat and tastes by electric field.} The ramp queues molecules by binding strength; electrophoresis queues ions by mobility. In a 10 cm channel at 2 kV, sodium arrives after about 96 s, separated from magnesium with a resolution of about 2.9 \I. No ion-selective membrane means no membrane shelf life. The price is high voltage and sample preparation.
 
-\textbf{Third, an open library of references.} The shared resource should be recipes for references rather than data sets: publish a few reproducible standard odours made from food-grade flavourings, so that anyone can mix the same molecules and measure them again. Data expire with the sensor; recipes do not.
+\textbf{Third, an open library of references.} The shared resource should be recipes for references rather than data sets: publish a few reproducible standard odours made from food-grade flavourings, so that anyone can mix the same molecules and measure them again. With metal-oxide sensors, data expire with the sensor; recipes do not. For the bench version the library can also hold data, given as amounts relative to the two standards (Eq.~\eqref{eq:shared}).
 
-By application: a home robot should start with levels 0 and 1. A central kitchen adds level 3 on selected batches, whose value easily covers a few minutes and well under 1 CNY of film. Fermentation and brewing repeat the same product every day and suit same-odour references best; electronic noses have already detected contamination of cell cultures on line \cite{kreij2005}, and fermentations outside pharmaceutical regulation are the place to begin. Inspection robots need explosion-proof certification first, and home kitchens have the worst fumes; both should come later.
+\textbf{Two products follow from this, not one.} The first is a \textbf{bench instrument} for central kitchens and food plants: a person loads the cup, a test may take minutes, and a batch is worth far more than well under 1 CNY of film. It uses levels 1 to 3, with the column where the question is what has changed. The second is the \textbf{robot}: levels 0 and 1 on every dish, because only a robot has weighed the salt itself. A cup, a one-minute ramp and a rinse after each test are too slow and too messy for routine use on a moving machine, so level 3 stays an exception there. Reach matters too: the current RealWorldClaw humanoid has its shoulders 60 cm above the floor, and a tool that points straight down reaches no higher than about 40 cm, far below a stove. The bench instrument should come first.
+
+Fermentation and brewing repeat the same product every day and suit same-odour references best; electronic noses have already detected contamination of cell cultures on line \cite{kreij2005}, and fermentations outside pharmaceutical regulation are the place to begin. Inspection robots need explosion-proof certification first, and home kitchens have the worst fumes; both should come later.
 
 \section{How to prove it wrong}\label{sec:falsify}
 Table~\ref{tab:tests} runs from cheap to expensive. If a criterion is met, the scheme changes as stated in the last column.
@@ -246,7 +284,7 @@ Table~\ref{tab:tests} runs from cheap to expensive. If a criterion is met, the s
 \begin{table}[!ht]\centering\footnotesize\caption{Falsifying experiments, criteria and consequences}\label{tab:tests}
 \begin{tabularx}{\textwidth}{@{}P{.45cm}LP{5.0cm}P{4.2cm}@{}}\toprule
 &\textbf{Experiment}&\textbf{The scheme is wrong if}&\textbf{Then}\\\midrule
-1&The robot reads conductivity before and after salting; 30 pots, checked by chemical titration&90\% error above 0.25 points&return to factory calibration, or compare with approved samples only\\
+1&The robot reads conductivity before and after salting; 30 pots made up by weight, a few of them checked by a laboratory&90\% error above 0.25 points&return to factory calibration, or compare with approved samples only\\
 2&Seven cooking mistakes, 10 portions each, all six readings&any-alarm detection below 60\% (predicted 73\%)&delete readings that contribute nothing\\
 3&Ten new, never calibrated sensors borrow one curve and take three fresh reference sniffs&error more than 20\% above that of calibrated sensors&calibrate every unit again and redo the costing\\
 4&After one reference, sniff it again every 10 minutes&error doubles within 30 minutes&repeat the reference before every sample\\
@@ -255,8 +293,11 @@ Table~\ref{tab:tests} runs from cheap to expensive. If a criterion is met, the s
 7&After two weeks of fumes, poison one sensor to half its sensitivity&release temperatures move by more than 5\degC&Eq.~\eqref{eq:argmax} is not enough; use the whole curve\\
 8&In the same two weeks, one closed and one always-open cell&the closed one loses more than half as much as the open one&redesign the seal, or use disposable colour cards\\
 9&After two weeks of fumes, measure concentration ratios against the same dish&error above 20\%&more reference sniffs, or alternate reference and sample\\
-10&Store loaded reference films at 4\degC\ for 30 days&release curve changes by more than 20\%. Breath samples on Tenax TA were stable for about 14 days \cite{harshman2016}&use portions kept from the same day only\\
-11&Strip readings of 30 dishes, blind, checked by titration&90\% error above 0.15 points (predicted 0.11)&add a liquid reference, or move to electrophoresis\\\bottomrule\end{tabularx}\end{table}
+10&Store loaded reference films at 4\degC\ for 30 days&release curve changes by more than 20\%. Breath samples on Tenax TA were stable for about 14 days \cite{harshman2016}; 2-acetyl-1-pyrroline, the smell of rice, lost 63\% in 7 days in a basic solution \cite{apintanapong2003}&use portions kept from the same day only\\
+11&Strip readings of 30 dishes, blind, made up by weight and checked by a laboratory&90\% error above 0.15 points (predicted 0.11)&add a liquid reference, or move to electrophoresis\\
+12&Thirty oily or starchy dishes on strips with and without the filter film&with the film, 90\% error above 0.15 points, or no better than without&dilute or spin the sample; bench only\\
+13&Ten foods, approved and altered: trap with MOX sensors against column with PID (a borrowed portable chromatograph \cite{frog5000} will do)&the column repeats fewer than 8 peaks per food, or finds no more altered foods&leave out the column\\
+14&Two permeation standards and three food odours read daily for 30 days beside a fryer&an odour drifts by more than 10\% against the standards&the gain is not shared; use the same dish as reference here too\\\bottomrule\end{tabularx}\end{table}
 
 \section{Limitations}
 \begin{itemize}
@@ -264,6 +305,8 @@ Table~\ref{tab:tests} runs from cheap to expensive. If a criterion is met, the s
 \item \textbf{The simulations may be optimistic.} Data are generated and interpreted with different simplifications, but both come from the same family of physical models. Real food has particles, oil droplets, protein fouling and temperature gradients.
 \item \textbf{Noise, prices and ingredient scatter are assumptions.} They stand together at the top of the scripts and are easy to replace.
 \item \textbf{The public data are single gases, not food.} Real smells mix dozens to hundreds of molecules. Eq.~\eqref{eq:ratio} holds for mixtures only approximately, unless sample and reference have a similar composition, which is exactly why the reference should be the same dish.
+\item \textbf{Much of taste is not measured.} Bitter, pungent and astringent substances, savoury nucleotides, sweetness in absolute terms and texture are all outside the scheme. A dish can pass every check and still be unpleasant.
+\item \textbf{The column model knows only boiling points.} Real columns also separate by polarity, and the odours of real foods come in clusters, so the numbers of peaks are a guide, not a forecast.
 \item \textbf{No sensory panel.} ``Like the approved sample'' means chemically alike, not tasty.
 \item The scheme complements work that predicts odour from molecular structure \cite{lee2023}; neither replaces the other. Feeding raw sensor traces to a large language model is not worthwhile either: in time-series forecasting, removing the language model often leaves results unchanged or better \cite{tan2024}. Such models are better used to explain results and to choose the next measurement.
 \end{itemize}
