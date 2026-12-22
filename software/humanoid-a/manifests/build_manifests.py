@@ -250,6 +250,17 @@ def base():
         prop("tilt_dir", 15, "deg", [-180.0, 180.0], "倾斜方向（0 = 车头向下）", "Tilt direction"),
         prop("imu_present", 16, None, None, "是否装了 IMU", "IMU fitted", typ="boolean", rate=1),
         prop("busy", 17, None, None, "是否有动作在执行", "An action is running", typ="boolean"),
+        prop("guard", 18, None, None, "感知系统（测距、边沿检测、防撞圈）的状态：none 没装，最快 60 mm/s；starting 正在启动，不能开车；"
+             "ok 正常；limited 测距不能用，最快 100 mm/s；fault 故障，不能开车", "State of the obstacle, edge and bumper sensing",
+             typ="enum", values=["none", "starting", "ok", "limited", "fault"], rate=5),
+    ]
+    for k, (sfx, zh, en) in enumerate((("r", "右", "right"), ("fr", "右前", "front right"), ("f", "前", "forward"), ("fl", "左前", "front left"),
+                                       ("l", "左", "left"), ("bl", "左后", "back left"), ("b", "后", "backward"), ("br", "右后", "back right"))):
+        props.append(prop(f"free_{sfx}", 19 + k, "mm", [0.0, 1020.0], f"往{zh}还能平移多少才碰到看得见的东西；1020 = 约 1 m 内没看到"
+                          "（黑色和透明的东西可能看不见）；没有测距时没有值", f"Free travel {en}; 1020 = nothing seen within about 1 m", rate=30))
+    props += [
+        prop("edge", 27, "", [0, 255], "哪几只边沿传感器下面没有地：位 0 起从右前轮舱的右侧逆时针数", "Edge sensors over a drop, bit field", typ="integer"),
+        prop("bump", 28, "", [0, 15], "哪几段防撞圈碰到了东西：位 0 右前、1 左前、2 左后、3 右后", "Bumper sections pressed, bit field", typ="integer"),
     ]
     acts = [
         action("move_relative", 0, [
@@ -258,7 +269,8 @@ def base():
             num("dyaw", "deg", [-180.0, 180.0], "原地转多少（逆时针为正）", "Turn, CCW positive", limit="turn_max"),
             num("speed", "mm/s", [10.0, 170.0], "最高线速度", "Max speed", limit="speed_max"),
             num("yaw_rate", "deg/s", [5.0, 60.0], "最高角速度", "Max yaw rate", limit="yaw_rate_max")],
-            "按里程计走一段（梯形加减速），到了自动停", "Drive a bounded distance by odometry, then stop", timeout=30000,
+            "按实测里程计走一段，到了自动停；路上有东西会减速，过不去、碰到或踩空就停下并说明原因",
+            "Drive a bounded distance by measured odometry; slows for and stops at obstacles, contact and drops", timeout=30000,
             effects=["odom_x", "odom_y", "odom_yaw"]),
         action("set_velocity", 1, [
             num("vx", "mm/s", [-170.0, 170.0], "横向速度", "Lateral", limit="speed_max"),
@@ -277,14 +289,22 @@ def base():
               data=over_data("deg"), reaction="stop", source="core"),
         event("overheat", 3, "critical", "轮舵机过热，已停止", "Wheel servo overheated; stopped",
               data=over_data("°C"), reaction="stop", source="core"),
+        event("edge", 4, "critical", "前进方向没有地面（台阶或桌边），已停", "No floor ahead; stopped",
+              data=[txt("why", "哪边、只能往哪退", "Which side, and which way is allowed")], reaction="stop", source="core"),
+        event("bump", 5, "critical", "防撞圈碰到东西，已停", "Bumper pressed; stopped",
+              data=[txt("why", "哪边、只能往哪退", "Which side, and which way is allowed")], reaction="stop", source="core"),
+        event("guard_lost", 6, "critical", "开着车时感知系统失联或出故障，已停", "Sensing lost while driving; stopped",
+              data=[txt("why", "原因", "Cause")], reaction="stop", source="core"),
+        event("base_blocked", 7, "critical", "开着车时轮子转不动，或手臂碰到东西，已停", "A wheel stuck, or an arm hit something, while driving; stopped",
+              data=[txt("why", "原因", "Cause")], reaction="stop", source="core"),
         limit_exceeded(),
         event("disconnected", 255, "warning", "底盘模块掉线或被拔出", "Base module disconnected", data=[txt("reason", "断开原因", "Why it disconnected")], source="core"),
     ]
     return {
         "rwc_manifest": "2.0",
-        "identity": identity(0x1003, "RWC-H1A-BASE", "function", "四轮 X 形全向底盘", "4-wheel X omni base"),
+        "identity": identity(0x1003, "RWC-H1A-BASE", "function", "四轮 X 形全向底盘", "4-wheel X omni base", ver="1.1.0"),
         "interface": {"type": "h_bus", "i2c_speed_khz": 400},
-        "power": {"v5_max_ma": 300, "v5_peak_ma": 500, "v12_max_ma": 3000, "v12_peak_ma": 8000, "input_cap_uf": 220,
+        "power": {"v5_max_ma": 800, "v5_peak_ma": 1100, "v12_max_ma": 3000, "v12_peak_ma": 8000, "input_cap_uf": 220,
                   "reports_current": False},
         "mechanical": {"size": "H", "fixation": "locked", "lock_means": ["h_latch"]},
         "limits": lim, "properties": props, "actions": acts, "events": evs,
@@ -294,7 +314,12 @@ def base():
             "port_kind": "waist", "servo_baud": 1000000,
             "servos": [{"id": 11 + k, "joint": w, "model": "ST3215", "mode": "wheel", "steps_per_rev": 4096, "sign": -1,
                         "phi_deg": phi} for k, (w, phi) in enumerate((("w1_fr", 45.0), ("w2_fl", 135.0), ("w3_rl", 225.0), ("w4_rr", 315.0)))],
-            "i2c": [{"addr": 0x6A, "part": "IMU（6 轴，型号未定）", "use": "倾角；预留"}],
+            "i2c": [{"addr": 0x6A, "part": "LSM6DSL（6 轴 IMU）", "use": "倾角：陀螺仪和加速度计合起来算"},
+                    {"addr": 0x30, "part": "感知主板 guard-board（RP2040）", "use": "测距、边沿检测、防撞圈，见 x_h.guard"}],
+            "guard": {"addr": 0x30, "block_bytes": 32, "block_ver": 1, "edge_sensors": 8, "bumper_loops": 4, "range_sensors": 12,
+                      "speed_mm_s": {"ok": 170.0, "limited": 100.0, "none": 60.0}, "stop_margin_mm": 30.0, "ttc_s": 1.0,
+                      "outline_mm": {"axis": 225.0, "diagonal": 245.0},
+                      "note": "寄存器表见 RWC-H1A-PR-001 第 9.7 节。装没装由识别芯片 h_flags 位 4 说明；没装就限速"},
             "kinematics": {"type": "x_omni", "wheel_radius_mm": 50.0, "wheel_ring_radius_mm": 194.0,
                            "center_xy_mm": [0.0, -20.0],
                            "note": "轮轴沿径向向外，滚动方向沿切向；sign 首台逐轮核对"},

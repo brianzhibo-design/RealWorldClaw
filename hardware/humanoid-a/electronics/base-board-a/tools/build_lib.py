@@ -20,7 +20,7 @@ if CORE_H_TOOLS not in sys.path:
     sys.path.append(CORE_H_TOOLS)
 
 from kicadlib import load_from_embedded  # noqa: E402
-from sexp import Sym, dump, find_all, parse  # noqa: E402
+from sexp import Sym, dump, find, find_all, parse  # noqa: E402
 
 S = Sym
 SYM_VERSION = "20251024"
@@ -145,7 +145,7 @@ def _copy_from_lib(lib_path, sym_name):
 
 def _conn(name, n, fp, desc, with_mp=False):
     bot = [("MP", "MountPin", "passive")] if with_mp else ()
-    return _box_symbol(
+    sym = _box_symbol(
         name,
         "J",
         5.08 if with_mp else 3.81,
@@ -156,6 +156,11 @@ def _conn(name, n, fp, desc, with_mp=False):
         desc=desc,
         pin_verified="generic-connector-draft",
     )
+    for unit in find_all(sym, "symbol"):       # move the mounting pin beside the pin names
+        for pin in find_all(unit, "pin"):
+            if find(pin, "number")[1] == "MP":
+                find(pin, "at")[1] = S("3.81")
+    return sym
 
 
 def build(out_path, core_board_dir):
@@ -216,6 +221,13 @@ def build(out_path, core_board_dir):
             4,
             "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
             "4-pin JST GH 1.25 mm header with mounting tabs (DNP optional DN4 waist USB)",
+            with_mp=True,
+        ),
+        _conn(
+            "Conn_01x07_MountingPin",
+            7,
+            "Connector_JST:JST_GH_BM07B-GHS-TBT_1x07-1MP_P1.25mm_Vertical",
+            "7-pin JST GH 1.25 mm header with mounting tabs (W54 to guard-board J1)",
             with_mp=True,
         ),
         _conn(

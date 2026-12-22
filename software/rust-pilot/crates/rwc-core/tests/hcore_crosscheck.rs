@@ -395,7 +395,7 @@ fn a_blocked_joint_is_not_an_arrival() {
     });
     let snap = h.snapshot();
     let why = &snap.safety_reason;
-    assert!(why.contains("E_TIMEOUT") && why.contains("s3"), "{why}");
+    assert!(why.contains("E_BLOCKED") && why.contains("s3"), "{why}");
     let reported = snap.right_arm.q_deg.unwrap();
     assert!(reported[2].abs() < 1.0, "s3 has not moved: {reported:?}");
 }

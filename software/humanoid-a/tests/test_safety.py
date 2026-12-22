@@ -1285,11 +1285,22 @@ class TestBaseTest(unittest.TestCase):
         """联机模式顺序执行 6 步并在 finally 调 stop()；中途抛错仍必调 stop() 且不掩盖原异常。"""
         calls = []
         stops = []
+        benches = []
 
         class FakeApi:
-            def __init__(self, fail_at=None, fail_stop=False):
+            def __init__(self, fail_at=None, fail_stop=False, sensing="none", fail_bench=False):
                 self.fail_at = fail_at
                 self.fail_stop = fail_stop
+                self.sensing = sensing
+                self.fail_bench = fail_bench
+
+            def status(self):
+                return {"base": {"sensing": self.sensing}}
+
+            def bench(self, seconds):
+                benches.append(seconds)
+                if self.fail_bench:
+                    raise RuntimeError("10 s 内没有按确认键")
 
             def call(self, name, args=None):
                 calls.append((name, args))
@@ -1310,6 +1321,7 @@ class TestBaseTest(unittest.TestCase):
         self.assertTrue(all(n == "move_base" for n, _ in calls))
         self.assertEqual(stops, ["stop"])
         self.assertIn("stop_all", out)
+        self.assertEqual(benches, [])                                    # 没装感知系统：不用检修模式
 
         calls.clear()
         stops.clear()
@@ -1321,6 +1333,19 @@ class TestBaseTest(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(stops, ["stop"])
         self.assertIn("stop_all 失败", buf_err.getvalue())
+
+        for kw, rc_want, ncalls, want in (({}, 0, 6, [bringup.BENCH_S, 0]), ({"fail_at": 2}, None, 2, [bringup.BENCH_S, 0]),
+                                          ({"fail_bench": True}, 3, 0, [bringup.BENCH_S])):
+            calls.clear()
+            benches.clear()
+            api = FakeApi(sensing="ok", **kw)
+            buf = io.StringIO()
+            if rc_want is None:
+                with self.assertRaises(RuntimeError):
+                    bringup.run_cli(args, api_factory=lambda: api, stdout=io.StringIO(), stderr=buf)
+            else:
+                self.assertEqual(bringup.run_cli(args, api_factory=lambda: api, stdout=io.StringIO(), stderr=buf), rc_want)
+            self.assertEqual((len(calls), benches), (ncalls, want), kw)  # 中途出错也要关掉检修模式
 
 
 if __name__ == "__main__":

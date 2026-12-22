@@ -89,7 +89,7 @@ bool SimHal::estop() {
 
 bool SimHal::rst_sys() const { return por_n && sys_arm && !estop_on; }
 bool SimHal::eff_5v(int port) const { return port >= 0 && port < 4 && p5[port] && armed[port]; }
-bool SimHal::eff_12v(int port) const { return port >= 0 && port < 4 && p12[port] && armed[port]; }
+bool SimHal::eff_12v(int port) const { return port >= 0 && port < 4 && p12[port] && armed[port] && rail_on; }
 bool SimHal::eff_usb(int port) const { return eff_5v(port); }
 bool SimHal::latch_trip(int port) const { return port >= 0 && port < 4 && p5[port] && !armed[port]; }
 
@@ -146,8 +146,9 @@ void SimHal::soft_reset() {
   update_latch();
 }
 
-void SimHal::set_estop(bool on) {
-  estop_on = on;
+void SimHal::set_estop(bool on, const std::string& fault) {
+  estop_on = on && fault != "line";
+  rail_on = !on || fault == "rail";
   update_latch();
 }
 
@@ -309,6 +310,7 @@ void SimHal::attach(int port, const std::string& key, const uint8_t img[128]) {
   mod[port].present = true;
   mod[port].key = key;
   std::memcpy(mod[port].img, img, 128);
+  if (port == 3) { ring_alive = (img[0x43] & 0x10) != 0; ring_on_s = 0; }
   make_devices(port);
   update_latch();
 }
@@ -445,14 +447,21 @@ bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t 
     for (size_t k = 0; k < n; ++k) buf[k] = mod[wport].sreg[(reg + k) & 0xFF];
     return true;
   }
+  if (addr == rwc::GUARD_ADDR && port == 3 && mod[3].present && eff_5v(3) && ring_alive && reg == 0 && n == rwc::GUARD_LEN) {
+    rwc::guard_pack(ring, buf);
+    return true;
+  }
   if (addr == 0x6A && port == 3 && mod[3].present && mod[3].key == "base-h1a" && eff_5v(3)) {   // IMU
     uint8_t r[0x30] = {0};
     r[0x0F] = 0x6A;
-    float t = tilt * PI_F / 180.0f, d = tilt_dir * PI_F / 180.0f;
-    int16_t ax = static_cast<int16_t>(std::lround(16384.0f * std::sin(t) * std::cos(d)));
-    int16_t ay = static_cast<int16_t>(std::lround(16384.0f * std::sin(t) * std::sin(d)));
-    int16_t az = static_cast<int16_t>(std::lround(16384.0f * std::cos(t)));
-    wr16(r + 0x28, static_cast<uint16_t>(ax)); wr16(r + 0x2A, static_cast<uint16_t>(ay)); wr16(r + 0x2C, static_cast<uint16_t>(az));
+    const float t = tilt_now_ * PI_F / 180.0f, d = tilt_dir * PI_F / 180.0f;
+    // 加速度计量的是重力加车体加速度；陀螺仪带 2 °/s 零偏
+    const float acc[3] = {std::sin(t) * std::sin(d) + acc_[0] / 9810.0f, -std::sin(t) * std::cos(d) + acc_[1] / 9810.0f, std::cos(t)};
+    const float gyr[3] = {-tilt_rate_ * std::cos(d) + 2.0f, -tilt_rate_ * std::sin(d) - 2.0f, 1.0f};
+    for (int k = 0; k < 3; ++k) {
+      wr16(r + 0x22 + 2 * k, static_cast<uint16_t>(static_cast<int16_t>(std::lround(gyr[k] / 0.00875f))));
+      wr16(r + 0x28 + 2 * k, static_cast<uint16_t>(static_cast<int16_t>(std::lround(acc[k] / 0.000061f))));
+    }
     for (size_t k = 0; k < n; ++k) buf[k] = (reg + k) < sizeof(r) ? r[reg + k] : 0;
     return true;
   }
@@ -513,6 +522,51 @@ bool SimHal::read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) {
   return true;
 }
 
+// 轮子：按转速寄存器和加速度寄存器转；没电的靠滚动阻力慢下来（计算书第 11 节）；卡住的不转。车体跟着轮子走
+void SimHal::step_base(float dt) {
+  if (!mod[3].present) return;
+  float vx = 0, vy = 0, wz = 0;
+  for (auto& kv : buses[3]) {
+    SimServo& s = kv.second;
+    const uint16_t g = rd16(s.reg + 0x2E);
+    const bool drive = powered(s) && s.reg[0x28];
+    const float goal = drive ? ((g & 0x8000) ? -1.0f : 1.0f) * (g & 0x7FFF) : 0.0f;
+    const float per_mm = 4096.0f / (2.0f * PI_F * 50.0f);
+    const float a = drive ? (s.reg[0x29] ? s.reg[0x29] * 100.0f : 1e9f) : 276.0f * per_mm;
+    s.wv += std::fmax(-a * dt, std::fmin(a * dt, goal - s.wv));
+    if (stuck_servos.count(3 * 256 + s.reg[0x05])) s.wv = 0;
+    s.wp = std::fmod(s.wp + s.wv * dt + 4096.0f, 4096.0f);
+    const uint16_t sp = static_cast<uint16_t>(std::lround(std::fabs(s.wv)) | (s.wv < 0 ? 0x8000 : 0));
+    wr16(s.reg + 0x38, static_cast<uint16_t>(static_cast<int>(s.wp) & 0xFFF));
+    wr16(s.reg + 0x3A, sp);
+    const float ph = (45.0f + 90.0f * ((kv.first & 0xFF) - 11)) * PI_F / 180.0f, rim = -s.wv / per_mm;
+    vx += -std::sin(ph) * rim / 2; vy += std::cos(ph) * rim / 2; wz += rim / (4 * 194.0f);
+  }
+  acc_[0] = (vx - vel_[0]) / dt; acc_[1] = (vy - vel_[1]) / dt;
+  vel_[0] = vx; vel_[1] = vy;
+  const double yaw = world.pose[2] * SimWorld::PI / 180;
+  world.pose[0] += (vx * std::cos(yaw) - vy * std::sin(yaw)) * dt;
+  world.pose[1] += (vx * std::sin(yaw) + vy * std::cos(yaw)) * dt;
+  world.pose[2] += static_cast<double>(wz * dt * 180.0f / PI_F);
+  const float was = tilt_now_;
+  tilt_now_ += std::fmax(-60 * dt, std::fmin(60 * dt, tilt - tilt_now_));
+  tilt_rate_ = (tilt_now_ - was) / dt;
+}
+
+void SimHal::step_ring(float dt) {           // 每 10 ms 一轮，测距每 33 ms 更新一次
+  if (!eff_5v(3)) { ring = rwc::GuardBlock(); ring_on_s = 0; ring_t_ = 0.01f; range_t_ = 0; return; }
+  ring_on_s += dt;
+  ring_t_ += dt;
+  if (ring_t_ < 0.0099f) return;
+  range_t_ -= ring_t_;
+  ring_t_ = 0;
+  ++ring.seq;
+  ring.status = static_cast<uint8_t>(ring_on_s >= ring_boot ? ring_status : ring_status & ~1);
+  ring.fault = ring_fault;
+  world.edge_bump(ring);
+  if (range_t_ <= 0) { range_t_ = 0.033f; world.ranges(ring); }
+}
+
 void SimHal::step(float dt) {
   id_reads_tick = 0;
   ow_bytes_tick = 0;
@@ -522,6 +576,7 @@ void SimHal::step(float dt) {
   for (uint32_t& t : swap_ms) if (t && now >= t) t = 0;
   update_latch();
   if (confirm_until && now >= confirm_until) confirm_until = 0;
+  if (dt > 0) { step_base(dt); step_ring(dt); }
   for (auto& b : buses) {
     for (auto& kv : b.second) {
       SimServo& s = kv.second;

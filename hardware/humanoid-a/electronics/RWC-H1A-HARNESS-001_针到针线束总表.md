@@ -1,11 +1,11 @@
 # RWC-H1A-HARNESS-001 针到针线束总表（草案）
 
-> **SCHEMATIC-ONLY HARNESS SPEC — All 9/9 KiCad 10.0.9 schematic projects PASS ERC (`0 errors, 0 warnings`, `0 TBD-PINOUT`); ZERO physical harness built, crimped, or tested; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
+> **SCHEMATIC-ONLY HARNESS SPEC — All 10/10 KiCad 10.0.9 schematic projects PASS ERC (`0 errors, 0 warnings`, `0 TBD-PINOUT`); ZERO physical harness built, crimped, or tested; NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.**
 
-本文件为 RWC-H1A（人形机器人 A 工程版）的全机针到针线束总表草案，与 [`../bom/cables.csv`](../bom/cables.csv)（共 **39 行 / 53 件**：38 行有效线束 + 1 行历史 `qty=0` 占位 `W53`）及 [`README.md`](README.md) 下全部 **9 个 KiCad 10+ 原理图工程**（11/11 自研电路板）的 `exports/pinout.csv` 逐项核对。
+本文件为 RWC-H1A（人形机器人 A 工程版）的全机针到针线束总表草案，与 [`../bom/cables.csv`](../bom/cables.csv)（共 **42 行 / 60 件**：41 行有效线束 + 1 行历史 `qty=0` 占位 `W53`）及 [`README.md`](README.md) 下全部 **10 个 KiCad 10+ 原理图工程**（12/12 自研电路板）的 `exports/pinout.csv` 逐项核对。
 
-- **文档日期**：2026-12-18
-- **状态**：原理图阶段（9/9 原理图已通过 `kicad-cli 10.0.9` ERC `0e/0w` 且 `0 TBD-PINOUT`，但**未制线、未打样、无 PCB/Gerber/PnP、未通电实测**；长度与连接器线序须在首台打样与 PCB 布线前复核）
+- **文档日期**：2026-12-22
+- **状态**：原理图阶段（10/10 原理图已通过 `kicad-cli 10.0.9` ERC `0e/0w` 且 `0 TBD-PINOUT`，但**未制线、未打样、无 PCB/Gerber/PnP、未通电实测**；长度与连接器线序须在首台打样与 PCB 布线前复核）
 - **自动校验**：`python3 -B hardware/humanoid-a/electronics/verify_all.py`（检查 `cables.csv` 全部 `qty > 0` 编号均在本页出现且相对链接零断链）
 - **相关规范**：[`RWC-H1A-PR-001_接口与通信协议.md`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../bom/bom.md`](../bom/bom.md)
 
@@ -38,11 +38,11 @@
 3. **躯干与四轮舵机总线均为单线 `1 Mbps` 半双工 TTL**：**不是双线差分 RS485 A/B**。`W51`/`W52` 在 `cables.csv` 中习惯称“总线 A/B”，实际是同一条腰口 `BUS_SERVO` 的 **4 路星形并联**。制线前须核对 `ST3215` `PH2.0-3P` 1 脚（`GND`）与 3 脚（`BUS_SERVO`）极性。
 4. **腕口 `12 V` 门控与无源工具绝缘**：固件 `wrist_needs_12v()`（`core.cpp:77,985,1291,1417`）对 `class=6` 无源工具（`T1`/`G1`）及 `v12_max_ma == 0` 的腕口模块**保持腕口 `12 V` 断开（仅开 `5 V`）**；为防误刷镜像或单点故障，组装 `T1`/`G1` 腕口插头时**仍建议将 B 面 `B2` 的 `12 V` 焊盘保持悬空并物理绝缘**。
 5. **USB `VBUS` 防倒灌（`W08` / `W08b`）**：核心板 H `J4`（集线器上行）与 `J5`（USB-C 原生口，双 `5.1 kΩ Rd`）的 `VBUS` **均不短接至板上 `+5V`**，`J4.1` 仅作 `100 kΩ / 100 kΩ` 分压检测 `VBUS_DET`，防止树莓派 5 与电源板互相倒灌。
-6. **急停高有效断线风险（`W03` / `W07b`）**：`W03`（NC 触点）断开或拔线时，电源板 `Q3` 在**硬件上直接切断 `+12V_SW`**；但 `W07b.1`（`ESTOP_IN`）沿用 `hal_esp32.cpp:295` 高有效语义，若 `W07` 或 `W07b` 断线，核心板下拉电阻会使固件读到“未按下”。
+6. **急停两组触点（`W03` / `W07b`）**：触点 1（`J3.1–2`）断开时，电源板 `Q3` 在**硬件上直接切断 `+12V_SW`**；触点 2（`J3.3–4`）断开时，`W07b.1`（`ESTOP_OK`）变低，核心板 H 在硬件上清零 4 口锁存。`ESTOP_OK` 高 = 松开，`W03`、`W07` 或 `W07b` 断线都读成“按下”，原先断线读成“未按下”的问题已消除。两路是否一致由固件比较。**`W03` 的两对线分开套管**：两对线之间短接会让其中一条路失效（`J3.1` 与 `J3.4` 短接时，按下后只剩 `ESTOP_OK` 这条路切断），固件会报故障。不声称认证安全等级，未制作、未实测。
 
 ---
 
-## 2. 全机线束总览与针到针矩阵（`qty > 0`，38 行 / 53 件）
+## 2. 全机线束总览与针到针矩阵（`qty > 0`，41 行 / 60 件）
 
 ### 2.1 躯干供电、急停、交互与上位机互连（`W01–W09b`，13 行 / 13 件）
 
@@ -50,13 +50,13 @@
 |---|---|---|---|---|---|---|
 | **`W01`**（×1） | `BAT_IN` / `GND` | `3S3P 18650` 电池包 `XT60 公`（`1:+`, `2:-`） | `power-board J1` `XT60 母`（`1:BAT_IN`, `2:GND`） | `14 AWG` 硅胶红黑 / `150 mm` | `32 A` 机箱（`XT60` `60 A`）vs `F1 30 A`（4 口和 `32 A`） | `9.0–12.6 V`（`11.1 V` 标称）；经 `F1 30 A` 与 `Q1` 防反接；须配 `≥ 10C` 电芯与 `≥ 25–30 A` 持续 BMS |
 | **`W02`**（×1） | `CHG_IN` / `GND` | 背部 `DC5521` 充电座（内正外负，焊接） | `power-board J2` `XH2.54-2P`（`1:CHG_IN`, `2:GND`） | `18 AWG` 红黑 / `200 mm` | `16 A`（`XH` `3 A`）vs `2 A`（`F2 3 A`） | 仅适配 `12.6 V 2 A` 充电器与**共口 BMS**；防倒灌 `D2` 压降约 `0.4 V`（直充约至 `12.2 V`） |
-| **`W03`**（×1） | `ESTOP_SW_N` / `GND` | `22 mm` 急停按钮 **NC 常闭**触点（焊接） | `power-board J3` `XH2.54-2P`（`1:ESTOP_SW_N`, `2:GND`） | `22 AWG` 双芯 / `260 mm` | `7 A` vs `~5.7 mA` 润湿电流 | 拔线/拍下即断开，硬件 `Q3` 立即切断 `+12V_SW`；单管 `Q3` 非 PL d/SIL 2 认证 |
+| **`W03`**（×1） | `ESTOP_SW_N` / `GND` / `ES2_FEED` / `ES2_LINE` | `22 mm` 急停按钮 **2 组 NC 常闭**触点（`XB4BS8444`，2NC，强制断开型，焊接或螺钉端子） | `power-board J3` `XH2.54-4P`（`1:ESTOP_SW_N`, `2:GND`, `3:ES2_FEED`, `4:ES2_LINE`） | `22 AWG` 4 芯 / `260 mm` | `7 A` vs 触点电流 `1.5 mA` / `12.3 mA`（12.6 V；9 V 时 `1.1 mA` / `8.8 mA`） | 1–2 为触点 1（硬件 `Q3` 切断 `+12V_SW`），3–4 为触点 2（`ESTOP_OK`）；拔线等于按下；两对线分开套管；不声称认证安全等级 |
 | **`W04`**（×1） | `PWR_SW_N` / `PWR_LED_A` / `GND` | 背部带灯电源键（焊接：`SW+`, `SW-`, `LED+`, `LED-`） | `power-board J4` `PH2.0-4P`（`1:PWR_SW_N`, `2:GND`, `3:PWR_LED_A`, `4:GND`） | `26 AWG` 4 芯 / `260 mm` | `2.2 A` vs `< 20 mA` | `J4.3` 经 `R12 1 kΩ` 接 `+5V_CORE`（核对实购按键内阻与极性） |
 | **`W05`**（×1） | `V12_OUT` / `GND` | `power-board J5` `XT30`（`1:V12_OUT`, `2:GND`） | `core-board-h J1` `XT30`（`1:+12V_IN`, `2:GND`） | `14 AWG` 硅胶红黑 / `150 mm` | `32 A`（`XT30` `30 A`）vs `F4 30 A`（4 口和 `32 A`） | **高危：与 `W06`/`W06b` 5 V 同为 `XT30`，严禁混插！** 须红黑套管/色标并考虑改换接插件 |
 | **`W06`**（×1） | `V5_PI_OUT` / `GND` | `power-board J6` `XT30`（`1:V5_PI_OUT`, `2:GND`） | 树莓派 5 `USB-C` 供电口（`VBUS`, `GND` + PD） | `18 AWG` 硅胶红黑 / `180 mm` | `16 A`（`F6 7.5 A`）vs `5.0 A` 峰值 | **与 `W05` 12 V 防混插！** 须支持真 USB-PD SPR `5 V/5 A` 或在 Pi 5 设 `usb_max_current_enable=1`（纯 CC 电阻仅 `3 A`） |
 | **`W06b`**（×1） | `V5_CORE_OUT` / `GND` | `power-board J8` `XT30`（`1:V5_CORE_OUT`, `2:GND`） | `core-board-h J6` `XT30`（`1:+5V_IN`, `2:GND`） | `16 AWG` 硅胶红黑 / `150 mm` | `22 A`（`F7 10 A`）vs `~6.7 A` 峰值 | **与 `W05` 12 V 防混插！** 4 口 × `1.2 A × 1.15` + 核心 `1.2 A ≈ 6.7 A`；往返压降约 `27 mV` |
 | **`W07`**（×1） | `+3V3` / `I2C_SDA` / `I2C_SCL` / `GND` | `power-board J7` `GH1.25-4P`（`1:+3V3`, `2:SDA`, `3:SCL`, `4:GND`） | `core-board-h J2` `GH1.25-4P`（`1:+3V3`, `2:SDA`, `3:SCL`, `4:GND`） | `28 AWG` 4 芯 / `150 mm` | `1.4 A` vs `< 10 mA` | 主 I²C 总线（电源板 `INA219` `0x45`）；上拉 `2.2 kΩ` 在核心板 H 侧，电源板不重复上拉；同时为 `W07b` 电平转换供电 |
-| **`W07b`**（×1） | `ESTOP_IN` / `VBAT_IN` / `GND` | `power-board J9` `GH1.25-3P`（`1:ESTOP_IN`, `2:VBAT_IN`, `3:GND`） | `core-board-h J7` `GH1.25-3P`（`1:ESTOP_IN`, `2:VBAT_IN`, `3:GND`） | `28 AWG` 3 芯 / `150 mm` | `1.4 A` vs `< 1 mA`（`F3 0.2 A`） | `ESTOP_IN` 为 `3.3 V` 高有效（`~3.0 V` = 按下）；`VBAT_IN` 取自急停前 `VBAT_PRE` 经 `F3 0.2 A`；断线时固件读 0 但硬件仍断电 |
+| **`W07b`**（×1） | `ESTOP_OK` / `VBAT_IN` / `GND` | `power-board J9` `GH1.25-3P`（`1:ESTOP_OK`, `2:VBAT_IN`, `3:GND`） | `core-board-h J7` `GH1.25-3P`（`1:ESTOP_OK`, `2:VBAT_IN`, `3:GND`） | `28 AWG` 3 芯 / `150 mm` | `1.4 A` vs `< 1 mA`（`F3 0.2 A`） | `ESTOP_OK` 约 `3.0 V` = 松开，`0 V` = 按下；`VBAT_IN` 取自急停前 `VBAT_PRE` 经 `F3 0.2 A`；断线时读成按下，核心板硬件切断 4 口 |
 | **`W08`**（×1） | `VBUS` / `D-` / `D+` / `GND` | 树莓派 5 `USB-A`（`1:VBUS`, `2:D-`, `3:D+`, `4:GND`） | `core-board-h J4` `GH1.25-4P`（`1:VBUS`, `2:D-`, `3:D+`, `4:GND`） | USB 2.0 双绞 `28 AWG` 屏蔽 / `150 mm` | `1.4 A` vs `< 1 mA`（`VBUS` 仅检测） | 核心板 `USB2514B` 上行口；`J4.1` 仅作 `VBUS_DET` 分压，**不接核心 `+5V`** |
 | **`W08b`**（×1） | `VBUS` / `D+` / `D-` / `GND` | 树莓派 5 `USB-A`（`1:VBUS`, `2:D-`, `3:D+`, `4:GND`） | `core-board-h J5` `USB-C 16P`（`A4/B4/A9/B9:VBUS`, `A7/B7:D-`, `A6/B6:D+`, `A1/B1/A12/B12/SH:GND`） | USB 2.0 双绞 `28 AWG` 屏蔽 / `150 mm` | `1.4 A` vs `< 5 mA` | ESP32-S3 原生 USB（`GPIO19/20`，`/dev/rwc-core`）；`CC1/CC2` 配 `5.1 kΩ Rd`；`VBUS` **不接核心 `+5V`** |
 | **`W09`**（×1） | `TXD` / `RXD` / `GND` | 树莓派 5 `40P GPIO`（`8:TXD0/GPIO14`, `10:RXD0/GPIO15`, `6:GND`） | `core-board-h J3` `GH1.25-3P`（`2:U0RXD`, `1:U0TXD`, `3:GND`） | `28 AWG` 3 芯 / `120 mm` | `1.4 A` vs `< 1 mA` | **交叉连接**：Pi `TXD(8) → J3.2(U0RXD)`、Pi `RXD(10) → J3.1(U0TXD)`；Pi 侧须用带锁扣 `2.54-3P` 排母；`3.3 V` TTL |
@@ -73,7 +73,7 @@
 | 编号（数量） | 目标口（固件口号） | 核心板 H 起点座 | A 面口板终点座 | 长度 | 12 V 额定 / 峰值 | 5 V 限流 |
 |---|---|---|---|---:|---|---|
 | **`W11`**（×1） | 颈口（`Port 0` / `P1`） | `J10A` + `J10B` | 颈口 `JA1` + `JA2` | `230 mm` | `1.5 A` / `3.0 A`（eFuse `8 A`） | `1.2 A`（`head` 峰值 `1.1 A`！） |
-| **`W12`**（×1） | 腰口（`Port 3` / `P4`） | `J11A` + `J11B` | 腰口 `JA1` + `JA2` | `180 mm` | `3.0 A` / `8.0 A`（eFuse `8 A`） | `1.2 A`（`base` 峰值 `0.5 A`） |
+| **`W12`**（×1） | 腰口（`Port 3` / `P4`） | `J11A` + `J11B` | 腰口 `JA1` + `JA2` | `180 mm` | `3.0 A` / `8.0 A`（eFuse `8 A`） | `1.2 A`（`base` 峰值 `1.1 A`，含感知系统） |
 | **`W13`**（×2） | 右肩（`Port 1` / `P2`）、左肩（`Port 2` / `P3`） | `J12A/B`（右）、`J13A/B`（左） | 左右肩 `JA1` + `JA2` | `170 mm` | `4.0 A` / `8.0 A`（臂+P1 和 `10.5 A` > `8 A`！） | `1.2 A`（`arm` 峰值 `0.9 A`） |
 
 **端口线束 H 逐脚定义（`J10A–J13A` `Mini-Fit Jr. 6P` + `J10B–J13B` `GH1.25-10P+MP` ↔ A 面口板 `JA1` 背面焊盘 + `JA2` `GH1.25-10P+MP`）：**
@@ -185,9 +185,17 @@
 | **`W51`**（×2） | `GND` / `+12V` / `BUS_SERVO` | `base-board-a J2A` / `J2B` `PH2.0-3P`（`1:GND`, `2:+12V`, `3:BUS`） | `S11` 右前（ID 11，45°）、`S12` 左前（ID 12，135°）`PH2.0-3P` | `3 × 26 AWG` / `420 mm` | `2.2 A`（`PH2.0` `2 A`）vs `~2.0 A`/轮（4 轮总峰值 `8 A`） | **星形并联同一条单线 `1 Mbps` TTL 总线（非双 UART / 非 RS485）！** 420 mm 往返压降约 `0.23 V @ 2 A`；首台测波形与温升 |
 | **`W52`**（×2） | `GND` / `+12V` / `BUS_SERVO` | `base-board-a J3A` / `J3B` `PH2.0-3P`（`1:GND`, `2:+12V`, `3:BUS`） | `S13` 左后（ID 13，225°）、`S14` 右后（ID 14，315°）`PH2.0-3P` | `3 × 26 AWG` / `470 mm` | `2.2 A`（`PH2.0` `2 A`）vs `~2.0 A`/轮 | 同为星形并联；4 座电气等价，以舵机 ID 为准（`cables.csv` 文本写作“右后、左后”，原理图按 ID 排 `J3A=S13` 左后、`J3B=S14` 右后）；摆梁轴旁留 `30 mm` U 弯 |
 
+### 2.8 感知系统线束（`W54–W56`，3 行 / 7 件）
+
+| 编号（数量） | 信号 / 电源轨 | 起点（板 / 座 / 脚） | 终点（器件 / 座 / 脚） | 线规 / 长度 | 参考载流 vs 峰值 | 防呆与安全备注 |
+|---|---|---|---|---|---|---|
+| **`W54`**（×1） | `+5V` ×2 / `GND` ×3 / `I2C_SDA` / `I2C_SCL` | `base-board-a J5` `GH1.25-7P`（`1–2:+5V`, `3–4:GND`, `5:SDA`, `6:SCL`, `7:GND`） | `guard-board J1` `GH1.25-7P`（同序） | `7 × 26 AWG` / `120 mm` | `GH1.25` 每针 `1 A`，两针并联 vs 峰值约 `1.0 A` | 直连线，不交叉；用 7 针插头，插不进 `W56`（3.3 V）的 6 针座，避免把 5 V 送进领圈传感器；上拉只在核心板 H |
+| **`W55`**（×4） | `+3V3_E` / `GND` / 两组 `SDA`、`SCL` / `BUMP` / `GND` | `guard-board JH1`（右前）/ `JH2`（左前）/ `JH3`（左后）/ `JH4`（右后）`GH1.25-8P` | 轮舱内分三处焊接：边沿小板 a `J301`（芯 1、2、3、4）、边沿小板 b `J301`（芯 1、2、5、6）、防撞圈回路（芯 7、8） | `8 × 28 AWG` / `470 mm` | `1.4 A`（`GH1.25` `1 A`）vs `< 0.1 A` | a 在轮舱的顺时针侧（从中心朝外看是右边）；`10 kΩ` 终端电阻必须焊在回路最远端、最后一只开关之后；四根线外形相同，插错口会报错方向，须编号 |
+| **`W56`**（×2） | `+3V3_C` ×2 / `GND` ×2 / `SDA` / `SCL` | `guard-board JC1`（前半环）/ `JC2`（后半环）`GH1.25-6P`（`1–2:+3V3_C`, `3–4:GND`, `5:SDA`, `6:SCL`） | 领圈半环 `J201` `GH1.25-6P`（同序） | `6 × 26 AWG` / `200 mm` | 两针并联 `2 A` vs 每半环最大约 `0.8 A` | 前后互换会把方向报反 180°，须编号；`W54` 是 7 针，两种线不能互插 |
+
 ---
 
-## 3. 历史 `qty=0` 条目与选配包参考（未计入 38 行有效线束）
+## 3. 历史 `qty=0` 条目与选配包参考（未计入 41 行有效线束）
 
 ### 3.1 `cables.csv` 遗留占位（`qty = 0`，1 行）
 
@@ -217,7 +225,7 @@
 | 1 | 缺线束行 | `head-board` `W25b` | `J5`（`DN3`）至微雪 `USB TO AUDIO` 声卡的短 USB 线未列入 `cables.csv`（[`head-board/设计说明.md`](head-board/设计说明.md)） | 补录 `W25b`（`GH1.25-4P` → 声卡 USB 口） |
 | 2 | 缺线束行 | `hand-v1-board` | `cables.csv` 尚无 V1 选配包的 4 根内部线束（腕口到板、370 泵、常开阀、NTC） | 冻结 V1 选配包时按选配表补录 |
 | 3 | 缺线束行 | `passive-id-board` | `cables.csv` 尚无 `T1`/`G1` 腕口到 `10 × 10 mm` 小板的内部飞线条目 | 补录飞线条目，或在 BOM 中明确改为直接贴装 `B1 UB2` |
-| 4 | 主 BOM 漏计 | `USB2514B` ×3 | 头部板 ×1 + 臂板 ×2 共 3 颗 `USB2514B` 尚未单列计入整机 `¥9,471` 合计（[`../bom/bom.md`](../bom/bom.md) #20） | 原理图定型后补入主 BOM 与估价 |
+| 4 | 主 BOM 漏计 | `USB2514B` ×3 | 头部板 ×1 + 臂板 ×2 共 3 颗 `USB2514B` 尚未单列计入整机合计（[`../bom/bom.md`](../bom/bom.md) #20） | 原理图定型后补入主 BOM 与估价 |
 | 5 | 机械 / 紧固件 | `hand-p1` / `hand-v1` | `hardware.csv` 缺两块夹爪/吸盘手 PCB 的专用固定螺钉行；`bom.md` 尚未冻结两者板外形尺寸（`H1–H2` 暂标 `M2_TBD`） | 结合 `04-000` / `04-100` CAD 冻结外形与孔距并补录 BOM |
 | 6 | 固件缺口 | `hand-v1-board` | 原理图器件已按手册锁定（`V1-draft-0.2`：`STM32G030F6P6`/`XGZP6847A`/`AO3400A`/`SS34`，`0 TBD-PINOUT`），但 **V1 智能模块 MCU 固件尚未编写入库** | 后续按 `PR-001` 6.4.2 编写并实测 V1 固件 |
 | 7 | 功率 / 限流 | `arm-board` + `P1` | 单臂峰值 `8 A` + `P1` 夹爪峰值 `2.5 A` = **`10.5 A`** > 核心板 H 肩口 `8 A` eFuse（[`arm-board/设计说明.md`](arm-board/设计说明.md)） | 控制侧限制臂与手同时峰值 `≤ 8 A`，首台实测 |

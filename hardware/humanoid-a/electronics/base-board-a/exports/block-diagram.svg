@@ -24,7 +24,7 @@
 <rect x="0" y="0" width="1280" height="680" fill="#f8fafc"/>
 <rect x="18" y="14" width="1244" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
 <text x="640" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.2 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 底盘板 A 原理图方框图（BA-draft-0.3 · KiCad 10.0.9 ERC PASS · 整机 ×1）</text>
 <text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">外形 60×56 mm（A12 4× M3×6，孔距取自 CAD） · 四轮舵机 S11–S14 星形并联（单线 1 Mbps TTL，不菊链）</text>
 <rect x="20" y="130" width="224" height="150" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 28 130 h 208 a 8 8 0 0 1 8 8 v 18 h -224 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
@@ -109,11 +109,13 @@
 <text x="970" y="373" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3A → w3_rl 左后 (ID 13, 225°)</text>
 <text x="970" y="390" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3B → w4_rr 右后 (ID 14, 315°)</text>
 <text x="970" y="406" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">经摆梁留 30 mm U 弯</text>
-<rect x="960" y="466" width="300" height="70" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.6"/>
-<path d="M 968 466 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#f1f5f9"/>
-<line x1="960" y1="492" x2="1260" y2="492" stroke="#64748b" stroke-width="1"/>
-<text x="970" y="483" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#334155">安装孔 A12（H1–H4）</text>
-<text x="970" y="509" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">4× M3×6 (NC 悬空)，孔距取自 CAD</text>
+<rect x="960" y="460" width="300" height="90" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+<path d="M 968 460 h 284 a 8 8 0 0 1 8 8 v 18 h -300 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
+<line x1="960" y1="486" x2="1260" y2="486" stroke="#0284c7" stroke-width="1"/>
+<text x="970" y="477" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0c4a6e">感知主板 guard-board（J5 · W54）</text>
+<text x="970" y="503" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">GH1.25-7P：1-2 +5V  3-4、7 GND  5-6 I²C</text>
+<text x="970" y="519" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">从机 0x30；5 V 最大约 0.93 A</text>
+<text x="970" y="536" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">H1–H4 安装孔 A12：4× M3×6，NC</text>
 <path d="M 244.0 204.0 L 296.0 204.0" fill="none" stroke="#b91c1c" stroke-width="2.2" marker-end="url(#arr-r)"/>
 <path d="M 244.0 400.0 L 262.0 400.0 L 262.0 248.0 L 296.0 248.0" fill="none" stroke="#0284c7" stroke-width="1.8" marker-end="url(#arr-b)"/>
 <path d="M 582.0 218.0 L 614.0 218.0" fill="none" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arr)"/>

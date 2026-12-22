@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 388" width="820" height="388" role="img" aria-label="断电后手臂掉下来，砸到头有多重" font-family="'Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif">
+<title>断电后手臂掉下来，砸到头有多重</title><rect width="820" height="388" fill="#ffffff"/>
+<text x="20.0" y="34.0" font-size="18" fill="#191919" text-anchor="start" font-weight="600">断电后手臂掉下来，砸到头的力（常用姿态里最坏的一个）</text>
+<line x1="240.0" y1="70.0" x2="240.0" y2="330.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="240.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<line x1="376.0" y1="70.0" x2="376.0" y2="330.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="376.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">200</text>
+<line x1="512.0" y1="70.0" x2="512.0" y2="330.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="512.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">400</text>
+<line x1="648.0" y1="70.0" x2="648.0" y2="330.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="648.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">600</text>
+<line x1="784.0" y1="70.0" x2="784.0" y2="330.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="784.0" y="348.0" font-size="12" fill="#666666" text-anchor="middle">800</text>
+<text x="512.0" y="370.0" font-size="12" fill="#666666" text-anchor="middle">N</text>
+<text x="226.0" y="95.0" font-size="14" fill="#191919" text-anchor="end">现在的设计</text>
+<path d="M240 80h474.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="728.7" y="95.0" font-size="13" fill="#191919" text-anchor="start">704</text>
+<text x="226.0" y="137.0" font-size="14" fill="#191919" text-anchor="end">肩上加弹簧（最硬 0.8 N·m）</text>
+<path d="M240 122h371.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="625.2" y="137.0" font-size="13" fill="#191919" text-anchor="start">552</text>
+<text x="226.0" y="179.0" font-size="14" fill="#191919" text-anchor="end">断电后把 12 V 线短接</text>
+<path d="M240 164h297.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="551.8" y="179.0" font-size="13" fill="#191919" text-anchor="start">444</text>
+<text x="226.0" y="221.0" font-size="14" fill="#191919" text-anchor="end">手和前臂包软垫</text>
+<path d="M240 206h160.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="414.2" y="221.0" font-size="13" fill="#191919" text-anchor="start">241</text>
+<text x="226.0" y="263.0" font-size="14" fill="#191919" text-anchor="end">短接加软垫</text>
+<path d="M240 248h99.5a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="353.5" y="263.0" font-size="13" fill="#191919" text-anchor="start">152</text>
+<text x="226.0" y="305.0" font-size="14" fill="#191919" text-anchor="end">弹簧、短接、软垫全上</text>
+<path d="M240 290h85.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H240z" fill="#257de0"/>
+<text x="339.7" y="305.0" font-size="13" fill="#191919" text-anchor="start">132</text>
+<line x1="328.4" y1="70.0" x2="328.4" y2="330.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="334.4" y="66.0" font-size="12" fill="#191919" text-anchor="start">上限 130 N</text>
+</svg>

@@ -17,13 +17,18 @@ Checks:
        - W05:  Power Board J5 <-> Core Board H J1 (XT30 12 V)
        - W06b: Power Board J8 <-> Core Board H J6 (XT30 5 V)
        - W07:  Power Board J7 <-> Core Board H J2 (GH1.25-4P I2C)
-       - W07b: Power Board J9 <-> Core Board H J7 (GH1.25-3P ESTOP/VBAT)
+       - W07b: Power Board J9 <-> Core Board H J7 (GH1.25-3P ESTOP_OK/VBAT)
   5. E-STOP isolation & logic checks extracted directly from the netlist:
        - With Q3 (E-STOP MOSFET) open, +12V_SW / J5.1 is strictly disconnected
          from VBAT_PRE, while J9.2 (VBAT_IN) stays connected to VBAT_PRE (via F3)
          and U2/U3 VIN stay connected to VBAT_PRE (via F5).
-       - Q3 / Q4 / Q5 logic verified for 4 modes (power OFF, E-STOP NC closed,
-         E-STOP NC open, +3V3 unpowered).
+       - DC solution of the whole two-contact chain (all resistors, Q3/Q4/Q5, W03,
+         W07b, Core Board H R13/R14/R38/R40 and U10) at 12.6 V and 9.0 V for every
+         row of ESTOP_CASES: contacts closed/open, wires open, wires shorted, core
+         board unpowered; plus single part faults with the button pressed, every
+         single J3 wire-to-wire short (at least one path must cut, resistors +-5 %),
+         contact currents and resistor dissipation (<= 50 % of rating).
+       - Q3 heating and peak current when switching under load (q3_switching.py).
        - Q1 reverse-polarity orientation (D=battery side, S=VBAT_RAW),
          Q2/Q3 high-side cutoff orientation (S=upstream, D=downstream),
          INA219 U1 address 0x45 (A0=A1=+3V3), DNP flag on optional fan J10.
@@ -39,6 +44,8 @@ from collections import defaultdict, deque
 sys.dont_write_bytecode = True
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 CORE_H_TOOLS = os.path.normpath(os.path.join(HERE, "..", "..", "core-board-h", "tools"))
 if CORE_H_TOOLS not in sys.path:
     sys.path.append(CORE_H_TOOLS)
@@ -55,6 +62,46 @@ SCH_VERSION = "20260306"
 SYM_VERSION = "20251024"
 DRAFT_BOM_STATUS = "DRAFT - unpriced / not merged into main BOM"
 POWER_RAILS = {"VBAT_PRE", "+12V_SW", "+5V_PI", "+5V_CORE", "+3V3", "GND"}
+
+# Guaranteed-on / guaranteed-off limits [V]; anything in between is reported as an error.
+NFET_ON, NFET_OFF = 2.5, 1.0                   # 2N7002 VGS(th) max / min
+PFET_ON, PFET_OFF = -4.5, -1.0                 # SQJ409EP: rated drive -4.5 V / clearly off
+GPIO_HIGH, GPIO_LOW = 0.75 * 3.3, 0.25 * 3.3   # ESP32-S3 VIH min / VIL max
+EXP_HIGH, EXP_LOW = 0.7 * 3.3, 0.3 * 3.3       # TCA9535 VIH min / VIL max
+ESTOP_VBAT = (12.6, 9.0)
+W03_ALL = (1, 2, 3, 4)
+
+# (name, contact 1 closed, contact 2 closed, options, (Q3 on, ESTOP_OK))
+# opens/shorts name W03 wires by their J3 pin number.
+ESTOP_CASES = [
+    ("released", 1, 1, {}, (1, 1)),
+    ("pressed", 0, 0, {}, (0, 0)),
+    ("W03 unplugged", 1, 1, {"opens": W03_ALL}, (0, 0)),
+    ("contact 2 wire J3.3 open", 1, 1, {"opens": (3,)}, (1, 0)),
+    ("contact 2 wire J3.4 open", 1, 1, {"opens": (4,)}, (1, 0)),
+    ("contact 1 wire J3.1 open", 1, 1, {"opens": (1,)}, (0, 1)),
+    ("contact 1 wire J3.2 open", 1, 1, {"opens": (2,)}, (0, 1)),
+    ("contact 2 wires shorted, pressed", 0, 0, {"shorts": ((3, 4),)}, (0, 1)),
+    ("contact 1 wires shorted, pressed", 0, 0, {"shorts": ((1, 2),)}, (1, 0)),
+    ("short J3.1-J3.3, released", 1, 1, {"shorts": ((1, 3),)}, (1, 0)),
+    ("short J3.1-J3.3, pressed", 0, 0, {"shorts": ((1, 3),)}, (0, 0)),
+    ("short J3.2-J3.3, released", 1, 1, {"shorts": ((2, 3),)}, (1, 0)),
+    ("short J3.2-J3.3, pressed", 0, 0, {"shorts": ((2, 3),)}, (0, 0)),
+    ("short J3.2-J3.4, released", 1, 1, {"shorts": ((2, 4),)}, (1, 0)),
+    ("short J3.2-J3.4, pressed", 0, 0, {"shorts": ((2, 4),)}, (0, 0)),
+    ("short J3.1-J3.4, released", 1, 1, {"shorts": ((1, 4),)}, (1, 0)),
+    # Q3 stays on here; path 2 must cut (R4 >> R32), see _check_j3_shorts for the margin.
+    ("short J3.1-J3.4, pressed", 0, 0, {"shorts": ((1, 4),)}, (1, 0)),
+    ("core board unpowered, released", 1, 1, {"v33": 0.0}, (1, 0)),
+    ("core board unpowered, pressed", 0, 0, {"v33": 0.0}, (0, 0)),
+    ("W07b unplugged, released", 1, 1, {"w07b": False}, (1, 0)),
+    ("W07b unplugged, pressed", 0, 0, {"w07b": False}, (0, 0)),
+]
+# Lowest common thick-film rating per size [W]; R31 needs the 0.75 W class of 2010.
+SMD_RATING_W = {"0402": 0.0625, "0603": 0.1, "0805": 0.125, "1206": 0.25, "2010": 0.75}
+# Lowest accepted contact current at 9.0 V [A]
+CONTACT_MIN_A = {"1": 1.0e-3, "2": 5.0e-3}
+ESTOP_FAULT_R = ("R4", "R5", "R33", "R7", "R8", "R9", "R10", "R11", "R31", "R32", "CB:R13", "CB:R14")
 
 
 def _pt(x, y):
@@ -335,6 +382,206 @@ def _read_csv_lf(path):
     return rows[0], rows[1:]
 
 
+def _ohms(value):
+    mult = {"m": 1e-3, "k": 1e3, "M": 1e6}
+    return float(value[:-1]) * mult[value[-1]] if value[-1] in mult else float(value)
+
+
+def _solve_dc(fixed, resistors, links):
+    """Nodal DC solution. fixed: {net: V}, resistors: [(ref, net, net, ohm)], links: [(net, net)] = 0 ohm."""
+    dsu = DSU()
+    for a, b in links:
+        dsu.union(a, b)
+    known = {}
+    for net, volt in fixed.items():
+        root = dsu.find(net)
+        if abs(known.get(root, volt) - volt) > 1e-9:
+            raise AssertionError("supply short at %s" % net)
+        known[root] = volt
+    nodes = {dsu.find(n) for _, a, b, _ in resistors for n in (a, b)}
+    unknown = sorted(nodes - set(known))
+    idx = {n: i for i, n in enumerate(unknown)}
+    size = len(unknown)
+    mat = [[0.0] * (size + 1) for _ in range(size)]
+    for i in range(size):
+        mat[i][i] = 1e-12  # floating nodes settle at 0 V
+    for _, a, b, ohm in resistors:
+        a, b = dsu.find(a), dsu.find(b)
+        if a == b:
+            continue
+        for x, y in ((a, b), (b, a)):
+            if x in idx:
+                mat[idx[x]][idx[x]] += 1.0 / ohm
+                if y in idx:
+                    mat[idx[x]][idx[y]] -= 1.0 / ohm
+                else:
+                    mat[idx[x]][size] += known[y] / ohm
+    for i in range(size):
+        piv = max(range(i, size), key=lambda k: abs(mat[k][i]))
+        mat[i], mat[piv] = mat[piv], mat[i]
+        for k in range(size):
+            if k != i and mat[k][i]:
+                q = mat[k][i] / mat[i][i]
+                mat[k] = [vk - q * vi for vk, vi in zip(mat[k], mat[i])]
+    volts = dict(known)
+    volts.update({n: mat[i][size] / mat[i][i] for n, i in idx.items()})
+    return lambda net: volts.get(dsu.find(net), 0.0)
+
+
+def _level(volt, low, high, what):
+    if volt >= high:
+        return 1
+    if volt <= low:
+        return 0
+    raise AssertionError("%s = %.2f V is between %.2f and %.2f V" % (what, volt, low, high))
+
+
+def _estop_state(pn, resistors, ch_pin, vbat, c1, c2, opens=(), shorts=(), v33=3.3, w07b=True, stuck=None):
+    """Solve one e-stop case. stuck: {"Q3": 1} forces a MOSFET on (1) or off (0). Returns (Q3 on, ESTOP_OK, volt)."""
+    stuck = stuck or {}
+    links = [("W03.%d" % i, pn[("J3", str(i))]) for i in W03_ALL if i not in opens]
+    links += [("W03.%d" % a, "W03.%d" % b) for a, b in shorts]
+    if c1:
+        links.append(("W03.1", "W03.2"))
+    if c2:
+        links.append(("W03.3", "W03.4"))
+    links += [("CB:GND", "GND"), ("CB:+3V3", "+3V3")]
+    if w07b:
+        links.append((pn[("J9", "1")], "CB:" + ch_pin[("J7", "1")]))
+    fixed = {"GND": 0.0, "VBAT_PRE": vbat, "+3V3": v33}
+    fets = {"Q4": 0, "Q5": 0}
+    for _ in range(5):
+        on = [(pn[(q, "3")], pn[(q, "2")]) for q in sorted(fets) if fets[q]]
+        volt = _solve_dc(fixed, resistors, links + on)
+        new = {q: stuck.get(q, _level(volt(pn[(q, "1")]) - volt(pn[(q, "2")]), NFET_OFF, NFET_ON, q + " VGS"))
+               for q in fets}
+        if new == fets:
+            break
+        fets = new
+    else:
+        raise AssertionError("Q4/Q5 do not settle")
+    vgs3 = volt(pn[("Q3", "4")]) - volt(pn[("Q3", "1")])
+    q3_on = stuck.get("Q3", _level(-vgs3, -PFET_OFF, -PFET_ON, "Q3 -VGS"))
+    ok = _level(volt("CB:" + ch_pin[("U1", "35")]), GPIO_LOW, GPIO_HIGH, "ESTOP_OK at GPIO42")
+    return q3_on, ok, volt
+
+
+def _check_j3_shorts(pn, resistors, ch_pin, comps):
+    """Every single short between two J3 wires, button pressed, must leave at least one path cut.
+
+    Repeated with each resistor at +-5 % in the direction that raises ES_DIV; the same tolerance is applied
+    the other way for the released button at the lowest battery voltage. Returns messages.
+    """
+    msgs = []
+    tol = {"R4": 0.95, "R5": 0.95, "R31": 0.95, "R7": 0.95, "R32": 1.05, "R8": 1.05}
+    high = [(r, a, b, ohm * tol.get(r, 1.0)) for r, a, b, ohm in resistors]
+    low = [(r, a, b, ohm * (2.0 - tol.get(r, 1.0))) for r, a, b, ohm in resistors]
+    pairs = [(a, b) for a in W03_ALL for b in W03_ALL if a < b]
+    for vbat in ESTOP_VBAT:
+        for pair in pairs:
+            for what, net in (("nominal", resistors), ("+-5 %", high)):
+                try:
+                    q3_on, ok, _ = _estop_state(pn, net, ch_pin, vbat, 0, 0, shorts=(pair,))
+                    if q3_on and ok:
+                        msgs.append("short J3.%d-J3.%d, pressed, %.1f V, %s: defeats both E-STOP paths" % (
+                            pair + (vbat, what)))
+                except (AssertionError, KeyError) as exc:
+                    msgs.append("short J3.%d-J3.%d, pressed, %.1f V, %s: %s" % (pair + (vbat, what, exc)))
+    try:
+        if _estop_state(pn, low, ch_pin, min(ESTOP_VBAT), 1, 1)[:2] != (1, 1):
+            msgs.append("released button with resistors +-5 %: E-STOP does not release")
+    except (AssertionError, KeyError) as exc:
+        msgs.append("released button with resistors +-5 %%: %s" % exc)
+
+    # Dissipation: any button state, no short or any single J3 short (J3.2 is GND)
+    worst = {}
+    for closed in (0, 1):
+        for shorts in [()] + [(p,) for p in pairs]:
+            volt = _estop_volts(pn, resistors, ch_pin, max(ESTOP_VBAT), closed, shorts)
+            for ref, a, b, ohm in resistors:
+                if ref in ("R4", "R5", "R31", "R32"):
+                    worst[ref] = max(worst.get(ref, 0.0), (volt(a) - volt(b)) ** 2 / ohm)
+    for ref, watt in sorted(worst.items()):
+        rating = SMD_RATING_W[comps[ref]["footprint"].split(":")[1].split("_")[1]]
+        if watt > 0.5 * rating:
+            msgs.append("%s dissipates %.3f W, more than 50 %% of %.3f W" % (ref, watt, rating))
+    return msgs
+
+
+def _estop_volts(pn, resistors, ch_pin, vbat, closed, shorts):
+    """Node voltages only (Q4/Q5 gates draw no DC current, so their state does not matter here)."""
+    links = [(pn[("J3", str(a))], pn[("J3", str(b))]) for a, b in shorts]
+    if closed:
+        links += [(pn[("J3", "1")], pn[("J3", "2")]), (pn[("J3", "3")], pn[("J3", "4")])]
+    links += [("CB:GND", "GND"), ("CB:+3V3", "+3V3"), (pn[("J9", "1")], "CB:" + ch_pin[("J7", "1")])]
+    return _solve_dc({"GND": 0.0, "VBAT_PRE": vbat, "+3V3": 3.3}, resistors, links)
+
+
+def check_estop_chain(data, ch_rows):
+    """Compare every ESTOP_CASES row and single part faults with the DC solution. Returns (messages, n_faults)."""
+    msgs = []
+    pn = data["pin_net"]
+    ch_pin = {(r[0], r[4]): r[7] for r in ch_rows}
+    ch_val = {r[0]: r[1] for r in ch_rows}
+    resistors = [(ref, pn[(ref, "1")], pn[(ref, "2")], _ohms(c["value"]))
+                 for ref, c in sorted(data["components"].items()) if c["lib_id"] == "Device:R"]
+    resistors += [("CB:" + r, "CB:" + ch_pin[(r, "1")], "CB:" + ch_pin[(r, "2")], _ohms(ch_val[r]))
+                  for r in ("R13", "R14")]
+    divider = [(r, ch_pin[(r, "1")], ch_pin[(r, "2")], _ohms(ch_val[r])) for r in ("R38", "R40")]
+
+    for vbat in ESTOP_VBAT:
+        for name, c1, c2, opt, want in ESTOP_CASES:
+            try:
+                q3_on, ok, _ = _estop_state(pn, resistors, ch_pin, vbat, c1, c2, **opt)
+                if (q3_on, ok) != want:
+                    msgs.append("E-STOP case '%s' at %.1f V: (Q3 on, ESTOP_OK) = %s, expected %s" % (
+                        name, vbat, (q3_on, ok), want))
+                if opt.get("v33", 3.3) == 0.0:
+                    continue
+                # Core Board H: ~RST_SYS = IN2 ? IN0 : IN1 of U10 with POR and SYS_ARM good
+                logic = {"GND": 0, "+3V3": 1, ch_pin[("U9", "4")]: 1, ch_pin[("U1", "35")]: ok}
+                rst_n = logic[ch_pin[("U10", "3" if logic[ch_pin[("U10", "6")]] else "1")]]
+                if rst_n != want[1]:
+                    msgs.append("E-STOP case '%s': Core Board H ~RST_SYS = %d, expected %d" % (name, rst_n, want[1]))
+                rail = _solve_dc({"GND": 0.0, "+12V": vbat if q3_on else 0.0}, divider, [])(ch_pin[("U6", "20")])
+                if rail > 5.5 or _level(rail, EXP_LOW, EXP_HIGH, "RAIL12_OK") != want[0]:
+                    msgs.append("E-STOP case '%s': RAIL12_OK = %.2f V does not show Q3 = %d" % (name, rail, want[0]))
+            except (AssertionError, KeyError) as exc:
+                msgs.append("E-STOP case '%s' at %.1f V: %s" % (name, vbat, exc))
+
+    # Single part faults with the button pressed: at least one path must still switch off.
+    faults = [(r, None) for r in ESTOP_FAULT_R] + [(r, 1e-3) for r in ESTOP_FAULT_R]
+    faults += [(q, v) for q in ("Q3", "Q4", "Q5") for v in (0, 1)]
+    for vbat in ESTOP_VBAT:
+        for ref, how in faults:
+            if ref[0] == "Q":
+                net, stuck = resistors, {ref: how}
+            else:
+                net = [r if r[0] != ref else (ref, r[1], r[2], how) for r in resistors if r[0] != ref or how]
+                stuck = None
+            try:
+                q3_on, ok, _ = _estop_state(pn, net, ch_pin, vbat, 0, 0, stuck=stuck)
+                if q3_on and ok:
+                    msgs.append("part fault %s=%s at %.1f V defeats both E-STOP paths" % (ref, how, vbat))
+            except (AssertionError, KeyError) as exc:
+                msgs.append("part fault %s=%s at %.1f V: %s" % (ref, how, vbat, exc))
+
+    msgs += _check_j3_shorts(pn, resistors, ch_pin, data["components"])
+
+    # Contact current at the lowest battery voltage
+    try:
+        _, _, volt = _estop_state(pn, resistors, ch_pin, min(ESTOP_VBAT), 1, 1)
+        ohm = {r[0]: r[3] for r in resistors}
+        for name, amp in (("1", (volt("ES_PULL") - volt("ESTOP_SW_N")) / ohm["R5"]),
+                          ("2", (volt("VBAT_PRE") - volt("ES2_FEED")) / ohm["R31"])):
+            if amp < CONTACT_MIN_A[name]:
+                msgs.append("contact %s current %.2f mA < %.1f mA at 9.0 V" % (
+                    name, amp * 1e3, CONTACT_MIN_A[name] * 1e3))
+    except (AssertionError, KeyError) as exc:
+        msgs.append("contact wetting current: %s" % exc)
+    return msgs, len(faults)
+
+
 def verify(proj_dir=PROJ_DIR):
     errors = []
     warnings = []
@@ -441,7 +688,7 @@ def verify(proj_dir=PROJ_DIR):
         ("W07", "J7", "2", "I2C_SDA", "J2", "2", "I2C_SDA"),
         ("W07", "J7", "3", "I2C_SCL", "J2", "3", "I2C_SCL"),
         ("W07", "J7", "4", "GND", "J2", "4", "GND"),
-        ("W07b", "J9", "1", "ESTOP_IN", "J7", "1", "ESTOP_IN"),
+        ("W07b", "J9", "1", "ESTOP_OK", "J7", "1", "ESTOP_OK_IN"),
         ("W07b", "J9", "2", "VBAT_IN", "J7", "2", "VBAT_IN"),
         ("W07b", "J9", "3", "GND", "J7", "3", "GND"),
     ]
@@ -514,22 +761,62 @@ def verify(proj_dir=PROJ_DIR):
         if pn.get((uref, "10")) != "NC" or pn.get((uref, "11")) != "NC" or pn.get((uref, "16")) != "NC":
             err("%s NC/SS pins (10/11/16) expected NC" % uref)
 
-    # Verify E-STOP sense chain (J3 -> R5 -> Q3.G; J3 -> R7/R8 -> Q4 -> Q5 -> R11 -> J9.1)
+    # E-STOP nets, complete pin sets (contact 1: J3.1 -> R5 -> R33 -> Q3.G, off via Q6/D16; contact 2: R31 -> J3.3/J3.4 -> R32
+    # -> R7/R8/C24 -> Q4 -> Q5 -> R11 -> J9.1)
+    exact_nets = {
+        "ESTOP_SW_N": {("J3", "1"), ("D14", "1"), ("R5", "1")},
+        "ES_PULL": {("R5", "2"), ("R4", "2"), ("C7", "2"), ("R33", "1"), ("Q6", "1")},
+        "ES_BOOST": {("Q6", "2"), ("D16", "2")},
+        "ES_GATE": {("R33", "2"), ("D16", "1"), ("D3", "2"), ("Q3", "4")},
+        "ES2_FEED": {("J3", "3"), ("R31", "2")},
+        "ES2_LINE": {("J3", "4"), ("R32", "1"), ("D15", "1"), ("R7", "1")},
+        "ES_DIV": {("R7", "2"), ("R8", "1"), ("C24", "1"), ("Q4", "1")},
+        "ES_INV_N": {("Q4", "3"), ("R9", "2"), ("Q5", "1")},
+        "ESTOP_OK_INT": {("Q5", "3"), ("R10", "2"), ("R11", "1")},
+        "ESTOP_OK": {("R11", "2"), ("D6", "1"), ("J9", "1"), ("TP7", "1")},
+    }
+    for net, want in sorted(exact_nets.items()):
+        have = set(data["net_pins"].get(net, []))
+        if have != want:
+            err("exact net %s mismatch: missing=%s extra=%s" % (net, sorted(want - have), sorted(have - want)))
+    want_parts = {
+        "R4": ("8.2k", "Resistor_SMD:R_0805_2012Metric"), "R5": ("100", None), "R33": ("330k", None), "C7": ("10n", None),
+        "Q6": ("MMBT3904", None), "D16": ("1N4148W", None), "R6": ("1k", None),
+        "R7": ("10k", None), "R8": ("100k", None), "R9": ("10k", None),
+        "R31": ("560", "Resistor_SMD:R_2010_5025Metric"), "R32": ("470", "Resistor_SMD:R_1206_3216Metric"),
+        "C24": ("10n", None), "D14": ("SMF15A", None), "D15": ("SMF15A", None),
+        "J3": ("XH2.54-4P_ESTOP", "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical"),
+    }
+    for ref, (val, fp) in sorted(want_parts.items()):
+        comp = data["components"].get(ref)
+        if comp is None or comp["value"] != val or (fp and comp["footprint"] != fp):
+            err("%s must be %s %s, got %s" % (ref, val, fp or "", comp and (comp["value"], comp["footprint"])))
+
     assert_nets = [
-        (("J3", "1"), "ESTOP_SW_N"),
         (("J3", "2"), "GND"),
+        (("R31", "1"), "VBAT_PRE"),
+        (("R32", "2"), "GND"),
+        (("R8", "2"), "GND"),
+        (("C24", "2"), "GND"),
+        (("D14", "2"), "GND"),
+        (("D15", "2"), "GND"),
+        (("R6", "1"), "+12V_SW"),
+        (("R6", "2"), "GND"),
         (("Q4", "1"), "ES_DIV"),
         (("Q4", "2"), "GND"),
         (("Q4", "3"), "ES_INV_N"),
         (("Q5", "1"), "ES_INV_N"),
         (("Q5", "2"), "GND"),
-        (("Q5", "3"), "ESTOP_IN_INT"),
+        (("Q5", "3"), "ESTOP_OK_INT"),
         (("R10", "1"), "+3V3"),
-        (("R10", "2"), "ESTOP_IN_INT"),
+        (("R10", "2"), "ESTOP_OK_INT"),
         (("R9", "1"), "+3V3"),
         (("R9", "2"), "ES_INV_N"),
         (("R4", "1"), "VBAT_PRE"),
-        (("R4", "2"), "ES_GATE"),
+        (("R4", "2"), "ES_PULL"),
+        (("C7", "1"), "VBAT_PRE"),
+        (("Q6", "3"), "VBAT_PRE"),
+        (("D3", "1"), "VBAT_PRE"),
         (("Q3", "4"), "ES_GATE"),
         (("U1", "1"), "VBAT_PRE_IN"),
         (("U1", "2"), "VBAT_PRE"),
@@ -550,22 +837,14 @@ def verify(proj_dir=PROJ_DIR):
         if got != want:
             err("netlist check %s.%s expected %s, got %s" % (rp[0], rp[1], want, got))
 
-    # 4-mode behavioral simulation of Q2/Q3/Q4/Q5 extracted from verified nets above
-    for pwr_closed, estop_nc_closed, v33_on, exp_vbat, exp_12v, exp_sense in (
-        (False, True, False, 0, 0, 0),
-        (True, True, True, 1, 1, 0),
-        (True, False, True, 1, 0, 1),
-        (True, False, False, 1, 0, 0),
-    ):
-        vbat_pre = 1 if pwr_closed else 0
-        estop_sw_n = 0 if estop_nc_closed else vbat_pre
-        q3_on = 1 if (vbat_pre and estop_sw_n == 0) else 0
-        q4_on = 1 if estop_sw_n else 0
-        es_inv_n = 1 if (v33_on and not q4_on) else 0
-        q5_on = 1 if es_inv_n else 0
-        estop_in = 1 if (v33_on and not q5_on) else 0
-        if (vbat_pre, q3_on, estop_in) != (exp_vbat, exp_12v, exp_sense):
-            err("E-STOP sim mismatch for (%s,%s,%s)" % (pwr_closed, estop_nc_closed, v33_on))
+    # DC solution of the two-contact chain, from the netlists of both boards
+    chain_msgs, n_part_faults = check_estop_chain(data, ch_rows)
+    errors.extend(chain_msgs)
+
+    # Q3 heating and peak current while it switches under load
+    import q3_switching
+    q3_msgs, q3_line = q3_switching.check(data["components"])
+    errors.extend(q3_msgs)
 
     if not data["components"]["J10"]["dnp"]:
         err("optional fan header J10 must have dnp=yes")
@@ -597,9 +876,13 @@ def verify(proj_dir=PROJ_DIR):
     tbd_str = ", ".join("%s(%d)" % (k, tbd_counts[k]) for k in sorted(tbd_counts))
     print("verify_sch summary:")
     print("  sheets=1 instances=1 uuids=%d components=%d nets=%d" % (len(seen_u), n_real, len(data["net_pins"])))
-    print("  local_syms=%d (unused=%d) cross_board_pins=%d estop_modes=4" % (
+    print("  local_syms=%d (unused=%d) cross_board_pins=%d" % (
         len(defined_syms), len(unused_syms), len(cross_checks)
     ))
+    print("  e-stop DC simulation: %d cases + %d part faults, each at %s V" % (
+        len(ESTOP_CASES), n_part_faults, " / ".join("%.1f" % v for v in ESTOP_VBAT)
+    ))
+    print("  " + q3_line)
     print("  exports: pinout=%d netlist=%d bom_lines=%d" % (len(exp_p), len(exp_n), len(exp_b)))
     print("  TBD-PINOUT lib_ids=%d (instances=%d): %s" % (len(tbd_counts), sum(tbd_counts.values()), tbd_str))
     for w_msg in warnings:

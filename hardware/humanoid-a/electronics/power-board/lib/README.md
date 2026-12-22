@@ -1,6 +1,6 @@
 # RWC_Power_H 符号库：来源与许可证
 
-> **Summary.** `RWC_Power_H.kicad_sym` holds the 13 project-local schematic symbols actually used by the RWC-H1A Power Board (`0 TBD-PINOUT`, KiCad `10.0.9` ERC `0 errors / 0 warnings`). Because seven of them (`VBAT_PRE`, `+12V_SW`, `+5V_PI`, `+5V_CORE`, `SMF15A`, `SS54`, `BZT52C12`) are derived from symbols originating in the KiCad 10 symbol libraries (via `hardware/core-board/`), this file is licensed under **CC BY-SA 4.0** instead of CERN-OHL-W-2.0.
+> **Summary.** `RWC_Power_H.kicad_sym` holds the 15 project-local schematic symbols actually used by the RWC-H1A Power Board (`0 TBD-PINOUT`, KiCad `10.0.9` ERC `0 errors / 0 warnings`). Because eight of them (`VBAT_PRE`, `+12V_SW`, `+5V_PI`, `+5V_CORE`, `SMF15A`, `SS54`, `BZT52C12`, `1N4148W`) are derived from symbols originating in the KiCad 10 symbol libraries (via `hardware/core-board/`), this file is licensed under **CC BY-SA 4.0** instead of CERN-OHL-W-2.0.
 
 ## 符号清单与核对状态（`0 TBD-PINOUT`）
 
@@ -13,10 +13,12 @@
 | `SMF15A` | `verified-datasheet` | 改自内嵌 `Diode:SMF5V0A`；按 **Vishay Doc 85881** 核对 | `Diode_SMD:D_SOD-123F` | `1=K, 2=A`；`V_RWM=15 V, V_BR=16.7–18.5 V, V_C=24.4 V` |
 | `SS54` | `verified-datasheet` | 改自内嵌 `Diode:ESD5Zxx`；按 **Vishay Doc 88885** 核对 | `Diode_SMD:D_SMC` | `40 V / 5 A` 功率肖特基（`1=K, 2=A`），充电防倒灌与感性续流 |
 | `BZT52C12` | `verified-datasheet` | 改自内嵌 `Diode:ESD5Zxx`；按 **Vishay Doc 85760** 核对 | `Diode_SMD:D_SOD-123` | `12 V / 500 mW` 稳压管（`1=K, 2=A`），`Q1/Q2/Q3` 栅源钳位 |
+| `1N4148W` | `verified-datasheet` | 改自内嵌 `Diode:ESD5Zxx`；引脚按手册摘录核对 | `Diode_SMD:D_SOD-123` | `75 V` 开关二极管（`1=K, 2=A`），保护 `Q6` 发射结 |
+| `MMBT3904` | `verified-datasheet` | `tools/build_lib.py` 生成；引脚按多家手册摘录核对 | `Package_TO_SOT_SMD:SOT-23` | NPN，`1=B, 2=E, 3=C`；急停时加快 `Q3` 关断 |
 | `SQJ409EP` | `verified-datasheet` | `tools/build_lib.py` 按 **Vishay Doc 77707**（并与 KiCad 10 `Transistor_FET:SQJ409EP` 核对）生成 | `Package_SO:PowerPAK_SO-8L_Single` | `-40 V` `V_DS`、`±20 V` `V_GS`、`-60 A`、`7.0 mΩ @ -10 V`；`1..3=S, 4=G, 5=D` |
 | `TPS568230RJER` | `verified-datasheet` | `tools/build_lib.py` 按 **TI `SLVSEY5C`**（并与 KiCad 10 `Regulator_Switching:TPS568230` 核对）生成 | `Package_DFN_QFN:Texas_RJE0020A_VQFN-20-1EP_3x3mm_P0.45mm_EP0.675x0.76mm` | `4.5–18 V / 8 A` 同步 D-CAP3 降压，完整 20 脚 + `21=PAD` |
-| `Conn_01x02` | `generic-connector-draft` | `tools/build_lib.py` 自建通用符号 | `AMASS_XT60` / `AMASS_XT30U` / `JST_XH_B2B`（按实例覆写） | 2 针电源/开关连接器（`J1/J2/J3/J5/J6/J8/J10`） |
-| `Conn_01x04` | `generic-connector-draft` | 同上 | `Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical` | 4 针 `PH2.0` 带灯电源键连接器（`J4`） |
+| `Conn_01x02` | `generic-connector-draft` | `tools/build_lib.py` 自建通用符号 | `AMASS_XT60` / `AMASS_XT30U` / `JST_XH_B2B`（按实例覆写） | 2 针电源/开关连接器（`J1/J2/J5/J6/J8/J10`） |
+| `Conn_01x04` | `generic-connector-draft` | 同上 | `JST_PH_B4B-PH-K` / `JST_XH_B4B-XH-A`（按实例覆写） | 4 针连接器：`PH2.0` 带灯电源键（`J4`）、`XH2.54` 双触点急停（`J3`） |
 | `Conn_01x03_MountingPin` | `generic-connector-draft` | 同上 | `Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical` | `GH1.25-3P` 含 `MP` 焊耳接地（`J9` / `W07b`） |
 | `Conn_01x04_MountingPin` | `generic-connector-draft` | 同上 | `Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical` | `GH1.25-4P` 含 `MP` 焊耳接地（`J7` / `W07`） |
 

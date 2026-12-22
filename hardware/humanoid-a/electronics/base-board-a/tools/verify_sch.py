@@ -17,6 +17,7 @@ from sexp import find, find_all, parse  # noqa: E402
 
 PROJ_DIR = os.path.normpath(os.path.join(HERE, ".."))
 PORT_AB_PINOUT = os.path.normpath(os.path.join(PROJ_DIR, "..", "port-boards-ab", "exports", "pinout.csv"))
+GUARD_PINOUT = os.path.normpath(os.path.join(PROJ_DIR, "..", "guard-board", "exports", "pinout.csv"))
 ROOT_SCH, PROJECT_NAME, SYM_LIB_NAME = "base-board-a.kicad_sch", "base-board-a", "RWC_Base_A"
 POWER_RAILS = {"+12V", "+5V", "+3V3", "GND"}
 DRAFT_BOM_STATUS = "DRAFT - unpriced / not merged into main BOM"
@@ -305,6 +306,30 @@ def verify(proj_dir=PROJ_DIR):
         cross += 1
         if pn.get(("J1B", p)) != wa or pab.get(("JB2", p)) != wb:
             err("W50 J1B.%s mismatch" % p)
+
+    # W54: J5 to guard-board J1, pin for pin
+    guard = {}
+    if os.path.isfile(GUARD_PINOUT):
+        guard = {(r[0], r[4]): r[7] for r in _rcsv(GUARD_PINOUT)}
+    else:
+        err("missing guard-board/exports/pinout.csv")
+    for p, wa, wb in (
+        ("1", "+5V", "+5V"),
+        ("2", "+5V", "+5V"),
+        ("3", "GND", "GND"),
+        ("4", "GND", "GND"),
+        ("5", "I2C_SDA", "WAIST_SDA"),
+        ("6", "I2C_SCL", "WAIST_SCL"),
+        ("7", "GND", "GND"),
+        ("MP", "GND", "GND"),
+    ):
+        cross += 1
+        if pn.get(("J5", p)) != wa or (guard and guard.get(("J1", p)) != wb):
+            err("W54 J5.%s mismatch" % p)
+    # Pull-ups for the waist I2C sit on core-board-h only
+    for net in ("I2C_SDA", "I2C_SCL"):
+        if any(ref.startswith("R") for ref, _ in data["net_pins"][net]):
+            err("%s must not have a resistor on this board" % net)
 
     for j in ("J2A", "J2B", "J3A", "J3B"):
         if (pn[(j, "1")], pn[(j, "2")], pn[(j, "3")]) != ("GND", "+12V", "BUS_SERVO"):

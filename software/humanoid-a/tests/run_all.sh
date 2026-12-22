@@ -8,7 +8,7 @@ PY=${PYTHON:-python3}
 echo "== 核心板固件"; PYTHON=$PY sh firmware/h-core/build.sh
 echo "== 面部屏固件"; PYTHON=$PY sh firmware/head-display/build.sh
 fail=0
-for t in test_proto test_link test_safety test_face_link test_sim test_firmware test_api test_api_firmware; do
+for t in test_proto test_link test_safety test_face_link test_guard test_sim test_firmware test_api test_api_firmware; do
   printf '== %s  ' "$t"
   if out=$($PY -I "tests/$t.py" 2>&1); then
     echo "$out" | grep -E '^Ran ' | tr '\n' ' '; echo "通过"

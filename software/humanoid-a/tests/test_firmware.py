@@ -80,9 +80,9 @@ class FwCore:
         return last
 
     # ------------------------------------------------------------ 和 SimCore 同名的“动手”接口
-    def attach(self, pid, key, tamper_digest=False, wait=True):
+    def attach(self, pid, key, tamper_digest=False, wait=True, guard=True):
         m = REG.by_key[key]
-        rec = bytearray(ident.build_record(m, serial=100 + pid))
+        rec = bytearray(ident.build_record(m, serial=100 + pid, guard=guard))
         if tamper_digest:
             rec[0x30] ^= 0xFF
             rec[0x5E:0x60] = ident.crc16_ccitt_false(bytes(rec[:0x5E])).to_bytes(2, "little")
@@ -105,8 +105,23 @@ class FwCore:
     def long_press_confirm(self):
         self.cmd("long_press")
 
-    def set_estop(self, pressed):
-        self.cmd(f"estop {1 if pressed else 0}")
+    def set_estop(self, pressed, fault=""):
+        self.cmd(f"estop {1 if pressed else 0} {fault}".strip())
+
+    def thing(self, x, y, r, kind=3):
+        self.cmd(f"thing {x} {y} {r} {kind}")
+
+    def drop(self, nx, ny, c):
+        self.cmd(f"drop {nx} {ny} {c}")
+
+    def clear_world(self):
+        self.cmd("clear")
+
+    def base_pose(self):
+        return tuple(float(x) for x in self.cmd("pose").split())
+
+    def ring_set(self, alive=True, status=0x1F, fault=0, boot=0.0):
+        self.cmd(f"ring {1 if alive else 0} {status} {fault} {boot}")
 
     def press_teach(self, pid, down=True):
         self.cmd(f"teach {pid} {1 if down else 0}")
@@ -400,13 +415,18 @@ class FwHardware(FwCase):
         self.assertGreater(v["opening"], 35.0)
 
     async def test_vbat_drop_to_zero_triggers_safe_stop(self):
-        """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT 断力并拦截 resume 直到恢复。"""
+        """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT，垂好手臂后断力，并拦截 resume 直到恢复。"""
         self.core.set_vbat(0.0)
         await asyncio.sleep(0.08)
         self.assertEqual(self.core.safe_stop, set())                         # 断 0.1 s 不算
         await asyncio.sleep(0.3)
         self.assertIn("battery", self.core.safe_stop)
-        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
+        def torque():
+            return [self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)]
+        t0 = asyncio.get_running_loop().time()
+        while any(torque()) and asyncio.get_running_loop().time() - t0 < 8.5:    # 先把手臂垂好，最多 8 s
+            await asyncio.sleep(0.05)
+        self.assertEqual(torque(), [0] * 5)
         with self.assertRaises(CoreError) as cm:
             await self.c.port_ctrl("resume")
         self.assertEqual(cm.exception.code, F.E_SAFE_STOP)

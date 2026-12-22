@@ -103,8 +103,35 @@ int main() {
           else reply = "err";
         } else if (o == "detach" && std::sscanf(line.c_str(), "%*s %d", &port) == 1) {
           hal.detach(port);
-        } else if (o == "estop" && std::sscanf(line.c_str(), "%*s %d", &port) == 1) {
-          hal.set_estop(port != 0);
+        } else if (o == "estop" && std::sscanf(line.c_str(), "%*s %d %299s", &port, a1) >= 1) {
+          hal.set_estop(port != 0, a1);            // 第二个参数：rail = 12 V 没切掉，line = 检测线没断
+        } else if (o == "rail" && std::sscanf(line.c_str(), "%*s %d", &port) == 1) {
+          hal.rail_on = port != 0;                 // 没按急停，12 V 自己断了、又来了
+          hal.update_latch();
+        } else if (o == "thing") {                 // 放一个障碍物：x y 半径 种类（1 测距看得见、2 防撞圈碰得到、4 在头顶）
+          SimWorld::Thing t{};
+          if (std::sscanf(line.c_str(), "%*s %lf %lf %lf %d", &t.x, &t.y, &t.r, &t.kind) == 4) hal.world.things.push_back(t);
+          else reply = "err";
+        } else if (o == "drop") {                  // nx·x + ny·y > c 的地方没有地面
+          SimWorld::Void v{};
+          if (std::sscanf(line.c_str(), "%*s %lf %lf %lf", &v.nx, &v.ny, &v.c) == 3) hal.world.voids.push_back(v);
+          else reply = "err";
+        } else if (o == "clear") {
+          hal.world.things.clear();
+          hal.world.voids.clear();
+        } else if (o == "pose") {                  // 底盘真实位置
+          char t[96];
+          std::snprintf(t, sizeof(t), "%.3f %.3f %.3f", hal.world.pose[0], hal.world.pose[1], hal.world.pose[2]);
+          reply = t;
+        } else if (o == "ring") {                  // 感知系统：在不在、状态位、故障号、启动要几秒
+          int alive, st, f;
+          float boot;
+          if (std::sscanf(line.c_str(), "%*s %d %d %d %f", &alive, &st, &f, &boot) == 4) {
+            hal.ring_alive = alive != 0;
+            hal.ring_status = static_cast<uint8_t>(st);
+            hal.ring_fault = static_cast<uint8_t>(f);
+            hal.ring_boot = boot;
+          } else reply = "err";
         } else if (o == "confirm") {
           hal.confirm_until = hal.millis() + 120;
         } else if (o == "long_press") {            // 先松开 60 ms（上一次长按可能还没松），再按住 3.3 s
@@ -181,7 +208,7 @@ int main() {
           int bus, id, v;
           SimServo* s = nullptr;
           if (std::sscanf(line.c_str(), "%*s %d %d %d", &bus, &id, &v) == 3 && v >= 0 && v < 4096) s = hal.servo(bus, static_cast<uint8_t>(id));
-          if (s) { s->reg[0x38] = static_cast<uint8_t>(v); s->reg[0x39] = static_cast<uint8_t>(v >> 8); } else reply = "err";
+          if (s) { s->wp = static_cast<float>(v); s->reg[0x38] = static_cast<uint8_t>(v); s->reg[0x39] = static_cast<uint8_t>(v >> 8); } else reply = "err";
         } else if (o == "servoreset") {             // 舵机自己重启：内存寄存器回到上电值，力矩关闭
           int bus, id;
           SimServo* s = nullptr;

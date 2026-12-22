@@ -18,7 +18,7 @@ from . import kin
 
 # agent 的默认值和上限（比清单硬上限保守）
 AGENT = {
-    "base_speed_max": 150.0,        # mm/s（清单 170）
+    "base_speed_max": 120.0,        # mm/s（清单 170；装了感知系统时核心板也只许 120）
     "base_speed_default": 120.0,
     "base_speed_loaded": 80.0,      # 伸臂或持物时
     "base_yaw_rate": 45.0,          # deg/s

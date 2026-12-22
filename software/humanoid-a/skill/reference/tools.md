@@ -19,8 +19,8 @@
 ### robot_status
 - 作用：一次看全机器人：模块、电量、急停、保护停止、臂、手、底盘、警告、最近告警。
 - 参数：无。角色：observer。
-- 返回字段：`robot`、`simulated`、`battery_v`、`estop`、`safe_stop`（列表，可能含 `estop`、`host_timeout`、`battery`）、`face`（面型号 F0–F3）、`core_connected`（为假时电量、急停、各部位都看不到）、`modules`（每个口的型号和状态，有问题时带 `detail`）、`head{yaw,pitch}`、`arms.{right,left}{joints,tool_tip_mm,load_max_pct,temp_max_c}`（`load_max_pct` 是额定负载的百分比）、`hands.{right,left}{type,model,opening,grip_force,holding,fingertip_kit,vacuum}`、`base{odom{x_mm,y_mm,yaw_deg},tilt_deg,moving}`、`warnings`、`recent_alerts`（最近 10 分钟的 warning、critical 事件，最多 5 条，每条有 `age_s`）。
-- `warnings` 的几种：急停被按下；链路刚断过（只有 `host_timeout`，重新连上会自己解除）；保护停止中（列出原因，要人到现场，operator 恢复后还要有人按确认键）；电量低（低于 10.8 V）；机身倾斜超过 5° 不许伸臂；配对窗口开着（这期间不能拍照）；核心板没连上；某个舵机没有应答；某条臂过热还没凉下来。
+- 返回字段：`robot`、`simulated`、`battery_v`、`estop`、`safe_stop`（列表，可能含 `estop`、`host_timeout`、`battery`）、`face`（面型号 F0–F3）、`core_connected`（为假时电量、急停、各部位都看不到）、`modules`（每个口的型号和状态，有问题时带 `detail`）、`head{yaw,pitch}`、`arms.{right,left}{joints,tool_tip_mm,load_max_pct,temp_max_c}`（`load_max_pct` 是额定负载的百分比）、`hands.{right,left}{type,model,opening,grip_force,holding,fingertip_kit,vacuum}`、`base{odom{x_mm,y_mm,yaw_deg},tilt_deg,moving,sensing,free_mm}`、`estop_fault`（急停坏了才有）、`bench_s`（检修模式开着才有）、`warnings`、`recent_alerts`（最近 10 分钟的 warning、critical 事件，最多 5 条，每条有 `age_s`）。
+- `warnings` 的几种：急停被按下；链路刚断过（只有 `host_timeout`，重新连上会自己解除）；保护停止中（列出原因，要人到现场，operator 恢复后还要有人按确认键）；电量低（低于 10.8 V）；机身倾斜超过 5° 不许伸臂；配对窗口开着（这期间不能拍照）；核心板没连上；某个舵机没有应答；某条臂过热还没凉下来；急停有故障；检修模式开着；感知系统没装、在启动、测距不能用或有故障；哪一边踩空或碰到东西。
 - 每次动作前后都调一次。例子：`{}`。
 
 ### list_modules
@@ -55,10 +55,12 @@
 
 ### move_base
 - 作用：相对现在的位置开车；前后、左右、转向同时进行。需要底盘模块。
-- 参数（三个必填）：`forward_mm`（-1000…1000，+ 向前）、`left_mm`（-1000…1000，+ 向左）、`turn_deg`（-180…180，+ 左转）；`speed_mm_s`（可选，20…150，默认 120）。
+- 参数（三个必填）：`forward_mm`（-1000…1000，+ 向前）、`left_mm`（-1000…1000，+ 向左）、`turn_deg`（-180…180，+ 左转）；`speed_mm_s`（可选，20…120，默认 120）。
 - 一次平移的合距离不能超过 1000 mm（`hypot(forward_mm,left_mm)`），否则 `E_LIMIT`。
 - 有一只臂"伸出"（工具中心离机身轴线超过 260 mm）或拿着东西时，车速自动降到 80 mm/s，并在 `note` 里说明。待机姿态 rest 离轴线约 25 cm，不算"伸出"；`ready`、`reach` 等姿态（约 40 cm 以上）算。两臂在 `rest` 或 `down` 且手里没东西时才能用到 120 mm/s。
 - 转向速度固定 45 deg/s。机身倾斜超过 8° 拒绝开车（`E_TILT`）。
+- 装了感知系统时，前面有东西会自己减速，在东西前约 3 cm 停，等 3 s 没让开就报 `E_BLOCKED`；台阶边、碰到东西立刻停，也是 `E_BLOCKED`，之后只能往反方向退。感知系统在启动或有故障：`E_NOT_READY`。没装的底盘限速 60 mm/s，什么都看不见。
+- 出发前看 `robot_status` 的 `base.free_mm`，要去的方向不够远就先绕或少走。
 - 例子：`{"forward_mm": 300, "left_mm": 0, "turn_deg": 0}`；返回里 `result.odom` 是里程计 [x, y, yaw]（模拟器的样子）。
 - 一次只走一小段，每段之间拍照看。
 

@@ -131,6 +131,7 @@ pub enum ErrCode {
     Confirm = 21,
     Resource = 22,
     Internal = 23,
+    Blocked = 24,
 }
 
 impl ErrCode {
@@ -160,6 +161,7 @@ impl ErrCode {
             21 => Self::Confirm,
             22 => Self::Resource,
             23 => Self::Internal,
+            24 => Self::Blocked,
             _ => return None,
         })
     }
@@ -190,6 +192,7 @@ impl ErrCode {
             Self::Confirm => "E_CONFIRM",
             Self::Resource => "E_RESOURCE",
             Self::Internal => "E_INTERNAL",
+            Self::Blocked => "E_BLOCKED",
         }
     }
 }

@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import math
 import os
 import socket
 import ssl
@@ -168,6 +169,77 @@ class TestApi(unittest.TestCase):
         with self.assertRaises(ApiError) as cm:
             self.agent.call("move_base", {"forward_mm": 900, "left_mm": 900, "turn_deg": 0})
         self.assertEqual(cm.exception.body["code"], "E_LIMIT")
+
+    def _confirm_soon(self):
+        t = threading.Timer(0.5, lambda: self.s.on_loop(self.s.core.press_confirm))
+        t.start()
+        return t
+
+    def test_04b_obstacle_and_maintenance_mode(self):
+        """有东西挡着、被架起来、检修模式：agent 从状态和错误里看得懂。"""
+        core, step = self.s.core, {"forward_mm": 50, "left_mm": 0, "turn_deg": 0}
+        x, y, yaw = self.s.on_loop(core.base_pose)
+        b = self.agent.status()["base"]
+        self.assertEqual((b["sensing"], b["free_mm"]["forward"]), ("ok", 1020))
+        try:
+            a = math.radians(yaw)
+            self.s.on_loop(core.thing, x - 300 * math.sin(a), y + 300 * math.cos(a), 60)    # 车头前面 15 mm
+            time.sleep(0.4)
+            self.assertLess(self.agent.status()["base"]["free_mm"]["forward"], 20)
+            with self.assertRaises(ApiError) as cm:
+                self.agent.call("move_base", step)
+            self.assertEqual(cm.exception.body["code"], "E_BLOCKED")
+            self.assertIn("前面", cm.exception.body["message"])
+            self.assertIn("反方向", cm.exception.body["hint"])
+            self.s.on_loop(core.clear_world)
+            self.s.on_loop(core.drop, 0, 0, -1)                                            # 架起来了
+            time.sleep(0.4)
+            self.assertTrue(any("抬起来" in w for w in self.agent.status()["warnings"]))
+            with self.assertRaises(ApiError):
+                self.agent.call("move_base", step)
+            with self.assertRaises(ApiError):
+                self.agent.bench(30)                                                       # agent 开不了检修模式
+            with self.assertRaises(ApiError) as cm:
+                self.operator.bench(601)
+            self.assertEqual(cm.exception.body["code"], "E_PAYLOAD")
+            t = self._confirm_soon()
+            self.assertEqual(self.operator.bench(30)["result"]["seconds"], 30)
+            t.join()
+            st = self.agent.status()
+            self.assertTrue(20 <= st["bench_s"] <= 30, st)
+            self.assertTrue(any("检修模式" in w for w in st["warnings"]))
+            self.assertTrue(self.agent.call("move_base", step)["ok"])
+            self.operator.bench(0)                                                         # 关掉不用按键
+            self.assertNotIn("bench_s", self.agent.status())
+            with self.assertRaises(ApiError):
+                self.agent.call("move_base", step)
+        finally:
+            self.s.on_loop(core.clear_world)
+            time.sleep(0.4)
+        self.assertTrue(self.agent.call("move_base", step)["ok"])
+
+    def test_05b_broken_estop_needs_repair(self):
+        """急停按下了 12 V 却没断：状态里说清楚，修好并完整按一次之前不能恢复。"""
+        core = self.s.core
+        self.s.on_loop(core.set_estop, True, "rail")
+        time.sleep(3.6)
+        st = self.agent.status()
+        self.assertIn("12 V", st["estop_fault"])
+        self.assertTrue(any("检修" in w for w in st["warnings"]))
+        self.s.on_loop(core.set_estop, False)
+        time.sleep(0.2)
+        with self.assertRaises(ApiError) as cm:
+            self.operator.request("POST", "/v1/resume", {})
+        self.assertEqual(cm.exception.body["code"], "E_SAFE_STOP")
+        self.s.on_loop(core.set_estop, True)
+        time.sleep(0.4)
+        self.s.on_loop(core.set_estop, False)
+        time.sleep(0.2)
+        t = self._confirm_soon()
+        self.operator.request("POST", "/v1/resume", {})
+        t.join()
+        self.assertNotIn("estop_fault", self.agent.status())
+        self.assertTrue(self.agent.call("look", {"yaw": 0, "pitch": 0})["ok"])
 
     def test_05_estop_and_resume(self):
         self.s.on_loop(self.s.core.set_estop, True)

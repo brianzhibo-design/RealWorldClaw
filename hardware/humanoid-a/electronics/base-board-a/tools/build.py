@@ -25,7 +25,7 @@ schgen.NS = uuid.UUID("5a17e3c4-8f29-51b6-a403-2d7f9b1c4e82")
 OUT = os.path.normpath(os.path.join(HERE, ".."))
 CORE_BOARD_DIR = os.environ.get("CORE_BOARD_DIR", os.path.normpath(os.path.join(OUT, "..", "..", "..", "core-board")))
 SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Base_A.kicad_sym")
-PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "base-board-a", "RWC_Base_A", "2026-12-18", "BA-draft-0.2", "RealWorldClaw"
+PROJECT, SYM_LIB_NAME, DATE, REV, COMPANY = "base-board-a", "RWC_Base_A", "2026-12-22", "BA-draft-0.3", "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Base Board A (60x56 mm, A12)"
 BANNER = (
     "SCHEMATIC ONLY (KiCad 10.0.9 ERC PASS, 0 TBD-PINOUT) — "
@@ -109,6 +109,14 @@ CATALOG = {
         "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
         "generic-connector-draft",
         "GH1.25-4P optional DN4 waist USB passthrough with shield tabs",
+    ),
+    "J07M": (
+        "loc",
+        "Conn_01x07_MountingPin",
+        "GH1.25-7P",
+        "Connector_JST:JST_GH_BM07B-GHS-TBT_1x07-1MP_P1.25mm_Vertical",
+        "generic-connector-draft",
+        "GH1.25-7P guard board supply and I2C (W54)",
     ),
     "J2X3": (
         "loc",
@@ -340,7 +348,7 @@ def build_sheet(sh):
     b.gnd(78.74, 142.24)
 
     u2 = b.U(
-        "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x0C digest=67d172116350932b"
+        "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x1C digest=ae7831d58a352e2a"
     )
     b.gnd(*u2.P(1))
     b.stub_lab(u2, 2, "ID_1W")
@@ -349,9 +357,10 @@ def build_sheet(sh):
 
     b.text(
         "PCB outline: 60x56 mm (bom.md #20, A12 4x M3x6).\n"
-        "Manifest: 5 V 300/500 mA, 12 V 3/8 A, <=220 uF.\n"
+        "Budget: 5 V 800/1100 mA (incl. guard board on J5), 12 V 3/8 A, <=220 uF.\n"
         "Waist B-side port-boards-ab UB2 must stay DNP.\n"
-        "2.2 k 1-Wire & I2C pull-ups reside on Core Board H.",
+        "2.2 k 1-Wire & I2C pull-ups reside on Core Board H.\n"
+        "U2 h_flags: 0x1C with the guard board on J5, 0x0C without it.",
         20.32,
         160.02,
     )
@@ -453,6 +462,39 @@ def build_sheet(sh):
         "  Verify ID_PATH via deploy/probe-usb.sh.",
         213.36,
         259.08,
+    )
+
+    # Guard board (W54): 5 V and the waist I2C, pin for pin to guard-board J1
+    j5 = b.U(
+        "J07M",
+        "J5",
+        317.5,
+        309.88,
+        value="GH1.25-7P_W54",
+        f="a",
+        note="W54 (120 mm) to guard-board J1, pin for pin",
+    )
+    x5 = j5.P(1)[0] - 5.08
+    b.w(j5.P(1), (x5, j5.P(1)[1]))
+    b.w(j5.P(2), (x5, j5.P(2)[1]), (x5, j5.P(1)[1]))
+    b.v5(x5, j5.P(1)[1])
+    b.w(j5.P(3), (x5, j5.P(3)[1]), (x5, j5.P(4)[1]))
+    b.w(j5.P(4), (x5, j5.P(4)[1]))
+    b.gnd(x5, j5.P(4)[1], 270)
+    b.stub_lab(j5, 5, "I2C_SDA", 15.24)
+    b.stub_lab(j5, 6, "I2C_SCL", 15.24)
+    b.w(j5.P(7), (x5, j5.P(7)[1]))
+    b.gnd(x5, j5.P(7)[1], 270)
+    b.gnd(*j5.P("MP"))
+    b.text(
+        "Guard board (J5, W54): range, edge and bumper sensing.\n"
+        "  I2C 0x30, next to the IMU at 0x6A; no pull-ups here.\n"
+        "  7 pins on purpose: the 3.3 V collar cable W56 has 6 and must not fit.\n"
+        "  5 V: 0.60 A typical, 0.93 A maximum of the 800/1100 mA budget.\n"
+        "  The waist eFuse trips at 1.20 A or more and then cuts\n"
+        "  this board too: the guard firmware must stagger ranging.",
+        213.36,
+        335.28,
     )
 
     # 4: 4x Parallel Omni-Wheel Servo Ports (W51/W52) + Holes + TPs
