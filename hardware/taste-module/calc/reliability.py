@@ -147,7 +147,8 @@ def food():
         print("  %s（膜厚 %.2f mm）：带出 %.0f µL；若含 5 %% 花生蛋白就是 %.0f mg，是 0.2 mg 参考剂量的 %.0f 倍" % (name, h, v, mg, mg / 0.2))
     cup = math.pi * 12 ** 2 * 32 / 1000 - math.pi / 4 * (13 ** 2 - 6 ** 2 + 6 ** 2) * 30 / 1000
     print("  没有深汤的菜：内径 24 mm 小杯、液面 32 mm，要舀 %.0f mL" % cup)
-    print("  小零件筒（直径 31.7、斜口深 25.4–57.1 mm）：胶囊 30×26×6，%s" % ("整个放得进去" if fits(30, 26, 6) else "放不进去"))
+    print("  小零件筒（直径 31.7、斜口深 25.4–57.1 mm）：最初的 30×26×6，%s" % ("整个放得进去" if fits(30, 26, 6) else "放不进去"))
+    print("  现在的 62×26×6：怎么斜放都至少要 %.1f mm 深，筒最深处只有 %.1f mm，放不进去" % tilt(62, 26, 6))
     for size in ((60, 26, 6), (33, 33, 6)):
         print("    改成 %d×%d×%d：%s" % (size + ("放得进去" if fits(*size) else "放不进去",)))
 
@@ -192,7 +193,6 @@ def cost():
     # 名称：(物料低, 物料高, 工时和检验, 良率, 开模和工装, 摊到多少件)
     items = {
         "P1 探头头部（年产 1 万）": (12, 25, 6, 0.95, 250000, 20000),
-        "C1 胶囊（年产 100 万颗）": (0.8, 1.8, 0.3, 0.90, 1500000, 2000000),
         "G1 滤头（年产 2 万）": (10, 22, 4, 0.92, 300000, 40000),
         "R1 日常版机身（年产 5 千）": (260, 420, 45, 0.97, 600000, 10000),
         "工业版整机（年产 200 台）": (9000, 16000, 2500, 0.98, 500000, 400),
@@ -200,6 +200,19 @@ def cost():
     for name, (lo, hi, lab, y, tool, n) in items.items():
         a, b = ((m + lab) / y + tool / n for m in (lo, hi))
         print("  %s：%s – %s" % (name, money(a), money(b)))
+    print("  C1 胶囊：见 calc/observe.py 第十一节（逐项估）")
+
+
+def tilt(a, b, c, d=31.7, h=57.1):
+    """长 a 的板（b 宽 c 厚）斜着放：直径 d、深 h（按最深一侧算，偏宽松）里最少要多深。"""
+    t = np.radians(np.linspace(0, 45, 901))
+    best = 1e9
+    for w, k in ((c, b), (b, c)):               # w 在倾斜平面内，k 垂直于它
+        room = math.sqrt(d * d - k * k)
+        ok = a * np.sin(t) + w * np.cos(t) <= room
+        if ok.any():
+            best = min(best, float((a * np.cos(t) + w * np.sin(t))[ok].min()))
+    return best, h
 
 
 def money(x):
