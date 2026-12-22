@@ -63,6 +63,13 @@ J4,GH1.25-4P_DN4,RWC_Base_A:Conn_01x04_MountingPin,/,2,Pin_2,passive,WAIST_USB_D
 J4,GH1.25-4P_DN4,RWC_Base_A:Conn_01x04_MountingPin,/,3,Pin_3,passive,WAIST_USB_DP,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
 J4,GH1.25-4P_DN4,RWC_Base_A:Conn_01x04_MountingPin,/,4,Pin_4,passive,WAIST_USB_GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
 J4,GH1.25-4P_DN4,RWC_Base_A:Conn_01x04_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,1,Pin_1,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,2,Pin_2,passive,+5V,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,3,Pin_3,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,4,Pin_4,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,5,Pin_5,passive,I2C_SDA,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,6,Pin_6,passive,I2C_SCL,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
+J5,GH1.25-6P_W54,RWC_Base_A:Conn_01x06_MountingPin,/,MP,MountPin,passive,GND,generic-connector-draft,Connector_JST:JST_GH_BM06B-GHS-TBT_1x06-1MP_P1.25mm_Vertical
 L1,2.2uH,Device:L,/,1,1,passive,Net-(L1-Pad1),verified-core-board-lib,Inductor_SMD:L_1008_2520Metric
 L1,2.2uH,Device:L,/,2,2,passive,+3V3,verified-core-board-lib,Inductor_SMD:L_1008_2520Metric
 R1,0R,Device:R,/,1,,passive,WAIST_USB_GND,verified-core-board-lib,Resistor_SMD:R_0402_1005Metric

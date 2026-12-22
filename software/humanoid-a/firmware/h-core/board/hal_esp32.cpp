@@ -188,17 +188,24 @@ void HalEsp32::pulse_latch_rst() {
   in1_valid_ = false;
 }
 
-bool HalEsp32::efuse_fault(int port) {
+bool HalEsp32::read_in1() {
   uint32_t now = millis();
   if (!in1_valid_ || now - in1_ms_ >= 5) {            // 四个口共用一次读，5 ms 内复用
     in1_ms_ = now;
     in1_valid_ = true;
     uint8_t v;
-    if (raw_read(board::EXP_ADDR, board::EXP_IN1, &v, 1)) in1_ = v;
-    else in1_ = 0x00;                                 // 读不到扩展口：按全部故障处理（宁可断电）
+    in1_ok_ = raw_read(board::EXP_ADDR, board::EXP_IN1, &v, 1);
+    in1_ = in1_ok_ ? v : 0x00;                        // 读不到扩展口：按全部故障处理（宁可断电）
   }
+  return in1_ok_;
+}
+
+bool HalEsp32::efuse_fault(int port) {
+  read_in1();
   return !(in1_ & (1u << port));
 }
+
+int HalEsp32::rail12() { return read_in1() ? (in1_ >> 7) & 1 : -1; }
 
 // ------------------------------------------------------------------ 舵机总线
 size_t HalEsp32::bus_txrx(int bus, const uint8_t* tx, size_t n, uint8_t* rx, size_t rxmax, uint32_t timeout_us) {
@@ -293,7 +300,7 @@ bool HalEsp32::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf
 
 // ------------------------------------------------------------------ 机身
 bool HalEsp32::estop() {
-  bool es = gpio_get_level(G(board::ESTOP_SENSE)) == 1;
+  bool es = gpio_get_level(G(board::ESTOP_SENSE)) == 0;      // 低 = 按下或断线
   if (es) { mux_ch_ = -1; in1_valid_ = false; }       // 急停经硬件门拉低 ~RST_SYS，同步复位 TCA9546A
   return es;
 }

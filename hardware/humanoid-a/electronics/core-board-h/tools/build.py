@@ -38,8 +38,8 @@ CORE_BOARD_DIR = os.environ.get(
 SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Core_H.kicad_sym")
 
 PROJECT = "core-board-h"
-DATE = "2026-12-18"
-REV = "H-draft-0.2"
+DATE = "2026-12-22"
+REV = "H-draft-0.3"
 COMPANY = "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Core Board H"
 BANNER = (
@@ -1074,26 +1074,27 @@ def build_root(sh, port_sheet):
 
     # ---------------- 4: Body Signals (ESTOP, VBAT, CONFIRM, RGB LED) ------
     b.block(15.24, 347.98, 294.64, 403.86, "4  Body Signals: ESTOP, VBAT ADC, Confirm Btn & RGB LED")
-    # J7: ESTOP_IN, VBAT_IN, GND (W07b from power board J9)
+    # J7: ESTOP_OK_IN, VBAT_IN, GND (W07b from power board J9)
     j7 = b.U("J03", "J7", 30.48, 370.84, mirror="y", f="a", value="GH1.25-3P_PWR_SIG",
-             note="W07b from power board J9 (pre-ESTOP VBAT + ESTOP sense)")
-    b.stub_lab(j7, 1, "ESTOP_IN", 5.08)
+             note="W07b from power board J9 (1:ESTOP_OK high = released, 2:pre-ESTOP VBAT, 3:GND); "
+                  "pair with P-draft-0.3")
+    b.stub_lab(j7, 1, "ESTOP_OK_IN", 5.08)
     b.stub_lab(j7, 2, "VBAT_IN", 5.08)
     b.gnd(*j7.P(3))
     b.gnd(*j7.P("MP"))
-    # ESTOP_IN -> ESD + 1k + 100k PD + 100n -> ESTOP_SENSE (high = pressed)
-    ex, ey = 58.42, 365.76
-    b.lab("ESTOP_IN", ex, ey, "L")
+    # ESTOP_OK_IN -> ESD + 1k + 100k PD + 100n -> ESTOP_OK (high = released, low or open wire = pressed)
+    ex, ey = 60.96, 365.76
+    b.lab("ESTOP_OK_IN", ex, ey, "L")
     b.w((ex, ey), (ex + 7.62, ey))
     b.Dv("ESD5Z", "D3", ex + 5.08, ey, f="r")
     b.gnd(ex + 5.08, ey + 7.62)
     b.Rh("R13", "1k", ex + 7.62, ey, f="a")
-    b.w((ex + 15.24, ey), (ex + 33.02, ey))
-    b.Rv("R14", "100k", ex + 20.32, ey, f="r", note="Open wire reads LOW; verify active-high hazard")
-    b.gnd(ex + 20.32, ey + 7.62)
-    b.Cv("C14", "100n", ex + 27.94, ey, f="r")
-    b.gnd(ex + 27.94, ey + 7.62)
-    b.lab("ESTOP_SENSE", ex + 33.02, ey, "R")
+    b.w((ex + 15.24, ey), (ex + 38.1, ey))
+    b.Rv("R14", "100k", ex + 22.86, ey, f="r", note="Open W07b or unpowered power board reads LOW = pressed")
+    b.gnd(ex + 22.86, ey + 7.62)
+    b.Cv("C14", "100n", ex + 33.02, ey, f="r")
+    b.gnd(ex + 33.02, ey + 7.62)
+    b.lab("ESTOP_OK", ex + 38.1, ey, "R")
     # VBAT_IN -> 100k / 22k -> VBAT_ADC (12.6 V -> 2.27 V)
     vx, y_vb = 58.42, 386.08
     b.lab("VBAT_IN", vx, y_vb, "L")
@@ -1159,7 +1160,7 @@ def build_root(sh, port_sheet):
         25: "SYS_ARM",     # GPIO48 (new draft assignment from spare)
         27: "IO0_BOOT",
         31: "DET_P1", 32: "DET_P2", 33: "DET_P3", 34: "DET_P4",
-        35: "ESTOP_SENSE",
+        35: "ESTOP_OK",    # GPIO42: high = released, low = pressed
         36: "U0RXD", 37: "U0TXD",
         38: "LATCH_RST",   # GPIO2 (new draft assignment from spare)
         39: "VBAT_ADC",
@@ -1217,7 +1218,7 @@ def build_root(sh, port_sheet):
 
     # ---------------- 6: Reset Gate, TCA9535 (0x21), TCA9546A (0x70) -------
     b.block(185.42, 177.8, 342.9, 342.9, "6  Reset Gate, TCA9535 (0x21) & TCA9546A (0x70)")
-    # MAX809S -> U9 (~POR & SYS_ARM) -> U10 (~RST_SYS = RST_A & ~ESTOP_SENSE)
+    # MAX809S -> U9 (RST_A = ~POR & SYS_ARM) -> U10 (Y = IN2 ? IN0 : IN1, so ~RST_SYS = RST_A & ESTOP_OK)
     u8 = b.U("MAX809", "U8", 203.2, 203.2, f="top")
     b.v33(*u8.P(3))
     b.gnd(*u8.P(1))
@@ -1228,10 +1229,11 @@ def build_root(sh, port_sheet):
     b.v33(*u9.P(5))
     b.gnd(*u9.P(3))
     u10 = b.U("LVC1G97", "U10", 287.02, 205.74, f="top")
-    b.w(u9.P(4), u10.P(1))
-    b.lab("RST_A", 261.62, u9.P(4)[1], "R")
-    b.gnd(*u10.P(3), rot=270)
-    b.stub_lab(u10, 6, "ESTOP_SENSE", 5.08)
+    x_ra = 261.62
+    b.w(u9.P(4), (x_ra, u9.P(4)[1]), (x_ra, u10.P(3)[1]), u10.P(3))
+    b.lab("RST_A", x_ra + 1.27, u10.P(3)[1], "R")
+    b.gnd(*u10.P(1), rot=270)
+    b.stub_lab(u10, 6, "ESTOP_OK", 5.08)
     b.v33(*u10.P(5))
     b.gnd(*u10.P(2))
     b.stub_lab(u10, 4, "~{RST_SYS}", 7.62)
@@ -1255,12 +1257,22 @@ def build_root(sh, port_sheet):
         (4, "P1_EN5"), (5, "P2_EN5"), (6, "P3_EN5"), (7, "P4_EN5"),
         (8, "P1_EN12"), (9, "P2_EN12"), (10, "P3_EN12"), (11, "P4_EN12"),
         (13, "P1_FLT_N"), (14, "P2_FLT_N"), (15, "P3_FLT_N"), (16, "P4_FLT_N"),
-        (17, "LED_R"), (18, "LED_G"), (19, "LED_B"), (20, "EXP_P17"),
+        (17, "LED_R"), (18, "LED_G"), (19, "LED_B"), (20, "RAIL12_OK"),
     ]
     for pin, net in exp_nets:
         b.stub_lab(u6, pin, net, 5.08)
-    b.Rv("R38", "100k", u6.P(20)[0] + 5.08, u6.P(20)[1], f="r")
-    b.gnd(u6.P(20)[0] + 5.08, u6.P(20)[1] + 7.62)
+    # P1.7: +12V (after J1) present? 180k / 100k: 12.6 V -> 4.50 V, 9.0 V -> 3.21 V, 5.5 V pin limit <-> 15.4 V
+    rx, ry = 271.78, 297.18
+    b.lab("RAIL12_OK", rx - 7.62, ry, "L")
+    b.w((rx - 7.62, ry), (rx + 12.7, ry))
+    b.v12(rx, ry - 7.62)
+    b.Rv("R40", "180k", rx, ry - 7.62, f="r", note="1%, +12V sense divider top (0.045 mA @ 12.6 V)")
+    b.Rv("R38", "100k", rx, ry, f="r", note="1%, +12V sense divider bottom; also defines P1.7 low without 12 V")
+    b.gnd(rx, ry + 7.62)
+    b.Cv("C31", "10n", rx + 12.7, ry, f="r", note="0.64 ms filter with R38/R40")
+    b.gnd(rx + 12.7, ry + 7.62)
+    b.text("RAIL12_OK = +12V x 100k / 280k (R38, R40, C31) -> U6 P1.7, input only:\n"
+           "12.6 V -> 4.50 V, 9.0 V -> 3.21 V; high above 6.5 V, low below 2.8 V.", 259.08, 309.88)
 
     # TCA9546A (0x70: A0=A1=A2=GND; ~RESET=~{RST_SYS})
     u7 = b.U("TCA9546", "U7", 302.26, 264.16, f="top")
@@ -1280,13 +1292,15 @@ def build_root(sh, port_sheet):
     # Decoupling + test points + mounting holes
     b.decouple(195.58, 314.96, [("C22", "100n"), ("C23", "100n"), ("C24", "100n"), ("C25", "100n"), ("C26", "100n")])
     b.text("C22-C26: U6, U7, U8, U9, U10 VCC", 259.08, 317.5)
-    b.text("~{RST_SYS} = ~{POR} & SYS_ARM & ~{ESTOP_SENSE} (also resets TCA9546A)", 190.5, 332.74)
+    b.text("~{RST_SYS} = ~{POR} & SYS_ARM & ESTOP_OK (low clears all 4 port latches, also resets TCA9546A).\n"
+           "E-STOP path 2: works without firmware. Path 1 is Q3 on the power board (+12V off); firmware compares both.",
+           190.5, 330.2)
 
     # ---------------- 7: Test Points & Mounting Holes ----------------------
     b.block(299.72, 347.98, 469.9, 403.86, "7  Test Points & Mounting Holes")
     for i, (ref, net) in enumerate((
         ("TP1", "U0TXD"), ("TP2", "U0RXD"), ("TP3", "EN"), ("TP4", "IO0_BOOT"),
-        ("TP5", "~{EXP_INT}"), ("TP6", "EXP_P17"), ("TP7", "~{RST_SYS}"),
+        ("TP5", "~{EXP_INT}"), ("TP6", "RAIL12_OK"), ("TP7", "~{RST_SYS}"),
     )):
         b.tp(ref, net, 309.88 + i * 20.32, 360.68)
     for i, (ref, rail) in enumerate((("TP8", "+12V"), ("TP9", "+5V"), ("TP10", "+3V3"), ("TP11", "GND"))):

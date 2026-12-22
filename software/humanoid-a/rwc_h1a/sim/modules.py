@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import math
 
-from .. import kin
+from .. import guard, kin
+from ..ident import HF_GUARD
 from ..proto import frame as F
+from .world import Ring
 
 G = 9.81
 
@@ -17,10 +19,11 @@ def min_jerk(s):
 class Run:
     """一个正在执行的动作。"""
 
-    def __init__(self, call_id, action, deadline_t):
+    def __init__(self, call_id, action, deadline_t, caller="agent"):
         self.call_id = call_id
         self.action = action
         self.deadline_t = deadline_t
+        self.caller = caller
         self.status = None          # done / aborted / failed
         self.code = F.OK
         self.result = {}
@@ -206,10 +209,17 @@ RATED = (1.57, 0.98, 0.98, 0.98, 0.98)   # S1 用 STS3250（16 kg·cm 标称）�
 
 
 class ArmSim(JointSim):
+    TOUCH_DEG, TOUCH_LAG = 8.0, 0.2      # 动着的时候，实测落后规划超过 8° + 0.2 s × 角速度：当作碰到东西
+    PUSH_DEG = 6.0                       # 底盘开着时，停着的手臂被顶偏超过 6°：当作碰到东西
+    FOLD_DEG_S = 45.0                    # 低电收臂的峰值角速度
+
     def __init__(self, core, port, m, side):
         super().__init__(core, port, m, kin.POSES["rest"], [Servo(i + 1, RATED[i], j) for i, j in enumerate(kin.JOINTS)])
         self.side = side
         self.dq = [0.0] * 5
+        self.sag = [0.0] * 5             # 停稳时规划和实测差多少（自重下垂），底盘开着时不更新
+        self.moving = False
+        self.fold = ""                   # 低电收臂："busy" 正在收、"done" 收好了
         self.teach_on = False
         self.teach_button = False
 
@@ -247,6 +257,7 @@ class ArmSim(JointSim):
             self.T = max(a["duration_ms"] / 1000.0, 1.875 * d / max(a["speed"], 1.0), 0.2)
             self.t = 0.0
             self.settle = ""
+            self.moving = True
             return None
         if action == "teach_mode":
             self.teach_on = bool(a["on"])
@@ -258,6 +269,8 @@ class ArmSim(JointSim):
         self.q1 = list(self.q)
         self.T = 0.0
         self.dq = [0.0] * 5
+        self.moving = False
+        self.fold = ""
         if not self.teach_button:
             self.hold()
             self.start_settle("hold")
@@ -265,6 +278,47 @@ class ArmSim(JointSim):
     def relax(self):
         super().relax()
         self.settle = ""
+        self.moving = False
+        self.fold = ""
+
+    def start_fold(self):
+        """电快没了：慢慢把手臂垂到身侧，再断力。腕转（s5）不用动。"""
+        self.q0 = list(self.q)
+        self.q1 = list(kin.POSES["down"][:4]) + [self.q[4]]
+        self.T = max(1.875 * max(abs(x - y) for x, y in zip(self.q0, self.q1)) / self.FOLD_DEG_S, 0.2)
+        self.t = 0.0
+        self.settle = ""
+        self.moving = True
+        self.fold = "busy"
+
+    def touched(self):
+        """有没有关节碰到东西：返回说明，没有返回空。"""
+        for k, s in enumerate(self.servos):
+            if not s.torque_on or s.lost or s.dead:
+                continue
+            off = self.q[k] - self.qm[k]
+            if self.moving and abs(off) > self.TOUCH_DEG + self.TOUCH_LAG * abs(self.dq[k]):
+                return f"{s.joint} 碰到东西或卡住了：该到 {self.q[k]:.1f}°，实际 {self.qm[k]:.1f}°"
+            if not self.moving and self.core.base_moving() and abs(off - self.sag[k]) > self.PUSH_DEG:
+                return f"{s.joint} 被顶偏了 {abs(off - self.sag[k]):.1f}°"
+        return ""
+
+    def watch_touch(self, dt):
+        why = self.touched()
+        if not why:
+            if not self.moving and not self.core.base_moving():
+                a = min(1.0, dt / 0.5)
+                self.sag = [g + (q - m - g) * a for g, q, m in zip(self.sag, self.q, self.qm)]
+            return
+        for k in range(5):                               # 松开：停在实测位置，不再顶着
+            if abs(self.q[k] - self.qm[k]) > self.TOL:
+                self.q[k] = self.qm[k]
+        was = self.moving
+        self.q1, self.dq, self.moving, self.fold, self.settle = list(self.q), [0.0] * 5, False, "", ""
+        self.sag = [q - m for q, m in zip(self.q, self.qm)]
+        if was and self.run and self.run.status is None:
+            self.run.finish("failed", F.E_BLOCKED, detail=why)
+        self.core.arm_touched(f"{'右' if self.side == 'right' else '左'}臂 {why}")
 
     def press_teach(self, down: bool):
         self.teach_button = down
@@ -297,7 +351,7 @@ class ArmSim(JointSim):
             qn = [v * (1 - min(1.0, dt * 0.8)) if k in (0, 2, 3) else v for k, v in enumerate(self.qm)]
             self.dq = [(b - a) / dt for a, b in zip(self.qm, qn)]
             self.qm = qn
-        elif self.run and self.run.action == "move_joints" and self.run.status is None and not self.settle:
+        elif self.moving:
             self.t += dt
             s = min_jerk(self.t / self.T)
             qn = [a + (b - a) * s for a, b in zip(self.q0, self.q1)]
@@ -305,54 +359,145 @@ class ArmSim(JointSim):
             self.q = qn
             if self.t >= self.T:
                 self.dq = [0.0] * 5
+                self.moving = False
                 self.start_settle("arrive")
+                self.fold = self.fold and "done"
         else:
             self.dq = [0.0] * 5
         self.follow(dt, lambda: {"q": list(self.qm)})
+        if self.torque:
+            self.watch_touch(dt)
         for s, t in zip(self.servos, self.torques()):
             s.step(dt, t)
 
 
 # ------------------------------------------------------------------ 底盘
 class BaseSim(ModSim):
+    """底盘（同固件 drive_base）。停车规则在 rwc_h1a/guard.py；位置按实测轮速算，不按指令算。"""
+    WHEEL_ACC = 560.0                      # mm/s²（轮缘）：轮舵机 ACC = 73
+    STALL_RIM, STALL_S = 20.0, 0.3         # 指令轮速 20 mm/s 以上、实测不到一半，持续 0.3 s：转不动
+    BLOCK_S, CLEAR_S = 3.0, 0.5            # 被挡住 3 s 就放弃；通了 0.5 s 才重新计时
+    IDLE_S = 1.5                           # 这么久没有离目标更近，也放弃
+    POS_TOL, YAW_TOL = 1.0, 0.4            # 到位：mm、度
+    V_MIN, W_MIN = 8.0, 2.5                # 最后一小段的最低速度：mm/s、度/秒
+    YAW_K = 180.0 / math.pi / kin.BASE_R   # 轮缘 mm → 度
+
     def __init__(self, core, port, m):
         super().__init__(core, port, m)
-        self.pose = [0.0, 0.0, 0.0]        # 里程计 x, y（mm）, yaw（度）
-        self.v = [0.0, 0.0, 0.0]           # 车体系 vx, vy, wz
+        self.pose = [0.0, 0.0, 0.0]        # 里程计 x, y（mm）, yaw（度）：按实测轮速累计
+        self.v = [0.0, 0.0, 0.0]           # 发给轮子的车体速度 vx, vy, wz
+        self.vm = [0.0, 0.0, 0.0]          # 实测车体速度
+        self.rim = [0.0] * 4               # 各轮实际的轮缘速度
         self.cmd = [0.0, 0.0, 0.0]
         self.accel = 400.0
         self.ttl = 0.0
-        self.plan = None
+        self.goal = None                   # move_relative 的目标和进度
         self.servos = [Servo(11 + k, 0.98, f"w{k + 1}") for k in range(4)]
-        self.still_s = 1e9                 # 轮子停住多久了
+        self.stall_s = [0.0] * 4
+        self.blocked_s = self.clear_s = 0.0
+        self.still_s = 1e9                 # 指令速度为零多久了
         self.tilt = 0.0
         self.tilt_dir = 0.0
         self.imu = True
         self.braked = True
         self.warned = False
+        # 感知系统
+        self.ring = Ring(core.world)
+        self.fitted = bool(core.ports[port].record[0x43] & HF_GUARD)
+        if not self.fitted:
+            self.ring.alive = False
+        self.block = None                  # 最近读到的寄存器块
+        self.t_on, self.t_seq, self.t_poll = 0.0, 0.0, 0.02
+        self.was_ready = False
+        self.bench_s = 0.0                 # 检修模式还剩多久：感知系统不参与，限速
+        self._sense(0.0)
+
+    # ---------------- 感知系统
+    def _sense(self, dt):
+        self.ring.step(dt, self.pose)
+        self.t_on, self.t_seq, self.t_poll = self.t_on + dt, self.t_seq + dt, self.t_poll + dt
+        self.bench_s = max(0.0, self.bench_s - dt)
+        if self.t_poll < 0.02:
+            return
+        self.t_poll = 0.0
+        raw = self.ring.read()
+        b = guard.parse(raw) if raw else None
+        if b is not None and (self.block is None or b.seq != self.block.seq):
+            self.block, self.t_seq, self.fitted = b, 0.0, True
+            self.was_ready = self.was_ready or b.usable
+
+    @property
+    def guard_state(self):
+        b = self.block
+        if not self.fitted:
+            return "none"
+        if b is None or self.t_seq > guard.STALE_S or not b.usable:
+            return "starting" if not self.was_ready and self.t_on < guard.BOOT_S else "fault"
+        return "ok" if b.ranging else "limited"
+
+    def unready(self):
+        """感知系统不能用时的 (错误码, 原因)；能开车返回 None。"""
+        st = self.guard_state
+        if self.bench_s > 0.0 or st in ("none", "ok", "limited"):
+            return None
+        if st == "starting":
+            return F.E_NOT_READY, "感知系统还在启动（每次上电约 3 s），稍等再开"
+        lost = self.block is None or self.t_seq > guard.STALE_S
+        return F.E_NOT_READY, "感知系统没有应答，不能开车" if lost else f"感知系统：{guard.fault_text(self.block)}，不能开车"
+
+    def power_cycled(self):
+        self.ring.restart()
+        self.block, self.was_ready, self.t_on, self.t_seq = None, False, 0.0, 0.0
+
+    def seen(self):
+        """给停车规则用的寄存器块；没装感知系统、检修模式时是 None（限速）。"""
+        return None if self.bench_s > 0.0 or self.guard_state == "none" else self.block
+
+    def refuse(self, action, a, caller):
+        """开车之前先问一次：感知系统好不好，那个方向现在能不能走。返回 (错误码, 原因) 或 None。"""
+        if action == "move_relative":
+            t = max(math.hypot(a["dx"], a["dy"]) / a["speed"], abs(a["dyaw"]) / a["yaw_rate"], 1e-3)
+            v = (a["dx"] / t, a["dy"] / t, a["dyaw"] / t)
+        else:
+            v = (a["vx"], a["vy"], a["wz"])
+        if not any(v):
+            return None
+        no = self.unready()
+        if no:
+            return no
+        scale, *why = guard.limit(self.seen(), *v, caller == "human")
+        return (F.E_BLOCKED, guard.text(*why)) if scale <= 0.0 else None
+
+    # ---------------- 动作
+    def moving(self):
+        return any(self.v) or self.goal is not None or any(self.cmd)
 
     def props(self):
-        p = {"odom_x": self.pose[0], "odom_y": self.pose[1], "odom_yaw": self.pose[2], "vx": self.v[0], "vy": self.v[1],
-             "wz": self.v[2], "tilt": self.tilt if self.imu else 0.0, "tilt_dir": self.tilt_dir, "imu_present": self.imu,
-             "busy": bool(self.run and self.run.status is None)}
+        b, on = self.block, self.guard_state in ("ok", "limited")
+        p = {"odom_x": self.pose[0], "odom_y": self.pose[1], "odom_yaw": self.pose[2], "vx": self.vm[0], "vy": self.vm[1],
+             "wz": self.vm[2], "tilt": self.tilt if self.imu else 0.0, "tilt_dir": self.tilt_dir, "imu_present": self.imu,
+             "busy": bool(self.run and self.run.status is None), "guard": self.guard_state,
+             "edge": b.edge if on else None, "bump": b.bump if on else None}
+        for k, sfx in enumerate(("r", "fr", "f", "fl", "l", "bl", "b", "br")):
+            p[f"free_{sfx}"] = b.free[2 * k] * guard.UNIT_MM if on and b.ranging else None
         for k, s in enumerate(self.servos):
             p[f"temp_w{k + 1}"] = s.temp
             p[f"load_w{k + 1}"] = s.load
         return p
 
     def begin(self, action, a, run):
+        self.blocked_s = self.clear_s = 0.0
         if action == "move_relative":
-            dist = math.hypot(a["dx"], a["dy"])
-            acc = min(self.core.limit_value(self.port, "accel_max", 800.0), 800.0) * 0.5
-            vmax = a["speed"]
-            wmax = a["yaw_rate"]
-            T = max(_trap_time(dist, vmax, acc), _trap_time(abs(a["dyaw"]), wmax, acc / kin.BASE_R * 180 / math.pi), 0.3)
-            self.plan = {"t": 0.0, "T": T, "dx": a["dx"], "dy": a["dy"], "dyaw": a["dyaw"], "start": list(self.pose),
-                         "s_prev": 0.0}
+            x, y, yaw = self.pose
+            c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+            self.goal = {"x": x + a["dx"] * c - a["dy"] * s, "y": y + a["dx"] * s + a["dy"] * c, "yaw": yaw + a["dyaw"],
+                         "v": a["speed"], "w": a["yaw_rate"], "from": list(self.pose), "best": 1e9, "idle": 0.0,
+                         "acc": min(self.core.limit_value(self.port, "accel_max", 800.0), 800.0) * 0.5}
+            self.cmd = [0.0, 0.0, 0.0]
             self.braked = False
             return None
         if action == "set_velocity":
-            self.plan = None
+            self.goal = None
             self.cmd = [a["vx"], a["vy"], a["wz"]]
             self.accel = a["accel"]
             self.ttl = a["ttl_ms"] / 1000.0
@@ -361,87 +506,130 @@ class BaseSim(ModSim):
         return F.E_UNKNOWN_ITEM, action
 
     def halt(self):
-        self.plan = None
+        self.goal = None
         self.cmd = [0.0, 0.0, 0.0]
-        self.v = [0.0, 0.0, 0.0]       # 舵机上力刹住（模拟里直接停）
+        self.v = [0.0, 0.0, 0.0]           # 轮子上力刹住：按 WHEEL_ACC 减速
         self.braked = True
         self.hold()
 
     def relax(self):
         super().relax()
-        self.plan = None
+        self.goal = None
         self.cmd = [0.0, 0.0, 0.0]
-        self.braked = False            # 断电：自由轮，靠滚动阻力停（计算书第 11 节：0.39 m/s²）
+        self.v = [0.0, 0.0, 0.0]
+        self.bench_s = 0.0
+        self.braked = False                # 断电：自由轮，靠滚动阻力停（计算书第 11 节：0.39 m/s²）
 
-    def step(self, dt):
-        if self.plan is not None:
-            pl = self.plan
-            pl["t"] += dt
-            s = _trap_s(pl["t"] / pl["T"])
-            ds = s - pl["s_prev"]
-            pl["s_prev"] = s
-            y0 = math.radians(pl["start"][2])
-            wx = pl["dx"] * math.cos(y0) - pl["dy"] * math.sin(y0)
-            wy = pl["dx"] * math.sin(y0) + pl["dy"] * math.cos(y0)
-            self.pose[0] += wx * ds
-            self.pose[1] += wy * ds
-            self.pose[2] += pl["dyaw"] * ds
-            yaw = math.radians(self.pose[2])
-            vxw, vyw = wx * ds / dt, wy * ds / dt
-            self.v = [vxw * math.cos(yaw) + vyw * math.sin(yaw), -vxw * math.sin(yaw) + vyw * math.cos(yaw), pl["dyaw"] * ds / dt]
-            if pl["t"] >= pl["T"]:
-                self.plan = None
-                self.v = [0.0, 0.0, 0.0]
-                if self.run and self.run.status is None:
-                    self.run.finish("done", odom=list(self.pose))
+    def stop_for(self, ev, code, why):
+        """保护性停车：这次动作算失败，说明原因和走了多远，再发事件。"""
+        if self.run and self.run.status is None:
+            walked = ""
+            if self.goal is not None:
+                walked = f"（已走 {math.hypot(self.pose[0] - self.goal['from'][0], self.pose[1] - self.goal['from'][1]):.0f} mm）"
+            self.run.finish("failed", code, detail=why + walked)
+            self.core.flush(self.port, self.run)
+        self.halt()
+        if ev:
+            self.core.port_event(self.port, ev, why=why)
+
+    def _toward_goal(self, dt):
+        """离目标还差多少，这一拍想要的车体速度。到了、走不动了就收尾，返回 None。"""
+        g = self.goal
+        ex, ey, ew = g["x"] - self.pose[0], g["y"] - self.pose[1], g["yaw"] - self.pose[2]
+        d, w = math.hypot(ex, ey), abs(ew)
+        if d <= self.POS_TOL and w <= self.YAW_TOL:
+            self.halt()
+            if self.run and self.run.status is None:
+                self.run.finish("done", odom=list(self.pose))
+            return None
+        left = d + w / self.YAW_K
+        g["idle"] = 0.0 if self.blocked_s > 0.0 else g["idle"] + dt
+        if left < g["best"] - 1.0:
+            g["best"], g["idle"] = left, 0.0
+        if g["idle"] >= self.IDLE_S:
+            self.stop_for("", F.E_TIMEOUT, f"没走到位：还差 {d:.0f} mm、{w:.0f}°")
+            return None
+        # 平移和转动同时到：谁慢就按谁的时间走
+        tv = d / max(self.V_MIN, guard.approach(d, g["v"], g["acc"])) if d > self.POS_TOL else 0.0
+        tw = w / max(self.W_MIN, guard.approach(w, g["w"], g["acc"] * self.YAW_K)) if w > self.YAW_TOL else 0.0
+        t = max(tv, tw)
+        c, s = math.cos(math.radians(self.pose[2])), math.sin(math.radians(self.pose[2]))
+        return [(ex * c + ey * s) / t, (-ex * s + ey * c) / t, ew / t]
+
+    def _drive(self, dt):
+        if self.goal is not None:
+            want, acc = self._toward_goal(dt), self.goal["acc"] if self.goal else 0.0
+            if want is None:
+                return
         else:
+            want, acc = self.cmd, self.accel
             if self.run and self.run.action == "set_velocity" and self.run.status is None:
                 self.ttl -= dt
-                if self.ttl <= 0:
-                    self.cmd = [0.0, 0.0, 0.0]
-            a_lin = self.accel * dt
-            a_ang = self.accel / kin.BASE_R * 180 / math.pi * dt
-            if not self.braked and self.cmd == [0.0, 0.0, 0.0] and not (self.run and self.run.status is None):
-                a_lin = 390.0 * dt                         # 自由轮滑行减速度
-            for k, step in enumerate((a_lin, a_lin, a_ang)):
-                d = self.cmd[k] - self.v[k]
-                self.v[k] += max(-step, min(step, d))
-            yaw = math.radians(self.pose[2])
-            self.pose[0] += (self.v[0] * math.cos(yaw) - self.v[1] * math.sin(yaw)) * dt
-            self.pose[1] += (self.v[0] * math.sin(yaw) + self.v[1] * math.cos(yaw)) * dt
-            self.pose[2] += self.v[2] * dt
-            if self.run and self.run.action == "set_velocity" and self.run.status is None and self.ttl <= 0 \
-                    and all(abs(v) < 1e-6 for v in self.v):
-                self.run.finish("done", reason="ttl")
+                if self.ttl <= 0.0:                        # 没有新指令了：尽快停，不按人给的加速度慢慢停
+                    self.cmd = want = [0.0, 0.0, 0.0]
+                    if not any(self.v):
+                        self.run.finish("done", reason="ttl")
+        if not any(want) and not any(self.v):
+            return
+        no = self.unready()
+        if no:
+            return self.stop_for("guard_lost", no[0], no[1])
+        was = math.hypot(self.v[0], self.v[1]) + abs(self.v[2]) / self.YAW_K
+        new = []
+        for k in range(3):                                 # 加速按给定的加速度，减速按刹车
+            a = (acc if abs(want[k]) > abs(self.v[k]) else guard.STOP_ACC) * dt * (self.YAW_K if k == 2 else 1.0)
+            new.append(self.v[k] + max(-a, min(a, want[k] - self.v[k])))
+        human = bool(self.run and self.run.caller == "human")
+        scale, why, side, room = guard.limit(self.seen(), *new, human)
+        if why in (guard.EDGE, guard.BUMP, guard.LIFTED):
+            return self.stop_for("bump" if why == guard.BUMP else "edge", F.E_BLOCKED, guard.text(why, side, room))
+        now = math.hypot(new[0], new[1]) + abs(new[2]) / self.YAW_K
+        if now > 1e-6:
+            f = min(1.0, max(scale, (was - guard.STOP_ACC * dt) / now))
+            new = [v * f for v in new]
+        self.v = [0.0 if abs(v) < 1e-6 else v for v in new]
+        if why == guard.BLOCKED:
+            self.blocked_s, self.clear_s = self.blocked_s + dt, 0.0
+            if self.goal is not None and self.blocked_s >= self.BLOCK_S:
+                return self.stop_for("", F.E_BLOCKED, guard.text(why, side, room))
+        else:
+            self.clear_s += dt
+            if self.clear_s >= self.CLEAR_S:
+                self.blocked_s = 0.0
+
+    def step(self, dt):
+        self._sense(dt)
+        self._drive(dt)
+        # 轮子跟着指令走；没应答的按最后收到的速度一直转，卡住的不转，断了力的靠滚动阻力慢下来
+        cmd = kin.wheel_speeds(*self.v)
+        step = (self.WHEEL_ACC if self.torque else 276.0) * dt
+        for k, s in enumerate(self.servos):
+            if s.stuck:
+                self.rim[k] = 0.0
+            elif not (s.dead and self.torque):
+                goal = cmd[k] if s.torque_on else 0.0
+                self.rim[k] += max(-step, min(step, goal - self.rim[k]))
+        self.vm = list(kin.body_velocity(self.rim))
+        yaw = math.radians(self.pose[2])
+        self.pose[0] += (self.vm[0] * math.cos(yaw) - self.vm[1] * math.sin(yaw)) * dt
+        self.pose[1] += (self.vm[0] * math.sin(yaw) + self.vm[1] * math.cos(yaw)) * dt
+        self.pose[2] += self.vm[2] * dt
+        for k, s in enumerate(self.servos):
+            hard = abs(cmd[k]) >= self.STALL_RIM and self.rim[k] * math.copysign(1.0, cmd[k]) < 0.5 * abs(cmd[k])
+            hard = hard and not s.lost and s.torque_on
+            self.stall_s[k] = self.stall_s[k] + dt if hard else 0.0
+            if self.stall_s[k] >= self.STALL_S:
+                self.stall_s = [0.0] * 4
+                self.stop_for("base_blocked", F.E_BLOCKED, f"轮子 {s.joint} 转不动")
+                break
         self.still_s = 0.0 if any(self.v) else self.still_s + dt
-        ws = kin.wheel_speeds(*self.v)
-        for s, w in zip(self.servos, ws):
+        for s, w in zip(self.servos, self.rim):
             s.step(dt, 0.08 + 0.0004 * abs(w))
         if self.imu and self.tilt > 5.0 and not self.warned:
             self.warned = True
             self.emit("tilt_warning", tilt=self.tilt)
         if self.tilt <= 4.0:
             self.warned = False
-
-
-def _trap_time(dist, vmax, acc):
-    """配合 _trap_s 的时间：峰值速度 = 4/3·D/T ≤ vmax，峰值加速度 = 16D/(3T²) ≤ acc。"""
-    if dist <= 0:
-        return 0.0
-    return max(4.0 * dist / (3.0 * vmax), math.sqrt(16.0 * dist / (3.0 * acc)))
-
-
-def _trap_s(u):
-    """归一化梯形：加速、匀速、减速各占 1/4、1/2、1/4（时间），返回走过的比例。"""
-    u = min(max(u, 0.0), 1.0)
-    a = 1 / 4
-    vm = 1 / (1 - a)                       # 曲线下面积为 1
-    if u < a:
-        return 0.5 * vm / a * u * u
-    if u < 1 - a:
-        return 0.5 * vm * a + vm * (u - a)
-    r = 1 - u
-    return 1 - 0.5 * vm / a * r * r
 
 
 # ------------------------------------------------------------------ 平行夹爪

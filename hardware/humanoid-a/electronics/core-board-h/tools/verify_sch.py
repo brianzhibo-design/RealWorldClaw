@@ -26,7 +26,10 @@ Checks:
   6. Gate-level DET hardware latch simulation extracted directly from the flattened
      KiCad schematic (POR, unseated, seated-unarmed, seated-armed, mid-run detach,
      bounce re-seat without MCU reset including cross-port LATCH_RST pulse,
-     proper re-arm, E-STOP, MCU soft-reset SYS_ARM=0, and pre-break switch open).
+     proper re-arm, E-STOP, MCU soft-reset SYS_ARM=0, pre-break switch open, and
+     ESTOP_OK low / wire open), all 8 input states of the reset gate
+     (~RST_SYS = ~POR & SYS_ARM & ESTOP_OK), and the RAIL12_OK divider levels.
+     Firmware polarity (GPIO42 low = pressed, TCA9535 P1.7 = input) is compared too.
   7. Netlist, pinout, and BOM export integrity against exports/*.csv (including LF-only).
 """
 import csv
@@ -53,6 +56,12 @@ DRAFT_BOM_STATUS = "DRAFT - unpriced / not merged into main BOM"
 
 # Documented allowlist for labels allowed to connect < 2 real pins (target: empty).
 LABEL_DEGREE_ALLOWLIST = set()
+
+# A mismatch inverts the e-stop input, so it is an error. False (warning only) is for a planned polarity change.
+FIRMWARE_POLARITY_STRICT = True
+
+# Accepted names of the GPIO42 constant in board_h1a.hpp
+ESTOP_CONSTS = ("ESTOP_OK", "ESTOP_SENSE", "PIN_ESTOP")
 
 # Known single-byte-verified power rails (global by power symbol Value).
 POWER_RAILS = {"+12V", "+5V", "+3V3", "GND"}
@@ -454,7 +463,7 @@ def _eval_latch_gate_level(data, port_idx):
     # Nets of interest
     n_por = net_of("U8", 2)
     n_arm = net_of("U1", 25)          # GPIO48 SYS_ARM
-    n_estop = net_of("U1", 35)        # GPIO42 ESTOP_SENSE
+    n_estop = net_of("U1", 35)        # GPIO42 ESTOP_OK (1 = released)
     n_det = net_of(p("U51"), 6)       # DET_FILT / DET_N
     n_pb = net_of(p("U13"), 6)        # PB_FILT
     n_lrst = net_of("U1", 38)         # GPIO2 LATCH_RST
@@ -502,10 +511,10 @@ def _eval_latch_gate_level(data, port_idx):
 
     state = {"q": 1, "prev_clk": 0}  # Start q=1 intentionally to prove POR forces it to 0!
 
-    def step(por_n, arm, estop, det_n, pb_n, lrst, en5, en12, ef12_pg=None):
+    def step(por_n, arm, estop_ok, det_n, pb_n, lrst, en5, en12, ef12_pg=None):
         vals = {
             "GND": 0, "+3V3": 1, "+5V": 1, "+12V": 1,
-            n_por: por_n, n_arm: arm, n_estop: estop, n_det: det_n,
+            n_por: por_n, n_arm: arm, n_estop: estop_ok, n_det: det_n,
             n_pb: pb_n, n_lrst: lrst, n_en5_mcu: en5, n_en12_mcu: en12,
         }
         vals[ff["Q"]] = state["q"]
@@ -556,59 +565,70 @@ def _eval_latch_gate_level(data, port_idx):
             "usb_oe_n": vals[n_usb_oe], "trip": vals[n_trip_src], "flt_n": flt_n,
         }
 
-    # (name, sequence of (por_n, arm, estop, det_n, pb_n, lrst, en5, en12), expected final dict)
+    # (name, sequence of (por_n, arm, estop_ok, det_n, pb_n, lrst, en5, en12), expected final dict)
     scenarios = [
-        ("1_POR_seated_with_glitch", [(0, 0, 0, 0, 0, 1, 1, 1), (0, 0, 0, 0, 0, 0, 0, 0)],
+        ("1_POR_seated_with_glitch", [(0, 0, 1, 0, 0, 1, 1, 1), (0, 0, 1, 0, 0, 0, 0, 0)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 0, "flt_n": 1}),
-        ("2_unseated_arm_attempt", [(1, 1, 0, 1, 0, 0, 0, 0), (1, 1, 0, 1, 0, 1, 0, 0), (1, 1, 0, 1, 0, 0, 1, 1)],
+        ("2_unseated_arm_attempt", [(1, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 1, 0, 0), (1, 1, 1, 1, 0, 0, 1, 1)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
-        ("3_seated_unarmed", [(1, 1, 0, 0, 0, 0, 0, 0), (1, 1, 0, 0, 0, 0, 1, 1)],
+        ("3_seated_unarmed", [(1, 1, 1, 0, 0, 0, 0, 0), (1, 1, 1, 0, 0, 0, 1, 1)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
         ("4_seated_armed_power5_then_12", [
-            (1, 1, 0, 0, 0, 0, 0, 0),
-            (1, 1, 0, 0, 0, 1, 0, 0),
-            (1, 1, 0, 0, 0, 0, 0, 0),
-            (1, 1, 0, 0, 0, 0, 1, 0),
-            (1, 1, 0, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0),
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 0),
+            (1, 1, 1, 0, 0, 0, 1, 1),
         ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
-        ("5_mid_run_detach", [(1, 1, 0, 1, 0, 0, 1, 1)],
+        ("5_mid_run_detach", [(1, 1, 1, 1, 0, 0, 1, 1)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
-        ("6a_bounce_reseat_no_reset", [(1, 1, 0, 0, 0, 0, 1, 1)],
+        ("6a_bounce_reseat_no_reset", [(1, 1, 1, 0, 0, 0, 1, 1)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
-        ("6b_bounce_crossport_pulse_blocked", [(1, 1, 0, 0, 0, 1, 1, 1), (1, 1, 0, 0, 0, 0, 1, 1)],
+        ("6b_bounce_crossport_pulse_blocked", [(1, 1, 1, 0, 0, 1, 1, 1), (1, 1, 1, 0, 0, 0, 1, 1)],
          {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
         ("7_recover_drop_en5_then_rearm", [
-            (1, 1, 0, 0, 0, 0, 0, 0),
-            (1, 1, 0, 0, 0, 1, 0, 0),
-            (1, 1, 0, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 1),
         ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
         ("8_estop_cuts_and_stays_latched", [
-            (1, 1, 1, 0, 0, 0, 1, 1),
             (1, 1, 0, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 1, 1),
         ], {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
         ("9_mcu_soft_reset_sys_arm_low", [
-            (1, 1, 0, 0, 0, 0, 0, 0),
-            (1, 1, 0, 0, 0, 1, 0, 0),
-            (1, 1, 0, 0, 0, 0, 1, 1),
-            (1, 0, 0, 0, 0, 0, 1, 1),
-            (1, 1, 0, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 1),
+            (1, 0, 1, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 1, 1),
         ], {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
         ("10_prebreak_release_open", [
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 1, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 1, 1),
+        ], {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
+        ("11_power5_pg_low_no_false_trip", [
+            (1, 1, 1, 0, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 0, 0),  # Power5: EN_12V=0 so TPS25982 PG=0 must NOT trip ~FLT
+        ], {"armed": 1, "en5": 1, "en12": 0, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
+        ("12_12v_efuse_pg_fault_trips_flt", [
+            (1, 1, 1, 0, 0, 0, 1, 1, 1),
+            (1, 1, 1, 0, 0, 0, 1, 1, 0),  # 12 V OC/OVLO trips PG=0 while EN_12V_EFF=1 -> ~FLT=0
+        ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 0}),
+        ("13_estop_ok_low_or_wire_open_never_arms", [
             (1, 1, 0, 0, 0, 0, 0, 0),
             (1, 1, 0, 0, 0, 1, 0, 0),
             (1, 1, 0, 0, 0, 0, 1, 1),
-            (1, 1, 0, 0, 1, 0, 1, 1),
-            (1, 1, 0, 0, 0, 0, 1, 1),
         ], {"armed": 0, "en5": 0, "en12": 0, "usb_oe_n": 1, "trip": 1, "flt_n": 0}),
-        ("11_power5_pg_low_no_false_trip", [
-            (1, 1, 0, 0, 0, 0, 0, 0, 0),
-            (1, 1, 0, 0, 0, 1, 0, 0, 0),
-            (1, 1, 0, 0, 0, 0, 1, 0, 0),  # Power5: EN_12V=0 so TPS25982 PG=0 must NOT trip ~FLT
-        ], {"armed": 1, "en5": 1, "en12": 0, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
-        ("12_12v_efuse_pg_fault_trips_flt", [
-            (1, 1, 0, 0, 0, 0, 1, 1, 1),
-            (1, 1, 0, 0, 0, 0, 1, 1, 0),  # 12 V OC/OVLO trips PG=0 while EN_12V_EFF=1 -> ~FLT=0
-        ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 0}),
+        ("14_release_needs_new_arm_sequence", [
+            (1, 1, 1, 0, 0, 0, 1, 1),
+            (1, 1, 1, 0, 0, 0, 0, 0),
+            (1, 1, 1, 0, 0, 1, 0, 0),
+            (1, 1, 1, 0, 0, 0, 1, 1),
+        ], {"armed": 1, "en5": 1, "en12": 1, "usb_oe_n": 0, "trip": 0, "flt_n": 1}),
     ]
     for name, seq, want in scenarios:
         got = None
@@ -617,6 +637,33 @@ def _eval_latch_gate_level(data, port_idx):
         if got != want:
             raise AssertionError("port P%d scenario %s: got %s want %s" % (port_idx, name, got, want))
     return len(scenarios)
+
+
+def _check_reset_gate(data):
+    """Evaluate U9 / U10 from the netlist for all 8 input states: ~RST_SYS = ~POR & SYS_ARM & ESTOP_OK."""
+    net = data["pin_net"]
+    msgs = []
+    for por_n in (0, 1):
+        for arm in (0, 1):
+            for ok in (0, 1):
+                vals = {"GND": 0, "+3V3": 1, net[("U8", "2")]: por_n, net[("U1", "25")]: arm, net[("U1", "35")]: ok}
+                vals[net[("U9", "4")]] = vals[net[("U9", "1")]] & vals[net[("U9", "2")]]
+                got = vals[net[("U10", "3" if vals[net[("U10", "6")]] else "1")]]
+                if got != (por_n & arm & ok):
+                    msgs.append("~RST_SYS = %d for ~POR=%d SYS_ARM=%d ESTOP_OK=%d" % (got, por_n, arm, ok))
+    return msgs
+
+
+def _check_firmware_polarity(b_ints):
+    """Firmware must read GPIO42 low as pressed and keep TCA9535 P1.7 (RAIL12_OK) as an input."""
+    msgs = []
+    if not b_ints.get("EXP_CFG1_VAL", 0) & 0x80:
+        msgs.append("board_h1a.hpp EXP_CFG1_VAL bit 7 must be 1 (P1.7 RAIL12_OK is an input)")
+    path = os.path.join(REPO_ROOT, "software", "humanoid-a", "firmware", "h-core", "board", "hal_esp32.cpp")
+    txt = open(path, encoding="utf-8").read()
+    if not re.search(r"gpio_get_level\(G\(board::(?:%s)\)\)\s*==\s*0" % "|".join(ESTOP_CONSTS), txt):
+        msgs.append("hal_esp32.cpp must read GPIO42 == 0 as pressed (ESTOP_OK high = released)")
+    return msgs
 
 
 def verify():
@@ -782,6 +829,9 @@ def verify():
 
     # 5. MCU GPIO & bus map vs board_h1a.hpp / hal_esp32.cpp / PR-001 11.1.1
     b_ints, b_arrs = _parse_board_h1a()
+    estop_const = next((c for c in ESTOP_CONSTS if c in b_ints), None)
+    if estop_const is None:
+        err("board_h1a.hpp has no e-stop pin constant (one of %s)" % ", ".join(ESTOP_CONSTS))
     expected_gpios = {
         b_ints["BUS_A_TX"]: "BUS_A_TX",
         b_ints["BUS_A_RX"]: "BUS_A_RX",
@@ -791,7 +841,7 @@ def verify():
         b_ints["BUS_B_DIR"]: "BUS_B_DIR",
         b_ints["I2C_SDA"]: "I2C_SDA",
         b_ints["I2C_SCL"]: "I2C_SCL",
-        b_ints["ESTOP_SENSE"]: "ESTOP_SENSE",
+        b_ints.get(estop_const, 42): "ESTOP_OK",
         b_ints["CONFIRM_BTN"]: "~{CONFIRM}",
         b_ints["VBAT_ADC"]: "VBAT_ADC",
         19: "USB_DN",
@@ -871,6 +921,7 @@ def verify():
         ("U5", "1"), ("U5", "3"), ("U5", "4"), ("U5", "5"), ("U5", "6"),
         ("J7", "1"), ("J7", "2"), ("J8", "1"), ("J8", "4"), ("J8", "5"), ("J8", "6"),
         ("F1", "1"), ("F2", "1"), ("L1", "1"), ("U2", "5"), ("U6", "1"),
+        ("U6", "20"), ("U10", "3"), ("U10", "6"),
     ]
     for k in (1, 2, 3, 4):
         no_rail_pins += [
@@ -904,7 +955,10 @@ def verify():
         "HUB_PLLFILT": {("U4", "34"), ("C11", "1")},
         "USB_CC1": {("J5", "A5"), ("R3", "1")},
         "USB_CC2": {("J5", "B5"), ("R4", "1")},
-        "ESTOP_IN": {("J7", "1"), ("D3", "1"), ("R13", "1")},
+        "ESTOP_OK_IN": {("J7", "1"), ("D3", "1"), ("R13", "1")},
+        "ESTOP_OK": {("R13", "2"), ("R14", "1"), ("C14", "1"), ("U1", "35"), ("U10", "6")},
+        "RST_A": {("U9", "4"), ("U10", "3")},
+        "RAIL12_OK": {("U6", "20"), ("R38", "1"), ("R40", "2"), ("C31", "1"), ("TP6", "1")},
         "VBAT_IN": {("J7", "2"), ("R15", "1")},
         "LED_R_K": {("J8", "4"), ("R19", "1")},
         "LED_G_K": {("J8", "5"), ("R22", "1")},
@@ -920,10 +974,24 @@ def verify():
     if set(data["net_pins"][data["pin_net"][("J5", "A6")]]) != {("J5", "A6"), ("J5", "B6"), ("U3", "3")}:
         err("native USB-C D+ pair net mismatch: %s" % data["net_pins"][data["pin_net"][("J5", "A6")]])
 
+    for rp, want in ((("U10", "1"), "GND"), (("R14", "2"), "GND"), (("C14", "2"), "GND"), (("D3", "2"), "GND"),
+                     (("R40", "1"), "+12V"), (("R38", "2"), "GND"), (("C31", "2"), "GND")):
+        if data["pin_net"].get(rp) != want:
+            err("%s.%s must be %s, got %s" % (rp[0], rp[1], want, data["pin_net"].get(rp)))
+
     # Verify VBAT divider 100k / 22k, I2C 2.2k PU, and per-port passive/connector invariants
     comps = {r: lst[0] for r, lst in data["components"].items()}
     if comps["R15"]["value"] != "100k" or comps["R16"]["value"] != "22k":
         err("VBAT divider must be 100k / 22k")
+    for ref, want in (("R13", "1k"), ("R14", "100k"), ("C14", "100n"), ("R38", "100k"), ("R40", "180k"), ("C31", "10n")):
+        have = comps.get(ref, {}).get("value")
+        if have != want:
+            err("%s must be %s, got %s" % (ref, want, have))
+    # RAIL12_OK at TCA9535 P1.7: VIH = 0.7 VCC and VIL = 0.3 VCC at 3.3 V, pin limit 5.5 V
+    r_top, r_bot = (float(comps[r]["value"].rstrip("k")) if r in comps else 0.0 for r in ("R40", "R38"))
+    ratio = r_bot / (r_top + r_bot) if r_top + r_bot else 0.0
+    if 12.6 * ratio > 5.5 or 9.0 * ratio < 0.7 * 3.3 + 0.5:
+        err("RAIL12_OK levels wrong: %.2f V at 12.6 V, %.2f V at 9.0 V" % (12.6 * ratio, 9.0 * ratio))
     if comps["R29"]["value"] != "2.2k" or comps["R30"]["value"] != "2.2k":
         err("Main I2C pull-ups must be 2.2k")
 
@@ -960,14 +1028,20 @@ def verify():
         if data["pin_net"][("U%d11" % k, "2")] != "BUS_%s_TX" % bus_n:
             err("P%d servo bus TX mismatch (expected BUS_%s_TX)" % (k, bus_n))
 
-    # 6. Gate-level DET latch simulation for all 4 ports
+    # 6. Reset gate truth table and gate-level DET latch simulation for all 4 ports (run even after errors)
+    try:
+        for m in _check_reset_gate(data):
+            err("reset gate: " + m)
+    except KeyError as exc:
+        err("reset gate: input net %s has no defined driver" % exc)
     latch_scenarios = 0
-    if not errors:
-        for k in (1, 2, 3, 4):
-            try:
-                latch_scenarios = _eval_latch_gate_level(data, k)
-            except AssertionError as exc:
-                err("DET latch gate-level check failed: %s" % exc)
+    for k in (1, 2, 3, 4):
+        try:
+            latch_scenarios = _eval_latch_gate_level(data, k)
+        except (AssertionError, KeyError) as exc:
+            err("DET latch gate-level check failed: P%d %s" % (k, exc))
+    for m in _check_firmware_polarity(b_ints):
+        (err if FIRMWARE_POLARITY_STRICT else warn)("FIRMWARE MISMATCH: " + m)
 
     # 7. Export CSV integrity
     exp_dir = os.path.join(PROJ_DIR, "exports")
