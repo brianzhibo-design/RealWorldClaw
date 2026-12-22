@@ -1,72 +1,10 @@
-"""味觉模块 TS1 草图：python3 draw.py 生成 sketch_zh.html（三页 A4 横向，单位 mm，页 1 主视图和侧视图打印出来是 1:1）。"""
+"""味觉探头 TS1 草图：python3 draw.py 生成 sketch_zh.html（三页 A4 横向，单位 mm，页 1 主视图和侧视图打印出来是 1:1）。"""
 import os
 
-W, H = 297, 210
-INK, SOFT, BLUE, BLUE0, ORG, ORG0, GRY, LINE = "#191919", "#666666", "#1f6fc4", "#e6f1fe", "#c8541a", "#fde8da", "#f1f1f1", "#9a9a9a"
-out = []
-
-
-def rect(x, y, w, h, fill="white", st=INK, sw=.35, r=0, dash=""):
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{st}" stroke-width="{sw}"{d}/>')
-
-
-def circ(x, y, r, fill="white", st=INK, sw=.3):
-    out.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}" stroke="{st}" stroke-width="{sw}"/>')
-
-
-def line(*p, st=INK, sw=.3, dash="", arrow="", close=False, fill="none"):
-    pts = " ".join(f"{a},{b}" for a, b in p)
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    m = (' marker-end="url(#a)"' if "e" in arrow else "") + (' marker-start="url(#a)"' if "s" in arrow else "")
-    out.append(f'<{"polygon" if close else "polyline"} points="{pts}" fill="{fill}" stroke="{st}" stroke-width="{sw}"{d}{m}/>')
-
-
-def text(x, y, s, size=3.1, fill=INK, a="start", b=False, lh=1.45):
-    weight = ' font-weight="700"' if b else ""
-    for k, t in enumerate(s.split("\n")):
-        out.append(f'<text x="{x}" y="{y + k * size * lh:.2f}" font-size="{size}" fill="{fill}" text-anchor="{a}"'
-                   f'{weight}>{t}</text>')
-
-
-def dim(x1, y1, x2, y2, s, off=1.2):
-    """尺寸线：水平或竖直。"""
-    line((x1, y1), (x2, y2), st=SOFT, sw=.2, arrow="se")
-    if y1 == y2:
-        text((x1 + x2) / 2, y1 - off, s, 2.8, SOFT, "middle")
-    else:
-        text(x1 - off, (y1 + y2) / 2 + 1, s, 2.8, SOFT, "end")
-
-
-def call(x, y, tx, ty, s, a="start"):
-    line((x, y), (tx, ty), st=SOFT, sw=.2)
-    circ(x, y, .45, SOFT, SOFT, 0)
-    text(tx + (1 if a == "start" else -1), ty + 1, s, 2.9, INK, a)
-
-
-def box(x, y, w, h, title, sub="", fill="white", dash=""):
-    rect(x, y, w, h, fill, r=1.2, dash=dash)
-    n = len(sub.split("\n")) if sub else 0
-    y0 = y + h / 2 - n * 2.05 + 1.1
-    text(x + w / 2, y0, title, 3.3, INK, "middle", True)
-    if sub:
-        text(x + w / 2, y0 + 4.4, sub, 2.8, SOFT, "middle")
-
-
-def page(title, n):
-    if out:
-        out.append("</svg>")
-    out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}">'
-               f'<defs><marker id="a" viewBox="0 0 6 6" refX="5.6" refY="3" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">'
-               f'<path d="M0,0.8 L6,3 L0,5.2 z" fill="{SOFT}"/></marker></defs>')
-    text(12, 14, title, 5.6, b=True)
-    text(285, 14, f"RWC-TS1 草图 0.1 · 第 {n} 页，共 3 页", 2.9, SOFT, "end")
-    line((12, 18), (285, 18), st=LINE, sw=.25)
-    text(12, 204, "概念草图：没有打样，没有实测，不能照此生产。橙色 = 要等实测才能定。", 2.9, ORG)
-
+from sketchlib import BLUE, BLUE0, GRY, INK, LINE, ORG, ORG0, SOFT, box, call, circ, dim, line, page, rect, save, text
 
 # ============================================================ 第 1 页 外形
-page("味觉模块 TS1：外形", 1)
+page("味觉模块 TS1：外形", 1, 3, "RWC-TS1 草图 0.1")
 bx, by = 48, 30                                   # 主视图，机身 20×40
 text(bx + 10, 23.5, "主视图 1:1", 3.1, SOFT, "middle", True)
 
@@ -137,7 +75,7 @@ text(190, 161.5, "汤越咸、越烫，电阻越小：1 % 盐水约 57 Ω（25 �
 text(190, 184, "电极材料、环宽、杆长都要用实验 1 的结果来定。", 2.9, ORG)
 
 # ============================================================ 第 2 页 接口
-page("味觉模块 TS1：接口", 2)
+page("味觉模块 TS1：接口", 2, 3, "RWC-TS1 草图 0.1")
 ox, oy, z = 34, 64, 3.1
 text(ox + 31, 27, "机身背面，正对焊盘看（约 3:1）", 3.4, INK, "middle", True)
 rect(ox, oy - 10 * z, 20 * z, 40 * z, "#fbfbfb", LINE, .3, 5)
@@ -207,7 +145,7 @@ text(12, 182, "1. 模块标准的单位表里没有 mS/cm（电导率），要�
      "3. H1A 的核心板没有这种 8 触点口，台面版要配 v2.0 标准的核心板，现在也只有草案。", 3)
 
 # ============================================================ 第 3 页 电路
-page("味觉模块 TS1：电路框图", 3)
+page("味觉模块 TS1：电路框图", 3, 3, "RWC-TS1 草图 0.1")
 rect(56, 26, 170, 97, "#fcfcfc", LINE, .3, 2, "1.5 1")
 text(59, 31.5, "机身里", 3, SOFT)
 box(12, 36, 32, 78, "8 触点接口", "5 V、地\nSDA、SCL\nDET、ID\nAUX1", BLUE0)
@@ -252,10 +190,5 @@ text(12, 168, "电导率（mS/cm）、汤温（°C）、原来的含盐量（%�
 text(152, 162, "最没把握的地方", 3.4, b=True)
 text(152, 168, "1. 电磁炉和金属锅会干扰读数：可能要在关火的瞬间测，或把样品舀出来测。\n2. 热探头的油膜怎么洗干净，多久要重新标定。\n"
      "3. 芯片型号是候选，还没按数据手册核对引脚、量程和功耗。\n4. 60 mA 是设计目标，不是测出来的。\n5. 试片的电极材料和保质期都没有定，槽位先留着。", 3, ORG)
-out.append("</svg>")
 
-html = ('<!doctype html><html lang="zh"><meta charset="utf-8"><title>RWC-TS1 味觉模块草图</title><style>@page{size:297mm 210mm;margin:0}'
-        'body{margin:0;background:#fff}svg{display:block;page-break-after:always;font-family:"Noto Sans CJK SC","Noto Sans SC",sans-serif}'
-        "svg:last-child{page-break-after:auto}</style>" + "\n".join(out) + "</html>")
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sketch_zh.html"), "w", encoding="utf-8") as f:
-    f.write(html)
+save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sketch_zh.html"), "RWC-TS1 味觉模块草图")
