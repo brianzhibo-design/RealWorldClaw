@@ -15,8 +15,8 @@
 | `BZT52C12` | `verified-datasheet` | 改自内嵌 `Diode:ESD5Zxx`；按 **Vishay Doc 85760** 核对 | `Diode_SMD:D_SOD-123` | `12 V / 500 mW` 稳压管（`1=K, 2=A`），`Q1/Q2/Q3` 栅源钳位 |
 | `SQJ409EP` | `verified-datasheet` | `tools/build_lib.py` 按 **Vishay Doc 77707**（并与 KiCad 10 `Transistor_FET:SQJ409EP` 核对）生成 | `Package_SO:PowerPAK_SO-8L_Single` | `-40 V` `V_DS`、`±20 V` `V_GS`、`-60 A`、`7.0 mΩ @ -10 V`；`1..3=S, 4=G, 5=D` |
 | `TPS568230RJER` | `verified-datasheet` | `tools/build_lib.py` 按 **TI `SLVSEY5C`**（并与 KiCad 10 `Regulator_Switching:TPS568230` 核对）生成 | `Package_DFN_QFN:Texas_RJE0020A_VQFN-20-1EP_3x3mm_P0.45mm_EP0.675x0.76mm` | `4.5–18 V / 8 A` 同步 D-CAP3 降压，完整 20 脚 + `21=PAD` |
-| `Conn_01x02` | `generic-connector-draft` | `tools/build_lib.py` 自建通用符号 | `AMASS_XT60` / `AMASS_XT30U` / `JST_XH_B2B`（按实例覆写） | 2 针电源/开关连接器（`J1/J2/J5/J6/J8/J10`） |
-| `Conn_01x04` | `generic-connector-draft` | 同上 | `JST_PH_B4B-PH-K` / `JST_XH_B4B-XH-A`（按实例覆写） | 4 针连接器：`PH2.0` 带灯电源键（`J4`）、`XH2.54` 双触点急停（`J3`） |
+| `Conn_01x02` | `generic-connector-draft` | `tools/build_lib.py` 自建通用符号 | `AMASS_XT60` / `AMASS_XT30U` / `JST_XH_B2B`（按实例覆写） | 2 针电源/开关连接器（`J1/J2/J3/J5/J6/J8/J10`） |
+| `Conn_01x04` | `generic-connector-draft` | 同上 | `Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical` | 4 针 `PH2.0` 带灯电源键连接器（`J4`） |
 | `Conn_01x03_MountingPin` | `generic-connector-draft` | 同上 | `Connector_JST:JST_GH_BM03B-GHS-TBT_1x03-1MP_P1.25mm_Vertical` | `GH1.25-3P` 含 `MP` 焊耳接地（`J9` / `W07b`） |
 | `Conn_01x04_MountingPin` | `generic-connector-draft` | 同上 | `Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical` | `GH1.25-4P` 含 `MP` 焊耳接地（`J7` / `W07`） |
 

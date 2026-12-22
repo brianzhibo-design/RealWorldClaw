@@ -1392,61 +1392,7 @@ void test_ina219_telemetry_and_fallback() {
 }
 }  // namespace
 
-void test_guard_rules() {
-  for (const auto& v : vec::GUARD_VECS) {
-    rwc::GuardBlock b;
-    if (v.has) {
-      CHECK(rwc::guard_parse(v.raw, b), "guard block rejected");
-      uint8_t back[rwc::GUARD_LEN];
-      rwc::guard_pack(b, back);
-      CHECK(std::memcmp(back, v.raw, sizeof(back)) == 0, "guard block round trip");
-      back[9] ^= 1;
-      CHECK(!rwc::guard_parse(back, b) || back[9] == v.raw[9], "bad CRC accepted");
-      CHECK(rwc::guard_parse(v.raw, b), "guard block rejected");
-    }
-    const rwc::GuardLimit g = rwc::guard_limit(v.has ? &b : nullptr, v.vx, v.vy, v.wz, v.human);
-    CHECK(std::fabs(g.scale - v.scale) < 1e-9 && static_cast<int>(g.why) == v.why && g.side == v.side && std::fabs(g.room - v.room) < 1e-9,
-          "guard_limit(%f, %f, %f, %d): %f/%d/%d/%f != %f/%d/%d/%f", v.vx, v.vy, v.wz, v.human, g.scale, static_cast<int>(g.why), g.side,
-          g.room, v.scale, v.why, v.side, v.room);
-    if (v.text[0]) {
-      char t[128];
-      rwc::guard_text(g, t, sizeof(t));
-      CHECK(std::strcmp(t, v.text) == 0, "%s != %s", t, v.text);
-    }
-  }
-  for (const auto& v : vec::APPROACH_VECS)
-    CHECK(std::fabs(rwc::guard_approach(v.left, v.vmax, v.acc) - v.v) < 1e-9, "guard_approach(%f)", v.left);
-}
-
-// 倾角：刹车不算歪；慢慢歪、突然歪都要跟得上；零偏 3 °/s 不会积成假倾角
-void test_tilt_filter() {
-  rwc::TiltFilter f;
-  const float bias[3] = {3.0f, -2.0f, 1.0f};
-  auto run = [&](float deg, float dir, float rate, float ay, bool still, int n) {
-    float worst = 0;
-    for (int k = 0; k < n; ++k) {
-      deg += rate * 0.02f;
-      const float t = deg * 0.0174533f, d = dir * 0.0174533f;
-      const float a[3] = {std::sin(t) * std::sin(d), -std::sin(t) * std::cos(d) + ay, std::cos(t)};
-      const float w[3] = {bias[0] - rate * std::cos(d), bias[1] - rate * std::sin(d), bias[2]};
-      f.step(a, w, still, 0.02f);
-      worst = std::fmax(worst, f.tilt);
-    }
-    return worst;
-  };
-  CHECK(run(0, 0, 0, 0, true, 100) < 0.2f, "at rest");
-  CHECK(run(0, 0, 0, -0.081f, false, 11) < 1.0f, "braking 0.8 m/s2 must not look like a tilt");
-  CHECK(run(0, 0, 0, 0, true, 250) < 1.0f && f.tilt < 0.3f, "bias must not build up");
-  run(0, 90, 50, 0, false, 10);                                      // 0.2 s 里往左歪 10°
-  CHECK(std::fabs(f.tilt - 10) < 0.5f && std::fabs(f.dir - 90) < 5, "fast tilt %f %f", static_cast<double>(f.tilt), static_cast<double>(f.dir));
-  f.reset();
-  run(6, 0, 0, 0, true, 5);
-  CHECK(std::fabs(f.tilt - 6) < 0.3f && std::fabs(f.dir) < 2, "front low %f %f", static_cast<double>(f.tilt), static_cast<double>(f.dir));
-}
-
 int main() {
-  test_guard_rules();
-  test_tilt_filter();
   test_mpack();
   test_cobs_crc_frames();
   test_sts();

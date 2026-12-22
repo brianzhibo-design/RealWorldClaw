@@ -14,7 +14,6 @@ CLASS = {"sense": 0x01, "function": 0x02, "bridge": 0x03, "cable": 0x04, "relay"
 CLASS_NAME = {v: k for k, v in CLASS.items()}
 PORT_KIND = {"neck": 1, "shoulder": 2, "waist": 3, "wrist": 4}
 PORT_KIND_NAME = {v: k for k, v in PORT_KIND.items()}
-HF_GUARD = 0x10                    # h_flags 位 4：底盘装了感知系统（测距、边沿检测、防撞圈）
 
 
 def crc16_ccitt_false(data: bytes) -> int:
@@ -26,9 +25,8 @@ def crc16_ccitt_false(data: bytes) -> int:
     return crc
 
 
-def build_record(m, serial: int = 1, hw=(1, 0), mfg_week=(26, 50), guard=True) -> bytes:
-    """按清单生成身份记录（出厂写芯片用；模拟器也用它）。m：manifest.Manifest。
-    guard：这台底盘装了感知系统（清单有 x_h.guard 才有意义）。没装的要写 False，核心会限速。"""
+def build_record(m, serial: int = 1, hw=(1, 0), mfg_week=(26, 50)) -> bytes:
+    """按清单生成身份记录（出厂写芯片用；模拟器也用它）。m：manifest.Manifest。"""
     d = m.data
     pw = d["power"]
     itf = d["interface"]
@@ -47,8 +45,6 @@ def build_record(m, serial: int = 1, hw=(1, 0), mfg_week=(26, 50), guard=True) -
         hflags |= 0x04
     if xh.get("i2c") or itf.get("type") == "smart":
         hflags |= 0x08
-    if xh.get("guard") and guard:
-        hflags |= HF_GUARD
     mask = 0
     for s in xh.get("servos", []):
         mask |= 1 << int(s["id"])

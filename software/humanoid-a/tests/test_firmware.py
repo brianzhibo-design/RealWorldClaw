@@ -80,9 +80,9 @@ class FwCore:
         return last
 
     # ------------------------------------------------------------ 和 SimCore 同名的“动手”接口
-    def attach(self, pid, key, tamper_digest=False, wait=True, guard=True):
+    def attach(self, pid, key, tamper_digest=False, wait=True):
         m = REG.by_key[key]
-        rec = bytearray(ident.build_record(m, serial=100 + pid, guard=guard))
+        rec = bytearray(ident.build_record(m, serial=100 + pid))
         if tamper_digest:
             rec[0x30] ^= 0xFF
             rec[0x5E:0x60] = ident.crc16_ccitt_false(bytes(rec[:0x5E])).to_bytes(2, "little")
@@ -105,23 +105,8 @@ class FwCore:
     def long_press_confirm(self):
         self.cmd("long_press")
 
-    def set_estop(self, pressed, fault=""):
-        self.cmd(f"estop {1 if pressed else 0} {fault}".strip())
-
-    def thing(self, x, y, r, kind=3):
-        self.cmd(f"thing {x} {y} {r} {kind}")
-
-    def drop(self, nx, ny, c):
-        self.cmd(f"drop {nx} {ny} {c}")
-
-    def clear_world(self):
-        self.cmd("clear")
-
-    def base_pose(self):
-        return tuple(float(x) for x in self.cmd("pose").split())
-
-    def ring_set(self, alive=True, status=0x1F, fault=0, boot=0.0):
-        self.cmd(f"ring {1 if alive else 0} {status} {fault} {boot}")
+    def set_estop(self, pressed):
+        self.cmd(f"estop {1 if pressed else 0}")
 
     def press_teach(self, pid, down=True):
         self.cmd(f"teach {pid} {1 if down else 0}")

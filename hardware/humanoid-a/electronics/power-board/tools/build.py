@@ -46,8 +46,8 @@ SYM_LIB_PATH = os.path.join(OUT, "lib", "RWC_Power_H.kicad_sym")
 
 PROJECT = "power-board"
 SYM_LIB_NAME = "RWC_Power_H"
-DATE = "2026-12-22"
-REV = "P-draft-0.3"
+DATE = "2026-12-18"
+REV = "P-draft-0.2"
 COMPANY = "RealWorldClaw"
 TITLE = "RealWorldClaw RWC-H1A Power Board"
 BANNER = (
@@ -99,8 +99,6 @@ CATALOG = {
              "generic-connector-draft", "3-pin JST GH 1.25 mm header with MP tabs (W07b, draft pin order)"),
     "J04": ("loc", "Conn_01x04", "PH2.0-4P", "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical",
             "generic-connector-draft", "4-pin JST PH 2.0 mm power-button header (draft pin order)"),
-    "J04X": ("loc", "Conn_01x04", "XH2.54-4P", "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical",
-             "generic-connector-draft", "4-pin JST XH 2.5 mm E-STOP header, two NC contacts (W03, draft pin order)"),
     "J04M": ("loc", "Conn_01x04_MountingPin", "GH1.25-4P",
              "Connector_JST:JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
              "generic-connector-draft", "4-pin JST GH 1.25 mm header with MP tabs (W07, draft pin order)"),
@@ -491,9 +489,8 @@ def build_root(sh):
            "U1 INA219 addr 0x45 avoids Core Board H 0x21 (TCA9535) & 0x70 (TCA9546A).",
            20.32, 121.92)
 
-    # ---------------- 2: E-STOP Contact 1 -> Q3, Contact 2 -> ESTOP_OK, W05 -
-    b.block(15.24, 142.24, 309.88, 281.94,
-            "2  E-STOP: Contact 1 -> Q3 Cutoff (VBAT_PRE -> +12V_SW), Contact 2 -> ESTOP_OK Sense, & W05 (J5)")
+    # ---------------- 2: E-STOP Cutoff Q3 & +12V_SW Output (W05) -----------
+    b.block(15.24, 142.24, 309.88, 281.94, "2  Physical E-STOP Cutoff (VBAT_PRE -> +12V_SW, SQJ409EP) & W05 (J5)")
     y_es = 175.26
     b.vpre(30.48, y_es, rot=90)
     q3 = b.U("PMOS", "Q3", 81.28, y_es, f="top",
@@ -508,10 +505,9 @@ def build_root(sh):
     b.flag(172.72, y_es)
     b.stub_lab(q3, 4, "ES_GATE", 5.08)
 
-    # Gate pull-up R4, D3 BZT52C12, C7 10n. R4 must stay weak against R32: with J3.1 shorted to J3.4 and the
-    # button pressed, ES_DIV then stays below the 2N7002 minimum threshold and ESTOP_OK still goes low.
-    b.Rv("R4", "8.2k", 43.18, y_es, f="r", fp="Resistor_SMD:R_0805_2012Metric",
-         note="0805, contact 1 current 1.5 mA @ 12.6 V, 1.1 mA @ 9.0 V (with R5): low-level (gold) contact needed")
+    # Gate pull-up R4 (2.2k wetting current ~5.7 mA @ 12.6 V), D3 BZT52C12, C7 10n
+    b.Rv("R4", "2.2k", 43.18, y_es, f="r", fp="Resistor_SMD:R_0805_2012Metric",
+         note="0805, ~5.7 mA wetting current for 22 mm E-STOP NC contact at 12.6 V")
     b.lab("ES_GATE", 43.18, y_es + 7.62, "D")
     b.Dv("DZ12", "D3", 58.42, y_es, f="r", note="Clamp Q3 |VGS| <= 12 V (SQJ409EP max +-20 V)")
     b.lab("ES_GATE", 58.42, y_es + 7.62, "D")
@@ -519,21 +515,18 @@ def build_root(sh):
     b.vpre(99.06, 195.58)
     b.lab("ES_GATE", 99.06, 203.2, "D")
 
-    # J3: 22 mm E-STOP button, two separate NC contacts (W03, XH2.54-4P). Contact 1 (pins 1-2):
-    # J3.1 -> D14 SMF15A -> R5 100 -> ES_GATE, i.e. it holds Q3 on without any logic in between.
-    j3 = b.U("J04X", "J3", 30.48, 214.63, mirror="y", value="XH2.54-4P_ESTOP", f="a",
-             note="W03: 22 mm E-STOP, 2 NC contacts (1-2: holds Q3 on; 3-4: ESTOP_OK sense); "
-                  "open/unplugged = pressed on both")
-    y_c1 = j3.P(1)[1]
-    b.w(j3.P(1), (76.2, y_c1))
-    b.lab("ESTOP_SW_N", 40.64, y_c1, "R")
-    b.gnd(*j3.P(2), rot=90)
-    b.stub_lab(j3, 3, "ES2_FEED", 7.62)
-    b.stub_lab(j3, 4, "ES2_LINE", 7.62)
-    b.Dv("SMF15", "D14", 63.5, y_c1, f="r", note="ESD protection on 260 mm W03 cable (contact 1)")
-    b.gnd(63.5, y_c1 + 7.62)
-    b.Rh("R5", "100", 76.2, y_c1, f="a")
-    b.lab("ES_GATE", 83.82, y_c1, "R")
+    # J3: E-STOP NC switch (W03, XH2.54-2P) + R5 100 + D14 SMF15A
+    j3 = b.U("J02", "J3", 30.48, 213.36, mirror="y", value="XH2.54-2P_ESTOP", f="a",
+             fp="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+             note="W03: 22 mm E-STOP NC contact (closed=RUN, open/unplugged=CUT +12V_SW)")
+    b.stub_lab(j3, 1, "ESTOP_SW_N", 5.08)
+    b.gnd(*j3.P(2))
+    b.Dv("SMF15", "D14", 55.88, 213.36, f="r", note="ESD protection on 260 mm W03 cable")
+    b.lab("ESTOP_SW_N", 55.88, 213.36, "U")
+    b.gnd(55.88, 220.98)
+    b.Rh("R5", "100", 71.12, 213.36, f="a")
+    b.lab("ESTOP_SW_N", 71.12, 213.36, "L")
+    b.lab("ES_GATE", 78.74, 213.36, "R")
 
     # +12V_SW clamp / freewheel / bleed / bulk / F4 30 A / J5 XT30 (W05)
     b.Dv("SMF15", "D4", 104.14, y_es, f="r", note="Inductive turn-off clamp on +12V_SW")
@@ -560,51 +553,35 @@ def build_root(sh):
     b.stub_lab(j5, 1, "V12_OUT", 5.08)
     b.gnd(*j5.P(2))
 
-    # Contact 2 (J3 pins 3-4): VBAT_PRE -> R31 -> ES2_FEED -> contact -> ES2_LINE -> R32/D15 to GND,
-    # then R7/R8/C24 -> ES_DIV. High = contact closed; open wire, short to GND or no supply = low.
-    y_c2 = 238.76
-    b.vpre(30.48, y_c2, rot=90)
-    b.Rh("R31", "560", 30.48, y_c2, f="a", fp="Resistor_SMD:R_2010_5025Metric",
-         note="2010 >=0.75 W, limits a short of the contact-2 wires to GND to 22.5 mA (0.28 W @ 12.6 V)")
-    b.lab("ES2_FEED", 38.1, y_c2, "R")
-    b.lab("ES2_LINE", 60.96, y_c2, "L")
-    b.w((60.96, y_c2), (95.25, y_c2))
-    b.Dv("SMF15", "D15", 66.04, y_c2, f="r", note="ESD protection on 260 mm W03 cable (contact 2)")
-    b.gnd(66.04, y_c2 + 7.62)
-    b.Rv("R32", "470", 82.55, y_c2, f="r", fp="Resistor_SMD:R_1206_3216Metric",
-         note="1206 >=0.25 W, contact 2 current 12.3 mA @ 12.6 V, 8.8 mA @ 9.0 V (with R31)")
-    b.gnd(82.55, y_c2 + 7.62)
-    b.Rh("R7", "10k", 95.25, y_c2, f="a", note="ES2_LINE 5.74/4.10 V @ 12.6/9.0 V -> ES_DIV 5.21/3.72 V")
-    b.w((102.87, y_c2), (124.46, y_c2))
-    b.Rv("R8", "100k", 107.95, y_c2, f="r", note="Pulls ES_DIV low when contact 2 or its wires are open")
-    b.gnd(107.95, y_c2 + 7.62)
-    b.Cv("C24", "10n", 121.92, y_c2, f="r", note="ES_DIV filter, 0.09 ms with R7/R8")
-    b.gnd(121.92, y_c2 + 7.62)
-    b.lab("ES_DIV", 124.46, y_c2, "R")
+    # Active-high 3.3 V ESTOP_IN level shifter (Q4/Q5 2N7002 non-inverting, powered by +3V3)
+    b.Rv("R7", "100k", 129.54, 213.36, f="r", note="Divider 100k/100k: 9-12.6 V -> 4.5-6.3 V")
+    b.lab("ESTOP_SW_N", 129.54, 213.36, "U")
+    b.Rv("R8", "100k", 129.54, 220.98, f="r")
+    b.gnd(129.54, 228.6)
+    b.lab("ES_DIV", 129.54, 220.98, "L")
 
-    # 3.3 V ESTOP_OK level shifter (Q4/Q5 2N7002, non-inverting, pull-ups on +3V3 from Core Board H)
     q4 = b.U("2N7002", "Q4", 160.02, 226.06, f="r")
     b.stub_lab(q4, 1, "ES_DIV", 5.08)
     b.gnd(*q4.P(2))
     b.stub_lab(q4, 3, "ES_INV_N", 5.08)
-    b.Rv("R9", "10k", 177.8, 213.36, f="r")
+    b.Rv("R9", "100k", 177.8, 213.36, f="r")
     b.v33(177.8, 213.36)
     b.lab("ES_INV_N", 177.8, 220.98, "D")
 
     q5 = b.U("2N7002", "Q5", 205.74, 226.06, f="r")
     b.stub_lab(q5, 1, "ES_INV_N", 5.08)
     b.gnd(*q5.P(2))
-    b.stub_lab(q5, 3, "ESTOP_OK_INT", 5.08)
-    b.Rv("R10", "10k", 223.52, 213.36, f="r", note="High = ~3.0 V at Core Board H GPIO42 (1k series, 100k PD)")
+    b.stub_lab(q5, 3, "ESTOP_IN_INT", 5.08)
+    b.Rv("R10", "10k", 223.52, 213.36, f="r", note="High = ~3.00 V into Core Board H 100k PD")
     b.v33(223.52, 213.36)
-    b.lab("ESTOP_OK_INT", 223.52, 220.98, "D")
+    b.lab("ESTOP_IN_INT", 223.52, 220.98, "D")
 
-    b.Rh("R11", "100", 248.92, 218.44, f="a")
-    b.lab("ESTOP_OK_INT", 248.92, 218.44, "L")
-    b.w((256.54, 218.44), (269.24, 218.44))
-    b.lab("ESTOP_OK", 269.24, 218.44, "R")
-    b.Dv("ESD5Z", "D6", 261.62, 218.44, f="r")
-    b.gnd(261.62, 226.06)
+    b.Rh("R11", "100", 241.3, 218.44, f="a")
+    b.lab("ESTOP_IN_INT", 241.3, 218.44, "L")
+    b.w((248.92, 218.44), (261.62, 218.44))
+    b.lab("ESTOP_IN", 261.62, 218.44, "R")
+    b.Dv("ESD5Z", "D6", 254.0, 218.44, f="r")
+    b.gnd(254.0, 226.06)
 
     # Pre-E-STOP VBAT_IN fuse F3 (0.2 A)
     b.vpre(208.28, 246.38, rot=90)
@@ -615,13 +592,10 @@ def build_root(sh):
     b.w(f3.P(2), (241.3, 246.38))
     b.lab("VBAT_IN", 241.3, 246.38, "R")
 
-    b.text("CONTACT 1 (J3.1-2) closed holds Q3 on; open or unplugged cuts +12V_SW without any logic or firmware.\n"
-           "CONTACT 2 (J3.3-4) closed gives ESTOP_OK = high (~3.0 V, released) to Core Board H J7.1 / GPIO42; Core Board H\n"
-           "resets all port latches in hardware while ESTOP_OK is low. Low = pressed, W03/W07b/W07 open, contact-2 wires\n"
-           "shorted to GND or to contact 1 (button released), or +3V3 missing. Firmware must compare both paths.\n"
-           "J3.1 shorted to J3.4: Q3 stays on when pressed, but R4 >> R32 keeps ES_DIV < 1 V, so ESTOP_OK is still low.\n"
+    b.text("ESTOP_IN matches Core Board H J7.1 / HalEsp32::estop() (active-high 3.3 V = pressed).\n"
+           "WARNING: Open-wire on W07b or W07 reads LOW (not pressed); Q3 still cuts +12V_SW in hardware.\n"
            "VBAT_IN taps VBAT_PRE (upstream of Q3) via F3 so Core Board H ADC does not read 0 V on E-STOP.",
-           20.32, 260.35)
+           20.32, 261.62)
 
     # ---------------- 3: Core Board H Interconnects & Optional Fan ---------
     b.block(15.24, 289.56, 309.88, 398.78, "3  Core Board H Signal Headers (W07, W07b), Opt Fan (J10) & TPs")
@@ -642,10 +616,10 @@ def build_root(sh):
     b.lab("I2C_SDA", 86.36, 312.42, "U")
     b.gnd(86.36, 320.04)
 
-    # J9: W07b pre-E-STOP VBAT + ESTOP_OK -> Core Board H J7 (1:ESTOP_OK, 2:VBAT_IN, 3:GND, MP:GND)
+    # J9: W07b pre-E-STOP VBAT + ESTOP_IN -> Core Board H J7 (1:ESTOP_IN, 2:VBAT_IN, 3:GND, MP:GND)
     j9 = b.U("J03M", "J9", 124.46, 317.5, mirror="y", value="GH1.25-3P_W07b", f="a",
-             note="W07b -> Core Board H J7 (1:ESTOP_OK 2:VBAT_IN 3:GND)")
-    b.stub_lab(j9, 1, "ESTOP_OK", 7.62)
+             note="W07b -> Core Board H J7 (1:ESTOP_IN 2:VBAT_IN 3:GND)")
+    b.stub_lab(j9, 1, "ESTOP_IN", 7.62)
     b.stub_lab(j9, 2, "VBAT_IN", 7.62)
     b.gnd(*j9.P(3))
     b.gnd(*j9.P("MP"))
@@ -679,7 +653,7 @@ def build_root(sh):
     tps = [
         ("TP1", "VBAT_PRE", True), ("TP2", "+12V_SW", True), ("TP3", "+5V_PI", True),
         ("TP4", "+5V_CORE", True), ("TP5", "+3V3", True), ("TP6", "GND", True),
-        ("TP7", "ESTOP_OK", False), ("TP8", "VBAT_IN", False),
+        ("TP7", "ESTOP_IN", False), ("TP8", "VBAT_IN", False),
         ("TP9", "PI_PG", False), ("TP10", "CORE_PG", False),
     ]
     for i, (ref, net, is_rail) in enumerate(tps):
@@ -724,9 +698,7 @@ def build_root(sh):
            "   eta=0.85: 1.76 / 5.29 / 10.32 W\n"
            "3. Dual TPS568230RJER (8 A + 8 A = 16 A, 600 kHz FCCM);\n"
            "   VOUT=5.00 V (220k/30k), UVLO 10.04/8.51 V (100k/15k).\n"
-           "4. Schematic-only: NO PCB layout, Gerber, or PnP yet.\n"
-           "5. PAIR with Core Board H rev H-draft-0.3 only: ESTOP_OK is high when\n"
-           "   released; H-draft-0.2 reads the same pin as high = pressed.",
+           "4. Schematic-only: NO PCB layout, Gerber, or PnP yet.",
            325.12, 345.44)
 
 

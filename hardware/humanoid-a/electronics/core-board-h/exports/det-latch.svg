@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1150" viewBox="0 0 1600 1150">
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110">
 <title>RWC-H1A Core Board H DET Hardware Latch Logic and Timing</title>
 <defs>
 <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
@@ -21,7 +21,7 @@
 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#be185d"/>
 </marker>
 </defs>
-<rect x="0" y="0" width="1600" height="1150" fill="#f8fafc"/>
+<rect x="0" y="0" width="1600" height="1110" fill="#f8fafc"/>
 <rect x="18" y="14" width="1564" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
 <text x="800" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
 <text x="24" y="76" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">DET Hardware Hot-Plug Latch — Logic, Timing &amp; Truth Table (det_latch.kicad_sch)</text>
@@ -34,7 +34,7 @@
 <text x="56" y="157" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Top Sheet Reset Gate</text>
 <text x="56" y="183" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U8 MAX809S → ~POR</text>
 <text x="56" y="199" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U9 '1G08: ~POR · SYS_ARM</text>
-<text x="56" y="216" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U10 '1G97: · ESTOP_OK</text>
+<text x="56" y="216" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U10 '1G97: · ~ESTOP_SENSE</text>
 <text x="56" y="232" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">→ ~RST_SYS (global clear)</text>
 <rect x="46" y="278" width="235" height="120" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
 <path d="M 54 278 h 219 a 8 8 0 0 1 8 8 v 18 h -235 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0f2fe"/>
@@ -160,8 +160,8 @@
 <path d="M 220.0 535.0 L 365.0 535.0 L 365.0 520.0 L 1525.0 520.0" fill="none" stroke="#be185d" stroke-width="2.1"/>
 <text x="208" y="558" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#be185d">SYS_ARM (IO48)</text>
 <path d="M 220.0 561.0 L 365.0 561.0 L 365.0 546.0 L 1525.0 546.0" fill="none" stroke="#be185d" stroke-width="2.1"/>
-<text x="208" y="584" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#dc2626">ESTOP_OK (IO42)</text>
-<path d="M 220.0 572.0 L 1235.0 572.0 L 1235.0 587.0 L 1380.0 587.0 L 1380.0 572.0 L 1525.0 572.0" fill="none" stroke="#dc2626" stroke-width="2.1"/>
+<text x="208" y="584" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#dc2626">ESTOP (IO42)</text>
+<path d="M 220.0 587.0 L 1235.0 587.0 L 1235.0 572.0 L 1380.0 572.0 L 1380.0 587.0 L 1525.0 587.0" fill="none" stroke="#dc2626" stroke-width="2.1"/>
 <text x="208" y="610" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#0284c7">DET_N (0=seated)</text>
 <path d="M 220.0 613.0 L 365.0 613.0 L 365.0 598.0 L 510.0 598.0 L 510.0 613.0 L 800.0 613.0 L 800.0 598.0 L 945.0 598.0 L 945.0 613.0 L 1525.0 613.0" fill="none" stroke="#0284c7" stroke-width="2.1"/>
 <text x="208" y="636" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#0f766e">LATCH_RST (IO2)</text>
@@ -175,188 +175,174 @@
 <text x="208" y="740" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="600" fill="#b91c1c">LATCH_TRIP (~FLT=L)</text>
 <path d="M 220.0 743.0 L 568.0 743.0 L 568.0 728.0 L 640.5 728.0 L 640.5 743.0 L 800.0 743.0 L 800.0 728.0 L 1111.8 728.0 L 1111.8 743.0 L 1235.0 743.0 L 1235.0 728.0 L 1525.0 728.0" fill="none" stroke="#b91c1c" stroke-width="2.1"/>
 <text x="996" y="771" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" fill="#9a3412">Cross-port LATCH_RST pulse in Phase 6 is blocked by U52 because EN_5V_MCU is still HIGH.</text>
-<rect x="24" y="798" width="1552" height="334" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
+<rect x="24" y="798" width="1552" height="294" rx="10" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
 <text x="42" y="822" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" fill="#0f172a">3. Verified Sequential Truth Table (Checked Against Extracted Gate-Level Netlist in tools/verify_sch.py)</text>
 <rect x="42" y="836" width="1512" height="22" fill="#1e293b"/>
 <text x="48" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">Scenario</text>
 <text x="288" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">~POR</text>
 <text x="346" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">ARM</text>
-<text x="404" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">ESTOP_OK</text>
-<text x="480" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">DET_N</text>
-<text x="544" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">PB_N</text>
-<text x="602" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">LATCH_RST</text>
-<text x="694" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">EN_5V_MCU</text>
-<text x="786" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">Q (ARMED)</text>
-<text x="874" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">EN_5V/12V</text>
-<text x="966" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">~USB_OE</text>
-<text x="1044" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">TRIP (~FLT=L)</text>
-<text x="1152" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">Hardware Behavior / Note</text>
+<text x="404" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">ESTOP</text>
+<text x="468" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">DET_N</text>
+<text x="532" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">PB_N</text>
+<text x="590" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">LATCH_RST</text>
+<text x="682" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">EN_5V_MCU</text>
+<text x="774" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">Q (ARMED)</text>
+<text x="862" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">EN_5V/12V</text>
+<text x="954" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">~USB_OE</text>
+<text x="1032" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">TRIP (~FLT=L)</text>
+<text x="1140" y="851" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="700" fill="#ffffff">Hardware Behavior / Note</text>
 <rect x="42" y="858" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">1. POR (even w/ glitch)</text>
 <text x="288" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
 <text x="346" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="404" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">X</text>
-<text x="544" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
-<text x="694" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
-<text x="786" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 if EN5=0</text>
-<text x="1152" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Async ~CLR=0; module cannot power on at boot</text>
+<text x="404" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">X</text>
+<text x="532" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
+<text x="682" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
+<text x="774" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="873" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 if EN5=0</text>
+<text x="1140" y="873" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Async ~CLR=0; module cannot power on at boot</text>
 <rect x="42" y="880" width="1512" height="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="895" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">2. Unseated (arm try)</text>
 <text x="288" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="544" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
-<text x="694" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
-<text x="786" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="895" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 if EN5=1</text>
-<text x="1152" y="895" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">DET_OK=0 holds ~CLR=0; clock ignored</text>
+<text x="404" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="532" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
+<text x="682" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
+<text x="774" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="895" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="895" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 if EN5=1</text>
+<text x="1140" y="895" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">DET_OK=0 holds ~CLR=0; clock ignored</text>
 <rect x="42" y="902" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="917" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">3. Seated, unarmed</text>
 <text x="288" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
-<text x="786" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="917" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 if EN5=1</text>
-<text x="1152" y="917" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">No rising edge yet; Q holds 0 even if EN5=1</text>
+<text x="404" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0/1</text>
+<text x="774" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="917" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="917" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 if EN5=1</text>
+<text x="1140" y="917" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">No rising edge yet; Q holds 0 even if EN5=1</text>
 <rect x="42" y="924" width="1512" height="22" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="939" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">4. Seated, armed</text>
 <text x="288" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑ then 0</text>
-<text x="694" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="786" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">1</text>
-<text x="874" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">ON</text>
-<text x="966" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0 (on)</text>
-<text x="1044" y="939" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 (ok)</text>
-<text x="1152" y="939" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Pulse LATCH_RST while EN5=0, then enable 5V→12V</text>
+<text x="404" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑ then 0</text>
+<text x="682" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
+<text x="774" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">1</text>
+<text x="862" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">ON</text>
+<text x="954" y="939" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0 (on)</text>
+<text x="1032" y="939" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 (ok)</text>
+<text x="1140" y="939" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Pulse LATCH_RST while EN5=0, then enable 5V→12V</text>
 <rect x="42" y="946" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="961" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">5. Mid-run detach</text>
 <text x="288" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="544" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="961" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="961" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Immediate async clear; cuts 5V/12V/USB/BUS</text>
+<text x="404" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
+<text x="532" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="961" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="961" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="961" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Immediate async clear; cuts 5V/12V/USB/BUS</text>
 <rect x="42" y="968" width="1512" height="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="983" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">6a. Bounce (no reset)</text>
 <text x="288" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1→0</text>
-<text x="544" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="983" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="983" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Stays latched OFF; Q01 flags ~FLT to MCU</text>
+<text x="404" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1→0</text>
+<text x="532" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="983" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="983" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="983" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Stays latched OFF; Q01 flags ~FLT to MCU</text>
 <rect x="42" y="990" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="1005" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">6b. Bounce + x-port ↑</text>
 <text x="288" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
-<text x="694" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="1005" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="1005" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U52 gates CLK_INT=0 while EN_5V_MCU=1</text>
+<text x="404" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑</text>
+<text x="682" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="1005" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="1005" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="1005" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U52 gates CLK_INT=0 while EN_5V_MCU=1</text>
 <rect x="42" y="1012" width="1512" height="22" fill="#f0fdf4" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="1027" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">7. Drop EN5 &amp; re-arm</text>
 <text x="288" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑ then 0</text>
-<text x="694" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="786" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">1</text>
-<text x="874" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">ON</text>
-<text x="966" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0 (on)</text>
-<text x="1044" y="1027" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 (ok)</text>
-<text x="1152" y="1027" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Firmware clears EN5=0 first, re-IDs, then pulses</text>
+<text x="404" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑ then 0</text>
+<text x="682" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
+<text x="774" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">1</text>
+<text x="862" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#15803d">ON</text>
+<text x="954" y="1027" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0 (on)</text>
+<text x="1032" y="1027" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">0 (ok)</text>
+<text x="1140" y="1027" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">Firmware clears EN5=0 first, re-IDs, then pulses</text>
 <rect x="42" y="1034" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="1049" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">8. E-STOP active/rel.</text>
 <text x="288" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="480" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="1049" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="1049" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U10 clears ~RST_SYS; stays OFF after release</text>
+<text x="404" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1→0</text>
+<text x="468" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="1049" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="1049" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="1049" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U10 clears ~RST_SYS; stays OFF after release</text>
 <rect x="42" y="1056" width="1512" height="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="1071" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">9. MCU soft reset</text>
 <text x="288" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="404" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="1071" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="1071" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">SYS_ARM 10k PD clears ports (TCA9535 has no RST)</text>
+<text x="404" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="590" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="1071" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="1071" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="1071" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">SYS_ARM 10k PD clears ports (TCA9535 has no RST)</text>
 <rect x="42" y="1078" width="1512" height="22" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/>
 <text x="48" y="1093" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">10. Pre-break open</text>
 <text x="288" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
 <text x="346" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="480" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1→0</text>
-<text x="602" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="694" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="786" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="1093" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
-<text x="1152" y="1093" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U13 cuts power before DET pogo breaks contact</text>
-<rect x="42" y="1100" width="1512" height="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/>
-<text x="48" y="1115" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="600" fill="#0f172a">11. ESTOP_OK wire open</text>
-<text x="288" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="346" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
-<text x="404" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="480" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="544" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
-<text x="602" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">↑ then 0</text>
-<text x="694" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0→1</text>
-<text x="786" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
-<text x="874" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
-<text x="966" y="1115" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
-<text x="1044" y="1115" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 if EN5=1</text>
-<text x="1152" y="1115" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">R14 pulls low (W07b open, power board off): cannot arm</text>
+<text x="404" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="468" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="532" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1→0</text>
+<text x="590" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">0</text>
+<text x="682" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1</text>
+<text x="774" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">0</text>
+<text x="862" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="600" fill="#0f172a">OFF</text>
+<text x="954" y="1093" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="10.4" font-weight="400" fill="#0f172a">1 (off)</text>
+<text x="1032" y="1093" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#b91c1c">1 (fault)</text>
+<text x="1140" y="1093" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="400" fill="#0f172a">U13 cuts power before DET pogo breaks contact</text>
 </svg>

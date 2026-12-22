@@ -10,14 +10,12 @@
 #include <vector>
 
 #include "../src/hal.hpp"
-#include "sim_world.hpp"
 
 struct SimServo {
   uint8_t reg[256];
   uint8_t eeprom[0x28];
   int owner = -1;          // 属于哪个口的模块
   bool was_powered = false;
-  float wv = 0, wp = 2048;  // 轮式模式：转速（步/秒）、累计位置（步）
 };
 
 struct SimModule {
@@ -72,13 +70,11 @@ class SimHal : public rwc::Hal {
   void detach(int port);
   void bounce(int port);                     // 模拟两次轮询之间的瞬断弹回（< 10 ms）：不删除模块，仅触发硬件锁存异步清零
   void soft_reset();                         // 模拟 ESP32-S3 软复位/看门狗重启：SYS_ARM 回低，TCA9535 保留 p5/p12
-  // 按下、旋开急停。fault = "rail"：12 V 没被切掉（MOS 管短路、第一对触点粘住）；"line"：检测线没断（第二对触点粘住）
-  void set_estop(bool on, const std::string& fault = "");
-  int rail12() override { return rail_on ? 1 : 0; }
+  void set_estop(bool on);
   void set_prebreak(int port, bool open);
   void set_por(bool active);
   void update_latch();                       // 按 core-board-h 门级关系（U8–U10、U13、U51–U54）推进锁存与供电
-  bool rst_sys() const;                      // ~RST_SYS = ~POR & SYS_ARM & ESTOP_OK
+  bool rst_sys() const;                      // ~RST_SYS = ~POR & SYS_ARM & ~ESTOP_SENSE
   bool eff_5v(int port) const;               // EN_5V_EFF = EN_5V_MCU & PORT_ARMED
   bool eff_12v(int port) const;              // EN_12V_EFF = EN_12V_MCU & PORT_ARMED
   bool eff_usb(int port) const;              // USB_OE_N = ~EN_5V_EFF
@@ -100,18 +96,9 @@ class SimHal : public rwc::Hal {
   uint32_t swap_ms[6] = {0};                 // 换模块：拔出状态持续到这个时刻
   uint8_t tca_out[3] = {0}, tca_cfg[3] = {0xFF, 0xFF, 0xFF};
   bool teach[3] = {false};
-  bool estop_on = false, confirm_hold = false;   // estop_on：检测线断开
-  bool rail_on = true;                       // 急停后面的 12 V 有电
-  // 底盘周围的世界和感知系统
-  SimWorld world;
-  rwc::GuardBlock ring;
-  bool ring_alive = true;
-  uint8_t ring_status = 0x1F, ring_fault = 0;
-  float ring_boot = 0, ring_on_s = 0;        // 上电后多久准备好（真机约 3 s；默认 0，让别的测试不用等）
-  void step_base(float dt);
-  void step_ring(float dt);
+  bool estop_on = false, confirm_hold = false;
   uint32_t confirm_until = 0;
-  float vb = 12.0f, tilt = 0, tilt_dir = 0;       // 倾角和哪边低（0 = 车头，左为正）：IMU 读数按 60 °/s 转过去
+  float vb = 12.0f, tilt = 0, tilt_dir = 0;
   bool ina219_present = false;               // 默认关闭，保持既有 ADC vbat 行为；开启后模拟电源板 0x45 遥测
   uint16_t ina219_bus_mv = 12000;            // 模拟 INA219 总线电压 (mV，4 mV/LSB)
   int32_t ina219_current_ma = 0;             // 模拟 INA219 电流 (mA，2 mΩ -> 5 mA/LSB)
@@ -134,7 +121,6 @@ class SimHal : public rwc::Hal {
   std::map<int, std::map<int, SimServo>> buses;   // 总线 → (所属口 × 256 + 舵机号) → 舵机
 
  private:
-  float ring_t_ = 0.01f, range_t_ = 0, tilt_now_ = 0, tilt_rate_ = 0, acc_[2] = {0, 0}, vel_[2] = {0, 0};
   bool here(int port) const { return mod[port].present && swap_ms[port] == 0; }   // 插着，且不在换模块的空档里
   bool powered(const SimServo& s) const;
   void sync_power();

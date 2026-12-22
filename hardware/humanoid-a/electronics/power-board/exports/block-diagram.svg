@@ -24,8 +24,8 @@
 <rect x="0" y="0" width="1320" height="766" fill="#f8fafc"/>
 <rect x="18" y="14" width="1284" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
 <text x="660" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — KiCad 10+ required; Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 电源板（Power Board）方框图（P-draft-0.3 · 0 TBD-PINOUT · ERC 0e/0w）</text>
-<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">3S3P 18650 (9.0–12.6 V, 83.25 Wh) · 急停触点 1 切断 +12V_SW，触点 2 送出 ESTOP_OK；VBAT_PRE / 5 V / VBAT_IN 不断电 · 双路独立 5 V 降压（Pi 5 + 核心板 H）</text>
+<text x="24" y="74" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="18" font-weight="700" fill="#0f172a">RWC-H1A 电源板（Power Board）方框图（P-draft-0.2 · 0 TBD-PINOUT · ERC 0e/0w）</text>
+<text x="24" y="94" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">3S3P 18650 (9.0–12.6 V, 83.25 Wh) · 高边急停切断 +12V_SW，保持 VBAT_PRE / 5 V / VBAT_IN 不断电 · 双路独立 5 V 降压（Pi 5 + 核心板 H）</text>
 <rect x="240" y="114" width="800" height="538" rx="12" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="10,6"/>
 <text x="256" y="135" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#334155">Power Board（电源板，4× M3×8+6 铜柱 F16s 装于腰座）</text>
 <rect x="20" y="148" width="190" height="102" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
@@ -54,10 +54,10 @@
 <path d="M 28 484 h 174 a 8 8 0 0 1 8 8 v 18 h -190 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="20" y1="510" x2="210" y2="510" stroke="#b91c1c" stroke-width="1"/>
 <text x="30" y="501" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">急停按钮（22 mm 自锁）</text>
-<text x="30" y="527" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">2 组常闭触点（断开=急停）</text>
-<text x="30" y="543" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">W03: 22 AWG 4c, 260 mm</text>
-<text x="30" y="560" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3: XH2.54-4P</text>
-<text x="30" y="576" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">拔掉 W03 = 两路都按下</text>
+<text x="30" y="527" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">常闭触点 NC（断开=急停）</text>
+<text x="30" y="543" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">W03: 22 AWG 2c, 260 mm</text>
+<text x="30" y="560" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  J3: XH2.54-2P</text>
+<text x="30" y="576" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#0369a1">拔线 W03 同样切断 +12V_SW</text>
 <rect x="268" y="154" width="210" height="118" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
 <path d="M 276 154 h 194 a 8 8 0 0 1 8 8 v 18 h -210 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="268" y1="180" x2="478" y2="180" stroke="#d97706" stroke-width="1"/>
@@ -94,19 +94,19 @@
 <rect x="268" y="396" width="360" height="110" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.6"/>
 <path d="M 276 396 h 344 a 8 8 0 0 1 8 8 v 18 h -360 v -18 a 8 8 0 0 1 8 -8 z" fill="#fee2e2"/>
 <line x1="268" y1="422" x2="628" y2="422" stroke="#dc2626" stroke-width="1"/>
-<text x="278" y="413" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">急停触点 1：高边切断（VBAT_PRE → +12V_SW）</text>
-<text x="278" y="439" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q3: SQJ409EP（触点 1 闭合才导通，中间没有逻辑和固件）</text>
-<text x="278" y="455" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R4 8.2 kΩ 触点电流 1.5 mA @ 12.6 V + D3 BZT52C12</text>
+<text x="278" y="413" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#7f1d1d">急停高边切断（VBAT_PRE → +12V_SW）</text>
+<text x="278" y="439" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q3: SQJ409EP (S=VBAT_PRE, D=+12V_SW, ±20V VGS)</text>
+<text x="278" y="455" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 BZT52C12</text>
 <text x="278" y="472" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">D4 SMF15A + D5 SS54 续流 + R6 1 kΩ (1206) + F4 30 A</text>
 <text x="278" y="488" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">单管非安全认证级（非 PL d / SIL 2）</text>
 <rect x="268" y="526" width="360" height="102" rx="8" fill="#ffffff" stroke="#be185d" stroke-width="1.6"/>
 <path d="M 276 526 h 344 a 8 8 0 0 1 8 8 v 18 h -360 v -18 a 8 8 0 0 1 8 -8 z" fill="#fce7f3"/>
 <line x1="268" y1="552" x2="628" y2="552" stroke="#be185d" stroke-width="1"/>
-<text x="278" y="543" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#831843">急停触点 2：ESTOP_OK 3.3 V 电平；VBAT_IN 保护</text>
-<text x="278" y="569" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">R31 560 Ω → 触点 2 → R32 470 Ω → Q4/Q5 2N7002（同相）</text>
-<text x="278" y="585" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">闭合→约 3.0 V；按下、断线、+3V3 掉电→0 V（低=按下）</text>
+<text x="278" y="543" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#831843">ESTOP_IN 3.3 V 电平与 VBAT_IN 保护</text>
+<text x="278" y="569" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q4/Q5: 2N7002 (已核对) 非反相，由 +3V3 上拉 10 kΩ</text>
+<text x="278" y="585" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  NC 闭合→0 V；NC 断开→约 3.00 V（高=按下）</text>
 <text x="278" y="602" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">VBAT_PRE → F3 (0.2 A) → VBAT_IN（急停不断电）</text>
-<text x="278" y="618" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">低时核心板硬件复位四口锁存（第 2 条切断路）</text>
+<text x="278" y="618" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="600" fill="#b91c1c">W07b/W07 断线时核心板读低（仍由 Q3 硬断 12 V）</text>
 <rect x="666" y="314" width="346" height="148" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
 <path d="M 674 314 h 330 a 8 8 0 0 1 8 8 v 18 h -346 v -18 a 8 8 0 0 1 8 -8 z" fill="#dcfce7"/>
 <line x1="666" y1="340" x2="1012" y2="340" stroke="#16a34a" stroke-width="1"/>
@@ -164,7 +164,7 @@
 <text x="1084" y="611" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#831843">核心板 H · 信号（J7）</text>
 <text x="1084" y="637" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">W07b: GH1.25-3P (150 mm)</text>
 <text x="1084" y="653" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  电源板端: J9</text>
-<text x="1084" y="670" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1:ESTOP_OK 2:VBAT_IN 3:GND</text>
+<text x="1084" y="670" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  1:ESTOP_IN 2:VBAT_IN 3:GND</text>
 <path d="M 210.0 198.0 L 268.0 198.0" fill="none" stroke="#b91c1c" stroke-width="2.4" marker-end="url(#arr-r)"/>
 <path d="M 210.0 310.0 L 268.0 310.0" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#arr-o)"/>
 <path d="M 373.0 286.0 L 373.0 272.0" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#arr-o)"/>

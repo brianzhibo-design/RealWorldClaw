@@ -1,4 +1,4 @@
-"""Unified CI-ready verifier for all 10 RWC-H1A KiCad 10 schematic projects (stdlib only).
+"""Unified CI-ready verifier for all 9 RWC-H1A KiCad 10 schematic projects (stdlib only).
 
 Run (CI default — stdlib only, no KiCad required):
     python3 -B hardware/humanoid-a/electronics/verify_all.py
@@ -8,12 +8,12 @@ Run with real KiCad 10 ERC on ERC-ready boards (requires kicad-cli >= 10):
     python3 -B hardware/humanoid-a/electronics/verify_all.py --erc --erc-boards core-board-h power-board
 
 Checks:
-  1. Executes tools/verify_sch.py across all 10 H1A board projects via `sys.executable -B`.
+  1. Executes tools/verify_sch.py across all 9 H1A board projects via `sys.executable -B`.
   2. Confirms zero __pycache__ / *.pyc / .DS_Store files under hardware/humanoid-a/electronics/
      and hardware/core-board/ (if present).
   3. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
      in BOTH the English and Chinese tables of repository root LICENSING.md.
-  4. Confirms hardware/humanoid-a/electronics/README.md references all 10 project directories
+  4. Confirms hardware/humanoid-a/electronics/README.md references all 9 project directories
      and RWC-H1A-HARNESS-001_针到针线束总表.md, with zero broken relative Markdown links.
   5. Confirms every qty > 0 harness code in hardware/humanoid-a/bom/cables.csv appears in
      RWC-H1A-HARNESS-001_针到针线束总表.md and that HARNESS-001 has zero broken relative links.
@@ -52,7 +52,6 @@ BOARDS = [
     "hand-p1-board",
     "hand-v1-board",
     "passive-id-board",
-    "guard-board",
 ]
 
 ERC_READY_BOARDS = list(BOARDS)
@@ -253,7 +252,7 @@ def _check_harness():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Verify all 10 RWC-H1A KiCad 10 schematic projects.")
+    ap = argparse.ArgumentParser(description="Verify all 9 RWC-H1A KiCad 10 schematic projects.")
     ap.add_argument(
         "--erc",
         action="store_true",

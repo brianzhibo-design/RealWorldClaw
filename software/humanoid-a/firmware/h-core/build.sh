@@ -11,7 +11,7 @@ $PY -I tools/gen_vectors.py
 mkdir -p build-host
 CXX=${CXX:-c++}
 FLAGS="-std=c++17 -O1 -g -Wall -Wextra -Werror -Wshadow -fsanitize=address,undefined -fno-omit-frame-pointer"
-SRC="src/core.cpp src/mpack.cpp src/proto.cpp src/sts.cpp src/guard.cpp"
+SRC="src/core.cpp src/mpack.cpp src/proto.cpp src/sts.cpp"
 $CXX $FLAGS -Wno-overlength-strings -o build-host/test_units test/test_units.cpp test/sim_hal.cpp $SRC
 $CXX $FLAGS -o build-host/core_host test/host_main.cpp test/sim_hal.cpp $SRC
 ./build-host/test_units

@@ -19,8 +19,7 @@ enum Err : uint8_t {
   OK = 0, E_FRAME = 1, E_VERSION = 2, E_UNSUPPORTED = 3, E_PAYLOAD = 4, E_NO_PORT = 5, E_NO_MODULE = 6, E_NOT_READY = 7,
   E_UNKNOWN_ITEM = 8, E_PERMISSION = 9, W_CLAMPED = 10, E_LIMIT = 11, E_BUSY = 12, E_TIMEOUT = 13, E_BUS = 14,
   E_BUDGET = 15, E_OVERCURRENT = 16, E_ID_INVALID = 17, E_MANIFEST_MISSING = 18, E_MANIFEST_MISMATCH = 19,
-  E_SAFE_STOP = 20, E_CONFIRM = 21, E_RESOURCE = 22, E_INTERNAL = 23,
-  E_BLOCKED = 24                       // 底盘或手臂过不去：有东西、没有地面、碰到了
+  E_SAFE_STOP = 20, E_CONFIRM = 21, E_RESOURCE = 22, E_INTERNAL = 23
 };
 const char* err_name(uint8_t code);
 

@@ -50,8 +50,7 @@ struct Hal {
   virtual bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) = 0;
   virtual bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) = 0;
   // 机身
-  virtual bool estop() = 0;            // 急停检测线：按下或断线（急停本身直接切 12 V；这里读第二对触点）
-  virtual int rail12() { return -1; }  // 急停后面的 12 V 母线：1 有电，0 没电，-1 不知道（没有回读或读不到）
+  virtual bool estop() = 0;            // 急停按下（急停本身直接切 12 V；这里只读状态）
   virtual bool confirm_button() = 0;   // 背部确认键按住
   virtual float vbat() = 0;
   // 读取电源板 INA219（0x45，2 mΩ）；未接或 NACK 返回 false，调用方回退到 ADC vbat()

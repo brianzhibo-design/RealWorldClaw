@@ -29,7 +29,6 @@ class HalEsp32 : public rwc::Hal {
   bool i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t n) override;
   bool i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n) override;
   bool estop() override;
-  int rail12() override;
   bool confirm_button() override;
   float vbat() override;
   bool read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) override;
@@ -46,7 +45,6 @@ class HalEsp32 : public rwc::Hal {
   // I²C
   i2c_master_dev_handle_t dev(uint8_t addr);
   bool mux(int ch);
-  bool read_in1();                                    // TCA9535 输入口 1：故障、12 V 母线；5 ms 内复用
   bool exp_write(uint8_t reg, uint8_t v);
   bool raw_read(uint8_t addr, uint8_t reg, uint8_t* buf, size_t n);
   bool raw_write(uint8_t addr, uint8_t reg, const uint8_t* buf, size_t n);
@@ -59,7 +57,7 @@ class HalEsp32 : public rwc::Hal {
   uint8_t out0_ = 0, out1_ = 0;
   uint8_t in1_ = 0xFF;
   uint32_t in1_ms_ = 0;
-  bool in1_valid_ = false, in1_ok_ = false;
+  bool in1_valid_ = false;
   int sel_bus_[2] = {-1, -1};
   adc_oneshot_unit_handle_t adc_ = nullptr;
   adc_cali_handle_t cali_ = nullptr;

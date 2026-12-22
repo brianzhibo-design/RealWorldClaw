@@ -184,5 +184,5 @@ jobs:
         run: |
           pip install ruff==0.15.10
           ruff check hardware/humanoid-a/electronics/verify_all.py hardware/humanoid-a/electronics/*/tools
-      - name: Verify all 10 schematic drafts and harness coverage
+      - name: Verify all 9 schematic drafts and harness coverage
         run: python3 -B hardware/humanoid-a/electronics/verify_all.py

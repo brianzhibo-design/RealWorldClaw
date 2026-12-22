@@ -24,7 +24,7 @@
 <rect x="0" y="0" width="1600" height="990" fill="#f8fafc"/>
 <rect x="18" y="14" width="1564" height="36" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
 <text x="800" y="37" text-anchor="middle" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#92400e">KiCad 10.0.9 ERC PASS (0 errors, 0 warnings; 0 TBD-PINOUT) — Schematic only: NO PCB layout, NO Gerber, NO PnP; DO NOT manufacture or energize.</text>
-<text x="24" y="76" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.3)</text>
+<text x="24" y="76" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">RWC-H1A Core Board H — System Block Diagram (H-draft-0.2)</text>
 <text x="1576" y="76" text-anchor="end" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#475569">9 KiCad 10 sheets (3 .kicad_sch files) | 0 TBD-PINOUT | KiCad 10.0.9 ERC 0e/0w</text>
 <rect x="336" y="92" width="914" height="662" rx="12" fill="#f1f5f9" stroke="#1e3a8a" stroke-width="2" stroke-dasharray="9,6"/>
 <text x="354" y="112" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#1e3a8a">Core Board H  (core-board-h.kicad_sch + 4× port_channel + 4× det_latch)</text>
@@ -89,7 +89,7 @@
 <text x="34" y="193" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J5 → J1 XT30: +12V (W05)</text>
 <text x="34" y="210" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J8 → J6 XT30: +5V (W06b, key!)</text>
 <text x="34" y="226" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7 → J2 GH-4P: INA219 0x45 (W07)</text>
-<text x="34" y="243" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J9 → J7 GH-3P: ESTOP_OK/VBAT (W07b)</text>
+<text x="34" y="243" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J9 → J7 GH-3P: ESTOP/VBAT (W07b)</text>
 <text x="34" y="259" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Dual TPS568230 (8 A + 8 A)</text>
 <rect x="24" y="298" width="242" height="148" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
 <path d="M 32 298 h 226 a 8 8 0 0 1 8 8 v 18 h -242 v -18 a 8 8 0 0 1 8 -8 z" fill="#dbeafe"/>
@@ -144,15 +144,15 @@
 <text x="374" y="481" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Reset &amp; E-STOP Gate</text>
 <text x="374" y="507" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U8 MAX809S (2.93 V) → ~POR</text>
 <text x="374" y="523" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U9 '1G08: ~POR · SYS_ARM</text>
-<text x="374" y="540" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U10 '1G97: · ESTOP_OK</text>
+<text x="374" y="540" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">U10 '1G97: · ~ESTOP_SENSE</text>
 <text x="374" y="556" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Clears 4× det_latch + U7 RST</text>
 <text x="374" y="573" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">SYS_ARM/LATCH_RST: 10k PD</text>
 <rect x="364" y="616" width="244" height="106" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
 <path d="M 372 616 h 228 a 8 8 0 0 1 8 8 v 18 h -244 v -18 a 8 8 0 0 1 8 -8 z" fill="#fef3c7"/>
 <line x1="364" y1="642" x2="608" y2="642" stroke="#b45309" stroke-width="1"/>
 <text x="374" y="633" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" fill="#0f172a">Sense &amp; RGB Drivers</text>
-<text x="374" y="659" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7.1 ESTOP_OK → 1k+100k PD → IO42</text>
-<text x="374" y="675" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  (low or open wire = pressed)</text>
+<text x="374" y="659" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7.1 ESTOP → 1k+100k PD → IO42</text>
+<text x="374" y="675" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  (active-H; open wire = LOW)</text>
 <text x="374" y="692" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">J7.2 VBAT → 100k/22k → IO1</text>
 <text x="374" y="708" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">Q1-Q3 2N7002 ← P1.4-1.6 → J8</text>
 <rect x="658" y="140" width="280" height="294" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
@@ -168,7 +168,7 @@
 <text x="668" y="282" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO8/9     I2C SDA/SCL (2.2k)</text>
 <text x="668" y="298" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO10/11/12/21 ID_P1..P4 (OD)</text>
 <text x="668" y="315" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO38..41  DET_P1..P4 (10k PU)</text>
-<text x="668" y="331" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO42      ESTOP_OK (lo=pressed)</text>
+<text x="668" y="331" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO42      ESTOP_SENSE (hi=on)</text>
 <text x="668" y="348" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO47      ~CONFIRM (lo=on)</text>
 <text x="668" y="364" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO1       VBAT_ADC (2.27V)</text>
 <text x="668" y="381" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="11.2" font-weight="400" fill="#1e293b">  IO2       LATCH_RST (FW ok)</text>
@@ -183,7 +183,7 @@
 <text x="668" y="532" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">P0.4-0.7: EN_12V_MCU (100k PD)</text>
 <text x="668" y="548" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">P1.0-1.3: ~FLT in (10k PU)</text>
 <text x="668" y="565" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">P1.4-1.6: LED_R/G/B (active-H)</text>
-<text x="668" y="581" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">P1.7 RAIL12_OK in (+12V 180k/100k)</text>
+<text x="668" y="581" font-family="-apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" font-weight="400" fill="#1e293b">P1.7 spare (100k PD + TP6)</text>
 <rect x="658" y="610" width="280" height="116" rx="8" fill="#ffffff" stroke="#4338ca" stroke-width="1.6"/>
 <path d="M 666 610 h 264 a 8 8 0 0 1 8 8 v 18 h -280 v -18 a 8 8 0 0 1 8 -8 z" fill="#e0e7ff"/>
 <line x1="658" y1="636" x2="938" y2="636" stroke="#4338ca" stroke-width="1"/>

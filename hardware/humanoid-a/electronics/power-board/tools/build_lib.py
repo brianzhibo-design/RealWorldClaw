@@ -227,7 +227,7 @@ def build(out_path, core_board_dir):
         left_pins=[(str(i), "Pin_%d" % i, "passive") for i in range(1, 5)],
         right_pins=[],
         footprint="Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical",
-        desc="4-pin connector (PH2.0 power button / XH2.54 E-STOP per instance, draft pin order)",
+        desc="4-pin JST PH 2.0 mm power-button connector (draft pin order)",
         pin_verified="generic-connector-draft",
     ))
     for n, fp, desc in (

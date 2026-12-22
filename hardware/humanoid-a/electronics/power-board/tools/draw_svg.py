@@ -21,11 +21,11 @@ def write_block_diagram(out_path, banner):
     _banner(out, w, banner)
     out.append(
         '<text x="24" y="74" font-family="%s" font-size="18" font-weight="700" fill="#0f172a">'
-        'RWC-H1A 电源板（Power Board）方框图（P-draft-0.3 · 0 TBD-PINOUT · ERC 0e/0w）</text>' % FONT
+        'RWC-H1A 电源板（Power Board）方框图（P-draft-0.2 · 0 TBD-PINOUT · ERC 0e/0w）</text>' % FONT
     )
     out.append(
         '<text x="24" y="94" font-family="%s" font-size="12" fill="#475569">'
-        '3S3P 18650 (9.0–12.6 V, 83.25 Wh) · 急停触点 1 切断 +12V_SW，触点 2 送出 ESTOP_OK；VBAT_PRE / 5 V / VBAT_IN 不断电 · '
+        '3S3P 18650 (9.0–12.6 V, 83.25 Wh) · 高边急停切断 +12V_SW，保持 VBAT_PRE / 5 V / VBAT_IN 不断电 · '
         '双路独立 5 V 降压（Pi 5 + 核心板 H）</text>' % FONT
     )
 
@@ -60,10 +60,10 @@ def write_block_diagram(out_path, banner):
     ], hdr_fill="#e0f2fe", stroke="#0284c7", hdr_text="#0c4a6e")
 
     _box(out, 20, 484, 190, 102, "急停按钮（22 mm 自锁）", [
-        "2 组常闭触点（断开=急停）",
-        "W03: 22 AWG 4c, 260 mm",
-        "  J3: XH2.54-4P",
-        "*拔掉 W03 = 两路都按下",
+        "常闭触点 NC（断开=急停）",
+        "W03: 22 AWG 2c, 260 mm",
+        "  J3: XH2.54-2P",
+        "*拔线 W03 同样切断 +12V_SW",
     ], hdr_fill="#fee2e2", stroke="#b91c1c", hdr_text="#7f1d1d")
 
     # Inside board: Row 1 — Input protection & main switch & shunt
@@ -97,18 +97,18 @@ def write_block_diagram(out_path, banner):
     ], hdr_fill="#ede9fe", stroke="#7c3aed", hdr_text="#4c1d95")
 
     # Inside board: Row 2 — E-STOP cutoff & sense
-    _box(out, 268, 396, 360, 110, "急停触点 1：高边切断（VBAT_PRE → +12V_SW）", [
-        "Q3: SQJ409EP（触点 1 闭合才导通，中间没有逻辑和固件）",
-        "R4 8.2 kΩ 触点电流 1.5 mA @ 12.6 V + D3 BZT52C12",
+    _box(out, 268, 396, 360, 110, "急停高边切断（VBAT_PRE → +12V_SW）", [
+        "Q3: SQJ409EP (S=VBAT_PRE, D=+12V_SW, ±20V VGS)",
+        "R4 2.2 kΩ 润湿电流 (~5.7 mA @ 12.6 V) + D3 BZT52C12",
         "D4 SMF15A + D5 SS54 续流 + R6 1 kΩ (1206) + F4 30 A",
         "!单管非安全认证级（非 PL d / SIL 2）",
     ], hdr_fill="#fee2e2", stroke="#dc2626", hdr_text="#7f1d1d")
 
-    _box(out, 268, 526, 360, 102, "急停触点 2：ESTOP_OK 3.3 V 电平；VBAT_IN 保护", [
-        "R31 560 Ω → 触点 2 → R32 470 Ω → Q4/Q5 2N7002（同相）",
-        "闭合→约 3.0 V；按下、断线、+3V3 掉电→0 V（低=按下）",
+    _box(out, 268, 526, 360, 102, "ESTOP_IN 3.3 V 电平与 VBAT_IN 保护", [
+        "Q4/Q5: 2N7002 (已核对) 非反相，由 +3V3 上拉 10 kΩ",
+        "  NC 闭合→0 V；NC 断开→约 3.00 V（高=按下）",
         "VBAT_PRE → F3 (0.2 A) → VBAT_IN（急停不断电）",
-        "!低时核心板硬件复位四口锁存（第 2 条切断路）",
+        "!W07b/W07 断线时核心板读低（仍由 Q3 硬断 12 V）",
     ], hdr_fill="#fce7f3", stroke="#be185d", hdr_text="#831843")
 
     # Inside board: Row 2 right — Dual 5 V buck stages
@@ -161,7 +161,7 @@ def write_block_diagram(out_path, banner):
     _box(out, 1074, 594, 224, 88, "核心板 H · 信号（J7）", [
         "W07b: GH1.25-3P (150 mm)",
         "  电源板端: J9",
-        "  1:ESTOP_OK 2:VBAT_IN 3:GND",
+        "  1:ESTOP_IN 2:VBAT_IN 3:GND",
     ], hdr_fill="#fce7f3", stroke="#be185d", hdr_text="#831843")
 
     # Arrows

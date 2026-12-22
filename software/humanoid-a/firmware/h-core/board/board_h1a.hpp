@@ -24,10 +24,10 @@ constexpr uint8_t MUX_ADDR = 0x70, EXP_ADDR = 0x21, INA219_ADDR = 0x45;
 //            所以 5 V 一开 USB 就接通（核心的 usb() 在这块板上不单独控制）；
 //   P0.4–0.7 口 0..3 的 12 V 使能（TPS25982 EN，高有效）；
 //   P1.0–1.3 口 0..3 的故障输入（两只 eFuse 的 FLT 与硬件锁存跳闸 LATCH_TRIP 线或，低 = 故障）；
-//   P1.4–1.6 确认键灯环 红/绿/蓝（高 = 亮）；P1.7 急停后面的 12 V 母线在不在（RAIL12_OK，输入，高 = 有电）。
+//   P1.4–1.6 确认键灯环 红/绿/蓝（高 = 亮）；P1.7 空。
 // 上电复位期间扩展口全是输入，EN 线靠板上 100 kΩ 下拉保持断电。
 constexpr uint8_t EXP_IN1 = 0x01, EXP_OUT0 = 0x02, EXP_OUT1 = 0x03, EXP_CFG0 = 0x06, EXP_CFG1 = 0x07;
-constexpr uint8_t EXP_CFG0_VAL = 0x00, EXP_CFG1_VAL = 0x8F;
+constexpr uint8_t EXP_CFG0_VAL = 0x00, EXP_CFG1_VAL = 0x0F;
 
 // ---- 识别芯片单线：每口一根，2.2 kΩ 上拉到 3.3 V，开漏，标准速度。臂的 ID 线上同时挂着腕部模块的芯片。
 constexpr int ID_PIN[4] = {10, 11, 12, 21};
@@ -40,7 +40,7 @@ constexpr int PIN_LATCH_RST = 2;   // 硬件锁存布防脉冲（高脉冲，常
 constexpr int PIN_SYS_ARM = 48;    // 全板锁存总使能（高 = 允许布防；低 = 清零全部锁存并复位 TCA9546A；非启动脚）
 
 // ---- 机身
-constexpr int ESTOP_SENSE = 42;   // 急停检测线 ESTOP_OK：高 = 没按；按下、断线、电源板没电都是低。急停第一对触点直接关断 12 V，这里读第二对。
+constexpr int ESTOP_SENSE = 42;   // 急停按下 = 高。急停本身直接断 12 V 继电器线圈；这里只读状态。
 constexpr int CONFIRM_BTN = 47;   // 背部确认键，按下 = 低（内部上拉 + 板上 100 nF）
 constexpr int VBAT_ADC = 1;       // GPIO1 = ADC1 通道 0。分压 100 kΩ / 22 kΩ：12.6 V → 2.27 V
 constexpr float VBAT_RATIO = (100.0f + 22.0f) / 22.0f;
