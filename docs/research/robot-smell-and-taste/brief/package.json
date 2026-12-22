@@ -1,0 +1,15 @@
+{
+  "name": "robot-smell-and-taste-brief",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-sc": "5.3.2",
+    "@fontsource/noto-serif-sc": "5.3.2",
+    "katex": "0.16.11",
+    "playwright": "1.63.0"
+  }
+}

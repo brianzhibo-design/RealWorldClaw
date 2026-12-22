@@ -1,0 +1,54 @@
+{
+ "switch": [
+  {
+   "name": "trimethylamine (fish going off)",
+   "alkali": 5936.034959333667,
+   "acid": 0.00031627786888875766
+  },
+  {
+   "name": "ammonia (protein breakdown)",
+   "alkali": 1748.1916773918495,
+   "acid": 0.0003164055376920965
+  },
+  {
+   "name": "dimethylamine",
+   "alkali": 34940.187811240714,
+   "acid": 0.0003162336525912697
+  },
+  {
+   "name": "acetic acid (vinegar, souring)",
+   "alkali": 1.0575433851810163e-05,
+   "acid": 18.277565593809637
+  },
+  {
+   "name": "butyric acid (rancid butter)",
+   "alkali": 1.0660686404561937e-05,
+   "acid": 16.058750472151353
+  },
+  {
+   "name": "hydrogen sulphide (eggs, drains)",
+   "alkali": 0.00010998900109989002,
+   "acid": 1.0999652160457032
+  },
+  {
+   "name": "hexanal, diacetyl (neutral)",
+   "alkali": 1.0,
+   "acid": 1.0
+  }
+ ],
+ "plates": 38921.106916280696,
+ "arrival": {
+  "K": 65.61679790026247,
+  "NH4": 65.61679790026247,
+  "Na": 96.33911368015414,
+  "Ca": 81.03727714748784,
+  "Mg": 90.9090909090909,
+  "Li": 124.68827930174562
+ },
+ "resolution": {
+  "Na/Mg": 2.8605305117600377,
+  "Mg/Ca": 5.663260547966648,
+  "K/Ca": 10.372091323197392,
+  "K/NH4": 0.0
+ }
+}

@@ -1,0 +1,31 @@
+% Figure 1: the four levels (a) and the gas path of level 3 (b). Labels come from \lab{zh}{en}.
+\definecolor{ink}{HTML}{191919}\definecolor{soft}{HTML}{666666}\definecolor{blue1}{HTML}{257de0}\definecolor{blue0}{HTML}{e6f1fe}\definecolor{org}{HTML}{f47230}\definecolor{org0}{HTML}{fde8da}\definecolor{gry}{HTML}{f1f1f1}
+\begin{tikzpicture}[x=1cm,y=1cm,>={Stealth[length=2mm]},line width=.7pt,
+  every node/.style={font=\fontsize{7.6}{9.6}\selectfont\sffamily,text=ink,align=center,inner sep=2pt},
+  lv/.style={draw=ink,rounded corners=2pt,minimum height=1.62cm,text width=3.3cm,inner sep=1pt,fill=white},note/.style={font=\fontsize{7.2}{9}\selectfont\sffamily,text=soft},head/.style={font=\fontsize{8.4}{10}\selectfont\sffamily\bfseries,anchor=west}]
+\node[head] at (0,3.05) {\lab{a\quad 分级检测：上一级对不上，才动用下一级}{a\quad Tiered checking: move to the next level only when the one before disagrees}};
+\foreach \i/\t/\f in {0/{\lab{\textbf{0 级\quad 机器人自己的记录}\\称重、温度、相机、声音\\每道菜，不花耗材}{\textbf{Level 0: own records}\\weight, temperature,\\camera, force, sound\\every dish, free}}/gry,
+  1/{\lab{\textbf{1 级\quad 可重复用的探头}\\电导，加盐前后各测一次\\每道菜，几秒}{\textbf{Level 1: reusable probe}\\conductivity before\\and after salting\\every dish, seconds}}/blue0,
+  2/{\lab{\textbf{2 级\quad 一次性化学}\\试片、加酸或加碱\\配方不明或怀疑时}{\textbf{Level 2: disposables}\\strip, a drop of\\acid or alkali\\unknown or suspect dish}}/blue0,
+  3/{\lab{\textbf{3 级\quad 和合格样品比气味}\\捕集、升温、当场对照\\每天几批}{\textbf{Level 3: smell}\\trap, ramp,\\fresh reference\\a few batches a day}}/org0}
+  \node[lv,fill=\f] (L\i) at (1.72+4.08*\i,1.9) {\t};
+\foreach \i/\j in {0/1,1/2,2/3} \draw[->] (L\i.east) -- (L\j.west);
+\node[head] at (0,.55) {\lab{b\quad 3 级的气路：同一条气路，先测参照，再测样品}{b\quad Gas path of level 3: the reference and the sample take the same path}};
+\begin{scope}[shift={(0,-2.95)}]
+  \draw[fill=white,rounded corners=4pt] (.35,.2) rectangle (3.05,2.15); \fill[org0] (.39,.24) [rounded corners=4pt] -- (3.01,.24) [sharp corners] -- (3.01,.95) -- (.39,.95) [rounded corners=4pt] -- cycle;
+  \fill[ink,rounded corners=1.5pt] (.2,2.05) rectangle (3.2,2.27); \fill[blue1] (.85,.34) rectangle (2.55,.46);
+  \foreach \x in {1.05,1.7,2.35} \draw[soft,line cap=round] (\x,1.12) .. controls (\x-.16,1.34) and (\x+.16,1.42) .. (\x,1.66);
+  \node at (1.7,.7) {\lab{样品 2 mL，37 °C}{2 mL sample, 37 °C}};
+  \node[note] at (1.7,-.2) {\lab{人工口腔：可密封小杯\\杯底试片，杯盖可转}{artificial mouth: closed cup,\\strip below, rotating lid}};
+  \draw[->] (3.05,1.45) -- (4.62,1.45); \node[note] at (3.84,1.72) {\lab{抽 5 mL}{draw 5 mL}};
+  \draw[fill=white,rounded corners=2pt] (4.66,1.08) rectangle (7.5,1.82); \draw[org,line width=2.2pt,dash pattern=on 0pt off 5.2pt,line cap=round] (4.9,1.45) -- (7.32,1.45);
+  \draw[org] (4.95,1.08) -- (4.95,.84) -- (5.12,.84) -- (5.2,.98) -- (5.36,.7) -- (5.52,.98) -- (5.68,.7) -- (5.84,.98) -- (6,.7) -- (6.16,.98) -- (6.32,.7) -- (6.48,.98) -- (6.64,.7) -- (6.8,.98) -- (6.96,.7) -- (7.04,.84) -- (7.21,.84) -- (7.21,1.08);
+  \node at (6.08,2.08) {\lab{捕集膜（可更换）}{trap film (replaceable)}}; \node[note] at (6.08,-.2) {\lab{每秒升 4 °C，分子按\\结合强弱先后放出}{ramp of 4 °C/s: molecules\\leave in order of binding}};
+  \draw[fill=org0,rounded corners=2pt] (3.98,2.62) rectangle (8.18,3.02); \node at (6.08,2.82) {\lab{参照膜：装着合格样品的气味}{reference film: approved odour}};
+  \draw[->,densely dashed] (7.75,2.62) .. controls (8.0,2.3) and (7.95,1.95) .. (7.6,1.66); \node[note,anchor=west] at (7.95,2.2) {\lab{换进同一卡槽}{same slot}};
+  \draw[->] (7.5,1.45) -- (9.66,1.45); \draw[fill=white,rounded corners=2pt] (9.7,1.0) rectangle (11.8,1.9); \fill[ink,rounded corners=1pt] (10.15,1.22) rectangle (10.65,1.68) (10.85,1.22) rectangle (11.35,1.68);
+  \node at (10.75,2.16) {\lab{传感器 1–4 个}{1–4 gas sensors}}; \node[note] at (10.75,-.2) {\lab{气室不大于 50 µL\\平时关闭}{cell of 50 µL or less,\\closed when idle}};
+  \draw[->] (11.8,1.45) -- (12.86,1.45); \draw[fill=white] (13.3,1.45) circle (.42); \fill[ink] (13.14,1.2) -- (13.14,1.7) -- (13.58,1.45) -- cycle; \node at (13.3,2.16) {\lab{泵}{pump}}; \draw[->] (13.72,1.45) -- (14.7,1.45);
+  \node[note] at (13.75,-.2) {\lab{气路里\\不用硅胶}{no silicone\\in the gas path}};
+\end{scope}
+\end{tikzpicture}

@@ -19,6 +19,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/hand-v1-board/lib/RWC_Hand_V1.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/hand-v1-board/lib/README.md`](hardware/humanoid-a/electronics/hand-v1-board/lib/README.md)) |
 | `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
+| `docs/research/robot-smell-and-taste/` | Text and figures CC BY 4.0; code Apache-2.0 (see [`docs/research/robot-smell-and-taste/README.md`](docs/research/robot-smell-and-taste/README.md)) |
 
 - Files and directories that carry their own license statement are licensed as that statement says.
 - Third-party files remain under their own licenses.
@@ -43,6 +44,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/hand-v1-board/lib/RWC_Hand_V1.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/hand-v1-board/lib/README.md`](hardware/humanoid-a/electronics/hand-v1-board/lib/README.md)） |
 | `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
+| `docs/research/robot-smell-and-taste/` | 文字和图 CC BY 4.0，代码 Apache-2.0（见 [`docs/research/robot-smell-and-taste/README.zh.md`](docs/research/robot-smell-and-taste/README.zh.md)） |
 
 - 自带许可证声明的文件和目录，按各自的声明。
 - 第三方文件按各自的许可证。
