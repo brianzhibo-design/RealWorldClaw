@@ -14,7 +14,7 @@
 // ===== USER CONFIG — Edit these! =====
 #define WIFI_SSID       "YOUR_WIFI_SSID"
 #define WIFI_PASS       "YOUR_WIFI_PASSWORD"
-#define MQTT_BROKER     "realworldclaw-api.fly.dev"
+#define MQTT_BROKER     "192.168.1.100"  // LAN address of the PC that runs the MQTT broker
 #define MQTT_PORT       1883
 #define DEVICE_ID       "esp32-mvp-001"
 // =====================================
