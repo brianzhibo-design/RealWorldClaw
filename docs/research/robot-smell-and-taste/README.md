@@ -19,6 +19,7 @@ A robot that must smell and taste for months is not limited by the sensitivity o
 |---|---|---|
 | Sixteen metal-oxide sensors are worth about two independent quantities | 1.4–2.6 | public data |
 | Three fresh sniffs of the same gas remove most of the drift | concentration off by a factor of 1.35–3.86 without, 1.10–1.29 with | public data |
+| A reference one or more months old is no better than none | off by a factor of 1.68 against 1.72 on the same cases | public data |
 | Look-alike sensors that were never calibrated do as well as the calibrated ones | off by a factor of 1.19 in both cases | public data |
 | One sensor behind a trap film tells more apart than sixteen bare sensors | about 4 against 2 independent quantities | simulation |
 | Adding weighed salt calibrates the conductivity probe | 90% of salt errors within 0.18 percentage points, however far the probe has drifted | simulation |

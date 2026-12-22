@@ -124,12 +124,13 @@ def drift(z):
     a.set_xlabel(T("浓度读数差多少倍（1 为准确）", "concentration off by a factor of (1 = exact)"))
     a.set_title(T("b  参照必须是同一种气体", "b  The reference must be the same gas"))
     a = ax[1, 0]
-    R = D["reference_age"]
+    R = D["reference_age"][:5]  # the sixth entry pools all older references
     U = D["units"]["arrays that were never calibrated"]
     lab = ["0", "1–3", "3–8", "8–15", "15–35"]
     for i, q in enumerate(R):
         c = BLUE if i == 0 else ORANGE
         a.plot([i, i], [q["q25"], q["q75"]], color=c, lw=1.6, alpha=0.55)
+        dot(a, i - 0.3, q["none"], "#8c8c8c")
         dot(a, i, q["median"], c)
         a.text(i + 0.16, q["median"], "%.2f" % q["median"], va="center", fontsize=6.8)
     a.plot([5.5, 5.5], [U["q25"], U["q75"]], color=BLUE, lw=1.6, alpha=0.55)
@@ -144,7 +145,9 @@ def drift(z):
     a.set_ylabel(T("读数差多少倍", "off by a factor of"))
     a.grid(axis="y", color=LINE, lw=0.5)
     a.set_axisbelow(True)
-    a.set_title(T("c  参照放一个月以上就失效", "c  A stored reference expires"))
+    a.set_title(T("c  参照放一个月以上，等于没有", "c  An old reference is as bad as none"))
+    dot(a, -0.2, 2.9, "#8c8c8c")
+    a.text(0, 2.9, T("同一批样本，无参照", "same cases, no reference"), va="center", fontsize=6.6)
     a.text(
         5.52,
         2.02,

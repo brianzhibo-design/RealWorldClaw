@@ -166,6 +166,7 @@ print("   another gas as reference beats no reference in %d of %d pairs" % (bett
 res["reference"] = dict(table=tab, better=better, total=total)
 
 print("\n4. the same reference gas, measured in the same campaign or taken from an earlier one (3 sniffs)")
+print("   'none': the same gas-campaign pairs read without any reference")
 MID = {1: 1.5, 2: 6.5, 3: 12, 4: 14.5, 5: 16, 6: 18.5, 7: 21, 8: 22.5, 9: 27, 10: 36}  # middle of each campaign, months
 
 
@@ -193,7 +194,7 @@ def read_off(b, src, g, cols, a, n, sd, reps=30):
 
 ALL = list(range(16))
 rows = [
-    (MID[b] - MID[s], read_off(b, s, g, ALL, A[g], N[g], SD[g]))
+    (MID[b] - MID[s], read_off(b, s, g, ALL, A[g], N[g], SD[g]), read_off(b, None, g, ALL, A[g], N[g], SD[g]))
     for g in GAS
     for b in range(2, 11)
     for s in range(1, b + 1)
@@ -206,11 +207,17 @@ for lab, lo, hi in (
     ("3-8 months old", 3, 8),
     ("8-15 months old", 8, 15),
     ("15-35 months old", 15, 40),
+    ("all older ones", 0.1, 40),
 ):
-    v = np.exp(rows[(rows[:, 0] > lo) & (rows[:, 0] <= hi), 1])
+    v, none = np.exp(rows[(rows[:, 0] > lo) & (rows[:, 0] <= hi), 1:].astype(float)).T
     q = [float(x) for x in np.percentile(v, [25, 50, 75])]
-    res["reference_age"].append(dict(label=lab, n=len(v), q25=q[0], median=q[1], q75=q[2]))
-    print("   %-18s off by x%.2f (middle half %.2f-%.2f, %d gas-campaign pairs)" % (lab, q[1], q[0], q[2], len(v)))
+    r = dict(label=lab, n=len(v), q25=q[0], median=q[1], q75=q[2])
+    r.update(none=float(np.median(none)), better_than_none=float(np.mean(v < none)))
+    res["reference_age"].append(r)
+    print(
+        "   %-18s off by x%.2f (middle half %.2f-%.2f), none x%.2f, better than none in %.0f%% of %d gas-campaign pairs"
+        % (lab, q[1], q[0], q[2], r["none"], 100 * r["better_than_none"], len(v))
+    )
 
 print("\n5. four look-alike arrays of 4 sensors (one unit of each type); only one is calibrated, in months 1-2")
 DEV = [[0, 2, 4, 6], [1, 3, 5, 7], [8, 10, 12, 14], [9, 11, 13, 15]]
