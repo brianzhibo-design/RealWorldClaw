@@ -742,7 +742,7 @@ class TestRetractSimCore(ts.SimCase):
         self.core.servo_dead(1, 2)
         e = await self._denied(robot, "E_BUS", "arm_pose", arm="right", pose="ready")
         self.assertIn("s3", e.message)
-        self.assertIn("servo_back", e.hint)
+        self.assertIn("warnings", e.hint)                       # 恢复的事件是 info 级，agent 看不到：让它看 warnings
         st = await robot.call("robot_status", {})
         self.assertTrue(any("s3" in w and "没有应答" in w for w in st["warnings"]), st["warnings"])
         self.assertTrue(any(a["event"] == "servo_lost" for a in st["recent_alerts"]))

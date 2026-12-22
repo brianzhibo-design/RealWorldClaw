@@ -176,11 +176,12 @@ void Core::send_err(uint16_t ref, uint8_t code, const char* detail) {
   send(ERROR, w, ref, 0, true);
 }
 
-void Core::emit(int port, const char* ev, const char* source, const char* severity, const Kv* kv, int n) {
+void Core::emit(int port, const char* ev, const char* source, const char* severity, const Kv* kv, int n, uint64_t t) {
   if (!hello_) {                                          // 链路没起来：先攒着，下次握手后补发
     for (auto& q : q_) {
       if (q.used) continue;
       q.used = true;
+      q.t = t_us();
       q.port = static_cast<int8_t>(port);
       sfmt(q.ev, sizeof(q.ev), "%s", ev);
       sfmt(q.src, sizeof(q.src), "%s", source);
@@ -201,7 +202,7 @@ void Core::emit(int port, const char* ev, const char* source, const char* severi
   w.kvi("port", port);
   w.kv("event", ev);
   w.kv("source", source);
-  w.kvi("t_us", static_cast<int64_t>(t_us()));
+  w.kvi("t_us", static_cast<int64_t>(t ? t : t_us()));      // 补发的旧事件带发生时的时刻：上位机靠它分清新旧
   w.str("data");
   w.map(static_cast<uint32_t>(n));
   for (int k = 0; k < n; ++k) {
@@ -259,7 +260,7 @@ void Core::flush_events() {
     q.used = false;
     Kv kv[3];
     for (int k = 0; k < q.n; ++k) kv[k] = Kv{q.kv[k].k, q.kv[k].t, q.kv[k].f, q.kv[k].s};
-    emit(q.port, q.ev, q.src, q.sev, kv, q.n);
+    emit(q.port, q.ev, q.src, q.sev, kv, q.n, q.t);
   }
 }
 
@@ -1201,10 +1202,11 @@ bool Core::servos_awake(const Port& p) {
 // 读各舵机现在的位置，规划从这里接着走。刚上电、急停后恢复都要先做：断力时手臂会垂下来，也可能被人掰动过，
 // 按旧角度上力会猛地弹回去。
 bool Core::sync_pose(Port& p, int& bad) {
-  for (int k = 0; k < p.nj; ++k) {
+  for (int k = 0; k < p.spec->nservos; ++k) {
     uint8_t b[2];
     const ServoSpec& s = p.spec->servos[k];
     if (!servo_read(bus_of(p.id), s.id, sts::PRESENT_POS, 2, b)) { bad = k; return false; }
+    if (k >= p.nj) continue;                                 // 轮子只看应不应答
     float deg = sts::steps_to_deg(rd16(b), left(p.id) ? s.sign_l : s.sign_r, p.cal.zero[k]);
     if (key_is(p, "hand-p1")) p.width = p.wm = p.wtarget = grip_mm(p, deg);
     else p.q[k] = p.q1[k] = p.qm[k] = deg;
@@ -1411,6 +1413,9 @@ void Core::rearm_step(uint32_t now) {
         ++rearm_.port;
         continue;
       }
+      forget_lost(p);                                        // 每只舵机都应答了：之前失联的算回来了
+      for (int k = 0; k < p.spec->nservos; ++k)
+        if (p.lost & (1u << k)) tell_back(p, k);
       if (key_is(p, "hand-p1")) {
         p.nau_err = 0;
         if (!nau_init(p)) sfmt(p.detail, sizeof(p.detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
@@ -1551,6 +1556,7 @@ int Core::begin(Port& p, int ai, const double* v) {
       bool head = eq(a, "look");
       float speed = head ? f(2) : f(5);
       float dmax = 0;
+      if (!p.torque) servos_hold(p);                         // 先在现在的位置上力，再从这里规划
       for (int k = 0; k < p.nj; ++k) {
         p.q0[k] = p.q[k];
         p.q1[k] = f(k);
@@ -1567,7 +1573,6 @@ int Core::begin(Port& p, int ai, const double* v) {
       p.tt = 0;
       p.settle = 0;
       p.moving = true;
-      if (!p.torque) servos_hold(p);
       return 0;
     }
     if (eq(a, "relax")) { relax(p); finish(p, "done", OK, ""); return 0; }
@@ -1760,24 +1765,55 @@ bool Core::servo_read(int bus, uint8_t id, uint8_t reg, uint8_t n, uint8_t* out)
   return true;
 }
 
-void Core::servos_torque(Port& p, bool on) {
+void Core::servos_torque(Port& p, bool on, uint8_t skip) {
   if (!p.spec) return;
   uint8_t v = on ? 1 : 0;
-  for (int k = 0; k < p.spec->nservos; ++k) servo_write(bus_of(p.id), p.spec->servos[k].id, sts::TORQUE_ENABLE, &v, 1);
+  for (int k = 0; k < p.spec->nservos; ++k)
+    if (!(skip & (1u << k))) servo_write(bus_of(p.id), p.spec->servos[k].id, sts::TORQUE_ENABLE, &v, 1);
   p.torque = on;
 }
 
-// 上力并停在 p.q（夹爪停在 p.width，轮子停住）：先写目标再上力，免得舵机先往上次的旧目标冲一下；
-// 上力后再写一次，防舵机断力时不收目标。
+// 上力并停住（轮子停住，夹爪停在 p.width）。先问每个关节现在有没有力、在哪：
+//   有力：停在规划角 p.q；
+//   没力（刚上电、跌压重启过、线松过）：手臂可能已经垂下，从实测角接着保持，不弹回旧角度；
+//   没应答：不知道它在哪，这次不写，等它回来由 servo_back 处理。
+// 先写目标再上力，免得舵机先往上次的旧目标冲一下；上力后再写一次，防舵机断力时不收目标。
 void Core::servos_hold(Port& p) {
+  uint8_t skip = 0;
+  for (int k = 0; k < p.nj; ++k) {
+    bool on;
+    float goal, now;
+    if (!joint_state(p, k, on, goal, now)) skip |= static_cast<uint8_t>(1u << k);
+    else if (!on) set_joint(p, k, now);
+  }
   p.torque = true;
-  servos_goal(p, true);
-  servos_torque(p, true);
-  servos_goal(p, true);
+  servos_goal(p, true, skip);
+  servos_torque(p, true, skip);
+  servos_goal(p, true, skip);
+}
+
+// 直接问一个关节：有没有力、它自己的目标、现在的位置（夹爪是开口，毫米）
+bool Core::joint_state(Port& p, int k, bool& on, float& goal, float& now) {
+  const ServoSpec& s = p.spec->servos[k];
+  uint8_t r[sts::PRESENT_POS + 2 - sts::TORQUE_ENABLE];
+  if (!servo_read(bus_of(p.id), s.id, sts::TORQUE_ENABLE, sizeof(r), r)) return false;
+  auto conv = [&](int reg) {
+    float deg = sts::steps_to_deg(rd16(r + (reg - sts::TORQUE_ENABLE)), left(p.id) ? s.sign_l : s.sign_r, p.cal.zero[k]);
+    return key_is(p, "hand-p1") ? grip_mm(p, deg) : deg;
+  };
+  on = r[0] != 0;
+  goal = conv(sts::GOAL_POS);
+  now = conv(sts::PRESENT_POS);
+  return true;
+}
+
+void Core::set_joint(Port& p, int k, float v) {
+  if (key_is(p, "hand-p1")) p.width = p.wtarget = v;
+  else p.q[k] = p.q1[k] = v;
 }
 
 // force：上位机失联时输出已关、力矩还在，这时只有“别再顶着”这一种写入要发
-void Core::servos_goal(Port& p, bool force) {
+void Core::servos_goal(Port& p, bool force, uint8_t skip) {
   if (!p.spec || !p.torque || (!p.output && !force) || !p.spec->nservos) return;
   uint8_t ids[8], data[16];
   int n = 0;
@@ -1797,6 +1833,7 @@ void Core::servos_goal(Port& p, bool force) {
     return;
   }
   for (int k = 0; k < p.nj; ++k) {
+    if (skip & (1u << k)) continue;
     float deg = p.q[k];
     if (key_is(p, "hand-p1")) deg = (OPEN_MM - p.width) / p.spec->servos[0].mm_per_rad * 180.0f / PI_F;
     int st = joint_steps(p, k, deg);
@@ -1873,27 +1910,37 @@ void Core::servo_lost(Port& p, int k, bool rebooted) {
   else if (!p.detail[0]) sfmt(p.detail, sizeof(p.detail), "%s", why);
 }
 
-// 舵机又应答了：它可能重启过（力矩已关、上限回到出厂值），也可能被掰动过，所以按现在的位置重新上力
+// 舵机又应答了。一直有力的（只是线路断了一会儿）接着用它自己的目标：夹着东西的手不会松劲，规划多走的那一段也不会让它跳过去；
+// 没力的（重启过，力矩上限也回到出厂值）由 servos_hold 按现在的位置重新上力。
 void Core::servo_back(Port& p, int k) {
   p.lost &= static_cast<uint8_t>(~(1u << k));
   p.rebooted &= static_cast<uint8_t>(~(1u << k));
   p.miss[k] = 0;
   p.t_ok[k] = hal_.millis();
-  if (std::strstr(p.detail, "没有应答") || std::strstr(p.detail, "重启过")) p.detail[0] = 0;
+  forget_lost(p);
   if (p.lost && !p.detail[0]) lost_text(p, first_bit(p.lost), p.detail, sizeof(p.detail));
+  bool on = false;
+  float goal = 0, now = 0;
+  if (k < p.nj && joint_state(p, k, on, goal, now)) set_joint(p, k, on ? goal : now);
   if (key_is(p, "hand-p1")) {
     p.gmode = 0;
-    p.width = p.wtarget = p.wm;
     cap_gripper(p);
     if (!p.cap_ok && !p.detail[0]) sfmt(p.detail, sizeof(p.detail), "夹爪舵机力矩上限没核实，不能合拢");
-  } else if (k < p.nj) {
-    p.q[k] = p.q1[k] = p.qm[k];
   }
   if (p.torque) servos_hold(p);
+  tell_back(p, k);
+}
+
+void Core::tell_back(Port& p, int k) {
   char jn[8];
   joint_name(p, k, jn);
   Kv kv[2] = {ki("servo", p.spec->servos[k].id), ks("joint", jn)};
   sys_event(p.id, "servo_back", kv, 2);
+}
+
+// 口的 detail 里说舵机没应答、重启过的话已经过时
+void Core::forget_lost(Port& p) {
+  if (std::strstr(p.detail, "没有应答") || std::strstr(p.detail, "重启过")) p.detail[0] = 0;
 }
 
 // kind：1 动作走完，2 刚停住；0 只记开始时刻（夹爪用自己的 gmode 3、4）

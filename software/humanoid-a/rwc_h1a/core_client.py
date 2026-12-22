@@ -273,6 +273,7 @@ class CoreClient:
                 try:
                     old = list(self.calls)
                     hello = await self._do_hello()
+                    await self.stop_all()                    # 同重新连上时：旧动作先停；失联期间插上的模块也要这样才会上力
                     self._drop_calls("核心板重新握手（多半是重启过），之前的动作等不到结果", old)
                     await self._run_hello_cbs(hello)
                 except Exception as e:
