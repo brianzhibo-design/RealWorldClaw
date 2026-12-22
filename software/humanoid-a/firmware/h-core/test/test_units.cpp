@@ -248,19 +248,43 @@ void test_check_invoke() {
   std::printf("参数检查对照 %zu 条，不一致 %zu 条\n", n, bad);
 }
 
-void test_batt_zero_startup() {
-  NullHal hal;
-  hal.vb = 0.0f;
-  rwc::Core core(hal);
-  core.tick();
-  core.tick();
-  CHECK(core.safe_bits() == 0, "开机 0 V 无电池不应误报低电");
-  hal.vb = 12.0f;
-  core.tick();
-  CHECK(core.safe_bits() == 0, "12 V 正常供电不应触发保护停止");
-  hal.vb = 0.0f;
-  core.tick();
-  CHECK((core.safe_bits() & 4) != 0, "曾见有效电压后跌至 0 V 应触发 S_BATT");
+// 停机会放掉所有力矩，所以电压低要持续一段时间才算：瞬间跌压不停机，持续低、跌得很低或采样断线才停
+void test_battery_trip_needs_time() {
+  struct BattHal : NullHal {
+    uint32_t now_ms = 0;
+    uint32_t millis() override { return now_ms; }
+  };
+  auto run = [](rwc::Core& c, BattHal& h, float v, uint32_t ms) {
+    h.vb = v;
+    for (uint32_t t = 0; t < ms; t += 10) { h.now_ms += 10; c.tick(); }
+    return (c.safe_bits() & 4u) != 0;
+  };
+  {
+    BattHal hal;
+    rwc::Core core(hal);
+    CHECK(!run(core, hal, 0.0f, 3000), "开机 0 V 无电池不应误报低电");
+    CHECK(!run(core, hal, 12.0f, 500), "12 V 正常供电不应触发保护停止");
+    CHECK(!run(core, hal, 0.0f, 100), "采样断 100 ms 不停机");
+    CHECK(run(core, hal, 0.0f, 200), "曾见有效电压后跌至 0 V 超过 200 ms 应触发 S_BATT");
+  }
+  {
+    BattHal hal;
+    rwc::Core core(hal);
+    run(core, hal, 11.4f, 500);
+    for (int k = 0; k < 20; ++k) {                           // 反复瞬间跌压：每次 0.5 s，中间恢复
+      CHECK(!run(core, hal, 9.88f, 500), "9.88 V 持续 0.5 s 不停机 #%d", k);
+      run(core, hal, 11.4f, 20);
+    }
+    CHECK(!run(core, hal, 8.5f, 100), "8.5 V 持续 0.1 s 不停机");
+    run(core, hal, 11.4f, 20);
+    CHECK(run(core, hal, 9.88f, 1050), "9.88 V 持续 1 s 停机");
+  }
+  {
+    BattHal hal;
+    rwc::Core core(hal);
+    run(core, hal, 11.4f, 500);
+    CHECK(run(core, hal, 8.5f, 250), "8.5 V 持续 0.2 s 停机");
+  }
 }
 
 void test_identify_stagger_and_round_robin() {
@@ -411,7 +435,7 @@ void test_monitor_lower_bound_and_repeated_backoff() {
   arm.spec = find_spec("arm-h1a");
   arm.nj = 5;
   arm.torque = arm.output = true;
-  arm.q[0] = -30.0f;                                         // s1_range [-20, 120], margin 3
+  arm.qm[0] = -30.0f;                                        // s1_range [-20, 120], margin 3；监测的是实测角
   rwc::CoreTest::monitor(core, arm);
   CHECK(hal.frames.size() == 1, "下限越界发 1 条事件");
   auto last_limit = [&](double& out) {
@@ -428,9 +452,9 @@ void test_monitor_lower_bound_and_repeated_backoff() {
   double lim = 0;
   CHECK(last_limit(lim) && lim == -20.0, "下限越界应报 -20.0，实际 %.2f", lim);
   hal.frames.clear();
-  arm.q[0] = 0.0f;
+  arm.qm[0] = 0.0f;
   rwc::CoreTest::monitor(core, arm);
-  arm.q[0] = 130.0f;
+  arm.qm[0] = 130.0f;
   rwc::CoreTest::monitor(core, arm);
   CHECK(last_limit(lim) && lim == 120.0, "上限越界应报 120.0，实际 %.2f", lim);
   // 持续过力：每 200 ms 再退 2 mm，钳到 56 mm，力回落即停止，不重复刷 over_force
@@ -1358,11 +1382,13 @@ void test_ina219_telemetry_and_fallback() {
   CHECK(parse_core_map(vb, has_ib, ib) && std::fabs(vb - 11.4) < 0.05 && !has_ib,
         "INA219 NACK 后回退至 ADC vbat=11.4 且不输出 ibat_ma（实际 %.3f / %d）", vb, has_ib ? 1 : 0);
 
-  // INA219 在线欠压（9.6 V < 9.9 V）正确触发 S_BATT
+  // INA219 在线欠压（9.6 V < 9.9 V）：只跌一次读数不停机，持续 1 s 才触发 S_BATT
   hal.ina219_present = true;
   hal.ina219_bus_mv = 9600;
   for (int k = 0; k < 12; ++k) { hal.fake_ms += 10; core.tick(); }
-  CHECK(core.ina219_ok() && (core.safe_bits() & 4u) != 0, "INA219 读到 9.6 V 触发 S_BATT 保护停止");
+  CHECK(core.ina219_ok() && core.ina219_bus_mv() == 9600 && core.safe_bits() == 0, "INA219 一次读到 9.6 V 不停机");
+  for (int k = 0; k < 110; ++k) { hal.fake_ms += 10; core.tick(); }
+  CHECK(core.ina219_ok() && (core.safe_bits() & 4u) != 0, "INA219 持续 1 s 读到 9.6 V 触发 S_BATT 保护停止");
 }
 }  // namespace
 
@@ -1372,7 +1398,7 @@ int main() {
   test_sts();
   test_tables_and_ids();
   test_check_invoke();
-  test_batt_zero_startup();
+  test_battery_trip_needs_time();
   test_identify_stagger_and_round_robin();
   test_list_ports_max_detail_and_utf8();
   test_monitor_lower_bound_and_repeated_backoff();

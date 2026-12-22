@@ -83,9 +83,9 @@ RWC_TOKEN=rwc_... rwc-mcp --url https://rwc-h1a-1a2b.local:8443 --fingerprint AA
 | 支持的 MCP 协议版本 | `2025-06-18`、`2025-03-26`、`2024-11-05`；客户端要的版本不在其中时回 `2025-06-18` |
 | 声明的能力 | `tools`（`listChanged` 为真）和 `logging` |
 | 支持的方法 | `initialize`、`notifications/initialized`、`ping`、`logging/setLevel`、`tools/list`、`tools/call`；其他请求回错误 `-32601`。也接受 2025-03-26 的批量（数组）。`logging/setLevel` 只回空结果，桥不按级别过滤，下面的告警通知照常转发 |
-| `tools/list` | 向机器人取 `GET /v1/tools`。返回的是这个令牌的角色能用的工具，以及当前插着的模块能提供的工具 |
+| `tools/list` | 向机器人取 `GET /v1/tools`（最多等 10 秒，在后台线程里等，不耽误 `stop_all`）。返回的是这个令牌的角色能用的工具，以及当前插着的模块能提供的工具 |
 | `tools/call` | 对应 `POST /v1/tools/<name>`。在有界后台线程（默认最多 8 个并发，由 `out_lock` 串行写标准输出）中并发派发，不会阻塞后续请求；**`stop_all` 不占并发槽、总是立刻独立派发**（即使慢动作占满槽位也会立即下发，客户端超时 5 秒）。超过并发上限的普通调用回 `isError: true`（`E_BUSY`）。返回 `content`：第 0 项是结果的 JSON 文本；如果结果带图像（`camera_snapshot`），再加一项 `type: image`。`isError` 为真表示机器人拒绝了或出错了，文本里是 `code`、`message`、`hint`。成功的结果里如果有 `alerts`（见 3.2），也在这段 JSON 里 |
-| 连不上机器人 | `tools/call` 返回 `isError` 为真，`code` 为 `E_LINK`，建议是“机器人可能关机或换了网络；人工检查前不要继续下动作指令。”（桥自己生成的，不是机器人给的） |
+| 连不上机器人 | `tools/call` 返回 `isError` 为真，`code` 为 `E_LINK`，建议是“机器人可能关机或换了网络；人工检查前不要继续下动作指令。”（桥自己生成的）。机器人连得上、但它和核心板之间断了，也是 `E_LINK`，由机器人给，见 2.1 和第 6 节 |
 | 工具表变化 | 桥在后台订阅 `/v1/events`；收到 `tools_changed` 事件后（客户端已经发过 `notifications/initialized`），向客户端发 `notifications/tools/list_changed`。机器人重启过（`GET /v1/info` 的 `boot` 变了）也发一次，并把事件编号从 0 重新算起。客户端应当重新 `tools/list` |
 | 告警通知 | 事件流里 `severity` 为 `warning` 或 `critical` 的事件，转成 `notifications/message`：`level` 取事件的 `severity`，`logger` 是 `rwc-h1a`，`data` 是 `{event, module, severity, data}`（事件没有口名时 `module` 为 `null`）。同样要等客户端发过 `notifications/initialized` |
 | 重连 | 事件流断了或连不上，桥等 1、2、4 … 最多 30 秒再重连；收到事件后间隔回到 1 秒 |
@@ -327,6 +327,7 @@ api = RobotAPI("https://rwc-h1a-1a2b.local:8443", token="rwc_...", fingerprint="
 |---|---|---|
 | `E_SAFE_STOP` | 急停还按着，或电量太低（核心板拒绝） | 急停还按着、电量太低时不能恢复；先到现场处理。 |
 | `E_CONFIRM` | 10 秒内没有人按确认键 | 要人在机器人跟前，10 秒内按一下背部确认键。 |
+| `E_LINK` | 核心板断线 | 同第 6 节的 `E_LINK` |
 | 其他（等待超时 `E_TIMEOUT`、`E_CORE` 等） | 链路或核心板问题 | 同 `E_SAFE_STOP` 那一句 |
 
 成功和失败都写审计（`tool` 为 `resume`，失败时带 `code`）。
@@ -467,6 +468,7 @@ rwc call robot_status
 
 ```json
 {"ok": true, "robot": "rwc-h1a-1a2b", "simulated": false, "battery_v": 12.1, "estop": false, "safe_stop": [], "face": "F0",
+ "core_connected": true,
  "modules": {"head": {"model": "RWC-H1A-HEAD", "state": "ready"}, "right_arm": {"model": "RWC-H1A-ARM", "state": "ready"},
              "left_arm": {"...": "..."}, "base": {"...": "..."}, "right_hand": {"...": "..."}, "left_hand": {"...": "..."}},
  "head": {"yaw": 0.0, "pitch": 0.0},
@@ -479,20 +481,21 @@ rwc call robot_status
 
 | 字段 | 含义 |
 |---|---|
-| `battery_v` | 电池电压（V）。核心板在电源板 INA219（`0x45`）在线时优先上报其总线电压，否则自动回退 ADC。低于 10.8 V 时 `warnings` 里加“电量低”，文字里写出截止电压 9.9 V（低于它会自动保护停止） |
+| `battery_v` | 电池电压（V）。核心板在电源板 INA219（`0x45`）在线时优先上报其总线电压，否则自动回退 ADC。低于 10.8 V 时 `warnings` 里加“电量低”，文字里写出截止电压 9.9 V（连续 1 秒低于它会自动保护停止） |
+| `core_connected` | 机器人电脑和核心板的链路通不通。为 `false` 时 `battery_v`、`estop` 是 `null`，`modules`、`arms`、`hands` 是空的：看不到，不是没有。后台一直在重连 |
 | `battery_current_ma` | **可选**，整机总电流（mA，放电为正、充电为负）。仅核心板轮询到电源板 INA219（`0x45`，`2 mΩ`）返回 `core.ibat_ma` 时透传，否则省略 |
 | `estop` | 急停是否按下 |
 | `safe_stop` | 保护停止的原因列表（`estop`、`host_timeout`、`battery`），空表表示没有 |
 | `face` | 面型号（F0 标准面罩、F1 全屏面、F2 隐私面、F3 开放面） |
-| `modules` | 六个口：`head`、`right_arm`、`left_arm`、`base`、`right_hand`、`left_hand`，各有 `model` 和 `state` |
-| `arms.<侧>.joints` | 五个关节的当前角度（deg） |
+| `modules` | 六个口：`head`、`right_arm`、`left_arm`、`base`、`right_hand`、`left_hand`，各有 `model` 和 `state`；有话要说时多一个 `detail`（例如“舵机 3（s3）没有应答”） |
+| `arms.<侧>.joints` | 五个关节的当前角度（deg），舵机读回的实测值 |
 | `arms.<侧>.tool_tip_mm` | 工具尖端的位置，机器人坐标（mm） |
 | `arms.<侧>.load_max_pct`、`temp_max_c` | 该臂五个舵机里负载（额定的百分比）和温度（℃）的最大值。额定值：ST3215 为 0.98 N·m，肩部 STS3250 为 1.57 N·m |
 | `hands.<侧>.type` | `gripper`（夹爪）、`suction`（吸盘手）、`stylus`（触控笔）、`mount`（通用腕座 `RWC-TOOL-G1`） |
 | `hands.<侧>` 其他 | 有就给：`opening`（mm）、`grip_force`（N）、`holding`、`fingertip_kit`、`vacuum` |
 | `base.odom` | 里程计：x、y（mm）、yaw（deg）。上电时为零，只在本次开机内有意义 |
 | `base.tilt_deg` | 机身倾斜 |
-| `warnings` | 文字警告，没有就是空表：急停；保护停止（只是 `host_timeout` 时，说链路刚断过、重新连上会自己解除；其他原因说要人到现场检查、再由 operator 恢复，并在 10 秒内按背部确认键）；电量低；机身倾斜超过 5°；配对窗口开着（这期间 agent 不能拍照，且 `face` 工具锁定） |
+| `warnings` | 文字警告，没有就是空表：急停；保护停止（只是 `host_timeout` 时，说链路刚断过、重新连上会自己解除；其他原因说要人到现场检查、再由 operator 恢复，并在 10 秒内按背部确认键）；电量低；机身倾斜超过 5°；配对窗口开着（这期间 agent 不能拍照，且 `face` 工具锁定）；核心板没连上；某个口的 `detail`（舵机没有应答、夹爪没标定等）；某条臂过热、还没凉下来 |
 | `recent_alerts` | 最近 600 秒内 `severity` 为 `warning` 或 `critical` 的事件，最多 5 条，新的在后；字段同 3.2 的 `alerts`（`event`、`module`、`severity`、`data`、`age_s`） |
 
 `modules.*.state` 取值由核心板给出，`ready` 表示可用；其他值（上电中、故障等）的完整列表以固件为准，待定。
@@ -931,9 +934,11 @@ rwc call stop_all
 | 手臂关节速度 | 90 deg/s | 钳到上限 |
 | 夹爪夹持力 | 20 N | 拒绝并停 |
 | 头部转速 | 120 deg/s | 钳到上限 |
-| 各舵机温度 | 70 ℃ | 该模块停 |
+| 各舵机温度 | 70 ℃ | 该模块停；全部降到 60 ℃ 以下之前，不接受 agent 的动作（松手除外） |
 
-核心板还会在这些情况下自己进入保护停止：急停按下、超过 1 秒（固件默认值，`firmware/h-core/src/core.hpp` 的 `host_timeout_ms`）没收到上位机的帧、电池低于截止电压。
+核心板还会在这些情况下自己进入保护停止：急停按下、超过 1 秒（固件默认值，`firmware/h-core/src/core.hpp` 的 `host_timeout_ms`）没收到上位机的帧、电池连续 1 秒低于截止电压。
+
+舵机断了通信或自己重启过，核心板会停下那个口的动作，恢复之前拒绝新动作（`E_BUS`），并发 `servo_lost`；行驶中丢的是轮舵机，就直接切掉底盘的电。动作走完还要实测到位才算 `ok`，差得多就报 `E_TIMEOUT`“没到位”，停在原处不再顶着。规则见 RWC-H1A-PR-001 第 9.4 节。
 
 ### 5.2 第二层：agent 限值
 
@@ -997,7 +1002,9 @@ rwc call stop_all
 
 | 错误码 | 哪一层 | agent 该怎么做 |
 |---|---|---|
-| `E_LIMIT` | agent 限值或清单限值 | 参数超范围。把数改小，或者分几步做。**不要原样重试** |
+| `E_LIMIT` | agent 限值或清单限值 | 参数超范围。把数改小，或者分几步做。**不要原样重试**。消息里写“过热”的，是那条臂还没凉下来（65 ℃ 报警，降到 58 ℃ 以下才接受动作；核心板另有 70 ℃ / 60 ℃ 一道）：等，不要换个工具再试 |
+| `E_BUS` | 核心板 | 舵机没有应答或刚重启过。这个部位别再动；等 `servo_back` 事件，一直不来就请人检查接线和供电 |
+| `E_LINK` | 上位机 | 机器人电脑和核心板之间断了：动作指令一律到不了。后台在重连，过几秒看 `robot_status` 的 `core_connected`；一直连不上就请人检查 |
 | `E_KEEP_OUT` | 路径检查 | 会碰到机器人自己。换一个中间姿态（先 `arm_pose` `ready`），或者换目标点。不要用 `arm_joints` 绕过去 |
 | `E_TILT` | 路径检查 | 机身倾斜。停下所有动作，请人检查地面和机器人 |
 | `E_RATE` | 限速 | 放慢。等结果回来再发下一条；不要轮询，用 `robot_status` 一次看全 |
@@ -1049,6 +1056,7 @@ rwc call stop_all
 | 429 | `E_RATE` | `POST /v1/pair` 触发按 IP 限流（并发或 60 秒超过 5 次失败），附 `Retry-After` | 等冷却结束再试；确认机器人背部配对窗口已打开。 | 等待冷却后重试 |
 | 404 | `E_NOT_FOUND` | 路径不存在 | 无 | 检查路径 |
 | 500 | `E_INTERNAL` | 守护进程内部出错（响应统一返回“服务器内部错误”，原始异常仅记入服务端日志；`/v1/status`、`/v1/modules`、`/v1/stop` 等待超时也按此返回） | 请查看机器人服务端日志。 | 看一下 `robot_status`；不要重复下动作指令，请人看日志 |
+| 503 | `E_LINK` | 配对操作员令牌时核心板断线，收不到确认键，没有发令牌（`POST /v1/resume` 遇到同样情况回 409 `E_LINK`，见 2.10） | 机器人电脑和核心板之间的线松了、核心板没电或在重启…… | 告诉人先修好和核心板的连接，再重新配对 |
 | 503 | `E_NO_MODULE` / `E_FAILED` | `POST /v1/face_type` 屏未连接（`E_NO_MODULE`）或写入失败/超时（`E_FAILED`），回复带 `persisted: false` | 检查头部面部屏串口（/dev/rwc-face）连接与日志后重试。 | 提醒操作员检查屏连接后重试 |
 | 503 | `E_BUSY` | `GET /v1/events` 并发事件流连接数已达上限（16 条） | 关闭不再使用的事件流连接后再重连；急停与普通工具调用不受影响。 | 关闭多余事件流后重连 |
 | 504 | `E_TIMEOUT` | 一次工具调用超过 120 秒还没做完，服务器不再等 | 动作可能还在进行：先 robot_status 看一眼，必要时 stop_all。 | 先看状态，不要重发同一个动作 |
@@ -1067,19 +1075,21 @@ rwc call stop_all
 | 422 | `E_UNKNOWN_ITEM` | 摄像头名字不对（真机）等 | 可用：head、right_wrist、left_wrist | 用对名字 |
 | 422 | `E_BUSY` | 模块正在做不能打断的动作；配对窗口开着时 agent 拍照；配对或物理确认期间调用 `face`（含 operator） | 这个模块正在做一个不能打断的动作；等它做完，或先 stop_all。/ 屏上正在显示配对码或确认提示；等配对或确认结束后再调用。 | 等，或 `stop_all`；配对/确认期等结束 |
 | 422 | `E_SAFE_STOP` | 保护停止中（工具调用）。`/v1/resume` 被拒时同名，但回 409 | 机器人处在保护停止：先请人到现场检查；急停要人工旋开，再由操作员恢复（rwc resume，并在 10 秒内按一下背部确认键）。只是 host_timeout（链路刚断过）的话，重新连上会自己解除。 | 停止下指令，请人处理；只是 `host_timeout` 就稍等再看 |
-| 422 | `E_TIMEOUT` | 等核心板回应超时，或动作超时被中止（和上面服务器 120 秒的 504 不同） | 看 robot_status；如果链路断了，机器人会自己保护停止。/ 动作超时被中止；检查是不是被挡住了，看一眼摄像头。 | 看状态和摄像头，再决定 |
+| 422 | `E_TIMEOUT` | 等核心板回应超时、动作超时被中止，或走完了却没到目标（消息里写“没到位：目标…，实际…”）（和上面服务器 120 秒的 504 不同） | 看 robot_status；如果链路断了，机器人会自己保护停止。/ 没按时做完，或没走到目标就停住了：多半是被东西挡住、负载太重或舵机没力。看一眼摄像头，绕开或放下东西再试。 | 看状态和摄像头，再决定；不要原样重发 |
+| 422 | `E_BUS` | 舵机没有应答，或自己重启过 | 舵机没有应答或刚重启过（线松了、掉电、烧了）：动作已停，这个部位不能再动。等 servo_back 事件出来再试；一直不恢复就请人检查接线和供电。看 robot_status 的 warnings。 | 停用这个部位，告诉人 |
+| 422 | `E_LINK` | 机器人电脑和核心板之间的链路断着（动作类工具、`list_modules`、`stop_all`；`robot_status`、`camera_snapshot`、`face`、`say` 照常） | 机器人电脑和核心板之间的线松了、核心板没电或在重启；后台每隔几秒自动重连。链路断开 1 秒，核心板会自己停下所有动作。过几秒再看 robot_status；一直连不上就请人检查。 | 过几秒看 `core_connected`；连不上就请人检查 |
 | 422 | `E_ABORTED` | 动作被打断 | 被 stop_all 或新指令打断就重新下；被保护停止就先看 robot_status。 | 按提示 |
 | 422 | `E_FAILED` | 动作没做完 | 同上 | 按提示 |
 | 422 | `E_INTERNAL` | 核心板或摄像头内部错误（取图失败等） | 过几秒再试；一直失败就重新插拔该模块。（摄像头） | 重试一次，仍失败就请人检查 |
 | 422 | `E_CONFIRM` | 核心板要求的物理确认没等到（工具调用里少见；恢复和配对里见上面的 409、403） | 要人在机器人跟前 10 秒内按一下背部确认键；没人按就不生效。 | 告诉人，agent 不能代按 |
-| 422 | 其他 `E_…` | 核心协议的其他错误名（`E_FRAME`、`E_VERSION`、`E_NO_PORT`、`E_BUS`、`E_BUDGET`、`E_OVERCURRENT`、`E_ID_INVALID`、`E_MANIFEST_MISSING`、`E_MANIFEST_MISMATCH`、`E_RESOURCE` 等） | 无 | 记下 `message`，请人检查 |
+| 422 | 其他 `E_…` | 核心协议的其他错误名（`E_FRAME`、`E_VERSION`、`E_NO_PORT`、`E_BUDGET`、`E_OVERCURRENT`、`E_ID_INVALID`、`E_MANIFEST_MISSING`、`E_MANIFEST_MISMATCH`、`E_RESOURCE` 等） | 无 | 记下 `message`，请人检查 |
 
 补充：
 
 - `E_PERMISSION` 有两种来源：端点级（403）和工具级（422）。例如 observer 调用 `look`，得到的是 422；agent 读 `/v1/audit`，得到的是 403。
-- `E_LINK` 不是机器人给的，是 MCP 桥自己在连不上机器人时生成的，见 1.1。
+- `E_LINK` 有两种来源：MCP 桥连不上机器人时自己生成（1.1）；机器人连得上，但它和核心板之间断了，由机器人给。都表示动作指令到不了。
 - 核心板的错误名和编号的对应关系（`E_BUSY`、`E_TIMEOUT` 等）见 `rwc_h1a/proto/frame.py` 的 `ERR_NAMES`（0 `OK`、1 `E_FRAME` … 21 `E_CONFIRM`、22 `E_RESOURCE`、23 `E_INTERNAL`；10 `W_CLAMPED` 是警告，不是错误）。
-- 并非每个核心协议错误码都配了 `hint`；只有 8 个有，见 `rwc_h1a/robot.py` 的 `HINTS`（`E_LIMIT`、`E_SAFE_STOP`、`E_BUSY`、`E_NO_MODULE`、`E_NOT_READY`、`E_PERMISSION`、`E_TIMEOUT`、`E_CONFIRM`）。
+- 并非每个核心协议错误码都配了 `hint`；只有 9 个有，见 `rwc_h1a/robot.py` 的 `HINTS`（`E_LIMIT`、`E_SAFE_STOP`、`E_BUSY`、`E_NO_MODULE`、`E_NOT_READY`、`E_PERMISSION`、`E_TIMEOUT`、`E_CONFIRM`、`E_BUS`）；过热和断线另有专门的两句（`HOT_HINT`、`LINK_HINT`）。
 
 ---
 
@@ -1133,8 +1143,10 @@ data: {"event": "auto_retract", "source": "robot", "severity": "warning", "port"
 | `safe_stop` | critical | `cause`：`estop`、`host_timeout` 或 `battery`（电池，固件） | 进入保护停止 |
 | `resumed` | info | 无 | 保护停止被恢复 |
 | `host_timeout` | critical | `seconds` | 核心板很久没收到树莓派的帧 |
-| `battery_low` | warning | `vbat` | 电压低于告警值（固件） |
+| `battery_low` | warning | `vbat` | 电压连续 1 秒低于告警值 |
 | `overcurrent` | critical | 无 | 某口过流，已断电（固件） |
+| `servo_lost` | critical | `servo`、`joint`、`cause`：`no_reply` 或 `reboot`、`power_off` | 某个舵机没有应答，或自己重启过。`power_off` 为真表示这个口已断电 |
+| `servo_back` | info | `servo`、`joint` | 那个舵机又应答了，已在原位重新上力 |
 
 核心板按清单监测带上限的属性，越限时发出（`source: core`，`severity: critical`，`data` 里有 `property`、`value`、`limit`）：
 
@@ -1172,13 +1184,15 @@ data: {"event": "auto_retract", "source": "robot", "severity": "warning", "port"
 | `tools_changed` | info | `version`：新的工具表版本号 | 工具表变了，重新 `GET /v1/tools`（见 3.5） |
 | `auto_retract` | warning | `arm`：`right`/`left`；`why`：原因文字 | 某条臂超载或过热，已先发 `stop` 并触发安全检查后收臂（见 5.2）。带 `port` 和 `module` |
 | `auto_retract_blocked` | warning | `arm`、`why`、`code`、`reason`、`hint` | 自动收臂路径受阻或执行失败，该臂已保持停止，等待人工处理（见 5.2）。带 `port` 和 `module` |
+| `core_offline` | critical | 无 | 和核心板的链路断了：动作指令到不了，核心板 1 秒后自己停下。后台在重连 |
+| `core_online` | info | 无 | 又连上了；断线前的动作不会继续 |
 | `paired` | info | `name`、`role`、`id`：新令牌的名字、角色、编号 | 有人配对成功（不含令牌和配对码） |
 | `face_changed` | info | `face`：新的面型号 | operator 调了 `POST /v1/face_type`（见 2.14） |
 
 ### 7.4 怎么用
 
 - 程序开始时订阅一条事件流，`since=0`，先把缓冲区里的旧事件读掉。同时记下 `GET /v1/info` 的 `boot`。
-- 收到 `safe_stop`、`estop_pressed`、`host_timeout`、`auto_retract`、`auto_retract_blocked`、`overheat`、`over_force`、`tilt_stop`：停下手上的计划，`robot_status`，再决定。不订阅事件流的程序，看每个工具结果里的 `alerts` 和 `robot_status` 的 `recent_alerts` 也能看到这些告警。
+- 收到 `safe_stop`、`estop_pressed`、`host_timeout`、`auto_retract`、`auto_retract_blocked`、`overheat`、`over_force`、`tilt_stop`、`servo_lost`、`core_offline`：停下手上的计划，`robot_status`，再决定。不订阅事件流的程序，看每个工具结果里的 `alerts` 和 `robot_status` 的 `recent_alerts` 也能看到这些告警。
 - 收到 `tools_changed`：重新取工具表。
 - 收到 `confirm_requested`：有人（或你）发起的操作在等物理确认，agent 不能代替按键。
 - 命令行看实时事件：`rwc events`。
@@ -1318,20 +1332,21 @@ while True:
 
 ## 附录：本文对应的源码
 
-`rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`kin.py`、`face.py`、`media.py`、`manifest.py`、`proto/frame.py`；`manifests/*.json`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_face_link.py`、`workspace_scan.py`；`docs/workspace.json`。
+`rwc_h1a/server.py`、`auth.py`、`client.py`、`cli.py`、`mcp_server.py`、`robotd.py`、`robot.py`、`safety.py`、`kin.py`、`face.py`、`media.py`、`manifest.py`、`proto/frame.py`；`manifests/*.json`；`pyproject.toml`；`tests/test_api.py`、`test_safety.py`、`test_link.py`、`test_face_link.py`、`workspace_scan.py`；`docs/workspace.json`。
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面七组 Python 用例，共 173 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面八组 Python 用例，共 214 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
-| `test_safety` | 41 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、自动收臂先停后查与双臂并发规划锁 |
+| `test_link` | 9 | 和核心板的链路：拔线时在途调用立即报 `E_LINK`、重连后先停再恢复状态、快速拔插不留下没人管的动作、开机时没有核心板也能启动、核心板卡死会重开串口、核心板重启、伪终端串口反复拔插不漏句柄、报文号跳过 0 和还在等回应的号 |
+| `test_safety` | 46 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、取工具表卡住时 `stop_all` 不排队、自动收臂先停后查与双臂并发规划锁、过热的臂凉下来之前不接受 agent 动作、舵机失联怎样传到 agent |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
-| `test_sim` | 25 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
-| `test_firmware` | 51 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V、电源板 `INA219` `0x45` 遥测与 NACK 自动回退 ADC） |
+| `test_sim` | 36 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、舵机失联/自己重启/被挡住、轮舵机失联切电、过热锁定、瞬间跌压不停机、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
+| `test_firmware` | 67 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V、电源板 `INA219` `0x45` 遥测与 NACK 自动回退 ADC；急停后手臂垂下再恢复不猛跳、恢复时舵机没应答只断那一口） |
 | `test_api` | 19 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、SSE 并发上限（503 `E_BUSY`）与吊销令牌立即断开、500 错误脱敏、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
 | `test_api_firmware` | 19 | 同上 19 条，接真固件 |
 
-2026-12-18 全部通过。这些都在电脑上跑，不代替真机上的首台核对。
+2026-12-22 全部通过。这些都在电脑上跑，不代替真机上的首台核对。

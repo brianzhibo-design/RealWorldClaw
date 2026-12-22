@@ -109,13 +109,13 @@ class RobotAPI:
 
     # 常用
     def info(self):
-        return self.request("GET", "/v1/info")
+        return self.request("GET", "/v1/info", timeout=10)
 
     def status(self):
         return self.request("GET", "/v1/status")
 
     def tools(self):
-        return self.request("GET", "/v1/tools")
+        return self.request("GET", "/v1/tools", timeout=10)
 
     def call(self, name, args=None):
         return self.request("POST", f"/v1/tools/{name}", {"args": args or {}},

@@ -485,6 +485,60 @@ class TestMcpSecurityAndConcurrency(unittest.TestCase):
             reader.close()
 
 
+    def test_stop_all_not_blocked_by_hanging_tool_list(self):
+        """取工具表要问机器人，网络卡住时可能很久：期间 stop_all 不排队。"""
+        release = threading.Event()
+        out_r, out_w = os.pipe()
+        in_r, in_w = os.pipe()
+
+        class FakeAPI:
+            def info(self):
+                return {"boot": "b1"}
+
+            def events(self, _since=0):
+                release.wait(3.0)
+                return iter(())
+
+            def tools(self):
+                release.wait(3.0)
+                return {"tools": [{"name": "stop_all", "description": "", "inputSchema": {}}], "version": 1}
+
+            def call(self, name, args):
+                return {"ok": True, "stopped": ["base"]}
+
+        bridge = mcp_server.Bridge(FakeAPI(), "test")
+        out_f = os.fdopen(out_w, "w", encoding="utf-8", buffering=1)
+        in_f = os.fdopen(in_r, "r", encoding="utf-8")
+        writer = os.fdopen(in_w, "w", encoding="utf-8", buffering=1)
+        reader = os.fdopen(out_r, "r", encoding="utf-8")
+
+        def run_serve():
+            with mock.patch.object(sys, "stdin", in_f), mock.patch.object(sys, "stdout", out_f):
+                bridge.serve()
+
+        t = threading.Thread(target=run_serve, daemon=True)
+        t.start()
+        try:
+            t0 = time.monotonic()
+            writer.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n")
+            writer.write(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                     "params": {"name": "stop_all", "arguments": {}}}) + "\n")
+            first = json.loads(reader.readline())
+            self.assertLess(time.monotonic() - t0, 1.0)
+            self.assertEqual(first["id"], 2)
+            self.assertFalse(first["result"]["isError"])
+            release.set()
+            m = json.loads(reader.readline())
+            self.assertEqual((m["id"], m["result"]["tools"][0]["name"]), (1, "stop_all"))
+        finally:
+            release.set()
+            writer.close()
+            t.join(1.0)
+            in_f.close()
+            out_f.close()
+            reader.close()
+
+
 class TestRetractAndDualArmLock(unittest.IsolatedAsyncioTestCase):
     def _make_robot(self, qr=None, ql=None):
         qr = list(kin.POSES["ready"] if qr is None else qr)
@@ -629,6 +683,94 @@ class TestRetractSimCore(ts.SimCase):
         finally:
             for t in robot._bg:
                 t.cancel()
+
+    async def _started(self):
+        robot = Robot(self.c, REG, SimFace("F1"), SimCameras(self.core), sim=True, name="t")
+        await robot.start()
+        self.addCleanup(lambda: [t.cancel() for t in robot._bg])
+        return robot
+
+    async def _denied(self, robot, code, tool, **args):
+        with self.assertRaises(ToolError) as cm:
+            await robot.call(tool, args)
+        self.assertEqual(cm.exception.code, code, cm.exception)
+        return cm.exception
+
+    async def test_hot_arm_takes_no_agent_moves_until_cool(self):
+        """手臂 65 °C 报警后、降到 58 °C 前：agent 的手臂动作一律不接（否则收臂和新指令来回打架），收臂和松手照做。"""
+        robot = await self._started()
+        await robot.call("arm_pose", {"arm": "right", "pose": "ready"})
+        for s in self.core.module_at(1).servos:
+            s.temp = 66.0
+        for _ in range(100):
+            if "right" in robot.overload.temp_latched:
+                break
+            await asyncio.sleep(0.02)
+        self.assertIn("right", robot.overload.temp_latched)
+        for tool, args in (("arm_pose", {"pose": "ready"}), ("arm_reach", {"x": 176, "y": 331, "z": 605})):
+            e = await self._denied(robot, "E_LIMIT", tool, arm="right", **args)
+            self.assertIn("右臂过热", e.message)
+            self.assertIn("凉下来", e.hint)
+        self.assertTrue(any("右臂过热" in w for w in (await robot.call("robot_status", {}))["warnings"]))
+        self.assertTrue((await robot.call("arm_pose", {"arm": "left", "pose": "ready"}))["ok"])   # 另一只手臂不受影响
+        self.assertTrue((await robot.call("hand_open", {"hand": "right"}))["ok"])
+        for _ in range(400):                                       # 自动收臂走完
+            if "right" not in robot.retracting:
+                break
+            await asyncio.sleep(0.02)
+        q = robot.arm_q("right")
+        for got, want in zip(q, kin.POSES["rest"]):
+            self.assertAlmostEqual(got, want, delta=0.5)
+
+    async def test_core_overheat_lock_lets_the_retract_through(self):
+        """更热（过了核心板的 70 °C）：核心板拒掉 agent 的动作，自动收臂仍然能把手臂收回来。"""
+        robot = await self._started()
+        await robot.call("arm_pose", {"arm": "right", "pose": "ready"})
+        for s in self.core.module_at(1).servos:
+            s.temp = 72.0
+        for _ in range(400):
+            if any(e["event"] == "auto_retract" for e in robot.events) and "right" not in robot.retracting:
+                break
+            await asyncio.sleep(0.02)
+        self.assertNotIn("auto_retract_failed", [e["event"] for e in robot.events])
+        for got, want in zip(robot.arm_q("right"), kin.POSES["rest"]):
+            self.assertAlmostEqual(got, want, delta=0.5)
+
+    async def test_lost_servo_reaches_the_agent(self):
+        """舵机失联：工具报错说得出是哪个，状态里有警告；恢复后警告消失、又能动。"""
+        robot = await self._started()
+        self.core.servo_dead(1, 2)
+        e = await self._denied(robot, "E_BUS", "arm_pose", arm="right", pose="ready")
+        self.assertIn("s3", e.message)
+        self.assertIn("servo_back", e.hint)
+        st = await robot.call("robot_status", {})
+        self.assertTrue(any("s3" in w and "没有应答" in w for w in st["warnings"]), st["warnings"])
+        self.assertTrue(any(a["event"] == "servo_lost" for a in st["recent_alerts"]))
+        self.core.servo_dead(1, 2, False)
+        for _ in range(100):
+            if any(ev["event"] == "servo_back" for ev in robot.events):
+                break
+            await asyncio.sleep(0.02)
+        self.assertEqual((await robot.call("robot_status", {}))["warnings"], [])
+        self.assertTrue((await robot.call("arm_pose", {"arm": "right", "pose": "ready"}))["ok"])
+
+    async def test_lost_wheel_takes_the_base_tool_away(self):
+        """行驶中轮舵机失联，核心板切了底盘的电：move_base 随之下架，说明里看得到原因。"""
+        robot = await self._started()
+        self.assertIn("move_base", {t["name"] for t in robot.tool_specs("agent")})
+        moving = asyncio.create_task(robot.call("move_base", {"forward_mm": 400, "left_mm": 0, "turn_deg": 0}))
+        await asyncio.sleep(0.4)
+        self.core.servo_dead(3, 1)
+        with self.assertRaises(ToolError) as cm:
+            await asyncio.wait_for(moving, 3.0)
+        self.assertEqual(cm.exception.code, "E_BUS")
+        for _ in range(100):
+            if 3 not in robot.manifests:
+                break
+            await asyncio.sleep(0.02)
+        self.assertNotIn("move_base", {t["name"] for t in robot.tool_specs("agent")})
+        st = await robot.call("robot_status", {})
+        self.assertTrue(any("已断电" in w for w in st["warnings"]), st["warnings"])
 
     async def test_tool_g1_status_tcp_and_tools(self):
         """G1 通用腕座：Robot 上报 type=mount、TCP=50.0 mm、tools=[]，不暴露 hand_*/tap_at 且拒绝时提示非触控笔。"""

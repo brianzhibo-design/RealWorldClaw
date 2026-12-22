@@ -83,7 +83,7 @@ class SimCameras:
             return png_encode(w, h, rows), "image/png", {"mean_luma": 0.0, "dark": True}
         yaw = 0.0
         if self.sim and self.sim.module_at(0):
-            yaw = self.sim.module_at(0).q[0]
+            yaw = self.sim.module_at(0).qm[0]
         rows = []
         for y in range(h):
             r = []

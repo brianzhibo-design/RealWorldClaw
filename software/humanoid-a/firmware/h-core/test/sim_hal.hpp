@@ -80,6 +80,7 @@ class SimHal : public rwc::Hal {
   bool eff_usb(int port) const;              // USB_OE_N = ~EN_5V_EFF
   bool latch_trip(int port) const;           // LATCH_TRIP = EN_5V_MCU & ~PORT_ARMED（经 Q01 线或拉低 ~FLT）
   void step(float dt);                       // 每拍物理推进
+  void reboot(SimServo& s) const;            // 舵机重启：RAM 从 EEPROM 重新装载，力矩关闭，目标清零（按最坏情况）
   SimServo* servo(int bus, uint8_t id);
   float grip_width(int port);                // 夹爪实际开口（mm）
 
@@ -92,9 +93,7 @@ class SimHal : public rwc::Hal {
   uint32_t latch_pulses = 0;
   bool use_fake_clock = false;
   uint32_t fake_ms = 0;
-  uint32_t swap_ms[4] = {0};                 // 换模块：拔出状态持续到这个时刻
-  std::string swap_key[4];
-  uint8_t swap_img[4][128];
+  uint32_t swap_ms[6] = {0};                 // 换模块：拔出状态持续到这个时刻
   uint8_t tca_out[3] = {0}, tca_cfg[3] = {0xFF, 0xFF, 0xFF};
   bool teach[3] = {false};
   bool estop_on = false, confirm_hold = false;
@@ -116,10 +115,13 @@ class SimHal : public rwc::Hal {
   std::vector<OwChip> extra_ow[4];           // 测试注入的附加单线芯片（如 class 0x04 延长线芯片，验证 4 芯上限）
   uint8_t init_wheel_mode = 1;
   std::set<int> dead_servos;                 // bus * 256 + id：不应答总线包
+  std::set<int> stuck_servos;                // bus * 256 + id：有应答但转不动
   std::set<int> lock_stuck;                  // bus * 256 + id：拒绝清零 LOCK (0x37)
+  uint32_t jumps = 0;                        // 上力时目标离实际位置超过 5°、或一次写入让目标跳开 5° 以上的次数（真机上就是猛地一甩）
   std::map<int, std::map<int, SimServo>> buses;   // 总线 → (所属口 × 256 + 舵机号) → 舵机
 
  private:
+  bool here(int port) const { return mod[port].present && swap_ms[port] == 0; }   // 插着，且不在换模块的空档里
   bool powered(const SimServo& s) const;
   void sync_power();
   void make_devices(int port);

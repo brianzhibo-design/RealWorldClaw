@@ -37,10 +37,15 @@ class Port:
         self.detail = ""
         self.lowered = {}              # 人工调低的上限 {limit_id: {"max":..}}
         self.serial = 1000 + pid
+        self.hot = False               # 过热锁定：从越限到所有温度都降到上限以下 10 °C
+        self.hottest = ("", 0.0, 0.0)  # 最热的那个属性：名字、值、上限
 
 
 class SimCore:
-    BATT_WARN, BATT_CUT = 10.8, 9.9     # 和固件一致：3S 锂电 10.8 V 提醒，9.9 V 保护停止
+    BATT_WARN, BATT_CUT = 10.8, 9.9     # 和固件一致：3S 锂电 10.8 V 提醒，9.9 V 保护停止，都要持续 1 s
+    BATT_FLOOR = 9.0                    # 低到这里（或采样断线）只等 0.2 s
+    HOT_RELEASE = 10.0                  # 过热锁定降到上限以下多少度才解除
+    LOST_S, BACK_S = 0.25, 0.5          # 舵机多久没应答算失联、应答多久算回来
     CONFIRM_S = 10.0                    # 按确认键的时限
 
     def __init__(self, registry: Registry | None = None, layout=None, host_timeout=1.0):
@@ -61,7 +66,9 @@ class SimCore:
         self.pending_confirm = []       # (到期时间, 回调, 请求帧)：最多一件
         self.out_queue = []             # 链路断开期间攒下的系统事件
         self.vbat = 12.1
+        self._batt_seen = False
         self._batt_warned = False
+        self._low_s = {"warn": 0.0, "cut": 0.0, "floor": 0.0}   # 电压低于各条线已有多久
         self.frame_errors = 0
         self.fw = "sim-0.1.0"
         self._task = None
@@ -140,7 +147,7 @@ class SimCore:
             p.module = cls(self, p.id, m)
         else:
             p.module = M.PassiveSim(self, p.id, m)
-        p.state, p.detail = "ready", ""
+        p.state, p.detail, p.hot = "ready", "", False
         if self.estop:
             p.module.relax()
 
@@ -194,8 +201,25 @@ class SimCore:
     def heat(self, pid, idx, temp):
         m = self.module_at(pid)
         if m is not None:
-            servos = getattr(m, "servos", None) or [getattr(m, "servo")]
-            servos[idx].temp = temp
+            m.servos[idx].temp = temp
+
+    def servo_dead(self, pid, idx, dead=True):
+        """舵机不应答总线（线松了、掉电、烧了）。口切过电以后要先 reset，模块重建时舵机是好的。"""
+        m = self.module_at(pid)
+        if m is not None:
+            m.servos[idx].dead = dead
+
+    def servo_reboot(self, pid, idx):
+        """舵机因为跌压自己重启：很快又应答，但力矩没了。"""
+        m = self.module_at(pid)
+        if m is not None:
+            m.servos[idx].reboot, m.servos[idx].torque_on = True, False
+
+    def servo_stuck(self, pid, idx, stuck=True):
+        """舵机有应答，但转不动（被挡住、齿轮打滑）。"""
+        m = self.module_at(pid)
+        if m is not None:
+            m.servos[idx].stuck = stuck
 
     # ------------------------------------------------------------ 链路
     async def serve(self, host="127.0.0.1", port=7300):
@@ -208,8 +232,7 @@ class SimCore:
                 self.writer.close()
             except Exception:
                 pass
-        self.writer = writer
-        self.hello_done = False
+        self.writer = writer                   # 握手状态不动（同固件）：断线满 1 s 才由失联保护清掉，并停下所有动作
         dfr = Deframer()
         try:
             while True:
@@ -229,7 +252,7 @@ class SimCore:
         finally:
             if self.writer is writer:
                 self.writer = None
-                self.hello_done = False
+            writer.close()                     # 对方断开后这一头要自己关，否则每重连一次漏一个句柄
 
     def _send(self, typ, payload, ref=0, flags=0):
         self.seq = (self.seq + 1) & 0xFFFF
@@ -253,7 +276,7 @@ class SimCore:
 
     def _sys_event(self, ev, pid, **data):
         p = {"port": pid, "event": ev, "source": "core", "t_us": self.t_us(), "data": data,
-             "severity": "critical" if ev in ("safe_stop", "estop_pressed", "host_timeout", "overcurrent")
+             "severity": "critical" if ev in ("safe_stop", "estop_pressed", "host_timeout", "overcurrent", "servo_lost")
              else ("warning" if ev == "battery_low" else "info")}
         if self.writer is not None and self.hello_done:
             self._send(F.EVENT, p)
@@ -390,6 +413,10 @@ class SimCore:
         spec = prt.manifest.actions.get(action, {})
         if status != "rejected" and self.safe_stop and "output_enabled" in spec.get("preconditions", []):
             status, code, detail = "rejected", F.E_SAFE_STOP, "保护停止中：" + ",".join(sorted(self.safe_stop))
+        if status != "rejected":
+            no = self._blocked(prt, action, spec, applied, caller)
+            if no:
+                status, (code, detail) = "rejected", no
         if status != "rejected" and spec.get("confirm") == "physical":
             return self._need_confirm(fr, lambda: self._start(fr, prt, action, applied, call_id, status, code, detail))
         if status == "rejected":
@@ -397,6 +424,22 @@ class SimCore:
                        ref=fr.seq)
             return
         self._start(fr, prt, action, applied, call_id, status, code, detail)
+
+    def _blocked(self, prt, action, spec, applied, caller):
+        """清单检查之外的两条核心规则（同固件 Core::blocked）：有舵机失联不动；过热没降下来，不接受 agent 的动作。
+
+        停、断力、示教开关、换指尖不受影响；过热时张开夹爪、放开吸盘也不拦，要让人能把东西取下来。"""
+        if "output_enabled" not in spec.get("preconditions", []):
+            return None
+        lost = next((s for s in prt.module.servos if s.lost), None)
+        if lost:
+            return F.E_BUS, lost.text
+        lets_go = action == "release" or (isinstance(prt.module, M.GripperSim) and action == "open"
+                                          and applied["width"] >= prt.module.plan - 1e-4)
+        if prt.hot and caller == "agent" and not lets_go:
+            pid, v, hi = prt.hottest
+            return F.E_LIMIT, f"{pid} 过热（{v:.0f} °C），降到 {hi - self.HOT_RELEASE:.0f} °C 以下再动"
+        return None
 
     def _start(self, fr, prt, action, applied, call_id, status, code, detail):
         mod = prt.module
@@ -590,19 +633,7 @@ class SimCore:
             self.hello_done = False                       # 之后的事件先攒着，等新的 HELLO
             self._sys_event("host_timeout", -1, seconds=self.host_timeout)
             self._sys_event("safe_stop", -1, cause="host_timeout")
-        if self.vbat > 1.0:                               # 电池（和固件同一套阈值）
-            if self.vbat < self.BATT_WARN and not self._batt_warned:
-                self._batt_warned = True
-                self._sys_event("battery_low", -1, vbat=self.vbat)
-            if self.vbat > self.BATT_WARN + 0.2:
-                self._batt_warned = False
-            if self.vbat < self.BATT_CUT and "battery" not in self.safe_stop:
-                self.safe_stop.add("battery")
-                for prt in self.ports.values():
-                    if prt.module:
-                        self._abort_port(prt.id, F.E_SAFE_STOP, "battery")
-                        prt.module.relax()
-                self._sys_event("safe_stop", -1, cause="battery", vbat=self.vbat)
+        self._watch_battery(dt)
         if self.pending_confirm and self.pending_confirm[0][0] < now:   # 没人按：回 E_CONFIRM，不让上位机干等
             _, _, fr0 = self.pending_confirm.pop()
             self._err(fr0, F.E_CONFIRM, "10 s 内没有按确认键")
@@ -611,6 +642,9 @@ class SimCore:
             if not mod:
                 continue
             mod.step(dt)
+            self._watch_servos(prt, dt)
+            if prt.module is None:                        # 轮舵机失联，已经切了这个口的电
+                continue
             run = mod.run
             if run and run.status is None and now > run.deadline_t:
                 run.finish("aborted", F.E_TIMEOUT, reason="deadline")
@@ -636,9 +670,70 @@ class SimCore:
                 self._send(F.TELEMETRY, {"sub_id": sid, "port": s["port"], "t_us": self.t_us(),
                                          "values": {k: vals.get(k) for k in s["props"]}})
 
+    def _watch_battery(self, dt):
+        """电压低要持续一段时间才算数（同固件 watch_battery）：停机会放掉所有力矩，不能因为瞬间跌压就触发。"""
+        v = self.vbat
+        live = v > 1.0                                    # ≤ 1 V：没接电池，或采样断线
+        self._batt_seen = self._batt_seen or live
+        if not self._batt_seen:
+            return
+        for k, low in (("warn", live and v < self.BATT_WARN), ("cut", v < self.BATT_CUT), ("floor", v < self.BATT_FLOOR)):
+            self._low_s[k] = self._low_s[k] + dt if low else 0.0
+        if self._low_s["warn"] >= 1.0 and not self._batt_warned:
+            self._batt_warned = True
+            self._sys_event("battery_low", -1, vbat=v)
+        if v > self.BATT_WARN + 0.2:
+            self._batt_warned = False
+        if (self._low_s["cut"] >= 1.0 or self._low_s["floor"] >= 0.2) and "battery" not in self.safe_stop:
+            self.safe_stop.add("battery")
+            for prt in self.ports.values():
+                if prt.module:
+                    self._abort_port(prt.id, F.E_SAFE_STOP, "battery" if live else "battery_sensor")
+                    prt.module.relax()
+            self._sys_event("safe_stop", -1, cause="battery", vbat=v)
+
+    def _watch_servos(self, prt, dt):
+        """舵机在线监视（同固件 watch_servo）：失联时停下、报 servo_lost；恢复应答后按现在的位置接着保持，报 servo_back。"""
+        mod = prt.module
+        for s in mod.servos:
+            reboot, s.reboot = s.reboot and not s.lost and not s.dead, False
+            if s.dead == s.lost and not reboot:
+                s.watch_s = 0.0
+                continue
+            s.watch_s += dt
+            if reboot or (s.dead and s.watch_s >= self.LOST_S):
+                s.lost, s.rebooted, s.watch_s = True, reboot, 0.0
+                if mod.run and mod.run.status is None:
+                    mod.run.finish("failed", F.E_BUS, detail=s.text)
+                    self._flush_done(prt.id, mod.run)
+                # 轮舵机断了通信，会按最后收到的速度一直转，发停也收不到：失联前后底盘还在走，就只能切掉这个口的电
+                runaway = not reboot and isinstance(mod, M.BaseSim) and mod.still_s < self.LOST_S + 0.1
+                mod.halt()
+                if isinstance(mod, M.JointSim):           # 舵机停在原处；回来以后从实测位置接着走
+                    k = mod.servos.index(s)
+                    mod.q[k] = mod.q1[k] = mod.qm[k]
+                self._sys_event("servo_lost", prt.id, servo=s.id, joint=s.joint, cause="reboot" if reboot else "no_reply",
+                                power_off=runaway)
+                if runaway:
+                    self._cut_port(prt, s.text)
+                    return
+                prt.detail = prt.detail or s.text
+            elif not s.dead and s.watch_s >= self.BACK_S:
+                s.lost, s.rebooted, s.watch_s = False, False, 0.0
+                prt.detail = next((x.text for x in mod.servos if x.lost), "")
+                self._sys_event("servo_back", prt.id, servo=s.id, joint=s.joint)
+
+    def _cut_port(self, prt, why):
+        """切掉一个口的 5 V 和 12 V，口进故障状态；要 reset 或重新插拔才能恢复。"""
+        for c in (4, 5):
+            if PARENT.get(c) == prt.id and self.ports[c].state != "empty":
+                self.detach(c, "上级口断电", keep_record=True)
+        prt.module, prt.state, prt.detail = None, "fault", f"{why}，已断电"
+
     def _monitor(self, prt):
         """按清单监测带上限的属性（R-C24）：越限按 on_exceed.property 反应。"""
         vals = prt.module.props()
+        temps = []
         for pid, spec in prt.manifest.props.items():
             lid = spec.get("limit")
             if not lid or pid not in vals or not isinstance(vals[pid], (int, float)) or isinstance(vals[pid], bool):
@@ -650,6 +745,9 @@ class SimCore:
             v = vals[pid]
             mg = float(prt.manifest.limits[lid].get("monitor_margin", 0.0)) + 1e-6   # 同固件 monitor：读回超过上限 + 余量才算越限
             over = (hi is not None and v > hi + mg) or (lo is not None and v < lo - mg)
+            if pid.startswith("temp") and hi is not None:
+                temps.append((v - hi, pid, v, hi))
+                prt.hot = prt.hot or over
             flag = f"_over_{pid}"
             if over and not getattr(prt.module, flag, False):
                 setattr(prt.module, flag, True)
@@ -666,6 +764,10 @@ class SimCore:
                                      "t_us": self.t_us()})
             elif not over:
                 setattr(prt.module, flag, False)
+        if temps:
+            worst, *prt.hottest = max(temps)
+            if worst <= -self.HOT_RELEASE:
+                prt.hot = False
 
 
 def main():

@@ -51,6 +51,18 @@ constexpr uint8_t NAU_ERR_MAX = 3;
 // 底盘 halt 写入的轮舵机加速度寄存器 sts::ACC（0x29）：按 STS3215 手册 1 单位 = 100 steps/s²（未实测）。
 // 73 × 100 / 4096 × 2π × 50 mm/s² ≈ 560 mm/s²（轮缘）≈ 792 mm/s²（45° X 全向直行，≤ accel_max 800 mm/s²，避免 0 = 无限制急刹）。
 constexpr uint8_t WHEEL_STOP_ACC = 73;
+// 舵机在线监视：连续没应答这么多次、又至少过了这么久，才算失联；失联后连续应答这么多次才算回来。
+constexpr uint8_t SERVO_MISS_MAX = 5, SERVO_BACK_N = 10;
+constexpr uint32_t SERVO_LOST_MS = 200;
+constexpr uint32_t SERVO_BOOT_MS = 1000;          // 上电后等舵机应答的最长时间（舵机启动时间没有实测数据）
+// 到位检查：规划走完后，每个关节的实测角要在目标附近。5° 是估计值，首台按实际下垂量收紧（BRINGUP-001）。
+constexpr float ARRIVE_TOL = 5.0f;                // 度（头、臂）
+constexpr float OPEN_TOL = 3.0f;                  // mm（夹爪）
+constexpr uint32_t ARRIVE_MS = 800;
+constexpr double HOT_RELEASE = 10.0;              // 过热锁定：降到上限以下 10 °C 才解除
+// 电压：几只舵机同时起动会瞬间跌压，低于门限要持续一段时间才算数；跌到 9.0 V 以下（3.0 V/芯）或采样断线，只等 200 ms。
+constexpr float BATT_FLOOR = 9.0f;
+constexpr uint32_t BATT_HOLD_MS = 1000, BATT_FLOOR_MS = 200;
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 float min_jerk(float s) {
@@ -73,6 +85,21 @@ float trap_time(float dist, float vmax, float acc) {
 uint16_t rd16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
 bool eq(const char* a, const char* b) { return std::strcmp(a, b) == 0; }
 bool key_is(const Port& p, const char* k) { return p.spec && eq(p.spec->key, k); }
+// 舵机所在关节的名字，和清单属性的后缀一致
+void joint_name(const Port& p, int k, char out[8]) {
+  if (key_is(p, "head-h1a")) sfmt(out, 8, "%s", k == 0 ? "yaw" : "pitch");
+  else if (key_is(p, "hand-p1")) sfmt(out, 8, "grip");
+  else sfmt(out, 8, "%c%d", key_is(p, "base-h1a") ? 'w' : 's', k + 1);
+}
+void lost_text(const Port& p, int k, char* out, size_t cap) {
+  char jn[8];
+  joint_name(p, k, jn);
+  sfmt(out, cap, "舵机 %u（%s）%s", p.spec->servos[k].id, jn, ((p.rebooted >> k) & 1u) ? "重启过" : "没有应答");
+}
+int first_bit(uint8_t v) { int k = 0; while (k < 7 && !(v & (1u << k))) ++k; return k; }
+float grip_mm(const Port& p, float deg) {
+  return clampf(OPEN_MM - deg * PI_F / 180.0f * p.spec->servos[0].mm_per_rad, 0.0f, OPEN_MM);
+}
 // 腕口是否需要 12 V：无源工具（class == 0x06，如 T1/G1）或 H 扩展声明 v12_max_ma == 0（10 mA 单位）时保持 12 V 断开
 bool wrist_needs_12v(const Port& p) {
   if (!p.rec_ok || !p.spec) return false;
@@ -191,7 +218,8 @@ void Core::emit(int port, const char* ev, const char* source, const char* severi
 }
 
 void Core::sys_event(int port, const char* ev, const Kv* kv, int n) {
-  bool crit = eq(ev, "safe_stop") || eq(ev, "estop_pressed") || eq(ev, "host_timeout") || eq(ev, "overcurrent");
+  bool crit = eq(ev, "safe_stop") || eq(ev, "estop_pressed") || eq(ev, "host_timeout") || eq(ev, "overcurrent") ||
+              eq(ev, "servo_lost");
   emit(port, ev, "core", crit ? "critical" : (eq(ev, "battery_low") ? "warning" : "info"), kv, n);
 }
 
@@ -210,16 +238,19 @@ void Core::mod_event(Port& p, const char* ev, const Kv* kv, int n) {
   if (e->reaction) {                                      // 清单 core_reaction：stop / power_off
     if (p.run.active) finish(p, "aborted", OK, ev);
     halt(p);
-    if (e->reaction == 2) {
-      relax(p);
-      for (int c = 4; c < NPORT; ++c)
-        if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
-      power(p.id, false, false);
-      p.st = PState::Fault;
-      p.output = false;
-      sfmt(p.detail, sizeof(p.detail), "%s，已断电", ev);
-    }
+    if (e->reaction == 2) cut_port(p, ev);
   }
+}
+
+// 切掉一个口的 5 V 和 12 V，口进故障状态；要 reset 或重新插拔才能恢复
+void Core::cut_port(Port& p, const char* why) {
+  relax(p);
+  for (int c = 4; c < NPORT; ++c)
+    if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
+  power(p.id, false, false);
+  p.st = PState::Fault;
+  p.output = false;
+  sfmt(p.detail, sizeof(p.detail), "%s，已断电", why);
 }
 
 void Core::flush_events() {
@@ -507,6 +538,8 @@ void Core::h_invoke(const mp::Doc& d, uint16_t ref) {
     }
     return reject(E_SAFE_STOP, why);
   }
+  uint8_t bcode = OK;
+  if (blocked(p, a, applied, caller, bcode, detail, sizeof(detail))) return reject(bcode, detail);
   uint32_t timeout = a.timeout_ms;
   double dl = 0;
   if (mp::Doc::num(d.get(d.root(), "deadline_ms"), dl) && dl > 0 && dl < timeout) timeout = static_cast<uint32_t>(dl);
@@ -523,6 +556,26 @@ void Core::h_invoke(const mp::Doc& d, uint16_t ref) {
     return;
   }
   start_invoke(p, ai, applied, clamped, ref, call_id, timeout, detail);
+}
+
+// 清单检查之外的两条核心规则：有舵机失联，这个口就不动；过热还没降下来，不接受 agent 的动作。
+// 停、断力、示教开关、换指尖不受影响；过热时张开夹爪、放开吸盘也不拦（要让人能把东西取下来）。
+bool Core::blocked(const Port& p, const ActionSpec& a, const double* v, int caller, uint8_t& code, char* detail,
+                   size_t dcap) const {
+  if (!a.needs_output) return false;
+  if (p.lost) {
+    lost_text(p, first_bit(p.lost), detail, dcap);
+    code = E_BUS;
+    return true;
+  }
+  const bool lets_go = eq(a.id, "release") || (key_is(p, "hand-p1") && eq(a.id, "open") && v[0] >= static_cast<double>(p.width) - 1e-4);
+  if (p.hot && caller == C_AGENT && !lets_go) {
+    sfmt(detail, dcap, "%s 过热（%.0f °C），降到 %.0f °C 以下再动", p.hot_prop, static_cast<double>(p.hot_val),
+         static_cast<double>(p.hot_max) - HOT_RELEASE);
+    code = E_LIMIT;
+    return true;
+  }
+  return false;
 }
 
 // 等人按确认键的事只有一件：新的顶掉旧的时，给旧请求回 E_CONFIRM，不让它干等
@@ -1061,6 +1114,7 @@ void Core::attach_ready(Port& p) {
   p.run = Run();
   std::memset(p.over, 0, sizeof(p.over));
   std::memset(p.low, 0, sizeof(p.low));
+  p.hot = false;
   p.teach_on = p.teach_btn = false;
   p.holding = false;
   p.force = 0;
@@ -1118,28 +1172,52 @@ void Core::attach_ready(Port& p) {
     uint8_t wdt = 50;                                        // 模块看门狗 500 ms
     hal_.i2c_write(p.id, SMART, 0x07, &wdt, 1);
   }
-  for (int k = 0; k < p.nj; ++k) {                           // 读当前位置，原地上力
-    uint8_t b[2];
-    const ServoSpec& s = p.spec->servos[k];
-    int sign = left(p.id) ? s.sign_l : s.sign_r;
-    if (!servo_read(bus, s.id, sts::PRESENT_POS, 2, b)) {
-      sfmt(p.detail, sizeof(p.detail), "舵机 %u 读位置失败，禁止上力", s.id);
-      return fail_attach();
-    }
-    float deg = sts::steps_to_deg(rd16(b), sign, p.cal.zero[k]);
-    if (key_is(p, "hand-p1")) p.width = clampf(OPEN_MM - deg * PI_F / 180.0f * s.mm_per_rad, 0.0f, OPEN_MM);
-    else p.q[k] = deg;
-    p.q1[k] = p.q[k];
-    p.dq[k] = 0;
+  int bad = -1;
+  if (!sync_pose(p, bad)) {                                  // 读当前位置，原地上力
+    sfmt(p.detail, sizeof(p.detail), "舵机 %u 读位置失败，禁止上力", p.spec->servos[bad].id);
+    return fail_attach();
   }
-  p.wtarget = p.width;
   p.moving = false;
   p.gmode = 0;
-  servos_torque(p, p.output);
+  reset_watch(p);
+  if (p.output) servos_hold(p);
+  else servos_torque(p, false);
   char model[17] = {0};
   std::memcpy(model, p.rec + 0x20, 16);
   Kv kv[2] = {ks("state", "ready"), ks("model", model)};
   sys_event(p.id, "port_attached", kv, 2);
+}
+
+// 每只舵机都应答了吗：上电后舵机要先启动
+bool Core::servos_awake(const Port& p) {
+  if (!p.spec) return true;
+  for (int k = 0; k < p.spec->nservos; ++k) {
+    uint8_t b;
+    if (!servo_read(bus_of(p.id), p.spec->servos[k].id, sts::ID, 1, &b)) return false;
+  }
+  return true;
+}
+
+// 读各舵机现在的位置，规划从这里接着走。刚上电、急停后恢复都要先做：断力时手臂会垂下来，也可能被人掰动过，
+// 按旧角度上力会猛地弹回去。
+bool Core::sync_pose(Port& p, int& bad) {
+  for (int k = 0; k < p.nj; ++k) {
+    uint8_t b[2];
+    const ServoSpec& s = p.spec->servos[k];
+    if (!servo_read(bus_of(p.id), s.id, sts::PRESENT_POS, 2, b)) { bad = k; return false; }
+    float deg = sts::steps_to_deg(rd16(b), left(p.id) ? s.sign_l : s.sign_r, p.cal.zero[k]);
+    if (key_is(p, "hand-p1")) p.width = p.wm = p.wtarget = grip_mm(p, deg);
+    else p.q[k] = p.q1[k] = p.qm[k] = deg;
+    p.dq[k] = 0;
+  }
+  return true;
+}
+
+void Core::reset_watch(Port& p) {
+  uint32_t now = hal_.millis();
+  p.lost = p.rebooted = p.fresh = p.settle = 0;
+  p.t_drive = 0;
+  for (int k = 0; k < MAXJ; ++k) { p.miss[k] = 0; p.t_ok[k] = now; }
 }
 
 void Core::detach(Port& p, const char* why) {
@@ -1319,6 +1397,20 @@ void Core::rearm_step(uint32_t now) {
         ++rearm_.port;
         continue;
       }
+      if (now - rearm_.t < SERVO_BOOT_MS && !servos_awake(p)) return;
+      int bad = -1;
+      if (!sync_pose(p, bad)) {                              // 断电期间手臂会垂下：不知道现在在哪，就不上力
+        char why[64], jn[8];
+        lost_text(p, bad, why, sizeof(why));
+        joint_name(p, bad, jn);
+        Kv kv[4] = {ki("servo", p.spec->servos[bad].id), ks("joint", jn), ks("cause", "no_reply"), kb("power_off", true)};
+        sys_event(pid, "servo_lost", kv, 4);
+        cut_port(p, why);
+        rearm_pending_[pid] = false;
+        rearm_.phase = Rearm::Phase::Idle;
+        ++rearm_.port;
+        continue;
+      }
       if (key_is(p, "hand-p1")) {
         p.nau_err = 0;
         if (!nau_init(p)) sfmt(p.detail, sizeof(p.detail), "称重芯片没起来（NAU7802 初始化失败），只能按宽度夹");
@@ -1331,6 +1423,7 @@ void Core::rearm_step(uint32_t now) {
       }
       rearm_pending_[pid] = false;
       p.output = (safe_ == 0);
+      reset_watch(p);
       halt(p);
       rearm_.phase = Rearm::Phase::Idle;
       ++rearm_.port;
@@ -1418,6 +1511,7 @@ void Core::port_fsm(Port& p, uint32_t now, bool& can_id) {
         p.st = PState::Power12;
         p.t = now;
       }
+      else if (now - p.t < SERVO_BOOT_MS && !servos_awake(p)) break;
       else attach_ready(p);
       break;
     case PState::Ready:
@@ -1471,8 +1565,9 @@ int Core::begin(Port& p, int ai, const double* v) {
         if (p.T < 0.2f) p.T = 0.2f;
       }
       p.tt = 0;
+      p.settle = 0;
       p.moving = true;
-      if (!p.torque) servos_torque(p, true);
+      if (!p.torque) servos_hold(p);
       return 0;
     }
     if (eq(a, "relax")) { relax(p); finish(p, "done", OK, ""); return 0; }
@@ -1486,6 +1581,7 @@ int Core::begin(Port& p, int ai, const double* v) {
         return E_NOT_READY;
       }
       p.gmode = 1; p.wtarget = w; p.gspeed = f(1);
+      p.widen = w >= p.width;
       return 0;
     }
     if (eq(a, "close_to_force")) {
@@ -1544,20 +1640,20 @@ int Core::begin(Port& p, int ai, const double* v) {
 
 void Core::write_done_result(Port& p, mp::Writer& w) {
   const char* a = p.spec->actions[p.run.act].id;
-  if (key_is(p, "head-h1a") && eq(a, "look")) { w.map(2); w.kv("yaw", p.q[0]); w.kv("pitch", p.q[1]); return; }
+  if (key_is(p, "head-h1a") && eq(a, "look")) { w.map(2); w.kv("yaw", p.qm[0]); w.kv("pitch", p.qm[1]); return; }
   if (key_is(p, "arm-h1a") && eq(a, "move_joints")) {
-    w.map(1); w.str("q"); w.arr(static_cast<uint32_t>(p.nj)); for (int k = 0; k < p.nj; ++k) w.f64(p.q[k]);
+    w.map(1); w.str("q"); w.arr(static_cast<uint32_t>(p.nj)); for (int k = 0; k < p.nj; ++k) w.f64(p.qm[k]);
     return;
   }
   if (eq(a, "teach_mode")) { w.map(1); w.kvb("teach", p.teach_on); return; }
   if (key_is(p, "base-h1a") && eq(a, "move_relative")) { w.map(1); w.str("odom"); w.arr(3); for (float o : p.odom) w.f64(o); return; }
   if (key_is(p, "base-h1a") && eq(a, "set_velocity")) { w.map(1); w.kv("reason", "ttl"); return; }
   if (key_is(p, "hand-p1")) {
-    if (eq(a, "open")) { w.map(1); w.kv("opening", p.width); return; }
+    if (eq(a, "open")) { w.map(1); w.kv("opening", p.wm); return; }
     if (eq(a, "set_fingertip_kit")) { w.map(1); w.kv("kit", p.kit ? "finray" : "hard"); return; }
     if (eq(a, "close_to_force")) {
-      if (p.holding) { w.map(3); w.kvb("holding", true); w.kv("opening", p.width); w.kv("force", p.force); }
-      else { w.map(4); w.kvb("holding", false); w.kv("opening", 0.0); w.kv("force", p.force); w.kv("note", "合拢到底，没夹到东西"); }
+      if (p.holding) { w.map(3); w.kvb("holding", true); w.kv("opening", p.wm); w.kv("force", p.force); }
+      else { w.map(4); w.kvb("holding", false); w.kv("opening", p.wm); w.kv("force", p.force); w.kv("note", "合拢到底，没夹到东西"); }
       return;
     }
   }
@@ -1595,21 +1691,22 @@ void Core::halt(Port& p) {
   for (int k = 0; k < 3; ++k) { p.cmd[k] = 0; p.v[k] = 0; }   // 底盘：轮子上力刹住
   p.braked = true;
   if (p.spec && p.spec->smart) { uint8_t stop = 0x02; hal_.i2c_write(p.id, SMART, 0x05, &stop, 1); }
-  if (p.output && p.spec && !(p.teach_on && p.teach_btn)) servos_torque(p, true);
-  if (p.st == PState::Ready) {
-    if (key_is(p, "base-h1a") && p.output && p.torque && p.spec && p.spec->nservos) {
+  if (p.output && p.spec && p.spec->nservos && !(p.teach_on && p.teach_btn)) {
+    if (key_is(p, "base-h1a")) {                             // 先写减速度，再写轮速 0
       uint8_t ids[4], data[4], tx[32];
       uint8_t n = 0;
       for (int k = 0; k < 4 && k < p.spec->nservos; ++k) { ids[n] = p.spec->servos[k].id; data[n] = WHEEL_STOP_ACC; ++n; }
       size_t len = sts::sync_write(tx, sts::ACC, 1, ids, data, n);
       hal_.bus_txrx(bus_of(p.id), tx, len, nullptr, 0, 0);
     }
-    servos_goal(p);
+    servos_hold(p);
   }
+  if (p.st == PState::Ready && p.torque && (key_is(p, "head-h1a") || key_is(p, "arm-h1a"))) start_settle(p, 2);
 }
 
 void Core::relax(Port& p) {
   p.moving = false;
+  p.settle = 0;
   p.gmode = 0;
   p.plan = false;
   for (int k = 0; k < 3; ++k) p.cmd[k] = 0;
@@ -1670,12 +1767,23 @@ void Core::servos_torque(Port& p, bool on) {
   p.torque = on;
 }
 
-void Core::servos_goal(Port& p) {
-  if (!p.spec || !p.torque || !p.output || !p.spec->nservos) return;
+// 上力并停在 p.q（夹爪停在 p.width，轮子停住）：先写目标再上力，免得舵机先往上次的旧目标冲一下；
+// 上力后再写一次，防舵机断力时不收目标。
+void Core::servos_hold(Port& p) {
+  p.torque = true;
+  servos_goal(p, true);
+  servos_torque(p, true);
+  servos_goal(p, true);
+}
+
+// force：上位机失联时输出已关、力矩还在，这时只有“别再顶着”这一种写入要发
+void Core::servos_goal(Port& p, bool force) {
+  if (!p.spec || !p.torque || (!p.output && !force) || !p.spec->nservos) return;
   uint8_t ids[8], data[16];
   int n = 0;
   uint8_t tx[64];
   if (key_is(p, "base-h1a")) {
+    if (p.v[0] != 0.0f || p.v[1] != 0.0f || p.v[2] != 0.0f) p.t_drive = hal_.millis() | 1u;
     for (int k = 0; k < 4 && k < p.spec->nservos; ++k) {
       const ServoSpec& s = p.spec->servos[k];
       float ph = s.phi_deg * PI_F / 180.0f;
@@ -1706,22 +1814,125 @@ void Core::servos_goal(Port& p) {
 void Core::readback(Port& p) {
   if (!p.spec || !p.spec->nservos) return;
   int k = p.rr++ % p.spec->nservos;
-  uint8_t b[8];
-  if (!servo_read(bus_of(p.id), p.spec->servos[k].id, sts::PRESENT_POS, 8, b)) return;
+  uint8_t r[24];                                             // 一包读完：力矩开关 0x28 … 位置 0x38 … 温度 0x3F
+  if (!servo_read(bus_of(p.id), p.spec->servos[k].id, sts::TORQUE_ENABLE, sizeof(r), r)) return watch_servo(p, k, false);
+  const uint8_t* b = r + (sts::PRESENT_POS - sts::TORQUE_ENABLE);
   // 舵机报的“负载”是输出占空比（0.1 %），满占空比约等于堵转扭矩。清单里负载按“额定扭矩的百分比”：
   // ST3215 额定 0.98 N·m（按堵转的 1/3 估）、堵转 2.94 N·m（×3）；臂 S1 的 STS3250 额定 1.57 N·m（16 kg·cm 标称）、堵转 4.9（×3.12）。
   // 和计算书 RWC-H1A 的额定取值一致。把满占空比当堵转力矩，是近似，运动时偏大。
   const float to_rated = (key_is(p, "arm-h1a") && k == 0) ? 3.12f : 3.0f;
   p.load[k] = sts::dec_signed(rd16(b + 4), 10) / 10.0f * to_rated;
   p.temp[k] = b[7];
-  if (!p.torque && k < p.nj && !key_is(p, "hand-p1")) {      // 断力时（示教、急停）跟着读回实际角度
+  if (k < p.nj) {
     const ServoSpec& s = p.spec->servos[k];
-    p.q[k] = sts::steps_to_deg(rd16(b), left(p.id) ? s.sign_l : s.sign_r, p.cal.zero[k]);
-    p.q1[k] = p.q[k];
+    float deg = sts::steps_to_deg(rd16(b), left(p.id) ? s.sign_l : s.sign_r, p.cal.zero[k]);
+    if (key_is(p, "hand-p1")) p.wm = grip_mm(p, deg);
+    else p.qm[k] = deg;
+    if (!p.torque) {                                         // 断力时（示教、保护停止）规划跟着实际位置走
+      if (key_is(p, "hand-p1")) p.width = p.wtarget = p.wm;
+      else p.q[k] = p.q1[k] = deg;
+    }
   }
+  p.fresh |= static_cast<uint8_t>(1u << k);
+  // 应该上着力，舵机却说没上力：它因为跌压自己重启过（断得短，够不上失联）
+  if (p.torque && !r[0] && !(p.lost & (1u << k))) return servo_lost(p, k, true);
+  watch_servo(p, k, true);
+}
+
+// 舵机在线监视：每次轮询后调一次。偶尔丢一两包不算
+void Core::watch_servo(Port& p, int k, bool answered) {
+  if (p.lost & (1u << k)) {
+    if (!answered) p.miss[k] = 0;
+    else if (++p.miss[k] >= SERVO_BACK_N) servo_back(p, k);
+    return;
+  }
+  if (answered) { p.miss[k] = 0; p.t_ok[k] = hal_.millis(); return; }
+  if (p.miss[k] < 255) ++p.miss[k];
+  if (p.miss[k] >= SERVO_MISS_MAX && hal_.millis() - p.t_ok[k] >= SERVO_LOST_MS) servo_lost(p, k, false);
+}
+
+// rebooted：舵机照样应答，只是重启过、力矩没了。按它现在的位置立刻重新上力，其余和失联一样处理
+void Core::servo_lost(Port& p, int k, bool rebooted) {
+  const uint8_t bit = static_cast<uint8_t>(1u << k);
+  p.lost |= bit;
+  p.rebooted = static_cast<uint8_t>(rebooted ? p.rebooted | bit : p.rebooted & ~bit);
+  p.miss[k] = 0;
+  char why[64], jn[8];
+  lost_text(p, k, why, sizeof(why));
+  joint_name(p, k, jn);
+  if (p.run.active) finish(p, "failed", E_BUS, why, "detail");
+  // 轮舵机断了通信，会按最后收到的速度一直转，发停也收不到。失联前后底盘还在走，就只能切掉这个口的电
+  const bool runaway = !rebooted && key_is(p, "base-h1a") && p.t_drive && static_cast<int32_t>(p.t_drive + 100 - p.t_ok[k]) >= 0;
+  if (rebooted && key_is(p, "hand-p1")) p.width = p.wm;
+  else if (rebooted && k < p.nj) p.q[k] = p.qm[k];
+  halt(p);
+  Kv kv[4] = {ki("servo", p.spec->servos[k].id), ks("joint", jn), ks("cause", rebooted ? "reboot" : "no_reply"),
+              kb("power_off", runaway)};
+  sys_event(p.id, "servo_lost", kv, 4);
+  if (runaway) cut_port(p, why);
+  else if (!p.detail[0]) sfmt(p.detail, sizeof(p.detail), "%s", why);
+}
+
+// 舵机又应答了：它可能重启过（力矩已关、上限回到出厂值），也可能被掰动过，所以按现在的位置重新上力
+void Core::servo_back(Port& p, int k) {
+  p.lost &= static_cast<uint8_t>(~(1u << k));
+  p.rebooted &= static_cast<uint8_t>(~(1u << k));
+  p.miss[k] = 0;
+  p.t_ok[k] = hal_.millis();
+  if (std::strstr(p.detail, "没有应答") || std::strstr(p.detail, "重启过")) p.detail[0] = 0;
+  if (p.lost && !p.detail[0]) lost_text(p, first_bit(p.lost), p.detail, sizeof(p.detail));
+  if (key_is(p, "hand-p1")) {
+    p.gmode = 0;
+    p.width = p.wtarget = p.wm;
+    cap_gripper(p);
+    if (!p.cap_ok && !p.detail[0]) sfmt(p.detail, sizeof(p.detail), "夹爪舵机力矩上限没核实，不能合拢");
+  } else if (k < p.nj) {
+    p.q[k] = p.q1[k] = p.qm[k];
+  }
+  if (p.torque) servos_hold(p);
+  char jn[8];
+  joint_name(p, k, jn);
+  Kv kv[2] = {ki("servo", p.spec->servos[k].id), ks("joint", jn)};
+  sys_event(p.id, "servo_back", kv, 2);
+}
+
+// kind：1 动作走完，2 刚停住；0 只记开始时刻（夹爪用自己的 gmode 3、4）
+void Core::start_settle(Port& p, uint8_t kind) {
+  p.settle = kind;
+  p.fresh = 0;
+  p.t_settle = hal_.millis();
+}
+
+// 规划走完，只说明目标都发出去了。等每个关节都有新读数、实测在目标附近，才报 done。
+// 0.8 s 后还差得多：停在实测位置，不再顶着障碍物或人；是动作的话报 failed，写明哪个关节差多少。
+void Core::settle_step(Port& p) {
+  const uint8_t need = static_cast<uint8_t>(((1u << p.nj) - 1u) & ~p.lost);
+  int worst = -1;
+  float dev = ARRIVE_TOL;
+  for (int k = 0; k < p.nj; ++k) {
+    float d = std::fabs(p.q[k] - p.qm[k]);
+    if ((need & (1u << k)) && d > dev) { dev = d; worst = k; }
+  }
+  const uint8_t kind = p.settle;
+  if (worst < 0 && (p.fresh & need) == need) {
+    p.settle = 0;
+    if (kind == 1) finish(p, "done", OK, "");
+    return;
+  }
+  if (hal_.millis() - p.t_settle < ARRIVE_MS) return;
+  p.settle = 0;
+  if (worst < 0) return;                                     // 有舵机没应答：在线监视会处理
+  char why[96], jn[8];
+  joint_name(p, worst, jn);
+  sfmt(why, sizeof(why), "%s 没到位：目标 %.1f°，实际 %.1f°", jn, static_cast<double>(p.q[worst]), static_cast<double>(p.qm[worst]));
+  for (int k = 0; k < p.nj; ++k)
+    if ((need & (1u << k)) && std::fabs(p.q[k] - p.qm[k]) > ARRIVE_TOL) p.q[k] = p.q1[k] = p.qm[k];
+  servos_goal(p, true);
+  if (kind == 1) finish(p, "failed", E_TIMEOUT, why, "detail");
 }
 
 void Core::drive_joints(Port& p, float dt) {
+  if (p.settle) return settle_step(p);
   if (!p.moving) return;
   p.tt += dt;
   float s = min_jerk(p.tt / p.T);
@@ -1734,7 +1945,7 @@ void Core::drive_joints(Port& p, float dt) {
   if (p.tt >= p.T) {
     p.moving = false;
     for (int k = 0; k < p.nj; ++k) p.dq[k] = 0;
-    finish(p, "done", OK, "");
+    start_settle(p, 1);
   }
 }
 
@@ -1813,11 +2024,26 @@ void Core::drive_gripper(Port& p, float dt) {
     } else {
       float d = p.wtarget - p.width, st = p.gspeed * dt;
       p.width += clampf(d, -st, st);
-      if (std::fabs(p.wtarget - p.width) < 1e-4f) { p.gmode = 0; finish(p, "done", OK, ""); }
+      if (std::fabs(p.wtarget - p.width) < 1e-4f) { p.gmode = 3; start_settle(p, 0); }
+    }
+  } else if (p.gmode >= 3) {
+    // 目标走完了，看实测：没张开就说没张开，免得以为东西已经放下；没合拢又没夹到力，就不能说“没夹到东西”。
+    // 按宽度合拢（open 到更小的开口）碰到东西停住是正常的，不查，结果里报实测开口
+    const bool shut = p.gmode == 4;
+    const float want = shut ? 0.0f : p.wtarget;
+    const bool there = shut ? (p.wm <= OPEN_TOL || p.force > 0.5f) : (!p.widen || p.wm >= want - OPEN_TOL);
+    if (p.fresh && there) { p.gmode = 0; p.holding = p.force > 0.5f; finish(p, "done", OK, ""); }
+    else if (hal_.millis() - p.t_settle >= ARRIVE_MS) {
+      char why[96];
+      sfmt(why, sizeof(why), "夹爪没%s到位：目标 %.1f mm，实际 %.1f mm", shut ? "合拢" : "张开", static_cast<double>(want),
+           static_cast<double>(p.wm));
+      p.gmode = 0;
+      p.width = p.wtarget = p.wm;
+      finish(p, "failed", E_TIMEOUT, why, "detail");
     }
   } else if (p.gmode == 2) {
     if (p.force >= p.ftarget) { p.gmode = 0; p.holding = true; finish(p, "done", OK, ""); }
-    else if (p.width <= 0.0f) { p.gmode = 0; p.holding = p.force > 0.5f; finish(p, "done", OK, ""); }
+    else if (p.width <= 0.0f) { p.gmode = 4; start_settle(p, 0); }
     else if (p.nau_err == 0) {
       float st = p.gspeed * dt;
       if (p.force > 0.3f && st > 3.0f * dt) st = 3.0f * dt;  // 碰到以后放慢到 3 mm/s
@@ -1826,7 +2052,7 @@ void Core::drive_gripper(Port& p, float dt) {
   }
   bool was = p.holding;
   p.holding = p.force > 0.5f;
-  if (was && !p.holding && p.gmode != 1) { Kv kv[1] = {kf("force", p.force)}; mod_event(p, "grasp_lost", kv, 1); }
+  if (was && !p.holding && p.gmode != 1 && p.gmode != 3) { Kv kv[1] = {kf("force", p.force)}; mod_event(p, "grasp_lost", kv, 1); }
   servos_goal(p);
 }
 
@@ -1908,6 +2134,7 @@ void Core::drive(Port& p, float dt, uint32_t now) {
   else if (p.nj) drive_joints(p, dt);
   if (p.spec->smart) drive_smart(p);
   readback(p);
+  if (p.st != PState::Ready) return;                         // 轮舵机失联，已经切了这个口的电
   if (key_is(p, "arm-h1a") && now - p.t_teach >= 50) {      // 20 Hz 读示教键
     p.t_teach = now;
     uint8_t v;
@@ -1947,8 +2174,8 @@ bool Core::prop_num(const Port& p, int pi, double& out) const {
     return -1;
   };
   int k;
-  if (key_is(p, "head-h1a") && (k = jidx(id)) >= 0) { out = p.q[k]; return true; }
-  if (!std::strncmp(id, "q_", 2) && (k = jidx(id + 2)) >= 0) { out = p.q[k]; return true; }
+  if (key_is(p, "head-h1a") && (k = jidx(id)) >= 0) { out = p.qm[k]; return true; }
+  if (!std::strncmp(id, "q_", 2) && (k = jidx(id + 2)) >= 0) { out = p.qm[k]; return true; }
   if (!std::strncmp(id, "dq_", 3) && (k = jidx(id + 3)) >= 0) { out = p.dq[k]; return true; }
   if (!std::strncmp(id, "load_", 5) && (k = jidx(id + 5)) >= 0) { out = p.load[k]; return true; }
   if (!std::strncmp(id, "temp_", 5) && (k = jidx(id + 5)) >= 0) { out = p.temp[k]; return true; }
@@ -1965,7 +2192,7 @@ bool Core::prop_num(const Port& p, int pi, double& out) const {
   if (eq(id, "tilt")) { out = p.tilt; return true; }
   if (eq(id, "tilt_dir")) { out = p.tilt_dir; return true; }
   if (eq(id, "imu_present")) { out = p.imu; return true; }
-  if (eq(id, "opening")) { out = p.width; return true; }
+  if (eq(id, "opening")) { out = p.wm; return true; }
   if (eq(id, "grip_force")) { out = p.force; return true; }
   if (eq(id, "holding")) { out = p.holding; return true; }
   if (eq(id, "fingertip_kit")) { out = p.kit; return true; }
@@ -1986,6 +2213,8 @@ void Core::prop_write(const Port& p, int pi, mp::Writer& w) const {
 
 // 按清单监测带上限的属性（R-C24），和上位机参考模拟器 _monitor 一样。
 void Core::monitor(Port& p) {
+  bool warm = false;
+  double worst = -1e9;
   for (int pi = 0; p.spec->props[pi].id && pi < 32; ++pi) {
     int li = p.spec->props[pi].limit;
     if (li < 0 || p.spec->props[pi].type == T_BOOL || p.spec->props[pi].type == T_ENUM) continue;
@@ -2000,6 +2229,16 @@ void Core::monitor(Port& p) {
     const bool over = over_hi || over_lo;
     const char* id = p.spec->props[pi].id;
     const bool is_gf = eq(id, "grip_force");
+    if (hh && !std::strncmp(id, "temp", 4)) {                // 过热锁定：越限起，直到所有温度都降到上限以下 10 °C
+      if (over_hi) p.hot = true;
+      if (v > hi - HOT_RELEASE) warm = true;
+      if (v - hi > worst) {                                  // 报错时说最热的那个
+        worst = v - hi;
+        sfmt(p.hot_prop, sizeof(p.hot_prop), "%s", id);
+        p.hot_val = static_cast<float>(v);
+        p.hot_max = static_cast<float>(hi);
+      }
+    }
     if (over && !p.over[pi]) {
       p.over[pi] = true;
       char why[40];
@@ -2007,12 +2246,7 @@ void Core::monitor(Port& p) {
       if (p.run.active) finish(p, "aborted", E_LIMIT, why);
       halt(p);
       const bool cut = p.spec->limits[li].on_prop == P_POWER_OFF;
-      if (cut) {
-        relax(p);
-        for (int c = 4; c < NPORT; ++c)
-          if (PARENT[c] == p.id && ports_[c].st != PState::Empty) detach(ports_[c], "上级口断电");
-        power(p.id, false, false);                           // power_off：不仅发 STOP/断力，还切断该口 5 V 与 12 V
-      }
+      if (cut) cut_port(p, why);                             // power_off：不仅发 STOP/断力，还切断该口 5 V 与 12 V
       if (is_gf && p.torque && p.output) {                   // 夹爪过力：除了停，再松 2 mm 卸力
         p.width = clampf(p.width + 2.0f, 0.0f, OPEN_MM);
         p.wtarget = p.width;
@@ -2024,12 +2258,7 @@ void Core::monitor(Port& p) {
       if (!has_event(p, ev)) ev = "limit_exceeded";
       Kv kv[3] = {ks("property", id), kf("value", v), kf("limit", over_lo ? lo : hi)};
       emit(p.id, ev, "core", "critical", kv, 3);
-      if (cut) {
-        p.st = PState::Fault;
-        p.output = false;
-        sfmt(p.detail, sizeof(p.detail), "%s，已断电", why);
-        return;
-      }
+      if (cut) return;
     } else if (over && is_gf && p.torque && p.output && p.width < OPEN_MM - 1e-4f) {
       uint32_t now = hal_.millis();
       if (now - p.t_over_force >= OVER_FORCE_BACKOFF_MS) {   // 持续过力：每 200 ms 再松 2 mm，直到全开或力回落
@@ -2042,6 +2271,34 @@ void Core::monitor(Port& p) {
       p.over[pi] = false;
       if (is_gf) p.t_over_force = 0;
     }
+  }
+  if (!warm) p.hot = false;
+}
+
+// 电压低要持续一段时间才算数：停机会放掉所有力矩、手臂会垂下来，不能因为起动时瞬间跌压就触发
+void Core::watch_battery(uint32_t now) {
+  const float vb = read_vbat_v();
+  const bool live = vb > 1.0f;                               // ≤ 1 V：没接电池，或采样断线
+  if (live) batt_seen_ = true;
+  if (!batt_seen_) return;
+  auto since = [now](bool low, bool& on, uint32_t& t0) -> uint32_t {   // 已经连续低了多久（毫秒）
+    if (low && !on) t0 = now;
+    on = low;
+    return low ? now - t0 : 0;
+  };
+  const uint32_t w = since(live && vb < BATT_WARN, warn_low_, t_warn_);
+  const uint32_t c = since(vb < BATT_CUT, cut_low_, t_cut_);
+  const uint32_t f = since(vb < BATT_FLOOR, floor_low_, t_floor_);
+  if (w >= BATT_HOLD_MS && !batt_warned_) {
+    batt_warned_ = true;
+    Kv kv[1] = {kf("vbat", vb)};
+    sys_event(-1, "battery_low", kv, 1);
+  }
+  if (vb > BATT_WARN + 0.2f) batt_warned_ = false;
+  if ((c >= BATT_HOLD_MS || f >= BATT_FLOOR_MS) && !(safe_ & S_BATT)) {
+    safe_stop_all(S_BATT, E_SAFE_STOP, live ? "battery" : "battery_sensor", true);
+    Kv kv[2] = {ks("cause", "battery"), kf("vbat", vb)};
+    sys_event(-1, "safe_stop", kv, 2);
   }
 }
 
@@ -2103,21 +2360,7 @@ void Core::tick() {
   poll_estop();
   // 电池与电源板 INA219（0x45，2 mΩ，10 Hz 轮询；NACK 自动回退至核心板 ADC）
   poll_ina219(now);
-  float vb = read_vbat_v();
-  if (vb > 1.0f) {
-    batt_seen_ = true;
-    if (vb < BATT_WARN && !batt_warned_) { batt_warned_ = true; Kv kv[1] = {kf("vbat", vb)}; sys_event(-1, "battery_low", kv, 1); }
-    if (vb > BATT_WARN + 0.2f) batt_warned_ = false;
-    if (vb < BATT_CUT && !(safe_ & S_BATT)) {
-      safe_stop_all(S_BATT, E_SAFE_STOP, "battery", true);
-      Kv kv[2] = {ks("cause", "battery"), kf("vbat", vb)};
-      sys_event(-1, "safe_stop", kv, 2);
-    }
-  } else if (batt_seen_ && !(safe_ & S_BATT)) {
-    safe_stop_all(S_BATT, E_SAFE_STOP, "battery_sensor", true);
-    Kv kv[2] = {ks("cause", "battery"), kf("vbat", vb)};
-    sys_event(-1, "safe_stop", kv, 2);
-  }
+  watch_battery(now);
   // 确认键：短按确认待办；长按 3 s 开配对窗口（上位机收到事件后在脸上显示配对码）
   bool cb = hal_.confirm_button();
   if (cb && !confirm_prev_) { confirm_down_ = now; long_sent_ = false; }

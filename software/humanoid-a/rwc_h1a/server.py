@@ -19,9 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 from .auth import Auth, AuthError
+from .core_client import LinkDown
 from .face import FACE_TYPES
 from .proto import frame as F
-from .robot import ROLES, Robot, ToolError
+from .robot import LINK_HINT, ROLES, Robot, ToolError
 
 log = logging.getLogger("rwc.api")
 API_VERSION = "rwc-h1a/1"
@@ -377,10 +378,11 @@ class Handler(BaseHTTPRequestHandler):
                     res = self.api.run(self.api.robot.resume(), timeout=15)
                 except Exception as e:                   # noqa: BLE001
                     timed_out = isinstance(e, (asyncio.TimeoutError, concurrent.futures.TimeoutError))
-                    name = "E_TIMEOUT" if timed_out else F.ERR_NAMES.get(getattr(e, "code", None), "E_CORE")
+                    name = ("E_LINK" if isinstance(e, LinkDown) else "E_TIMEOUT" if timed_out
+                            else F.ERR_NAMES.get(getattr(e, "code", None), "E_CORE"))
                     self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=False, code=name)
-                    hint = ("要人在机器人跟前，10 秒内按一下背部确认键。" if name == "E_CONFIRM"
-                            else "急停还按着、电量太低时不能恢复；先到现场处理。")
+                    hint = {"E_CONFIRM": "要人在机器人跟前，10 秒内按一下背部确认键。", "E_LINK": LINK_HINT}.get(
+                        name, "急停还按着、电量太低时不能恢复；先到现场处理。")
                     return self._err(409, name, f"没有恢复：{e}", hint)
                 self.api.robot.audit.write(who=who["name"], role=who["role"], tool="resume", args={}, ok=True)
                 return self._send(200, {"ok": True, "result": res})
@@ -494,10 +496,13 @@ class Handler(BaseHTTPRequestHandler):
                     guard.__enter__()
                 try:
                     self.api.run(self.api.robot.physical_confirm(f"「{name[:10]}」要当操作员？是就短按确认键"), timeout=15)
-                except Exception:                            # noqa: BLE001 没按（E_CONFIRM）或链路问题：都不发操作员令牌
-                    audit.write(who=name, role=role, tool="pair", args=src, ok=False, code="E_CONFIRM")
+                except Exception as e:                       # noqa: BLE001 没按（E_CONFIRM）或链路问题：都不发操作员令牌
+                    down = isinstance(e, LinkDown)
+                    audit.write(who=name, role=role, tool="pair", args=src, ok=False, code="E_LINK" if down else "E_CONFIRM")
                     self.api.robot.face.end_pairing()
                     finish(True)
+                    if down:
+                        return self._err(503, "E_LINK", "核心板断线，收不到确认键，没有发操作员令牌", LINK_HINT)
                     return self._err(403, "E_CONFIRM", "10 秒内没有按背部确认键，没有发操作员令牌",
                                      "操作员令牌要人在机器人跟前确认：重新长按确认键开窗口，输完配对码后再短按一下。")
             token, rec = self.api.auth.issue(name, role)

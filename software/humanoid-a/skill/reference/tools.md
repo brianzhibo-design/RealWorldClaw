@@ -19,8 +19,8 @@
 ### robot_status
 - 作用：一次看全机器人：模块、电量、急停、保护停止、臂、手、底盘、警告、最近告警。
 - 参数：无。角色：observer。
-- 返回字段：`robot`、`simulated`、`battery_v`、`estop`、`safe_stop`（列表，可能含 `estop`、`host_timeout`、`battery`）、`face`（面型号 F0–F3）、`modules`（每个口的型号和状态）、`head{yaw,pitch}`、`arms.{right,left}{joints,tool_tip_mm,load_max_pct,temp_max_c}`（`load_max_pct` 是额定负载的百分比）、`hands.{right,left}{type,model,opening,grip_force,holding,fingertip_kit,vacuum}`、`base{odom{x_mm,y_mm,yaw_deg},tilt_deg,moving}`、`warnings`、`recent_alerts`（最近 10 分钟的 warning、critical 事件，最多 5 条，每条有 `age_s`）。
-- `warnings` 的几种：急停被按下；链路刚断过（只有 `host_timeout`，重新连上会自己解除）；保护停止中（列出原因，要人到现场，operator 恢复后还要有人按确认键）；电量低（低于 10.8 V）；机身倾斜超过 5° 不许伸臂；配对窗口开着（这期间不能拍照）。
+- 返回字段：`robot`、`simulated`、`battery_v`、`estop`、`safe_stop`（列表，可能含 `estop`、`host_timeout`、`battery`）、`face`（面型号 F0–F3）、`core_connected`（为假时电量、急停、各部位都看不到）、`modules`（每个口的型号和状态，有问题时带 `detail`）、`head{yaw,pitch}`、`arms.{right,left}{joints,tool_tip_mm,load_max_pct,temp_max_c}`（`load_max_pct` 是额定负载的百分比）、`hands.{right,left}{type,model,opening,grip_force,holding,fingertip_kit,vacuum}`、`base{odom{x_mm,y_mm,yaw_deg},tilt_deg,moving}`、`warnings`、`recent_alerts`（最近 10 分钟的 warning、critical 事件，最多 5 条，每条有 `age_s`）。
+- `warnings` 的几种：急停被按下；链路刚断过（只有 `host_timeout`，重新连上会自己解除）；保护停止中（列出原因，要人到现场，operator 恢复后还要有人按确认键）；电量低（低于 10.8 V）；机身倾斜超过 5° 不许伸臂；配对窗口开着（这期间不能拍照）；核心板没连上；某个舵机没有应答；某条臂过热还没凉下来。
 - 每次动作前后都调一次。例子：`{}`。
 
 ### list_modules

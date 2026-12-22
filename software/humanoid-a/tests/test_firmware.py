@@ -123,6 +123,20 @@ class FwCore:
     def heat(self, pid, idx, temp):
         self.cmd(f"heat {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {temp}")
 
+    def servo_dead(self, pid, idx, dead=True):
+        self.cmd(f"servodead {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {1 if dead else 0}")
+
+    def servo_stuck(self, pid, idx, stuck=True):
+        self.cmd(f"servostuck {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {1 if stuck else 0}")
+
+    def servo_pos(self, pid, idx, steps):
+        """把舵机的实际位置掰到某一步（断力时手臂垂下、被人掰动）。"""
+        self.cmd(f"servopos {bus_of(pid)} {SERVOS[self.keys[pid]][idx]} {steps}")
+
+    def servo_reboot(self, pid, idx):
+        """舵机自己重启：内存回到出厂值，力矩关。"""
+        self.cmd(f"servoreset {bus_of(pid)} {SERVOS[self.keys[pid]][idx]}")
+
     def set_vbat(self, v):
         self.cmd(f"vbat {v}")
 
@@ -173,11 +187,17 @@ class FwCase(ts.SimCase):
 
     async def asyncTearDown(self):
         await self.c.close()
+        jumps = self.core.cmd("jumps")
         self.core.close()
+        self.assertEqual(jumps, "0", "有舵机一上力就猛甩（目标离实际位置超过 5°）")
 
 
 # ------------------------------------------------------------------ 模拟器的用例，原样对固件再跑一遍
 class FwBasics(FwCase, ts.TestBasics):
+    pass
+
+
+class FwServoFaults(FwCase, ts.TestServoFaults):
     pass
 
 
@@ -377,6 +397,8 @@ class FwHardware(FwCase):
         """B-12：曾见有效电池电压后跌至 0 V（采样断线/异常），应触发 S_BATT 断力并拦截 resume 直到恢复。"""
         self.core.set_vbat(0.0)
         await asyncio.sleep(0.08)
+        self.assertEqual(self.core.safe_stop, set())                         # 断 0.1 s 不算
+        await asyncio.sleep(0.3)
         self.assertIn("battery", self.core.safe_stop)
         self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
         with self.assertRaises(CoreError) as cm:
@@ -430,12 +452,104 @@ class FwHardware(FwCase):
         self.core.detach(1)
         await asyncio.sleep(0.12)
         self.core.cmd("servodead 1 1 1")
-        self.core.attach(1, "arm-h1a")
+        # 要等舵机启动（最多 1 s）；放到线程里等，别把心跳卡住
+        await asyncio.get_running_loop().run_in_executor(None, self.core.attach, 1, "arm-h1a")
         ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
         self.assertEqual(ports[1]["state"], "fault")
         self.assertIn("读位置", ports[1]["detail"])
         self.assertEqual(self.core.state()["out"][1], "0")
         self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [0] * 5)
+
+
+    async def test_resume_holds_where_the_arm_fell(self):
+        """急停、低电停机都会放掉力矩，手臂垂下来。恢复时按实际位置上力，不能猛地弹回停机前的姿势（左右臂方向相反，都要对）。"""
+        up = dict(ts.REST, s1=60.0, s3=60.0, speed=90.0)
+        for cause in ("estop", "battery"):
+            for port in (1, 2):
+                ack, done = await self.c.run(port, "move_joints", up)
+                self.assertEqual(done["status"], "done")
+            self.events.clear()
+            if cause == "estop":
+                self.core.set_estop(True)
+                await self.wait_event("estop_pressed")
+            else:
+                self.core.set_vbat(8.8)
+                await self.wait_event("safe_stop")
+            for port in (1, 2):
+                for k in (0, 2):
+                    self.core.servo_pos(port, k, 2048)                       # 垂到 0°
+            await asyncio.sleep(0.3)
+            if cause == "estop":
+                self.core.set_estop(False)
+                await self.wait_event("estop_released")
+            else:
+                self.core.set_vbat(12.0)
+                await asyncio.sleep(0.1)
+            await self.resume()
+            for port in (1, 2):
+                v = await self.c.read(port, ["q_s1", "q_s3"])
+                self.assertAlmostEqual(v["q_s1"], 0.0, delta=0.1, msg=cause)
+                self.assertAlmostEqual(v["q_s3"], 0.0, delta=0.1, msg=cause)
+                for k in (0, 2):
+                    self.assertEqual([self.core.servo_reg(port, k, r) for r in (0x2A, 0x38)], [2048, 2048], cause)
+                    self.assertEqual(self.core.servo_reg(port, k, 0x28) & 0xFF, 1, cause)
+
+    async def test_dead_servo_at_resume_cuts_only_that_port(self):
+        """恢复时有舵机不应答：不知道手臂在哪，就不上力，只把这个口断电；其余口照常恢复。"""
+        self.core.set_estop(True)
+        await self.wait_event("estop_pressed")
+        self.core.servo_dead(1, 2)
+        self.core.set_estop(False)
+        await self.wait_event("estop_released")
+        await self.resume()
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[1]["state"], ports[1]["detail"]), ("fault", "舵机 3（s3）没有应答，已断电"))
+        self.assertEqual(self.core.cmd("pwr 1"), "0")
+        self.assertEqual([ports[p]["state"] for p in (0, 2, 3, 5)], ["ready"] * 4)
+        ack, done = await self.c.run(2, "move_joints", ts.REST)
+        self.assertEqual(done["status"], "done")
+        self.core.servo_dead(1, 2, False)
+        await self.c.port_ctrl("reset", port=1)
+        await asyncio.get_running_loop().run_in_executor(None, self.core.wait_settled)
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[1]["state"], ports[4]["state"]), ("ready", "ready"))
+
+    async def test_slow_servo_boot(self):
+        """舵机上电后要先启动：头 0.5 s 不应答，口照样能就绪。"""
+        self.core.detach(1)
+        await asyncio.sleep(0.12)
+        self.core.cmd("servodead 1 1 1")
+        self.core.attach(1, "arm-h1a", wait=False)
+        await asyncio.sleep(0.6)
+        self.assertEqual({p["port"]: p for p in (await self.c.list_ports())["ports"]}[1]["state"], "powering")
+        self.core.cmd("servodead 1 1 0")
+        await asyncio.get_running_loop().run_in_executor(None, self.core.wait_settled)
+        ports = {p["port"]: p for p in (await self.c.list_ports())["ports"]}
+        self.assertEqual((ports[1]["state"], ports[4]["state"]), ("ready", "ready"))
+
+    async def test_servo_moved_while_silent(self):
+        """舵机失联期间重启过、又被人掰动过：回来以后按现在的位置上力，不弹回去。"""
+        await self.c.run(1, "move_joints", ts.REST)
+        self.core.servo_dead(1, 2)
+        await self.wait_event("servo_lost")
+        self.core.servo_reboot(1, 2)
+        self.core.servo_pos(1, 2, 2500)
+        self.core.servo_dead(1, 2, False)
+        await self.wait_event("servo_back")
+        self.assertEqual([self.core.servo_reg(1, 2, r) for r in (0x2A, 0x38)], [2500, 2500])
+        self.assertEqual(self.core.servo_reg(1, 2, 0x28) & 0xFF, 1)
+
+    async def test_gripper_servo_reboot_restores_cap(self):
+        """夹爪舵机重启后：力矩上限重新核对，按实际开口重新上力，接着能用。"""
+        await self.c.run(4, "open", {"width": 30.0, "speed": 40.0})
+        self.core.servo_reboot(4, 0)
+        await self.wait_event("servo_back")
+        self.assertEqual(self.core.servo_reg(4, 0, 0x28) & 0xFF, 1)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x30), 150)
+        self.assertEqual(self.core.servo_reg(4, 0, 0x2A), self.core.servo_reg(4, 0, 0x38))
+        self.assertAlmostEqual((await self.c.read(4, ["opening"]))["opening"], 30.0, delta=0.1)
+        ack, done = await self.c.run(4, "open", {"width": 45.0, "speed": 40.0})
+        self.assertEqual(done["status"], "done")
 
     async def test_halt_writes_wheel_stop_acc(self):
         """B-20：底盘 halt 时写入轮舵机 ACC (0x29) 限制减速度（非 0）。"""
