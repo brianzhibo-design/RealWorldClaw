@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::state::{ControlCommand, RobotSnapshot, SafetyStateName};
+use crate::state::{ArmState, ControlCommand, Feedback, RobotSnapshot, SafetyStateName};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModuleManifestRef {
@@ -109,10 +109,15 @@ enum RecordLine<'a> {
         t_us: u64,
         safety_state: SafetyStateName,
         safety_flags: &'a [String],
-        observation_state: &'a [f64; 20],
-        action_vector: &'a [f64; 15],
+        /// Measured values, `null` where there was no fresh reading.
+        observation_state: &'a [Option<f64>],
+        action_vector: &'a [Option<f64>],
         command: Option<&'a ControlCommand>,
     },
+}
+
+fn columns<const N: usize>(v: Option<[f64; N]>) -> [Option<f64>; N] {
+    v.map_or([None; N], |v| v.map(Some))
 }
 
 pub struct EpisodeRecorder {
@@ -153,45 +158,31 @@ impl EpisodeRecorder {
         snap: &RobotSnapshot,
         command: Option<&ControlCommand>,
     ) -> io::Result<()> {
-        let obs = [
-            snap.left_arm.q_deg[0],
-            snap.left_arm.q_deg[1],
-            snap.left_arm.q_deg[2],
-            snap.left_arm.q_deg[3],
-            snap.left_arm.q_deg[4],
-            snap.right_arm.q_deg[0],
-            snap.right_arm.q_deg[1],
-            snap.right_arm.q_deg[2],
-            snap.right_arm.q_deg[3],
-            snap.right_arm.q_deg[4],
-            snap.head.yaw_deg,
-            snap.head.pitch_deg,
-            snap.left_gripper.width_mm,
-            snap.right_gripper.width_mm,
-            snap.left_gripper.force_n,
-            snap.right_gripper.force_n,
-            snap.base.vx_mm_s,
-            snap.base.vy_mm_s,
-            snap.base.wz_deg_s,
-            snap.base.tilt_deg,
-        ];
-        let act = [
-            snap.left_arm.target_deg[0],
-            snap.left_arm.target_deg[1],
-            snap.left_arm.target_deg[2],
-            snap.left_arm.target_deg[3],
-            snap.left_arm.target_deg[4],
-            snap.right_arm.target_deg[0],
-            snap.right_arm.target_deg[1],
-            snap.right_arm.target_deg[2],
-            snap.right_arm.target_deg[3],
-            snap.right_arm.target_deg[4],
-            snap.head.yaw_deg,
-            snap.head.pitch_deg,
-            snap.base.vx_mm_s,
-            snap.base.vy_mm_s,
-            snap.base.wz_deg_s,
-        ];
+        let known = |f: Feedback, v: f64| f.is_fresh().then_some(v);
+        let (lg, rg) = (&snap.left_gripper, &snap.right_gripper);
+        let (head, base) = (&snap.head, &snap.base);
+        let mut obs = Vec::with_capacity(20);
+        obs.extend(columns(snap.left_arm.q_deg));
+        obs.extend(columns(snap.right_arm.q_deg));
+        obs.extend([
+            head.yaw_deg,
+            head.pitch_deg,
+            known(lg.feedback, lg.width_mm),
+            known(rg.feedback, rg.width_mm),
+            known(lg.feedback, lg.force_n),
+            known(rg.feedback, rg.force_n),
+            known(base.feedback, base.vx_mm_s),
+            known(base.feedback, base.vy_mm_s),
+            known(base.feedback, base.wz_deg_s),
+            known(base.feedback, base.tilt_deg),
+        ]);
+        // Without a target, the action is to hold the measured position.
+        let hold = |arm: &ArmState| columns(arm.target_deg.or(arm.q_deg));
+        let mut act = Vec::with_capacity(15);
+        act.extend(hold(&snap.left_arm));
+        act.extend(hold(&snap.right_arm));
+        act.extend(columns(head.target_deg.or(head.measured_deg())));
+        act.extend(base.cmd.map(Some));
         let line = RecordLine::Step {
             frame_index: self.frames,
             t_us: snap.t_us,

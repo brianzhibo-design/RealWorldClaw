@@ -25,8 +25,9 @@ Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round
 +-------------------------------------------------------------------------+
 |  rwc-pilot · Fast Local Reflex (200 Hz default, 50–1000 Hz)             |
 |  - Type-state SafetySupervisor (Disarmed / Armed / EStopped / Fault)    |
-|  - Jerk-limited AxisInterpolator + Trapezoidal base VelocityRamp        |
-|  - 60–200 Hz VisualServo (u,v,w,h box centering + deadband + timeout)   |
+|  - One move_joints / look per target, base velocity as a ramped stream  |
+|  - Positions only as read back from h-core: fresh, stale or unknown     |
+|  - VisualServo (u,v,w,h box centering + deadband + timeout)             |
 |  - RWC-H1A FK + multi-seed DLS IK + keep-out + 4-wheel omni kinematics  |
 |  - Lock-free O(1) E-STOP bypass (zeroes wheels before relaxing outputs) |
 |  - Crash-safe JSONL EpisodeRecorder (LeRobot-friendly metadata)         |
@@ -46,7 +47,7 @@ Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round
 | Crate | `#![forbid(unsafe_code)]` | Role |
 |---|---|---|
 | `crates/rwc-proto` | Yes (zero external deps) | Byte-exact `h-core` v2.1 codec: COBS + streaming `Deframer`, IEEE CRC-32, CRC-16/CCITT-FALSE, ordered MessagePack subset (strict UTF-8, depth limit 32), 96 B identity + 32 B calibration records, all 7 verified module manifest specs & digests (`head-h1a`, `arm-h1a`, `base-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1` `0x1104`), and two-pass UTF-8-boundary `LIST_PORTS` encoder. |
-| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), jerk-limited trajectory interpolators, `VisualServo`, deterministic 200 Hz tabletop pick-and-place physics sandbox (`TabletopScene` with 3 colored cubes + `bin_a` + gravity/E-STOP drop + FinRay `8.0 N` force coupling), monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
+| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), joint readings with an age, one `move_joints` / `look` per target, `VisualServo`, deterministic 200 Hz tabletop pick-and-place physics sandbox (`TabletopScene` with 3 colored cubes + `bin_a` + gravity/E-STOP drop + FinRay `8.0 N` force coupling), monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
 | `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (14 dynamic tools including `get_scene_objects` and `reset_scene`, token-bucket rate limiter, 64 KiB bounded request cap, `--read-only`, lock-free `stop_all` bypass), pure-Rust JPEG camera pipeline (`SimCameraSource` via `jpeg-encoder` + opt-in `FfmpegCameraSource` MJPEG pipe), downsampled L1/MAD `FrameDiffGate`, pure-Rust Hugging Face **LeRobot v2** dataset exporter (`lerobot.rs`), and 4 swappable `BrainBackend` adapters with pure-Rust TLS (`ureq` + `tungstenite` + `rustls` + `webpki-roots`, zero OpenSSL). |
 | `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`) with live tabletop canvas + `CAM FEED` preview, MCP mode (`--mcp`), `--camera <spec>`, `--sim-demo-pick`, `--sim-brain-loopback`, `--export-lerobot`, and `--bench`. |
 
@@ -72,10 +73,22 @@ Cloud backends **never** transmit outbound requests by default or during tests (
 Matched directly to [proto.hpp](../humanoid-a/firmware/h-core/src/proto.hpp), [core.cpp](../humanoid-a/firmware/h-core/src/core.cpp), [manifest_tables.hpp](../humanoid-a/firmware/h-core/src/manifest_tables.hpp), [kin.py](../humanoid-a/rwc_h1a/kin.py), [safety.py](../humanoid-a/rwc_h1a/safety.py), and [manifests/digests.json](../humanoid-a/manifests/digests.json):
 
 - **Framing**: `ver = 0x02`, negotiated `"2.1"` / `"2.0"`, header `9 B`, CRC-32 `4 B`, `MAX_FRAME = 1024 B`, `MAX_PAYLOAD = 1011 B`, COBS + `0x00`.
-- **Base**: 4-wheel X-omni, `BASE_R = 194.0 mm`, `WHEEL_R = 50.0 mm`, azimuths `45° / 135° / 225° / 315°`, `tilt_no_drive = 8.0°`, `tilt_no_reach = 5.0°`, agent speed cap `150 mm/s` (`80 mm/s` when loaded/extended).
+- **Base**: 4-wheel X-omni, `BASE_R = 194.0 mm`, `WHEEL_R = 50.0 mm`, azimuths `45° / 135° / 225° / 315°`, `tilt_no_drive = 8.0°`, `tilt_no_reach = 5.0°`, agent speed cap `150 mm/s` (`80 mm/s` when loaded/extended, or while the position of an arm is not known).
 - **Arms & Neck**: `2 × 5-DOF` arms (`SHOULDER = [±176, 0, 605] mm`, `L_UPPER = 95`, `L_FORE = 90`, `L_WRIST = 96 mm`), `2-DOF` neck (`yaw ±90°`, `pitch ±35°`, `HEAD_PITCH_Z = 785 mm`).
 - **End-Effectors**: `hand-p1` (`0x1101`, `0–56 mm`, **FinRay soft-tip force cap `8.0 N`**, hard-tip agent cap `15.0 N`), `hand-v1` (`0x1102`), `tool-t1` (`0x1103`), `tool-g1` (`0x1104`).
 - **Watchdog & E-STOP**: `host_timeout_ms = 1000` (min `200`, max `5000`). `E-STOP` transitions in `O(1)` and zeroes wheel velocities **before** relaxing outputs and dropping the simulated `DET` master latch (`SYS_ARM`).
+
+---
+
+## Readings, Faults & Resume / 实测、故障与恢复
+
+Checked in host simulation and against the host-compiled `h-core` only, never on real servos.
+
+- **Positions are read back, never modelled.** Arm, neck and gripper positions come from `READ` replies. They count as `fresh` for `250 ms`; after that, during an E-STOP, or while a servo does not answer (also one that was lost before the pilot started) they are `stale` (`unknown` before the first reading). Without a fresh reading, arm and neck angles and the TCP are `null`, the arm is not moved, and the texts say `STALE` or `UNKNOWN`. Joint speeds, base speeds and odometry are what `h-core` works out from its own commands, so they are not measurements.
+- **One `move_joints` or `look` per target.** `h-core` plans a curve from standstill for each one, so repeating it would restart the move every time. A new target replaces the running one. `target_reached` needs the core's `done` **and** a later reading within `5°` of the target.
+- **Refusals and faults stop the robot.** A refused command, an action that ends in anything but `done`, a missing answer, or any event with severity `critical` sends `STOP_ALL` and changes the state to `Fault`; `safety_reason` says why. After that every motion command is refused until a confirmed resume, opening the gripper included.
+- **Resume needs the confirm button on the robot.** It has to be pressed within `10 s`. The pilot arms only after the core has carried out the resume and reports no safe stop any more; the whole request can take up to `17 s`. A missing press or a refusal is reported as an error (`E_CONFIRM`, …). A port that the core has switched off (state `fault`) stays off until its module is unplugged and plugged in again; the pilot has no command for `PORT_CTRL reset`.
+- **A lost link disarms at once.** A closed line, a failed write, or no answer from the core within `host_timeout_ms` ends in `Fault`, and every further motion command, `resume` and `stop_all` return an error. After a closed line or a failed write (`link_error`) the pilot has to be restarted: it does not reconnect, and it never arms by itself. Every new session starts with `STOP_ALL`, because a move from before may still be running.
 
 ---
 
@@ -105,14 +118,19 @@ cargo build --release -p rwc-pilot --features serial
 ### 4. Drive Compiled `h-core` `host_main` (`core_host`)
 
 ```bash
-./target/release/rwc-pilot --headless --hcore-bin /path/to/core_host
+sh ../humanoid-a/firmware/h-core/build.sh   # needs python3 and a C++17 compiler
+./target/release/rwc-pilot --headless --hcore-bin ../humanoid-a/firmware/h-core/build-host/core_host
 ```
+
+`core_host` starts with empty ports, so every position reads `UNKNOWN`. The tests in [section 9](#9-verify--cross-check) plug the modules in over its control socket.
 
 ### 5. Run with JSONL Episode Recording
 
 ```bash
 ./target/release/rwc-pilot --headless --sim --record episode.jsonl
 ```
+
+Values without a fresh reading are recorded as `null`.
 
 ### 6. Native MCP Server & Client Configuration
 
@@ -128,6 +146,8 @@ cargo build --release -p rwc-pilot --features serial
 ```
 
 Add `--read-only` to expose only `get_state`, `list_ports`, `get_scene_objects`, and `stop_all` (and reject all mutating calls, including `reset_scene`).
+
+Moves return as soon as the target is sent. `get_state` tells when it is reached (`target_reached`) or why not (`safety_state`, `safety_reason`, `link_error`). `resume` waits for the confirm button on the robot.
 
 ### 7. Headless Tabletop Sandbox (`--sim-demo-pick`) & Brain Loopback (`--sim-brain-loopback`)
 
@@ -182,17 +202,26 @@ python3 -B scripts/lerobot_to_parquet.py ./rwc-h1a-sim-dataset --out ./rwc-h1a-s
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p rwc-pilot --features gui --all-targets -- -D warnings
-cargo test --workspace
-RWC_HCORE_BIN=/path/to/core_host cargo test -p rwc-core --test hcore_crosscheck -- --ignored
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy --workspace --all-targets --features rwc-pilot/gui,rwc-pilot/serial --locked -- -D warnings
+cargo test --workspace --locked
+cargo test -p rwc-core --features serial --lib --locked   # serial line over a pseudo terminal
+
+# Against the real firmware logic, compiled for this computer (runs in real time, about 25 s):
+sh ../humanoid-a/firmware/h-core/build.sh
+RWC_HCORE_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" \
+  cargo test -p rwc-core --test hcore_crosscheck --locked -- --ignored
 ```
+
+The last command checks the behaviour described in [Readings, Faults & Resume](#readings-faults--resume--实测故障与恢复) with blocked, silent and overheated servos, a missing confirm press and a core that stops. It needs an `h-core` that reports lost servos (`servo_lost`).
 
 ---
 
 ## Measured Benchmarks (Host Simulation / Protocol Loopback)
 
 Measured with `./target/release/rwc-pilot --bench` on macOS arm64 (`rustc 1.100.1`, release profile with thin LTO + stripped symbols). **No physical hardware was involved.**
+
+These figures are from before the pilot read every joint back from the core (see [Readings, Faults & Resume](#readings-faults--resume--实测故障与恢复)). Measured again on Linux x86-64 (4 vCPU at 2.3 GHz, `rustc 1.97.0`, median of 5 runs), that change took `control_tick_compute` from p50 `0.81` / p99 `7.6 µs` to p50 `0.41` / p99 `18.7 µs`, far below the `5 ms` tick. The other two rows measure code that has not changed.
 
 - **Headless release binary**: `3.4 MiB` (`3,592,768` bytes, includes pure-Rust `rustls` + `ureq` + `tungstenite` + `jpeg-encoder` + LeRobot v2 exporter)
 - **Desktop GUI release binary (`--features gui`)**: `7.5 MiB` (`7,834,608` bytes)
@@ -213,10 +242,10 @@ Measured with `./target/release/rwc-pilot --bench` on macOS arm64 (`rustc 1.100.
 |---|---|
 | `[SPACE]` | Immediate **E-STOP** (lock-free bypass) |
 | `[1]` / `[2]` | Select Left / Right arm |
-| `[W][S]` / `[A][D]` / `[Q][E]` | Nudge active TCP `±Y` / `±X` / `±Z` by selected step (`5` / `20` / `50 mm`) |
+| `[W][S]` / `[A][D]` / `[Q][E]` | Nudge active TCP `±Y` / `±X` / `±Z` by selected step (`5` / `20` / `50 mm`), one step at a time: ignored while the arm is moving |
 | `[I][K]` / `[J][L]` / `[U][O]` | Omni-base velocity `±Y` / `±X` / `±Yaw` (with TTL decay) |
 | `[G]` / `[F]` | Open gripper (`56 mm`) / Grip to `6 N` |
-| `[↑][↓][←][→]` | Neck pitch / yaw step |
+| `[↑][↓][←][→]` | Neck pitch / yaw step, ignored while the head is moving |
 | `[V]` | Toggle calibrated Skydive Vision Overlay (100 mm grid + reach + keep-out) |
 | `[C]` | Toggle live `320×240` `CAM FEED` JPEG preview + `FrameDiffGate` `PASS`/`SKIP` badge |
 | Click cube (`R`/`T`/`A`) / empty canvas | Lock `VisualServo` onto that tabletop block, or set manual normalized target box `(u, v, w, h)` |

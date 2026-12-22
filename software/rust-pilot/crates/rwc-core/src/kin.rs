@@ -268,6 +268,10 @@ pub fn tcp_radius(q: [f64; 5], side: Side, tool_offset: f64) -> f64 {
     p[0].hypot(p[1])
 }
 
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
 fn solve5(mut a: [[f64; 5]; 5], mut b: [f64; 5]) -> Option<[f64; 5]> {
     for c in 0..5 {
         let mut pivot = c;
@@ -285,14 +289,14 @@ fn solve5(mut a: [[f64; 5]; 5], mut b: [f64; 5]) -> Option<[f64; 5]> {
             a.swap(c, pivot);
             b.swap(c, pivot);
         }
-        let diag = a[c][c];
-        for r in 0..5 {
+        let (pivot_row, pivot_b) = (a[c], b[c]);
+        for (r, (row, br)) in a.iter_mut().zip(&mut b).enumerate() {
             if r != c {
-                let f = a[r][c] / diag;
-                for k in c..5 {
-                    a[r][k] -= f * a[c][k];
+                let f = row[c] / pivot_row[c];
+                for (x, p) in row.iter_mut().zip(pivot_row).skip(c) {
+                    *x -= f * p;
                 }
-                b[r] -= f * b[c];
+                *br -= f * pivot_b;
             }
         }
     }
@@ -368,20 +372,10 @@ fn ik_from(
         let mut g = [0.0_f64; 5];
         for i in 0..5 {
             for j in 0..5 {
-                let mut sum = 0.0;
-                for k in 0..m {
-                    sum += jt[i][k] * jt[j][k];
-                }
-                if i == j {
-                    sum += lam * lam;
-                }
-                a[i][j] = sum;
+                a[i][j] = dot(&jt[i][..m], &jt[j]);
             }
-            let mut gs = 0.0;
-            for k in 0..m {
-                gs += jt[i][k] * e[k];
-            }
-            g[i] = gs;
+            a[i][i] += lam * lam;
+            g[i] = dot(&jt[i][..m], &e);
         }
         let Some(mut dq) = solve5(a, g) else {
             break;

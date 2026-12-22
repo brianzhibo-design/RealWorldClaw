@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::thread;
 
-use rwc_core::{ControlCommand, Controller, FaceExpr, SafetyLimits, SimTransport};
+use rwc_core::{ControlCommand, Controller, FaceExpr, RobotSnapshot, SafetyLimits, SimTransport};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tungstenite::Message;
@@ -58,6 +58,12 @@ pub fn run_brain_loopback_smoke() -> BrainLoopbackReport {
     }
 }
 
+fn right_tcp(snap: &RobotSnapshot) -> Result<[f64; 3], String> {
+    snap.right_arm
+        .tcp_mm
+        .ok_or_else(|| "the right arm reports no current position".to_owned())
+}
+
 fn run_inner() -> Result<BrainLoopbackReport, String> {
     let mut ctrl = Controller::new(
         Box::new(SimTransport::new_full_h1a()),
@@ -72,7 +78,7 @@ fn run_inner() -> Result<BrainLoopbackReport, String> {
 
     let mut cam = SimCameraSource::new();
     let snap0 = ctrl.snapshot();
-    let tcp_before = snap0.right_arm.tcp_mm;
+    let tcp_before = right_tcp(&snap0)?;
     let frame = cam
         .capture(&snap0)
         .map_err(|e| format!("camera capture: {e}"))?;
@@ -179,7 +185,7 @@ fn run_inner() -> Result<BrainLoopbackReport, String> {
         ctrl.step_once(0.005)
             .map_err(|e| format!("sim step: {e}"))?;
     }
-    let tcp_after = ctrl.snapshot().right_arm.tcp_mm;
+    let tcp_after = right_tcp(&ctrl.snapshot())?;
     let moved_mm = rwc_core::kin::norm3(rwc_core::kin::sub3(tcp_after, tcp_before));
 
     // Verify FrameDiffGate drops static duplicate frame without network I/O.

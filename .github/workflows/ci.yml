@@ -167,6 +167,10 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
+      - name: Build the core firmware for this machine
+        run: sh ../humanoid-a/firmware/h-core/build.sh
+      - name: Test against the core firmware
+        run: RWC_HCORE_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" cargo test --locked -p rwc-core --test hcore_crosscheck -- --ignored
 
   electronics-verify:
     name: Electronics Verification

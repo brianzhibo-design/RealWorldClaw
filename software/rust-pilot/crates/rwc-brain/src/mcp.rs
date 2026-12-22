@@ -55,7 +55,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
     let mut tools = vec![
         ToolSpec {
             name: "get_state".to_owned(),
-            description: "Return full RWC-H1A state snapshot (safety, arms, TCP, grippers, base, head, loop jitter).".to_owned(),
+            description: "Return full RWC-H1A state snapshot (safety, arms, TCP, grippers, base, head, loop jitter). Arm, head and gripper positions are measured: they are null (arms, head) or outdated (grippers) unless 'feedback' is 'fresh'. Base odometry and speeds are worked out from the commands, not measured. 'target_reached' is set only after the core reported the move as done and a reading confirms it. 'safety_reason' and 'link_error' say why the robot stopped.".to_owned(),
             input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
             read_only: true,
             urgent: false,
@@ -76,7 +76,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
         },
         ToolSpec {
             name: "stop_all".to_owned(),
-            description: "Immediate emergency stop: zeroes wheel velocities, halts trajectories, relaxes outputs. Bypasses rate limit and queue.".to_owned(),
+            description: "Immediate emergency stop: zeroes wheel velocities, halts trajectories, relaxes outputs. Bypasses rate limit and queue. An error means that the core may not have received it: use the E-STOP button on the robot.".to_owned(),
             input_schema: json!({
                 "type": "object",
                 "properties": {"reason": {"type": "string", "description": "Optional stop reason"}},
@@ -99,7 +99,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
     if has_arm {
         tools.push(ToolSpec {
             name: "move_arm".to_owned(),
-            description: "Move left or right 5-DOF arm to a named pose or joint angles (deg).".to_owned(),
+            description: "Move left or right 5-DOF arm to a named pose or joint angles (deg). Returns when the target is sent, not when it is reached: poll get_state. A new target replaces the running one.".to_owned(),
             input_schema: json!({
                 "type": "object",
                 "required": ["side"],
@@ -115,7 +115,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
         });
         tools.push(ToolSpec {
             name: "nudge_tcp".to_owned(),
-            description: "Nudge end-effector TCP by (dx, dy, dz) mm in the robot frame via damped-least-squares IK.".to_owned(),
+            description: "Nudge end-effector TCP by (dx, dy, dz) mm in the robot frame via damped-least-squares IK. Refused with E_BUSY while the arm is still moving.".to_owned(),
             input_schema: json!({
                 "type": "object",
                 "required": ["side", "dx_mm", "dy_mm", "dz_mm"],
@@ -247,7 +247,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
 
     tools.push(ToolSpec {
         name: "resume".to_owned(),
-        description: "Arm from Disarmed or clear E-STOP/Fault and re-arm (requires confirmed=true; on real hardware h-core also requires physical confirm button).".to_owned(),
+        description: "Arm from Disarmed or clear E-STOP/Fault and re-arm (requires confirmed=true). On real hardware someone must also press the confirm button on the robot within 10 s; this call waits for it and succeeds only after the core has confirmed.".to_owned(),
         input_schema: json!({
             "type": "object",
             "required": ["confirmed"],
@@ -416,7 +416,7 @@ impl McpServer {
                             "version": env!("CARGO_PKG_VERSION")
                         },
                         "instructions": format!(
-                            "RWC-H1A control stack (simulation={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Call stop_all immediately on any unexpected event.",
+                            "RWC-H1A control stack (simulation={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Moves return at once: poll get_state until target_reached. A refused or failed move stops the robot with safety_state 'fault'. Call stop_all immediately on any unexpected event.",
                             snap.simulation, self.cfg.read_only
                         )
                     }),
@@ -478,10 +478,13 @@ impl McpServer {
                 .and_then(Value::as_str)
                 .unwrap_or("mcp_stop_all")
                 .to_owned();
-            self.handle.estop_now(reason.clone());
+            // The stop itself does not wait for the queue; only the report on it does.
+            let out = self.handle.call(ControlCommand::StopAll {
+                reason: reason.clone(),
+            });
             return (
-                json!({"ok": true, "code": "OK", "message": "emergency stop triggered", "reason": reason}),
-                false,
+                json!({"ok": out.ok, "code": out.code, "message": out.message, "reason": reason}),
+                !out.ok,
             );
         }
 
@@ -769,8 +772,14 @@ fn read_bounded_line<R: BufRead>(reader: &mut R, limit: usize) -> io::Result<Lin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rwc_core::{Controller, PilotRuntime, SafetyLimits, SafetyStateName, SimTransport};
+    use rwc_core::{
+        Controller, PilotRuntime, SafetyLimits, SafetyStateName, SimTransport, Transport,
+        TransportError,
+    };
+    use rwc_proto::Frame;
     use std::io::Cursor;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
     fn make_runtime() -> PilotRuntime {
         let ctrl = Controller::new(
@@ -925,6 +934,89 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["error"]["code"], -32600);
         assert_eq!(lines[1]["id"], 9);
+    }
+
+    /// The simulator behind a line that the test can cut.
+    struct CutLine {
+        sim: SimTransport,
+        cut: Arc<AtomicBool>,
+    }
+
+    impl CutLine {
+        fn check(&self) -> Result<(), TransportError> {
+            if self.cut.load(Ordering::SeqCst) {
+                return Err(TransportError::Disconnected);
+            }
+            Ok(())
+        }
+    }
+
+    impl Transport for CutLine {
+        fn name(&self) -> &str {
+            "cut-line"
+        }
+
+        fn is_simulation(&self) -> bool {
+            false
+        }
+
+        fn send_frame(&mut self, frame: &Frame) -> Result<(), TransportError> {
+            self.check()?;
+            self.sim.send_frame(frame)
+        }
+
+        fn poll_frames(&mut self) -> Result<Vec<Frame>, TransportError> {
+            self.check()?;
+            self.sim.poll_frames()
+        }
+
+        fn step(&mut self, dt_s: f64) {
+            self.sim.step(dt_s);
+        }
+    }
+
+    #[test]
+    fn a_lost_link_makes_every_moving_tool_and_stop_all_an_error() {
+        let cut = Arc::new(AtomicBool::new(false));
+        let line = CutLine {
+            sim: SimTransport::new_full_h1a(),
+            cut: Arc::clone(&cut),
+        };
+        let ctrl = Controller::new(Box::new(line), SafetyLimits::default(), 200);
+        let rt = PilotRuntime::spawn(ctrl).unwrap();
+        let h = rt.handle();
+        assert!(h.call(ControlCommand::Arm).ok);
+        let mut srv = McpServer::new(h.clone(), McpConfig::default());
+        let mut call = |name: &str, args: Value| {
+            let req = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": name, "arguments": args}});
+            let reply = srv.handle_raw_line(&req.to_string());
+            let text = reply[0]["result"]["content"][0]["text"].as_str().unwrap();
+            let body: Value = serde_json::from_str(text).unwrap();
+            (reply[0]["result"]["isError"] == true, body)
+        };
+        let (failed, state) = call("get_state", json!({}));
+        assert!(!failed && state["link_error"].is_null());
+        let pose = json!({"side": "right", "pose": "ready"});
+        assert!(!call("move_arm", pose.clone()).0);
+
+        cut.store(true, Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let (failed, state) = call("get_state", json!({}));
+        assert!(!failed);
+        assert_eq!(state["safety_state"], "fault");
+        assert!(state["link_error"].is_string());
+        assert_eq!(state["right_arm"]["feedback"], "stale");
+        assert!(state["right_arm"]["tcp_mm"].is_null());
+        for (name, args) in [
+            ("move_arm", pose),
+            ("resume", json!({"confirmed": true})),
+            ("stop_all", json!({})),
+        ] {
+            let (failed, body) = call(name, args);
+            assert!(failed && body["ok"] == false, "{name}: {body}");
+            assert_eq!(body["code"], "E_LINK", "{name}: {body}");
+        }
     }
 
     #[test]

@@ -267,8 +267,12 @@ impl SimCameraSource {
             (&snap.left_arm, &snap.left_gripper, [0x5E, 0xB1, 0xFF]),
             (&snap.right_arm, &snap.right_gripper, [0x26, 0xC6, 0xBA]),
         ] {
-            let (wx, wy) = proj(arm.wrist_mm[0], arm.wrist_mm[1], arm.wrist_mm[2], tbl.z_mm);
-            let (tx, ty) = proj(arm.tcp_mm[0], arm.tcp_mm[1], arm.tcp_mm[2], tbl.z_mm);
+            // An arm without a current reading is not drawn: where it is, is not known.
+            let (Some([wx, wy, wz]), Some([tx, ty, tz])) = (arm.wrist_mm, arm.tcp_mm) else {
+                continue;
+            };
+            let (wx, wy) = proj(wx, wy, wz, tbl.z_mm);
+            let (tx, ty) = proj(tx, ty, tz, tbl.z_mm);
             c.draw_line(wx, wy, tx, ty, col);
             c.draw_line(wx + 1, wy, tx + 1, ty, col);
 

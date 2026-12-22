@@ -134,20 +134,65 @@ pub struct PortInfo {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct ArmState {
-    pub q_deg: [f64; 5],
-    pub dq_deg_s: [f64; 5],
-    pub target_deg: [f64; 5],
-    pub tcp_mm: [f64; 3],
-    pub elbow_mm: [f64; 3],
-    pub wrist_mm: [f64; 3],
-    pub tool_offset_mm: f64,
-    pub moving: bool,
+/// How far a reported position can be trusted. Positions are only ever read back from the core;
+/// without a fresh reading they are reported as missing, never filled in from the planner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Feedback {
+    /// No reading since the module was attached.
+    #[default]
+    Unknown,
+    /// There was a reading, but it no longer counts: too old, a servo that does not answer, or no
+    /// power because of the E-STOP.
+    Stale,
+    /// Read back from the module a moment ago.
+    Fresh,
 }
 
+impl Feedback {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Stale => "stale",
+            Self::Fresh => "fresh",
+        }
+    }
+
+    pub const fn is_fresh(self) -> bool {
+        matches!(self, Self::Fresh)
+    }
+
+    /// `text(value)` for a current measurement, otherwise `UNKNOWN` or `STALE`.
+    pub fn show<T>(self, value: Option<T>, text: impl FnOnce(T) -> String) -> String {
+        value
+            .filter(|_| self.is_fresh())
+            .map_or_else(|| self.as_str().to_ascii_uppercase(), text)
+    }
+}
+
+/// One arm. Every position field is measured and is `None` unless `feedback` is [`Feedback::Fresh`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ArmState {
+    pub feedback: Feedback,
+    pub q_deg: Option<[f64; 5]>,
+    /// Joint speeds that the core has planned; the servos do not report theirs.
+    pub dq_deg_s: Option<[f64; 5]>,
+    pub tcp_mm: Option<[f64; 3]>,
+    pub elbow_mm: Option<[f64; 3]>,
+    pub wrist_mm: Option<[f64; 3]>,
+    pub tool_offset_mm: f64,
+    /// Last target the core accepted; `None` before the first move and after a stop or fault.
+    pub target_deg: Option<[f64; 5]>,
+    /// The core is still running the move to `target_deg`.
+    pub moving: bool,
+    /// The core reported the move as done and a later reading confirms it.
+    pub target_reached: bool,
+}
+
+/// One gripper: last reading, current only while `feedback` is [`Feedback::Fresh`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GripperState {
+    pub feedback: Feedback,
     pub width_mm: f64,
     pub force_n: f64,
     pub force_cap_n: f64,
@@ -155,8 +200,12 @@ pub struct GripperState {
     pub kit: FingertipKit,
 }
 
+/// Mobile base: last values from the core, current only while `feedback` is [`Feedback::Fresh`].
+/// The tilt is measured. Odometry and speeds are what the core works out from its own commands, so
+/// a slipping or blocked wheel does not show in them.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub struct BaseState {
+    pub feedback: Feedback,
     pub odom_x_mm: f64,
     pub odom_y_mm: f64,
     pub odom_yaw_deg: f64,
@@ -165,13 +214,51 @@ pub struct BaseState {
     pub wz_deg_s: f64,
     pub tilt_deg: f64,
     pub wheel_rim_mm_s: [f64; 4],
+    /// Velocity command being sent: `[vx mm/s, vy mm/s, wz deg/s]`.
+    pub cmd: [f64; 3],
 }
 
+/// Neck and face. The angles are measured and are `None` unless `feedback` is [`Feedback::Fresh`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub struct HeadState {
-    pub yaw_deg: f64,
-    pub pitch_deg: f64,
+    pub feedback: Feedback,
+    pub yaw_deg: Option<f64>,
+    pub pitch_deg: Option<f64>,
+    /// Last `[yaw, pitch]` target the core accepted.
+    pub target_deg: Option<[f64; 2]>,
+    pub moving: bool,
+    pub target_reached: bool,
     pub face: FaceExpr,
+}
+
+impl HeadState {
+    /// Measured `[yaw, pitch]`, if there is a fresh reading.
+    pub fn measured_deg(&self) -> Option<[f64; 2]> {
+        Some([self.yaw_deg?, self.pitch_deg?])
+    }
+
+    /// Step the gaze by `(dyaw, dpitch)` from where the head is held now. `None` while it is still
+    /// moving or its position is unknown, so that a held key cannot pile up steps.
+    pub fn step_look(
+        &self,
+        dyaw_deg: f64,
+        dpitch_deg: f64,
+        speed_deg_s: f64,
+    ) -> Option<ControlCommand> {
+        if self.moving {
+            return None;
+        }
+        let measured = self.measured_deg()?;
+        let [yaw, pitch] = self
+            .target_deg
+            .filter(|_| self.target_reached)
+            .unwrap_or(measured);
+        Some(ControlCommand::LookAt {
+            yaw_deg: yaw + dyaw_deg,
+            pitch_deg: pitch + dpitch_deg,
+            speed_deg_s,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -224,6 +311,10 @@ pub struct RobotSnapshot {
     pub safety_state: SafetyStateName,
     pub safety_flags: Vec<String>,
     pub safety_reason: String,
+    /// Set once the link to the core is gone (closed line, write error). Nothing moves after that.
+    pub link_error: Option<String>,
+    /// A resume request is waiting for the confirm button and the core's answer.
+    pub resume_pending: bool,
     pub sys_arm_latch: bool,
     pub vbat_v: f64,
     pub active_brain: BrainKind,
@@ -247,6 +338,13 @@ impl RobotSnapshot {
         self.ports
             .iter()
             .any(|p| p.state == "ready" && p.module_key.as_deref() == Some(key))
+    }
+
+    pub const fn arm(&self, side: Side) -> &ArmState {
+        match side {
+            Side::Left => &self.left_arm,
+            Side::Right => &self.right_arm,
+        }
     }
 
     pub fn wrist_module(&self, side: Side) -> Option<&str> {

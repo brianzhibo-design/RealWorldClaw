@@ -4,6 +4,7 @@
 //! orthographic viewport, and a structured single-line status ribbon so both human operators
 //! and desktop vision agents (such as macOS Skydive) can teleoperate cleanly at zero API cost.
 
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use eframe::egui::{
@@ -16,8 +17,8 @@ use rwc_brain::{
 };
 use rwc_core::{
     kin::{self, BASE_R, HEAD_PITCH_Z, L_FORE, L_UPPER, L_WRIST, SHOULDER},
-    BrainKind, ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotSnapshot, SafetyStateName,
-    SceneBlockSnapshot, Side, TargetBox,
+    ArmState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback, FingertipKit,
+    GripperState, PilotHandle, RobotSnapshot, SafetyStateName, SceneBlockSnapshot, Side, TargetBox,
 };
 
 const BG_GROUND: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
@@ -94,6 +95,8 @@ struct PilotApp {
     cam_last_decision: Option<GateDecision>,
     cam_last_seq: u64,
     last_status: String,
+    /// Commands whose outcome has not arrived yet.
+    pending: Vec<Receiver<CommandOutcome>>,
     active_rec_path: Option<String>,
 }
 
@@ -121,6 +124,7 @@ impl PilotApp {
             cam_last_decision: None,
             cam_last_seq: 0,
             last_status: "Ready (host simulation — no physical hardware attached).".to_owned(),
+            pending: Vec::new(),
             active_rec_path: None,
         }
     }
@@ -149,9 +153,43 @@ impl PilotApp {
         }
     }
 
+    /// Send a command without waiting for its outcome: a resume can take many seconds, and the
+    /// E-STOP has to stay usable meanwhile.
     fn dispatch(&mut self, cmd: ControlCommand) {
-        let out = self.handle.call(cmd);
-        self.last_status = format!("[{}] {}", out.code, out.message);
+        self.pending.push(self.handle.submit(cmd));
+    }
+
+    fn estop(&mut self, reason: &str) {
+        self.last_status = "[ESTOP] triggered".to_owned();
+        self.dispatch(ControlCommand::StopAll {
+            reason: reason.to_owned(),
+        });
+    }
+
+    /// Show the outcomes that have arrived since the last frame.
+    fn collect_outcomes(&mut self) {
+        let status = &mut self.last_status;
+        self.pending.retain(|rx| match rx.try_recv() {
+            Ok(out) => {
+                *status = format!("[{}] {}", out.code, out.message);
+                false
+            }
+            Err(TryRecvError::Empty) => true,
+            Err(TryRecvError::Disconnected) => {
+                *status = "[E_INTERNAL] control loop exited".to_owned();
+                false
+            }
+        });
+    }
+
+    fn step_look(&mut self, snap: &RobotSnapshot, dyaw_deg: f64, dpitch_deg: f64) {
+        match snap.head.step_look(dyaw_deg, dpitch_deg, 60.0) {
+            Some(cmd) => self.dispatch(cmd),
+            None => {
+                self.last_status =
+                    "[E_BUSY] the head is still moving or reports no current position".to_owned();
+            }
+        }
     }
 
     fn handle_keyboard(&mut self, ctx: &egui::Context, snap: &RobotSnapshot) {
@@ -248,38 +286,25 @@ impl PilotApp {
             }
             let ns = 8.0;
             if i.key_pressed(Key::ArrowUp) {
-                cmds.push(ControlCommand::LookAt {
-                    yaw_deg: snap.head.yaw_deg,
-                    pitch_deg: snap.head.pitch_deg + ns,
-                    speed_deg_s: 60.0,
-                });
+                cmds.extend(snap.head.step_look(0.0, ns, 60.0));
             }
             if i.key_pressed(Key::ArrowDown) {
-                cmds.push(ControlCommand::LookAt {
-                    yaw_deg: snap.head.yaw_deg,
-                    pitch_deg: snap.head.pitch_deg - ns,
-                    speed_deg_s: 60.0,
-                });
+                cmds.extend(snap.head.step_look(0.0, -ns, 60.0));
             }
             if i.key_pressed(Key::ArrowLeft) {
-                cmds.push(ControlCommand::LookAt {
-                    yaw_deg: snap.head.yaw_deg + ns,
-                    pitch_deg: snap.head.pitch_deg,
-                    speed_deg_s: 60.0,
-                });
+                cmds.extend(snap.head.step_look(ns, 0.0, 60.0));
             }
             if i.key_pressed(Key::ArrowRight) {
-                cmds.push(ControlCommand::LookAt {
-                    yaw_deg: snap.head.yaw_deg - ns,
-                    pitch_deg: snap.head.pitch_deg,
-                    speed_deg_s: 60.0,
-                });
+                cmds.extend(snap.head.step_look(-ns, 0.0, 60.0));
             }
         });
         if space {
-            self.handle.estop_now("gui_space_estop");
-            self.last_status = "[ESTOP] triggered via [SPACE]".to_owned();
+            self.estop("gui_space_estop");
             return;
+        }
+        // A held key repeats; the arm takes the next step when it has finished the last one.
+        if snap.arm(self.active_side).moving {
+            cmds.retain(|c| !matches!(c, ControlCommand::NudgeTcp { .. }));
         }
         for c in cmds {
             self.dispatch(c);
@@ -302,8 +327,18 @@ impl PilotApp {
             SafetyStateName::Fault => (
                 Color32::from_rgb(0x6E, 0x23, 0x23),
                 INK_PRIMARY,
-                format!("FAULT · {}", snap.safety_reason.to_ascii_uppercase()),
+                format!(
+                    "FAULT · {}",
+                    shorten(&snap.safety_reason, 48).to_ascii_uppercase()
+                ),
             ),
+        };
+        let banner_text = if snap.link_error.is_some() {
+            "LINK LOST · USE THE E-STOP BUTTON ON THE ROBOT".to_owned()
+        } else if snap.resume_pending {
+            "PRESS THE CONFIRM BUTTON ON THE ROBOT".to_owned()
+        } else {
+            banner_text
         };
 
         egui::TopBottomPanel::top("top_banner")
@@ -338,12 +373,14 @@ impl PilotApp {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    let sim_text = if snap.simulation {
-                                        "HOST SIM · NO HARDWARE"
+                                    let (link_text, link_col) = if snap.link_error.is_some() {
+                                        ("LINK LOST", ESTOP_RED)
+                                    } else if snap.simulation {
+                                        ("HOST SIM · NO HARDWARE", CAUTION_AMBER)
                                     } else {
-                                        "SERIAL LINK"
+                                        ("SERIAL LINK", CAUTION_AMBER)
                                     };
-                                    pill(ui, sim_text, BG_CARD, CAUTION_AMBER);
+                                    pill(ui, link_text, BG_CARD, link_col);
                                     if snap.recording {
                                         pill(
                                             ui,
@@ -417,6 +454,12 @@ impl PilotApp {
     }
 
     fn draw_bottom_strip(&mut self, ctx: &egui::Context, snap: &RobotSnapshot) {
+        let base = snap.base.feedback;
+        // Without an answer from the core nobody knows whether the motors have power.
+        let core = match &snap.link_error {
+            None if !snap.safety_flags.iter().any(|f| f == "host_timeout") => Feedback::Fresh,
+            _ => Feedback::Stale,
+        };
         egui::TopBottomPanel::bottom("telemetry_strip")
             .frame(
                 egui::Frame::new()
@@ -428,16 +471,19 @@ impl PilotApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new(format!(
-                            "LOOP {:.0}/{} Hz   p99 {:.2} ms   VBAT {:.1} V   TILT {:.1}°   ODOM ({:.0}, {:.0}, {:.0}°)   LATCH {}",
+                            "LOOP {:.0}/{} Hz   p99 {:.2} ms   VBAT {}   TILT {}   ODOM {}   LATCH {}",
                             snap.metrics.actual_hz,
                             snap.metrics.target_hz,
                             snap.metrics.jitter_p99_us / 1000.0,
-                            snap.vbat_v,
-                            snap.base.tilt_deg,
-                            snap.base.odom_x_mm,
-                            snap.base.odom_y_mm,
-                            snap.base.odom_yaw_deg,
-                            if snap.sys_arm_latch { "ARMED" } else { "OPEN" },
+                            core.show(Some(snap.vbat_v), |v| format!("{v:.1} V")),
+                            base.show(Some(snap.base.tilt_deg), |t| format!("{t:.1}°")),
+                            base.show(Some(&snap.base), |b| format!(
+                                "({:.0}, {:.0}, {:.0}°)",
+                                b.odom_x_mm, b.odom_y_mm, b.odom_yaw_deg
+                            )),
+                            core.show(Some(snap.sys_arm_latch), |on| {
+                                if on { "ARMED" } else { "OPEN" }.to_owned()
+                            }),
                         ))
                         .size(11.5)
                         .monospace()
@@ -520,8 +566,7 @@ impl PilotApp {
                     .stroke(Stroke::new(2.0_f32, INK_PRIMARY))
                     .min_size(Vec2::new(ui.available_width(), 46.0));
                     if ui.add(estop_btn).clicked() {
-                        self.handle.estop_now("gui_estop_button");
-                        self.last_status = "[ESTOP] triggered via button".to_owned();
+                        self.estop("gui_estop_button");
                     }
 
                     ui.add_space(6.0);
@@ -925,7 +970,7 @@ impl PilotApp {
                         }
                     });
                     ui.add_space(4.0);
-                    draw_force_bar(ui, grip.force_n, grip.force_cap_n, grip.width_mm);
+                    draw_force_bar(ui, &grip);
                     ui.add_space(3.0);
                     ui.horizontal(|ui| {
                         let hw = (ui.available_width() - 6.0) * 0.5;
@@ -933,7 +978,7 @@ impl PilotApp {
                             ("Hard Tip (15 N)", FingertipKit::Hard),
                             ("FinRay Soft (8 N)", FingertipKit::FinRay),
                         ] {
-                            let sel = grip.kit == kit;
+                            let sel = grip.feedback.is_fresh() && grip.kit == kit;
                             if ui
                                 .add(
                                     egui::Button::new(
@@ -958,34 +1003,18 @@ impl PilotApp {
                         .spacing([6.0, 6.0])
                         .show(ui, |ui| {
                             if key_btn(ui, "←", "YAW+", bw, 32.0).clicked() {
-                                self.dispatch(ControlCommand::LookAt {
-                                    yaw_deg: snap.head.yaw_deg + 8.0,
-                                    pitch_deg: snap.head.pitch_deg,
-                                    speed_deg_s: 60.0,
-                                });
+                                self.step_look(snap, 8.0, 0.0);
                             }
                             if key_btn(ui, "↑", "UP", bw, 32.0).clicked() {
-                                self.dispatch(ControlCommand::LookAt {
-                                    yaw_deg: snap.head.yaw_deg,
-                                    pitch_deg: snap.head.pitch_deg + 8.0,
-                                    speed_deg_s: 60.0,
-                                });
+                                self.step_look(snap, 0.0, 8.0);
                             }
                             if key_btn(ui, "→", "YAW-", bw, 32.0).clicked() {
-                                self.dispatch(ControlCommand::LookAt {
-                                    yaw_deg: snap.head.yaw_deg - 8.0,
-                                    pitch_deg: snap.head.pitch_deg,
-                                    speed_deg_s: 60.0,
-                                });
+                                self.step_look(snap, -8.0, 0.0);
                             }
                             ui.end_row();
                             ui.label("");
                             if key_btn(ui, "↓", "DOWN", bw, 32.0).clicked() {
-                                self.dispatch(ControlCommand::LookAt {
-                                    yaw_deg: snap.head.yaw_deg,
-                                    pitch_deg: snap.head.pitch_deg - 8.0,
-                                    speed_deg_s: 60.0,
-                                });
+                                self.step_look(snap, 0.0, -8.0);
                             }
                             if ui
                                 .add(
@@ -1078,11 +1107,14 @@ impl PilotApp {
                                     )
                                     .clicked()
                                 {
-                                    self.dispatch(ControlCommand::SetBrain { kind: bk });
+                                    let cmd = ControlCommand::SetBrain { kind: bk };
                                     if locked {
+                                        self.handle.send_fire_and_forget(cmd);
                                         self.last_status =
                                             "Cloud API locked: pass --allow-paid-api + env key"
                                                 .to_owned();
+                                    } else {
+                                        self.dispatch(cmd);
                                     }
                                 }
                                 if idx % 2 == 1 {
@@ -1203,7 +1235,7 @@ impl PilotApp {
             painter.circle_filled(wp, 7.0, BG_GROUND);
             painter.circle_stroke(wp, 7.0, Stroke::new(1.5_f32, INK_MUTED));
             let v = snap.base.wheel_rim_mm_s[i];
-            if v.abs() > 2.0 {
+            if snap.base.feedback.is_fresh() && v.abs() > 2.0 {
                 let tx = -rad.sin() * v * 0.4;
                 let ty = rad.cos() * v * 0.4;
                 painter.line_segment(
@@ -1223,20 +1255,21 @@ impl PilotApp {
             StrokeKind::Inside,
         );
 
-        // Head circle + yaw gaze cone.
+        // Head circle + yaw gaze cone (only while the yaw is known).
         painter.circle_filled(origin, 101.0 * scale, Color32::from_rgb(0x2D, 0x31, 0x3B));
         painter.circle_stroke(origin, 101.0 * scale, Stroke::new(1.5_f32, INK_PRIMARY));
-        let yaw_rad = snap.head.yaw_deg.to_radians();
-        let dir = |off: f64| {
-            let a = yaw_rad + off;
-            to_px(-a.sin() * 240.0, a.cos() * 240.0)
-        };
-        let cone = Shape::convex_polygon(
-            vec![origin, dir(-0.28), dir(0.28)],
-            Color32::from_rgba_unmultiplied(0x26, 0xC6, 0xBA, 0x26),
-            Stroke::NONE,
-        );
-        painter.add(cone);
+        if let Some(yaw_deg) = snap.head.yaw_deg {
+            let dir = |off: f64| {
+                let a = yaw_deg.to_radians() + off;
+                to_px(-a.sin() * 240.0, a.cos() * 240.0)
+            };
+            let cone = Shape::convex_polygon(
+                vec![origin, dir(-0.28), dir(0.28)],
+                Color32::from_rgba_unmultiplied(0x26, 0xC6, 0xBA, 0x26),
+                Stroke::NONE,
+            );
+            painter.add(cone);
+        }
 
         // Tabletop workspace & BIN A drop zone (top-down X-Y).
         let tbl = snap.scene.table;
@@ -1450,10 +1483,12 @@ impl PilotApp {
             StrokeKind::Inside,
         );
 
-        // Expressive mini-visor showing current face expression + pitch cue.
-        let visor_y = HEAD_PITCH_Z + snap.head.pitch_deg * 0.6;
+        // Expressive mini-visor showing current face expression + pitch cue (centred and grey
+        // while the pitch is not known).
+        let visor_y = HEAD_PITCH_Z + snap.head.pitch_deg.unwrap_or(0.0) * 0.6;
         let visor = Rect::from_two_pos(to_px(-68.0, visor_y + 26.0), to_px(68.0, visor_y - 26.0));
         let face_col = match snap.head.face {
+            _ if snap.head.pitch_deg.is_none() => INK_MUTED,
             FaceExpr::Alert | FaceExpr::Error => ESTOP_RED,
             FaceExpr::Thinking => CAUTION_AMBER,
             _ => ACCENT_TEAL,
@@ -1593,6 +1628,7 @@ impl eframe::App for PilotApp {
                 return;
             }
         }
+        self.collect_outcomes();
         let snap = self.handle.snapshot();
         self.update_camera_preview(ctx, &snap);
         self.handle_keyboard(ctx, &snap);
@@ -1606,7 +1642,7 @@ impl eframe::App for PilotApp {
 
 fn draw_arm_2d<F: Fn([f64; 3]) -> Pos2>(
     painter: &egui::Painter,
-    arm: &rwc_core::ArmState,
+    arm: &ArmState,
     side: Side,
     proj: F,
     color: Color32,
@@ -1616,12 +1652,19 @@ fn draw_arm_2d<F: Fn([f64; 3]) -> Pos2>(
         Side::Right => SHOULDER,
         Side::Left => [-SHOULDER[0], SHOULDER[1], SHOULDER[2]],
     };
-    let pts = [
-        proj(sh),
-        proj(arm.elbow_mm),
-        proj(arm.wrist_mm),
-        proj(arm.tcp_mm),
-    ];
+    let (Some(elbow), Some(wrist), Some(tcp)) = (arm.elbow_mm, arm.wrist_mm, arm.tcp_mm) else {
+        // Where the arm is, is not known: say so at the shoulder instead of drawing a pose.
+        painter.circle_stroke(proj(sh), 6.0, Stroke::new(1.5_f32, CAUTION_AMBER));
+        painter.text(
+            proj(sh) + Vec2::new(0.0, 10.0),
+            Align2::CENTER_TOP,
+            format!("ARM {}", arm.feedback.as_str().to_ascii_uppercase()),
+            FontId::monospace(10.0),
+            CAUTION_AMBER,
+        );
+        return;
+    };
+    let pts = [proj(sh), proj(elbow), proj(wrist), proj(tcp)];
     let width: f32 = if active { 4.0 } else { 2.5 };
     painter.add(Shape::line(pts.to_vec(), Stroke::new(width, color)));
     for &p in &pts[..3] {
@@ -1766,11 +1809,21 @@ fn draw_view_title(painter: &egui::Painter, rect: Rect, title: &str) {
 }
 
 fn draw_tcp_badges(painter: &egui::Painter, rect: Rect, snap: &RobotSnapshot) {
-    let lt = snap.left_arm.tcp_mm;
-    let rt = snap.right_arm.tcp_mm;
+    let tcp = |arm: &ArmState| {
+        let pos = arm.feedback.show(arm.tcp_mm, |[x, y, z]| {
+            format!("({x:+.0}, {y:+.0}, {z:+.0}) mm")
+        });
+        let motion = match (arm.moving, arm.target_reached) {
+            (true, _) => " MOVING",
+            (false, true) => " AT TARGET",
+            (false, false) => "",
+        };
+        format!("{pos}{motion}")
+    };
     let text = format!(
-        "L TCP ({:+.0}, {:+.0}, {:+.0}) mm   |   R TCP ({:+.0}, {:+.0}, {:+.0}) mm",
-        lt[0], lt[1], lt[2], rt[0], rt[1], rt[2]
+        "L TCP {}   |   R TCP {}",
+        tcp(&snap.left_arm),
+        tcp(&snap.right_arm)
     );
     painter.text(
         Pos2::new(rect.left() + 10.0, rect.bottom() - 10.0),
@@ -1781,7 +1834,8 @@ fn draw_tcp_badges(painter: &egui::Painter, rect: Rect, snap: &RobotSnapshot) {
     );
 }
 
-fn draw_force_bar(ui: &mut egui::Ui, force_n: f64, cap_n: f64, width_mm: f64) {
+fn draw_force_bar(ui: &mut egui::Ui, grip: &GripperState) {
+    let (force_n, cap_n) = (grip.force_n, grip.force_cap_n);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 20.0), Sense::hover());
     let painter = ui.painter();
     painter.rect(
@@ -1791,6 +1845,16 @@ fn draw_force_bar(ui: &mut egui::Ui, force_n: f64, cap_n: f64, width_mm: f64) {
         Stroke::new(1.0_f32, BORDER_SUBTLE),
         StrokeKind::Inside,
     );
+    if !grip.feedback.is_fresh() {
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            format!("GRIPPER {}", grip.feedback.as_str().to_ascii_uppercase()),
+            FontId::monospace(10.5),
+            CAUTION_AMBER,
+        );
+        return;
+    }
     let frac = (force_n / cap_n.max(0.1)).clamp(0.0, 1.0) as f32;
     let fill = if frac > 0.85 {
         ESTOP_RED
@@ -1812,10 +1876,21 @@ fn draw_force_bar(ui: &mut egui::Ui, force_n: f64, cap_n: f64, width_mm: f64) {
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
-        format!("FORCE {force_n:.1} / {cap_n:.1} N   OPENING {width_mm:.1} mm"),
+        format!(
+            "FORCE {force_n:.1} / {cap_n:.1} N   OPENING {:.1} mm",
+            grip.width_mm
+        ),
         FontId::monospace(10.5),
         INK_PRIMARY,
     );
+}
+
+/// At most `max` characters; the full text is in the status ribbon.
+fn shorten(text: &str, max: usize) -> String {
+    match text.char_indices().nth(max) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
+    }
 }
 
 fn section_header(ui: &mut egui::Ui, title: &str) {
