@@ -16,10 +16,11 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
-    export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, AuditLogger,
-    BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
-    LeRobotExportReport, McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend,
-    PermissionMode, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_policy_loopback_smoke,
+    AuditLogger, BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
+    LeRobotExportReport, LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend,
+    OpenAiTerraBackend, PermissionMode, PolicyLoopbackReport, DEFAULT_LOCAL_BASE_URL,
+    DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
     format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
@@ -46,6 +47,21 @@ impl From<ModeArg> for PermissionMode {
             ModeArg::ReadOnly => Self::ReadOnly,
             ModeArg::SimOnly => Self::SimOnly,
             ModeArg::HardwareArmed => Self::HardwareArmed,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum LeRobotVersionArg {
+    V2,
+    V3,
+}
+
+impl From<LeRobotVersionArg> for LeRobotVersion {
+    fn from(v: LeRobotVersionArg) -> Self {
+        match v {
+            LeRobotVersionArg::V2 => Self::V2,
+            LeRobotVersionArg::V3 => Self::V3,
         }
     }
 }
@@ -168,9 +184,25 @@ struct Cli {
     #[arg(long)]
     sim_brain_loopback: bool,
 
-    /// Export a reproducible Hugging Face LeRobot v2 dataset of host-simulated tabletop pick-and-place rollouts into DIR and exit.
+    /// Run offline 127.0.0.1 HTTP action-chunk policy loopback proof (schema check, temporal chunk splice, max_relative_target jump clamp, timeout hold(), and E-STOP queue flush).
+    #[arg(long)]
+    sim_policy_loopback: bool,
+
+    /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
+    #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
+    policy_url: String,
+
+    /// Action-chunk policy staleness timeout in ms before triggering safe hold() fallback.
+    #[arg(long, default_value_t = DEFAULT_POLICY_TIMEOUT_MS)]
+    policy_timeout_ms: u64,
+
+    /// Export a reproducible Hugging Face LeRobot dataset (v3.0 default, or v2.0 via `--lerobot-version v2`) of host-simulated tabletop pick-and-place rollouts into DIR and exit.
     #[arg(long, value_name = "DIR")]
     export_lerobot: Option<PathBuf>,
+
+    /// Target LeRobot dataset format version for `--export-lerobot` (`v3` = v3.0 consolidated chunks [default], `v2` = legacy v2.0 per-episode files).
+    #[arg(long, value_enum, default_value_t = LeRobotVersionArg::V3)]
+    lerobot_version: LeRobotVersionArg,
 
     /// Number of deterministic tabletop episodes for `--export-lerobot` (1..=100).
     #[arg(long, default_value_t = 2)]
@@ -466,6 +498,34 @@ fn format_brain_loopback_report(r: &BrainLoopbackReport) -> String {
         r.gemini_loopback_ok,
         r.gemini_tool_executed,
         r.final_face,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
+fn format_policy_loopback_report(r: &PolicyLoopbackReport) -> String {
+    format!(
+        "rwc-pilot --sim-policy-loopback — {}\n\
+         schema_mismatch_rejected={}  jpeg={} B (valid={})\n\
+         chunks_spliced={}  overlap_blended={}  executed_steps={}  ticks={}  right_arm_moved={:.2} deg\n\
+         jump_clamped_ok={} (axes={}, max_delta={:.2}/{:.1} deg)\n\
+         timeout_hold_triggered={}  estop_flushed_queue={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.schema_mismatch_rejected,
+        r.jpeg_bytes,
+        r.jpeg_valid,
+        r.chunks_spliced,
+        r.overlap_blended_steps,
+        r.executed_policy_steps,
+        r.controller_ticks,
+        r.right_arm_moved_deg,
+        r.jump_clamped_ok,
+        r.clamped_axes_on_jump,
+        r.max_applied_delta_deg,
+        r.max_relative_target_deg,
+        r.timeout_hold_triggered,
+        r.estop_flushed_queue,
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
     )
@@ -828,6 +888,7 @@ fn main() -> ExitCode {
             fps: cli.fps,
             sim_hz: cli.hz,
             with_frames: cli.with_frames,
+            version: cli.lerobot_version.into(),
         };
         match export_lerobot_dataset(&cfg) {
             Ok(report) => {
@@ -850,6 +911,27 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
+    }
+
+    if cli.sim_policy_loopback {
+        let _ = (&cli.policy_url, cli.policy_timeout_ms);
+        let report = run_policy_loopback_smoke();
+        if cli.json {
+            match serde_json::to_string_pretty(&report) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize policy loopback report: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            print!("{}", format_policy_loopback_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
 
     if cli.sim_brain_loopback {
@@ -1093,6 +1175,31 @@ mod tests {
         assert_eq!(lr.episodes, 4);
         assert_eq!(lr.fps, 25);
         assert!(lr.with_frames && lr.json);
+        assert_eq!(lr.lerobot_version, LeRobotVersionArg::V3);
+
+        let lr2 = Cli::try_parse_from([
+            "rwc-pilot",
+            "--export-lerobot",
+            "out_v2",
+            "--lerobot-version",
+            "v2",
+        ])
+        .unwrap();
+        assert_eq!(lr2.lerobot_version, LeRobotVersionArg::V2);
+
+        let pol = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-policy-loopback",
+            "--json",
+            "--policy-url",
+            "http://127.0.0.1:9000/predict",
+            "--policy-timeout-ms",
+            "300",
+        ])
+        .unwrap();
+        assert!(pol.sim_policy_loopback && pol.json);
+        assert_eq!(pol.policy_url, "http://127.0.0.1:9000/predict");
+        assert_eq!(pol.policy_timeout_ms, 300);
 
         let doc = Cli::try_parse_from([
             "rwc-pilot",
