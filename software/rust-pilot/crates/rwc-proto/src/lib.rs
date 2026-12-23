@@ -30,7 +30,11 @@ pub use manifest::{
     NPORT, PORT_KINDS, PORT_LEFT_SHOULDER, PORT_LEFT_WRIST, PORT_NAMES, PORT_NECK, PORT_PARENTS,
     PORT_RIGHT_SHOULDER, PORT_RIGHT_WRIST, PORT_WAIST,
 };
-pub use mpack::{pack, pack_into, unpack, MpVal, PackError, MAX_DEPTH};
+pub use mpack::{
+    decode_ndarray_f32, decode_ndarray_floats_f64, decode_ndarray_u8, encode_ndarray_f32,
+    encode_ndarray_u8, pack, pack_into, unpack, unpack_with_bin_keys, MpVal, NdArrayError,
+    NdArrayF32, NdArrayU8, PackError, MAX_DEPTH, MAX_NDARRAY_BYTES, MAX_NDARRAY_DIMS,
+};
 
 /// Truncate a UTF-8 string to at most `max_bytes` without splitting a multi-byte scalar value.
 /// Matches `mp::Doc::copy_str` and `utf8_trim` in `h-core`.
