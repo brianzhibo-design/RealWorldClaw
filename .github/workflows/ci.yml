@@ -172,6 +172,55 @@ jobs:
       - name: Test against the core firmware
         run: RWC_HCORE_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" cargo test --locked -p rwc-core --test hcore_crosscheck -- --ignored
 
+  rust-cpp-e2e:
+    name: Rust-C++ E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "software/rust-pilot -> target"
+      - name: Ensure C++ compiler and lint Rust helper scripts
+        run: |
+          if ! command -v g++ >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y g++
+          fi
+          pip install ruff==0.15.10
+          ruff check --no-cache software/rust-pilot/scripts
+      - name: Build C++ h-core host binary into /tmp
+        run: |
+          mkdir -p /tmp/core-host-build
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Wshadow \
+            -o /tmp/core-host-build/core_host \
+            software/humanoid-a/firmware/h-core/test/host_main.cpp \
+            software/humanoid-a/firmware/h-core/test/sim_hal.cpp \
+            software/humanoid-a/firmware/h-core/src/core.cpp \
+            software/humanoid-a/firmware/h-core/src/mpack.cpp \
+            software/humanoid-a/firmware/h-core/src/proto.cpp \
+            software/humanoid-a/firmware/h-core/src/sts.cpp \
+            software/humanoid-a/firmware/h-core/src/guard.cpp
+      - name: Run live Rust x C++ core_host E2E cross-check
+        run: |
+          RWC_CORE_HOST_BIN=/tmp/core-host-build/core_host \
+            cargo test --manifest-path software/rust-pilot/Cargo.toml \
+            -p rwc-core --locked -- --ignored hcore_crosscheck --nocapture
+      - name: Run offline simulation, loopback, brain-gate, and LeRobot v2 CLI smokes
+        run: |
+          cargo build --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
+          PILOT=software/rust-pilot/target/debug/rwc-pilot
+          "$PILOT" --brain terra --check-brain-gate | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="gated" and d["allow_paid_api"] is False, d'
+          "$PILOT" --brain gemini --check-brain-gate | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="gated" and d["allow_paid_api"] is False, d'
+          "$PILOT" --sim-demo-pick --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["blocks_in_bin"]==1 and d["peak_force_n"]<=8.0+1e-9, d'
+          "$PILOT" --sim-brain-loopback --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["jpeg_valid"] is True and d["terra_loopback_ok"] is True and d["gemini_loopback_ok"] is True, d'
+          rm -rf /tmp/ci-lerobot
+          "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
+          python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["total_episodes"]==2, d'
+          rm -rf /tmp/ci-lerobot /tmp/core-host-build
+
   electronics-verify:
     name: Electronics Verification
     runs-on: ubuntu-latest

@@ -246,6 +246,7 @@ pub struct Controller {
     base_v: [f64; 3],
     tilt_deg: f64,
     vbat_v: f64,
+    ibat_ma: Option<i32>,
     fresh: [Freshness; NPORT],
     calls: [Option<Call>; NPORT],
     sent: SentLog,
@@ -333,6 +334,7 @@ impl Controller {
             base_v: [0.0; 3],
             tilt_deg: 0.0,
             vbat_v: 0.0,
+            ibat_ma: None,
             fresh: Default::default(),
             calls: Default::default(),
             sent: SentLog::default(),
@@ -1848,6 +1850,10 @@ impl Controller {
         if let Some(vb) = core.get("vbat").and_then(MpVal::as_f64) {
             self.vbat_v = vb;
         }
+        self.ibat_ma = core
+            .get("ibat_ma")
+            .and_then(MpVal::as_i64)
+            .and_then(|v| i32::try_from(v).ok());
         self.core_estop = core.get("estop").and_then(MpVal::as_bool) == Some(true);
         self.core_safe = core
             .get("safe_stop")
@@ -2160,6 +2166,7 @@ impl Controller {
             resume_pending: self.resume.is_some(),
             sys_arm_latch: self.transport.sys_arm_latch() && !self.core_in_estop(),
             vbat_v: self.vbat_v,
+            ibat_ma: self.ibat_ma,
             active_brain: self.active_brain,
             recording: self.recorder.is_some(),
             recorded_frames: self.recorder.as_ref().map_or(0, EpisodeRecorder::frames),
@@ -2783,5 +2790,58 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn controller_parses_optional_core_ibat_ma_and_fallback() {
+        let mut ctrl = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            200,
+        );
+        ctrl.connect().unwrap();
+        assert_eq!(ctrl.snapshot().ibat_ma, None);
+
+        // Simulate LIST_PORTS carrying optional INA219 (0x45) `core.ibat_ma`.
+        let with_ina = Frame::new(
+            MsgType::Ports,
+            10,
+            0,
+            0,
+            MpVal::map([
+                ("ports", MpVal::Arr(Vec::new())),
+                (
+                    "core",
+                    MpVal::map([
+                        ("vbat", MpVal::from(11.88)),
+                        ("ibat_ma", MpVal::from(2450)),
+                        ("estop", MpVal::Bool(false)),
+                    ]),
+                ),
+            ]),
+        );
+        ctrl.ingest_frame(&with_ina);
+        let snap = ctrl.snapshot();
+        assert!((snap.vbat_v - 11.88).abs() < 1e-6);
+        assert_eq!(snap.ibat_ma, Some(2450));
+
+        // Simulate INA219 NACK fallback (field omitted -> None).
+        let without_ina = Frame::new(
+            MsgType::Ports,
+            11,
+            0,
+            0,
+            MpVal::map([
+                ("ports", MpVal::Arr(Vec::new())),
+                (
+                    "core",
+                    MpVal::map([("vbat", MpVal::from(12.2)), ("estop", MpVal::Bool(false))]),
+                ),
+            ]),
+        );
+        ctrl.ingest_frame(&without_ina);
+        let snap2 = ctrl.snapshot();
+        assert!((snap2.vbat_v - 12.2).abs() < 1e-6);
+        assert_eq!(snap2.ibat_ma, None);
     }
 }

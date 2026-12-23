@@ -317,6 +317,7 @@ pub struct RobotSnapshot {
     pub resume_pending: bool,
     pub sys_arm_latch: bool,
     pub vbat_v: f64,
+    pub ibat_ma: Option<i32>,
     pub active_brain: BrainKind,
     pub recording: bool,
     pub recorded_frames: u64,
