@@ -81,9 +81,9 @@ ${GUI_NOTE}
 
 IMPORTANT — DESIGN STAGE / HOST SIMULATION ONLY:
 No physical RWC-H1A robot or Feetech servo bus has been energized or certified.
-Physical ports (--serial / --feetech-port) stay locked unless you explicitly pass
---mode hardware-armed. Cloud VLMs stay locked unless you explicitly pass
---allow-paid-api AND set OPENAI_API_KEY or GEMINI_API_KEY.
+Physical ports (--serial / --feetech-port / --setup-motors) stay locked unless you
+explicitly pass --mode hardware-armed. Cloud VLMs and remote policy APIs stay locked
+unless you explicitly pass --allow-paid-api AND set OPENAI_API_KEY or GEMINI_API_KEY.
 
 30-Second Zero-Hardware Quickstart
 ----------------------------------
@@ -96,15 +96,25 @@ Physical ports (--serial / --feetech-port) stay locked unless you explicitly pas
 3. Run virtual Feetech STS3215/STS3250 bus bench test (PING, SYNC_WRITE, back-EMF drop):
      ./rwc-pilot --sim-feetech-bench
 
-4. Start MCP server (stdio JSON-RPC 2.0) with governance mode + redacted JSONL audit log:
+4. Run zero-hardware calibration, NAU7802 2-point & DS28E07 128 B ID-blob bench:
+     ./rwc-pilot --sim-calibrate-bench
+
+5. Run offline 127.0.0.1 action-chunk policy loopback & safety clamp proof:
+     ./rwc-pilot --sim-policy-loopback
+
+6. Run binary .rwcrec CRC-32 deterministic replay, DisarmSmoothly & Vetbook check:
+     ./rwc-pilot --sim-replay-check
+
+7. Start MCP server (stdio JSON-RPC 2.0) with governance mode + redacted JSONL audit log:
      ./rwc-pilot --headless --sim --mcp --mode sim-only --audit-log ./rwc-audit.jsonl
    Use --mode read-only for inspection + urgent stop_all only.
 
-5. Export a Hugging Face LeRobot v2 dataset from host-simulated rollouts:
+8. Export a Hugging Face LeRobot v3.0 dataset from host-simulated rollouts:
      ./rwc-pilot --export-lerobot ./rwc-h1a-sim-dataset --episodes 2 --with-frames
      python3 -B ./scripts/lerobot_to_parquet.py --check ./rwc-h1a-sim-dataset
+   (Pass --lerobot-version v2 for legacy LeRobot v2.0 per-episode layout.)
 
-6. Run native 60 fps desktop console (when rwc-pilot-gui is included):
+9. Run native 60 fps desktop console (when rwc-pilot-gui is included):
      ./rwc-pilot-gui --sim
 
 License: Apache-2.0 (see LICENSE)

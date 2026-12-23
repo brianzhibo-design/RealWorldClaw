@@ -72,16 +72,18 @@ jobs:
           workspaces: "software/rust-pilot -> target"
           key: ${{ matrix.label }}
 
-      - name: Install aarch64 cross-linker (Raspberry Pi 5 target)
+      - name: Install aarch64 cross-toolchain (Raspberry Pi 5 target)
         if: matrix.cross_aarch64_linux
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
+          sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
       - name: Build headless release binary
         working-directory: software/rust-pilot
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
         run: |
           cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot
 
@@ -113,9 +115,13 @@ jobs:
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $ver = "${{ steps.meta.outputs.version }}"
           $pkg = "rwc-pilot-$ver-${{ matrix.label }}"
           $stage = Join-Path "dist-stage" $pkg
+          if (Test-Path $stage) {
+            Remove-Item -Recurse -Force $stage
+          }
           New-Item -ItemType Directory -Force -Path (Join-Path $stage "scripts") | Out-Null
           New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
           Copy-Item "software/rust-pilot/target/${{ matrix.target }}/release/rwc-pilot.exe" (Join-Path $stage "rwc-pilot.exe")
@@ -129,21 +135,28 @@ jobs:
 
           IMPORTANT — DESIGN STAGE / HOST SIMULATION ONLY:
           No physical RWC-H1A robot or Feetech servo bus has been energized or certified.
-          Physical ports (--serial / --feetech-port) stay locked without --mode hardware-armed.
-          Cloud VLMs stay locked without --allow-paid-api AND provider API key env var.
+          Physical ports (--serial / --feetech-port / --setup-motors) stay locked without --mode hardware-armed.
+          Cloud VLMs and remote policy APIs stay locked without --allow-paid-api AND provider API key env var.
 
           30-Second Zero-Hardware Quickstart
           ----------------------------------
-          1. Standalone host diagnostics:     .\rwc-pilot.exe --doctor
-          2. 200 Hz pick-and-place sim:       .\rwc-pilot.exe --sim-demo-pick
-          3. Virtual Feetech STS bus bench:   .\rwc-pilot.exe --sim-feetech-bench
-          4. MCP server + redacted audit log: .\rwc-pilot.exe --headless --sim --mcp --mode sim-only --audit-log .\rwc-audit.jsonl
-          5. Export LeRobot v2 dataset:       .\rwc-pilot.exe --export-lerobot .\rwc-h1a-sim-dataset --episodes 2 --with-frames
+          1. Standalone host diagnostics:       .\rwc-pilot.exe --doctor
+          2. 200 Hz pick-and-place sim:         .\rwc-pilot.exe --sim-demo-pick
+          3. Virtual Feetech STS bus bench:     .\rwc-pilot.exe --sim-feetech-bench
+          4. Calibration & DS28E07 ID bench:    .\rwc-pilot.exe --sim-calibrate-bench
+          5. Offline action-chunk policy proof: .\rwc-pilot.exe --sim-policy-loopback
+          6. Binary .rwcrec replay & Vetbook:   .\rwc-pilot.exe --sim-replay-check
+          7. MCP server + redacted audit log:   .\rwc-pilot.exe --headless --sim --mcp --mode sim-only --audit-log .\rwc-audit.jsonl
+          8. Export LeRobot v3.0 dataset:       .\rwc-pilot.exe --export-lerobot .\rwc-h1a-sim-dataset --episodes 2 --with-frames
+             (Add --lerobot-version v2 for legacy v2.0 layout; verify with: python -B .\scripts\lerobot_to_parquet.py --check .\rwc-h1a-sim-dataset)
 
           License: Apache-2.0 (see LICENSE)
-          "@ | Set-Content -Encoding UTF8 (Join-Path $stage "QUICKSTART.txt")
+          "@ | Set-Content -Encoding utf8NoBOM (Join-Path $stage "QUICKSTART.txt")
           $zipPath = Join-Path "dist-release" "$pkg.zip"
           Compress-Archive -Path $stage -DestinationPath $zipPath -Force
+          if (-not (Test-Path $zipPath) -or (Get-Item $zipPath).Length -le 0) {
+            throw "Windows release archive missing or empty: $zipPath"
+          }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -187,6 +200,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
+          NOTES=$(cat <<'EOF'
+          > **Pre-Release Notice — Design Stage / Host Simulation Only**
+          >
+          > - Verified via host simulation, virtual Feetech STS bus, and offline `127.0.0.1` protocol loopback only — **zero physical RWC-H1A hardware has been printed, energized, or field-tested yet**.
+          > - Physical serial/servo ports (`--serial`, `--feetech-port`, `--setup-motors`) remain locked unless `--mode hardware-armed` is explicitly passed.
+          > - Cloud VLM and remote policy APIs remain locked unless `--allow-paid-api` AND the provider API key environment variable (`OPENAI_API_KEY` / `GEMINI_API_KEY`) are explicitly provided.
+          >
+          > Verify downloaded archives against `SHA256SUMS` (`sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS`).
+          EOF
+          )
           gh release create "$TAG" release-assets/* \
             --title "rwc-pilot ${TAG}" \
+            --prerelease \
+            --notes "$NOTES" \
             --generate-notes
