@@ -55,6 +55,7 @@ sudo sh deploy/install.sh
 | `rwc_h1a/` | 上位机：守护进程 `robotd`、机器人逻辑 `robot`、安全层 `safety`、局域网接口 `server`、配对和令牌 `auth`、MCP 桥 `mcp_server`、命令行 `cli`、离线自检 `doctor`、底盘抬升点动 `bringup`、运动学 `kin`、面部屏链路 `face`、协议 `proto/`、模拟核心 `sim/` |
 | `firmware/h-core/` | 核心板固件（ESP32-S3）。`sh build.sh` 在电脑上编译并跑单元检查，另出一个“电脑上的核心板” `build-host/core_host` |
 | `firmware/head-display/` | 面部屏固件（320×240 横屏）。`sh build.sh` 在电脑上跑排版检查和协议对照 |
+| `firmware/hand-v1/` | V1 吸盘手参考固件（`STM32G030F6P6`，主机 I²C1 `0x40` + 私有 I²C2 `INA219` `0x45` + `XGZP6847A` + NTC + 失效安全常开阀）。`sh build.sh` 在电脑上跑单元检查与板级桩编译检查（仅主机仿真，未上真片） |
 | `manifests/` | 七个模块的清单（头、臂、底盘、夹爪、吸盘手、触控笔、通用腕座）。`build_manifests.py` 生成，固件表和对照向量都从这里来 |
 | `deploy/` | 安装脚本、systemd 服务、udev 规则 |
 | `docs/` | 五份文档，见下 |
@@ -78,7 +79,7 @@ sh tests/run_all.sh
 ```
 
 要指定 Python：`PYTHON=/path/to/python3 sh tests/run_all.sh`。需要 clang++ 或 g++（C++17）。
-包括：两块固件的单元检查（核心板 3054 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条），
+包括：三块固件的单元检查（核心板 3054 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条；V1 吸盘手参考固件 194 项与 STM32G030 桩编译检查），
 上位机 276 条用例（协议、断线重连、安全层、面部屏链路、停车规则、模拟核心、真固件接上位机、局域网接口两种对端）。
 
 ## 许可

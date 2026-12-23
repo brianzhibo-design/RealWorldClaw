@@ -263,7 +263,7 @@ rwc face-type F2
   - `halt` / `relax` 时核心板向 `0x05` 写 `0x02`（STOP；`hand-v1.json` `safe_state` 已同步为仅写 `0x05 = 0x02`）。
 - **两项重要硬件/软件现状提示**：
   1. **电磁阀常态与 `safe_state`**：`hand-v1.json` 与 BOM/图纸已对齐——二位三通电磁阀为**常态通大气**（通电接泵抽气、断电泄气），**12 V 断电（急停、拔出、eFuse 断开或 `pump_current_max` 断电）时会立即泄气放掉物体**；如需断电保压须改用单向阀+常闭泄气阀（未选用）。
-  2. **`V1` 板上 MCU 固件还没写**（原理图在 `hardware/humanoid-a/electronics/hand-v1-board/`），需另行实现上述寄存器与阀控逻辑。
+  2. **`V1` 板上参考固件与原理图现状**：控制板原理图（`hardware/humanoid-a/electronics/hand-v1-board/`，`V1-draft-0.2`）已通过 KiCad 10.0.9 ERC（`0 errors, 0 warnings`，无 PCB/Gerber/PnP），最小主机测试 C++17 参考固件位于 `firmware/hand-v1/`（194 项主机检查通过，尚未交叉编译或上真实 STM32G030 芯片实测）。
 
 ### 5.4 T1 触控笔（`RWC-TOOL-T1`，图 `04-200`）
 
@@ -430,7 +430,7 @@ rwc face-type F2
 3. **`P1` 称重梁量程**：核心板 `force_max = 20 N`，必须选用 **2 kg** 平行梁（`6×12×47 mm`），**不要选 1 kg**（会过载）。称重梁出厂标定流程待定。
 4. **软件与硬件/清单已知差异**：
    - **软指 `8 N` 封顶层级**：**已对齐**，`h-core` 固件 `effective_limit` 与上位机 `rwc_h1a/robot.py` 均在 `finray` 状态下将上限压至 `8 N`（详见 7.3 节）。
-   - **`V1` 电磁阀常态与 `safe_state`**：**已对齐**，`hand-v1.json` 明确标注 BOM 为常态通大气二位三通阀（12 V 断电立即泄气；如需断电保压须改用单向阀+常闭泄气阀，未选用）且 `safe_state` 仅写 `0x05 = 0x02`；`pump_current_max` 过流现会切断腕口 5 V/12 V 并置 `fault`。`V1` 板上 MCU 固件还没写（原理图已有，详见 5.3 节）。
+   - **`V1` 电磁阀常态与 `safe_state`**：**已对齐**，`hand-v1.json` 明确标注 BOM 为常态通大气二位三通阀（12 V 断电立即泄气；如需断电保压须改用单向阀+常闭泄气阀，未选用）且 `safe_state` 仅写 `0x05 = 0x02`；`pump_current_max` 过流现会切断腕口 5 V/12 V 并置 `fault`。`V1` 控制板原理图（`hand-v1-board`）与主机测试参考固件（`firmware/hand-v1/`）已入库，但尚未布 PCB 或在真实 STM32G030 芯片上验证（详见 5.3 节）。
    - **臂板 `TCA9534` `P4` 定义**：**已对齐**，`manifests/arm-h1a.json` 与 `h-core` 固件统一为腕口 12 V 使能；臂板原理图需加 `100 kΩ` 下拉确保上电复位断电（`RWC-H1A-PR-001` 第 10.3 节）。
    - **腕口 DET 硬件锁存**：核心板侧四个主口的硬件锁存已画进原理图；臂板上的腕口只有即时关断，没有锁存（`hardware/humanoid-a/electronics/arm-board/设计说明.md`）。在首件验证前建议断电换手。
    - **腕口插头旧图纸**：`RWC-H1-06-002` 旧版 H1 图纸走线腔封着 `1 mm` 隔膜，打印请用发布附件中已打通的 A 版 STL。
