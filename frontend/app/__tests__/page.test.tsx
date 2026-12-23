@@ -3,7 +3,7 @@ import { H1A_SPECS, formatRmb } from "@/lib/h1a-specs";
 import HomePage from "../page";
 
 describe("Home page", () => {
-  it("renders mission headline, honest design-stage status, and RWC-H1A specs", () => {
+  it("renders mission headline, honest design-stage status, and synced RWC-H1A specs", () => {
     render(<HomePage />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Give every\s*AI a body/i);
@@ -11,12 +11,24 @@ describe("Home page", () => {
     expect(screen.getAllByText(formatRmb(H1A_SPECS.bom.totalRmb)).length).toBeGreaterThan(0);
     expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
     expect(screen.getByText(/2×5-DOF arms · 2 grippers · 2 neck · 4 wheels/)).toBeInTheDocument();
-    expect(screen.getAllByText(/11\/11/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/10\/10/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/guard-board/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/hand-v1/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Rust Pilot/i).length).toBeGreaterThan(0);
     expect(screen.getByText("K1")).toBeInTheDocument();
     expect(screen.getByText("W-SHIM")).toBeInTheDocument();
     expect(screen.getByText("M1")).toBeInTheDocument();
-    expect(screen.getByText(/All 9 KiCad 10\+ schematic projects pass ERC/i)).toBeInTheDocument();
+    expect(screen.getByText(/Start with zero hardware/i)).toBeInTheDocument();
+    expect(screen.getByText(/Progressive entry ladder/i)).toBeInTheDocument();
+    expect(screen.getByText(/~¥450/)).toBeInTheDocument();
+    expect(screen.getByText(/~¥1,350/)).toBeInTheDocument();
+    expect(screen.getAllByText(/TRADEOFF-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/SENSE-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/STATUS-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/704 N/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/44\.7 g/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/LeRobot v3\.0 \/ v2\.0/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Robot smell & taste/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Distinct from H1A/i)).toBeInTheDocument();
   });
 
@@ -31,7 +43,9 @@ describe("Home page", () => {
 
     expect(zhBtn).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/让每个 AI\s*拥有身体/);
-    expect(screen.getByText(/尚无实物样机/)).toBeInTheDocument();
+    expect(screen.getAllByText(/尚无实物样机/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/零硬件 30 秒上手/)).toBeInTheDocument();
+    expect(screen.getByText(/四级渐进上手阶梯/)).toBeInTheDocument();
 
     fireEvent.click(enBtn);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Give every\s*AI a body/i);

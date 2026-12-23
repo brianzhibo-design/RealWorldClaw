@@ -7,6 +7,10 @@
  *   - hardware/humanoid-a/bom/bom.md
  *   - hardware/humanoid-a/calc/calc-results.json
  *   - hardware/humanoid-a/calc/calc-report.md
+ *   - hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md
+ *   - hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md
+ *   - hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md
+ *   - hardware/humanoid-a/bench-stage0/README.md
  *   - hardware/humanoid-a/electronics/README.md
  *   - hardware/humanoid-a/README.md
  *   - software/humanoid-a/README.md
@@ -58,25 +62,27 @@ export const H1A_SPECS = {
     defaultShoulderPitchCount: 2,
     defaultStandardServo: "ST3215",
     defaultStandardServoCount: 16,
+    payloadBaselineContG: 44.7,
     payloadContinuousG: 150,
     payloadShortDurationG: 300,
   },
 
   bom: {
-    totalRmb: 9471,
-    totalExactRmb: 9470.8,
+    totalRmb: 10282,
+    totalExactRmb: 10282.5,
     pagePricedRmb: 3396,
-    pagePricedPct: 35.9,
-    estimatedRmb: 6075,
-    estimatedPct: 64.1,
+    pagePricedPct: 33.0,
+    estimatedRmb: 6887,
+    estimatedPct: 67.0,
     dualS3UpgradeDeltaRmb: 1176,
-    dualS3UpgradeTotalRmb: 10646,
+    dualS3UpgradeTotalRmb: 11458,
+    a1a2UpgradeDeltaRmb: 1236,
     hardwareRows: 117,
     hardwarePcs: 1134,
     hardwarePendingHoleRows: 2,
     hardwarePendingHolePcs: 12,
-    cablesRows: 39,
-    cablesPcs: 53,
+    cablesRows: 41,
+    cablesPcs: 60,
   },
 
   printing: {
@@ -108,12 +114,13 @@ export const H1A_SPECS = {
     faceDisplay: "2.8″ 320×240 LCD",
     cameraCount: 3,
     cameraModel: "OV2735 2 MP",
-    boardEntriesTotal: 11,
-    boardEntriesDrafted: 11,
-    kicadProjectsCount: 9,
-    kicadComponentsCount: 893,
-    kicadNetsCount: 462,
-    ccBySaH1aSymLibs: 8,
+    boardEntriesTotal: 12,
+    boardEntriesDrafted: 12,
+    kicadVersion: "10.0.9",
+    kicadProjectsCount: 10,
+    kicadComponentsCount: 1040,
+    kicadNetsCount: 573,
+    ccBySaH1aSymLibs: 9,
   },
 
   bounds: {
@@ -123,15 +130,30 @@ export const H1A_SPECS = {
     peakConvectionBlockedLowC: 73.5,
     peakConvectionBlockedHighC: 76.2,
     petgTgRangeC: "70–80 °C",
+    armDropUnloadedN: 704,
+    armDropLoadedN: 907.7,
+    isoSkullLimitN: 130,
+    baselineContArmCeilingG: 44.7,
+    a1a2MaxLoadRatio: 1.25,
   },
 
   software: {
     manualsCount: 5,
     manifestsCount: 7,
     expressionsCount: 9,
+    firmwareSuitesCount: 4,
     simCommand: "python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now",
+    rustPilotSimCommand: "cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick",
+    rustPilotHeadlessMiB: 3.9,
+    rustPilotGuiMiB: 7.9,
     daemonPythonMin: "3.11",
     cliPythonMin: "3.9",
+  },
+
+  entryLadder: {
+    stage0aRmb: 450,
+    stage0bRmb: 1350,
+    stage0bSingleArmRmb: 740,
   },
 
   optionKits: {
