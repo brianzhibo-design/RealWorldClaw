@@ -280,7 +280,13 @@ class PtyCable:
             data = await r.read(4096)
             if not data:
                 return
-            os.write(self.master, data)
+            view = memoryview(data)
+            while view:
+                try:
+                    n = os.write(self.master, view)
+                    view = view[n:]
+                except BlockingIOError:
+                    await asyncio.sleep(0.002)
 
     def opened(self):
         """对方打开串口后关掉自己手里的从端：这样拔线（关主端）时对方才看得到挂断。"""
@@ -320,7 +326,8 @@ class TestSerial(LinkCase):
         await asyncio.sleep(0.6)                                     # 只有 PING 在跑：不能把“暂时没数据”当成断线
         self.assertNotIn("core_offline", self.names())
         self.assertTrue((await robot.call("look", {"yaw": 5, "pitch": 0}))["ok"])
-        n = len(os.listdir("/proc/self/fd"))
+        fd_dir = "/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd"
+        n = len(os.listdir(fd_dir))
         for k in range(2):
             robot.events.clear()
             self.cable.unplug()
@@ -329,7 +336,7 @@ class TestSerial(LinkCase):
             await self.cable.plug()
             await self.until(lambda: "core_online" in self.names(), 6.0, "插回来连上")
             self.assertTrue((await robot.call("look", {"yaw": 5.0 * k, "pitch": 0}))["ok"])
-        await self.until(lambda: len(os.listdir("/proc/self/fd")) <= n, 2.0, f"文件句柄回到 {n} 个")
+        await self.until(lambda: len(os.listdir(fd_dir)) <= n, 2.0, f"文件句柄回到 {n} 个")
 
 
 def free_port():

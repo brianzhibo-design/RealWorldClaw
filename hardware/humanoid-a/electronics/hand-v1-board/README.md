@@ -4,7 +4,7 @@
 
 RWC-H1A 选配 V1 吸盘手的控制板原理图（选配 **×1**，属 `flags=0x0E` 智能模块）。本板从腕口 B 面接收 `12 V / 5 V / ID / I²C`（不使用 USB 与 `BUS_SERVO`），提供 `DS28E07P+` 识别、`5 V → 3.33 V` 降压、`STM32G030F6P6` 智能模块 MCU（主机 I²C1 从机 `0x40`，含 500 ms 看门狗）、12 V 370 隔膜真空泵与 12 V **常开（常态通大气）**二位三通电磁阀低边 `AO3400A` MOSFET 驱动（`SS34` 续流）、仅测泵电流的高边 `INA219`（私有 I²C2 `0x45`）、`XGZP6847A` 表压真空传感器、泵体 NTC 温度采集与 SWD 调试口。
 
-> **重要未闭合项**：本版已按真实数据手册冻结全板原理图器件（`0 TBD-PINOUT`）并通过真实 KiCad `10.0.9` ERC，但 **V1 智能模块 `STM32G030F6P6` 固件尚未入库**，且尚未开展 PCB 布线、线束补录（`cables.csv`）与硬件实测。
+> **重要未闭合项**：本版已按真实数据手册冻结全板原理图器件（`0 TBD-PINOUT`）并通过真实 KiCad `10.0.9` ERC；最小主机测试参考固件位于 [`software/humanoid-a/firmware/hand-v1/`](../../../../software/humanoid-a/firmware/hand-v1/README.md)（194 项主机检查通过，**尚未交叉编译或上真实 `STM32G030F6P6` 芯片验证**），且尚未开展 PCB 布线、线束补录（`cables.csv`）与硬件实测。
 
 ## 文件清单
 
