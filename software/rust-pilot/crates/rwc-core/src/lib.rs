@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bench;
+pub mod feetech_bus;
 pub mod kin;
 pub mod loop_ctrl;
 pub mod recorder;
@@ -21,6 +22,12 @@ pub mod traj;
 pub mod transport;
 
 pub use bench::{format_report, run_benchmark, BenchReport, LatencySummary};
+#[cfg(feature = "serial")]
+pub use feetech_bus::SerialFeetechBus;
+pub use feetech_bus::{
+    list_serial_ports, run_sim_feetech_bench, FeetechBenchReport, FeetechBus, FeetechBusError,
+    FeetechDriver, ServoProfile, ServoTelemetry, VirtualFeetechBus,
+};
 pub use kin::Side;
 pub use loop_ctrl::{
     run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,

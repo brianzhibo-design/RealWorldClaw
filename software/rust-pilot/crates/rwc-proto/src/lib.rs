@@ -6,6 +6,7 @@
 
 pub mod cobs;
 pub mod crc;
+pub mod feetech;
 pub mod frame;
 pub mod ident;
 pub mod manifest;
