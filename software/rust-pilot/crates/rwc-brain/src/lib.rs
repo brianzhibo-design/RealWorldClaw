@@ -14,6 +14,7 @@ pub mod governance;
 pub mod lerobot;
 pub mod loopback;
 pub mod mcp;
+pub mod policy;
 pub mod skydive;
 pub mod terra;
 
@@ -36,14 +37,22 @@ pub use governance::{redact_secrets, utc_now_iso8601, AuditEntry, AuditLogger, P
 pub use lerobot::{
     export_lerobot_dataset, extract_action_vector, extract_observation_state, EpisodeExportSummary,
     FeatureStats, LeRobotError, LeRobotExportConfig, LeRobotExportReport, LeRobotFrameRecord,
-    TaskEntry, VectorStatsAcc, ACTION_DIM, ACTION_NAMES, LEROBOT_CHUNKS_SIZE,
-    LEROBOT_CODEBASE_VERSION, LEROBOT_IMAGE_KEY, LEROBOT_ROBOT_TYPE, OBS_STATE_DIM,
+    LeRobotVersion, TaskEntry, VectorStatsAcc, ACTION_DIM, ACTION_NAMES, LEROBOT_CHUNKS_SIZE,
+    LEROBOT_CODEBASE_VERSION, LEROBOT_DATA_FILES_SIZE_MB, LEROBOT_IMAGE_KEY, LEROBOT_ROBOT_TYPE,
+    LEROBOT_V2_VERSION, LEROBOT_V3_VERSION, LEROBOT_VIDEO_FILES_SIZE_MB, OBS_STATE_DIM,
     OBS_STATE_NAMES,
 };
 pub use loopback::{run_brain_loopback_smoke, BrainLoopbackReport};
 pub use mcp::{
     dynamic_tool_schemas, parse_tool_command, McpConfig, McpServer, TokenBucket, MAX_REQUEST_BYTES,
     SUPPORTED_MCP_VERSIONS,
+};
+pub use policy::{
+    apply_action_to_controller, run_policy_loopback_smoke, ActionChunk, ActionQueue,
+    ActionQueueConfig, HttpPolicyClient, PolicyError, PolicyLoopbackReport, PolicyObservation,
+    PolicySchema, QueueStepOutcome, SpliceStats, DEFAULT_ACTION_INTERVAL_MS,
+    DEFAULT_MAX_RELATIVE_BASE_MM_S, DEFAULT_MAX_RELATIVE_GRIPPER_MM,
+    DEFAULT_MAX_RELATIVE_TARGET_DEG, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 pub use skydive::{
     format_status_ribbon, key_to_command, KeyBinding, OverlayPalette, OverlaySpec, SkydiveBridge,

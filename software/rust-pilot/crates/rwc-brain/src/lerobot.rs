@@ -1,9 +1,11 @@
-//! Pure-Rust Hugging Face **LeRobot v2** dataset exporter for RealWorldClaw RWC-H1A.
+//! Pure-Rust Hugging Face **LeRobot v3.0 / v2.0** dataset exporter for RealWorldClaw RWC-H1A.
 //!
-//! Generates deterministic multi-episode host-simulated tabletop pick-and-place datasets
-//! (`meta/info.json`, `meta/tasks.jsonl`, `meta/episodes.jsonl`, `meta/stats.json`,
-//! `data/chunk-000/episode_XXXXXX.jsonl`, and optional `SimCameraSource` JPEG frames under
-//! `frames/chunk-000/observation.images.head_rgb/episode_XXXXXX/frame_YYYYYY.jpg`).
+//! Generates deterministic multi-episode host-simulated tabletop pick-and-place datasets:
+//! - **v3.0 (default)**: consolidated `data/chunk-000/file-000.jsonl`, `meta/episodes/chunk-000/file-000.jsonl`
+//!   (with `dataset_from_index`/`dataset_to_index`/`data/chunk_index`/`data/file_index`),
+//!   `meta/tasks.jsonl`, `meta/stats.json`, `meta/info.json` (`codebase_version: "v3.0"`), and optional
+//!   `SimCameraSource` JPEG frames under `frames/chunk-000/observation.images.head_rgb/episode_XXXXXX/`.
+//! - **v2.0 (legacy compat)**: per-episode `data/chunk-000/episode_XXXXXX.jsonl` and `meta/episodes.jsonl`.
 //!
 //! Strictly `#![forbid(unsafe_code)]` with zero Arrow/C++ dependencies.
 //! **Host simulation only**: zero physical RWC-H1A hardware has been built or tested.
@@ -23,12 +25,35 @@ use serde_json::{json, Value};
 
 use crate::camera::{is_valid_jpeg, FrameSource, SimCameraSource, SIM_CAM_HEIGHT, SIM_CAM_WIDTH};
 
-pub const LEROBOT_CODEBASE_VERSION: &str = "v2.0";
+pub const LEROBOT_V2_VERSION: &str = "v2.0";
+pub const LEROBOT_V3_VERSION: &str = "v3.0";
+pub const LEROBOT_CODEBASE_VERSION: &str = LEROBOT_V3_VERSION;
 pub const LEROBOT_ROBOT_TYPE: &str = "rwc_h1a";
 pub const LEROBOT_CHUNKS_SIZE: usize = 1000;
+pub const LEROBOT_DATA_FILES_SIZE_MB: u32 = 100;
+pub const LEROBOT_VIDEO_FILES_SIZE_MB: u32 = 200;
 pub const LEROBOT_IMAGE_KEY: &str = "observation.images.head_rgb";
 pub const OBS_STATE_DIM: usize = 25;
 pub const ACTION_DIM: usize = 17;
+
+/// Target Hugging Face LeRobot dataset format version.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LeRobotVersion {
+    /// Legacy v2.0 layout (one file per episode + `meta/episodes.jsonl`).
+    V2,
+    /// Current v3.0 layout (consolidated chunked data + `meta/episodes/chunk-XXX/file-YYY.jsonl`).
+    #[default]
+    V3,
+}
+
+impl LeRobotVersion {
+    pub const fn codebase_version(self) -> &'static str {
+        match self {
+            Self::V2 => LEROBOT_V2_VERSION,
+            Self::V3 => LEROBOT_V3_VERSION,
+        }
+    }
+}
 
 pub const OBS_STATE_NAMES: [&str; OBS_STATE_DIM] = [
     "left_arm_s1_deg",
@@ -85,6 +110,7 @@ pub struct LeRobotExportConfig {
     pub fps: u32,
     pub sim_hz: u32,
     pub with_frames: bool,
+    pub version: LeRobotVersion,
 }
 
 impl LeRobotExportConfig {
@@ -95,6 +121,7 @@ impl LeRobotExportConfig {
             fps: 20,
             sim_hz: DEFAULT_HZ,
             with_frames: false,
+            version: LeRobotVersion::V3,
         }
     }
 }
@@ -229,12 +256,18 @@ pub struct TaskEntry {
     pub task: String,
 }
 
-/// One row written to `meta/episodes.jsonl`.
+/// One row written to `meta/episodes.jsonl` (v2.0) or `meta/episodes/chunk-000/file-000.jsonl` (v3.0).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EpisodeExportSummary {
     pub episode_index: u64,
     pub tasks: Vec<String>,
     pub length: u64,
+    pub dataset_from_index: u64,
+    pub dataset_to_index: u64,
+    #[serde(rename = "data/chunk_index")]
+    pub data_chunk_index: u64,
+    #[serde(rename = "data/file_index")]
+    pub data_file_index: u64,
     pub block_id: String,
     pub cube_offset_mm: [f64; 2],
     pub success: bool,
@@ -346,7 +379,7 @@ fn task_prompt_for_block(block_id: &str) -> String {
 }
 
 /// Run `cfg.episodes` deterministic host-simulated tabletop pick-and-place episodes and write
-/// a standard Hugging Face LeRobot v2 dataset directory under `cfg.out_dir`.
+/// a Hugging Face LeRobot dataset directory (`v3.0` default or `v2.0` compat) under `cfg.out_dir`.
 pub fn export_lerobot_dataset(
     cfg: &LeRobotExportConfig,
 ) -> Result<LeRobotExportReport, LeRobotError> {
@@ -372,6 +405,9 @@ pub fn export_lerobot_dataset(
     let mut task_to_idx: BTreeMap<String, u64> = BTreeMap::new();
     let mut episode_summaries = Vec::with_capacity(episodes_n);
 
+    // For v3.0, consolidate episodes within each chunk into `data/chunk-{chunk:03}/file-000.jsonl`.
+    let mut v3_chunk_writers: BTreeMap<usize, BufWriter<File>> = BTreeMap::new();
+
     let block_cycle = ["red_cube", "teal_cube", "amber_cube"];
     let mut global_index = 0u64;
     let mut total_jpeg_frames = 0u64;
@@ -381,6 +417,7 @@ pub fn export_lerobot_dataset(
     for ep in 0..episodes_n {
         let ep_u64 = ep as u64;
         let chunk = ep / LEROBOT_CHUNKS_SIZE;
+        let ep_from_index = global_index;
         let block_id = block_cycle[ep % block_cycle.len()];
         let (dx_mm, dy_mm) = EPISODE_OFFSETS_MM[ep % EPISODE_OFFSETS_MM.len()];
         let task_str = task_prompt_for_block(block_id);
@@ -503,24 +540,49 @@ pub fn export_lerobot_dataset(
             last.next_done = true;
         }
 
-        // Write episode JSONL and update exact statistics.
+        // Write episode rows (consolidated chunk file for v3.0, per-episode file for v2.0) and update stats.
         let chunk_dir = cfg.out_dir.join("data").join(format!("chunk-{chunk:03}"));
         fs::create_dir_all(&chunk_dir)?;
-        let ep_file = File::create(chunk_dir.join(format!("episode_{ep:06}.jsonl")))?;
-        let mut writer = BufWriter::new(ep_file);
-        for rec in &records {
-            obs_acc.push(&rec.observation_state);
-            act_acc.push(&rec.action);
-            ts_acc.push(&[rec.timestamp]);
-            fidx_acc.push(&[rec.frame_index as f64]);
-            eidx_acc.push(&[rec.episode_index as f64]);
-            gidx_acc.push(&[rec.index as f64]);
-            tidx_acc.push(&[rec.task_index as f64]);
-            serde_json::to_writer(&mut writer, rec)
-                .map_err(|e| LeRobotError::Codec(e.to_string()))?;
-            writer.write_all(b"\n")?;
+        match cfg.version {
+            LeRobotVersion::V3 => {
+                let writer = match v3_chunk_writers.entry(chunk) {
+                    std::collections::btree_map::Entry::Occupied(o) => o.into_mut(),
+                    std::collections::btree_map::Entry::Vacant(v) => {
+                        let f = File::create(chunk_dir.join("file-000.jsonl"))?;
+                        v.insert(BufWriter::new(f))
+                    }
+                };
+                for rec in &records {
+                    obs_acc.push(&rec.observation_state);
+                    act_acc.push(&rec.action);
+                    ts_acc.push(&[rec.timestamp]);
+                    fidx_acc.push(&[rec.frame_index as f64]);
+                    eidx_acc.push(&[rec.episode_index as f64]);
+                    gidx_acc.push(&[rec.index as f64]);
+                    tidx_acc.push(&[rec.task_index as f64]);
+                    serde_json::to_writer(&mut *writer, rec)
+                        .map_err(|e| LeRobotError::Codec(e.to_string()))?;
+                    writer.write_all(b"\n")?;
+                }
+            }
+            LeRobotVersion::V2 => {
+                let ep_file = File::create(chunk_dir.join(format!("episode_{ep:06}.jsonl")))?;
+                let mut writer = BufWriter::new(ep_file);
+                for rec in &records {
+                    obs_acc.push(&rec.observation_state);
+                    act_acc.push(&rec.action);
+                    ts_acc.push(&[rec.timestamp]);
+                    fidx_acc.push(&[rec.frame_index as f64]);
+                    eidx_acc.push(&[rec.episode_index as f64]);
+                    gidx_acc.push(&[rec.index as f64]);
+                    tidx_acc.push(&[rec.task_index as f64]);
+                    serde_json::to_writer(&mut writer, rec)
+                        .map_err(|e| LeRobotError::Codec(e.to_string()))?;
+                    writer.write_all(b"\n")?;
+                }
+                writer.flush()?;
+            }
         }
-        writer.flush()?;
 
         let final_snap = ctrl.snapshot();
         let blk = final_snap.scene.blocks.iter().find(|b| b.id == block_id);
@@ -539,6 +601,10 @@ pub fn export_lerobot_dataset(
             episode_index: ep_u64,
             tasks: vec![task_str],
             length: records.len() as u64,
+            dataset_from_index: ep_from_index,
+            dataset_to_index: global_index,
+            data_chunk_index: chunk as u64,
+            data_file_index: 0,
             block_id: block_id.to_owned(),
             cube_offset_mm: [dx_mm, dy_mm],
             success: ep_success,
@@ -547,6 +613,10 @@ pub fn export_lerobot_dataset(
             blocks_in_bin: final_snap.scene.blocks_in_bin,
             simulation: true,
         });
+    }
+
+    for mut w in v3_chunk_writers.into_values() {
+        w.flush()?;
     }
 
     // Write meta/tasks.jsonl
@@ -564,14 +634,28 @@ pub fn export_lerobot_dataset(
         w.flush()?;
     }
 
-    // Write meta/episodes.jsonl
-    {
-        let mut w = BufWriter::new(File::create(meta_dir.join("episodes.jsonl"))?);
-        for ep in &episode_summaries {
-            serde_json::to_writer(&mut w, ep).map_err(|e| LeRobotError::Codec(e.to_string()))?;
-            w.write_all(b"\n")?;
+    // Write episode metadata: v3.0 -> meta/episodes/chunk-000/file-000.jsonl, v2.0 -> meta/episodes.jsonl
+    match cfg.version {
+        LeRobotVersion::V3 => {
+            let ep_chunk_dir = meta_dir.join("episodes").join("chunk-000");
+            fs::create_dir_all(&ep_chunk_dir)?;
+            let mut w = BufWriter::new(File::create(ep_chunk_dir.join("file-000.jsonl"))?);
+            for ep in &episode_summaries {
+                serde_json::to_writer(&mut w, ep)
+                    .map_err(|e| LeRobotError::Codec(e.to_string()))?;
+                w.write_all(b"\n")?;
+            }
+            w.flush()?;
         }
-        w.flush()?;
+        LeRobotVersion::V2 => {
+            let mut w = BufWriter::new(File::create(meta_dir.join("episodes.jsonl"))?);
+            for ep in &episode_summaries {
+                serde_json::to_writer(&mut w, ep)
+                    .map_err(|e| LeRobotError::Codec(e.to_string()))?;
+                w.write_all(b"\n")?;
+            }
+            w.flush()?;
+        }
     }
 
     // Write meta/stats.json (deterministic BTreeMap key order).
@@ -639,38 +723,83 @@ pub fn export_lerobot_dataset(
         );
     }
 
-    let frames_path = if cfg.with_frames {
-        Value::String(
-            "frames/chunk-{episode_chunk:03d}/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
-                .to_owned(),
-        )
-    } else {
-        Value::Null
+    let codebase_version = cfg.version.codebase_version();
+    let info = match cfg.version {
+        LeRobotVersion::V3 => {
+            let frames_path = if cfg.with_frames {
+                Value::String(
+                    "frames/chunk-{chunk_index:03d}/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
+                        .to_owned(),
+                )
+            } else {
+                Value::Null
+            };
+            let video_path = if cfg.with_frames {
+                Value::String(
+                    "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4"
+                        .to_owned(),
+                )
+            } else {
+                Value::Null
+            };
+            json!({
+                "codebase_version": codebase_version,
+                "robot_type": LEROBOT_ROBOT_TYPE,
+                "simulation": true,
+                "simulation_notice": "Host-simulated tabletop rollouts (--sim); zero physical RWC-H1A hardware built or tested.",
+                "fps": fps,
+                "sim_physics_hz": sim_hz,
+                "total_episodes": episodes_n,
+                "total_frames": global_index,
+                "total_tasks": tasks_ordered.len(),
+                "total_chunks": total_chunks,
+                "chunks_size": LEROBOT_CHUNKS_SIZE,
+                "data_files_size_in_mb": LEROBOT_DATA_FILES_SIZE_MB,
+                "video_files_size_in_mb": LEROBOT_VIDEO_FILES_SIZE_MB,
+                "splits": {"train": format!("0:{episodes_n}")},
+                "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+                "raw_data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.jsonl",
+                "episodes_path": "meta/episodes/chunk-{chunk_index:03d}/file-{file_index:03d}.jsonl",
+                "frames_path": frames_path,
+                "video_path": video_path,
+                "features": features,
+            })
+        }
+        LeRobotVersion::V2 => {
+            let frames_path = if cfg.with_frames {
+                Value::String(
+                    "frames/chunk-{episode_chunk:03d}/{image_key}/episode_{episode_index:06d}/frame_{frame_index:06d}.jpg"
+                        .to_owned(),
+                )
+            } else {
+                Value::Null
+            };
+            json!({
+                "codebase_version": codebase_version,
+                "robot_type": LEROBOT_ROBOT_TYPE,
+                "simulation": true,
+                "simulation_notice": "Host-simulated tabletop rollouts (--sim); zero physical RWC-H1A hardware built or tested.",
+                "fps": fps,
+                "sim_physics_hz": sim_hz,
+                "total_episodes": episodes_n,
+                "total_frames": global_index,
+                "total_tasks": tasks_ordered.len(),
+                "total_chunks": total_chunks,
+                "chunks_size": LEROBOT_CHUNKS_SIZE,
+                "splits": {"train": format!("0:{episodes_n}")},
+                "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.jsonl",
+                "frames_path": frames_path,
+                "video_path": Value::Null,
+                "features": features,
+            })
+        }
     };
-    let info = json!({
-        "codebase_version": LEROBOT_CODEBASE_VERSION,
-        "robot_type": LEROBOT_ROBOT_TYPE,
-        "simulation": true,
-        "simulation_notice": "Host-simulated tabletop rollouts (--sim); zero physical RWC-H1A hardware built or tested.",
-        "fps": fps,
-        "sim_physics_hz": sim_hz,
-        "total_episodes": episodes_n,
-        "total_frames": global_index,
-        "total_tasks": tasks_ordered.len(),
-        "total_chunks": total_chunks,
-        "chunks_size": LEROBOT_CHUNKS_SIZE,
-        "splits": {"train": format!("0:{episodes_n}")},
-        "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.jsonl",
-        "frames_path": frames_path,
-        "video_path": Value::Null,
-        "features": features,
-    });
     write_pretty_json(&meta_dir.join("info.json"), &info)?;
 
     Ok(LeRobotExportReport {
         mode: "host-simulation (--sim; zero physical RWC-H1A hardware)".to_owned(),
         out_dir: cfg.out_dir.to_string_lossy().into_owned(),
-        codebase_version: LEROBOT_CODEBASE_VERSION.to_owned(),
+        codebase_version: codebase_version.to_owned(),
         robot_type: LEROBOT_ROBOT_TYPE.to_owned(),
         fps,
         sim_hz,
@@ -763,6 +892,7 @@ mod tests {
             fps: 20,
             sim_hz: 200,
             with_frames: true,
+            version: LeRobotVersion::V2,
         };
         let cfg_b = LeRobotExportConfig {
             out_dir: dir_b.clone(),
@@ -897,6 +1027,94 @@ mod tests {
                 fs::read(dir_a.join(rel)).unwrap(),
                 fs::read(dir_b.join(rel)).unwrap(),
                 "determinism mismatch on {rel}"
+            );
+        }
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn lerobot_v3_export_consolidated_chunks_episodes_and_determinism() {
+        let base = std::env::temp_dir().join(format!("rwc-lerobot-v3-test-{}", std::process::id()));
+        let dir_a = base.join("v3_a");
+        let dir_b = base.join("v3_b");
+        let _ = fs::remove_dir_all(&base);
+
+        let cfg_a = LeRobotExportConfig {
+            out_dir: dir_a.clone(),
+            episodes: 2,
+            fps: 20,
+            sim_hz: 200,
+            with_frames: true,
+            version: LeRobotVersion::V3,
+        };
+        let cfg_b = LeRobotExportConfig {
+            out_dir: dir_b.clone(),
+            ..cfg_a.clone()
+        };
+
+        let rep_a = export_lerobot_dataset(&cfg_a).unwrap();
+        let rep_b = export_lerobot_dataset(&cfg_b).unwrap();
+        assert!(rep_a.all_episodes_succeeded);
+        assert_eq!(rep_a.codebase_version, "v3.0");
+        assert_eq!(rep_a.total_episodes, 2);
+        assert_eq!(rep_a.total_frames, rep_b.total_frames);
+
+        let info: Value =
+            serde_json::from_str(&fs::read_to_string(dir_a.join("meta/info.json")).unwrap())
+                .unwrap();
+        assert_eq!(info["codebase_version"], "v3.0");
+        assert_eq!(info["data_files_size_in_mb"], 100);
+        assert_eq!(info["video_files_size_in_mb"], 200);
+        assert_eq!(info["chunks_size"], 1000);
+        assert_eq!(
+            info["data_path"],
+            "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet"
+        );
+        assert_eq!(
+            info["video_path"],
+            "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4"
+        );
+
+        let ep_lines: Vec<Value> =
+            fs::read_to_string(dir_a.join("meta/episodes/chunk-000/file-000.jsonl"))
+                .unwrap()
+                .lines()
+                .map(|l| serde_json::from_str(l).unwrap())
+                .collect();
+        assert_eq!(ep_lines.len(), 2);
+        assert_eq!(ep_lines[0]["dataset_from_index"], 0);
+        let ep0_len = ep_lines[0]["length"].as_u64().unwrap();
+        assert_eq!(ep_lines[0]["dataset_to_index"], ep0_len);
+        assert_eq!(ep_lines[0]["data/chunk_index"], 0);
+        assert_eq!(ep_lines[0]["data/file_index"], 0);
+        assert_eq!(ep_lines[1]["dataset_from_index"], ep0_len);
+        assert_eq!(ep_lines[1]["dataset_to_index"], rep_a.total_frames);
+
+        let data_rows: Vec<LeRobotFrameRecord> =
+            fs::read_to_string(dir_a.join("data/chunk-000/file-000.jsonl"))
+                .unwrap()
+                .lines()
+                .map(|l| serde_json::from_str(l).unwrap())
+                .collect();
+        assert_eq!(data_rows.len() as u64, rep_a.total_frames);
+        for (i, row) in data_rows.iter().enumerate() {
+            assert_eq!(row.index, i as u64);
+        }
+        assert!(data_rows[(ep0_len - 1) as usize].next_done);
+        assert!(data_rows.last().unwrap().next_done);
+
+        for rel in [
+            "meta/info.json",
+            "meta/tasks.jsonl",
+            "meta/episodes/chunk-000/file-000.jsonl",
+            "meta/stats.json",
+            "data/chunk-000/file-000.jsonl",
+        ] {
+            assert_eq!(
+                fs::read(dir_a.join(rel)).unwrap(),
+                fs::read(dir_b.join(rel)).unwrap(),
+                "v3 determinism mismatch on {rel}"
             );
         }
 
