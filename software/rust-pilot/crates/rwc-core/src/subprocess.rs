@@ -26,33 +26,48 @@ pub struct SubprocessTransport {
     sys_arm: bool,
 }
 
+struct ChildGuard(Option<Child>);
+
+impl ChildGuard {
+    fn take(mut self) -> Child {
+        self.0.take().expect("child guard already disarmed")
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if let Some(mut c) = self.0.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
 impl SubprocessTransport {
     /// Spawn `hcore_bin` (compiled `firmware/h-core/test/host_main.cpp`) and connect its sockets.
     pub fn spawn(hcore_bin: &Path) -> Result<Self, TransportError> {
-        let mut child = Command::new(hcore_bin)
+        let child = Command::new(hcore_bin)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()?;
+        let mut guard = ChildGuard(Some(child));
 
-        let stdout = child
-            .stdout
-            .take()
+        let stdout = guard
+            .0
+            .as_mut()
+            .and_then(|c| c.stdout.take())
             .ok_or_else(|| TransportError::Protocol("missing child stdout".to_owned()))?;
         let mut reader = BufReader::new(stdout);
         let mut line = String::new();
         let n = reader.read_line(&mut line)?;
         if n == 0 {
-            let _ = child.kill();
-            let _ = child.wait();
             return Err(TransportError::Protocol(
                 "h-core host binary exited before announcing ports".to_owned(),
             ));
         }
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() != 3 || parts[0] != "RWC-FW-HOST" {
-            let _ = child.kill();
-            let _ = child.wait();
             return Err(TransportError::Protocol(format!(
                 "unexpected h-core banner: {}",
                 line.trim()
@@ -77,7 +92,7 @@ impl SubprocessTransport {
         let ctrl_reader = BufReader::new(ctrl_stream.try_clone()?);
 
         Ok(Self {
-            child,
+            child: guard.take(),
             frame_stream,
             ctrl_stream,
             ctrl_reader,

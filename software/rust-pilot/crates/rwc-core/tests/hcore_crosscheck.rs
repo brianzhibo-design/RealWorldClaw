@@ -2,11 +2,12 @@
 //!
 //! That is the real firmware logic with simulated servos, power and buttons, not real hardware.
 //! Build it with `sh software/humanoid-a/firmware/h-core/build.sh`, then run:
-//! `RWC_HCORE_BIN=/path/to/core_host cargo test -p rwc-core --test hcore_crosscheck -- --ignored`
+//! `RWC_CORE_HOST_BIN=/path/to/core_host cargo test -p rwc-core --test hcore_crosscheck -- --ignored`
+//! (Also honors `RWC_HCORE_BIN`.)
 
 #![forbid(unsafe_code)]
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,33 +18,70 @@ use rwc_core::{
 };
 use rwc_proto::{find_by_key, msg, parse_record, Frame, MpVal, MsgType};
 
+fn resolve_core_host_bin() -> PathBuf {
+    if let Ok(p) = std::env::var("RWC_CORE_HOST_BIN") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    if let Ok(p) = std::env::var("RWC_HCORE_BIN") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
+        }
+    }
+    panic!("RWC_CORE_HOST_BIN (or RWC_HCORE_BIN) must be set to compiled core_host binary");
+}
+
 fn wait_for<F: Fn(&rwc_proto::Frame) -> bool>(
     t: &mut SubprocessTransport,
     timeout: Duration,
+    seq: &mut u16,
     pred: F,
 ) -> Option<rwc_proto::Frame> {
     let deadline = Instant::now() + timeout;
+    let mut last_ping = Instant::now();
     while Instant::now() < deadline {
         for fr in t.poll_frames().expect("poll_frames") {
             if pred(&fr) {
                 return Some(fr);
             }
         }
+        if last_ping.elapsed() >= Duration::from_millis(200) {
+            *seq = seq.wrapping_add(1);
+            let _ = t.send_frame(&msg::ping(*seq, 777));
+            last_ping = Instant::now();
+        }
         thread::sleep(Duration::from_millis(5));
     }
     None
 }
 
+fn sleep_with_keepalive(t: &mut SubprocessTransport, seq: &mut u16, dur: Duration) {
+    let deadline = Instant::now() + dur;
+    while Instant::now() < deadline {
+        *seq = seq.wrapping_add(1);
+        let _ = t.send_frame(&msg::ping(*seq, 888));
+        let _ = t.poll_frames();
+        thread::sleep(Duration::from_millis(30));
+    }
+}
+
 #[test]
-#[ignore = "requires compiled h-core core_host binary in RWC_HCORE_BIN"]
-fn cross_check_real_hcore_host_main() {
-    let bin = std::env::var("RWC_HCORE_BIN").expect("RWC_HCORE_BIN must be set");
+#[ignore = "requires compiled h-core core_host binary in RWC_CORE_HOST_BIN (or RWC_HCORE_BIN)"]
+fn hcore_crosscheck_live_host_main() {
+    let bin = resolve_core_host_bin();
+    assert!(
+        bin.is_file(),
+        "core_host binary not found at {}",
+        bin.display()
+    );
     let mut t = SubprocessTransport::spawn(Path::new(&bin)).expect("spawn core_host");
+    let mut seq = 1u16;
 
     // 1. HELLO / HELLO_ACK
-    t.send_frame(&msg::hello(1, "rwc-pilot-test", "0.1.0"))
+    t.send_frame(&msg::hello(seq, "rwc-pilot-e2e", "0.1.0"))
         .expect("send HELLO");
-    let ack = wait_for(&mut t, Duration::from_secs(2), |f| {
+    let ack = wait_for(&mut t, Duration::from_secs(2), &mut seq, |f| {
         f.kind() == Some(MsgType::HelloAck)
     })
     .expect("HELLO_ACK");
@@ -54,8 +92,9 @@ fn cross_check_real_hcore_host_main() {
     assert_eq!(ack.payload.get("ports").and_then(MpVal::as_i64), Some(6));
 
     // 2. PING / PONG
-    t.send_frame(&msg::ping(2, 999_111)).expect("send PING");
-    let pong = wait_for(&mut t, Duration::from_secs(1), |f| {
+    seq += 1;
+    t.send_frame(&msg::ping(seq, 999_111)).expect("send PING");
+    let pong = wait_for(&mut t, Duration::from_secs(1), &mut seq, |f| {
         f.kind() == Some(MsgType::Pong)
     })
     .expect("PONG");
@@ -79,7 +118,6 @@ fn cross_check_real_hcore_host_main() {
     }
 
     // Wait for primary ports to finish 1-Wire scan + 5V/12V power-up, keeping link alive.
-    let mut seq = 10u16;
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         assert!(
@@ -124,7 +162,7 @@ fn cross_check_real_hcore_host_main() {
     // 4. LIST_PORTS & GET_IDENTITY on port 5 (tool-g1, 0x1104)
     seq += 1;
     t.send_frame(&msg::list_ports(seq)).unwrap();
-    let ports_fr = wait_for(&mut t, Duration::from_secs(1), |f| {
+    let ports_fr = wait_for(&mut t, Duration::from_secs(1), &mut seq, |f| {
         f.kind() == Some(MsgType::Ports)
     })
     .expect("PORTS");
@@ -138,7 +176,7 @@ fn cross_check_real_hcore_host_main() {
 
     seq += 1;
     t.send_frame(&msg::get_identity(seq, 5)).unwrap();
-    let id_fr = wait_for(&mut t, Duration::from_secs(1), |f| {
+    let id_fr = wait_for(&mut t, Duration::from_secs(1), &mut seq, |f| {
         f.kind() == Some(MsgType::Identity)
     })
     .expect("IDENTITY");
@@ -148,26 +186,96 @@ fn cross_check_real_hcore_host_main() {
     assert_eq!(parsed.product_id, 0x1104);
     assert_eq!(parsed.manifest_digest, g1.digest);
 
-    // 5. E-STOP + release + PORT_CTRL resume + physical confirm button simulation.
+    // 5. INA219 (0x45) optional `core.ibat_ma` telemetry + graceful ADC fallback.
+    assert_eq!(t.control_cmd("ina219 1 11880 2450").unwrap(), "ok");
+    sleep_with_keepalive(&mut t, &mut seq, Duration::from_millis(160));
+    seq += 1;
+    t.send_frame(&msg::list_ports(seq)).unwrap();
+    let ina_fr = wait_for(&mut t, Duration::from_secs(1), &mut seq, |f| {
+        f.kind() == Some(MsgType::Ports)
+    })
+    .expect("PORTS with INA219");
+    let core_ina = ina_fr.payload.get("core").expect("core map");
+    let vbat = core_ina.get("vbat").and_then(MpVal::as_f64).unwrap();
+    let ibat = core_ina.get("ibat_ma").and_then(MpVal::as_i64);
+    assert!((vbat - 11.88).abs() < 0.08, "unexpected INA219 vbat={vbat}");
+    let ibat_val = ibat.expect("expected optional core.ibat_ma when INA219 online");
+    assert!(
+        (ibat_val - 2450).abs() <= 10,
+        "unexpected quantized ibat_ma={ibat_val}"
+    );
+
+    assert_eq!(t.control_cmd("ina219 0").unwrap(), "ok");
+    sleep_with_keepalive(&mut t, &mut seq, Duration::from_millis(160));
+    seq += 1;
+    t.send_frame(&msg::list_ports(seq)).unwrap();
+    let adc_fr = wait_for(&mut t, Duration::from_secs(1), &mut seq, |f| {
+        f.kind() == Some(MsgType::Ports)
+    })
+    .expect("PORTS after INA219 fallback");
+    assert!(
+        adc_fr
+            .payload
+            .get("core")
+            .and_then(|c| c.get("ibat_ma"))
+            .is_none(),
+        "expected core.ibat_ma omitted after INA219 NACK"
+    );
+
+    // 6. E-STOP + release + PORT_CTRL resume + confirm button + staggered rearm_ports (~220 ms).
     assert_eq!(t.control_cmd("estop 1").unwrap(), "ok");
     thread::sleep(Duration::from_millis(40));
-    assert!(t.control_cmd("state").unwrap().contains("safe=2"));
+    let st_estop = t.control_cmd("state").unwrap();
+    assert!(st_estop.contains("safe=2"), "state={st_estop}");
+    assert!(st_estop.contains("out=000000"), "state={st_estop}");
     assert_eq!(t.control_cmd("estop 0").unwrap(), "ok");
+
+    seq += 1;
+    t.send_frame(&msg::ping(seq, 500)).unwrap();
     seq += 1;
     t.send_frame(&msg::port_ctrl_resume(seq)).unwrap();
     thread::sleep(Duration::from_millis(30));
     assert_eq!(t.control_cmd("confirm").unwrap(), "ok");
-    // core_host holds confirm button for 120 ms; firmware acts on release edge.
-    let resumed = wait_for(&mut t, Duration::from_secs(1), |f| {
+
+    // Confirm hold (120 ms) + staggered 6-port rearm (~220 ms) completes well inside 2 s.
+    let resumed = wait_for(&mut t, Duration::from_secs(2), &mut seq, |f| {
         f.kind() == Some(MsgType::PortCtrl)
             && f.payload.get("op").and_then(MpVal::as_str) == Some("resume")
             && f.payload.get("code").and_then(MpVal::as_i64) == Some(0)
     });
     assert!(
         resumed.is_some(),
-        "expected resume ack after confirm release"
+        "expected resume ack after confirm release and staggered rearm"
     );
+    let st_resumed = t.control_cmd("state").unwrap();
+    assert!(st_resumed.contains("safe=0"), "state={st_resumed}");
+    assert!(
+        st_resumed.contains("ports=ready,ready,ready,ready,ready,ready"),
+        "state={st_resumed}"
+    );
+    assert!(st_resumed.contains("out=111111"), "state={st_resumed}");
     assert_eq!(t.frame_errors(), 0);
+    drop(t);
+
+    // 7. End-to-end Controller + SubprocessTransport ingesting live INA219 `core.ibat_ma`.
+    let mut t2 = SubprocessTransport::spawn(Path::new(&bin)).expect("spawn core_host #2");
+    assert_eq!(t2.control_cmd("ina219 1 12120 1850").unwrap(), "ok");
+    thread::sleep(Duration::from_millis(160));
+    let mut ctrl = Controller::new(Box::new(t2), SafetyLimits::default(), 200);
+    ctrl.connect().expect("Controller connect to core_host");
+    let snap = ctrl.snapshot();
+    let ma = snap
+        .ibat_ma
+        .expect("Controller did not observe INA219 core.ibat_ma from live core_host");
+    assert!(
+        (ma - 1850).abs() <= 10,
+        "unexpected Controller ibat_ma={ma}"
+    );
+    assert!(
+        (snap.vbat_v - 12.12).abs() < 0.08,
+        "unexpected Controller vbat={}",
+        snap.vbat_v
+    );
 }
 
 // ---- The whole pilot on the real firmware logic
@@ -214,7 +322,7 @@ const THERE_DEG: f64 = 5.1;
 impl Core {
     /// Start the firmware with a complete robot.
     fn boot() -> Self {
-        let bin = std::env::var("RWC_HCORE_BIN").expect("RWC_HCORE_BIN must be set");
+        let bin = resolve_core_host_bin();
         let fw = SubprocessTransport::spawn(Path::new(&bin)).expect("spawn core_host");
         let core = Self(Arc::new(Mutex::new(Line { fw, moves_sent: 0 })));
         let modules = [

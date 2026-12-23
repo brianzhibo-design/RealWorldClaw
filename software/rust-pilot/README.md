@@ -209,8 +209,11 @@ cargo test -p rwc-core --features serial --lib --locked   # serial line over a p
 
 # Against the real firmware logic, compiled for this computer (runs in real time, about 25 s):
 sh ../humanoid-a/firmware/h-core/build.sh
-RWC_HCORE_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" \
+RWC_CORE_HOST_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" \
   cargo test -p rwc-core --test hcore_crosscheck --locked -- --ignored
+# Fast single-test wire + INA219 + staggered-rearm E2E (also enforced by the `Rust-C++ E2E` CI job; also accepts RWC_HCORE_BIN):
+RWC_CORE_HOST_BIN=/path/to/core_host \
+  cargo test --manifest-path Cargo.toml -p rwc-core --locked -- --ignored hcore_crosscheck --nocapture
 ```
 
 The last command checks the behaviour described in [Readings, Faults & Resume](#readings-faults--resume--实测故障与恢复) with blocked, silent and overheated servos, a missing confirm press and a core that stops. It needs an `h-core` that reports lost servos (`servo_lost`).
