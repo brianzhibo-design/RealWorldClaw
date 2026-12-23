@@ -8,7 +8,7 @@
 
 struct SimWorld {
   static constexpr double PI = 3.14159265358979323846, AXIS = 225.0, DIAG = 245.0;   // 底盘连防撞圈的外形：八边形
-  static constexpr double EDGE_U = 258.0, EDGE_V = 63.0;                              // 边沿传感器看地面的落点
+  static constexpr double EDGE_U = 276.0, EDGE_V = 63.0;                              // 边沿传感器（外倾 40°）看地面的落点
   enum : int { SEEN = 1, TOUCH = 2, OVERHEAD = 4 };
   struct Thing { double x, y, r; int kind; };
   struct Void { double nx, ny, c; };                       // nx·x + ny·y > c 的地方没有地面

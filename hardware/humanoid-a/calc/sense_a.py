@@ -23,7 +23,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "software/humanoid-a"))
 from rwc_h1a import guard as g, kin  # noqa: E402
-from rwc_h1a.safety import AGENT  # noqa: E402
+from rwc_h1a.safety import AGENT, arm_speed  # noqa: E402
 from rwc_h1a.sim import world as W  # noqa: E402
 from rwc_h1a.sim.core_sim import SimCore  # noqa: E402
 from rwc_h1a.sim.modules import ArmSim  # noqa: E402
@@ -36,11 +36,11 @@ ARM = json.loads((ROOT / "software/humanoid-a/manifests/arm-h1a.json").read_text
 SRC = "".join((ROOT / "software/humanoid-a/firmware/h-core/src" / f).read_text("utf-8") for f in ("guard.hpp", "guard.cpp", "core.cpp"))
 
 # ---- 输入。来源：[规格] 设计定的；[文献] 见文档第 12 节；[假设] 没有依据，要实测
-SENSOR_Z, SENSOR_TILT, SENSOR_U, SENSOR_FOV = 70.0, 30.0, 217.6, 18.0   # 边沿传感器：高、外倾、离中心、视场角 [规格]；视场角 [文献]
+SENSOR_Z, SENSOR_TILT, SENSOR_U, SENSOR_V, SENSOR_FOV = 70.0, 40.0, 217.6, 63.0, 18.0   # 边沿传感器：高、外倾、离中心、偏轮舱中线、视场角 [规格]；视场角 [文献]
 T_TOF, T_RING, T_POLL, T_TICK = 0.033, 0.010, 0.020, 0.010              # 测距周期、感知主板一轮 [规格，world.py]；核心读一次、核心一拍 [core.cpp]
 T_SERVO = 0.010                                                        # 舵机收到指令到真的开始减速 [假设]
 POD_AXIS, POD_DIAG = 200.0, 220.0                                      # 轮舱外形：前后左右、斜角 [三维模型量的约数]
-HANG = 100.0                                                           # 边沿传感器读数超过它就算下面没有地 [目标]
+HANG = 114.0                                                           # 边沿传感器读数超过它就算下面没有地 [目标]
 TRIP = 5.0                                                             # 防撞圈压进去多少，开关才动 [目标]（扫地机约 2 mm 以上 [文献]）
 LOAD_BYTES, I2C_HZ = 86016, 400e3                                      # VL53L5CX 每次上电要装的程序 [文献]；总线速度 [规格]
 C_RR = 0.04                                                            # 滚动阻力系数 [假设，同计算书]
@@ -143,10 +143,10 @@ def braking():
 
 
 # ------------------------------------------------------------------ 踩空
-def look(tilt, aim=W.EDGE_V):
+def look(tilt, aim=SENSOR_V):
     """边沿传感器外倾 tilt 度、两只的落点各偏轮舱中线 aim：看地面多远、光斑（沿轮舱方向近端、远端，半宽）。"""
     land, near, far = (SENSOR_U + SENSOR_Z * math.tan((tilt + a) * D) for a in (0, -SENSOR_FOV / 2, SENSOR_FOV / 2))
-    slant = math.hypot(SENSOR_Z, land - SENSOR_U, W.EDGE_V - aim)
+    slant = math.hypot(SENSOR_Z, land - SENSOR_U, SENSOR_V - aim)
     return near, land, far, slant * math.tan(SENSOR_FOV / 2 * D), slant
 
 
@@ -168,10 +168,51 @@ def straight(tilt, aim, v):
     return out
 
 
-def corner(tilt, aim, v):
-    """90° 缺口的尖角正对轮舱、斜着开过去：停下时轮子离尖角还有多少。"""
-    near, land, _, wide, _ = look(tilt, aim)
-    return land - aim - math.hypot(land - near, wide) - g.BASE_R - stop(v, "踩空")
+def pit(tilt, aim, v, mid=False, half=45.0):
+    """地面缺一个尖角（张角 2 × half 度），从任意方向、任意偏移开过去：停下时轮子着地点最深进去多少。
+    返回 (深度, 行进方向, 尖角朝哪边张开, 传感器看见没有)；一次都没进去时深度是 0。mid = 每个轮舱中间再加一只。"""
+    near, land, *_ = look(tilt, aim)
+    ax = np.array([[math.cos(a * D), math.sin(a * D)] for a in g.HOOD_DEG])
+    tn = np.stack([-ax[:, 1], ax[:, 0]], 1)
+    side = [-aim, aim] + [0.0] * mid
+    P = np.concatenate([ax * land + tn * s for s in side])
+    wide = np.repeat([look(tilt, abs(s))[3] for s in side], 4)
+    A, T = np.tile(ax, (len(side), 1)), np.tile(tn, (len(side), 1))
+    H, off = ax * g.BASE_R, np.arange(-330.0, 331.0, 2.0)                       # 尖角相对行进方向偏多少
+    worst = (0.0, 0.0, 0.0, True)
+    for a in np.arange(0.0, 46.0, 5.0):                                        # 行进方向（四个轮舱对称，0–45° 就够）
+        u = np.array([math.cos(a * D), math.sin(a * D)])
+        apex = u * 600 + off[:, None] * np.array([-u[1], u[0]])
+        for q in np.arange(-180.0, 180.0, 5.0):                                # 尖角朝哪边张开
+            N = [np.array([math.cos(b * D), math.sin(b * D)]) for b in (a + q - 90 + half, a + q + 90 - half)]
+
+            def inside(X, spot):                                               # 走到 lo … hi 之间，整个点（光斑）都在洞上
+                lo, hi = np.zeros((len(off), len(X))), np.full((len(off), len(X)), 2000.0)
+                for n, sp in zip(N, spot):
+                    need, r = (apex @ n)[:, None] + sp - X @ n, float(n @ u)
+                    if abs(r) < 1e-9:
+                        hi = np.where(need > 0, -1.0, hi)
+                    elif r > 0:
+                        lo = np.maximum(lo, need / r)
+                    else:
+                        hi = np.minimum(hi, need / r)
+                return lo, hi
+            lo, hi = inside(P, [np.hypot((A @ n) * (land - near), (T @ n) * wide) for n in N])
+            seen = np.where(hi - lo > 2 * T_TOF * v, lo, 1e9).min(1)            # 悬空够久，两次测量才抓得到
+            end = (seen + stop(v, "踩空"))[:, None]
+            lo, hi = inside(H, [0.0, 0.0])
+            hi = np.minimum(hi, end)
+            deep = np.full(len(off), 0.0)
+            for f in np.linspace(0, 1, 21):
+                s = lo + f * np.maximum(hi - lo, 0)
+                d = np.min([H @ n + s * (n @ u) - (apex @ n)[:, None] for n in N], 0)
+                deep = np.maximum(deep, np.where(hi > lo, d, 0.0).max(1))
+            for X in (H, P):                                                   # 一开始就停在洞边上的不算
+                deep[np.min([X @ n - (apex @ n)[:, None] for n in N], 0).max(1) > -5] = 0.0
+            i = int(deep.argmax())
+            if deep[i] > worst[0]:
+                worst = (float(deep[i]), float(a), float(q), bool(seen[i] < 1e8))
+    return worst
 
 
 def edges():
@@ -180,25 +221,30 @@ def edges():
     R["spot"] = (near, land, far, wide)
     print(f"  传感器离地 {SENSOR_Z:.0f}、外倾 {SENSOR_TILT:.0f}° → 看地面 {land:.0f} mm 处；光斑从 {near:.0f} 到 {far:.0f}，宽 {2 * wide:.0f} mm；轮子着地在 {g.BASE_R:.0f} mm")
     same("world.py 的落点", W.EDGE_U, land, 1.0)
+    same("world.py 的落点，偏中线", W.EDGE_V, SENSOR_V)
     black = 450 * math.sqrt(0.04 / 0.17)
     hold(f"黑地板（反射 4%）还看得见：估算能看 {black:.0f} mm，要 {slant:.0f} mm", black > slant)
     drop_mm = HANG * math.cos(SENSOR_TILT * D) - SENSOR_Z
     print(f"  读数超过 {HANG:.0f} mm 或读不到就算没有地 → 低 {drop_mm:.0f} mm 以上的台阶都算（轮子最多能过 {CALC['dims']['max_threshold_mm']} mm 的坎）")
-    worst = {v: straight(SENSOR_TILT, W.EDGE_V, v) for v in SPEEDS}
+    worst = {v: straight(SENSOR_TILT, SENSOR_V, v) for v in SPEEDS}
     R["edge"] = dict(plain=land - g.BASE_R, worst={v: w[0] for v, w in worst.items()})
     print(f"  直边：落点比轮子靠外，最少 {land - g.BASE_R:.0f} mm（斜 45° 开）")
     for v, (m, q, a) in worst.items():
         print(f"  {v:3.0f} mm/s，光斑和延时都按最坏：停下时轮子离边最少还有 {m:.0f} mm（边朝 {q:.0f}°、车往 {a:.0f}° 开）")
     hold(f"CAP_FULL = {FULL:.0f}：遇到直边，轮子停在边以内", worst[FULL][0] > 0)
     hold("余量有 15 mm 以上（双排滚子的着地点会在 194 ± 10 mm 间跳 [假设]，还有地面打滑）", worst[FULL][0] > 15, False)
-    hold(f"地面缺口的 90° 尖角正对轮舱也来得及停（停下时轮子已经过去 {-corner(SENSOR_TILT, W.EDGE_V, FULL):.0f} mm）", corner(SENSOR_TILT, W.EDGE_V, FULL) > 0, False)
-    print(f"  比 {2 * (W.EDGE_V - wide):.0f} mm 窄的缺口可能整个从两只传感器中间漏过去")
-    print("  只改安装角度的几种办法（外倾、两只的落点各偏中线多少 → 直边余量、尖角余量、漏过去的缺口）：")
-    R["aim"] = {}
-    for tilt, aim in ((SENSOR_TILT, W.EDGE_V), (30.0, 15.0), (40.0, 30.0)):
-        spot = look(tilt, aim)
-        R["aim"][tilt, aim] = m = (straight(tilt, aim, FULL)[0], corner(tilt, aim, FULL), max(0.0, 2 * (aim - spot[3])))
-        print(f"    {tilt:.0f}°、{aim:.0f} mm → {m[0]:.0f}、{m[1]:.0f}、{m[2]:.0f} mm；落点 {spot[1]:.0f} mm，斜距 {spot[4]:.0f} mm")
+    print(f"  比 {2 * (SENSOR_V - wide):.0f} mm 窄的缺口可能整个从两只传感器中间漏过去")
+    print("  地面缺一个 90° 尖角，从任意方向开过去，停下时轮子最深进去多少（几种装法比较）：")
+    print("    装法                     直边余量   60 / 100 / 120 mm/s 时进去多少   60° 尖角，120 mm/s")
+    R["pit"] = {}
+    for name, tilt, aim, mid in (("外倾 30°、偏 63（原来）", 30.0, 63.0, False), ("外倾 40°、偏 63（现在）", SENSOR_TILT, SENSOR_V, False),
+                                 ("外倾 40°、收到 30", 40.0, 30.0, False), ("外倾 40°、偏 85，中间加一只", 40.0, 85.0, True)):
+        deep = [pit(tilt, aim, v, mid) for v in (60.0, 100.0, FULL)]
+        R["pit"][tilt, aim, mid] = m = (straight(tilt, aim, FULL)[0], [x[0] for x in deep], pit(tilt, aim, FULL, mid, 30.0)[0])
+        print(f"    {name}：{m[0]:.0f}；{' / '.join(f'{x:.0f}' for x in m[1])}；{m[2]:.0f} mm"
+              + f"（{FULL:.0f} mm/s 最坏：往 {deep[2][1]:.0f}° 开，{'看见了，但太晚' if deep[2][3] else '一直没看见'}）" * (deep[2][0] > 0))
+    deep = R["pit"][SENSOR_TILT, SENSOR_V, False][1][2]
+    hold(f"90° 尖角从任意方向过来，轮子都停在边以内（最深进去 {deep:.0f} mm）", deep <= 0, False)
 
 
 # ------------------------------------------------------------------ 防撞圈
@@ -582,9 +628,26 @@ def arms():
     R["v_pad"] = LIMIT["脸"] / math.sqrt(1 / (1 / k + 1 / PAD) / (1 / mh + 1 / mR)) * 1e3
     slow = R["v_ok"]["脸"] / (2 * L_TCP - kin.L_UPPER) / D * 1e3
     R["slow"] = slow
-    print(f"  两种改法：手和前臂包软垫（{PAD / 1e3:.0f} N/mm [假设]），打脸不超的速度变成 {R['v_pad']:.0f} mm/s；或者把关节速度降到 {slow:.0f} 度/秒，抬 90° 要 {1.875 * 90 / slow:.0f} s（现在 {1.875 * 90 / 45:.1f} s）")
-    hold("agent 默认 45 度/秒、只动肩，打到脸不超", 45 * D * L_TCP < R["v_ok"]["脸"] * 1e3, False)
-    hold("agent 默认 45 度/秒、肩肘一起动，打到脸不超", 45 * D * (2 * L_TCP - kin.L_UPPER) < R["v_ok"]["脸"] * 1e3, False)
+    print(f"  两种改法：手和前臂包软垫（{PAD / 1e3:.0f} N/mm [假设]），打脸不超的速度变成 {R['v_pad']:.0f} mm/s；或者把关节速度降到 {slow:.0f} 度/秒，抬 90° 要 {1.875 * 90 / slow:.0f} s（45 度/秒时 {1.875 * 90 / 45:.1f} s）")
+    # 真按路径算：起停平滑（最小加加速度），取指尖最快的一刻
+    rng, lim = np.random.default_rng(1), np.array(list(kin.ARM_LIMITS.values()))
+    moves = [(kin.POSES[a], kin.POSES[b], a, b) for a in kin.POSES for b in kin.POSES if a != b]
+    while len(moves) < 356:
+        a, b = rng.uniform(lim[:, 0], lim[:, 1]), rng.uniform(lim[:, 0], lim[:, 1])
+        if not (kin.keep_out_violations(list(a), "right", 108.5) or kin.keep_out_violations(list(b), "right", 108.5)):
+            moves.append((a, b, "随机", "随机"))
+    s = np.linspace(0, 1, 41)
+    s = 10 * s**3 - 15 * s**4 + 6 * s**5
+
+    def tip(a, b, w):
+        """关节峰值 w 度/秒 时，指尖最快多少 mm/s。"""
+        p = np.array([kin.arm_chain([x + (y - x) * t for x, y in zip(a, b)], "right", 108.5)["tcp"] for t in s])
+        return float(np.linalg.norm(np.diff(p, axis=0), axis=1).max()) * 40 * w / (1.875 * max(abs(x - y) for x, y in zip(a, b)))
+    plain = max((tip(a, b, AGENT["arm_speed_default"]), x, y) for a, b, x, y in moves[:56])
+    real = max(tip(a, b, arm_speed(a, b, "right", 108.5)) for a, b, *_ in moves)
+    R["tip_speed"] = plain[0], real
+    print(f"  只限关节 {AGENT['arm_speed_default']:.0f} 度/秒不够：{plain[1]} → {plain[2]} 时几个关节一起动，指尖有 {plain[0]:.0f} mm/s；所以再限指尖 {AGENT['arm_tip_speed']:.0f} mm/s")
+    hold(f"agent 默认速度，56 种姿态切换和 300 次随机动作，打到脸都不超（指尖最快 {real:.0f} mm/s）", real < R["v_ok"]["脸"] * 1e3)
 
     head("8 断电后手臂自己掉")
     m = arm_model()

@@ -230,7 +230,7 @@ def base():
         limit("turn_max", 4, ["move_relative.dyaw"], {"arg": "reject"}, mx=180.0, mn=-180.0),
         limit("ttl_max", 5, ["set_velocity.ttl_ms"], {"arg": "clamp"}, mx=500.0),
         limit("wheel_temp_max", 6, ["temp_w1", "temp_w2", "temp_w3", "temp_w4"], {"property": "stop"}, mx=70.0),
-        limit("tilt_max", 7, ["tilt"], {"property": "stop"}, mx=8.0),
+        limit("tilt_max", 7, ["tilt"], {"property": "stop"}, mx=6.0),
     ]
     props = [
         prop("odom_x", 0, "mm", [-1e6, 1e6], "里程计 x（开机时为 0，向右为正）", "Odometry x"),
@@ -285,7 +285,7 @@ def base():
     evs = [
         event("tilt_warning", 0, "warning", "车体倾角超过 5°", "Body tilt above 5 degrees",
               data=[num("tilt", "deg", [0, 90], "倾角", "Tilt")]),
-        event("tilt_stop", 1, "critical", "车体倾角超过 8°，已停", "Body tilt above 8 degrees; stopped",
+        event("tilt_stop", 1, "critical", "车体倾角超过 6°，已停", "Body tilt above 6 degrees; stopped",
               data=over_data("deg"), reaction="stop", source="core"),
         event("overheat", 3, "critical", "轮舵机过热，已停止", "Wheel servo overheated; stopped",
               data=over_data("°C"), reaction="stop", source="core"),
@@ -302,7 +302,7 @@ def base():
     ]
     return {
         "rwc_manifest": "2.0",
-        "identity": identity(0x1003, "RWC-H1A-BASE", "function", "四轮 X 形全向底盘", "4-wheel X omni base", ver="1.1.0"),
+        "identity": identity(0x1003, "RWC-H1A-BASE", "function", "四轮 X 形全向底盘", "4-wheel X omni base", ver="1.1.1"),
         "interface": {"type": "h_bus", "i2c_speed_khz": 400},
         "power": {"v5_max_ma": 800, "v5_peak_ma": 1100, "v12_max_ma": 3000, "v12_peak_ma": 8000, "input_cap_uf": 220,
                   "reports_current": False},
@@ -317,7 +317,7 @@ def base():
             "i2c": [{"addr": 0x6A, "part": "LSM6DSL（6 轴 IMU）", "use": "倾角：陀螺仪和加速度计合起来算"},
                     {"addr": 0x30, "part": "感知主板 guard-board（RP2040）", "use": "测距、边沿检测、防撞圈，见 x_h.guard"}],
             "guard": {"addr": 0x30, "block_bytes": 32, "block_ver": 1, "edge_sensors": 8, "bumper_loops": 4, "range_sensors": 12,
-                      "speed_mm_s": {"ok": 170.0, "limited": 100.0, "none": 60.0}, "stop_margin_mm": 30.0, "ttc_s": 1.0,
+                      "speed_mm_s": {"ok": 120.0, "limited": 100.0, "none": 60.0}, "stop_margin_mm": 30.0, "ttc_s": 1.0,
                       "outline_mm": {"axis": 225.0, "diagonal": 245.0},
                       "note": "寄存器表见 RWC-H1A-PR-001 第 9.7 节。装没装由识别芯片 h_flags 位 4 说明；没装就限速"},
             "kinematics": {"type": "x_omni", "wheel_radius_mm": 50.0, "wheel_ring_radius_mm": 194.0,

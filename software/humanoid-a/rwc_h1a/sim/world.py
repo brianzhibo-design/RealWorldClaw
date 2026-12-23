@@ -13,7 +13,7 @@ _K = DIAG * math.sqrt(2.0) - AXIS
 OUTLINE = [(AXIS, -_K), (AXIS, _K), (_K, AXIS), (-_K, AXIS), (-AXIS, _K), (-AXIS, -_K), (-_K, -AXIS), (_K, -AXIS)]   # 逆时针
 NORMALS = [(math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)) for k in range(8)]    # 第 k 条边从 OUTLINE[k] 到下一个点
 SUPPORT = [AXIS if k % 2 == 0 else DIAG for k in range(8)]
-EDGE_U, EDGE_V = 258.0, 63.0         # 边沿传感器看地面的落点（沿轮舱方向、切向）
+EDGE_U, EDGE_V = 276.0, 63.0         # 边沿传感器（外倾 40°）看地面的落点（沿轮舱方向、切向）
 SEEN, TOUCH, OVERHEAD = 1, 2, 4      # 障碍物：测距看得见、防撞圈碰得到、在头顶上（桌沿）
 
 

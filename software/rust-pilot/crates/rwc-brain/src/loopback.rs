@@ -181,7 +181,8 @@ fn run_inner() -> Result<BrainLoopbackReport, String> {
     if !terra_out.ok {
         return Err(format!("terra tool exec failed: {}", terra_out.message));
     }
-    for _ in 0..160 {
+    // 2 s: long enough for the nudge to finish at the default arm speed.
+    for _ in 0..400 {
         ctrl.step_once(0.005)
             .map_err(|e| format!("sim step: {e}"))?;
     }

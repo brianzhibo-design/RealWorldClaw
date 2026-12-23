@@ -1816,7 +1816,7 @@
 		)
 		(uuid "879950b3-6fa9-5b90-9838-384d9ba427b0")
 	)
-	(text "Two satellites per hood at v = +/-63 mm, z about 70 mm, tilted 30 deg outward; they look at the"
+	(text "Two satellites per hood at v = +/-63 mm, z about 70 mm, tilted 40 deg outward; they look at the"
 		(exclude_from_sim no)
 		(at 17.78 121.92 0)
 		(effects
@@ -1827,7 +1827,7 @@
 		)
 		(uuid "b6e3a00b-0001-58c4-b2f0-14a5d6223495")
 	)
-	(text "floor about 258 mm from the robot centre, outside the wheels."
+	(text "floor about 276 mm from the robot centre, outside the wheels."
 		(exclude_from_sim no)
 		(at 17.78 124.46 0)
 		(effects

@@ -73,7 +73,7 @@ Cloud backends **never** transmit outbound requests by default or during tests (
 Matched directly to [proto.hpp](../humanoid-a/firmware/h-core/src/proto.hpp), [core.cpp](../humanoid-a/firmware/h-core/src/core.cpp), [manifest_tables.hpp](../humanoid-a/firmware/h-core/src/manifest_tables.hpp), [kin.py](../humanoid-a/rwc_h1a/kin.py), [safety.py](../humanoid-a/rwc_h1a/safety.py), and [manifests/digests.json](../humanoid-a/manifests/digests.json):
 
 - **Framing**: `ver = 0x02`, negotiated `"2.1"` / `"2.0"`, header `9 B`, CRC-32 `4 B`, `MAX_FRAME = 1024 B`, `MAX_PAYLOAD = 1011 B`, COBS + `0x00`.
-- **Base**: 4-wheel X-omni, `BASE_R = 194.0 mm`, `WHEEL_R = 50.0 mm`, azimuths `45° / 135° / 225° / 315°`, `tilt_no_drive = 8.0°`, `tilt_no_reach = 5.0°`, agent speed cap `150 mm/s` (`80 mm/s` when loaded/extended, or while the position of an arm is not known).
+- **Base**: 4-wheel X-omni, `BASE_R = 194.0 mm`, `WHEEL_R = 50.0 mm`, azimuths `45° / 135° / 225° / 315°`, `tilt_no_drive = 6.0°`, `tilt_no_reach = 5.0°`, agent speed cap `150 mm/s` (`80 mm/s` when loaded/extended, or while the position of an arm is not known).
 - **Arms & Neck**: `2 × 5-DOF` arms (`SHOULDER = [±176, 0, 605] mm`, `L_UPPER = 95`, `L_FORE = 90`, `L_WRIST = 96 mm`), `2-DOF` neck (`yaw ±90°`, `pitch ±35°`, `HEAD_PITCH_Z = 785 mm`).
 - **End-Effectors**: `hand-p1` (`0x1101`, `0–56 mm`, **FinRay soft-tip force cap `8.0 N`**, hard-tip agent cap `15.0 N`), `hand-v1` (`0x1102`), `tool-t1` (`0x1103`), `tool-g1` (`0x1104`).
 - **Watchdog & E-STOP**: `host_timeout_ms = 1000` (min `200`, max `5000`). `E-STOP` transitions in `O(1)` and zeroes wheel velocities **before** relaxing outputs and dropping the simulated `DET` master latch (`SYS_ARM`).

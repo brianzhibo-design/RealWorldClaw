@@ -9,55 +9,59 @@
 <text x="474.0" y="64.0" font-size="13" fill="#666666" text-anchor="start">刹车</text>
 <line x1="330.0" y1="92.0" x2="330.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
 <text x="330.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
-<line x1="406.0" y1="92.0" x2="406.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="406.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
-<line x1="482.0" y1="92.0" x2="482.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="482.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
-<line x1="558.0" y1="92.0" x2="558.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="558.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">30</text>
-<line x1="634.0" y1="92.0" x2="634.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="634.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">40</text>
-<line x1="710.0" y1="92.0" x2="710.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="710.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">50</text>
-<line x1="786.0" y1="92.0" x2="786.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="786.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">60</text>
-<line x1="862.0" y1="92.0" x2="862.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="862.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">70</text>
-<text x="596.0" y="416.0" font-size="12" fill="#666666" text-anchor="middle">mm</text>
+<line x1="389.0" y1="92.0" x2="389.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="389.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
+<line x1="448.0" y1="92.0" x2="448.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="448.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
+<line x1="507.0" y1="92.0" x2="507.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="507.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">30</text>
+<line x1="566.0" y1="92.0" x2="566.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="566.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">40</text>
+<line x1="625.0" y1="92.0" x2="625.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="625.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">50</text>
+<line x1="684.0" y1="92.0" x2="684.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="684.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">60</text>
+<line x1="743.0" y1="92.0" x2="743.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="743.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">70</text>
+<line x1="802.0" y1="92.0" x2="802.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="802.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">80</text>
+<line x1="861.0" y1="92.0" x2="861.0" y2="374.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="861.0" y="394.0" font-size="12" fill="#666666" text-anchor="middle">90</text>
+<text x="595.5" y="416.0" font-size="12" fill="#666666" text-anchor="middle">mm</text>
 <text x="316.0" y="114.0" font-size="14" fill="#191919" text-anchor="end" font-weight="600">碰到，100 mm/s</text>
 <text x="316.0" y="133.0" font-size="12" fill="#666666" text-anchor="end">测距坏了时的上限</text>
-<path d="M330.0 104h36.0v20H330.0z" fill="#b9d3f5"/>
-<path d="M368.0 104h36.0v20H368.0z" fill="#6fa6ea"/>
-<path d="M406.0 104h63.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H406.0z" fill="#1d5fae"/>
-<line x1="520.0" y1="96.0" x2="520.0" y2="132.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="530.0" y="119.0" font-size="13" fill="#191919" text-anchor="start">要 19，有 25</text>
-<text x="526.0" y="96.0" font-size="11" fill="#666666" text-anchor="start">防撞圈行程</text>
+<path d="M330.0 104h27.5v20H330.0z" fill="#b9d3f5"/>
+<path d="M359.5 104h27.5v20H359.5z" fill="#6fa6ea"/>
+<path d="M389.0 104h48.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H389.0z" fill="#1d5fae"/>
+<line x1="477.5" y1="96.0" x2="477.5" y2="132.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="487.5" y="119.0" font-size="13" fill="#191919" text-anchor="start">要 19，有 25</text>
+<text x="483.5" y="96.0" font-size="11" fill="#666666" text-anchor="start">防撞圈行程</text>
 <text x="316.0" y="170.0" font-size="14" fill="#191919" text-anchor="end" font-weight="600">碰到，120 mm/s</text>
 <text x="316.0" y="189.0" font-size="12" fill="#666666" text-anchor="end">现在的上限</text>
-<path d="M330.0 160h36.0v20H330.0z" fill="#b9d3f5"/>
-<path d="M368.0 160h43.6v20H368.0z" fill="#6fa6ea"/>
-<path d="M413.6 160h93.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H413.6z" fill="#1d5fae"/>
-<line x1="520.0" y1="152.0" x2="520.0" y2="188.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="530.0" y="175.0" font-size="13" fill="#191919" text-anchor="start">要 24，有 25</text>
+<path d="M330.0 160h27.5v20H330.0z" fill="#b9d3f5"/>
+<path d="M359.5 160h33.4v20H359.5z" fill="#6fa6ea"/>
+<path d="M394.9 160h71.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H394.9z" fill="#1d5fae"/>
+<line x1="477.5" y1="152.0" x2="477.5" y2="188.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="487.5" y="175.0" font-size="13" fill="#191919" text-anchor="start">要 24，有 25</text>
 <text x="316.0" y="226.0" font-size="14" fill="#191919" text-anchor="end" font-weight="600">碰到，170 mm/s</text>
 <text x="316.0" y="245.0" font-size="12" fill="#666666" text-anchor="end">如果不降速</text>
-<path d="M330.0 216h36.0v20H330.0z" fill="#b9d3f5"/>
-<path d="M368.0 216h62.6v20H368.0z" fill="#6fa6ea"/>
-<path d="M432.6 216h192.1a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H432.6z" fill="#1d5fae"/>
-<line x1="520.0" y1="208.0" x2="520.0" y2="244.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="638.7" y="231.0" font-size="13" fill="#dc3c3d" text-anchor="start" font-weight="600">要 39，有 25：不够</text>
+<path d="M330.0 216h27.5v20H330.0z" fill="#b9d3f5"/>
+<path d="M359.5 216h48.2v20H359.5z" fill="#6fa6ea"/>
+<path d="M409.6 216h148.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H409.6z" fill="#1d5fae"/>
+<line x1="477.5" y1="208.0" x2="477.5" y2="244.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="571.9" y="231.0" font-size="13" fill="#dc3c3d" text-anchor="start" font-weight="600">要 39，有 25：不够</text>
 <text x="316.0" y="282.0" font-size="14" fill="#191919" text-anchor="end" font-weight="600">踩空，120 mm/s</text>
 <text x="316.0" y="301.0" font-size="12" fill="#666666" text-anchor="end">斜着开向台阶</text>
-<path d="M330.0 272h100.9v20H330.0z" fill="#b9d3f5"/>
-<path d="M432.9 272h103.8v20H432.9z" fill="#6fa6ea"/>
-<path d="M538.7 272h93.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H538.7z" fill="#1d5fae"/>
-<line x1="816.5" y1="264.0" x2="816.5" y2="300.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="826.5" y="287.0" font-size="13" fill="#191919" text-anchor="start">要 40，有 64</text>
-<text x="810.5" y="264.0" font-size="11" fill="#666666" text-anchor="end">轮子到边</text>
+<path d="M330.0 272h96.4v20H330.0z" fill="#b9d3f5"/>
+<path d="M428.4 272h80.1v20H428.4z" fill="#6fa6ea"/>
+<path d="M510.5 272h71.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H510.5z" fill="#1d5fae"/>
+<line x1="815.8" y1="264.0" x2="815.8" y2="300.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="825.8" y="287.0" font-size="13" fill="#191919" text-anchor="start">要 43，有 82</text>
+<text x="809.8" y="264.0" font-size="11" fill="#666666" text-anchor="end">轮子到边</text>
 <text x="316.0" y="338.0" font-size="14" fill="#191919" text-anchor="end" font-weight="600">失联，120 mm/s</text>
 <text x="316.0" y="357.0" font-size="12" fill="#666666" text-anchor="end">正好同时开向台阶</text>
-<path d="M330.0 328h198.6v20H330.0z" fill="#6fa6ea"/>
-<path d="M530.6 328h93.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H530.6z" fill="#1d5fae"/>
-<line x1="816.5" y1="320.0" x2="816.5" y2="356.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="826.5" y="343.0" font-size="13" fill="#191919" text-anchor="start">要 39，有 64</text>
+<path d="M330.0 328h153.8v20H330.0z" fill="#6fa6ea"/>
+<path d="M485.8 328h71.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4H485.8z" fill="#1d5fae"/>
+<line x1="815.8" y1="320.0" x2="815.8" y2="356.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 3"/>
+<text x="825.8" y="343.0" font-size="13" fill="#191919" text-anchor="start">要 39，有 82</text>
 </svg>

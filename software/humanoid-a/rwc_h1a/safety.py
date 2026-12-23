@@ -23,15 +23,17 @@ AGENT = {
     "base_speed_loaded": 80.0,      # 伸臂或持物时
     "base_yaw_rate": 45.0,          # deg/s
     "arm_speed_max": 60.0,          # deg/s（清单 90）
-    "arm_speed_default": 45.0,
-    "arm_speed_loaded": 30.0,
+    "arm_speed_default": 24.0,      # S1–S4 的默认速度
+    "arm_roll_speed": 45.0,         # S5 手腕自转的默认速度：几乎不带动手移动
+    "arm_tip_speed": 280.0,         # mm/s：默认速度下工具尖端最快多少。287 以内打到脸不超过 65 N（RWC-H1A-SENSE-001 第 9 节）
+    "arm_speed_loaded": 30.0,       # 拿着东西时任何关节都不超过这个
     "arm_speed_escape": 20.0,       # 起步就贴着禁区（断电后自然下垂）时，慢慢离开
     "head_speed": 90.0,
     "grip_force_max": 15.0,         # N（清单 20）
     "grip_force_default": 8.0,
     "finray_force_max": 8.0,
-    "tilt_no_reach": 5.0,           # deg：超过就不许伸臂（清单 tilt_max = 8°）
-    "tilt_no_drive": 8.0,           # deg：超过就不许开车（与清单 tilt_max = 8° 一致）
+    "tilt_no_reach": 5.0,           # deg：超过就不许伸臂（清单 tilt_max = 6°）
+    "tilt_no_drive": 6.0,           # deg：超过就不许开车（与清单 tilt_max = 6° 一致；6.8° 时急刹会歪向一边）
     "reach_radius": 260.0,          # mm：工具中心离机身轴线超过这个算“伸出”
     "overload_pct": 150.0,          # 负载超过额定的 1.5 倍（与计算书一致：150% 持续 5 s 收臂；前伸/水平持 300 g 时 S1/S3 达额定 2.0–2.1 倍，靠时间窗和温度兜底）
     "overload_s": 5.0,              # 持续多久自动收臂
@@ -50,6 +52,18 @@ class SafetyError(Exception):
         self.code = code
         self.message = message
         self.hint = hint
+
+
+def arm_speed(q0, q1, side, tool_offset, steps=24):
+    """默认速度下交给核心板的 speed（转得最多的那个关节的峰值，度/秒）。
+
+    三条都要满足：S1–S4 不超过 arm_speed_default，S5 不超过 arm_roll_speed，工具尖端不超过 arm_tip_speed。
+    几个关节一起动时尖端的速度会叠加，所以沿整条路径算尖端走得最快的那一段。"""
+    d = [abs(a - b) for a, b in zip(q0, q1)]
+    p = [kin.arm_chain([a + (b - a) * i / steps for a, b in zip(q0, q1)], side, tool_offset)["tcp"] for i in range(steps + 1)]
+    tip = max(math.dist(a, b) for a, b in zip(p, p[1:])) * steps
+    t = max(max(d[:4]) / AGENT["arm_speed_default"], d[4] / AGENT["arm_roll_speed"], tip / AGENT["arm_tip_speed"])
+    return max(d) / t if t > 0 else AGENT["arm_speed_default"]
 
 
 def path_check(q0, q1, side, tool_offset, other_q=None, other_tool=0.0, steps=12, other_target=None):

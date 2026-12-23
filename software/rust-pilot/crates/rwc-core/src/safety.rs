@@ -24,6 +24,12 @@ pub struct EStopped;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fault;
 
+/// Arm speed used when the caller names none (deg/s). Even with S1-S4 all turning the same way the
+/// tool tip stays below 287 mm/s, the speed at which a hit on the face reaches 65 N
+/// (RWC-H1A-SENSE-001, section 9). `safety.py` allows 24 deg/s because it also checks the tip speed
+/// along each path; this client does not, so it stays lower.
+pub const ARM_SPEED_DEFAULT_DEG_S: f64 = 16.0;
+
 /// Conservative host-side safety limits (never looser than `h-core` manifest limits).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SafetyLimits {
@@ -67,7 +73,7 @@ impl Default for SafetyLimits {
             grip_force_hard_max_n: 15.0,
             grip_force_finray_max_n: 8.0,
             tilt_no_reach_deg: 5.0,
-            tilt_no_drive_deg: 8.0,
+            tilt_no_drive_deg: 6.0,
             reach_radius_mm: 260.0,
             host_timeout_ms: 1000,
             host_timeout_min_ms: 200,

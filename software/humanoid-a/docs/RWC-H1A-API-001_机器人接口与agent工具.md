@@ -603,7 +603,7 @@ rwc call move_base forward_mm=300 left_mm=0 turn_deg=0 speed_mm_s=80
 规则（见 `rwc_h1a/robot.py` 的 `_t_move_base`、`rwc_h1a/safety.py` 的 `AGENT`）：
 
 - 平移距离 `sqrt(forward_mm² + left_mm²)` 不能超过 1000 mm，否则 `E_LIMIT`“一次最多走 1000 mm”。三个分量各自的范围也要满足。
-- 机身倾斜超过 8°：`E_TILT`，不许开车。
+- 机身倾斜超过 6°：`E_TILT`，不许开车。
 - 前面有东西会自己减速：离停车点还剩多少毫米，速度就不超过每秒多少毫米，在东西前约 30 mm 停下。原地等 3 秒还没让开，回 `E_BLOCKED`。
 - 前面没有地面（台阶、桌边），或防撞圈碰到东西：立刻停，回 `E_BLOCKED`，之后只能往反方向退。`message` 写着是哪边、往哪退。
 - 感知系统在启动（每次上电约 3 秒）或有故障：`E_NOT_READY`，不许开车。没装感知系统的底盘能开，但限速 60 mm/s，看不见任何东西。
@@ -614,7 +614,7 @@ rwc call move_base forward_mm=300 left_mm=0 turn_deg=0 speed_mm_s=80
 
 #### 3.3.7 `arm_pose`
 
-手臂到命名姿态。关节角见第 4 节的表。速度默认 45 deg/s，最高 60（`AGENT["arm_speed_max"]`，所有手臂运动的速度都夹到它以内）；这条臂拿着东西时降到 30；起步贴着禁区时降到 20（见第 5 节）。
+手臂到命名姿态。关节角见第 4 节的表。速度默认：S1–S4 不超过 24 deg/s，S5（手腕自转）不超过 45 deg/s。24 是算出来的：肩和肘一起动时，手打到脸也不超过 65 N（[避障与安全停机设计](../../../hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md) 第 9 节）。转 90° 约 7 秒，最长的一次约 14 秒。上限仍是 60（`AGENT["arm_speed_max"]`，所有手臂运动的速度都夹到它以内）；这条臂拿着东西时，任何关节都不超过 30；起步贴着禁区时降到 20（见第 5 节）。
 
 ```
 rwc call arm_pose arm=right pose=ready
@@ -949,7 +949,7 @@ rwc call stop_all
 | 底盘转速 | 60 deg/s | 钳到上限 |
 | 底盘单次平移 | 1000 mm | 拒绝 |
 | 底盘单次转角 | 180° | 拒绝 |
-| 机身倾斜 | 8° | 底盘停（保护动作） |
+| 机身倾斜 | 6° | 底盘停（保护动作） |
 | 手臂关节速度 | 90 deg/s | 钳到上限 |
 | 夹爪夹持力 | 20 N | 拒绝并停 |
 | 头部转速 | 120 deg/s | 钳到上限 |
@@ -972,15 +972,16 @@ rwc call stop_all
 | `base_speed_loaded` | 80 mm/s | | 臂伸出或持物时的车速上限 |
 | `base_yaw_rate` | 45 deg/s | 60 | 转向角速度 |
 | `arm_speed_max` | 60 deg/s | 90 | 手臂运动速度的上限：`arm_pose`、`arm_reach`、`arm_joints`、`tap_at` 的速度都夹到它以内（工具里没有手臂速度参数，实际是默认速度和各降速规则的上限） |
-| `arm_speed_default` | 45 deg/s | | 手臂默认速度 |
-| `arm_speed_loaded` | 30 deg/s | | 手里拿着东西时 |
+| `arm_speed_default` | 24 deg/s | | 手臂默认速度，S1–S4 |
+| `arm_roll_speed` | 45 deg/s | | 手臂默认速度，S5（手腕自转，几乎不带动手移动） |
+| `arm_speed_loaded` | 30 deg/s | | 手里拿着东西时，任何关节的上限 |
 | `arm_speed_escape` | 20 deg/s | | 起步贴着禁区时，慢速离开 |
 | `head_speed` | 90 deg/s | 120 | `look` |
 | `grip_force_max` | 15 N | 20 | `hand_grasp` 的 `force_n` 上限 |
 | `grip_force_default` | 8 N | | `hand_grasp` 默认 |
 | `finray_force_max` | 8 N | | 软指的封顶 |
-| `tilt_no_reach` | 5° | 8（底盘倾斜上限） | 机身倾斜超过它，不许伸臂（工具中心离机身轴线超过 `reach_radius`） |
-| `tilt_no_drive` | 8° | 8（底盘倾斜上限） | 机身倾斜超过它，不许开车 |
+| `tilt_no_reach` | 5° | 6（底盘倾斜上限） | 机身倾斜超过它，不许伸臂（工具中心离机身轴线超过 `reach_radius`） |
+| `tilt_no_drive` | 6° | 6（底盘倾斜上限） | 机身倾斜超过它，不许开车 |
 | `reach_radius` | 260 mm | | 工具中心离机身轴线超过它算“伸出” |
 | `overload_pct` | 150 % | | 舵机负载超过额定的 1.5 倍 |
 | `overload_s` | 5 s | | 超载持续多久，自动收臂 |
@@ -1359,17 +1360,17 @@ while True:
 
 ## 测试
 
-一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面九组 Python 用例，共 273 条：
+一条命令跑全部：`sh tests/run_all.sh`（在软件包根目录；不需要机器人，要 Python 3.9 及以上和 clang++ 或 g++；3.9 和 3.12 都跑过；按 `deploy/rwc-robotd.service` 启用 `-P` 运行守护进程则需 Python 3.11+）。它先编译并检查两块固件（核心板、面部屏），再跑下面九组 Python 用例，共 276 条：
 
 | 用例文件 | 条数 | 测什么 |
 |---|---|---|
 | `test_proto` | 14 | 协议的帧、校验、记录编解码，清单限值，工具生成 |
 | `test_link` | 12 | 和核心板的链路：拔线时在途调用立即报 `E_LINK`、重连后先停再恢复状态、快速拔插不留下没人管的动作、开机时没有核心板也能启动、核心板卡死会重开串口、核心板重启、伪终端串口反复拔插不漏句柄、报文号跳过 0 和还在等回应的号 |
-| `test_safety` | 46 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、取工具表卡住时 `stop_all` 不排队、自动收臂先停后查与双臂并发规划锁、过热的臂凉下来之前不接受 agent 动作、舵机失联怎样传到 agent |
+| `test_safety` | 49 | 起步贴着禁区只许慢速离开、连续插拔时订阅不漏、过载计时与过温单次锁存滞回（65/58 ℃）、审计日志轮转、`say` 参数隔离/控制字符过滤/后台子进程回收/时长估算与可取消代际 `speaking` 表情定时器、指尖套件缓存即时同步、物理确认期间 `face` 锁定、`FaceLink` 读回/断线重连/无 fd 泄漏、`SimFace`/`FaceLink` 历史有界（200 条）与配对码/二维码脱敏、配对 `name` 控制字符拒绝与 `tokens.json` `fsync`、按令牌 `id` 限速、TLS `CN` 字符集校验、头部摄像头 47 mm 横向偏置、`rwc pair --uri` 解析、`rwc doctor` 离线自检（正常/清单篡改/`BASE_R` 不一致/指纹校验/`--insecure-no-pin`/仓库外跳过）、`rwc base-test` 底盘抬升点动门禁（缺 `--wheels-lifted` 退出 2/`--dry-run` 六步/参数钳位与非有限值拒绝/异常时 `finally` 调 `stop`）、通用腕座 `tool-g1` 状态/TCP/工具表与热插拔旧状态清理、MCP 桥 HTTPS 指纹校验/令牌来源与并发 `stop_all`、取工具表卡住时 `stop_all` 不排队、自动收臂先停后查与双臂并发规划锁、过热的臂凉下来之前不接受 agent 动作、舵机失联怎样传到 agent |
 | `test_face_link` | 4 | 面部屏串口、面型号 |
 | `test_guard` | 36 | 避障、防跌落、碰撞停车、检修模式、急停两条路互查、低电先收臂；模拟核心和真固件各跑一遍 |
 | `test_sim` | 44 | 模拟核心加协议客户端（核心固件也要满足的行为，含拔臂时手随臂离开、关节到上限不误停、舵机失联/自己重启/被挡住、轮舵机失联切电、过热锁定、瞬间跌压不停机、通用腕座 `tool-g1` 识别与 TCP 50.0 mm） |
-| `test_firmware` | 75 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、8° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V、电源板 `INA219` `0x45` 遥测与 NACK 自动回退 ADC；急停后手臂垂下再恢复不猛跳、恢复时舵机没应答只断那一口） |
+| `test_firmware` | 75 | 核心固件（C++，在电脑上跑）：模拟核心那套行为再跑一遍，加固件特有的硬件保护（含行进中 `host_timeout` 停轮、轮舵机 EEPROM 解锁回读、6° 倾斜停机、软指 8 N 固件封顶、`cap_ok` 合拢门禁、`hand-p1` 过温事件与持续过力重复回退、`nau_read`/电池传感掉线、`resume`/`subscribe` 边界、V1 `P_POWER_OFF` 断 12 V 与事件去重、1-Wire 错峰识别、通用腕座 `tool-g1` 挂载/摘要一致且腕口仅开 5 V 不开 12 V、电源板 `INA219` `0x45` 遥测与 NACK 自动回退 ADC；急停后手臂垂下再恢复不猛跳、恢复时舵机没应答只断那一口） |
 | `test_api` | 21 | 本文的接口、配对、权限、急停和恢复、MCP 桥、请求体/鉴权顺序、静默 TLS 不阻塞、`/v1/pair` 按 IP 限流与审计合并、`/v1/face_type` 503 失败返回与指尖缓存同步、SSE 并发上限（503 `E_BUSY`）与吊销令牌立即断开、500 错误脱敏、MCP `--token-file` 与并发 `stop_all`，接模拟核心 |
 | `test_api_firmware` | 21 | 同上 21 条，接真固件 |
 

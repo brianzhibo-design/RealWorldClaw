@@ -238,8 +238,8 @@ def check_sim_safety_smoke(pkg_dir: str | None) -> dict:
     errors = []
     if finray != 8.0:
         errors.append(f"finray_force_max={finray}（期望 8.0 N）")
-    if tilt != 8.0:
-        errors.append(f"tilt_no_drive={tilt}（期望 8.0°）")
+    if tilt != 6.0:
+        errors.append(f"tilt_no_drive={tilt}（期望 6.0°）")
 
     mdir = None
     if pkg_dir and os.path.isfile(os.path.join(pkg_dir, "manifests", "digests.json")):

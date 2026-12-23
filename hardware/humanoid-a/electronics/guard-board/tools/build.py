@@ -711,8 +711,8 @@ def build_edge(sh):
     b.decap("C301", "4.7u", 25.4, 88.9, "EDGE_3V3", "EDGE_GND", footprint=C0603, note="Decoupling U301 pin 11 (AVDD), bulk for pin 1")
     b.decap("C302", "100n", 45.72, 88.9, "EDGE_3V3", "EDGE_GND", note="Decoupling U301 pin 1 (AVDDVCSEL)")
     b.pull("R301", "10k", 66.04, 88.9, "EDGE_3V3", "SAT_XSHUT", note="Sensor on whenever it has power")
-    b.text("Two satellites per hood at v = +/-63 mm, z about 70 mm, tilted 30 deg outward; they look at the\n"
-           "floor about 258 mm from the robot centre, outside the wheels.\n"
+    b.text("Two satellites per hood at v = +/-63 mm, z about 70 mm, tilted 40 deg outward; they look at the\n"
+           "floor about 276 mm from the robot centre, outside the wheels.\n"
            "Main board JH1-JH4: 1 3.3 V, 2 GND, 3-4 SDA/SCL of satellite a, 5-6 SDA/SCL of satellite b,\n"
            "7 bumper loop, 8 ground of the loop.\n"
            "Address 0x29 after power-up; each satellite has its own channel of U4.\n"

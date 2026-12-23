@@ -77,7 +77,7 @@ static const LimitSpec L_base_h1a[] = {
   {"turn_max", -180.0, 180.0, true, true, 1, 0, false, 0.0},
   {"ttl_max", 0.0, 500.0, false, true, 0, 0, false, 0.0},
   {"wheel_temp_max", 0.0, 70.0, false, true, 1, 1, false, 0.0},
-  {"tilt_max", 0.0, 8.0, false, true, 1, 1, false, 0.0},
+  {"tilt_max", 0.0, 6.0, false, true, 1, 1, false, 0.0},
   {nullptr, 0, 0, false, false, 0, 0, false, 0}};
 static const ArgSpec A_base_h1a_move_relative[] = {
   {"dx", 0, -1000.0, 1000.0, true, 3, nullptr, 0},
@@ -288,7 +288,7 @@ static const EventSpec E_tool_t1[] = {
   {nullptr, 0, 0}};
 static const ModuleSpec MODULES[] = {
   {1, 4098, {0x55, 0xCD, 0xC8, 0xBE, 0xF1, 0x74, 0x6D, 0x0E}, "arm-h1a", "RWC-H1A-ARM", 2, false, ACT_arm_h1a, P_arm_h1a, L_arm_h1a, S_arm_h1a, 5, E_arm_h1a},
-  {1, 4099, {0xAE, 0x78, 0x31, 0xD5, 0x8A, 0x35, 0x2E, 0x2A}, "base-h1a", "RWC-H1A-BASE", 3, false, ACT_base_h1a, P_base_h1a, L_base_h1a, S_base_h1a, 4, E_base_h1a},
+  {1, 4099, {0x91, 0xB9, 0x7B, 0xB4, 0x62, 0xBC, 0x60, 0xE3}, "base-h1a", "RWC-H1A-BASE", 3, false, ACT_base_h1a, P_base_h1a, L_base_h1a, S_base_h1a, 4, E_base_h1a},
   {1, 4353, {0xA3, 0xD3, 0x21, 0xC4, 0x92, 0xE3, 0x40, 0x66}, "hand-p1", "RWC-HAND-P1", 4, false, ACT_hand_p1, P_hand_p1, L_hand_p1, S_hand_p1, 1, E_hand_p1},
   {1, 4354, {0x22, 0x8E, 0x08, 0xCB, 0x65, 0x8B, 0xBC, 0x21}, "hand-v1", "RWC-HAND-V1", 4, true, ACT_hand_v1, P_hand_v1, L_hand_v1, S_hand_v1, 0, E_hand_v1},
   {1, 4097, {0x67, 0x10, 0x28, 0xAE, 0xCB, 0x18, 0x8F, 0xAC}, "head-h1a", "RWC-H1A-HEAD", 1, false, ACT_head_h1a, P_head_h1a, L_head_h1a, S_head_h1a, 2, E_head_h1a},
