@@ -454,10 +454,21 @@ bool SimHal::i2c_read(int port, uint8_t addr, uint8_t reg, uint8_t* buf, size_t 
   if (addr == 0x6A && port == 3 && mod[3].present && mod[3].key == "base-h1a" && eff_5v(3)) {   // IMU
     uint8_t r[0x30] = {0};
     r[0x0F] = 0x6A;
+    float rate = 0.0f;
+    if (reg == 0x22 && n >= 6) {
+      const uint32_t now = millis();
+      if (imu_seen_ && now > imu_last_ms_) {
+        const float dt_imu = static_cast<float>(now - imu_last_ms_) / 1000.0f;
+        rate = (tilt_now_ - tilt_imu_) / dt_imu;
+      }
+      tilt_imu_ = tilt_now_;
+      imu_last_ms_ = now;
+      imu_seen_ = true;
+    }
     const float t = tilt_now_ * PI_F / 180.0f, d = tilt_dir * PI_F / 180.0f;
-    // 加速度计量的是重力加车体加速度；陀螺仪带 2 °/s 零偏
+    // 加速度计量的是重力加车体加速度；陀螺仪带 2 °/s 零偏，按两次采样窗口平均角速度上报避免 10 ms/20 ms 拍频混叠
     const float acc[3] = {std::sin(t) * std::sin(d) + acc_[0] / 9810.0f, -std::sin(t) * std::cos(d) + acc_[1] / 9810.0f, std::cos(t)};
-    const float gyr[3] = {-tilt_rate_ * std::cos(d) + 2.0f, -tilt_rate_ * std::sin(d) - 2.0f, 1.0f};
+    const float gyr[3] = {-rate * std::cos(d) + 2.0f, -rate * std::sin(d) - 2.0f, 1.0f};
     for (int k = 0; k < 3; ++k) {
       wr16(r + 0x22 + 2 * k, static_cast<uint16_t>(static_cast<int16_t>(std::lround(gyr[k] / 0.00875f))));
       wr16(r + 0x28 + 2 * k, static_cast<uint16_t>(static_cast<int16_t>(std::lround(acc[k] / 0.000061f))));
@@ -506,7 +517,11 @@ bool SimHal::i2c_write(int port, uint8_t addr, uint8_t reg, const uint8_t* buf, 
     if (reg == 0x05 && (buf[0] & 0x02) && m.sreg[0x3F] == 1) { m.sreg[0x3F] = 3; m.act_t = -1; }
     return true;
   }
-  if (addr == 0x6A && port == 3 && mod[3].present && eff_5v(3)) return true;
+  if (addr == 0x6A && port == 3 && mod[3].present && eff_5v(3)) {
+    imu_seen_ = false;
+    tilt_imu_ = tilt_now_;
+    return true;
+  }
   return false;
 }
 
@@ -524,7 +539,11 @@ bool SimHal::read_power_ina219(uint16_t& bus_mv, int32_t& current_ma) {
 
 // 轮子：按转速寄存器和加速度寄存器转；没电的靠滚动阻力慢下来（计算书第 11 节）；卡住的不转。车体跟着轮子走
 void SimHal::step_base(float dt) {
-  if (!mod[3].present) return;
+  if (!mod[3].present) {
+    imu_seen_ = false;
+    tilt_imu_ = tilt_now_;
+    return;
+  }
   float vx = 0, vy = 0, wz = 0;
   for (auto& kv : buses[3]) {
     SimServo& s = kv.second;
@@ -548,9 +567,11 @@ void SimHal::step_base(float dt) {
   world.pose[0] += (vx * std::cos(yaw) - vy * std::sin(yaw)) * dt;
   world.pose[1] += (vx * std::sin(yaw) + vy * std::cos(yaw)) * dt;
   world.pose[2] += static_cast<double>(wz * dt * 180.0f / PI_F);
-  const float was = tilt_now_;
   tilt_now_ += std::fmax(-60 * dt, std::fmin(60 * dt, tilt - tilt_now_));
-  tilt_rate_ = (tilt_now_ - was) / dt;
+  if (!eff_5v(3)) {
+    imu_seen_ = false;
+    tilt_imu_ = tilt_now_;
+  }
 }
 
 void SimHal::step_ring(float dt) {           // 每 10 ms 一轮，测距每 33 ms 更新一次
