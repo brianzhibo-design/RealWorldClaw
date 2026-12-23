@@ -10,12 +10,12 @@
 <polygon points="311.5,385.6 348.5,385.6 348.5,318.4 311.5,318.4" fill="#f1f1f1" fill-opacity="1.0" stroke="#c2c2c2" stroke-width="1.5" stroke-linejoin="round"/>
 <polygon points="296.4,408.0 268.4,427.6 246.0,447.2 218.0,455.0 218.0,509.4 274.0,509.4 274.0,458.4 296.4,436.0" fill="#f1f1f1" fill-opacity="1.0" stroke="#c2c2c2" stroke-width="1.5" stroke-linejoin="round"/>
 <polygon points="235.9,464.0 213.5,464.0 213.5,520.0 235.9,520.0" fill="#d9d9d9" fill-opacity="1.0" stroke="#666666" stroke-width="1" stroke-linejoin="round"/>
-<polygon points="198.4,455.6 192.8,455.6 192.8,492.8 198.4,492.8" fill="#00b894" fill-opacity="1.0" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="198.4,455.6 192.8,455.6 192.8,489.3 198.4,489.3" fill="#00b894" fill-opacity="1.0" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
 <polygon points="363.6,408.0 391.6,427.6 414.0,447.2 442.0,455.0 442.0,509.4 386.0,509.4 386.0,458.4 363.6,436.0" fill="#f1f1f1" fill-opacity="1.0" stroke="#c2c2c2" stroke-width="1.5" stroke-linejoin="round"/>
 <polygon points="424.1,464.0 446.5,464.0 446.5,520.0 424.1,520.0" fill="#d9d9d9" fill-opacity="1.0" stroke="#666666" stroke-width="1" stroke-linejoin="round"/>
-<polygon points="461.6,455.6 467.2,455.6 467.2,492.8 461.6,492.8" fill="#00b894" fill-opacity="1.0" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="461.6,455.6 467.2,455.6 467.2,489.3 461.6,489.3" fill="#00b894" fill-opacity="1.0" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
 <polygon points="293.0,408.0 367.0,408.0 367.0,380.0 293.0,380.0" fill="#f1f1f1" fill-opacity="1.0" stroke="#c2c2c2" stroke-width="1.5" stroke-linejoin="round"/>
-<polygon points="208.1,480.8 193.1,520.0 176.4,520.0" fill="#f47230" fill-opacity="0.55" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="208.1,480.8 184.6,520.0 163.0,520.0" fill="#f47230" fill-opacity="0.55" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
 <circle cx="208.1" cy="480.8" r="5.0" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="451.9" cy="480.8" r="5.0" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="296.4" cy="387.8" r="6.0" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
@@ -28,9 +28,9 @@
 <text x="778.0" y="335.2" font-size="13" fill="#666666" text-anchor="middle">两排之间的缝：看不见</text>
 <line x1="484.6" y1="506.0" x2="514.8" y2="546.0" stroke="#666666" stroke-width="1"/>
 <text x="520.8" y="554.0" font-size="13" fill="#191919" text-anchor="start">离得近时，矮于 85 mm 的东西看不见；比防撞圈下沿还矮的，也碰不到</text>
-<line x1="171.5" y1="506.0" x2="100.0" y2="420.0" stroke="#666666" stroke-width="1"/>
+<line x1="161.3" y1="506.0" x2="100.0" y2="420.0" stroke="#666666" stroke-width="1"/>
 <text x="20.0" y="390.0" font-size="13" fill="#191919" text-anchor="start">边沿传感器斜着往外看，</text>
-<text x="20.0" y="411.0" font-size="13" fill="#191919" text-anchor="start">看地面 258 mm 处；轮子在 194 mm</text>
+<text x="20.0" y="411.0" font-size="13" fill="#191919" text-anchor="start">看地面 276 mm 处；轮子在 194 mm</text>
 <line x1="296.4" y1="387.8" x2="150.0" y2="318.0" stroke="#666666" stroke-width="1"/>
 <text x="20.0" y="292.0" font-size="13" fill="#191919" text-anchor="start">领圈上的测距：</text>
 <text x="20.0" y="313.0" font-size="13" fill="#191919" text-anchor="start">一排朝下，一排朝上</text>

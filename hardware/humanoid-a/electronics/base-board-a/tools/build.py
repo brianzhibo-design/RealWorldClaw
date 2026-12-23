@@ -348,7 +348,7 @@ def build_sheet(sh):
     b.gnd(78.74, 142.24)
 
     u2 = b.U(
-        "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x1C digest=ae7831d58a352e2a"
+        "DS28E07", "U2", 154.94, 48.26, note="base-h1a: VID=1 PID=4099 port_kind=3 h_flags=0x1C digest=91b97bb462bc60e3"
     )
     b.gnd(*u2.P(1))
     b.stub_lab(u2, 2, "ID_1W")

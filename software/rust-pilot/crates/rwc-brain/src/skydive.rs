@@ -1,7 +1,7 @@
 //! `SkydiveBridge`: zero-API-cost adapter pairing with the native desktop GUI's deterministic
 //! keymap, high-contrast vision overlay metadata, and structured single-line status ribbon.
 
-use rwc_core::{BrainKind, ControlCommand, FaceExpr, RobotSnapshot, Side};
+use rwc_core::{BrainKind, ControlCommand, FaceExpr, RobotSnapshot, Side, ARM_SPEED_DEFAULT_DEG_S};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -232,42 +232,42 @@ pub fn key_to_command(
             dx_mm: 0.0,
             dy_mm: step_mm,
             dz_mm: 0.0,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "S" => ControlCommand::NudgeTcp {
             side: active_side,
             dx_mm: 0.0,
             dy_mm: -step_mm,
             dz_mm: 0.0,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "A" => ControlCommand::NudgeTcp {
             side: active_side,
             dx_mm: -step_mm,
             dy_mm: 0.0,
             dz_mm: 0.0,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "D" => ControlCommand::NudgeTcp {
             side: active_side,
             dx_mm: step_mm,
             dy_mm: 0.0,
             dz_mm: 0.0,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "Q" => ControlCommand::NudgeTcp {
             side: active_side,
             dx_mm: 0.0,
             dy_mm: 0.0,
             dz_mm: -step_mm,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "E" => ControlCommand::NudgeTcp {
             side: active_side,
             dx_mm: 0.0,
             dy_mm: 0.0,
             dz_mm: step_mm,
-            speed_deg_s: 45.0,
+            speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
         },
         "I" => ControlCommand::DriveBase {
             vx_mm_s: 0.0,

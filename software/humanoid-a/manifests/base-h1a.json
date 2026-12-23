@@ -6,7 +6,7 @@
   "hw_versions": [
    "1.0"
   ],
-  "manifest_version": "1.1.0",
+  "manifest_version": "1.1.1",
   "model": "RWC-H1A-BASE",
   "class": "function",
   "name": {
@@ -137,7 +137,7 @@
     "property": "stop"
    },
    "human_adjustable": false,
-   "max": 8.0
+   "max": 6.0
   }
  ],
  "properties": [
@@ -1012,8 +1012,8 @@
     "human"
    ],
    "description": {
-    "zh": "车体倾角超过 8°，已停",
-    "en": "Body tilt above 8 degrees; stopped"
+    "zh": "车体倾角超过 6°，已停",
+    "en": "Body tilt above 6 degrees; stopped"
    }
   },
   {

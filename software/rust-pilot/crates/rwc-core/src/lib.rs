@@ -30,6 +30,7 @@ pub use recorder::{EpisodeMetadata, EpisodeRecorder, ModuleManifestRef};
 pub use safety::{
     safe_bits, Armed, AuthorizedMotion, Disarmed, EStopped, EstopReceipt, Fault, GuardContext,
     MotionRequest, SafetyLimits, SafetyMachine, SafetyRejection, StopStep, Supervisor,
+    ARM_SPEED_DEFAULT_DEG_S,
 };
 pub use scene::{
     BinSpec, CubeColor, DemoPhase, GripFeedback, SceneBlock, SceneBlockSnapshot, SceneSnapshot,

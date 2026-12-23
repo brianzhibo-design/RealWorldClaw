@@ -152,7 +152,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 |---|---|---|---|---|---|
 | `head-h1a` | RWC-H1A-HEAD | 1 / 4097 (0x1001) | 颈 | `h_bus` | `671028aecb188fac` |
 | `arm-h1a` | RWC-H1A-ARM | 1 / 4098 (0x1002) | 肩 | `h_bus` | `55cdc8bef1746d0e` |
-| `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `ae7831d58a352e2a` |
+| `base-h1a` | RWC-H1A-BASE | 1 / 4099 (0x1003) | 腰 | `h_bus` | `91b97bb462bc60e3` |
 | `hand-p1` | RWC-HAND-P1 | 1 / 4353 (0x1101) | 腕 | `h_bus` | `a3d321c492e34066` |
 | `hand-v1` | RWC-HAND-V1 | 1 / 4354 (0x1102) | 腕 | `smart`（I²C 0x40） | `228e08cb658bbc21` |
 | `tool-t1` | RWC-TOOL-T1 | 1 / 4355 (0x1103) | 腕 | `passive`（无源，只有识别芯片） | `433774ff413c7e14` |
@@ -958,7 +958,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 臂 | `overheat` | 2 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测） |
 | 臂 | `limit_exceeded` | 254 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（`q_s1`…`q_s5` 越各自的 `sN_range`） |
 | 底盘 | `tilt_warning` | 0 | module | `warning` | `none` | `tilt` | 是（倾角 > 5° 发一次，≤ 4° 后才能再发；`data` 为 `tilt`） |
-| 底盘 | `tilt_stop` | 1 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，倾角 > 8°） |
+| 底盘 | `tilt_stop` | 1 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测，倾角 > 6°） |
 | 底盘 | `overheat` | 3 | core | `critical` | `stop` | `property`、`value`、`limit` | 是（经属性监测） |
 | 底盘 | `edge` | 4 | core | `critical` | `stop` | `why`（哪边、只能往哪退） | 是（开着车时行进方向踩空） |
 | 底盘 | `bump` | 5 | core | `critical` | `stop` | `why` | 是（开着车时防撞圈碰到东西） |
@@ -1047,7 +1047,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 |---|---|---|
 | 头 | `neck_speed_max`（120 °/s） | `yaw_range`、`pitch_range`、`neck_temp_max` |
 | 臂 | `joint_speed_max`（90 °/s） | `s1_range`…`s5_range`、`arm_temp_max`、`duration_min` |
-| 底盘 | `speed_max`（170 mm/s）、`yaw_rate_max`（60 °/s）、`accel_max`（800 mm/s²） | `step_max`、`turn_max`、`ttl_max`、`wheel_temp_max`、`tilt_max`（8°） |
+| 底盘 | `speed_max`（170 mm/s）、`yaw_rate_max`（60 °/s）、`accel_max`（800 mm/s²） | `step_max`、`turn_max`、`ttl_max`、`wheel_temp_max`、`tilt_max`（6°） |
 | 夹爪 | `force_max`（20 N）、`speed_max`（40 mm/s） | `width_range`、`grip_temp_max`（70 °C） |
 | 吸盘手 | `pump_time_max`（120 s） | `vacuum_min`、`pump_temp_max`（60 °C）、`pump_current_max`（900 mA） |
 | 触控笔（T1） | — | — |
@@ -1526,7 +1526,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 面部屏固件 | 排版检查 80 种组合（5 种面型号含没设过 × 有无字 × 配对码 0/4/6/8 位 × 有无二维码）；协议对照 57 条向量（协议错误计数 14，是用例里故意发的坏输入） | 全部通过 |
 | 上位机：协议 | `tests/test_proto.py` | 14 项通过 |
 | 上位机：断线重连 | `tests/test_link.py`：拔线、快速拔插、开机时没有核心板、核心板卡死或重启、真的打开一个串口（伪终端）反复拔插不漏句柄、守护进程等核心板、报文号回绕、失联后重新握手 | 12 项通过 |
-| 上位机：安全 | `tests/test_safety.py` | 46 项通过 |
+| 上位机：安全 | `tests/test_safety.py` | 49 项通过 |
 | 上位机：面部屏链路 | `tests/test_face_link.py`（面型号读写、启动时按配置改写） | 4 项通过 |
 | 上位机：模拟器 | `tests/test_sim.py` | 44 项通过 |
 | 上位机：停车规则 | `tests/test_guard.py`，同一批用例在模拟器和固件上各跑一遍：墙前停住、突然出现的障碍、让开后继续、看不见的东西由防撞圈接住（正着和斜着撞）、桌边、被抬起来、感知系统中途失联、传感器坏、轮子转不动、手臂碰到东西、急停两条路不一致、低电先收臂；固件另查上电启动过程和倾斜停车 | 36 项通过 |
@@ -1534,7 +1534,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 整套 agent 接口 | `tests/test_api.py`（接模拟器）21 项；`tests/test_api_firmware.py`（同样的用例接固件；含配对、权限、急停恢复、避障、检修模式） 21 项 | 全部通过 |
 | 编译检查 | 两块固件在电脑上用地址检查器和未定义行为检查器（`-fsanitize=address,undefined`）编译，并开 `-Wall -Wextra -Werror -Wshadow` | 无报告 |
 
-本次修订（2026-12-22）重新运行了 `sh tests/run_all.sh`（Python 合计 273 项，核心板固件 3054 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。第 9.4 节的固件新用例拿到改之前的固件上跑，全部失败。
+本次修订（2026-12-23）重新运行了 `sh tests/run_all.sh`（Python 合计 276 项，核心板固件 3054 项检查，面部屏 80 项排版 / 57 条协议向量），以上全部通过。第 9.4 节的固件新用例拿到改之前的固件上跑，全部失败。
 
 ## 附录 B 未验证项
 
@@ -1583,7 +1583,7 @@ SPI2，40 MHz，屏需颜色反转。触摸芯片 CST328 本版不使用。
 | 8 | 臂板 TCA9534 | 臂就绪后读 0x20 的输入寄存器；按示教键；插拔腕部模块 | P2 按下时变低，并发 `teach_pressed`；P1 在腕部模块插入时变低；有源腕口（`hand-p1`/`hand-v1`）`ready` 时 P0、P4 为高；无源工具（`tool-t1`/`tool-g1`）`ready` 时 P0 为高、P4 保持为低 |
 | 9 | 称重梁 NAU7802 | 夹爪就绪后读 0x2A 的 0x00、0x01、0x02、0x1C 和 0x12；约 20 ms 后看 0x02 的 CALS 位清零（应在 1 s 内） | 0x00 读回里 PUD、PUA 为 1；0x01 读回 0x2F、0x02 读回 0x30（校准已完成）；口 `detail` 里没有“称重芯片”字样；无负载时读数稳定；加已知砝码，计数随之线性变化；据此写标定区（第 9 节） |
 | 10 | 夹爪力矩上限 | 看夹爪就绪后 0x10 的读回值；标定区 `grip_torque_cap` 写一个小于 150 的值再试一次 | 默认读回 150，写了更低值时读回该值（不会高于 150）；标定、称重、力矩上限三道门都过后 `close_to_force` 能执行；未核实力矩上限时 `open` 禁止合拢但允许张开；在夹爪上用测力计卡住，力不超过设计的 22 N 上限（更低的上限按比例更低），并校核 2.94 N·m 的换算 |
-| 11 | IMU | 底盘就绪后读 0x6A 的 0x0F；底盘倾斜 | WHO_AM_I 为 0x6A、0x6C 或 0x69；倾斜超 5° 发 `tilt_warning`，超 8° 发 `tilt_stop` |
+| 11 | IMU | 底盘就绪后读 0x6A 的 0x0F；底盘倾斜 | WHO_AM_I 为 0x6A、0x6C 或 0x69；倾斜超 5° 发 `tilt_warning`，超 6° 发 `tilt_stop` |
 | 12 | 确认键、急停、电池 | 按下确认键；按下急停；用可调电源改电压 | 灯环：按住 1 s 后蓝，待办时黄闪；急停时红，发 `estop_pressed`；电压低于 10.8 V 满 1 s 发 `battery_low`，低于 9.9 V 满 1 s 发 `safe_stop`（`battery`），不到 1 s 的跌落不触发；发 `PORT_CTRL resume` 或 `confirm` 后按一下确认键回 OK，10 s 不按回 `E_CONFIRM`；急停松开后立刻发 `resume` 不会被当成还按着 |
 | 13 | 失联保护 | 连上位机后停掉上位机进程；再在手臂慢速移动时拔掉核心板的 USB 线，几秒后插回 | 1 s 后发 `host_timeout`，灯环红，手臂停住；重新握手后恢复。拔线时上位机马上报 `core_offline`，插回后几秒内自己连上（`core_online`），不用重启守护进程 |
 | 14 | USB 枚举名 | 核心板和各模块接上树莓派后，在树莓派上列出 USB 设备和 `/dev/rwc-*` | 出现 `RWC H Core`（`/dev/rwc-core`）、`RWC Face`（`/dev/rwc-face`）、头部摄像头和各腕部摄像头的链接；拔出再插入，名字不变；通过顶针后的 USB 误码和掉线情况（附录 B 第 7 项）；运行 `deploy/probe-usb.sh` 取各设备的属性来写规则 |

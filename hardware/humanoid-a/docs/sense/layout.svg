@@ -29,14 +29,14 @@
 <polyline points="325.7,136.5 225.5,136.5 136.5,225.5 136.5,325.7" fill="none" fill-opacity="1.0" stroke="#00b894" stroke-width="6" stroke-linejoin="round"/>
 <polyline points="136.5,334.3 136.5,434.5 225.5,523.5 325.7,523.5" fill="none" fill-opacity="1.0" stroke="#00b894" stroke-width="6" stroke-linejoin="round"/>
 <polyline points="334.3,523.5 434.5,523.5 523.5,434.5 523.5,334.3" fill="none" fill-opacity="1.0" stroke="#00b894" stroke-width="6" stroke-linejoin="round"/>
-<ellipse cx="525.2" cy="211.4" rx="12.8" ry="11.0" transform="rotate(-45.0 525.2 211.4)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="448.6" cy="134.8" rx="12.8" ry="11.0" transform="rotate(-45.0 448.6 134.8)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="211.4" cy="134.8" rx="12.8" ry="11.0" transform="rotate(-135.0 211.4 134.8)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="134.8" cy="211.4" rx="12.8" ry="11.0" transform="rotate(-135.0 134.8 211.4)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="134.8" cy="448.6" rx="12.8" ry="11.0" transform="rotate(-225.0 134.8 448.6)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="211.4" cy="525.2" rx="12.8" ry="11.0" transform="rotate(-225.0 211.4 525.2)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="448.6" cy="525.2" rx="12.8" ry="11.0" transform="rotate(-315.0 448.6 525.2)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
-<ellipse cx="525.2" cy="448.6" rx="12.8" ry="11.0" transform="rotate(-315.0 525.2 448.6)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="536.1" cy="200.5" rx="16.5" ry="12.4" transform="rotate(-45.0 536.1 200.5)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="459.5" cy="123.9" rx="16.5" ry="12.4" transform="rotate(-45.0 459.5 123.9)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="200.5" cy="123.9" rx="16.5" ry="12.4" transform="rotate(-135.0 200.5 123.9)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="123.9" cy="200.5" rx="16.5" ry="12.4" transform="rotate(-135.0 123.9 200.5)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="123.9" cy="459.5" rx="16.5" ry="12.4" transform="rotate(-225.0 123.9 459.5)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="200.5" cy="536.1" rx="16.5" ry="12.4" transform="rotate(-225.0 200.5 536.1)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="459.5" cy="536.1" rx="16.5" ry="12.4" transform="rotate(-315.0 459.5 536.1)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<ellipse cx="536.1" cy="459.5" rx="16.5" ry="12.4" transform="rotate(-315.0 536.1 459.5)" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <circle cx="381.6" cy="330.0" r="6.0" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <circle cx="366.5" cy="293.5" r="6.0" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <circle cx="330.0" cy="278.4" r="6.0" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
@@ -68,7 +68,7 @@
 <text x="666.0" y="173.0" font-size="13" fill="#666666" text-anchor="start">看见东西就减速，提前停</text>
 <rect x="640.0" y="202.0" width="16.0" height="16.0" rx="3" fill="#f47230" fill-opacity="1.0" stroke="none" stroke-width="1.5"/>
 <text x="666.0" y="215.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">边沿 VL53L4CD ×8</text>
-<text x="666.0" y="238.0" font-size="13" fill="#666666" text-anchor="start">橙色是它看的那块地面，离中心 258 mm</text>
+<text x="666.0" y="238.0" font-size="13" fill="#666666" text-anchor="start">橙色是它看的那块地面，离中心 276 mm</text>
 <text x="666.0" y="261.0" font-size="13" fill="#666666" text-anchor="start">轮子着地在 194 mm</text>
 <text x="666.0" y="284.0" font-size="13" fill="#666666" text-anchor="start">下面没有地就立刻停</text>
 <rect x="640.0" y="313.0" width="16.0" height="16.0" rx="3" fill="#00b894" fill-opacity="1.0" stroke="none" stroke-width="1.5"/>

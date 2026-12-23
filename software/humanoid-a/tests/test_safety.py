@@ -80,6 +80,48 @@ class TestPathCheck(unittest.TestCase):
                 self.assertEqual(hit, (2, [("arm", "other_arm")]))
 
 
+class TestArmSpeed(unittest.TestCase):
+    """默认臂速：关节不超过各自的默认值；几个关节一起动时，工具尖端也不超过 arm_tip_speed。"""
+
+    def tip_peak(self, q0, q1, speed, n=100):
+        d = max(abs(a - b) for a, b in zip(q0, q1))
+        s = [10 * x ** 3 - 15 * x ** 4 + 6 * x ** 5 for x in (i / n for i in range(n + 1))]      # 核心板走的曲线
+        p = [kin.arm_chain([a + (b - a) * x for a, b in zip(q0, q1)], "right", GRIPPER)["tcp"] for x in s]
+        return max(math.dist(a, b) for a, b in zip(p, p[1:])) * n * speed / (1.875 * d)
+
+    def test_every_pose_change_is_slow_enough(self):
+        A = safety.AGENT
+        for a, qa in kin.POSES.items():
+            for b, qb in kin.POSES.items():
+                if a == b:
+                    continue
+                with self.subTest(a=a, b=b):
+                    sp = safety.arm_speed(qa, qb, "right", GRIPPER)
+                    d = [abs(x - y) for x, y in zip(qa, qb)]
+                    self.assertLessEqual(max(d[:4]) / max(d) * sp, A["arm_speed_default"] + 1e-6)
+                    self.assertLessEqual(d[4] / max(d) * sp, A["arm_roll_speed"] + 1e-6)
+                    self.assertLess(self.tip_peak(qa, qb, sp), A["arm_tip_speed"] * 1.01)
+
+    def test_tip_limit_matters_and_no_move_is_fine(self):
+        rest, ready = kin.POSES["rest"], kin.POSES["ready"]
+        self.assertLess(safety.arm_speed(rest, ready, "right", GRIPPER), safety.AGENT["arm_speed_default"])
+        self.assertEqual(safety.arm_speed(rest, rest, "right", GRIPPER), safety.AGENT["arm_speed_default"])
+        roll = list(rest[:4]) + [rest[4] + 60]                                  # 只转手腕：用手腕自己的速度
+        self.assertAlmostEqual(safety.arm_speed(rest, roll, "right", GRIPPER), safety.AGENT["arm_roll_speed"])
+
+
+class TestManifestSource(unittest.TestCase):
+    def test_files_match_the_generator(self):
+        """清单只能改 build_manifests.py：直接改生成出来的 .json，下次生成就丢了。"""
+        import runpy
+        d = default_dir()
+        gen = runpy.run_path(os.path.join(d, "build_manifests.py"))
+        for fn, name in (("head", "head-h1a"), ("arm", "arm-h1a"), ("base", "base-h1a"), ("hand_p1", "hand-p1"),
+                         ("hand_v1", "hand-v1"), ("tool_t1", "tool-t1"), ("tool_g1", "tool-g1")):
+            with open(os.path.join(d, name + ".json"), encoding="utf-8") as f:
+                self.assertEqual(json.loads(json.dumps(gen[fn]())), json.load(f), name)
+
+
 class TestRefresh(ts.SimCase):
     async def test_concurrent_refresh_does_not_leak_subscriptions(self):
         robot = Robot(self.c, REG, SimFace("F1"), SimCameras(self.core), sim=True, name="t")

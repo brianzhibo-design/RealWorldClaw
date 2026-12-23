@@ -19,6 +19,7 @@ use rwc_core::{
     kin::{self, BASE_R, HEAD_PITCH_Z, L_FORE, L_UPPER, L_WRIST, SHOULDER},
     ArmState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback, FingertipKit,
     GripperState, PilotHandle, RobotSnapshot, SafetyStateName, SceneBlockSnapshot, Side, TargetBox,
+    ARM_SPEED_DEFAULT_DEG_S,
 };
 
 const BG_GROUND: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
@@ -219,7 +220,7 @@ impl PilotApp {
                 dx_mm: dx,
                 dy_mm: dy,
                 dz_mm: dz,
-                speed_deg_s: 45.0,
+                speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
             };
             let s = self.step_mm;
             let side = self.active_side;
@@ -820,7 +821,7 @@ impl PilotApp {
                                     dx_mm: 0.0,
                                     dy_mm: 0.0,
                                     dz_mm: -s,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             if key_btn(ui, "W", "Y +", bw, bh).clicked() {
@@ -829,7 +830,7 @@ impl PilotApp {
                                     dx_mm: 0.0,
                                     dy_mm: s,
                                     dz_mm: 0.0,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             if key_btn(ui, "E", "Z +", bw, bh).clicked() {
@@ -838,7 +839,7 @@ impl PilotApp {
                                     dx_mm: 0.0,
                                     dy_mm: 0.0,
                                     dz_mm: s,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             ui.end_row();
@@ -848,7 +849,7 @@ impl PilotApp {
                                     dx_mm: -s,
                                     dy_mm: 0.0,
                                     dz_mm: 0.0,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             if key_btn(ui, "S", "Y -", bw, bh).clicked() {
@@ -857,7 +858,7 @@ impl PilotApp {
                                     dx_mm: 0.0,
                                     dy_mm: -s,
                                     dz_mm: 0.0,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             if key_btn(ui, "D", "X +", bw, bh).clicked() {
@@ -866,7 +867,7 @@ impl PilotApp {
                                     dx_mm: s,
                                     dy_mm: 0.0,
                                     dz_mm: 0.0,
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                             ui.end_row();
@@ -885,7 +886,7 @@ impl PilotApp {
                                 self.dispatch(ControlCommand::MoveArmPose {
                                     side,
                                     pose: pose.to_owned(),
-                                    speed_deg_s: 45.0,
+                                    speed_deg_s: ARM_SPEED_DEFAULT_DEG_S,
                                 });
                             }
                         }

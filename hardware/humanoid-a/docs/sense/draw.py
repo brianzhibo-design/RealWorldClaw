@@ -195,7 +195,7 @@ def stop():
     rows = [("碰到", S.g.CAP_BUMP, "测距坏了时的上限", gap, "防撞圈行程"), ("碰到", full, "现在的上限", gap, ""), ("碰到", S.MODULE, "如果不降速", gap, ""),
             ("踩空", full, "斜着开向台阶", room, "轮子到边"), ("失联", full, "正好同时开向台阶", room, "")]
     g = Svg(940, 430, "停下来要多远，有多远")
-    x0, k = 330, 7.6
+    x0, k = 330, 5.9
     g.text(20, 34, "停下来要走多远，够不够（斜 45° 开，最坏情况）", 18, bold=True)
     x = 20
     for c, t in ((STEP[0], "开关先压 5 mm，或光斑离边晚报"), (STEP[1], "反应：测量、传输、判断"), (STEP[2], "刹车")):
@@ -203,10 +203,10 @@ def stop():
         g.text(x + 20, 64, t, 13, MUTE)
         x += 50 + sum(13 if ord(ch) > 127 else 7 for ch in t)
     top, step = 100, 56
-    for v in range(0, 71, 10):
+    for v in range(0, 91, 10):
         g.line(x0 + v * k, top - 8, x0 + v * k, top + step * len(rows) - 6, GRID, 1)
         g.text(x0 + v * k, top + step * len(rows) + 14, f"{v}", 12, MUTE, "middle")
-    g.text(x0 + 35 * k, top + step * len(rows) + 36, "mm", 12, MUTE, "middle")
+    g.text(x0 + 45 * k, top + step * len(rows) + 36, "mm", 12, MUTE, "middle")
     for i, (why, v, note, room, lab) in enumerate(rows):
         y = top + i * step
         head = S.TRIP if why == "碰到" else late if why == "踩空" else 0.0

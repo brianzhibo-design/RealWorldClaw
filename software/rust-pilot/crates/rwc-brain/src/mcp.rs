@@ -9,7 +9,9 @@
 use std::io::{self, BufRead, Write};
 use std::time::Instant;
 
-use rwc_core::{ControlCommand, FaceExpr, PilotHandle, RobotSnapshot, Side, TargetBox};
+use rwc_core::{
+    ControlCommand, FaceExpr, PilotHandle, RobotSnapshot, Side, TargetBox, ARM_SPEED_DEFAULT_DEG_S,
+};
 use serde_json::{json, Value};
 
 use crate::backend::ToolSpec;
@@ -107,7 +109,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
                     "side": {"type": "string", "enum": ["left", "right"]},
                     "pose": {"type": "string", "enum": ["rest","down","ready","reach","table","handover","hold","wave"]},
                     "q_deg": {"type": "array", "items": {"type": "number"}, "minItems": 5, "maxItems": 5},
-                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": 45}
+                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": ARM_SPEED_DEFAULT_DEG_S}
                 }
             }),
             read_only: false,
@@ -124,7 +126,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
                     "dx_mm": {"type": "number"},
                     "dy_mm": {"type": "number"},
                     "dz_mm": {"type": "number"},
-                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": 40}
+                    "speed_deg_s": {"type": "number", "minimum": 5, "maximum": 60, "default": ARM_SPEED_DEFAULT_DEG_S}
                 }
             }),
             read_only: false,
@@ -565,7 +567,7 @@ pub fn parse_tool_command(name: &str, args: &Value) -> Result<ControlCommand, St
             let speed = args
                 .get("speed_deg_s")
                 .and_then(Value::as_f64)
-                .unwrap_or(45.0);
+                .unwrap_or(ARM_SPEED_DEFAULT_DEG_S);
             if let Some(pose) = args.get("pose").and_then(Value::as_str) {
                 Ok(ControlCommand::MoveArmPose {
                     side,
@@ -606,7 +608,7 @@ pub fn parse_tool_command(name: &str, args: &Value) -> Result<ControlCommand, St
             speed_deg_s: args
                 .get("speed_deg_s")
                 .and_then(Value::as_f64)
-                .unwrap_or(40.0),
+                .unwrap_or(ARM_SPEED_DEFAULT_DEG_S),
         }),
         "drive_base" => Ok(ControlCommand::DriveBase {
             vx_mm_s: args

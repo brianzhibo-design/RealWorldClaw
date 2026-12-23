@@ -20,7 +20,7 @@ from .core_client import CoreClient, CoreError, LinkDown
 from .manifest import Registry, module_tools
 from .media import CameraError, estimate_speech_s, say as tts_say
 from .proto import frame as F
-from .safety import AGENT, Audit, Overload, RateLimiter, SafetyError, path_check, tcp_radius, escaping
+from .safety import AGENT, Audit, Overload, RateLimiter, SafetyError, arm_speed, path_check, tcp_radius, escaping
 from .face import EXPRESSIONS
 
 log = logging.getLogger("rwc.robot")
@@ -666,7 +666,7 @@ class Robot:
         async with self._arm_lock:
             port, tool = self._arm_check(side, q1, protective)
             q0 = self.arm_q(side)
-            sp = min(float(speed or AGENT["arm_speed_default"]), AGENT["arm_speed_max"])
+            sp = min(float(speed or arm_speed(q0, q1, side, tool)), AGENT["arm_speed_max"])
             if self.holding(side):
                 sp = min(sp, AGENT["arm_speed_loaded"])
             slow = escaping(q0, side, tool)

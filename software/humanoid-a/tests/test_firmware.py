@@ -327,18 +327,17 @@ class FwHardware(FwCase):
         self.assertEqual([self.core.servo_reg(3, k, 0x28) & 0xFF for k in range(4)], [0] * 4)
 
     async def test_tilt_warning_then_stop(self):
-        self.core.set_tilt(6.0)
+        self.core.set_tilt(5.5)
         e = await self.wait_event("tilt_warning")                            # 5° 以上：提醒
         self.assertEqual(e["source"], "module")
-        self.core.set_tilt(7.0)                                              # 7° 低于 8°：不触发 tilt_stop
-        await asyncio.sleep(0.25)
+        await asyncio.sleep(0.25)                                            # 5.5° 低于 6°：不触发 tilt_stop
         self.assertFalse(any(ev.get("event") == "tilt_stop" for ev in self.events))
         c = await self.c.invoke(3, "set_velocity", {"vx": 0.0, "vy": 80.0, "wz": 0.0, "accel": 400.0, "ttl_ms": 500.0},
                                 caller="human")
-        self.core.set_tilt(9.0)                                              # 清单 tilt_max = 8°：停车
+        self.core.set_tilt(6.6)                                              # 清单 tilt_max = 6°：停车
         e = await self.wait_event("tilt_stop")
         self.assertEqual(e["data"]["property"], "tilt")
-        self.assertEqual(e["data"]["limit"], 8.0)
+        self.assertEqual(e["data"]["limit"], 6.0)
         d = await asyncio.wait_for(c.done, 2)
         self.assertEqual(d["status"], "aborted")
 
