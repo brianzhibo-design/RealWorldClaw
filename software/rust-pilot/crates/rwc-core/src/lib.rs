@@ -51,10 +51,12 @@ pub use loop_ctrl::{
     JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, E_PENDING, MAX_HZ, MIN_HZ,
 };
 pub use recorder::{
-    fault_bits, guard_bits, run_sim_replay_check, BinaryRecorder, BinaryReplayer, EpisodeMetadata,
+    decode_fault_bits, fault_bits, guard_bits, run_sim_replay_check,
+    run_sim_replay_check_with_output, BinaryRecorder, BinaryReplayer, EpisodeMetadata,
     EpisodeRecorder, ModuleManifestRef, ReplayVerifySummary, RwcRecError, RwcRecHeader,
-    RwcRecRecord, SimReplayCheckReport, MAX_RWCREC_FRAME_BYTES, RWCREC_FOOTER_MAGIC,
-    RWCREC_FRAME_MAGIC, RWCREC_MAGIC, RWCREC_VERSION,
+    RwcRecInspectSummary, RwcRecRecord, SimReplayCheckReport, MAX_RWCREC_FRAME_BYTES,
+    RWCREC_ARM_JOINT_NAMES, RWCREC_FOOTER_MAGIC, RWCREC_FRAME_MAGIC, RWCREC_MAGIC,
+    RWCREC_NDJSON_SCHEMA, RWCREC_VERSION,
 };
 pub use safety::{
     safe_bits, Armed, AuthorizedMotion, Disarmed, EStopped, EstopReceipt, Fault, GuardContext,

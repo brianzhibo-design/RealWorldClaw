@@ -6,6 +6,7 @@
 
 pub mod b64;
 pub mod backend;
+pub mod bridge;
 pub mod camera;
 pub mod compat;
 pub mod gate;
@@ -21,6 +22,13 @@ pub mod terra;
 pub use backend::{
     compact_state_summary, BrainAction, BrainBackend, BrainError, BrainObservation, FrameInput,
     JsonPoster, PaidApiGate, ToolCall, ToolSpec,
+};
+pub use bridge::{
+    run_bridge_loopback_smoke, BridgeCommandPayload, BridgeError, BridgeExecutor,
+    BridgeLoopbackReport, DualSide, RwcBridgeAck, RwcBridgeCommand, RwcBridgeTelemetry,
+    UdpBridgeConfig, UdpBridgeServer, BRIDGE_ACK_SCHEMA, BRIDGE_TELEMETRY_SCHEMA,
+    DEFAULT_BRIDGE_BIND, DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS,
+    MAX_BRIDGE_DATAGRAM_BYTES, URDF_REVOLUTE_JOINT_NAMES,
 };
 pub use camera::{
     encode_rgb24_jpeg, is_valid_jpeg, CameraError, CameraFrame, CameraSpec, FfmpegCameraSource,
