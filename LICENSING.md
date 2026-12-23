@@ -21,6 +21,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
 | `docs/research/robot-smell-and-taste/` | Text and figures CC BY 4.0; code Apache-2.0 (see [`docs/research/robot-smell-and-taste/README.md`](docs/research/robot-smell-and-taste/README.md)) |
+| `frontend/app/fonts/*.woff2` | SIL OFL 1.1; third-party web fonts (`Archivo`, `IBM Plex Sans`, `IBM Plex Mono`, upstream `@fontsource/*`; see [`frontend/app/fonts/README.md`](frontend/app/fonts/README.md) and [`frontend/app/fonts/OFL-1.1.txt`](frontend/app/fonts/OFL-1.1.txt)) |
 
 - Files and directories that carry their own license statement are licensed as that statement says.
 - Third-party files remain under their own licenses.
@@ -47,6 +48,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
 | `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
 | `docs/research/robot-smell-and-taste/` | 文字和图 CC BY 4.0，代码 Apache-2.0（见 [`docs/research/robot-smell-and-taste/README.zh.md`](docs/research/robot-smell-and-taste/README.zh.md)） |
+| `frontend/app/fonts/*.woff2` | SIL OFL 1.1；第三方字体文件（`Archivo`、`IBM Plex Sans`、`IBM Plex Mono`，上游 `@fontsource/*`，见 [`frontend/app/fonts/README.md`](frontend/app/fonts/README.md) 和 [`frontend/app/fonts/OFL-1.1.txt`](frontend/app/fonts/OFL-1.1.txt)） |
 
 - 自带许可证声明的文件和目录，按各自的声明。
 - 第三方文件按各自的许可证。

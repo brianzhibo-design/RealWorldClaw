@@ -1,6 +1,6 @@
 /** Root layout: self-hosted typography, metadata, and shared chrome for secondary routes. */
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { BrandMark } from "@/components/home/BrandMark";
 import { ChromeGate } from "@/components/home/ChromeGate";
@@ -8,24 +8,33 @@ import { DISCUSSIONS_URL, REPO_URL, X_URL } from "@/lib/site-links";
 import "./globals.css";
 import styles from "./site.module.css";
 
-// Self-hosted at build time: rendered pages make no runtime requests to Google.
-const archivo = Archivo({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Vendored OFL-1.1 fonts bundled locally at build time (zero Google Fonts network fetches in CI or runtime).
+const archivo = localFont({
+  src: [
+    { path: "./fonts/archivo-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/archivo-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/archivo-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/archivo-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-display",
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const ibmPlexSans = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-sans",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const ibmPlexMono = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-mono",
 });
