@@ -46,10 +46,10 @@ Cloud VLMs and desktop vision agents think at **1–5 Hz** (`200–800 ms` round
 
 | Crate | `#![forbid(unsafe_code)]` | Role |
 |---|---|---|
-| `crates/rwc-proto` | Yes (zero external deps) | Byte-exact `h-core` v2.1 codec: COBS + streaming `Deframer`, IEEE CRC-32, CRC-16/CCITT-FALSE, ordered MessagePack subset (strict UTF-8, depth limit 32), 96 B identity + 32 B calibration records, all 7 verified module manifest specs & digests (`head-h1a`, `arm-h1a`, `base-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1` `0x1104`), and two-pass UTF-8-boundary `LIST_PORTS` encoder. |
-| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), joint readings with an age, one `move_joints` / `look` per target, `VisualServo`, deterministic 200 Hz tabletop pick-and-place physics sandbox (`TabletopScene` with 3 colored cubes + `bin_a` + gravity/E-STOP drop + FinRay `8.0 N` force coupling), monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, JSONL `EpisodeRecorder`, and `bench`. |
-| `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (14 dynamic tools including `get_scene_objects` and `reset_scene`, token-bucket rate limiter, 64 KiB bounded request cap, `--read-only`, lock-free `stop_all` bypass), pure-Rust JPEG camera pipeline (`SimCameraSource` via `jpeg-encoder` + opt-in `FfmpegCameraSource` MJPEG pipe), downsampled L1/MAD `FrameDiffGate`, pure-Rust Hugging Face **LeRobot v2** dataset exporter (`lerobot.rs`), and 4 swappable `BrainBackend` adapters with pure-Rust TLS (`ureq` + `tungstenite` + `rustls` + `webpki-roots`, zero OpenSSL). |
-| `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`) with live tabletop canvas + `CAM FEED` preview, MCP mode (`--mcp`), `--camera <spec>`, `--sim-demo-pick`, `--sim-brain-loopback`, `--export-lerobot`, and `--bench`. |
+| `crates/rwc-proto` | Yes (zero external deps) | Byte-exact `h-core` v2.1 codec: COBS + streaming `Deframer`, IEEE CRC-32, CRC-16/CCITT-FALSE, ordered MessagePack subset (strict UTF-8, depth limit 32), 96 B identity + 32 B calibration records, all 7 verified module manifest specs & digests (`head-h1a`, `arm-h1a`, `base-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1` `0x1104`), two-pass UTF-8-boundary `LIST_PORTS` encoder, and pure-Rust Feetech STS3215/STS3250 half-duplex bus packet codec (`feetech.rs`). |
+| `crates/rwc-core` | Yes | Type-state safety supervisor (`Disarmed`/`Armed`/`EStopped`/`Fault`), RWC-H1A FK/IK/keep-out/omni kinematics (`BASE_R = 194.0 mm`), joint readings with an age, one `move_joints` / `look` per target, `VisualServo`, deterministic 200 Hz tabletop pick-and-place physics sandbox (`TabletopScene` with 3 colored cubes + `bin_a` + gravity/E-STOP drop + FinRay `8.0 N` force coupling), monotonic `Instant` loop + jitter histogram (`p50/p95/p99/max`), `SimTransport`, `SubprocessTransport` (for compiled `h-core` `host_main`), optional `SerialTransport`, trait-abstracted `FeetechBus` (`VirtualFeetechBus` + optional `SerialFeetechBus`), JSONL `EpisodeRecorder`, and `bench`. |
+| `crates/rwc-brain` | Yes | Native stdio JSON-RPC 2.0 MCP server (14 dynamic tools including `get_scene_objects` and `reset_scene`, token-bucket rate limiter, 64 KiB bounded request cap, lock-free `stop_all` bypass), governance layer (`PermissionMode`: `read-only` / `sim-only` / `hardware-armed`, append-only JSONL `AuditLogger`, exhaustive `redact_secrets` scrubber), pure-Rust JPEG camera pipeline (`SimCameraSource` via `jpeg-encoder` + opt-in `FfmpegCameraSource` MJPEG pipe), downsampled L1/MAD `FrameDiffGate`, pure-Rust Hugging Face **LeRobot v2** dataset exporter (`lerobot.rs`), and 4 swappable `BrainBackend` adapters with pure-Rust TLS (`ureq` + `tungstenite` + `rustls` + `webpki-roots`, zero OpenSSL). |
+| `crates/rwc-pilot` | Yes | Single unified binary: headless by default (zero GUI/X11 dependencies), optional native 60 fps `eframe`/`egui` desktop console (`--features gui`) with live tabletop canvas + `CAM FEED` preview, MCP mode (`--mcp`, `--mode`, `--audit-log`), zero-Python `--doctor`, `--sim-feetech-bench`, hardware-gated `--feetech-port`, `--camera <spec>`, `--sim-demo-pick`, `--sim-brain-loopback`, `--export-lerobot`, and `--bench`. |
 
 ---
 
@@ -145,9 +145,41 @@ Values without a fresh reading are recorded as `null`.
 }
 ```
 
-Add `--read-only` to expose only `get_state`, `list_ports`, `get_scene_objects`, and `stop_all` (and reject all mutating calls, including `reset_scene`).
+Add `--mode read-only` (or `--read-only`) to expose only `get_state`, `list_ports`, `get_scene_objects`, and `stop_all` (and reject all mutating calls, including `reset_scene`). Default `--mode sim-only` allows host simulation while blocking real hardware actuation until `--mode hardware-armed` is explicitly passed. Pass `--audit-log <path>` to append flush-per-record JSONL governance logs with automatic secret redaction (`sk-...`, `AIza...`, `ghp_...`, `Bearer ...`, env/JSON credentials).
 
 Moves return as soon as the target is sent. `get_state` tells when it is reached (`target_reached`) or why not (`safety_state`, `safety_reason`, `link_error`). `resume` waits for the confirm button on the robot.
+
+### 6b. Standalone Diagnostics (`--doctor`) & Pure-Rust Feetech STS3215/STS3250 Bench Driver
+
+Run zero-Python host diagnostics (platform, serial device discovery, `ffmpeg`, `PaidApiGate` lock state, Feetech loopback self-test, LeRobot exporter readiness, and secret scrubber self-test):
+
+```bash
+./target/release/rwc-pilot --doctor
+./target/release/rwc-pilot --doctor --json
+```
+
+Run the deterministic virtual Feetech STS3215/STS3250 bus bench (`PING` scan → torque-on move → `SYNC_WRITE` → telemetry read → torque-off gravity drop & back-EMF peak logging; host virtual bus only — physical Feetech servos remain untested until bench hardware is connected):
+
+```bash
+./target/release/rwc-pilot --sim-feetech-bench
+./target/release/rwc-pilot --sim-feetech-bench --json
+```
+
+For future bench testing with a real USB-TTL half-duplex adapter (read-only bus scan; does not energize torque):
+
+```bash
+cargo build --release -p rwc-pilot --features serial
+./target/release/rwc-pilot --mode hardware-armed --feetech-port /dev/cu.usbserial-0001
+```
+
+### 6c. Cross-Platform Release Packaging
+
+Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt` and verified `SHA256SUMS`. Package locally on macOS/Linux via:
+
+```bash
+sh scripts/package_release.sh --version v0.1.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
+  --bin ./target/release/rwc-pilot
+```
 
 ### 7. Headless Tabletop Sandbox (`--sim-demo-pick`) & Brain Loopback (`--sim-brain-loopback`)
 

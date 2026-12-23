@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+mod doctor;
 #[cfg(feature = "gui")]
 mod gui;
 
@@ -15,16 +16,38 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
-    export_lerobot_dataset, run_brain_loopback_smoke, BrainLoopbackReport, FfmpegCameraSource,
-    GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, McpConfig, McpServer,
-    OpenAiCompatBackend, OpenAiTerraBackend, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, AuditLogger,
+    BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
+    LeRobotExportReport, McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend,
+    PermissionMode, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
 };
 use rwc_core::{
-    format_report, run_benchmark, run_sim_demo_pick, BrainKind, ControlCommand, Controller,
-    DemoPickReport, PilotRuntime, SafetyLimits, SimTransport, SubprocessTransport, Transport,
-    DEFAULT_HZ,
+    format_report, run_benchmark, run_sim_demo_pick, run_sim_feetech_bench, BrainKind,
+    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits,
+    SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
 };
+use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ModeArg {
+    #[value(name = "read-only")]
+    ReadOnly,
+    #[value(name = "sim-only")]
+    SimOnly,
+    #[value(name = "hardware-armed")]
+    HardwareArmed,
+}
+
+impl From<ModeArg> for PermissionMode {
+    fn from(m: ModeArg) -> Self {
+        match m {
+            ModeArg::ReadOnly => Self::ReadOnly,
+            ModeArg::SimOnly => Self::SimOnly,
+            ModeArg::HardwareArmed => Self::HardwareArmed,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum BrainArg {
@@ -84,9 +107,33 @@ struct Cli {
     #[arg(long)]
     mcp: bool,
 
-    /// Block mutating MCP tools (still allows `get_state`, `list_ports`, and `stop_all`).
+    /// Block mutating MCP tools (still allows `get_state`, `list_ports`, and `stop_all`). Equivalent to `--mode read-only`.
     #[arg(long)]
     read_only: bool,
+
+    /// Governance permission tier: `read-only` (inspection + stop_all), `sim-only` (default for --sim), or `hardware-armed` (explicit opt-in required for real serial/Feetech/hardware actuation).
+    #[arg(long, value_enum, default_value_t = ModeArg::SimOnly)]
+    mode: ModeArg,
+
+    /// Append structured JSONL governance audit records (with automatic secret redaction) to PATH.
+    #[arg(long, value_name = "PATH")]
+    audit_log: Option<PathBuf>,
+
+    /// Run standalone zero-Python host diagnostics (platform, serial devices, ffmpeg, PaidApiGate, Feetech loopback, LeRobot exporter) and exit.
+    #[arg(long)]
+    doctor: bool,
+
+    /// Run deterministic virtual Feetech STS3215/STS3250 bus bench test (PING scan -> move -> SYNC_WRITE -> telemetry -> torque-off drop & back-EMF) and exit.
+    #[arg(long)]
+    sim_feetech_bench: bool,
+
+    /// Real Feetech STS3215/STS3250 USB-TTL half-duplex serial port (strictly requires `--mode hardware-armed` and `--features serial`).
+    #[arg(long, value_name = "DEV")]
+    feetech_port: Option<String>,
+
+    /// Baud rate for `--feetech-port` (default 1,000,000 bps for STS3215/STS3250).
+    #[arg(long, default_value_t = FEETECH_DEFAULT_BAUD)]
+    feetech_baud: u32,
 
     /// Run host-simulation & protocol-loopback latency benchmark and exit.
     #[arg(long)]
@@ -169,13 +216,80 @@ struct Cli {
     smoke_ms: Option<u64>,
 }
 
-fn build_transport(cli: &Cli) -> Result<Box<dyn Transport>, String> {
+fn effective_permission_mode(cli: &Cli) -> PermissionMode {
+    if cli.read_only {
+        PermissionMode::ReadOnly
+    } else {
+        cli.mode.into()
+    }
+}
+
+fn log_cli_audit(
+    audit_path: Option<&PathBuf>,
+    mode: PermissionMode,
+    tool: &str,
+    allowed: bool,
+    reason: &str,
+) {
+    if let Some(p) = audit_path {
+        if let Ok(mut logger) = AuditLogger::open(p) {
+            let _ = logger.record(mode, tool, allowed, reason, None, None, false, "cli_gate");
+        }
+    }
+}
+
+fn format_feetech_bench_report(r: &FeetechBenchReport) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(out, "rwc-pilot --sim-feetech-bench — {}", r.mode);
+    let _ = writeln!(
+        out,
+        "profile={}  baud={}  scanned_ids={:?}  packets={}  status={}",
+        r.profile,
+        r.baud_rate,
+        r.scanned_ids,
+        r.packets_exchanged,
+        if r.success { "PASS" } else { "FAIL" }
+    );
+    let _ = writeln!(
+        out,
+        "single_move_ok={}  sync_write_ok={}  torque_off_drop={} steps  peak_drop_speed={} steps/s  peak_back_emf={:.2} V",
+        r.single_move_ok,
+        r.sync_write_ok,
+        r.torque_off_drop_steps,
+        r.peak_drop_speed_steps_s,
+        r.peak_back_emf_v
+    );
+    let _ = writeln!(
+        out,
+        "\n| ID | Model | Pos (steps) | Deg | Load (%) | Current (mA) | Volt (V) | Temp (C) |"
+    );
+    let _ = writeln!(out, "|---:|---|---:|---:|---:|---:|---:|---:|");
+    for s in &r.telemetry_samples {
+        let _ = writeln!(
+            out,
+            "| {} | 0x{:04X} | {} | {:+.1} | {:+.1} | {:.1} | {:.1} | {} |",
+            s.id,
+            s.model,
+            s.position_steps,
+            s.position_deg,
+            s.load_pct,
+            s.current_ma,
+            s.voltage_v,
+            s.temp_c
+        );
+    }
+    out
+}
+
+fn build_transport(cli: &Cli, mode: PermissionMode) -> Result<Box<dyn Transport>, String> {
     if let Some(bin) = &cli.hcore_bin {
         let t = SubprocessTransport::spawn(bin)
             .map_err(|e| format!("failed to start h-core binary {}: {e}", bin.display()))?;
         return Ok(Box::new(t));
     }
     if let Some(dev) = &cli.serial {
+        mode.check_hardware_port("--serial")?;
         #[cfg(feature = "serial")]
         {
             let t = rwc_core::SerialTransport::open(dev, cli.baud)
@@ -352,6 +466,133 @@ fn format_lerobot_report(r: &LeRobotExportReport) -> String {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    let perm_mode = effective_permission_mode(&cli);
+
+    if cli.doctor {
+        let report = doctor::run_doctor(perm_mode, cli.allow_paid_api, cli.audit_log.as_deref());
+        if cli.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("serialize doctor report")
+            );
+        } else {
+            print!("{}", doctor::format_doctor_report(&report));
+        }
+        return if report.ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
+    if cli.sim_feetech_bench {
+        let report = run_sim_feetech_bench();
+        if cli.json {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).expect("serialize feetech bench report")
+            );
+        } else {
+            print!("{}", format_feetech_bench_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
+    if let Some(dev) = &cli.feetech_port {
+        if let Err(msg) = perm_mode.check_hardware_port("--feetech-port") {
+            let safe = redact_secrets(&msg);
+            log_cli_audit(
+                cli.audit_log.as_ref(),
+                perm_mode,
+                "feetech_port",
+                false,
+                &safe,
+            );
+            eprintln!("rwc-pilot: {safe}");
+            return ExitCode::FAILURE;
+        }
+        #[cfg(feature = "serial")]
+        {
+            let bus = match rwc_core::SerialFeetechBus::open(dev, cli.feetech_baud) {
+                Ok(b) => b,
+                Err(e) => {
+                    let safe = redact_secrets(&e.to_string());
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "feetech_port",
+                        false,
+                        &safe,
+                    );
+                    eprintln!("rwc-pilot: failed to open Feetech port {dev}: {safe}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let mut drv = rwc_core::FeetechDriver::new(bus);
+            let ids: Vec<u8> = (1..=16).collect();
+            match drv.scan(&ids) {
+                Ok(found) => {
+                    let mut telemetry = Vec::new();
+                    for &id in &found {
+                        if let Ok(t) = drv.read_telemetry(id) {
+                            telemetry.push(t);
+                        }
+                    }
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "feetech_scan",
+                        true,
+                        &format!("port={dev} found={found:?}"),
+                    );
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({
+                            "port": dev,
+                            "baud": cli.feetech_baud,
+                            "mode": perm_mode.as_str(),
+                            "scanned_ids": found,
+                            "telemetry": telemetry,
+                            "note": "read-only bus discovery; torque was not energized"
+                        }))
+                        .expect("serialize feetech scan")
+                    );
+                    return ExitCode::SUCCESS;
+                }
+                Err(e) => {
+                    let safe = redact_secrets(&e.to_string());
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "feetech_scan",
+                        false,
+                        &safe,
+                    );
+                    eprintln!("rwc-pilot: Feetech scan failed: {safe}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        #[cfg(not(feature = "serial"))]
+        {
+            let msg = format!(
+                "Feetech serial backend for '{dev}' is disabled; rebuild with `--features serial`"
+            );
+            log_cli_audit(
+                cli.audit_log.as_ref(),
+                perm_mode,
+                "feetech_port",
+                false,
+                &msg,
+            );
+            eprintln!("rwc-pilot: {msg}");
+            return ExitCode::FAILURE;
+        }
+    }
 
     if cli.check_brain_gate {
         print_brain_gate(&cli);
@@ -448,10 +689,18 @@ fn main() -> ExitCode {
         None
     };
 
-    let transport = match build_transport(&cli) {
+    let transport = match build_transport(&cli, perm_mode) {
         Ok(t) => t,
         Err(msg) => {
-            eprintln!("rwc-pilot: {msg}");
+            let safe = redact_secrets(&msg);
+            log_cli_audit(
+                cli.audit_log.as_ref(),
+                perm_mode,
+                "open_transport",
+                false,
+                &safe,
+            );
+            eprintln!("rwc-pilot: {safe}");
             return ExitCode::FAILURE;
         }
     };
@@ -480,24 +729,44 @@ fn main() -> ExitCode {
         }
     }
     if cli.arm {
-        let out = handle.call(ControlCommand::Arm);
-        if !out.ok {
-            eprintln!("rwc-pilot: arm rejected: {}", out.message);
+        if let Err(msg) = perm_mode.check_mutation("arm", handle.snapshot().simulation) {
+            let safe = redact_secrets(&msg);
+            log_cli_audit(cli.audit_log.as_ref(), perm_mode, "arm", false, &safe);
+            eprintln!("rwc-pilot: arm blocked: {safe}");
+        } else {
+            let out = handle.call(ControlCommand::Arm);
+            if !out.ok {
+                eprintln!("rwc-pilot: arm rejected: {}", redact_secrets(&out.message));
+            }
         }
     }
 
     if cli.mcp {
-        let mut server = McpServer::new(
+        let mut server = match McpServer::try_new(
             handle.clone(),
             McpConfig {
-                read_only: cli.read_only,
+                read_only: perm_mode == PermissionMode::ReadOnly,
+                mode: perm_mode,
+                audit_log: cli.audit_log.clone(),
                 ..McpConfig::default()
             },
-        );
+        ) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!(
+                    "rwc-pilot: failed to open audit log: {}",
+                    redact_secrets(&e.to_string())
+                );
+                return ExitCode::FAILURE;
+            }
+        };
         let stdin = io::stdin();
         let stdout = io::stdout();
         if let Err(e) = server.serve(stdin.lock(), stdout.lock()) {
-            eprintln!("rwc-pilot: MCP server error: {e}");
+            eprintln!(
+                "rwc-pilot: MCP server error: {}",
+                redact_secrets(&e.to_string())
+            );
             return ExitCode::FAILURE;
         }
         return ExitCode::SUCCESS;
@@ -602,5 +871,44 @@ mod tests {
         assert_eq!(lr.episodes, 4);
         assert_eq!(lr.fps, 25);
         assert!(lr.with_frames && lr.json);
+
+        let doc = Cli::try_parse_from([
+            "rwc-pilot",
+            "--doctor",
+            "--json",
+            "--mode",
+            "read-only",
+            "--audit-log",
+            "audit.jsonl",
+        ])
+        .unwrap();
+        assert!(doc.doctor && doc.json);
+        assert_eq!(effective_permission_mode(&doc), PermissionMode::ReadOnly);
+        assert_eq!(doc.audit_log, Some(PathBuf::from("audit.jsonl")));
+
+        let fb = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-feetech-bench",
+            "--json",
+            "--feetech-baud",
+            "1000000",
+        ])
+        .unwrap();
+        assert!(fb.sim_feetech_bench && fb.json);
+        assert_eq!(fb.feetech_baud, 1_000_000);
+
+        let hw = Cli::try_parse_from([
+            "rwc-pilot",
+            "--mode",
+            "hardware-armed",
+            "--feetech-port",
+            "/dev/ttyUSB0",
+        ])
+        .unwrap();
+        assert_eq!(
+            effective_permission_mode(&hw),
+            PermissionMode::HardwareArmed
+        );
+        assert_eq!(hw.feetech_port.as_deref(), Some("/dev/ttyUSB0"));
     }
 }

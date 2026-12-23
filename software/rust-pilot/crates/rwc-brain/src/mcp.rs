@@ -7,14 +7,17 @@
 //! - `--read-only` mode allowing inspection and `stop_all` while blocking motion/resume.
 
 use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
 use std::time::Instant;
 
 use rwc_core::{
-    ControlCommand, FaceExpr, PilotHandle, RobotSnapshot, Side, TargetBox, ARM_SPEED_DEFAULT_DEG_S,
+    ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotSnapshot, Side, TargetBox,
+    ARM_SPEED_DEFAULT_DEG_S,
 };
 use serde_json::{json, Value};
 
 use crate::backend::ToolSpec;
+use crate::governance::{redact_secrets, AuditLogger, PermissionMode};
 
 pub const SUPPORTED_MCP_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 pub const MAX_REQUEST_BYTES: usize = 65_536;
@@ -266,15 +269,29 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
 
 pub struct McpConfig {
     pub read_only: bool,
+    pub mode: PermissionMode,
+    pub audit_log: Option<PathBuf>,
     pub max_request_bytes: usize,
     pub burst_capacity: f64,
     pub refill_per_sec: f64,
+}
+
+impl McpConfig {
+    pub fn effective_mode(&self) -> PermissionMode {
+        if self.read_only {
+            PermissionMode::ReadOnly
+        } else {
+            self.mode
+        }
+    }
 }
 
 impl Default for McpConfig {
     fn default() -> Self {
         Self {
             read_only: false,
+            mode: PermissionMode::SimOnly,
+            audit_log: None,
             max_request_bytes: MAX_REQUEST_BYTES,
             burst_capacity: 12.0,
             refill_per_sec: 5.0,
@@ -288,10 +305,25 @@ pub struct McpServer {
     bucket: TokenBucket,
     initialized: bool,
     last_port_sig: String,
+    audit: Option<AuditLogger>,
 }
 
 impl McpServer {
     pub fn new(handle: PilotHandle, cfg: McpConfig) -> Self {
+        let audit = cfg
+            .audit_log
+            .as_ref()
+            .and_then(|p| match AuditLogger::open(p) {
+                Ok(l) => Some(l),
+                Err(e) => {
+                    eprintln!(
+                        "rwc-pilot: audit log open warning ({}): {}",
+                        p.display(),
+                        redact_secrets(&e.to_string())
+                    );
+                    None
+                }
+            });
         let sig = port_signature(&handle.snapshot());
         let bucket = TokenBucket::new(cfg.burst_capacity, cfg.refill_per_sec);
         Self {
@@ -300,6 +332,57 @@ impl McpServer {
             bucket,
             initialized: false,
             last_port_sig: sig,
+            audit,
+        }
+    }
+
+    /// Construct an `McpServer` failing fast if `cfg.audit_log` cannot be opened.
+    pub fn try_new(handle: PilotHandle, cfg: McpConfig) -> io::Result<Self> {
+        let audit = match &cfg.audit_log {
+            Some(p) => Some(AuditLogger::open(p)?),
+            None => None,
+        };
+        let sig = port_signature(&handle.snapshot());
+        let bucket = TokenBucket::new(cfg.burst_capacity, cfg.refill_per_sec);
+        Ok(Self {
+            handle,
+            cfg,
+            bucket,
+            initialized: false,
+            last_port_sig: sig,
+            audit,
+        })
+    }
+
+    /// Attach a custom [`AuditLogger`] (useful for in-memory testing).
+    pub fn with_audit_logger(mut self, logger: AuditLogger) -> Self {
+        self.audit = Some(logger);
+        self
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn log_audit(
+        &mut self,
+        tool: &str,
+        allowed: bool,
+        reason: &str,
+        clamped_speed: Option<f64>,
+        clamped_force_n: Option<f64>,
+        estop: bool,
+        summary: &str,
+    ) {
+        let mode = self.cfg.effective_mode();
+        if let Some(logger) = &mut self.audit {
+            let _ = logger.record(
+                mode,
+                tool,
+                allowed,
+                reason,
+                clamped_speed,
+                clamped_force_n,
+                estop,
+                summary,
+            );
         }
     }
 
@@ -407,6 +490,7 @@ impl McpServer {
                     SUPPORTED_MCP_VERSIONS[0]
                 };
                 let snap = self.handle.snapshot();
+                let eff_mode = self.cfg.effective_mode();
                 Some(reply_ok(
                     id.unwrap_or(Value::Null),
                     json!({
@@ -418,8 +502,10 @@ impl McpServer {
                             "version": env!("CARGO_PKG_VERSION")
                         },
                         "instructions": format!(
-                            "RWC-H1A control stack (simulation={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Moves return at once: poll get_state until target_reached. A refused or failed move stops the robot with safety_state 'fault'. Call stop_all immediately on any unexpected event.",
-                            snap.simulation, self.cfg.read_only
+                            "RWC-H1A control stack (simulation={}, mode={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Moves return at once: poll get_state until target_reached. A refused or failed move stops the robot with safety_state 'fault'. Call stop_all immediately on any unexpected event.",
+                            snap.simulation,
+                            eff_mode.as_str(),
+                            eff_mode == PermissionMode::ReadOnly
                         )
                     }),
                 ))
@@ -433,7 +519,8 @@ impl McpServer {
             "tools/list" => {
                 let snap = self.handle.snapshot();
                 self.last_port_sig = port_signature(&snap);
-                let tools: Vec<Value> = dynamic_tool_schemas(&snap, self.cfg.read_only)
+                let ro = self.cfg.effective_mode() == PermissionMode::ReadOnly;
+                let tools: Vec<Value> = dynamic_tool_schemas(&snap, ro)
                     .into_iter()
                     .map(|t| {
                         json!({
@@ -473,41 +560,53 @@ impl McpServer {
     }
 
     fn dispatch_tool(&mut self, name: &str, args: &Value) -> (Value, bool) {
-        // Urgent safety path: unconditionally bypasses rate limit, read-only, and queue.
+        // Urgent safety path: unconditionally bypasses rate limit, permission mode, and queue.
         if name == "stop_all" {
-            let reason = args
-                .get("reason")
-                .and_then(Value::as_str)
-                .unwrap_or("mcp_stop_all")
-                .to_owned();
+            let reason = redact_secrets(
+                args.get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("mcp_stop_all"),
+            );
             // The stop itself does not wait for the queue; only the report on it does.
             let out = self.handle.call(ControlCommand::StopAll {
                 reason: reason.clone(),
             });
+            let safe_msg = redact_secrets(&out.message);
+            self.log_audit(
+                name,
+                out.ok,
+                if out.ok { &reason } else { &safe_msg },
+                None,
+                None,
+                true,
+                &format!("code={}", out.code),
+            );
             return (
-                json!({"ok": out.ok, "code": out.code, "message": out.message, "reason": reason}),
+                json!({"ok": out.ok, "code": out.code, "message": safe_msg, "reason": reason}),
                 !out.ok,
             );
         }
 
         if !self.bucket.try_take(1.0) {
-            return (
-                json!({"ok": false, "code": "E_RATE", "message": "rate limit exceeded; stop_all always bypasses"}),
-                true,
-            );
+            let msg = "rate limit exceeded; stop_all always bypasses";
+            self.log_audit(name, false, msg, None, None, false, "code=E_RATE");
+            return (json!({"ok": false, "code": "E_RATE", "message": msg}), true);
         }
 
         match name {
             "get_state" => {
                 let snap = self.handle.snapshot();
+                self.log_audit(name, true, "ok", None, None, false, "read_only_query");
                 return (serde_json::to_value(snap).unwrap_or(Value::Null), false);
             }
             "list_ports" => {
                 let snap = self.handle.snapshot();
+                self.log_audit(name, true, "ok", None, None, false, "read_only_query");
                 return (json!({"ok": true, "ports": snap.ports}), false);
             }
             "get_scene_objects" => {
                 let snap = self.handle.snapshot();
+                self.log_audit(name, true, "ok", None, None, false, "read_only_query");
                 return (
                     serde_json::to_value(snap.scene).unwrap_or(Value::Null),
                     false,
@@ -516,9 +615,24 @@ impl McpServer {
             _ => {}
         }
 
-        if self.cfg.read_only {
+        let snap = self.handle.snapshot();
+        if let Err(deny_msg) = self
+            .cfg
+            .effective_mode()
+            .check_mutation(name, snap.simulation)
+        {
+            let safe_msg = redact_secrets(&deny_msg);
+            self.log_audit(
+                name,
+                false,
+                &safe_msg,
+                None,
+                None,
+                false,
+                "code=E_PERMISSION",
+            );
             return (
-                json!({"ok": false, "code": "E_PERMISSION", "message": format!("tool '{name}' blocked in --read-only mode")}),
+                json!({"ok": false, "code": "E_PERMISSION", "message": safe_msg}),
                 true,
             );
         }
@@ -526,14 +640,28 @@ impl McpServer {
         let cmd = match parse_tool_command(name, args) {
             Ok(c) => c,
             Err(msg) => {
+                let safe_msg = redact_secrets(&msg);
+                self.log_audit(name, false, &safe_msg, None, None, false, "code=E_PAYLOAD");
                 return (
-                    json!({"ok": false, "code": "E_PAYLOAD", "message": msg}),
+                    json!({"ok": false, "code": "E_PAYLOAD", "message": safe_msg}),
                     true,
                 );
             }
         };
-        let outcome = self.handle.call(cmd);
+        let (clamped_speed, clamped_force_n) = extract_clamped_limits(&cmd, &snap);
+        let is_estop = matches!(cmd, ControlCommand::StopAll { .. });
+        let mut outcome = self.handle.call(cmd);
+        outcome.message = redact_secrets(&outcome.message);
         let is_err = !outcome.ok;
+        self.log_audit(
+            name,
+            outcome.ok,
+            if outcome.ok { "ok" } else { &outcome.message },
+            clamped_speed,
+            clamped_force_n,
+            is_estop,
+            &format!("code={}", outcome.code),
+        );
         (serde_json::to_value(outcome).unwrap_or(Value::Null), is_err)
     }
 }
@@ -708,6 +836,49 @@ fn reply_ok(id: Value, result: Value) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
 
+fn extract_clamped_limits(
+    cmd: &ControlCommand,
+    snap: &RobotSnapshot,
+) -> (Option<f64>, Option<f64>) {
+    match cmd {
+        ControlCommand::MoveArmPose { speed_deg_s, .. }
+        | ControlCommand::MoveArmJoints { speed_deg_s, .. }
+        | ControlCommand::NudgeTcp { speed_deg_s, .. } => {
+            (Some(speed_deg_s.clamp(5.0, 60.0)), None)
+        }
+        ControlCommand::LookAt { speed_deg_s, .. }
+        | ControlCommand::LookAtPoint { speed_deg_s, .. } => {
+            (Some(speed_deg_s.clamp(5.0, 90.0)), None)
+        }
+        ControlCommand::DriveBase {
+            vx_mm_s, vy_mm_s, ..
+        } => {
+            let norm = (vx_mm_s * vx_mm_s + vy_mm_s * vy_mm_s).sqrt().min(150.0);
+            (Some((norm * 100.0).round() / 100.0), None)
+        }
+        ControlCommand::SetGripper { speed_mm_s, .. } => (Some(speed_mm_s.clamp(2.0, 40.0)), None),
+        ControlCommand::GripUntilForce {
+            side,
+            force_n,
+            speed_mm_s,
+        } => {
+            let g = match side {
+                Side::Left => &snap.left_gripper,
+                Side::Right => &snap.right_gripper,
+            };
+            let cap = match g.kit {
+                FingertipKit::FinRay => 8.0,
+                FingertipKit::Hard => 15.0,
+            };
+            (
+                Some(speed_mm_s.clamp(2.0, 40.0)),
+                Some(force_n.clamp(0.5, cap)),
+            )
+        }
+        _ => (None, None),
+    }
+}
+
 fn port_signature(snap: &RobotSnapshot) -> String {
     snap.ports
         .iter()
@@ -805,6 +976,7 @@ mod tests {
                 max_request_bytes: MAX_REQUEST_BYTES,
                 burst_capacity: 4.0,
                 refill_per_sec: 0.0,
+                ..McpConfig::default()
             },
         );
         let init = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
@@ -988,7 +1160,13 @@ mod tests {
         let rt = PilotRuntime::spawn(ctrl).unwrap();
         let h = rt.handle();
         assert!(h.call(ControlCommand::Arm).ok);
-        let mut srv = McpServer::new(h.clone(), McpConfig::default());
+        let mut srv = McpServer::new(
+            h.clone(),
+            McpConfig {
+                mode: PermissionMode::HardwareArmed,
+                ..McpConfig::default()
+            },
+        );
         let mut call = |name: &str, args: Value| {
             let req = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                              "params": {"name": name, "arguments": args}});
@@ -1025,7 +1203,13 @@ mod tests {
     fn mcp_syncs_dynamic_tools_on_hotplug() {
         let rt = make_runtime();
         let h = rt.handle();
-        let mut srv = McpServer::new(h.clone(), McpConfig::default());
+        let mut srv = McpServer::new(
+            h.clone(),
+            McpConfig {
+                mode: PermissionMode::HardwareArmed,
+                ..McpConfig::default()
+            },
+        );
         srv.handle_raw_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#);
         // Swap both wrists to passive tool-g1 -> gripper tools disappear.
         h.call(ControlCommand::SimHotplug {
@@ -1047,5 +1231,127 @@ mod tests {
             .collect();
         assert!(!names.contains(&"set_gripper"));
         assert!(!names.contains(&"grip_until_force"));
+    }
+
+    #[test]
+    fn mcp_governance_enforces_modes_audit_log_and_secret_redaction() {
+        use crate::governance::AuditEntry;
+        use std::sync::Mutex;
+
+        struct SharedBuf(Arc<Mutex<Vec<u8>>>);
+        impl Write for SharedBuf {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        // 1. SimOnly on non-simulation transport blocks mutating tools; HardwareArmed allows them.
+        let cut = Arc::new(AtomicBool::new(false));
+        let line = CutLine {
+            sim: SimTransport::new_full_h1a(),
+            cut: Arc::clone(&cut),
+        };
+        let rt_hw = PilotRuntime::spawn(Controller::new(
+            Box::new(line),
+            SafetyLimits::default(),
+            200,
+        ))
+        .unwrap();
+        let h_hw = rt_hw.handle();
+        assert!(h_hw.call(ControlCommand::Arm).ok);
+
+        let sim_only_buf = Arc::new(Mutex::new(Vec::new()));
+        let mut srv_sim_only = McpServer::new(h_hw.clone(), McpConfig::default())
+            .with_audit_logger(AuditLogger::from_writer(Box::new(SharedBuf(Arc::clone(
+                &sim_only_buf,
+            )))));
+        let denied = srv_sim_only.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"move_arm","arguments":{"side":"right","pose":"ready"}}}"#,
+        );
+        assert_eq!(denied[0]["result"]["isError"], true);
+        let denied_body: Value =
+            serde_json::from_str(denied[0]["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(denied_body["code"], "E_PERMISSION");
+
+        let mut srv_hw_armed = McpServer::new(
+            h_hw.clone(),
+            McpConfig {
+                mode: PermissionMode::HardwareArmed,
+                ..McpConfig::default()
+            },
+        );
+        let allowed = srv_hw_armed.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"move_arm","arguments":{"side":"right","pose":"ready"}}}"#,
+        );
+        assert_eq!(allowed[0]["result"]["isError"], false);
+
+        // 2. Audit log captures clamped FinRay force cap (8.0 N), stop_all estop flag, and scrubs secrets.
+        let rt_sim = make_runtime();
+        let h_sim = rt_sim.handle();
+        assert!(h_sim.call(ControlCommand::Arm).ok);
+        assert!(
+            h_sim
+                .call(ControlCommand::SetFingertipKit {
+                    side: Side::Right,
+                    kit: FingertipKit::FinRay,
+                })
+                .ok
+        );
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let mut srv_sim = McpServer::new(
+            h_sim.clone(),
+            McpConfig {
+                mode: PermissionMode::SimOnly,
+                ..McpConfig::default()
+            },
+        )
+        .with_audit_logger(AuditLogger::from_writer(Box::new(SharedBuf(Arc::clone(
+            &buf,
+        )))));
+        let fake_sk = ["sk-", "auditTestSecret9876543210abcd"].concat();
+
+        let grip_ok = srv_sim.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"grip_until_force","arguments":{"side":"right","force_n":6.0,"speed_mm_s":25.0}}}"#,
+        );
+        assert_eq!(grip_ok[0]["result"]["isError"], false);
+
+        // Exceeding the 8.0 N FinRay cap is refused by SafetySupervisor while the audit entry logs the 8.0 N cap.
+        let grip_over = srv_sim.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"grip_until_force","arguments":{"side":"right","force_n":14.0,"speed_mm_s":25.0}}}"#,
+        );
+        assert_eq!(grip_over[0]["result"]["isError"], true);
+
+        let stop_req = json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "stop_all", "arguments": {"reason": format!("operator Bearer {fake_sk}")}}
+        });
+        let stop_resp = srv_sim.handle_raw_line(&stop_req.to_string());
+        let resp_text = stop_resp[0].to_string();
+        assert!(!resp_text.contains(&fake_sk), "MCP reply leaked secret");
+
+        let audit_text = String::from_utf8(buf.lock().unwrap().clone()).unwrap();
+        assert!(!audit_text.contains(&fake_sk), "audit log leaked secret");
+        let entries: Vec<AuditEntry> = audit_text
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].tool, "grip_until_force");
+        assert!(entries[0].allowed);
+        assert_eq!(entries[0].clamped_force_n, Some(6.0));
+        assert_eq!(entries[0].clamped_speed, Some(25.0));
+        assert_eq!(entries[1].tool, "grip_until_force");
+        assert!(!entries[1].allowed);
+        assert_eq!(entries[1].clamped_force_n, Some(8.0));
+        assert_eq!(entries[2].tool, "stop_all");
+        assert!(entries[2].estop);
     }
 }
