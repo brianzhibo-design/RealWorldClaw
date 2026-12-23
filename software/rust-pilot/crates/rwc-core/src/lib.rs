@@ -9,10 +9,12 @@ pub mod calibrate;
 pub mod disarm;
 pub mod feetech_bus;
 pub mod kin;
+pub mod lease;
 pub mod loop_ctrl;
 pub mod mcap;
 pub mod recorder;
 pub mod safety;
+pub mod safety_ramp;
 pub mod scene;
 #[cfg(feature = "serial")]
 pub mod serial;
@@ -20,6 +22,7 @@ pub mod servo;
 pub mod sim;
 pub mod state;
 pub mod subprocess;
+pub mod terminations;
 pub mod track;
 pub mod traj;
 pub mod transport;
@@ -47,6 +50,10 @@ pub use feetech_bus::{
     FeetechDriver, ServoProfile, ServoTelemetry, VirtualFeetechBus,
 };
 pub use kin::Side;
+pub use lease::{
+    ControlLease, ControlSource, LeaseError, LeaseToken, DEFAULT_LEASE_TTL_MS, MAX_LEASE_TTL_MS,
+    MIN_LEASE_TTL_MS,
+};
 pub use loop_ctrl::{
     run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,
     JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, E_PENDING, MAX_HZ, MIN_HZ,
@@ -72,6 +79,10 @@ pub use safety::{
     MotionRequest, SafetyLimits, SafetyMachine, SafetyRejection, StopStep, Supervisor,
     ARM_SPEED_DEFAULT_DEG_S,
 };
+pub use safety_ramp::{
+    run_sim_safety_bench, RampError, SafetyRamp, SafetyRampState, SimSafetyBenchReport,
+    ACTIVE_MAX_SPEED_DEG_S, DAMPED_HOLD_MAX_SPEED_DEG_S, DAMPED_HOLD_TORQUE_SCALE,
+};
 pub use scene::{
     BinSpec, CubeColor, DemoPhase, GripFeedback, SceneBlock, SceneBlockSnapshot, SceneSnapshot,
     SceneStepFeedback, TableBounds, TabletopScene, CUBE_SIZE_MM, EPISODE_OFFSETS_MM, HOVER_Z_MM,
@@ -86,6 +97,11 @@ pub use state::{
     FingertipKit, GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot, SafetyStateName,
 };
 pub use subprocess::SubprocessTransport;
+pub use terminations::{
+    bad_orientation, battery_status, evaluate_terminations, joint_over_limit, lost_connection,
+    termination_bits, topology_mismatch, TerminationInput, TerminationLimits, TerminationReport,
+    TerminationSeverity, TopologyLock,
+};
 pub use track::{ARRIVE_TOL_DEG, FRESH_S};
 pub use traj::{min_jerk, trap_s, AxisInterpolator, VelocityRamp};
 pub use transport::{Transport, TransportError};

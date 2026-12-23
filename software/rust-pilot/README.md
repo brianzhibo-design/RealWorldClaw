@@ -279,6 +279,9 @@ python3 -B scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
 ./target/release/rwc-pilot --rwcrec-to-mcap ./flight.rwcrec --out ./flight.mcap --json
 ./target/release/rwc-pilot --headless --sim --foxglove-ws 127.0.0.1:8765
 
+# Run low-level safety hardening bench (ControlLease, pure terminations, topology lock, DampedHold ramp):
+./target/release/rwc-pilot --sim-safety-bench --json
+
 # Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
 python3 -B scripts/check_unwrap_budget.py --check
 
