@@ -1,0 +1,164 @@
+{
+  "schema": "rwc.module_manifest.v1",
+  "rwc_manifest": "2.0",
+  "template_only": true,
+  "design_status": {
+    "maturity_level": 1,
+    "fabricated": false,
+    "bench_tested": false,
+    "safety_certified": false,
+    "note": "Starter template only (docs/specs/rwc-module-standard-v2-draft.zh.md v2.0-draft.3). Replace all placeholder fields and set template_only to false for a real module submission."
+  },
+  "identity": {
+    "vendor_id": 65520,
+    "product_id": 1,
+    "hw_versions": [
+      "0.1"
+    ],
+    "manifest_version": "0.1.0",
+    "model": "RWC-MOD-EXAMPLE",
+    "class": "sense",
+    "name": {
+      "zh": "示例温湿度传感模块（模板）",
+      "en": "Example temperature/humidity sensor module (template)"
+    }
+  },
+  "interface": {
+    "port_standard": "rwc-v2-8contact-magnetic",
+    "type": "direct",
+    "driver": "sht4x",
+    "i2c_address": 68,
+    "i2c_speed_khz": 400,
+    "aux1": {
+      "mode": "NC",
+      "param": 0
+    },
+    "aux2": {
+      "mode": "NC",
+      "param": 0
+    },
+    "aux_link": "none",
+    "aux_link_param": 0,
+    "boot_ms": 100
+  },
+  "power": {
+    "vbus_voltage_v": [
+      4.3,
+      5.5
+    ],
+    "vbus_max_ma": 50,
+    "vbus_peak_ma": 80,
+    "pre_blocker_cap_uf": 0.1,
+    "input_cap_uf": 10,
+    "soft_start": false,
+    "reports_current": false,
+    "external_input": null
+  },
+  "mechanical": {
+    "size": "1U",
+    "dimensions_mm": [
+      20.0,
+      20.0,
+      15.0
+    ],
+    "mass_g": 12.0,
+    "fixation": "magnet",
+    "lock_means": [],
+    "magnet_spec": "2x_N45_6x4mm_topS_botN",
+    "housing_recess_mm": 0.2,
+    "fdm_nozzle_mm": 0.4,
+    "fdm_supports_g": 0.0
+  },
+  "eeprom_id": {
+    "candidate_ic": "DS28E07+",
+    "eeprom_size_bytes": 128,
+    "record_size_bytes": 96,
+    "user_calib_bytes": 32,
+    "layout_ver": 32,
+    "magic": "RW",
+    "crc_algorithm": "CRC-16/CCITT-FALSE",
+    "onewire_speed": "standard_15.4kbps",
+    "write_protected": true
+  },
+  "limits": [
+    {
+      "id": "temp_operating",
+      "limit_index": 0,
+      "applies_to": [
+        "temperature"
+      ],
+      "min": -20.0,
+      "max": 85.0,
+      "on_exceed": {
+        "property": "stop"
+      },
+      "human_adjustable": false
+    }
+  ],
+  "properties": [
+    {
+      "id": "temperature",
+      "index": 0,
+      "type": "number",
+      "unit": "°C",
+      "range": [
+        -40.0,
+        125.0
+      ],
+      "limit": "temp_operating",
+      "resolution": 0.01,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 10,
+      "monitor_hz": 2,
+      "description": {
+        "zh": "环境温度",
+        "en": "Ambient temperature"
+      }
+    },
+    {
+      "id": "humidity",
+      "index": 1,
+      "type": "number",
+      "unit": "%",
+      "range": [
+        0.0,
+        100.0
+      ],
+      "resolution": 0.1,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 10,
+      "description": {
+        "zh": "相对湿度",
+        "en": "Relative humidity"
+      }
+    }
+  ],
+  "actions": [],
+  "events": [
+    {
+      "id": "disconnected",
+      "index": 255,
+      "severity": "warning",
+      "source": "core",
+      "data": [],
+      "core_reaction": "none",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "description": {
+        "zh": "模块掉线或被拔出",
+        "en": "Module disconnected"
+      }
+    }
+  ],
+  "package_ref": "rwc-mod-example"
+}
