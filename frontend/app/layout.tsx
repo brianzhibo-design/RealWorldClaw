@@ -1,6 +1,6 @@
 /** Root layout: self-hosted typography, metadata, and shared chrome for secondary routes. */
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import Link from "next/link";
 import { BrandMark } from "@/components/home/BrandMark";
 import { ChromeGate } from "@/components/home/ChromeGate";
@@ -8,24 +8,28 @@ import { DISCUSSIONS_URL, REPO_URL, X_URL } from "@/lib/site-links";
 import "./globals.css";
 import styles from "./site.module.css";
 
-// Self-hosted at build time: rendered pages make no runtime requests to Google.
-const archivo = Archivo({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Font files are committed under app/fonts, so neither the build nor rendered pages contact Google.
+const archivo = localFont({
+  src: "./fonts/archivo/archivo-latin-wght-normal.woff2",
+  weight: "400 700",
+  style: "normal",
   display: "swap",
   variable: "--font-display",
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const ibmPlexSans = localFont({
+  src: "./fonts/ibm-plex/ibm-plex-sans-latin-wght-normal.woff2",
+  weight: "400 600",
+  style: "normal",
   display: "swap",
   variable: "--font-sans",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const ibmPlexMono = localFont({
+  src: [
+    { path: "./fonts/ibm-plex/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ibm-plex/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-mono",
 });
