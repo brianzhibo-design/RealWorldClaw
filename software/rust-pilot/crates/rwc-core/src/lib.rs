@@ -6,6 +6,7 @@
 
 pub mod bench;
 pub mod calibrate;
+pub mod disarm;
 pub mod feetech_bus;
 pub mod kin;
 pub mod loop_ctrl;
@@ -21,6 +22,7 @@ pub mod subprocess;
 pub mod track;
 pub mod traj;
 pub mod transport;
+pub mod vetbook;
 
 pub use bench::{format_report, run_benchmark, BenchReport, LatencySummary};
 pub use calibrate::{
@@ -31,6 +33,11 @@ pub use calibrate::{
     MotorAssignmentOutcome, MotorSetupReport, Nau7802Calibration, PortDiff, VerifiedIdBlob,
     DEFAULT_GRIPPER_TORQUE_PERMILLE, DEFAULT_MAX_DRIFT_STEPS, NAU7802_MAX_REL_NOISE,
     NAU7802_MIN_SPAN_COUNTS, NAU7802_SATURATION_LIMIT, STD_GRAVITY_M_S2,
+};
+pub use disarm::{
+    run_smooth_disarm_on_controller, DisarmPhase, DisarmSmoothly, DisarmSmoothlyConfig, DisarmStep,
+    SmoothDisarmReport, DISARM_ANGLE_TOL_DEG, DISARM_MAX_SPEED_DEG_S, DISARM_PARK_POSE_DEG,
+    DISARM_SETTLE_DWELL_S, DISARM_TIMEOUT_S, DISARM_VEL_TOL_DEG_S,
 };
 #[cfg(feature = "serial")]
 pub use feetech_bus::SerialFeetechBus;
@@ -43,7 +50,12 @@ pub use loop_ctrl::{
     run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,
     JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, E_PENDING, MAX_HZ, MIN_HZ,
 };
-pub use recorder::{EpisodeMetadata, EpisodeRecorder, ModuleManifestRef};
+pub use recorder::{
+    fault_bits, guard_bits, run_sim_replay_check, BinaryRecorder, BinaryReplayer, EpisodeMetadata,
+    EpisodeRecorder, ModuleManifestRef, ReplayVerifySummary, RwcRecError, RwcRecHeader,
+    RwcRecRecord, SimReplayCheckReport, MAX_RWCREC_FRAME_BYTES, RWCREC_FOOTER_MAGIC,
+    RWCREC_FRAME_MAGIC, RWCREC_MAGIC, RWCREC_VERSION,
+};
 pub use safety::{
     safe_bits, Armed, AuthorizedMotion, Disarmed, EStopped, EstopReceipt, Fault, GuardContext,
     MotionRequest, SafetyLimits, SafetyMachine, SafetyRejection, StopStep, Supervisor,
@@ -66,3 +78,7 @@ pub use subprocess::SubprocessTransport;
 pub use track::{ARRIVE_TOL_DEG, FRESH_S};
 pub use traj::{min_jerk, trap_s, AxisInterpolator, VelocityRamp};
 pub use transport::{Transport, TransportError};
+pub use vetbook::{
+    IncidentKind, IncidentRecord, IncidentSeverity, SharedVetbook, SubsystemHealth, SubsystemId,
+    Vetbook, VetbookSnapshot, SUBSYSTEM_COUNT, VETBOOK_RING_CAPACITY,
+};
