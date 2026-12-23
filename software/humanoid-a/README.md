@@ -1,6 +1,6 @@
 # RWC-H1A 软件包
 
-H1A 人形机器人的全部软件：核心板固件、面部屏固件、树莓派上的守护进程、局域网接口、MCP 桥、命令行、agent 技能和文档。
+H1A 人形机器人的全部软件：核心板固件、面部屏固件、V1 吸盘手参考固件、感知板参考固件、树莓派上的守护进程、局域网接口、MCP 桥、命令行、agent 技能和文档。
 上位机部分只用 Python 标准库，不需要装第三方库：客户端、命令行（`rwc`）与 MCP 桥（`rwc-mcp`）要求 **Python 3.9 或更新**；机器人端守护进程 `rwc-robotd` 在 systemd 服务单元（`deploy/rwc-robotd.service`）中使用 `python3 -P`，要求 **Python 3.11 或更新**。
 
 > **2026-12 设计快照（暂停主动开发）· 状态与免责提示**
@@ -56,6 +56,7 @@ sudo sh deploy/install.sh
 | `firmware/h-core/` | 核心板固件（ESP32-S3）。`sh build.sh` 在电脑上编译并跑单元检查，另出一个“电脑上的核心板” `build-host/core_host` |
 | `firmware/head-display/` | 面部屏固件（320×240 横屏）。`sh build.sh` 在电脑上跑排版检查和协议对照 |
 | `firmware/hand-v1/` | V1 吸盘手参考固件（`STM32G030F6P6`，主机 I²C1 `0x40` + 私有 I²C2 `INA219` `0x45` + `XGZP6847A` + NTC + 失效安全常开阀）。`sh build.sh` 在电脑上跑单元检查与板级桩编译检查（仅主机仿真，未上真片） |
+| `firmware/guard-board/` | 感知板参考固件（RP2040，主机仿真版）。`sh build.sh` 在电脑上跑单元检查并与核心板 `guard.cpp` 做 32 字节线协议对接测试 |
 | `manifests/` | 七个模块的清单（头、臂、底盘、夹爪、吸盘手、触控笔、通用腕座）。`build_manifests.py` 生成，固件表和对照向量都从这里来 |
 | `deploy/` | 安装脚本、systemd 服务、udev 规则 |
 | `docs/` | 五份文档，见下 |
@@ -79,7 +80,7 @@ sh tests/run_all.sh
 ```
 
 要指定 Python：`PYTHON=/path/to/python3 sh tests/run_all.sh`。需要 clang++ 或 g++（C++17）。
-包括：三块固件的单元检查（核心板 3054 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条；V1 吸盘手参考固件 194 项与 STM32G030 桩编译检查），
+包括：四块固件的单元检查（核心板 3054 项、参数对照 568 条；面部屏排版 80 种、协议对照 57 条；V1 吸盘手参考固件 194 项与 STM32G030 桩编译检查；感知板参考固件 134 项，含核心板 `guard.cpp` 线协议对接），
 上位机 276 条用例（协议、断线重连、安全层、面部屏链路、停车规则、模拟核心、真固件接上位机、局域网接口两种对端）。
 
 ## 许可

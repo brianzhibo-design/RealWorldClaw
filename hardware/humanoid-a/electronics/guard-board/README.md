@@ -1,6 +1,6 @@
 # RWC-H1A 感知板（Guard Board，原理图版 `G-draft-0.1`）
 
-> **SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0 errors, 0 warnings), 0 TBD-PINOUT; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP, NO firmware; DO NOT manufacture or energize.**
+> **SCHEMATIC ONLY — KiCad 10.0.9 ERC PASS (0 errors, 0 warnings), 0 TBD-PINOUT; KiCad 10+ required; NO PCB layout, NO Gerber, NO PnP; reference firmware in [`software/humanoid-a/firmware/guard-board/`](../../../../software/humanoid-a/firmware/guard-board/) is host-tested only (untested on RP2040 silicon / physical sensors); DO NOT manufacture or energize.**
 
 机器人靠它看路：前面有没有东西、脚下有没有地、有没有撞上。它把 20 只测距传感器和 4 段防撞圈的结果汇成 32 个字节，核心板 H 每 20 ms 来读一次。它是避障用的，**不是有认证的安全设备**，也不代替急停。
 
@@ -14,7 +14,7 @@
 | 3 `edge_satellite.kicad_sch` | 边沿小板（看脚下有没有地） | 8 | `VL53L4CD` |
 | 3 | 防撞圈回路（没有电路板，只是线束） | 4 | 常闭微动开关（**型号未选**）、10 kΩ |
 
-现状：原理图和自动校验做完了；**主板程序没写，板子没画，没有任何实测**。
+现状：原理图和自动校验做完了；电脑端参考固件已在 [`software/humanoid-a/firmware/guard-board/`](../../../../software/humanoid-a/firmware/guard-board/) 完成并通过 134 项主机单元及 `guard.cpp` 线协议对接检查，但**尚未移植到 Pico SDK / RP2040 真片，电路板未布线，没有任何实物实测**。
 
 ## 文件清单
 
