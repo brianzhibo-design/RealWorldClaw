@@ -1,0 +1,110 @@
+# RWC-H1A 统一机器人描述（URDF / MuJoCo MJCF）
+
+> **设计阶段计算模型声明（未打样 / 未实测）**
+> 本目录中的 URDF 与 MuJoCo MJCF 均为 **2026-12 设计阶段的单一数据源计算模型**，整机质量 **`10.042 kg`**（`10,042 g`）直接读取自 [`calc-results.json`](../calc/calc-results.json)。RWC-H1A **从未 3D 打印、装配、称重或真机实测**：
+> - 连杆质量与整机休息姿态质心对齐计算书，但各连杆惯量张量目前采用**基本几何体解析近似**（均满足正定与三角不等式），待首件 CAD 实体导出 B-Rep 质量属性并实测称重后再替换；
+> - 本机校验环境未安装 `mujoco` Python 包，[`verify_description.py`](verify_description.py) 已完成全部 XML 结构、物理约束、引用完整性、四端几何一致性与 500 组随机 FK 校验，但实时 `mujoco.MjModel` 步进加载在无 `mujoco` 环境下显示为 `SKIP`，需在装有 MuJoCo 的环境中运行复核；
+> - 严禁仅凭仿真模型直接下发高扭矩或超载指令至实物舵机。
+
+## 文件清单
+
+| 文件 | 作用 | 说明 |
+|---|---|---|
+| [`generate_description.py`](generate_description.py) | 单一数据源生成器（仅 Python 标准库） | 从仓库现有运动学、清单、计算书与桌面场景源码确定性生成 URDF 与 MJCF，支持 `--check` 逐字节漂移检查 |
+| [`rwc_h1a.urdf`](rwc_h1a.urdf) | URDF 1.0 整机描述 | 55 个连杆、54 个关节（20 个活动关节 / 18 个独立自由度）、完整传感器坐标系与硬/软指尖 TCP，适用 ROS 2 / Isaac / Pinocchio / PyBullet / Genesis |
+| [`rwc_h1a.xml`](rwc_h1a.xml) | 独立 MuJoCo MJCF 场景模型 | 含地面、完整 H1A 机器人（24 个机器人刚体）及与 [`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs) 一致的桌面、料盒 `bin_a` 与 3 块自由立方体，含 18 个执行器、79 个传感器与 6 个关键帧 |
+| [`verify_description.py`](verify_description.py) | 自动化校验与四端一致性测试 | 验证 XML/拓扑/物理有效性、URDF↔MJCF 一致性、500 组随机左右臂 FK、四端源码一致性、生成确定性，以及可选 MuJoCo 实载校验 |
+| `README.md` | 本说明文档 | 坐标系、关节/执行器/传感器规格、已知冲突与复现命令 |
+
+### 单一数据源上游
+
+[`generate_description.py`](generate_description.py) 不硬编码第二份几何表，直接读取仓库已有权威文件：
+
+- **Python 运动学 / 安全 / 避障几何**：[`kin.py`](../../../software/humanoid-a/rwc_h1a/kin.py)、[`safety.py`](../../../software/humanoid-a/rwc_h1a/safety.py)、[`guard.py`](../../../software/humanoid-a/rwc_h1a/guard.py)、[`world.py`](../../../software/humanoid-a/rwc_h1a/sim/world.py)
+- **模块清单**：[`arm-h1a.json`](../../../software/humanoid-a/manifests/arm-h1a.json)、[`head-h1a.json`](../../../software/humanoid-a/manifests/head-h1a.json)、[`base-h1a.json`](../../../software/humanoid-a/manifests/base-h1a.json)、[`hand-p1.json`](../../../software/humanoid-a/manifests/hand-p1.json)
+- **硬件计算书与感知/舵机参数**：[`calc-results.json`](../calc/calc-results.json)、[`sense_a.py`](../calc/sense_a.py)
+- **Rust 桌面抓取场景与运动学对照**：[`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs)、[`kin.rs`](../../../software/rust-pilot/crates/rwc-core/src/kin.rs)
+- **核心板固件对照**：[`core.cpp`](../../../software/humanoid-a/firmware/h-core/src/core.cpp)、[`manifest_tables.hpp`](../../../software/humanoid-a/firmware/h-core/src/manifest_tables.hpp)
+
+## 坐标系与整机摘要
+
+- **机器人坐标系（Robot Frame）**：与 `kin.py`、`kin.rs`、`sense_a.py`、`core.cpp` 保持一致——`+X` 向右、`+Y` 向前、`+Z` 向上，原点位于底盘中心正下方的地面（`z = 0`）。
+- **相机光学坐标系**：URDF 提供 `head_camera_link`（机器人系）与符合 REP-103 的 `head_camera_optical_frame`（`+Z` 向前、`+X` 向右、`+Y` 向下）；MJCF 提供 `head_rgb` 相机（垂直视场 `fovy = 95°`，与 `scene.rs` 一致）。
+- **国际单位制（SI）**：长度 `m`、角度 `rad`、质量 `kg`、力 `N`、力矩 `N·m`、角速度 `rad/s`。
+- **双臂自由度说明**：严格遵循仓库双 **5-DOF** 手臂运动学链（`s1` 肩俯仰、`s2` 肩侧摆、`s3` 肘俯仰、`s4` 腕俯仰、`s5` 腕旋转）；左臂在 `S = diag(-1, 1, 1)` 镜像下与右臂共享相同语义关节角，关节轴为 `(1,0,0), (0,-1,0), (1,0,0), (1,0,0), (0,0,-1)`，左右腕口均朝向 `Rx(π)`。
+
+| 项目 | URDF (`rwc_h1a.urdf`) | MuJoCo MJCF (`rwc_h1a.xml`) |
+|---|---|---|
+| 拓扑规模 | 55 个 `link` / 54 个 `joint`（20 活动，18 独立 DOF） | 29 个 `body`（24 机器人 + 5 桌面场景），`nq = 48` |
+| 整机质量 | `10.042 kg`（与 `calc-results.json` `10,042 g` 精确一致） | `10.042 kg`（机器人子树，不含桌面/料盒/立方体） |
+| 休息姿态整机质心 (`rest`) | `(0.20, 4.30, 375.28) mm`（计算书 `(0.2, 4.3, 375.3) mm`，误差 `0.020 mm`） | 与 URDF 相同 |
+| 主要结构尺寸 | 轮心半径 `194 mm`（45°/135°/225°/315°）、轮径 `Φ100 × 40 mm`、肩高 `605 mm`（`x = ±176 mm`）、上臂 `95 mm` / 前臂 `90 mm` / 腕 `96 mm`、颈俯仰轴高 `785 mm` | 另含桌面 `x ∈ [-320, 370] mm, y ∈ [250, 420] mm, z = 500 mm`、料盒 `bin_a` 与 3 块 `34 mm` 自由立方体（`red_cube` 60 g、`teal_cube` 55 g、`amber_cube` 65 g） |
+| 末端 TCP 坐标系 | 每侧 P1 夹爪均同时挂出 `hard`（`+108.5 mm`）与 `finray`（`+120.0 mm`）两个固定 TCP 帧 | 每侧提供 `r/l_tcp_hard` 与 `r/l_tcp_finray` 站点，并配指尖接触力站点 |
+| 执行器 / 耦合约束 | 20 个活动关节（`j_r_finger_b` / `j_l_finger_b` 通过 `<mimic multiplier="1"/>` 随 `finger_a` 同步） | 18 个独立执行器（4 轮速度 + 2 颈位置 + 10 臂位置 + 2 夹爪位置），左右指爪通过 `<equality><joint>` 同步 |
+| 传感器 | 1 IMU + 1 头部相机（含光学帧）+ 12 领口 ToF + 8 底盘悬崖 ToF 固定坐标系 | 79 个传感器：3 IMU（`accel`/`gyro`/`framequat`）+ 54 关节观测（18 × `jointpos`/`jointvel`/`actuatorfrc`）+ 2 夹爪称重触力 `touch` + 20 路 ToF `rangefinder` |
+| 关键帧 | — | 6 个关键帧：`zero`、`rest`、`down`、`ready`、`reach`、`table`（`len(qpos) = 48`、`len(ctrl) = 18`） |
+
+## 关节与执行器规格
+
+关节反射惯量 `armature = 0.0235 kg·m²` 与静摩擦 `frictionloss = 0.20 N·m` 取自 [`sense_a.py`](../calc/sense_a.py)。
+
+| 分组 | 关节名（URDF / MJCF） | 类型 | 行程范围 | 速度上限 | 堵转力矩 / 夹持力 | 舵机 / 备注 |
+|---|---|---|---|---|---|---|
+| 底盘全向轮 ×4 | `j_wheel_{fr,fl,rl,rr}` | 连续旋转 | 无限 | `4.712 rad/s`（45 rpm 空载；整机线速上限 `0.17 m/s`） | `2.94 N·m` | `ST3215` ×4，X 型 45°/135°/225°/315° 布置，MJCF 配 `act_wheel_*` 速度执行器 |
+| 颈部偏航 | `j_neck_yaw` | 旋转 | `[-90°, +90°]` | `90°/s`（`1.571 rad/s`） | `2.94 N·m` | `ST3215`，`act_neck_yaw` |
+| 颈部俯仰 | `j_neck_pitch` | 旋转 | `[-35°, +35°]` | `90°/s`（`1.571 rad/s`） | `2.94 N·m` | `ST3215`，`act_neck_pitch` |
+| 肩俯仰 ×2 | `j_{r,l}_s1` | 旋转 | `[-20°, +120°]` | `24°/s`（`0.419 rad/s` Agent 默认） | `4.90 N·m` | `STS3250`（见下方 `STATUS-001` 冲突说明） |
+| 肩侧摆 ×2 | `j_{r,l}_s2` | 旋转 | `[-70°, +5°]` | `24°/s`（`0.419 rad/s`） | `2.94 N·m` | `ST3215`；直臂大外展高载风险见计算书 |
+| 肘俯仰 ×2 | `j_{r,l}_s3` | 旋转 | `[0°, +105°]` | `24°/s`（`0.419 rad/s`） | `2.94 N·m` | `ST3215` |
+| 腕俯仰 ×2 | `j_{r,l}_s4` | 旋转 | `[-90°, +90°]` | `24°/s`（`0.419 rad/s`） | `2.94 N·m` | `ST3215` |
+| 腕旋转 ×2 | `j_{r,l}_s5` | 旋转 | `[-150°, +150°]` | `45°/s`（`0.785 rad/s`） | `2.94 N·m` | `ST3215` |
+| P1 夹爪指 ×4 | `j_{r,l}_finger_{a,b}` | 平动（对称耦合） | 单指 `[0, 28] mm`（总开口 `0–56 mm`） | 单指 `0.020 m/s`（总开合 `40 mm/s`） | `20.0 N` 硬指尖上限 | `finger_b` 随 `finger_a` 同步；软指尖（`finray`）在软件安全层限力 `8.0 N` |
+
+## 传感器布置摘要
+
+传感器几何坐标与倾角直接同步 [`sense_a.py`](../calc/sense_a.py) 与 [`guard.py`](../../../software/humanoid-a/rwc_h1a/guard.py)（详见 [`RWC-H1A-SENSE-001`](../docs/RWC-H1A-SENSE-001_避障与安全停机设计.md)）：
+
+- **领口避障 ToF（12 路 `VL53L5CX`）**：半径 `r = 60 mm`；低环 8 路位于 `z = 236 mm`、仰角 `-20°`（`tof_collar_low_0..7`），高环 4 路位于 `z = 240 mm`、仰角 `+52°`（`tof_collar_high_0..3`）；MJCF 截断距离 `2.0 m`。
+- **底盘悬崖 ToF（8 路 `VL53L4CD`）**：每轮罩 2 路（`fr`/`fl`/`rl`/`rr` 位于 45°/135°/225°/315°），局部偏移 `u = 217.6 mm`、`v = ±63.0 mm`、`z = 70.0 mm`、下倾角 `40°`（`tof_edge_0..7_*`），地面中心落点径向约 `276.34 mm`；MJCF 截断距离 `0.5 m`。
+- **头部相机与 IMU**：头部相机位于头俯仰框架 `(47, 46, -6) mm`（与 `kin.py` `HEAD_CAM` 一致）；IMU 位于底盘 `(0, 0, 140) mm`（`imu_link` / `imu_site`）。
+- **夹爪称重触力**：左右 P1 夹爪各配 1 个 `touch` 传感器（`r_grip_force`、`l_grip_force`），模拟称重梁夹持力反馈。
+
+## 已知设计冲突与待定项（`STATUS-001`）
+
+1. **肩俯仰 `s1` 行程冲突（[`STATUS-001`](../docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)「要先定下来的四件事」第 1 条）**：
+   - 软件、清单与核心板固件（`kin.py`、`kin.rs`、`arm-h1a.json`、`manifest_tables.hpp`）均锁定 **`s1 ∈ [-20°, +120°]`**；
+   - 线束表 [`bom/cables.csv`](../bom/cables.csv) 目前按 `[-45°, +180°]` 估算走线余量。
+   - **本描述文件锁定与软件/清单一致的 `[-20°, +120°]`**；冻结线束前须确认口径并重算线束余量。
+2. **持续负载与肩侧摆 `s2` 力矩余量**：按 [`calc-results.json`](../calc/calc-results.json) 与 `STATUS-001`，直臂大幅侧摆外展高载会逼近或超过 `ST3215` 堵转力矩；在仿真中做轨迹规划时应保留软件层的姿态与过流保护，勿仅靠执行器力矩上限替代整机安全检查。
+3. **无实际 STL 网格依赖**：当前 URDF 与 MJCF 全部采用解析基本体（`box` / `cylinder` / `sphere`）以保证仓库开箱即用、不依赖外部发布包中的打印 STL；待硬件构型解冻后可按需补充可选视觉网格。
+
+## 复现、校验与仿真加载
+
+以下命令均在仓库根目录运行（建议带 `-B` 以免生成 `__pycache__`）：
+
+```sh
+# 1. 从单一数据源重新生成 rwc_h1a.urdf 与 rwc_h1a.xml
+python3 -B hardware/humanoid-a/description/generate_description.py
+
+# 2. CI / 漂移检查（确认仓库内 XML 与生成器逐字节一致）
+python3 -B hardware/humanoid-a/description/generate_description.py --check
+
+# 3. 完整自动化校验（XML/质量/质心/500 组四端 FK 一致性/ToF 几何/确定性/可选 MuJoCo 实载）
+python3 -B hardware/humanoid-a/description/verify_description.py
+```
+
+在已安装 `mujoco`（建议 `>= 3.0`）的环境中加载预览与零步自检：
+
+```sh
+# 交互式打开 MuJoCo 视图（可切换 zero / rest / down / ready / reach / table 关键帧）
+python3 -m mujoco.viewer --mjcf=hardware/humanoid-a/description/rwc_h1a.xml
+
+# 快速无头加载与 100 步前向仿真自检
+python3 -c "import mujoco; m=mujoco.MjModel.from_xml_path('hardware/humanoid-a/description/rwc_h1a.xml'); d=mujoco.MjData(m); mujoco.mj_resetDataKeyframe(m, d, 1); [mujoco.mj_step(m, d) for _ in range(100)]; print('OK', m.nq, m.nu, m.nsensor)"
+```
+
+在 ROS 2 / Pinocchio / PyBullet / Isaac / Genesis 中可直接加载 `hardware/humanoid-a/description/rwc_h1a.urdf`（纯标准 URDF 1.0，无外部 `package://` 网格依赖）。
+
+## 许可证
+
+本目录位于 `hardware/` 下，遵循仓库根目录 [`LICENSING.md`](../../../LICENSING.md) 中的硬件许可证 **`CERN-OHL-W-2.0`** 按现状（AS IS）提供。
