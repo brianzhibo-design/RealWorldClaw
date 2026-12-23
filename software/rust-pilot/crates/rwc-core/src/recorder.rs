@@ -238,6 +238,34 @@ pub const RWCREC_FRAME_MAGIC: [u8; 2] = *b"RF";
 pub const RWCREC_FOOTER_MAGIC: [u8; 4] = *b"REND";
 pub const RWCREC_VERSION: u16 = 1;
 pub const MAX_RWCREC_FRAME_BYTES: usize = 1_048_576;
+pub const RWCREC_NDJSON_SCHEMA: &str = "rwc.rwcrec.ndjson.v1";
+
+/// Exact URDF arm revolute joint names matching `hardware/humanoid-a/description/rwc_h1a.urdf`.
+pub const RWCREC_ARM_JOINT_NAMES: [&str; 10] = [
+    "j_r_s1", "j_r_s2", "j_r_s3", "j_r_s4", "j_r_s5", "j_l_s1", "j_l_s2", "j_l_s3", "j_l_s4",
+    "j_l_s5",
+];
+
+/// Decode a `.rwcrec` `fault_bits` bitmask into stable human-readable labels.
+pub fn decode_fault_bits(bits: u32) -> Vec<String> {
+    let mut out = Vec::new();
+    if bits & fault_bits::ESTOP != 0 {
+        out.push("estop".to_owned());
+    }
+    if bits & fault_bits::FAULT_STATE != 0 {
+        out.push("fault_state".to_owned());
+    }
+    if bits & fault_bits::LINK_ERROR != 0 {
+        out.push("link_error".to_owned());
+    }
+    if bits & fault_bits::STALE_FEEDBACK != 0 {
+        out.push("stale_feedback".to_owned());
+    }
+    if bits & fault_bits::SAFETY_FLAG_ACTIVE != 0 {
+        out.push("safety_flag_active".to_owned());
+    }
+    out
+}
 
 /// Fault bitmask flags recorded in every binary `.rwcrec` tick frame.
 pub mod fault_bits {
@@ -535,6 +563,73 @@ pub struct ReplayVerifySummary {
     pub estop_verified: bool,
 }
 
+/// Summary statistics produced by [`BinaryReplayer::inspect`] (`rwc-pilot --inspect-rwcrec`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RwcRecInspectSummary {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    pub format_version: u16,
+    pub robot: String,
+    pub simulation: bool,
+    pub target_hz: u32,
+    pub notes: String,
+    pub modules: Vec<ModuleManifestRef>,
+    pub total_records: usize,
+    pub duration_s: f64,
+    pub first_t_us: u64,
+    pub last_t_us: u64,
+    pub peak_right_force_n: f64,
+    pub min_right_grip_mm: f64,
+    pub max_right_grip_mm: f64,
+    pub estop_ticks: usize,
+    pub fault_ticks: usize,
+    pub armed_ticks: usize,
+    pub tilt_guard_ticks: usize,
+    pub force_cap_near_ticks: usize,
+    pub command_count: usize,
+    pub event_markers: Vec<String>,
+    pub fault_summary: Vec<String>,
+    pub final_safety_state: SafetyStateName,
+    pub crc32_verified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exported_jsonl_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exported_jsonl_lines: Option<u64>,
+}
+
+#[derive(Debug, Serialize)]
+struct RwcRecNdjsonHeader<'a> {
+    schema: &'static str,
+    record_type: &'static str,
+    format_version: u16,
+    header: &'a RwcRecHeader,
+    joint_names: &'static [&'static str; 10],
+}
+
+#[derive(Debug, Serialize)]
+struct RwcRecNdjsonTick<'a> {
+    schema: &'static str,
+    record_type: &'static str,
+    tick: u64,
+    t_us: u64,
+    t_sec: f64,
+    safety_state: SafetyStateName,
+    estop: bool,
+    fault_bits: u32,
+    guard_bits: u32,
+    faults: Vec<String>,
+    joint_names: &'static [&'static str; 10],
+    joint_positions_deg: &'a [Option<f64>; 10],
+    right_tcp_mm: Option<[f64; 3]>,
+    right_grip_width_mm: f64,
+    right_grip_force_n: f64,
+    base_vel: [f64; 3],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command: Option<&'a ControlCommand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    event_marker: Option<&'a str>,
+}
+
 /// Validated in-memory reader and deterministic replayer for `.rwcrec` v1 binary streams.
 #[derive(Debug, Clone)]
 pub struct BinaryReplayer {
@@ -682,6 +777,173 @@ impl BinaryReplayer {
         &self.records
     }
 
+    /// Compute inspection statistics over this CRC-32 verified `.rwcrec` stream.
+    pub fn inspect(&self, path: Option<&Path>) -> RwcRecInspectSummary {
+        let first_t_us = self.records.first().map_or(0, |r| r.t_us);
+        let last_t_us = self.records.last().map_or(first_t_us, |r| r.t_us);
+        let duration_s = last_t_us.saturating_sub(first_t_us) as f64 / 1_000_000.0;
+
+        let mut peak_right_force_n = 0.0_f64;
+        let mut min_right_grip_mm = f64::INFINITY;
+        let mut max_right_grip_mm = 0.0_f64;
+        let mut estop_ticks = 0usize;
+        let mut fault_ticks = 0usize;
+        let mut armed_ticks = 0usize;
+        let mut tilt_guard_ticks = 0usize;
+        let mut force_cap_near_ticks = 0usize;
+        let mut command_count = 0usize;
+        let mut union_fault_bits = 0u32;
+        let mut event_markers = Vec::new();
+
+        for r in &self.records {
+            if r.right_grip_force_n.is_finite() {
+                peak_right_force_n = peak_right_force_n.max(r.right_grip_force_n);
+            }
+            if r.right_grip_width_mm.is_finite() {
+                min_right_grip_mm = min_right_grip_mm.min(r.right_grip_width_mm);
+                max_right_grip_mm = max_right_grip_mm.max(r.right_grip_width_mm);
+            }
+            if r.safety_state == SafetyStateName::EStopped
+                || (r.fault_bits & fault_bits::ESTOP) != 0
+            {
+                estop_ticks += 1;
+            }
+            if r.fault_bits != 0 {
+                fault_ticks += 1;
+                union_fault_bits |= r.fault_bits;
+            }
+            if (r.guard_bits & guard_bits::ARMED) != 0 {
+                armed_ticks += 1;
+            }
+            if (r.guard_bits & guard_bits::TILT_GUARD) != 0 {
+                tilt_guard_ticks += 1;
+            }
+            if (r.guard_bits & guard_bits::FORCE_CAP_NEAR) != 0 {
+                force_cap_near_ticks += 1;
+            }
+            if r.command.is_some() {
+                command_count += 1;
+            }
+            if let Some(m) = &r.event_marker {
+                if !m.is_empty() {
+                    event_markers.push(format!("tick {}: {}", r.tick, m));
+                }
+            }
+        }
+        if !min_right_grip_mm.is_finite() {
+            min_right_grip_mm = 0.0;
+        }
+        let final_safety_state = self
+            .records
+            .last()
+            .map_or(SafetyStateName::Disarmed, |r| r.safety_state);
+
+        RwcRecInspectSummary {
+            path: path.map(|p| p.display().to_string()),
+            format_version: RWCREC_VERSION,
+            robot: self.header.robot.clone(),
+            simulation: self.header.simulation,
+            target_hz: self.header.target_hz,
+            notes: self.header.notes.clone(),
+            modules: self.header.modules.clone(),
+            total_records: self.records.len(),
+            duration_s,
+            first_t_us,
+            last_t_us,
+            peak_right_force_n,
+            min_right_grip_mm,
+            max_right_grip_mm,
+            estop_ticks,
+            fault_ticks,
+            armed_ticks,
+            tilt_guard_ticks,
+            force_cap_near_ticks,
+            command_count,
+            event_markers,
+            fault_summary: decode_fault_bits(union_fault_bits),
+            final_safety_state,
+            crc32_verified: true,
+            exported_jsonl_path: None,
+            exported_jsonl_lines: None,
+        }
+    }
+
+    /// Export this verified `.rwcrec` stream as Foxglove / ROS 2 / Python-consumable NDJSON.
+    ///
+    /// Returns the exact number of JSON lines written (`1` header line + `records.len()` tick lines).
+    pub fn export_ndjson_writer<W: Write>(&self, mut writer: W) -> Result<u64, RwcRecError> {
+        let mut lines = 0u64;
+        let hdr_line = RwcRecNdjsonHeader {
+            schema: RWCREC_NDJSON_SCHEMA,
+            record_type: "header",
+            format_version: RWCREC_VERSION,
+            header: &self.header,
+            joint_names: &RWCREC_ARM_JOINT_NAMES,
+        };
+        serde_json::to_writer(&mut writer, &hdr_line)
+            .map_err(|e| RwcRecError::Codec(e.to_string()))?;
+        writer.write_all(b"\n")?;
+        lines += 1;
+
+        for r in &self.records {
+            let mut joints = [None; 10];
+            if let Some(rq) = r.right_q_deg {
+                for (i, v) in rq.iter().enumerate() {
+                    joints[i] = Some(*v);
+                }
+            }
+            if let Some(lq) = r.left_q_deg {
+                for (i, v) in lq.iter().enumerate() {
+                    joints[5 + i] = Some(*v);
+                }
+            }
+            let tick_line = RwcRecNdjsonTick {
+                schema: RWCREC_NDJSON_SCHEMA,
+                record_type: "tick",
+                tick: r.tick,
+                t_us: r.t_us,
+                t_sec: r.t_us as f64 / 1_000_000.0,
+                safety_state: r.safety_state,
+                estop: r.safety_state == SafetyStateName::EStopped
+                    || (r.fault_bits & fault_bits::ESTOP) != 0,
+                fault_bits: r.fault_bits,
+                guard_bits: r.guard_bits,
+                faults: decode_fault_bits(r.fault_bits),
+                joint_names: &RWCREC_ARM_JOINT_NAMES,
+                joint_positions_deg: &joints,
+                right_tcp_mm: r.right_tcp_mm,
+                right_grip_width_mm: r.right_grip_width_mm,
+                right_grip_force_n: r.right_grip_force_n,
+                base_vel: r.base_vel,
+                command: r.command.as_ref(),
+                event_marker: r.event_marker.as_deref(),
+            };
+            serde_json::to_writer(&mut writer, &tick_line)
+                .map_err(|e| RwcRecError::Codec(e.to_string()))?;
+            writer.write_all(b"\n")?;
+            lines += 1;
+        }
+        writer.flush()?;
+        Ok(lines)
+    }
+
+    /// Export this verified `.rwcrec` stream to a `.jsonl` file on disk.
+    pub fn export_ndjson(&self, path: impl AsRef<Path>) -> Result<u64, RwcRecError> {
+        let p = path.as_ref();
+        if let Some(parent) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let file = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(true)
+            .open(p)?;
+        let mut writer = BufWriter::new(file);
+        let lines = self.export_ndjson_writer(&mut writer)?;
+        let _ = writer.get_ref().sync_data();
+        Ok(lines)
+    }
+
     /// Deterministically re-execute all recorded commands on a fresh `SimTransport` `Controller`
     /// and verify exact tick-by-tick trajectory, force, and safety-state parity.
     pub fn replay_verify(&self) -> Result<ReplayVerifySummary, RwcRecError> {
@@ -785,6 +1047,15 @@ pub struct SimReplayCheckReport {
 /// stream, replay-verify exact state parity, verify single-bit CRC-32 corruption rejection,
 /// run a `DisarmSmoothly` controlled shutdown check, and emit a populated `Vetbook` snapshot.
 pub fn run_sim_replay_check(hz: u32) -> Result<SimReplayCheckReport, RwcRecError> {
+    run_sim_replay_check_with_output(hz, None)
+}
+
+/// Same as [`run_sim_replay_check`], optionally persisting the verified `.rwcrec` binary stream to
+/// `write_path` (e.g. for inspection via `rwc-pilot --inspect-rwcrec`).
+pub fn run_sim_replay_check_with_output(
+    hz: u32,
+    write_path: Option<&Path>,
+) -> Result<SimReplayCheckReport, RwcRecError> {
     let hz = hz.clamp(50, 1000);
     let dt = 1.0 / f64::from(hz);
     let mut ctrl = Controller::new(
@@ -876,6 +1147,12 @@ pub fn run_sim_replay_check(hz: u32) -> Result<SimReplayCheckReport, RwcRecError
 
     let (bytes, _count) = rec.finish()?;
     let recorded_bytes = bytes.len();
+    if let Some(out_path) = write_path {
+        if let Some(parent) = out_path.parent().filter(|d| !d.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(out_path, &bytes)?;
+    }
 
     // 1. Decode & deterministic replay verification.
     let replayer = BinaryReplayer::from_bytes(&bytes)?;
@@ -987,5 +1264,62 @@ mod tests {
             Err(RwcRecError::Truncated)
         ));
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn rwcrec_inspect_and_ndjson_export_verify_stats_and_reject_corrupt_stream() {
+        let base = std::env::temp_dir().join(format!("rwc-inspect-test-{}", std::process::id()));
+        let rec_path = base.join("sample.rwcrec");
+        let jsonl_path = base.join("sample.jsonl");
+        let _ = fs::remove_dir_all(&base);
+
+        let report = run_sim_replay_check_with_output(DEFAULT_HZ, Some(&rec_path)).unwrap();
+        assert!(report.success);
+
+        let replayer = BinaryReplayer::open(&rec_path).unwrap();
+        let summary = replayer.inspect(Some(&rec_path));
+        assert!(summary.crc32_verified);
+        assert_eq!(summary.format_version, RWCREC_VERSION);
+        assert_eq!(summary.robot, "RWC-H1A");
+        assert!(summary.simulation);
+        assert_eq!(summary.target_hz, DEFAULT_HZ);
+        assert_eq!(summary.total_records, 126);
+        assert!(summary.duration_s > 0.0);
+        assert_eq!(summary.estop_ticks, 5);
+        assert!(summary.armed_ticks >= 100);
+        assert_eq!(summary.command_count, 3);
+        assert_eq!(summary.final_safety_state, SafetyStateName::EStopped);
+        assert!(summary.fault_summary.iter().any(|f| f == "estop"));
+        assert!(summary.event_markers.iter().any(|m| m.contains("estop")));
+
+        let lines_written = replayer.export_ndjson(&jsonl_path).unwrap();
+        assert_eq!(lines_written, 127);
+        let raw_jsonl = fs::read_to_string(&jsonl_path).unwrap();
+        let parsed: Vec<serde_json::Value> = raw_jsonl
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(parsed.len(), 127);
+        assert_eq!(parsed[0]["schema"], RWCREC_NDJSON_SCHEMA);
+        assert_eq!(parsed[0]["record_type"], "header");
+        assert_eq!(parsed[0]["joint_names"][0], "j_r_s1");
+        assert_eq!(parsed[0]["joint_names"][5], "j_l_s1");
+        assert_eq!(parsed[1]["record_type"], "tick");
+        assert_eq!(parsed[126]["estop"], true);
+
+        // Corrupt 1 byte on disk -> open() fails with CRC error before inspect/export can run.
+        let mut raw_bin = fs::read(&rec_path).unwrap();
+        let mid = raw_bin.len() / 2;
+        raw_bin[mid] ^= 0x5A;
+        fs::write(&rec_path, &raw_bin).unwrap();
+        assert!(matches!(
+            BinaryReplayer::open(&rec_path),
+            Err(RwcRecError::CorruptFrame { .. }
+                | RwcRecError::CorruptHeader { .. }
+                | RwcRecError::CorruptFooter { .. }
+                | RwcRecError::BadMagic(_))
+        ));
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

@@ -10,23 +10,27 @@ mod doctor;
 mod gui;
 
 use std::io;
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
-    export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_policy_loopback_smoke,
-    AuditLogger, BrainLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
-    LeRobotExportReport, LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend,
-    OpenAiTerraBackend, PermissionMode, PolicyLoopbackReport, DEFAULT_LOCAL_BASE_URL,
-    DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
+    export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
+    run_policy_loopback_smoke, AuditLogger, BrainLoopbackReport, BridgeLoopbackReport,
+    FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport,
+    LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, PermissionMode,
+    PolicyLoopbackReport, UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ,
+    DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
     format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
-    run_sim_demo_pick, run_sim_feetech_bench, run_sim_replay_check, BrainKind, CalibBenchReport,
-    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits,
-    SimReplayCheckReport, SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
+    run_sim_demo_pick, run_sim_feetech_bench, run_sim_replay_check_with_output, BinaryReplayer,
+    BrainKind, CalibBenchReport, ControlCommand, Controller, DemoPickReport, FeetechBenchReport,
+    PilotRuntime, RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport, SimTransport,
+    SubprocessTransport, Transport, DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
@@ -191,6 +195,38 @@ struct Cli {
     /// Record a simulated pick + E-STOP episode to binary `.rwcrec`, verify deterministic replay parity + CRC-32 corruption rejection, check `DisarmSmoothly`, and emit `Vetbook` snapshot.
     #[arg(long)]
     sim_replay_check: bool,
+
+    /// Optional `.rwcrec` output path when running `--sim-replay-check`.
+    #[arg(long, value_name = "PATH")]
+    write_rwcrec: Option<PathBuf>,
+
+    /// CRC-32 verify and inspect a binary `.rwcrec` recording and exit (pair with `--export-jsonl`).
+    #[arg(long, value_name = "PATH")]
+    inspect_rwcrec: Option<PathBuf>,
+
+    /// Export Foxglove/ROS2/Python-consumable NDJSON when paired with `--inspect-rwcrec`.
+    #[arg(long, value_name = "PATH")]
+    export_jsonl: Option<PathBuf>,
+
+    /// Bind a zero-dependency UDP/JSON telemetry & control bridge on ADDR (e.g. `127.0.0.1:9450`) for ROS 2, `dora-rs`, and Foxglove clients.
+    #[arg(long, value_name = "ADDR")]
+    bridge_udp: Option<String>,
+
+    /// Optional static UDP telemetry destination (`HOST:PORT`) for `--bridge-udp` (default: latest peer that sends `ping` or a command).
+    #[arg(long, value_name = "ADDR")]
+    bridge_peer: Option<String>,
+
+    /// Dead-man watchdog timeout in ms for active `--bridge-udp` motion commands before zeroing base velocity.
+    #[arg(long, default_value_t = DEFAULT_BRIDGE_TIMEOUT_MS)]
+    bridge_timeout_ms: u64,
+
+    /// Outbound telemetry rate in Hz for `--bridge-udp` (clamped to 1..=200).
+    #[arg(long, default_value_t = DEFAULT_BRIDGE_TELEMETRY_HZ)]
+    bridge_hz: u32,
+
+    /// Run offline `127.0.0.1:0` UDP bridge loopback proof (URDF joint telemetry, `read-only` denial + audit, `sim-only` motion, stale-seq drop, dead-man stop, E-STOP bypass) and exit.
+    #[arg(long)]
+    sim_bridge_loopback: bool,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -562,6 +598,71 @@ fn format_replay_check_report(r: &SimReplayCheckReport) -> String {
         r.vetbook.ring_capacity,
         if r.success { "PASS" } else { "FAIL" },
     )
+}
+
+fn format_bridge_loopback_report(r: &BridgeLoopbackReport) -> String {
+    format!(
+        "rwc-pilot --sim-bridge-loopback — {}\n\
+         bind={}  timeout={} ms  telemetry_pkts={} (max={} B)  urdf_joints_matched={} ({} joints)\n\
+         read_only_denied={}  audit_entries={}  stale_seq_rejected={}  sim_only_cmd_ok={} (right_arm_moved={:.2} deg)\n\
+         deadman_stop={} (base_vx_after={:.2} mm/s)  estop_immediate_ok={}  vetbook_incidents={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.bind_addr,
+        r.bridge_timeout_ms,
+        r.telemetry_packets_received,
+        r.max_telemetry_bytes,
+        r.urdf_joints_matched,
+        r.joint_names.len(),
+        r.read_only_denied,
+        r.audit_entries_recorded,
+        r.stale_seq_rejected,
+        r.sim_only_cmd_ok,
+        r.right_arm_moved_deg,
+        r.deadman_stop_triggered,
+        r.base_vx_after_deadman_mm_s,
+        r.estop_immediate_ok,
+        r.vetbook_incident_count,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
+fn format_rwcrec_inspect_summary(s: &RwcRecInspectSummary) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "rwc-pilot --inspect-rwcrec — {} (v{}, crc32_verified={})",
+        s.path.as_deref().unwrap_or("<memory>"),
+        s.format_version,
+        s.crc32_verified
+    );
+    let _ = writeln!(
+        out,
+        "robot={}  simulation={}  target_hz={}  records={}  duration={:.3} s  final_state={:?}",
+        s.robot, s.simulation, s.target_hz, s.total_records, s.duration_s, s.final_safety_state
+    );
+    let _ = writeln!(
+        out,
+        "peak_force={:.2} N  grip_width=[{:.1}, {:.1}] mm  commands={}  armed_ticks={}  estop_ticks={}  fault_ticks={}",
+        s.peak_right_force_n,
+        s.min_right_grip_mm,
+        s.max_right_grip_mm,
+        s.command_count,
+        s.armed_ticks,
+        s.estop_ticks,
+        s.fault_ticks
+    );
+    let _ = writeln!(
+        out,
+        "faults={:?}  event_markers={:?}",
+        s.fault_summary, s.event_markers
+    );
+    if let (Some(p), Some(n)) = (&s.exported_jsonl_path, s.exported_jsonl_lines) {
+        let _ = writeln!(out, "exported_jsonl={} ({} lines)", p, n);
+    }
+    out
 }
 
 fn format_lerobot_report(r: &LeRobotExportReport) -> String {
@@ -967,8 +1068,76 @@ fn main() -> ExitCode {
         };
     }
 
+    if cli.sim_bridge_loopback {
+        match run_bridge_loopback_smoke(cli.bridge_timeout_ms) {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize bridge loopback report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_bridge_loopback_report(&report));
+                }
+                return if report.success {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: sim bridge loopback failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if let Some(rec_path) = &cli.inspect_rwcrec {
+        let replayer = match BinaryReplayer::open(rec_path) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!(
+                    "rwc-pilot: failed to verify .rwcrec {}: {e}",
+                    rec_path.display()
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let mut summary = replayer.inspect(Some(rec_path));
+        if let Some(out_jsonl) = &cli.export_jsonl {
+            match replayer.export_ndjson(out_jsonl) {
+                Ok(lines) => {
+                    summary.exported_jsonl_path = Some(out_jsonl.display().to_string());
+                    summary.exported_jsonl_lines = Some(lines);
+                }
+                Err(e) => {
+                    eprintln!(
+                        "rwc-pilot: failed to export NDJSON {}: {e}",
+                        out_jsonl.display()
+                    );
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        if cli.json {
+            match serde_json::to_string_pretty(&summary) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize rwcrec summary: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            print!("{}", format_rwcrec_inspect_summary(&summary));
+        }
+        return ExitCode::SUCCESS;
+    }
+
     if cli.sim_replay_check {
-        match run_sim_replay_check(cli.hz) {
+        match run_sim_replay_check_with_output(cli.hz, cli.write_rwcrec.as_deref()) {
             Ok(report) => {
                 if cli.json {
                     match serde_json::to_string_pretty(&report) {
@@ -1132,6 +1301,76 @@ fn main() -> ExitCode {
                 redact_secrets(&e.to_string())
             );
             return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    if let Some(bind_addr) = &cli.bridge_udp {
+        let telemetry_peer = match &cli.bridge_peer {
+            Some(raw) => match raw.parse::<SocketAddr>() {
+                Ok(addr) => Some(addr),
+                Err(e) => {
+                    eprintln!("rwc-pilot: invalid --bridge-peer '{raw}': {e}");
+                    return ExitCode::FAILURE;
+                }
+            },
+            None => None,
+        };
+        let hz = cli.bridge_hz.clamp(1, 200);
+        let cfg = UdpBridgeConfig {
+            bind_addr: bind_addr.clone(),
+            telemetry_peer,
+            mode: perm_mode,
+            bridge_timeout_ms: cli.bridge_timeout_ms,
+            telemetry_hz: hz,
+            audit_log: cli.audit_log.clone(),
+        };
+        let mut bridge = match UdpBridgeServer::bind(cfg) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!(
+                    "rwc-pilot: failed to start UDP bridge on '{bind_addr}': {}",
+                    redact_secrets(&e.to_string())
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+        let mut exec = handle.clone();
+        let start = Instant::now();
+        let limit = cli.smoke_ms.map(Duration::from_millis);
+        let telem_period = Duration::from_micros(1_000_000 / u64::from(hz));
+        let mut next_telem = Instant::now();
+        eprintln!(
+            "rwc-pilot UDP bridge listening on {} (mode={}, timeout={}ms, telemetry={}Hz, simulation={}; Ctrl-C to exit)",
+            bridge.local_addr(),
+            perm_mode.as_str(),
+            cli.bridge_timeout_ms,
+            hz,
+            exec.snapshot().simulation
+        );
+        loop {
+            let now = Instant::now();
+            if let Err(e) = bridge.poll_incoming(&mut exec, now) {
+                eprintln!("rwc-pilot: UDP bridge receive error: {e}");
+                return ExitCode::FAILURE;
+            }
+            bridge.poll_deadman(&mut exec, now);
+            if now >= next_telem {
+                if let Err(e) = bridge.send_telemetry(&exec) {
+                    eprintln!("rwc-pilot: UDP bridge telemetry error: {e}");
+                }
+                next_telem = now + telem_period;
+            }
+            if let Some(why) = exec.snapshot().link_error {
+                eprintln!("rwc-pilot: {why}");
+                return ExitCode::FAILURE;
+            }
+            if let Some(lim) = limit {
+                if start.elapsed() >= lim {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
         }
         return ExitCode::SUCCESS;
     }
@@ -1315,7 +1554,49 @@ mod tests {
         assert_eq!(cal.gen_id_blob.as_deref(), Some("hand-p1"));
         assert_eq!(cal.id_serial, 77);
 
-        let rep = Cli::try_parse_from(["rwc-pilot", "--sim-replay-check", "--json"]).unwrap();
+        let rep = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-replay-check",
+            "--write-rwcrec",
+            "out.rwcrec",
+            "--json",
+        ])
+        .unwrap();
         assert!(rep.sim_replay_check && rep.json);
+        assert_eq!(rep.write_rwcrec, Some(PathBuf::from("out.rwcrec")));
+
+        let insp = Cli::try_parse_from([
+            "rwc-pilot",
+            "--inspect-rwcrec",
+            "out.rwcrec",
+            "--export-jsonl",
+            "out.jsonl",
+            "--json",
+        ])
+        .unwrap();
+        assert_eq!(insp.inspect_rwcrec, Some(PathBuf::from("out.rwcrec")));
+        assert_eq!(insp.export_jsonl, Some(PathBuf::from("out.jsonl")));
+        assert!(insp.json);
+
+        let br = Cli::try_parse_from([
+            "rwc-pilot",
+            "--headless",
+            "--sim",
+            "--bridge-udp",
+            "127.0.0.1:9450",
+            "--bridge-peer",
+            "127.0.0.1:9451",
+            "--bridge-timeout-ms",
+            "180",
+            "--bridge-hz",
+            "40",
+            "--sim-bridge-loopback",
+        ])
+        .unwrap();
+        assert_eq!(br.bridge_udp.as_deref(), Some("127.0.0.1:9450"));
+        assert_eq!(br.bridge_peer.as_deref(), Some("127.0.0.1:9451"));
+        assert_eq!(br.bridge_timeout_ms, 180);
+        assert_eq!(br.bridge_hz, 40);
+        assert!(br.sim_bridge_loopback);
     }
 }

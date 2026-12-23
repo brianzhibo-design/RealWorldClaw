@@ -260,6 +260,17 @@ cargo test -p rwc-core --features serial --lib --locked   # serial line over a p
 # Run deterministic binary .rwcrec replay, CRC corruption rejection, DisarmSmoothly, and Vetbook check:
 ./target/release/rwc-pilot --sim-replay-check --json
 
+# Inspect a .rwcrec recording (CRC-32 verified) and export Foxglove/ROS2/Python NDJSON:
+./target/release/rwc-pilot --sim-replay-check --write-rwcrec /tmp/sample.rwcrec --json
+./target/release/rwc-pilot --inspect-rwcrec /tmp/sample.rwcrec --export-jsonl /tmp/sample.jsonl --json
+
+# Run offline 127.0.0.1 UDP bridge loopback proof (ROS 2 / dora-rs / Foxglove zero-dep IPC):
+./target/release/rwc-pilot --sim-bridge-loopback --json
+
+# Or serve the live UDP bridge + subscribe via stdlib Python (see docs/BRIDGE_ROS2_DORA.md):
+./target/release/rwc-pilot --headless --sim --bridge-udp 127.0.0.1:9450 --mode sim-only
+python3 -B scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
+
 # Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
 python3 -B scripts/check_unwrap_budget.py --check
 
