@@ -7,16 +7,20 @@
  *   - hardware/humanoid-a/bom/bom.md
  *   - hardware/humanoid-a/calc/calc-results.json
  *   - hardware/humanoid-a/calc/calc-report.md
+ *   - hardware/humanoid-a/docs/RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md
  *   - hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md
  *   - hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md
  *   - hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md
  *   - hardware/humanoid-a/bench-stage0/README.md
+ *   - hardware/humanoid-a/calib-jig/README.md
  *   - hardware/humanoid-a/electronics/README.md
+ *   - hardware/humanoid-a/electronics/DFM-READINESS-001.md
  *   - hardware/humanoid-a/README.md
  *   - software/humanoid-a/README.md
  *   - software/rust-pilot/README.md
  *   - software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md
  *   - software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md
+ *   - AGENT_TASKS.json
  *
  * Every figure below is a calculated, modeled, or estimated design value.
  * Zero physical hardware has been printed, built, weighed, or tested.
@@ -118,6 +122,8 @@ export const H1A_SPECS = {
     boardEntriesDrafted: 12,
     kicadVersion: "10.0.9",
     kicadProjectsCount: 10,
+    schematicPdfCount: 10,
+    starterPcbTemplatesCount: 11,
     kicadComponentsCount: 1040,
     kicadNetsCount: 573,
     ccBySaH1aSymLibs: 9,
@@ -144,8 +150,11 @@ export const H1A_SPECS = {
     firmwareSuitesCount: 4,
     simCommand: "python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now",
     rustPilotSimCommand: "cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick",
-    rustPilotHeadlessMiB: 3.9,
-    rustPilotGuiMiB: 7.9,
+    rustPilotReleaseTag: "rust-pilot-v0.1.0",
+    rustPilotReleasePlatforms: 4,
+    rustPilotHeadlessMiB: 4.46,
+    rustPilotGuiMiB: 8.51,
+    rustPilotUnitTests: 129,
     daemonPythonMin: "3.11",
     cliPythonMin: "3.9",
   },
@@ -154,6 +163,10 @@ export const H1A_SPECS = {
     stage0aRmb: 450,
     stage0bRmb: 1350,
     stage0bSingleArmRmb: 740,
+  },
+
+  contribute: {
+    openAgentTasksCount: 11,
   },
 
   optionKits: {
@@ -179,6 +192,10 @@ export const H1A_SPECS = {
     k1Rmb: 1.1,
     k1MassG: 15.3,
     k1Hours: 1.5,
+    k2Code: "04-505",
+    k2MassG: 39.2,
+    k2Hours: 4.4,
+    k2RssDeg: 0.407,
     wShimMinRmb: 0.4,
     wShimMaxRmb: 2.3,
     wShimSizesCount: 5,

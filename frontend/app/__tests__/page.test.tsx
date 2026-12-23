@@ -13,12 +13,22 @@ describe("Home page", () => {
     expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
     expect(screen.getByText(/2×5-DOF arms · 2 grippers · 2 neck · 4 wheels/)).toBeInTheDocument();
     expect(screen.getAllByText(/10\/10/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/11\/11/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/guard-board/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/hand-v1/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Rust Pilot/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/rust-pilot-v0\.1\.0/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/4\.46/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/8\.51/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/129 unit tests/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/OpenPI/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/MCAP v0/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/ControlLease/i).length).toBeGreaterThan(0);
     expect(screen.getByText("K1")).toBeInTheDocument();
     expect(screen.getByText("W-SHIM")).toBeInTheDocument();
     expect(screen.getByText("M1")).toBeInTheDocument();
+    expect(screen.getAllByText("04-505").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/0\.407°/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Start with zero hardware/i)).toBeInTheDocument();
     expect(screen.getByText(/Progressive entry ladder/i)).toBeInTheDocument();
     expect(screen.getByText(/~¥450/)).toBeInTheDocument();
@@ -26,10 +36,15 @@ describe("Home page", () => {
     expect(screen.getAllByText(/TRADEOFF-001/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/SENSE-001/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/STATUS-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/CONVENTIONS-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/DFM-READINESS-001/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/704 N/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/44\.7 g/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/LeRobot v3\.0 \/ v2\.0/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Robot smell & taste/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/AGENTS\.md/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/AGENT_TASKS\.json/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/skills\/rwc-contributor\/SKILL\.md/i)).toBeInTheDocument();
     expect(screen.getByText(/Distinct from H1A/i)).toBeInTheDocument();
   });
 
@@ -48,6 +63,7 @@ describe("Home page", () => {
     expect(screen.getAllByText(/尚无实物样机/).length).toBeGreaterThan(0);
     expect(screen.getByText(/零硬件 30 秒上手/)).toBeInTheDocument();
     expect(screen.getByText(/四级渐进上手阶梯/)).toBeInTheDocument();
+    expect(screen.getByText(/参与协作（人类工程师与 AI Agent）/)).toBeInTheDocument();
 
     fireEvent.click(enBtn);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
