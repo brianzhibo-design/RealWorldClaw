@@ -3,21 +3,25 @@
 Run (CI default — stdlib only, no KiCad required):
     python3 -B hardware/humanoid-a/electronics/verify_all.py
 
-Run with real KiCad 10 ERC on ERC-ready boards (requires kicad-cli >= 10):
+Run with real KiCad 10 ERC / PDF export (requires kicad-cli >= 10):
     python3 -B hardware/humanoid-a/electronics/verify_all.py --erc
+    python3 -B hardware/humanoid-a/electronics/verify_all.py --export-pdfs
     python3 -B hardware/humanoid-a/electronics/verify_all.py --erc --erc-boards core-board-h power-board
 
 Checks:
   1. Executes tools/verify_sch.py across all 10 H1A board projects via `sys.executable -B`.
-  2. Confirms zero __pycache__ / *.pyc / .DS_Store files under hardware/humanoid-a/electronics/
-     and hardware/core-board/ (if present).
-  3. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
+  2. Confirms zero __pycache__ / *.pyc / .DS_Store / *.kicad_prl files under
+     hardware/humanoid-a/electronics/ and hardware/core-board/ (if present).
+  3. Confirms all 10 exported schematic PDFs (exports/<board>-schematic.pdf) exist,
+     start with %PDF-, end with %%EOF, and match expected sheet counts (22 pages total).
+  4. Confirms every project lib/*.kicad_sym whose lib/README.md cites CC BY-SA 4.0 is listed
      in BOTH the English and Chinese tables of repository root LICENSING.md.
-  4. Confirms hardware/humanoid-a/electronics/README.md references all 10 project directories
-     and RWC-H1A-HARNESS-001_针到针线束总表.md, with zero broken relative Markdown links.
-  5. Confirms every qty > 0 harness code in hardware/humanoid-a/bom/cables.csv appears in
+  5. Confirms hardware/humanoid-a/electronics/README.md references all 10 project directories,
+     all 10 PDF schematics, and RWC-H1A-HARNESS-001_针到针线束总表.md, with zero broken links.
+  6. Confirms every qty > 0 harness code in hardware/humanoid-a/bom/cables.csv appears in
      RWC-H1A-HARNESS-001_针到针线束总表.md and that HARNESS-001 has zero broken relative links.
-  6. Optional (--erc): runs `kicad-cli sch erc --severity-all --exit-code-violations` on
+  7. Optional (--export-pdfs): regenerates exports/<board>-schematic.pdf via `kicad-cli sch export pdf`.
+  8. Optional (--erc): runs `kicad-cli sch erc --severity-all --exit-code-violations` on
      selected boards (defaults to ERC_READY_BOARDS) and requires 0 errors and 0 warnings.
 """
 import argparse
@@ -56,6 +60,19 @@ BOARDS = [
 ]
 
 ERC_READY_BOARDS = list(BOARDS)
+
+EXPECTED_PDF_PAGES = {
+    "core-board-h": 9,
+    "power-board": 1,
+    "port-boards-ab": 3,
+    "arm-board": 1,
+    "head-board": 1,
+    "base-board-a": 1,
+    "hand-p1-board": 1,
+    "hand-v1-board": 1,
+    "passive-id-board": 1,
+    "guard-board": 3,
+}
 
 KICAD_CLI_FALLBACKS = [
     "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli",
@@ -155,6 +172,72 @@ def _run_board(board):
     }
 
 
+def _export_pdf(kicad_cli, board):
+    rel_sch = os.path.join("hardware", "humanoid-a", "electronics", board, board + ".kicad_sch")
+    rel_pdf = os.path.join("hardware", "humanoid-a", "electronics", board, "exports", board + "-schematic.pdf")
+    abs_sch = os.path.join(REPO_ROOT, rel_sch)
+    abs_pdf = os.path.join(REPO_ROOT, rel_pdf)
+    if not os.path.isfile(abs_sch):
+        return {"board": board, "ok": False, "rc": -1, "bytes": 0, "pages": 0, "detail": "missing %s" % rel_sch}
+    os.makedirs(os.path.dirname(abs_pdf), exist_ok=True)
+    prl_path = os.path.join(ELEC_DIR, board, board + ".kicad_prl")
+    had_prl = os.path.exists(prl_path)
+    try:
+        proc = subprocess.run(
+            [kicad_cli, "sch", "export", "pdf", "--output", rel_pdf, rel_sch],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=False,
+        )
+        size = os.path.getsize(abs_pdf) if os.path.isfile(abs_pdf) else 0
+        pages = _pdf_page_count(abs_pdf) if size > 0 else 0
+        ok = proc.returncode == 0 and size > 1024 and pages == EXPECTED_PDF_PAGES.get(board, pages)
+        detail = "ok" if ok else (proc.stderr or proc.stdout or "export failed").strip()
+        return {"board": board, "ok": ok, "rc": proc.returncode, "bytes": size, "pages": pages, "detail": detail}
+    finally:
+        if not had_prl and os.path.exists(prl_path):
+            os.remove(prl_path)
+
+
+def _pdf_page_count(pdf_path):
+    raw = open(pdf_path, "rb").read()
+    return len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", raw))
+
+
+def _check_pdfs():
+    issues = []
+    verified = 0
+    total_pages = 0
+    total_bytes = 0
+    for board in BOARDS:
+        pdf_path = os.path.join(ELEC_DIR, board, "exports", board + "-schematic.pdf")
+        rel = os.path.relpath(pdf_path, REPO_ROOT).replace(os.sep, "/")
+        if not os.path.isfile(pdf_path):
+            issues.append("missing schematic PDF: %s" % rel)
+            continue
+        raw = open(pdf_path, "rb").read()
+        size = len(raw)
+        if size <= 1024:
+            issues.append("schematic PDF too small (%d B): %s" % (size, rel))
+            continue
+        if not raw.startswith(b"%PDF-"):
+            issues.append("schematic PDF missing %%PDF- header: %s" % rel)
+            continue
+        if not raw.rstrip().endswith(b"%%EOF"):
+            issues.append("schematic PDF missing %%%%EOF trailer: %s" % rel)
+            continue
+        pages = len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", raw))
+        exp_pages = EXPECTED_PDF_PAGES.get(board, 1)
+        if pages != exp_pages:
+            issues.append("schematic PDF page count mismatch on %s: got %d, expected %d" % (rel, pages, exp_pages))
+            continue
+        verified += 1
+        total_pages += pages
+        total_bytes += size
+    return issues, (verified, len(BOARDS), total_pages, total_bytes)
+
+
 def _check_pycache():
     bad = []
     for root in (ELEC_DIR, CORE_BOARD_DIR):
@@ -165,7 +248,7 @@ def _check_pycache():
                 if d == "__pycache__":
                     bad.append(os.path.relpath(os.path.join(dp, d), REPO_ROOT))
             for fn in sorted(fns):
-                if fn.endswith(".pyc") or fn == ".DS_Store":
+                if fn.endswith(".pyc") or fn == ".DS_Store" or fn.endswith(".kicad_prl"):
                     bad.append(os.path.relpath(os.path.join(dp, fn), REPO_ROOT))
     return bad
 
@@ -210,6 +293,9 @@ def _check_readme():
     for board in BOARDS:
         if (board + "/") not in txt:
             issues.append("electronics/README.md missing reference to %s/" % board)
+        pdf_rel = "%s/exports/%s-schematic.pdf" % (board, board)
+        if pdf_rel not in txt:
+            issues.append("electronics/README.md missing link to %s" % pdf_rel)
     if HARNESS_FILE not in txt:
         issues.append("electronics/README.md missing reference to %s" % HARNESS_FILE)
     for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", txt):
@@ -266,9 +352,31 @@ def main(argv=None):
         default=None,
         help="Subset of boards to run KiCad ERC on (implies --erc; defaults to %s)." % ", ".join(ERC_READY_BOARDS),
     )
+    ap.add_argument(
+        "--export-pdfs",
+        action="store_true",
+        help="Regenerate exports/<board>-schematic.pdf for all 10 boards via `kicad-cli sch export pdf` before verifying.",
+    )
     args = ap.parse_args(argv)
     run_erc = args.erc or (args.erc_boards is not None)
     erc_boards = args.erc_boards if args.erc_boards is not None else list(ERC_READY_BOARDS)
+
+    failures = []
+    if args.export_pdfs:
+        kicad_cli = _find_kicad_cli()
+        if not kicad_cli:
+            failures.append("--export-pdfs requested but kicad-cli was not found in PATH or standard install locations")
+        else:
+            ver_p = subprocess.run([kicad_cli, "--version"], capture_output=True, text=True, check=False)
+            ver = (ver_p.stdout or "").strip() or "unknown"
+            print("KiCad PDF export (%s, %d boards):" % (ver, len(BOARDS)))
+            for b in BOARDS:
+                pr = _export_pdf(kicad_cli, b)
+                print("  %-18s %7d B  %2d pages  %s" % (
+                    pr["board"], pr["bytes"], pr["pages"], "OK" if pr["ok"] else "FAIL",
+                ))
+                if not pr["ok"]:
+                    failures.append("KiCad PDF export failed on %s (rc=%d: %s)" % (pr["board"], pr["rc"], pr["detail"]))
 
     results = [_run_board(b) for b in BOARDS]
     print("%-18s %5s %5s %10s %4s %5s  %s" % ("Board", "Comp", "Nets", "TBD(s/i)", "Err", "Warn", "Status"))
@@ -295,10 +403,16 @@ def main(argv=None):
     ))
     print("NOTE: TBD(s/i) sums per-board symbol-library definitions and total schematic instances.")
 
-    failures = []
     for r in results:
         if not r["ok"]:
             failures.append("board %s failed:\n%s" % (r["board"], r.get("out", r.get("err", "")).strip()))
+
+    pdf_issues, (p_ok, p_tot, p_pages, p_bytes) = _check_pdfs()
+    print(
+        "schematic PDFs: %d/%d verified (%d pages, %.1f KiB), %d issues"
+        % (p_ok, p_tot, p_pages, p_bytes / 1024.0, len(pdf_issues))
+    )
+    failures.extend(pdf_issues)
 
     stray = _check_pycache()
     print("pycache/stray: %d" % len(stray))
