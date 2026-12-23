@@ -4,8 +4,8 @@
 
 本手册提供 RWC-H1A（人形机器人 A 工程版）首台样机从 3D 打印试件校准、制板前硬门禁、分板限流上电、逐口联调到下地前物理边界验证的完整装调顺序。凡标注“未实测”或“首台实测”的项目均为设计计算值或软件仿真行为，必须以首机实测结果为准。
 
-- **文档号**：RWC-H1A-BRINGUP-001（草案 0.1，2026-12-18）
-- **适用前置文档**：[`../electronics/README.md`](../electronics/README.md)、[`RWC-H1A-HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)、[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../calc/calc-report.md`](../calc/calc-report.md)
+- **文档号**：RWC-H1A-BRINGUP-001（草案 0.2，2026-12-23）
+- **适用前置文档**：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)、[`../bench-stage0/`](../bench-stage0/README.md)、[`../bumper-ring/`](../bumper-ring/README.md)、[`../description/`](../description/README.md)、[`../electronics/README.md`](../electronics/README.md)、[`RWC-H1A-HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)、[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../calc/calc-report.md`](../calc/calc-report.md)
 
 ---
 
@@ -21,6 +21,9 @@
 3. **补齐待测紧固件孔位**：确认 [`../bom/hardware.csv`](../bom/hardware.csv) 当前仍余 **2 行 / 12 件**“待补”项：
    - `F24`（8 颗 `M2×8 PA`：敞口腔 `S2 ×4`、`S7 ×2`、`S8 ×2`，待对照 `ST3215` 官方 STEP 补孔）；
    - `F33`（4 颗 `M2×5 PA`：腕部 `OV2735` 摄像头每臂 2 颗，待先购 1 只实物核对板孔距并修腕法兰槽）。
+4. **低成本零 PCB 单舵机前置台架（推荐先跑，[`../bench-stage0/`](../bench-stage0/README.md)）**：
+   - 在投入任何自研 PCB 或整机 `~507 h` 打印前，可按 **Stage-0A（估价约 `¥450`）** 仅采购 1 只 `ST3215`/`STS3250` + USB-TTL 舵机板 + `12 V 5 A` 电源 + 先断后合 `SPDT` 制动开关，打印免支撑 **`04-504` 舵机槽宽量规**（`7.2–8.1 g`，锁定切片补偿）与 **`05-401` 单关节落臂测试架**（`44.7 g`），提前在桌面完成 **Stage 7.4** 的 `0x28=0 → 0x2A` 复电行为与 [`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md) 的断电反拖摩擦 / 12 V 短接发电刹车实测（未打印/未实测）。
+   - 无硬件时可先加载统一单一数据源 URDF / MuJoCo MJCF 模型（[`../description/`](../description/README.md)）完成运动学与控制预演。
 
 ---
 
@@ -42,6 +45,13 @@
 2. **复核引脚**：`TBD-PINOUT` 占位已于 2026-12-18 全部清零；制板前由另一个人对照原厂 PDF 数据手册再核一遍引脚与封装（重点核对 `TPS25982` 24 脚、`USB2514B` 36 脚散热焊盘、`NAU7802`、`TCA9534`、`DS28E07` 封装、`LSM6DSLTR` 与 `V1` 控制板各料号）。
 3. **完成 PCB**：全部 10 个工程的 `kicad-cli sch erc --severity-all` 已为零错误，改动后重跑仍须为零；完成 2/4 层 PCB 布线、DRC、Gerber、钻孔与 PnP 坐标输出。
 4. **清零 `HARNESS-001` 第 4 节全部 13 项已知缺口**（见 [`HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)）：重点包括补录 `W25b`、`hand-v1` 内部 4 根线束与 MCU 固件、`passive-id-board` 飞线或改 `B1 UB2` 直贴、将 3× `USB2514B` 计入主 BOM、冻结 `hand-p1`/`hand-v1` 板外形与固定螺钉、以及将 `base-board-a` `C1`（`100u/25V`）由无极性 `Device:C` 改为极性电容符号。
+5. **冻结前拍板 `TRADEOFF-001`、`STATUS-001` 冲突与防撞/确认键机械包**：
+   ```sh
+   python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
+   python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
+   python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
+   ```
+   投板前须按 [`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md) 拍板 4 项跨文档冲突（`s1` 行程、`T1` 笔尖 ESD/限流电阻、散热电流与风扇标配、`A1+A2` vs 持续 `≤ 40 g` 口径），并核定 [`../bumper-ring/`](../bumper-ring/README.md) 中 `Omron D2F-01F` 四象限防撞圈（`+10 mm` 包络外扩决策）及 `05-412` 背部确认键与 RGB 灯环护圈（对齐 `core-board-h J8`/`W09b`）。
 
 ---
 
@@ -143,7 +153,9 @@
    - **防跌落**：先把机器人架在 `M1` 上，用纸板当地面，一只一只抽掉，核对 `edge` 事件说的方向。再在一块至少 1 m 见方、高 20–30 mm 的平台上慢速开向边沿，平台外铺软垫，人扶着机器人：每个方向都要在轮子离开边沿之前停住，之后只能往回退。
    - **测距**：对着纸箱、黑布、透明亚克力板、桌腿、桌沿各开 5 次，记下停住时还剩多远。黑布和透明板看不见是预料之中的，要由防撞圈接住。
    - **急停两条路**：按下急停，看 `core.estop_fault` 没有出现；断电短接触点 1（`J3.1–2`）再上电，按下急停：应当立刻停，3 s 后报 `estop_fault`（12 V 没断）。改成短接触点 2（`J3.3–4`）：12 V 掉下去以后停下并报 `estop_fault`（检测线说没按）。两种情况 `resume` 都要被拒。测完断电拆掉短接线，再完整地按一次、旋开一次，故障应当清除。
-6. **可选 Rust 控制栈联调（[`software/rust-pilot/`](../../../software/rust-pilot/README.md)）**：可先在宿主机跑 `--headless --sim`、`--bench` 与 `--mcp` 环回验证，真机串联时再使用 `--headless --serial /dev/rwc-core`（仅限主机/仿真测通，未上真机验证）。
+6. **可选零 Python Rust 控制与装调 CLI（[`software/rust-pilot/`](../../../software/rust-pilot/README.md)）**：
+   - 无实物时可在宿主机零硬件跑通整套离线诊断与仿真烟测：`rwc-pilot --doctor`、`--sim-feetech-bench`、`--sim-calibrate-bench`、`--sim-policy-loopback`、`--sim-replay-check`（覆盖 `.rwcrec` 回放、`Vetbook` 健康账本与 `DisarmSmoothly` 平缓下电）以及 `--headless --sim` / `--bench` / `--mcp`；
+   - 首台实物装调时可用同一单文件工具执行 `--find-port`（插拔前后串口差集定位）、`--gen-id-blob`（生成 128 B `DS28E07` 身份+标定镜像）、`--setup-motors`（须显式传入 `--mode hardware-armed --feetech-port <DEV>`），以及 `--headless --mode hardware-armed --serial /dev/rwc-core`（**全部目前仅在宿主机与虚拟总线测通，尚未连接真实舵机、称重梁或核心板实测**）。
 
 ---
 
@@ -175,9 +187,11 @@
 
 ### 参考文档
 
+- 模块成熟度、避障安全与手臂/制动取舍：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)
+- 零 PCB 单舵机台架、防撞圈/确认键与 URDF/MJCF 模型：[`../bench-stage0/README.md`](../bench-stage0/README.md)、[`../bumper-ring/README.md`](../bumper-ring/README.md)、[`../description/README.md`](../description/README.md)
 - 自研电路板总索引：[`../electronics/README.md`](../electronics/README.md)
 - 针到针线束总表：[`../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)
 - 物料清单与线束表：[`../bom/bom.md`](../bom/bom.md)、[`../bom/cables.csv`](../bom/cables.csv)、[`../bom/hardware.csv`](../bom/hardware.csv)
-- 工程计算书：[`../calc/calc-report.md`](../calc/calc-report.md)
+- 工程计算书与核查脚本：[`../calc/calc-report.md`](../calc/calc-report.md)、[`../calc/arm_tradeoff.py`](../calc/arm_tradeoff.py)、[`../calc/status_conflicts.py`](../calc/status_conflicts.py)
 - 软件使用与协议手册：[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`RWC-H1A-FH-001`](../../../software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md)、[`software/humanoid-a/README.md`](../../../software/humanoid-a/README.md)
 - 可选 Rust 控制栈：[`software/rust-pilot/README.md`](../../../software/rust-pilot/README.md)
