@@ -134,7 +134,9 @@ class SimHal : public rwc::Hal {
   std::map<int, std::map<int, SimServo>> buses;   // 总线 → (所属口 × 256 + 舵机号) → 舵机
 
  private:
-  float ring_t_ = 0.01f, range_t_ = 0, tilt_now_ = 0, tilt_rate_ = 0, acc_[2] = {0, 0}, vel_[2] = {0, 0};
+  float ring_t_ = 0.01f, range_t_ = 0, tilt_now_ = 0, tilt_imu_ = 0, acc_[2] = {0, 0}, vel_[2] = {0, 0};
+  uint32_t imu_last_ms_ = 0;
+  bool imu_seen_ = false;
   bool here(int port) const { return mod[port].present && swap_ms[port] == 0; }   // 插着，且不在换模块的空档里
   bool powered(const SimServo& s) const;
   void sync_power();

@@ -1444,9 +1444,80 @@ void test_tilt_filter() {
   CHECK(std::fabs(f.tilt - 6) < 0.3f && std::fabs(f.dir) < 2, "front low %f %f", static_cast<double>(f.tilt), static_cast<double>(f.dir));
 }
 
+// 回归：SimHal 10 ms 物理推进与 Core 50 Hz (20+ ms) IMU 轮询在调度抖动（10–35 ms）下不得产生角速度混叠超调
+void test_simhal_imu_jitter_no_overshoot() {
+  const uint8_t* base_img = nullptr;
+  for (const auto& v : vec::ID_VECS) if (!std::strcmp(v.key, "base-h1a")) base_img = v.img;
+  CHECK(base_img != nullptr, "IMU 抖动回归测试找到 base-h1a 识别向量");
+  if (!base_img) return;
+
+  struct JitterHal : SimHal {
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+    bool has_event(const char* name) const {
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::EVENT || !d.parse(pl, h.len)) continue;
+        if (mp::Doc::is_str(d.get(d.root(), "event"), name)) return true;
+      }
+      return false;
+    }
+  };
+
+  // 包含最坏的 19 ms + 10 ms 相位切分及 10–35 ms 调度抖动，分别测试两种起始相位
+  const uint32_t jitter_seq[] = {19, 10, 10, 22, 14, 10, 35, 11, 19, 25, 10, 16, 30, 10, 12, 24, 18, 10, 28, 15};
+  for (int phase = 0; phase < 2; ++phase) {
+    JitterHal hal;
+    hal.use_fake_clock = true;
+    rwc::Core core(hal);
+    core.host_timeout_ms = 60000;
+    rwc::CoreTest::set_hello(core, true);
+    hal.attach(3, "base-h1a", base_img);
+    for (int k = 0; k < 120 + phase; ++k) { hal.fake_ms += 10; hal.step(0.01f); core.tick(); }
+    CHECK(core.port(3).st == rwc::PState::Ready && core.port(3).imu, "相位 %d 底盘就绪且 IMU 在线", phase);
+
+    hal.frames.clear();
+    hal.tilt = 5.5f;
+    float peak_55 = 0.0f;
+    for (int round = 0; round < 2; ++round) {
+      for (uint32_t dt_ms : jitter_seq) {
+        hal.fake_ms += dt_ms;
+        hal.step(static_cast<float>(dt_ms) / 1000.0f);
+        core.tick();
+        if (core.port(3).up.tilt > peak_55) peak_55 = core.port(3).up.tilt;
+      }
+    }
+    CHECK(peak_55 < 5.65f && !hal.has_event("tilt_stop") && hal.has_event("tilt_warning"),
+          "相位 %d 抖动调度下 tilt=5.5° 峰值 %.3f° < 5.65°、报 tilt_warning 且不误报 tilt_stop",
+          phase, static_cast<double>(peak_55));
+
+    hal.tilt = 6.6f;
+    for (uint32_t dt_ms : jitter_seq) {
+      hal.fake_ms += dt_ms;
+      hal.step(static_cast<float>(dt_ms) / 1000.0f);
+      core.tick();
+    }
+    CHECK(core.port(3).up.tilt > 6.0f && hal.has_event("tilt_stop"),
+          "相位 %d 抖动调度下 tilt=6.6° 正常触发 tilt_stop（tilt=%.3f°）",
+          phase, static_cast<double>(core.port(3).up.tilt));
+  }
+}
+
 int main() {
   test_guard_rules();
   test_tilt_filter();
+  test_simhal_imu_jitter_no_overshoot();
   test_mpack();
   test_cobs_crc_frames();
   test_sts();
