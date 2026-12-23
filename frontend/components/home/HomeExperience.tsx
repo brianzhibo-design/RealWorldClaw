@@ -19,20 +19,26 @@ import {
   DISCUSSIONS_URL,
   H1A_BOM_URL,
   H1A_CALC_URL,
+  H1A_DESCRIPTION_URL,
   H1A_DRAWINGS_URL,
   H1A_ELECTRONICS_URL,
-  H1A_FH_URL,
   H1A_HARDWARE_URL,
   H1A_HARNESS_URL,
   H1A_MANIFEST_URL,
   H1A_PROTOCOL_URL,
   H1A_RELEASE_URL,
   H1A_SOFTWARE_URL,
+  H1A_STAGE0_URL,
+  H1A_STATUS_URL,
+  H1A_TRADEOFF_URL,
   LICENSING_URL,
   MODULE_STANDARD_V2_URL,
   RELEASES_URL,
   REPO_URL,
+  RUST_PILOT_RELEASE_WORKFLOW_URL,
   RUST_PILOT_URL,
+  SMELL_TASTE_RESEARCH_URL,
+  TASTE_MODULE_URL,
   X_URL,
 } from "@/lib/site-links";
 import { BrandMark } from "./BrandMark";
@@ -42,7 +48,7 @@ import { TopologyDiagram } from "./TopologyDiagram";
 export function HomeExperience() {
   const [locale, setLocale] = useState<Locale>("en");
   const [activeViewIdx, setActiveViewIdx] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"pilot" | "python" | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -81,13 +87,13 @@ export function HomeExperience() {
     }
   }
 
-  async function handleCopyCommand() {
+  async function handleCopyCommand(key: "pilot" | "python", command: string) {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(H1A_SPECS.software.simCommand);
+        await navigator.clipboard.writeText(command);
       } else {
         const area = document.createElement("textarea");
-        area.value = H1A_SPECS.software.simCommand;
+        area.value = command;
         area.setAttribute("readonly", "");
         area.style.position = "absolute";
         area.style.left = "-9999px";
@@ -96,11 +102,11 @@ export function HomeExperience() {
         document.execCommand("copy");
         document.body.removeChild(area);
       }
-      setCopied(true);
+      setCopiedKey(key);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2000);
     } catch {
-      setCopied(false);
+      setCopiedKey(null);
     }
   }
 
@@ -138,6 +144,12 @@ export function HomeExperience() {
               className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
             >
               {copy.nav.modules}
+            </a>
+            <a
+              href="#pilot"
+              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+            >
+              {copy.nav.pilot}
             </a>
             <a
               href="#stack"
@@ -554,6 +566,10 @@ export function HomeExperience() {
               ·{" "}
               <a href={H1A_CALC_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] hover:text-[var(--ink)]">
                 calc-report.md
+              </a>{" "}
+              ·{" "}
+              <a href={H1A_TRADEOFF_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                TRADEOFF-001
               </a>
             </p>
           </div>
@@ -811,6 +827,214 @@ export function HomeExperience() {
           </aside>
         </section>
 
+        {/* Zero-Hardware Rust Pilot & Progressive Entry Ladder */}
+        <section
+          id="pilot"
+          className="mx-auto max-w-[1320px] scroll-mt-20 px-4 pt-16 pb-6 sm:px-8 lg:px-12 lg:pt-24"
+        >
+          <div className="grid gap-4 border-t-2 border-[var(--ink)] pt-7 lg:grid-cols-12 lg:items-end lg:gap-10">
+            <h2 className="font-display text-[2rem] font-semibold leading-[1.06] tracking-[-0.026em] text-[var(--ink)] sm:text-[2.5rem] lg:col-span-5">
+              {copy.pilot.heading}
+            </h2>
+            <p className="max-w-[66ch] text-[15.5px] leading-[1.6] text-[var(--ink-2)] lg:col-span-7">
+              {copy.pilot.intro}
+            </p>
+          </div>
+
+          {/* Rust Pilot zero-hardware showcase card */}
+          <div className="mt-8 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5 sm:p-7 lg:mt-10">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-[1.35rem] font-semibold tracking-[-0.018em] text-[var(--ink)]">
+                {copy.pilot.cardTitle}
+              </h3>
+              <span className="inline-flex flex-wrap items-center gap-x-1.5 rounded-[3px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-2.5 py-1 font-mono text-[11.5px] font-medium text-[#095a5f]">
+                {copy.pilot.cardBadge.split(" · ").map((seg, segIdx, segs) => (
+                  <span key={seg} className="whitespace-nowrap">
+                    {seg}
+                    {segIdx < segs.length - 1 ? " ·" : ""}
+                  </span>
+                ))}
+              </span>
+            </div>
+
+            <p className="mt-3 max-w-[82ch] text-[14.5px] leading-[1.6] text-[var(--ink-2)]">
+              {copy.pilot.cardLead}
+            </p>
+
+            {/* 4-column Rust Pilot key metrics */}
+            <dl className="mt-5 grid grid-cols-1 border-y border-[var(--rule)] sm:grid-cols-2 lg:grid-cols-4">
+              {copy.pilot.specs.map((spec, idx) => (
+                <div
+                  key={spec.label}
+                  className={`min-w-0 py-2.5 sm:py-3 ${idx > 0 ? "border-t border-[var(--rule)]" : ""} ${
+                    idx === 1 ? "sm:border-t-0" : ""
+                  } ${idx % 2 === 1 ? "sm:border-l sm:pl-5" : "sm:pr-5"} ${
+                    idx >= 2 ? "lg:border-t-0 lg:border-l lg:pl-5" : ""
+                  } ${idx === 1 || idx === 2 ? "lg:pr-5" : ""} ${idx === 3 ? "lg:pr-0" : ""}`}
+                >
+                  <dt className="text-[11.5px] font-medium text-[var(--ink-3)]">{spec.label}</dt>
+                  <dd className="mt-0.5 font-mono text-[13px] font-medium text-[var(--ink)] sm:text-[13.5px]">
+                    {spec.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            {/* Copyable 30-second command */}
+            <div className="mt-5">
+              <p className="text-[12px] font-medium text-[var(--ink-3)]">{copy.pilot.commandLabel}</p>
+              <div className="mt-2 flex min-w-0 items-center justify-between gap-2.5 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2.5 sm:gap-3 sm:px-3.5">
+                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11.5px] text-[var(--ink)] sm:text-[12.5px]">
+                  {H1A_SPECS.software.rustPilotSimCommand}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCommand("pilot", H1A_SPECS.software.rustPilotSimCommand)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--rule)] bg-[var(--paper-raised)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                >
+                  {copiedKey === "pilot" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--rwc-accent)]" aria-hidden="true" />
+                      <span>{copy.stack.copiedLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[var(--ink-2)]" aria-hidden="true" />
+                      <span>{copy.stack.copyLabel}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* 6-item capability grid */}
+            <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {copy.pilot.features.map((feat) => (
+                <div key={feat.title} className="min-w-0 border-t border-[var(--rule)] pt-3.5">
+                  <h4 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                    {feat.title}
+                  </h4>
+                  <p className="mt-1.5 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{feat.detail}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--rule)] pt-4 text-[13px] font-medium">
+              <a
+                href={RUST_PILOT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.linkRepo}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={RUST_PILOT_RELEASE_WORKFLOW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.linkRelease}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={H1A_DESCRIPTION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.linkModels}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          {/* Progressive Entry Ladder */}
+          <div className="mt-12 lg:mt-14">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink)] pb-2.5">
+              <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                {copy.pilot.ladderHeading}
+              </h3>
+              <span className="text-[12px] text-[var(--ink-3)]">{copy.pilot.ladderQualifier}</span>
+            </div>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {copy.pilot.steps.map((step) => (
+                <article
+                  key={step.stage}
+                  className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
+                >
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-[#095a5f]">
+                        {step.stage}
+                      </span>
+                      <span className="font-mono text-[15px] font-semibold tabular-nums text-[var(--ink)]">
+                        {step.budget}
+                      </span>
+                    </div>
+                    <h4 className="mt-3 font-display text-[1.05rem] font-semibold leading-[1.3] tracking-[-0.012em] text-[var(--ink)]">
+                      {step.title}
+                    </h4>
+                    <p className="mt-1 font-mono text-[11.5px] text-[var(--ink-3)]">{step.meta}</p>
+                    <p className="mt-2.5 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{step.summary}</p>
+                  </div>
+
+                  <div className="mt-4 border-t border-[var(--rule)] pt-3">
+                    <a
+                      href={step.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-mono text-[12.5px] font-medium text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)] hover:underline"
+                    >
+                      <span>{step.linkLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Parallel cross-disciplinary Smell & Taste research strip */}
+            <aside className="mt-5 flex flex-col justify-between gap-4 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] px-5 py-4 lg:flex-row lg:items-center lg:gap-8">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h4 className="font-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                    {copy.pilot.research.heading}
+                  </h4>
+                  <span className="rounded-[2px] border border-[#d4bfa0] bg-[var(--caution-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--caution)]">
+                    {copy.pilot.research.tag}
+                  </span>
+                </div>
+                <p className="mt-1.5 max-w-[78ch] text-[13.5px] leading-[1.55] text-[var(--ink-2)]">
+                  {copy.pilot.research.body}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-medium">
+                <a
+                  href={SMELL_TASTE_RESEARCH_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+                >
+                  <span>{copy.pilot.research.linkPaper}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={TASTE_MODULE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+                >
+                  <span>{copy.pilot.research.linkModule}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
+            </aside>
+          </div>
+        </section>
+
         {/* Open Stack & Interfaces */}
         <section
           id="stack"
@@ -891,10 +1115,10 @@ export function HomeExperience() {
                       </code>
                       <button
                         type="button"
-                        onClick={handleCopyCommand}
+                        onClick={() => handleCopyCommand("python", H1A_SPECS.software.simCommand)}
                         className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
                       >
-                        {copied ? (
+                        {copiedKey === "python" ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-[var(--rwc-accent)]" aria-hidden="true" />
                             <span>{copy.stack.copiedLabel}</span>
@@ -964,6 +1188,33 @@ export function HomeExperience() {
               <div>
                 <p className="text-[14.5px] font-semibold text-[var(--caution)]">{copy.status.bannerTitle}</p>
                 <p className="mt-1 max-w-[104ch] text-[14px] leading-[1.6] text-[#5e3810] text-pretty">{copy.status.bannerBody}</p>
+              </div>
+            </div>
+
+            <div className="mt-6" aria-label={copy.status.docsHeading}>
+              <div className="grid gap-4 md:grid-cols-3">
+                {copy.status.docs.map((doc) => (
+                  <a
+                    key={doc.code}
+                    href={doc.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-4 no-underline transition-colors hover:border-[var(--ink)]"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[12px] font-medium text-[var(--rwc-accent)] group-hover:text-[var(--ink)]">
+                          {doc.code}
+                        </span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)] transition-colors group-hover:text-[var(--ink)]" aria-hidden="true" />
+                      </div>
+                      <h3 className="mt-1.5 font-display text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                        {doc.title}
+                      </h3>
+                      <p className="mt-1 text-[13px] leading-[1.52] text-[var(--ink-2)]">{doc.summary}</p>
+                    </div>
+                  </a>
+                ))}
               </div>
             </div>
 
@@ -1061,8 +1312,13 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
-                  <a href={H1A_SOFTWARE_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
-                    {copy.footer.links.software}
+                  <a href={H1A_STATUS_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.safetyDocs}
+                  </a>
+                </li>
+                <li>
+                  <a href={H1A_STAGE0_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.stage0}
                   </a>
                 </li>
                 <li>
@@ -1071,13 +1327,18 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
+                  <a href={H1A_SOFTWARE_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.software}
+                  </a>
+                </li>
+                <li>
                   <a href={H1A_PROTOCOL_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.protocol}
                   </a>
                 </li>
                 <li>
-                  <a href={H1A_FH_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
-                    {copy.footer.links.facesHands}
+                  <a href={SMELL_TASTE_RESEARCH_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.smellTaste}
                   </a>
                 </li>
               </ul>

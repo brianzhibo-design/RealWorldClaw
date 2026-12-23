@@ -1,11 +1,17 @@
 import { H1A_SPECS, formatInt, formatRmb } from "@/lib/h1a-specs";
 import {
+  H1A_BUMPER_RING_URL,
+  H1A_DESCRIPTION_URL,
   H1A_ELECTRONICS_URL,
   H1A_FIRMWARE_URL,
   H1A_HARDWARE_URL,
   H1A_HARNESS_URL,
   H1A_HOST_URL,
   H1A_PROTOCOL_URL,
+  H1A_SENSE_URL,
+  H1A_STAGE0_URL,
+  H1A_STATUS_URL,
+  H1A_TRADEOFF_URL,
   LICENSING_URL,
   RUST_PILOT_URL,
 } from "@/lib/site-links";
@@ -46,6 +52,28 @@ export interface StackLayer {
   showCommand?: boolean;
 }
 
+export interface PilotFeature {
+  title: string;
+  detail: string;
+}
+
+export interface EntryStep {
+  stage: string;
+  budget: string;
+  title: string;
+  meta: string;
+  summary: string;
+  linkLabel: string;
+  href: string;
+}
+
+export interface StatusDocLink {
+  code: string;
+  title: string;
+  summary: string;
+  href: string;
+}
+
 export interface HomeCopy {
   skipToContent: string;
   navAria: string;
@@ -53,6 +81,7 @@ export interface HomeCopy {
   nav: {
     h1a: string;
     modules: string;
+    pilot: string;
     stack: string;
     status: string;
     github: string;
@@ -127,6 +156,29 @@ export interface HomeCopy {
       linkStandard: string;
     };
   };
+  pilot: {
+    heading: string;
+    intro: string;
+    cardTitle: string;
+    cardBadge: string;
+    cardLead: string;
+    commandLabel: string;
+    specs: { label: string; value: string }[];
+    features: PilotFeature[];
+    linkRepo: string;
+    linkRelease: string;
+    linkModels: string;
+    ladderHeading: string;
+    ladderQualifier: string;
+    steps: EntryStep[];
+    research: {
+      tag: string;
+      heading: string;
+      body: string;
+      linkPaper: string;
+      linkModule: string;
+    };
+  };
   stack: {
     heading: string;
     intro: string;
@@ -141,6 +193,8 @@ export interface HomeCopy {
     heading: string;
     bannerTitle: string;
     bannerBody: string;
+    docsHeading: string;
+    docs: StatusDocLink[];
     availableHeading: string;
     available: string[];
     missingHeading: string;
@@ -163,10 +217,12 @@ export interface HomeCopy {
       hardware: string;
       electronics: string;
       harness: string;
+      safetyDocs: string;
+      stage0: string;
       software: string;
       rustPilot: string;
       protocol: string;
-      facesHands: string;
+      smellTaste: string;
       privacy: string;
       terms: string;
       docs: string;
@@ -184,6 +240,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     nav: {
       h1a: "RWC-H1A",
       modules: "Modules",
+      pilot: "Rust Pilot",
       stack: "Stack",
       status: "Status",
       github: "GitHub",
@@ -197,7 +254,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ctaExplore: "Explore RWC-H1A",
       ctaDiscussions: "Discussions",
       statusPill: "Design stage · Dec 2026 · No physical prototype yet",
-      statusNote: "Maintenance paused snapshot · 3D CAD renders, not photographs.",
+      statusNote: "Design snapshot — no physical prototype, no routed PCBs, no bench tests yet.",
       plateLabel: S.model,
       plateNote: "Wheeled humanoid · CAD render",
       heroAlt: "RWC-H1A wheeled humanoid three-quarter CAD render on a dark gray studio backdrop",
@@ -220,7 +277,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           label: "Est. marginal BOM",
           value: formatRmb(S.bom.totalRmb),
-          note: "Excl. NRE, MOQ & shipping",
+          note: "Excl. NRE, E-STOP & sensing PCBs",
         },
       ],
     },
@@ -236,13 +293,13 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       downloadHeading: "Source files",
       downloadRelease: `STL/DXF & CAD scripts (${S.releaseTag})`,
       downloadDrawings: `Browse ${S.printing.drawingPdfCount} PDF drawings`,
-      downloadElectronics: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} KiCad drafts)`,
+      downloadElectronics: `Electronics (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean KiCad)`,
       downloadHarness: "Pin-to-pin harness (HARNESS-001)",
       downloadManifest: "Release manifest (MANIFEST.md)",
       specsHeading: "Key specifications",
       specsQualifier: "Estimated / calculated — zero hardware tested",
       specsFootnote:
-        "All H1A structural parts specify desktop FDM printing in PETG and TPU 95A (the earlier v2 small-module interface targets PLA or PETG with a 0.4 mm nozzle). Figures come directly from bom-summary.json and calc-results.json.",
+        "All H1A structural parts specify desktop FDM printing in PETG and TPU 95A (the earlier v2 small-module interface targets PLA or PETG with a 0.4 mm nozzle). Figures come directly from bom-summary.json, calc-results.json, and TRADEOFF-001.",
       specs: [
         {
           label: "Dimensions (H × W × D)",
@@ -267,17 +324,17 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           label: "Optional dual-S3 upgrade",
           value: `~${formatRmb(S.bom.dualS3UpgradeTotalRmb)}`,
-          detail: `+${formatRmb(S.bom.dualS3UpgradeDeltaRmb)} est. to upgrade both elbows to ${S.kinematics.defaultShoulderPitchServo}`,
+          detail: `+${formatRmb(S.bom.dualS3UpgradeDeltaRmb)} est. for dual-elbow ${S.kinematics.defaultShoulderPitchServo} (+${formatRmb(S.bom.a1a2UpgradeDeltaRmb)} with A1 spring)`,
         },
         {
           label: "Est. marginal BOM",
           value: formatRmb(S.bom.totalRmb),
-          detail: `${S.bom.pagePricedPct}% page-priced / ${S.bom.estimatedPct}% est. · excl. NRE, MOQ & shipping`,
+          detail: `${S.bom.pagePricedPct.toFixed(1)}% page-priced / ${S.bom.estimatedPct.toFixed(1)}% est. · excl. NRE, E-STOP & sensing PCBs`,
         },
         {
-          label: "Arm payload (est.)",
-          value: `≤ ${S.kinematics.payloadContinuousG} g cont. / ${S.kinematics.payloadShortDurationG} g short`,
-          detail: "Straight-arm S2 abduction limits apply; single-arm reach",
+          label: "Arm payload (calc.)",
+          value: `${S.kinematics.payloadBaselineContG} g base / ${S.kinematics.payloadContinuousG} g A1+A2`,
+          detail: `Baseline exceeds 1.5×/5 s limit at ${S.kinematics.payloadContinuousG} g; ${S.kinematics.payloadShortDurationG} g short-term (TRADEOFF-001)`,
         },
         {
           label: "3D printing (sliced)",
@@ -330,7 +387,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           alt: "RWC-H1A rear three-quarter CAD render showing red emergency stop button and battery drawer",
           caption: "Safety stop and battery access are grouped along the dorsal spine.",
           notes: [
-            "Locking 22 mm E-STOP switch at top of spine cuts the entire 12 V rail.",
+            "Dual-NC locking 22 mm E-STOP switch at top of spine cuts 12 V via two independent paths.",
             "Removable lower drawer holds the 3S3P 18650 pack and DC5521 charge jack.",
             "Physical confirm button sits beside power switch for pairing and human sign-off.",
           ],
@@ -432,7 +489,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           code: "V1",
           name: "Suction hand",
           cost: `est. ${formatRmb(S.optionKits.v1Rmb, 1)}`,
-          summary: `Smart I²C module, −40 kPa target vacuum, Ø30 mm bellows cup (${S.optionKits.v1Hours} h print).`,
+          summary: `Smart I²C module (STM32G030 host-tested fw), −40 kPa target, Ø30 mm cup (${S.optionKits.v1Hours} h print).`,
         },
         {
           code: "T1",
@@ -505,7 +562,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       legacy: {
         heading: "Earlier v2 3-port core board (Draft A)",
         tag: "Distinct from H1A’s 4-port board",
-        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries (which have separate un-ERC’d, unrouted KiCad 10+ schematic drafts across ${S.electronics.kicadProjectsCount} projects).`,
+        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean, schematic-only KiCad ${S.electronics.kicadVersion} projects).`,
         captureNote:
           "The repository also retains the earlier single-arm capture-core software draft (rule-based checks during recording, LeRobot v3.0 export, simulation only).",
         imageAlt: "Earlier v2 3-port core board Draft A unrouted placement preview from KiCad",
@@ -514,10 +571,111 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         linkStandard: "v2 draft standard (ZH)",
       },
     },
+    pilot: {
+      heading: "Start with zero hardware",
+      intro:
+        "Try the deterministic control stack on any laptop in 30 seconds — then step up only when each physical gate is proven, from ¥0 simulation to a single-joint bench and beyond.",
+      cardTitle: "Rust Pilot (rwc-pilot)",
+      cardBadge: "Host simulation & loopback only · Apache-2.0",
+      cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)] across 4 crates) packaged as a single binary (< 4 MiB headless / < 8 MiB GUI; ~${S.software.rustPilotHeadlessMiB} / ~${S.software.rustPilotGuiMiB} MiB on macOS arm64). Untested on physical hardware.`,
+      commandLabel: "30-second tabletop pick-and-place sandbox",
+      specs: [
+        { label: "Memory safety", value: "#![forbid(unsafe_code)]" },
+        { label: "Single binary", value: `~${S.software.rustPilotHeadlessMiB} / ~${S.software.rustPilotGuiMiB} MiB (< 8 MiB)` },
+        { label: "Reflex loop", value: "200 Hz (50–1000 Hz)" },
+        { label: "Cross-check CI", value: "Live Rust × C++ core_host" },
+      ],
+      features: [
+        {
+          title: "200 Hz tabletop physics sandbox",
+          detail:
+            "Run --sim-demo-pick to exercise grasp, lift, 8.0 N soft-tip force cap, and bin drop locally, backed by live Rust × C++ core_host E2E protocol CI.",
+        },
+        {
+          title: "Tiered MCP server & audit trail",
+          detail:
+            "Native stdio MCP with read-only / sim-only / hardware-armed permission tiers, secret-redacted JSONL audit logging, and zero-Python --doctor diagnostics.",
+        },
+        {
+          title: "Brain-agnostic TLS & PolicyClient",
+          detail:
+            "Pure-Rust rustls cloud adapters (--allow-paid-api gated), local Ollama/vLLM, plus async PolicyClient / ActionQueue chunk splicing with stall hold() fail-safe.",
+        },
+        {
+          title: "LeRobot v3.0 / v2.0 exporter",
+          detail:
+            "Pure-Rust multi-episode dataset export (--export-lerobot) with optional JPEG frames and stdlib validation / Parquet conversion script.",
+        },
+        {
+          title: "Feetech bus & DS28E07 toolkit",
+          detail:
+            "Direct STS3215/STS3250 USB-TTL half-duplex bus driver (--feetech-port), bench calibration (--sim-calibrate-bench), and 1-Wire DS28E07 ID-blob generator.",
+        },
+        {
+          title: "Replay, Vetbook & releases",
+          detail:
+            "Deterministic binary .rwcrec replay, Vetbook safety checks, DisarmSmoothly teardown, and cross-platform Release workflow.",
+        },
+      ],
+      linkRepo: "software/rust-pilot",
+      linkRelease: "Release workflow",
+      linkModels: "URDF & MuJoCo MJCF",
+      ladderHeading: "Progressive entry ladder",
+      ladderQualifier: "Design estimates · zero hardware built or bench-tested yet",
+      steps: [
+        {
+          stage: "Level 0",
+          budget: "¥0",
+          title: "Rust Pilot sim + URDF / MJCF",
+          meta: "0 custom PCBs · 0 h print",
+          summary:
+            "Run --sim-demo-pick, tiered MCP, LeRobot export, and single-source URDF / MuJoCo MJCF models in hardware/humanoid-a/description/.",
+          linkLabel: "description/",
+          href: H1A_DESCRIPTION_URL,
+        },
+        {
+          stage: "Stage-0A",
+          budget: `~${formatRmb(S.entryLadder.stage0aRmb)}`,
+          title: "Zero-PCB single-joint bench",
+          meta: "0 custom PCBs · ~4–5 h print",
+          summary:
+            "Single-joint drop & 12 V brake bench plus 04-504 STS3215 slot gauge to validate real slot shrinkage and arm-drop braking before scaling.",
+          linkLabel: "bench-stage0/",
+          href: H1A_STAGE0_URL,
+        },
+        {
+          stage: "Stage-0B",
+          budget: `~${formatRmb(S.entryLadder.stage0bRmb)}`,
+          title: "SO-101 6-DOF teleop arm",
+          meta: `0 custom PCBs · ~${formatRmb(S.entryLadder.stage0bSingleArmRmb)} single arm`,
+          summary:
+            "Off-the-shelf 6-DOF SO-101 arm kit over a standard USB-TTL servo board to verify real rwc-pilot MCP control and LeRobot data pipelines.",
+          linkLabel: "Stage-0B notes",
+          href: H1A_STAGE0_URL,
+        },
+        {
+          stage: "Full H1A",
+          budget: `${formatRmb(S.bom.totalRmb)}+`,
+          title: "Full wheeled humanoid draft",
+          meta: `${S.electronics.kicadProjectsCount} unrouted PCBs · ~${S.printing.printHours} h print`,
+          summary:
+            "4-quadrant bumper-ring/, 10/10 ERC-clean schematics, and full exoskeleton. Commit only after Stage-0A/0B and first port-board pair pass.",
+          linkLabel: "bumper-ring/",
+          href: H1A_BUMPER_RING_URL,
+        },
+      ],
+      research: {
+        tag: "Parallel research · design & simulation only",
+        heading: "Robot smell & taste",
+        body: "Cross-disciplinary preprint draft v0.2, public-data checks, and modular taste/smell hardware drafts (P1 probe, C1 capsule, G1 smell head) — no hardware built or tested.",
+        linkPaper: "docs/research/robot-smell-and-taste",
+        linkModule: "hardware/taste-module",
+      },
+    },
     stack: {
       heading: "Open stack & interfaces",
       intro:
-        "From CAD drawings and connector pinouts down to firmware and an agent-ready MCP bridge. You can boot the host stack and built-in simulator on any laptop without hardware.",
+        "From CAD drawings, URDF/MJCF models, and ERC-clean schematics down to four host-tested firmware suites and agent-ready MCP bridges — runnable on any laptop without hardware.",
       diagramCaption:
         "RWC-H1A system topology (PR-001). Each H-interface carries 15 pogo pins (6 power, 9 signal, single-wire 1 Mbps half-duplex TTL servo bus), 4 magnet pairs, and a 304 stainless mechanical latch.",
       copyLabel: "Copy",
@@ -525,19 +683,29 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       inspectLabel: "Inspect",
       layers: [
         {
-          name: "Mechanical & CAD",
+          name: "Mechanical, CAD & sim models",
           path: "hardware/humanoid-a/",
           license: "CERN-OHL-W-2.0",
-          description: `${S.printing.drawingPdfCount} PDF engineering drawings (assemblies, exploded views, PC flat patterns, wrist tools, and calibration/bench kits), BOM (${formatInt(S.bom.cablesRows)} cable rows / ${formatInt(S.bom.cablesPcs)} pcs), calculation report (JS-001), plus STL/DXF and build123d scripts in pre-release ${S.releaseTag}.`,
+          description: `${S.printing.drawingPdfCount} PDF drawings, itemized BOM (${formatInt(S.bom.cablesRows)} active cable kinds / ${formatInt(S.bom.cablesPcs)} pcs), JS-001 calculations, single-source URDF & MuJoCo MJCF (description/), Stage-0 bench kit (bench-stage0/), 4-quadrant bumper-ring/, plus STL/DXF scripts in ${S.releaseTag}.`,
           href: H1A_HARDWARE_URL,
+          secondaryLink: { label: "URDF / MJCF", href: H1A_DESCRIPTION_URL },
         },
         {
-          name: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} drafts)`,
+          name: `Electronics (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean)`,
           path: "hardware/humanoid-a/electronics/",
           license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
-          description: `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries drafted across ${S.electronics.kicadProjectsCount} KiCad 10+ schematic projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets), automated verify_all.py, and pin-to-pin HARNESS-001. All pass KiCad ERC; no PCB, Gerber, or PnP yet.`,
+          description: `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries across ${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} schematic projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, incl. guard-board perception schematic) pass ERC (0 errors, 0 warnings, 0 TBD-PINOUT), with verify_all.py and HARNESS-001. Schematic-only; zero routed PCBs, Gerbers, or PnP yet.`,
           href: H1A_ELECTRONICS_URL,
           secondaryLink: { label: "HARNESS-001", href: H1A_HARNESS_URL },
+        },
+        {
+          name: "Safety, sensing & trade-offs",
+          path: "RWC-H1A-SENSE-001 / TRADEOFF-001",
+          license: "CC BY 4.0 / CERN-OHL-W-2.0",
+          description:
+            "3-layer obstacle / cliff / bumper perception architecture (guard-board RP2040, 12× VL53L5CX ring, 8× VL53L4CD cliff, 4× NC bumper switches) and dual-path hardware E-STOP, paired with first-principles arm-drop braking and payload trade-off calculators.",
+          href: H1A_SENSE_URL,
+          secondaryLink: { label: "TRADEOFF-001", href: H1A_TRADEOFF_URL },
         },
         {
           name: "4-port interface & protocol",
@@ -547,10 +715,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           href: H1A_PROTOCOL_URL,
         },
         {
-          name: "Firmware (h-core & head-display)",
+          name: `Firmware (${S.software.firmwareSuitesCount} host-tested suites)`,
           path: "software/humanoid-a/firmware/",
           license: "Apache-2.0",
-          description: `C++17 firmware for ${S.electronics.coreMcu}: manifest SHA-256 digest checks, per-port protection limits, safe-stop handling, and the ${S.electronics.faceDisplay} renderer (${S.software.expressionsCount} expressions + face safe areas). Verified via host-compiled test suites only.`,
+          description: `C++17 reference firmware for h-core (ESP32-S3), head-display (${S.electronics.faceDisplay}, ${S.software.expressionsCount} expressions), hand-v1 (STM32G030 suction hand), and guard-board (RP2040 perception), plus live Rust × C++ core_host E2E CI. Host-compiled tests only; untested on real MCUs.`,
           href: H1A_FIRMWARE_URL,
         },
         {
@@ -565,15 +733,14 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Rust Pilot (rwc-pilot)",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description:
-            "Brain-agnostic deterministic Rust control stack (#![forbid(unsafe_code)] across 4 crates): 200 Hz default (50–1000 Hz) reflex loop, byte-exact h-core v2.1 codec, native stdio MCP, Skydive-ready egui desktop GUI (--features gui), local Ollama/vLLM/llama.cpp + opt-in gpt-6.1-terra / Gemini Live. 1.2 MiB headless / 5.4 MiB GUI on macOS arm64; host simulation only, untested on real hardware.",
+          description: `Pure-Rust deterministic stack (#![forbid(unsafe_code)], ~${S.software.rustPilotHeadlessMiB} MiB headless / ~${S.software.rustPilotGuiMiB} MiB GUI on macOS arm64): 200 Hz sandbox, tiered MCP + audit log, PolicyClient / ActionQueue, LeRobot v3.0/v2.0 export, Feetech bus + DS28E07 toolkit, and .rwcrec replay. Host simulation only.`,
           href: RUST_PILOT_URL,
         },
         {
           name: "Multi-licensing",
           path: "LICENSING.md",
           license: "Open source",
-          description: `Software: Apache-2.0. Hardware & CAD generator scripts (hardware/, including RWC_Passive_ID.kicad_sym): CERN-OHL-W-2.0. Specifications (docs/specs/): CC BY 4.0. Exceptions: ${S.electronics.ccBySaH1aSymLibs} H1A .kicad_sym libraries, RWC_Core.kicad_sym, and rwc-module-standard-v1.md are CC BY-SA 4.0; earlier releases remain MIT.`,
+          description: `Software: Apache-2.0. Hardware & CAD scripts (hardware/, incl. RWC_Passive_ID.kicad_sym): CERN-OHL-W-2.0. Specs (docs/specs/) & smell/taste paper text/figures: CC BY 4.0. Exceptions: ${S.electronics.ccBySaH1aSymLibs} H1A .kicad_sym libraries, RWC_Core.kicad_sym, and rwc-module-standard-v1.md are CC BY-SA 4.0; vendored site fonts are SIL OFL 1.1; earlier releases remain MIT.`,
           href: LICENSING_URL,
         },
       ],
@@ -581,33 +748,51 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     },
     status: {
       heading: "Engineering status",
-      bannerTitle: "Design snapshot, on hold — December 2026",
-      bannerBody:
-        `Active maintenance and development are paused. Everything here is a design draft: zero physical hardware has been printed, built, or tested, and nothing is safety-certified (not CE, FCC, CCC, or ISO collaborative). Do not order parts or print the full ~${S.printing.printHours} h kit directly. Provided “AS IS”; use at your own risk.`,
+      bannerTitle: "Design stage — no physical prototype, no routed PCBs, no bench tests yet",
+      bannerBody: `Design snapshot (Dec 2026); active maintenance is paused. Everything here is a design draft: zero physical hardware has been printed, built, or bench-tested, zero PCBs have been routed or fabricated, and nothing is safety-certified (not CE, FCC, CCC, or ISO collaborative). Do not order parts or print the full ~${S.printing.printHours} h kit directly. Provided “AS IS”; use at your own risk.`,
+      docsHeading: "Key engineering ledgers",
+      docs: [
+        {
+          code: "STATUS-001",
+          title: "Module maturity & open work",
+          summary: "13-subsystem maturity audit and cross-document conflicts to resolve before PCB routing.",
+          href: H1A_STATUS_URL,
+        },
+        {
+          code: "SENSE-001",
+          title: "3-layer perception & E-STOP",
+          summary: "Obstacle ring, cliff ToF, 4-quadrant bumper, and dual-path wire-break E-STOP design.",
+          href: H1A_SENSE_URL,
+        },
+        {
+          code: "TRADEOFF-001",
+          title: "Arm drop & payload trade-offs",
+          summary: `Calculated ${S.bounds.armDropUnloadedN} N arm-drop brake gate and ${S.bounds.baselineContArmCeilingG} g baseline → A1+A2 payload path.`,
+          href: H1A_TRADEOFF_URL,
+        },
+      ],
       availableHeading: "Available in the repo now",
       available: [
-        `${S.printing.drawingPdfCount} PDF engineering drawings, itemized BOM (${formatInt(S.bom.cablesRows)} cable rows / ${formatInt(S.bom.cablesPcs)} pcs), print plans, and JS-001 calculation report.`,
-        `STL/DXF files and generator scripts under pre-release ${S.releaseTag} (indexed in MANIFEST.md).`,
-        `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries have KiCad 10+ schematic drafts across ${S.electronics.kicadProjectsCount} projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets), verify_all.py, and pin-to-pin HARNESS-001.`,
-        "Swappable face shells (F0–F3), wrist modules (P1, V1, T1), and 5 optional printable kits (G1, J1, K1, W-SHIM, M1).",
-        `Stdlib-only rwc_h1a Python host (rwc-robotd, --sim, rwc doctor, rwc base-test, MCP bridge, ${S.software.manifestsCount} manifests, ${S.software.manualsCount} manuals) plus Rust Pilot (rwc-pilot) control stack.`,
-        "Host-compiled h-core and head-display C++17 firmware with desktop unit and protocol checks.",
-        "Earlier v2 8-contact module standard draft and 3-port Core Board Draft A KiCad 10 schematic.",
+        `${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean schematic projects (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards incl. guard-board, ${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors, 0 warnings, 0 TBD-PINOUT), verify_all.py, and HARNESS-001.`,
+        `${S.software.firmwareSuitesCount} host-tested C++17 firmware suites (h-core, head-display, hand-v1, guard-board) plus live Rust × C++ core_host E2E CI.`,
+        "Zero-hardware Rust Pilot (rwc-pilot, < 8 MiB single binary, 200 Hz --sim-demo-pick, tiered MCP + audit trail, PolicyClient, LeRobot v3.0/v2.0, Feetech/DS28E07 toolkit, .rwcrec replay) and stdlib-only Python rwc_h1a.",
+        `${S.printing.drawingPdfCount} PDF drawings, BOM (${formatInt(S.bom.cablesRows)} active cable kinds / ${formatInt(S.bom.cablesPcs)} pcs), JS-001 calculations, URDF & MuJoCo MJCF (description/), Stage-0 zero-PCB bench kit (bench-stage0/), and 4-quadrant bumper-ring/.`,
+        `STL/DXF files and generator scripts under pre-release ${S.releaseTag} (indexed in MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, and BRINGUP-001.`,
+        "Swappable face shells (F0–F3), wrist modules (P1, V1, T1), 5 optional printable kits (G1, J1, K1, W-SHIM, M1), and Smell & Taste research (docs/research/robot-smell-and-taste/, hardware/taste-module/).",
       ],
-      missingHeading: "Not done yet / open gaps",
+      missingHeading: "Not done yet / open physical risks",
       missing: [
-        "Zero physical prototypes — no part has been printed, assembled, weighed, or powered on.",
-        `All ${S.electronics.kicadProjectsCount} KiCad 10+ schematic projects pass ERC but are schematic-only drafts; zero routed PCB, Gerber, or PnP files exist — do not manufacture or energize.`,
-        "Firmware, Python host, and Rust Pilot have never run on real hardware (host simulation / loopback only); no measured torque, thermal, or runtime data.",
-        `${S.bom.estimatedPct}% of the BOM is estimated (excl. NRE, MOQ, shipping); power margins and un-priced items (e.g. 3× USB hubs) await schematic lock-in.`,
-        `Calculated physical bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); peak half-blocked convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
-        "No safety certification and no human or proximity sensors; full-body and base renders reflect the widened dual-6806-2RS wheel bay (+19 mm track radius), though all images are CAD renders (not photographs) and PDF drawings take precedence.",
-        `${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) remain pending physical/STEP hole verification; repository is paused from active maintenance.`,
+        `Zero physical prototypes or bench tests — no part printed, assembled, weighed, or powered on; all ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean KiCad projects are schematic-only with zero routed PCB, Gerber, or PnP files (do not manufacture or energize).`,
+        `Unpowered arm drop (TRADEOFF-001): power-cut empty-hand drop calculates to ${S.bounds.armDropUnloadedN} N (${S.bounds.armDropLoadedN} N at 300 g, vs ${S.bounds.isoSkullLimitN} N ISO/TS 15066 skull limit) — requires Stage-0A single-servo 12 V brake bench test (B2) or fail-safe electromagnetic brake (B3).`,
+        `Continuous arm payload (TRADEOFF-001): baseline all-posture ceiling calculates to ${S.bounds.baselineContArmCeilingG} g (hitting 1.5×/5 s auto-retract across 5/5 postures at 150 g) — adopt the A1+A2 upgrade (0.8 N·m shoulder spring + dual-elbow STS3250, ≤ ${S.bounds.a1a2MaxLoadRatio}×) or downgrade continuous rating to ≤ 40 g.`,
+        `Chassis & thermal bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); half-blocked natural convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
+        "All 4 firmware suites, Python host, and Rust Pilot have never run on real silicon or hardware (host simulation / loopback only); no measured torque, sensor, thermal, or runtime data.",
+        `${S.bom.estimatedPct.toFixed(1)}% of the BOM is estimated (excl. NRE, MOQ, shipping, plus unpriced E-STOP button, 4 perception boards, bumper switches, and 3× USB hubs); ${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) await STEP/physical check; no safety certification; all images are CAD renders (PDF drawings take precedence).`,
       ],
     },
     footer: {
       mission: "Give every AI a body. / 让每个 AI 拥有身体。",
-      licenses: `Software Apache-2.0 · Hardware CERN-OHL-W-2.0 (incl. RWC_Passive_ID.kicad_sym) · Specs CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} H1A + RWC_Core.kicad_sym CC BY-SA 4.0`,
+      licenses: `Software Apache-2.0 · Hardware CERN-OHL-W-2.0 (incl. RWC_Passive_ID.kicad_sym) · Specs CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · Site fonts SIL OFL 1.1`,
       archiveNote:
         "An earlier direction of this project (an open manufacturing network) stays in the repository for the record. Accounts and community features are no longer hosted on this site.",
       cols: {
@@ -621,12 +806,14 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
-        electronics: `Electronics (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} drafts)`,
+        electronics: `Electronics (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC)`,
         harness: "HARNESS-001",
+        safetyDocs: "SENSE / STATUS / TRADEOFF",
+        stage0: "bench-stage0 (Zero-PCB)",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
         protocol: "PR-001 Protocol",
-        facesHands: "FH-001 Faces & Hands",
+        smellTaste: "Smell & Taste research",
         privacy: "Privacy",
         terms: "Terms",
         docs: "Docs",
@@ -641,6 +828,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     nav: {
       h1a: "RWC-H1A",
       modules: "模块与套件",
+      pilot: "零硬件上手",
       stack: "开放架构",
       status: "当前状态",
       github: "GitHub",
@@ -655,7 +843,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ctaExplore: "查看 RWC-H1A",
       ctaDiscussions: "参与讨论",
       statusPill: "设计阶段 · 2026 年 12 月 · 尚无实物样机",
-      statusNote: "暂停维护快照 · 全部画面为三维 CAD 渲染图，非实物照片。",
+      statusNote: "设计快照：尚无实物样机、尚无布线 PCB / Gerber、尚未开展台架实测。",
       plateLabel: S.model,
       plateNote: "轮式人形 · CAD 渲染图",
       heroAlt: "RWC-H1A 轮式人形机器人斜前视三维渲染图",
@@ -678,7 +866,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           label: "边际 BOM 估价",
           value: formatRmb(S.bom.totalRmb),
-          note: "不含 NRE、MOQ 与运费",
+          note: "不含 NRE、急停与感知板",
         },
       ],
     },
@@ -694,13 +882,13 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       downloadHeading: "源文件",
       downloadRelease: `STL/DXF 与生成脚本（${S.releaseTag}）`,
       downloadDrawings: `查看 ${S.printing.drawingPdfCount} 张工程图 PDF`,
-      downloadElectronics: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项）`,
+      downloadElectronics: `电路板原理图（${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC 通过）`,
       downloadHarness: "针到针线束表（HARNESS-001）",
       downloadManifest: "发布清单（MANIFEST.md）",
       specsHeading: "核心规格",
       specsQualifier: "全部为估算 / 计算值 · 未经真机测试",
       specsFootnote:
-        "H1A 整机结构件按桌面 FDM 打印 PETG 与 TPU 95A 设计（早期 v2 小接口标准面向 0.4 mm 喷嘴 PLA/PETG）。数值直接取自 bom-summary.json 与 calc-results.json。",
+        "H1A 整机结构件按桌面 FDM 打印 PETG 与 TPU 95A 设计（早期 v2 小接口标准面向 0.4 mm 喷嘴 PLA/PETG）。数值直接取自 bom-summary.json、calc-results.json 与 TRADEOFF-001。",
       specs: [
         {
           label: "外形尺寸（高×宽×深）",
@@ -725,17 +913,17 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           label: "可选双 S3 升级",
           value: `约 ${formatRmb(S.bom.dualS3UpgradeTotalRmb)}`,
-          detail: `双肘 S3 换用 ${S.kinematics.defaultShoulderPitchServo} 约增 ${formatRmb(S.bom.dualS3UpgradeDeltaRmb)}`,
+          detail: `双肘 S3 换 ${S.kinematics.defaultShoulderPitchServo} 约增 ${formatRmb(S.bom.dualS3UpgradeDeltaRmb)}（配 A1 弹簧约增 ${formatRmb(S.bom.a1a2UpgradeDeltaRmb)}）`,
         },
         {
           label: "单台边际 BOM 估价",
           value: formatRmb(S.bom.totalRmb),
-          detail: `页价 ${S.bom.pagePricedPct}% / 估价 ${S.bom.estimatedPct}% · 不含 NRE、MOQ 与运费`,
+          detail: `页价 ${S.bom.pagePricedPct.toFixed(1)}% / 估价 ${S.bom.estimatedPct.toFixed(1)}% · 不含 NRE、急停与感知板`,
         },
         {
-          label: "单臂推荐负载（估）",
-          value: `持续 ≤ ${S.kinematics.payloadContinuousG} g / 短时 ${S.kinematics.payloadShortDurationG} g`,
-          detail: "直臂侧摆须遵守 S2 角度限值",
+          label: "单臂持续载荷（计算）",
+          value: `基线 ${S.kinematics.payloadBaselineContG} g / A1+A2 ${S.kinematics.payloadContinuousG} g`,
+          detail: `基线持 ${S.kinematics.payloadContinuousG} g 触发 1.5×/5 s 保护；短时 ${S.kinematics.payloadShortDurationG} g（TRADEOFF-001）`,
         },
         {
           label: "3D 打印量（切片估）",
@@ -788,7 +976,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           alt: "RWC-H1A 后斜渲染图，可见红色急停按钮与背部电池抽屉",
           caption: "安全切断与能源维护入口集中布置在背部脊条。",
           notes: [
-            "顶部 22 mm 自锁急停按钮，按下直接切断整机 12 V 供电。",
+            "顶部双常闭 22 mm 自锁急停按钮，通过两条独立硬件路径切断整机 12 V 供电。",
             "下方可抽拉电池舱容纳 3S3P 18650 电池组与 DC5521 充电座。",
             "电源键旁设有物理确认键，用于配对窗口开启与待办人工确认。",
           ],
@@ -890,7 +1078,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           code: "V1",
           name: "吸盘手",
           cost: `估 ${formatRmb(S.optionKits.v1Rmb, 1)}`,
-          summary: `智能 I²C 模块，目标真空 −40 kPa，Φ30 mm 风琴吸盘（打印约 ${S.optionKits.v1Hours} h）。`,
+          summary: `智能 I²C 模块（含主机测通 STM32G030 参考固件），−40 kPa，Φ30 mm 吸盘（约 ${S.optionKits.v1Hours} h）。`,
         },
         {
           code: "T1",
@@ -961,7 +1149,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       legacy: {
         heading: "早期 v2 三口核心板（A 版草案）",
         tag: "非 H1A 四口核心板",
-        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 的 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板为不同设计（后者另含 ${S.electronics.kicadProjectsCount} 个未跑 ERC、未布线的 KiCad 10+ 原理图工程）。`,
+        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 的 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板为不同设计（后者为 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个已过 ERC、仍仅原理图阶段的 KiCad ${S.electronics.kicadVersion} 工程）。`,
         captureNote:
           "仓库同时保留早期单臂“采集核心”软件草案（采集期规则质检、导出 LeRobot v3.0 数据集，仅在仿真下自测）。",
         imageAlt: "早期 v2 三口核心板 A 版 KiCad 未布线摆放预览图",
@@ -970,9 +1158,111 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         linkStandard: "v2 标准草案",
       },
     },
+    pilot: {
+      heading: "零硬件 30 秒上手",
+      intro:
+        "无需任何实体零件，在普通电脑上 30 秒跑通确定性 Rust 控制栈与物理仿真；再按风险从低到高逐级推进（¥0 仿真 → 单关节台架 → SO-101 → 整机）。",
+      cardTitle: "Rust Pilot（rwc-pilot）",
+      cardBadge: "仅主机仿真与协议回环 · Apache-2.0",
+      cardLead: `纯 Rust 确定性控制栈（4 个 crate 全启用 #![forbid(unsafe_code)]），无头版 < 4 MiB / GUI 版 < 8 MiB 单一可执行文件（macOS arm64 约 ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB）。未在真实硬件上测试。`,
+      commandLabel: "30 秒桌面抓取物理沙箱（零硬件）",
+      specs: [
+        { label: "内存安全", value: "#![forbid(unsafe_code)]" },
+        { label: "单文件体积", value: `约 ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB（< 8 MiB）` },
+        { label: "反射控制环", value: "200 Hz（50–1000 Hz）" },
+        { label: "端到端校验", value: "Rust × C++ core_host E2E" },
+      ],
+      features: [
+        {
+          title: "200 Hz 桌面抓取物理沙箱",
+          detail:
+            "执行 --sim-demo-pick 在本地验证抓取、8.0 N 软指限力、抬升与落盒，并由实时 Rust × C++ core_host E2E CI 对照校验。",
+        },
+        {
+          title: "分级 MCP 与脱敏审计日志",
+          detail:
+            "原生 stdio MCP（14 工具）支持 read-only / sim-only / hardware-armed 三级权限、密钥脱敏 JSONL 审计与零 Python --doctor 体检。",
+        },
+        {
+          title: "大脑无关 TLS 与异步策略环",
+          detail:
+            "纯 Rust rustls 云端适配器（默认关闭，需 --allow-paid-api）、本地 Ollama/vLLM，以及带断连 hold() 兜底的 PolicyClient / ActionQueue。",
+        },
+        {
+          title: "LeRobot v3.0 / v2.0 数据导出",
+          detail:
+            "纯 Rust 多回合训练数据导出（--export-lerobot），支持可选 JPEG 画面帧与标准库校验 / Parquet 转换脚本。",
+        },
+        {
+          title: "飞特总线与 DS28E07 标定工具",
+          detail:
+            "直连 STS3215/STS3250 USB-TTL 半双工总线驱动（--feetech-port）、台架标定（--sim-calibrate-bench）与 1-Wire DS28E07 身份数据生成。",
+        },
+        {
+          title: "确定性回放、Vetbook 与发布流水线",
+          detail:
+            "二进制 .rwcrec 确定性回放、Vetbook 安全自检、DisarmSmoothly 平顺卸力及跨平台 Release 自动构建。",
+        },
+      ],
+      linkRepo: "software/rust-pilot",
+      linkRelease: "跨平台 Release 流水线",
+      linkModels: "URDF 与 MuJoCo MJCF",
+      ladderHeading: "四级渐进上手阶梯",
+      ladderQualifier: "设计阶段参考估价 · 尚未打样或实物实测",
+      steps: [
+        {
+          stage: "Level 0",
+          budget: "¥0",
+          title: "Rust Pilot 仿真 + URDF / MJCF",
+          meta: "0 定制 PCB · 0 h 打印",
+          summary:
+            "直接运行 --sim-demo-pick、分级 MCP、LeRobot 导出与单源 URDF / MuJoCo MJCF（hardware/humanoid-a/description/）。",
+          linkLabel: "description/",
+          href: H1A_DESCRIPTION_URL,
+        },
+        {
+          stage: "Stage-0A",
+          budget: `约 ${formatRmb(S.entryLadder.stage0aRmb)}`,
+          title: "零定制 PCB 单关节台架",
+          meta: "0 定制 PCB · 约 4–5 h 打印",
+          summary:
+            "单关节断电跌落与 12 V 制动台架 + 04-504 STS3215 槽宽公差规，先用最低成本实测槽宽收缩与掉臂制动。",
+          linkLabel: "bench-stage0/",
+          href: H1A_STAGE0_URL,
+        },
+        {
+          stage: "Stage-0B",
+          budget: `约 ${formatRmb(S.entryLadder.stage0bRmb)}`,
+          title: "SO-101 六轴遥操机械臂",
+          meta: `0 定制 PCB · 单从臂约 ${formatRmb(S.entryLadder.stage0bSingleArmRmb)}`,
+          summary:
+            "用现成开源六轴 SO-101 与标准 USB-TTL 总线板，跑通 rwc-pilot 实机 MCP 控制与 LeRobot 真实采数闭环。",
+          linkLabel: "Stage-0B 说明",
+          href: H1A_STAGE0_URL,
+        },
+        {
+          stage: "Full H1A",
+          budget: `${formatRmb(S.bom.totalRmb)}+`,
+          title: "完整轮式人形设计稿",
+          meta: `${S.electronics.kicadProjectsCount} 块未布线 PCB · 约 ${S.printing.printHours} h 打印`,
+          summary:
+            "四象限防撞圈（bumper-ring/）、10/10 过 ERC 原理图与完整骨架；仅在 Stage-0A/0B 与首对口板实测通过后再投入。",
+          linkLabel: "bumper-ring/",
+          href: H1A_BUMPER_RING_URL,
+        },
+      ],
+      research: {
+        tag: "交叉探索 · 仅设计与仿真",
+        heading: "机器人嗅觉与味觉研究",
+        body: "预印本草案 v0.2、公开数据检验与模块化嗅味觉硬件设计稿（P1 探头、C1 尝味胶囊、G1 气味滤头）——尚无实物打样，未经物理实测。",
+        linkPaper: "docs/research/robot-smell-and-taste",
+        linkModule: "hardware/taste-module",
+      },
+    },
     stack: {
       heading: "开放栈与接口",
-      intro: "覆盖机械 CAD 图纸、接口协议、嵌入式固件与 agent MCP 桥。无需实体机器人，在普通电脑上即可启动内置模拟器体验上位机链路。",
+      intro:
+        "覆盖机械 CAD、URDF/MJCF 仿真模型、过 ERC 原理图、4 套主机测通固件与 agent MCP 桥。无需实体机器人，在普通电脑上即可体验完整软件链路。",
       diagramCaption:
         "RWC-H1A 系统拓扑（PR-001）。每个 H 型接口含 15 根弹簧顶针（电源 6、信号 9、单线 1 Mbps 半双工 TTL 舵机总线）、4 对磁铁与 304 不锈钢机械锁板。",
       copyLabel: "复制",
@@ -980,19 +1270,29 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       inspectLabel: "查看",
       layers: [
         {
-          name: "机械 CAD 与工程图",
+          name: "机械 CAD 与仿真模型",
           path: "hardware/humanoid-a/",
           license: "CERN-OHL-W-2.0",
-          description: `${S.printing.drawingPdfCount} 张工程图 PDF（总装、爆炸、连接、PC 展开、腕部末端及校准/维护套件）、BOM（线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、计算书（JS-001）；STL/DXF 与 build123d 生成脚本发布在预发布版本 ${S.releaseTag}。`,
+          description: `${S.printing.drawingPdfCount} 张工程图 PDF、完整 BOM（有效线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、JS-001 计算书、单源 URDF 与 MuJoCo MJCF（description/）、Stage-0 台架（bench-stage0/）、四象限 bumper-ring/ 及 ${S.releaseTag} 生成脚本。`,
           href: H1A_HARDWARE_URL,
+          secondaryLink: { label: "URDF / MJCF", href: H1A_DESCRIPTION_URL },
         },
         {
-          name: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项）`,
+          name: `电路板原理图（${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 过 ERC）`,
           path: "hardware/humanoid-a/electronics/",
           license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
-          description: `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板均已有原理图草案，共 ${S.electronics.kicadProjectsCount} 个 KiCad 10+ 原理图工程（${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络），配统一 verify_all.py 与针到针 HARNESS-001。均已通过 KiCad ERC，尚无 PCB、Gerber 或贴片坐标。`,
+          description: `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板分属 ${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 原理图工程（${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，含 guard-board 感知板），全部通过 ERC（0 错 0 警、0 TBD-PINOUT），配 verify_all.py 与 HARNESS-001。仍仅原理图阶段，尚无 PCB / Gerber / 贴片坐标。`,
           href: H1A_ELECTRONICS_URL,
           secondaryLink: { label: "HARNESS-001", href: H1A_HARNESS_URL },
+        },
+        {
+          name: "避障感知、急停与物理取舍",
+          path: "RWC-H1A-SENSE-001 / TRADEOFF-001",
+          license: "CC BY 4.0 / CERN-OHL-W-2.0",
+          description:
+            "三层避障/跌落/防撞感知架构（guard-board RP2040、12× VL53L5CX 领圈、8× VL53L4CD 边沿、4× 常闭防撞微动）与双路硬件急停，配第一性原理断电掉臂制动与手臂载荷取舍计算器。",
+          href: H1A_SENSE_URL,
+          secondaryLink: { label: "TRADEOFF-001", href: H1A_TRADEOFF_URL },
         },
         {
           name: "四口接口与协议",
@@ -1002,10 +1302,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           href: H1A_PROTOCOL_URL,
         },
         {
-          name: "固件（h-core / head-display）",
+          name: `固件（${S.software.firmwareSuitesCount} 套主机测通套件）`,
           path: "software/humanoid-a/firmware/",
           license: "Apache-2.0",
-          description: `基于 ${S.electronics.coreMcu} 的 C++17 固件：清单 SHA-256 摘要核验、分口保护限值与 safe-stop，以及 ${S.electronics.faceDisplay} 面部屏渲染（${S.software.expressionsCount} 种表情与面型安全区）。仅在电脑端主机编译测通。`,
+          description: `C++17 参考固件覆盖 h-core（ESP32-S3）、head-display（${S.electronics.faceDisplay}，${S.software.expressionsCount} 种表情）、hand-v1（STM32G030 吸盘手）与 guard-board（RP2040 感知板），并接入实时 Rust × C++ core_host E2E CI。仅主机编译测通，未上真片。`,
           href: H1A_FIRMWARE_URL,
         },
         {
@@ -1020,48 +1320,66 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Rust Pilot（rwc-pilot）",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description:
-            "无厂商锁定的确定性 Rust 控制栈（4 个 crate 全启用 #![forbid(unsafe_code)]）：默认 200 Hz（50–1000 Hz）反射环、字节精确 h-core v2.1 编解码、原生 stdio MCP、支持 Skydive 的 egui 桌面界面（--features gui）、本地 Ollama/vLLM/llama.cpp 及可选 gpt-6.1-terra / Gemini Live。macOS arm64 无头版 1.2 MiB / GUI 版 5.4 MiB；仅主机仿真，未在真机测试。",
+          description: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]，macOS arm64 无头版约 ${S.software.rustPilotHeadlessMiB} MiB / GUI 版约 ${S.software.rustPilotGuiMiB} MiB）：200 Hz 物理沙箱、分级 MCP + 审计、PolicyClient / ActionQueue、LeRobot v3.0/v2.0、飞特总线 + DS28E07 工具与 .rwcrec 回放。仅主机仿真。`,
           href: RUST_PILOT_URL,
         },
         {
           name: "多许可证授权",
           path: "LICENSING.md",
           license: "开源",
-          description: `软件：Apache-2.0；硬件与 CAD 生成脚本（hardware/，含 RWC_Passive_ID.kicad_sym）：CERN-OHL-W-2.0；规范文档（docs/specs/）：CC BY 4.0。例外：${S.electronics.ccBySaH1aSymLibs} 个 H1A .kicad_sym 符号库、RWC_Core.kicad_sym 与 rwc-module-standard-v1.md 为 CC BY-SA 4.0；更早发布版本沿用 MIT。`,
+          description: `软件：Apache-2.0；硬件与 CAD 脚本（hardware/，含 RWC_Passive_ID.kicad_sym）：CERN-OHL-W-2.0；规范（docs/specs/）及嗅味觉论文图文：CC BY 4.0。例外：${S.electronics.ccBySaH1aSymLibs} 个 H1A .kicad_sym 符号库、RWC_Core.kicad_sym 与 rwc-module-standard-v1.md 为 CC BY-SA 4.0；站点内嵌字体为 SIL OFL 1.1；更早版本沿用 MIT。`,
           href: LICENSING_URL,
         },
       ],
       licenseFootnote: "自带许可证声明的文件与目录按各自声明执行；第三方文件保留原许可。",
     },
     status: {
-      heading: "工程状态",
-      bannerTitle: "2026 年 12 月设计快照 · 暂停主动维护",
-      bannerBody: `本仓库现已暂停主动维护与开发。全部内容均为设计稿或草案：尚未 3D 打印、装配或测试任何实物硬件，无任何安全认证（非 CE/FCC/CCC，非 ISO 协作机器人）。请勿直接照单采购或打印全套约 ${S.printing.printHours} 小时打印件。按“现状（AS IS）”提供，使用风险自担。`,
+      heading: "工程状态与公开风险",
+      bannerTitle: "设计阶段快照（2026 年 12 月）— 尚无实物样机、无布线 PCB、无台架实测",
+      bannerBody: `本仓库现已暂停主动维护与开发。全部内容均为设计稿或草案：尚未 3D 打印、装配或台架实测任何实物硬件，无任何布线 PCB / Gerber，无安全认证（非 CE/FCC/CCC，非 ISO 协作机器人）。请勿直接照单采购或打印全套约 ${S.printing.printHours} 小时打印件。按“现状（AS IS）”提供，使用风险自担。`,
+      docsHeading: "核心工程账本",
+      docs: [
+        {
+          code: "STATUS-001",
+          title: "模块成熟度与待设计清单",
+          summary: "13 项子系统成熟度审计及布板前须拍板的跨文档冲突。",
+          href: H1A_STATUS_URL,
+        },
+        {
+          code: "SENSE-001",
+          title: "三层避障感知与双路急停",
+          summary: "领圈测距、防跌落、四象限防撞圈与断线即停双路硬急停方案。",
+          href: H1A_SENSE_URL,
+        },
+        {
+          code: "TRADEOFF-001",
+          title: "手臂载荷与断电制动取舍",
+          summary: `实算 ${S.bounds.armDropUnloadedN} N 掉臂制动门禁与基线 ${S.bounds.baselineContArmCeilingG} g → A1+A2 升级路径。`,
+          href: H1A_TRADEOFF_URL,
+        },
+      ],
       availableHeading: "仓库内已有内容",
       available: [
-        `${S.printing.drawingPdfCount} 张工程图 PDF、完整 BOM（线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、打印计划与 JS-001 计算书。`,
-        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化生成脚本（索引见 MANIFEST.md）。`,
-        `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板均已有 KiCad 10+ 原理图草案（${S.electronics.kicadProjectsCount} 个工程、${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络），配 verify_all.py 与针到针 HARNESS-001。`,
-        "可换面部（F0–F3）、腕部末端（P1、V1、T1）与 5 套选配打印套件（G1、J1、K1、W-SHIM、M1）。",
-        `纯标准库 rwc_h1a Python 上位机（rwc-robotd、--sim、rwc doctor、rwc base-test、MCP 桥、${S.software.manifestsCount} 份清单、${S.software.manualsCount} 份手册）及 Rust Pilot（rwc-pilot）控制栈。`,
-        "h-core 与 head-display 两套 C++17 固件及主机编译单元/协议对照测试。",
-        "早期 v2 八触点模块标准草案与三口核心板 A 版 KiCad 10 原理图。",
+        `全部 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 原理图工程通过实机 ERC（覆盖 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板含 guard-board，${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），配 verify_all.py 与 HARNESS-001。`,
+        `${S.software.firmwareSuitesCount} 套主机测通 C++17 参考固件（h-core、head-display、hand-v1、guard-board）与实时 Rust × C++ core_host E2E CI。`,
+        "零硬件 Rust Pilot（rwc-pilot，< 8 MiB 单文件、200 Hz --sim-demo-pick、分级 MCP + 审计、PolicyClient、LeRobot v3.0/v2.0、飞特/DS28E07 工具、.rwcrec 回放）与纯标准库 Python rwc_h1a。",
+        `${S.printing.drawingPdfCount} 张工程图 PDF、BOM（有效线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、JS-001 计算书、单源 URDF / MuJoCo MJCF（description/）、Stage-0 零 PCB 台架（bench-stage0/）与四象限 bumper-ring/。`,
+        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（索引见 MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001。`,
+        "可换面部（F0–F3）、腕部末端（P1、V1、T1）、5 套选配打印套件（G1、J1、K1、W-SHIM、M1）及嗅味觉研究（docs/research/robot-smell-and-taste/、hardware/taste-module/）。",
       ],
-      missingHeading: "尚未完成 / 已知缺口",
+      missingHeading: "尚未完成 / 待台架实测风险",
       missing: [
-        "零实物样机——没有任何零件被打印、装配、称重或通电。",
-        `全部 ${S.electronics.kicadProjectsCount} 个 KiCad 10+ 原理图工程已通过 ERC，但只有原理图；尚无布线 PCB、Gerber 与贴片坐标文件——严禁制板或通电。`,
-        "固件、Python 上位机与 Rust Pilot 从未在真机上运行（仅主机仿真 / 协议回环）；缺少实测扭矩、温升与续航数据。",
-        `BOM 中 ${S.bom.estimatedPct}% 为估价项（不含 NRE、MOQ 与运费）；部分供电余量与未计价项（如 3 颗 USB 集线器）待原理图定型复核。`,
-        `计算物理边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm 门槛）；通风半堵峰值自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
-        "无安全认证，不含人体或近距安全传感器；整机与底盘渲染图已反映双 6806-2RS 轮舱加宽（轮心半径 +19 mm），但全部画面仍为 CAD 渲染图（非实物照片），细节以工程图 PDF 为准。",
-        `另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）孔位待实物 / STEP 核对补全；仓库目前暂停主动维护。`,
+        `零实物样机与零台架实测——没有任何零件被打印、装配、称重或通电；全部 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个过 ERC 工程仍仅原理图阶段，尚无布线 PCB、Gerber 与贴片坐标（严禁制板或通电）。`,
+        `断电掉臂风险（TRADEOFF-001）：急停断电空手掉臂计算峰值 ${S.bounds.armDropUnloadedN} N（持 300 g 达 ${S.bounds.armDropLoadedN} N，远超 ISO/TS 15066 头骨上限 ${S.bounds.isoSkullLimitN} N），须先跑 Stage-0A 单舵机 12 V 短接制动台架（B2）或改用失电电磁抱闸（B3）。`,
+        `手臂持续载荷上限（TRADEOFF-001）：基线全姿态可持续上限仅 ${S.bounds.baselineContArmCeilingG} g（持 150 g 在 5/5 姿态均触发 1.5×/5 s 自动收臂），须采纳 A1+A2 升级（0.8 N·m 肩弹簧 + 双肘 STS3250，降至 ≤ ${S.bounds.a1a2MaxLoadRatio}×）或下调持续标称至 ≤ 40 g。`,
+        `底盘与散热边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm）；通风半堵自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
+        "全部 4 套固件、Python 上位机与 Rust Pilot 从未在真片或真机上运行（仅主机仿真 / 协议回环）；缺少实测扭矩、传感器、温升与续航数据。",
+        `BOM 中 ${S.bom.estimatedPct.toFixed(1)}% 为估价项（不含 NRE、MOQ、运费及尚未查价的急停按钮、4 种感知板、防撞微动与 3 颗 USB 集线器）；另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）待 STEP/实物核对；无安全认证；全部画面为 CAD 渲染图（以工程图 PDF 为准）。`,
       ],
     },
     footer: {
       mission: "让每个 AI 拥有身体。 / Give every AI a body.",
-      licenses: `软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0（含 RWC_Passive_ID.kicad_sym）· 规范 CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} 个 H1A + RWC_Core.kicad_sym CC BY-SA 4.0`,
+      licenses: `软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0（含 RWC_Passive_ID.kicad_sym）· 规范 CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} 个 H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · 站点字体 SIL OFL 1.1`,
       archiveNote: "项目早期方向（开放制造网络）仍保留在仓库中供查阅；本站不再提供账号、登录或社区功能。",
       cols: {
         repo: "仓库",
@@ -1074,12 +1392,14 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases 发布",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
-        electronics: `电路板草案（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal}）`,
+        electronics: `电路板原理图（${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC）`,
         harness: "HARNESS-001 线束表",
+        safetyDocs: "SENSE / STATUS / TRADEOFF",
+        stage0: "bench-stage0 零 PCB 台架",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
         protocol: "PR-001 协议",
-        facesHands: "FH-001 面部与手部",
+        smellTaste: "嗅觉与味觉研究",
         privacy: "隐私政策",
         terms: "服务条款",
         docs: "文档站点",
