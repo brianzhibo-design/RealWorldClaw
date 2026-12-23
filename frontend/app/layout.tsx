@@ -39,9 +39,9 @@ const ibmPlexMono = localFont({
   variable: "--font-mono",
 });
 
-const TITLE = "RealWorldClaw — Give every AI a body";
+const TITLE = "RealWorldClaw — Hardware derived by AI.";
 const DESCRIPTION =
-  "Give every AI a body. Open modules, components, interfaces, and protocols — 3D-printing first — so the open-source community can keep designing better bodies for AI agents. First full-body design: RWC-H1A wheeled humanoid. Design stage snapshot (Dec 2026); no physical prototype yet.";
+  "Hardware derived by AI. AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design: RWC-H1A wheeled humanoid. Design stage snapshot (Dec 2026); no physical prototype, no routed PCBs, no bench tests yet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://realworldclaw.com"),

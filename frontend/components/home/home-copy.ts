@@ -246,9 +246,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       github: "GitHub",
     },
     hero: {
-      headlineLines: ["Give every", "AI a body"],
-      lead: "Open modules, interfaces, and protocols — 3D-printing first, so the open-source community can build better bodies for AI agents. First full-body design:\u00A0RWC-H1A.",
-      subline: "让每个 AI 拥有身体 · 3D\u00A0打\u2060印优先的开源模块、接口与协议",
+      headlineLines: ["Hardware", "derived by AI"],
+      lead: "AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design:\u00A0RWC-H1A.",
+      subline: "由 AI 自主衍生的物理形态 · 桌面 3D\u00A0打\u2060印与开放磁吸接口",
       sublineLang: "zh-CN",
       ctaGithub: "View on GitHub",
       ctaExplore: "Explore RWC-H1A",
@@ -437,7 +437,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     modules: {
       heading: "Swappable modules & kits",
       intro:
-        "One shared robot body accepts four interchangeable face shells, multiple wrist effectors, and low-cost printable accessories. Optional kits are excluded from the main BOM.",
+        "One shared modular platform accepts four interchangeable face shells, multiple wrist effectors, and low-cost printable accessories. Optional kits are excluded from the main BOM.",
       facesHeading: "Face shells (F0–F3)",
       facesNote: "Swap with two M3 screws, then run rwc face-type to update display safe-area layout.",
       facesCaption: "Left to right: F3 open, F2 privacy, F1 full-screen, F0 standard.",
@@ -791,7 +791,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
     },
     footer: {
-      mission: "Give every AI a body. / 让每个 AI 拥有身体。",
+      mission: "Hardware derived by AI. / 由 AI 自主衍生的物理形态。",
       licenses: `Software Apache-2.0 · Hardware CERN-OHL-W-2.0 (incl. RWC_Passive_ID.kicad_sym) · Specs CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · Site fonts SIL OFL 1.1`,
       archiveNote:
         "An earlier direction of this project (an open manufacturing network) stays in the repository for the record. Accounts and community features are no longer hosted on this site.",
@@ -834,10 +834,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       github: "GitHub",
     },
     hero: {
-      headlineLines: ["让每个 AI", "拥有身体"],
-      lead: "持续设计开放的模块、组件、接口与协议，优先考虑 3D\u00A0打\u2060印，让开源社区能不断为 AI\u00A0agent 做出更好的身体。",
-      leadTail: "首个整机设计：RWC-H1A 轮式人形。",
-      subline: "Give every AI a body · Open-source 3D-printable robotics draft",
+      headlineLines: ["由 AI 自主衍生的", "物理形态"],
+      lead: "以 AI 为大脑，以桌面 3D\u00A0打\u2060印与开放磁吸接口为骨骼与神经，让机器人的形态不再被工厂模具写死，而是随智能持续演化。",
+      leadTail: "首个整机衍生方案：RWC-H1A 轮式人形。",
+      subline: "Hardware derived by AI. · Open modular hardware, 3D-printing first",
       sublineLang: "en",
       ctaGithub: "访问 GitHub 仓库",
       ctaExplore: "查看 RWC-H1A",
@@ -1026,7 +1026,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     modules: {
       heading: "可换模块与选配套件",
       intro:
-        "同一副机身兼容 4 种可换面部前壳、多种磁吸腕部末端与低成本打印附件。所有选配套件均不计入整机 BOM 合计。",
+        "同一套开放核心兼容 4 种可换面部前壳、多种磁吸腕部末端与低成本打印附件。所有选配套件均不计入整机 BOM 合计。",
       facesHeading: "可换面部（F0–F3）",
       facesNote: "拆装 2 颗 M3 螺钉即可更换，换后执行 rwc face-type 切换屏幕安全区排版。",
       facesCaption: "从左至右：F3 开放面、F2 隐私面、F1 全屏面、F0 标准面。",
@@ -1378,7 +1378,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
     },
     footer: {
-      mission: "让每个 AI 拥有身体。 / Give every AI a body.",
+      mission: "由 AI 自主衍生的物理形态。 / Hardware derived by AI.",
       licenses: `软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0（含 RWC_Passive_ID.kicad_sym）· 规范 CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} 个 H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · 站点字体 SIL OFL 1.1`,
       archiveNote: "项目早期方向（开放制造网络）仍保留在仓库中供查阅；本站不再提供账号、登录或社区功能。",
       cols: {

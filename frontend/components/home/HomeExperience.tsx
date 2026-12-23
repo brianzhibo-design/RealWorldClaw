@@ -217,10 +217,10 @@ export function HomeExperience() {
             <div className="flex min-w-0 flex-col justify-between lg:col-span-5 lg:py-2 xl:py-3">
               <div className="rwc-enter">
                 <h1
-                  className={`font-display font-semibold text-[var(--ink)] text-balance ${
+                  className={`font-display font-semibold text-[var(--ink)] ${
                     locale === "zh"
-                      ? "text-[2.35rem] leading-[1.08] tracking-[-0.02em] sm:text-[3.3rem] lg:text-[3.5rem] xl:text-[4.25rem]"
-                      : "text-[2.45rem] leading-[0.98] tracking-[-0.034em] sm:text-[3.4rem] lg:text-[3.7rem] xl:text-[4.65rem]"
+                      ? "text-[2.15rem] leading-[1.12] tracking-[-0.02em] sm:text-[2.85rem] lg:text-[2.55rem] xl:text-[3.3rem]"
+                      : "text-[2.45rem] leading-[1.0] tracking-[-0.032em] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[4.05rem]"
                   }`}
                 >
                   <span className="block">{copy.hero.headlineLines[0]}</span>
