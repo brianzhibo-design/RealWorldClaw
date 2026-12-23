@@ -10,6 +10,7 @@ pub mod disarm;
 pub mod feetech_bus;
 pub mod kin;
 pub mod loop_ctrl;
+pub mod mcap;
 pub mod recorder;
 pub mod safety;
 pub mod scene;
@@ -49,6 +50,14 @@ pub use kin::Side;
 pub use loop_ctrl::{
     run_sim_demo_pick, sleep_until_precise, Controller, DemoPickReport, DemoPickStepLog,
     JitterHistogram, PilotHandle, PilotRuntime, Quantiles, DEFAULT_HZ, E_PENDING, MAX_HZ, MIN_HZ,
+};
+pub use mcap::{
+    build_compressed_image_json, build_frame_transforms_json, build_guard_scan_json,
+    build_joint_states_json, build_vetbook_log_json, encode_base64_std, export_sim_mcap,
+    foxglove_channel, mcap_opcode, rwcrec_to_mcap, sim_guard_free16_mm, validate_mcap_bytes,
+    validate_mcap_file, Crc32Hasher, FoxgloveChannelSpec, McapError, McapExportReport,
+    McapValidationSummary, McapWriter, FOXGLOVE_CHANNEL_SPECS, MCAP_LIBRARY, MCAP_MAGIC,
+    MCAP_URDF_JOINT_NAMES,
 };
 pub use recorder::{
     decode_fault_bits, fault_bits, guard_bits, run_sim_replay_check,

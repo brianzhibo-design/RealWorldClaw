@@ -18,19 +18,22 @@ use std::time::{Duration, Instant};
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
     export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
-    run_openpi_loopback_smoke, run_policy_loopback_smoke, AuditLogger, BrainLoopbackReport,
-    BridgeLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
-    LeRobotExportReport, LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend,
-    OpenAiTerraBackend, OpenPiLoopbackReport, PermissionMode, PolicyLoopbackReport, PolicyProtocol,
-    UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS,
-    DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
+    run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check, AuditLogger,
+    BrainLoopbackReport, BridgeLoopbackReport, FfmpegCameraSource, FoxgloveWsServer, FrameSource,
+    GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, LeRobotVersion, McpConfig,
+    McpServer, OpenAiCompatBackend, OpenAiTerraBackend, OpenPiLoopbackReport, PermissionMode,
+    PolicyLoopbackReport, PolicyProtocol, SimCameraSource, SimMcapCheckReport, UdpBridgeConfig,
+    UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_FOXGLOVE_HZ,
+    DEFAULT_FOXGLOVE_WS_BIND, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
-    format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
-    run_sim_demo_pick, run_sim_feetech_bench, run_sim_replay_check_with_output, BinaryReplayer,
-    BrainKind, CalibBenchReport, ControlCommand, Controller, DemoPickReport, FeetechBenchReport,
-    PilotRuntime, RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport, SimTransport,
-    SubprocessTransport, Transport, DEFAULT_HZ,
+    export_sim_mcap, format_report, generate_id_blob, list_serial_ports, run_benchmark,
+    run_sim_calibrate_bench, run_sim_demo_pick, run_sim_feetech_bench,
+    run_sim_replay_check_with_output, rwcrec_to_mcap, BinaryReplayer, BrainKind, CalibBenchReport,
+    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, McapExportReport, PilotRuntime,
+    RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport, SimTransport, SubprocessTransport,
+    Transport, DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
@@ -252,6 +255,31 @@ struct Cli {
     /// Run offline `127.0.0.1:0` UDP bridge loopback proof (URDF joint telemetry, `read-only` denial + audit, `sim-only` motion, stale-seq drop, dead-man stop, E-STOP bypass) and exit.
     #[arg(long)]
     sim_bridge_loopback: bool,
+
+    /// Run offline MCAP v0 export (`.rwcrec` -> `.mcap` + 5-channel Foxglove MCAP + corruption rejection) and read-only `foxglove.sdk.v1` WebSocket loopback verification, then exit.
+    #[arg(long)]
+    sim_mcap_check: bool,
+
+    /// Export a host-simulated 5-channel Foxglove Studio `.mcap` recording (load alongside `rwc_h1a.urdf`) to PATH and exit.
+    #[arg(long, value_name = "PATH")]
+    export_mcap: Option<PathBuf>,
+
+    /// Convert an existing CRC-32 verified `.rwcrec` binary recording into a Foxglove `.mcap` file (requires `--out PATH`) and exit.
+    #[arg(long, value_name = "IN_RWCREC")]
+    rwcrec_to_mcap: Option<PathBuf>,
+
+    /// Output path for conversion commands such as `--rwcrec-to-mcap`.
+    #[arg(long, value_name = "PATH")]
+    out: Option<PathBuf>,
+
+    /// Serve a strictly read-only `foxglove.sdk.v1` live WebSocket telemetry broadcast on ADDR (default `127.0.0.1:8765`).
+    #[arg(
+        long,
+        value_name = "ADDR",
+        num_args = 0..=1,
+        default_missing_value = DEFAULT_FOXGLOVE_WS_BIND
+    )]
+    foxglove_ws: Option<String>,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -717,6 +745,52 @@ fn format_rwcrec_inspect_summary(s: &RwcRecInspectSummary) -> String {
         let _ = writeln!(out, "exported_jsonl={} ({} lines)", p, n);
     }
     out
+}
+
+fn format_mcap_export_report(r: &McapExportReport) -> String {
+    format!(
+        "rwc-pilot MCAP v0 export — {} (host simulation / offline conversion; zero physical hardware)\n\
+         file_bytes={}  source_records={}  schemas={}  channels={}  messages={}  monotonic={}\n\
+         topics={:?}\n\
+         data_crc={}  summary_crc={}  valid={}\n",
+        r.out_path,
+        r.validation.file_bytes,
+        r.source_records,
+        r.validation.schema_count,
+        r.validation.channel_count,
+        r.validation.message_count,
+        r.validation.monotonic_timestamps,
+        r.validation.topics,
+        r.validation.data_crc_hex,
+        r.validation.summary_crc_hex,
+        r.validation.valid,
+    )
+}
+
+fn format_sim_mcap_check_report(r: &SimMcapCheckReport) -> String {
+    format!(
+        "rwc-pilot --sim-mcap-check — {}\n\
+         rwcrec->mcap: {} B, {} msgs, crc={}/{}  5ch_mcap: {} B, {}/5 active channels, corruption_rejected={}\n\
+         foxglove_ws: subprotocol={}  readonly_caps_empty={}  advertised={}  publish_rejected={}  joint_states={} (urdf_ok={})  guard_scan={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.rwcrec_to_mcap.file_bytes,
+        r.rwcrec_to_mcap.message_count,
+        r.rwcrec_to_mcap.data_crc_hex,
+        r.rwcrec_to_mcap.summary_crc_hex,
+        r.full_5ch_mcap.file_bytes,
+        r.full_5ch_mcap.channel_message_counts.len(),
+        r.corruption_rejected,
+        r.foxglove_ws_subprotocol,
+        r.foxglove_ws_readonly_caps_empty,
+        r.foxglove_ws_advertised_channels,
+        r.foxglove_ws_readonly_publish_rejected,
+        r.foxglove_ws_joint_states_received,
+        r.foxglove_ws_urdf_joints_matched,
+        r.foxglove_ws_guard_scan_received,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
 }
 
 fn format_lerobot_report(r: &LeRobotExportReport) -> String {
@@ -1211,6 +1285,94 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    if cli.sim_mcap_check {
+        match run_sim_mcap_check(cli.hz) {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize sim-mcap-check report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_sim_mcap_check_report(&report));
+                }
+                return if report.success {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: sim mcap check failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if let Some(out_mcap) = &cli.export_mcap {
+        let mut cam = SimCameraSource::new();
+        let mut sim_ctrl = Controller::new(
+            Box::new(SimTransport::new_full_h1a()),
+            SafetyLimits::default(),
+            cli.hz,
+        );
+        let sample_jpeg = sim_ctrl
+            .connect()
+            .ok()
+            .and_then(|()| cam.capture(&sim_ctrl.snapshot()).ok())
+            .map(|f| f.jpeg);
+        match export_sim_mcap(out_mcap, cli.hz, sample_jpeg.as_deref()) {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize mcap export report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_mcap_export_report(&report));
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: --export-mcap failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if let Some(in_rec) = &cli.rwcrec_to_mcap {
+        let Some(out_mcap) = &cli.out else {
+            eprintln!("rwc-pilot: --rwcrec-to-mcap requires --out <OUT.mcap>");
+            return ExitCode::FAILURE;
+        };
+        match rwcrec_to_mcap(in_rec, out_mcap) {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize rwcrec-to-mcap report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_mcap_export_report(&report));
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: --rwcrec-to-mcap failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
     if cli.sim_replay_check {
         match run_sim_replay_check_with_output(cli.hz, cli.write_rwcrec.as_deref()) {
             Ok(report) => {
@@ -1439,6 +1601,49 @@ fn main() -> ExitCode {
             if let Some(why) = exec.snapshot().link_error {
                 eprintln!("rwc-pilot: {why}");
                 return ExitCode::FAILURE;
+            }
+            if let Some(lim) = limit {
+                if start.elapsed() >= lim {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    if let Some(bind_addr) = &cli.foxglove_ws {
+        let snap0 = handle.snapshot();
+        let mut fg = match FoxgloveWsServer::bind(bind_addr, snap0.simulation) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("rwc-pilot: failed to start foxglove.sdk.v1 WS on '{bind_addr}': {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let mut cam = SimCameraSource::new();
+        let start = Instant::now();
+        let limit = cli.smoke_ms.map(Duration::from_millis);
+        let period = Duration::from_micros(1_000_000 / u64::from(DEFAULT_FOXGLOVE_HZ));
+        let mut next_pub = Instant::now();
+        eprintln!(
+            "rwc-pilot foxglove.sdk.v1 WS listening on ws://{} (strictly read-only, {} Hz, simulation={}; Ctrl-C to exit)",
+            fg.local_addr(),
+            DEFAULT_FOXGLOVE_HZ,
+            snap0.simulation
+        );
+        loop {
+            fg.poll();
+            let now = Instant::now();
+            if now >= next_pub {
+                let snap = handle.snapshot();
+                let jpeg = cam.capture(&snap).ok().map(|f| f.jpeg);
+                let _ = fg.broadcast_snapshot(&snap, jpeg.as_deref(), None);
+                if let Some(why) = snap.link_error {
+                    eprintln!("rwc-pilot: {why}");
+                    return ExitCode::FAILURE;
+                }
+                next_pub = now + period;
             }
             if let Some(lim) = limit {
                 if start.elapsed() >= lim {
@@ -1680,5 +1885,30 @@ mod tests {
         assert_eq!(br.bridge_timeout_ms, 180);
         assert_eq!(br.bridge_hz, 40);
         assert!(br.sim_bridge_loopback);
+
+        let mcap = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-mcap-check",
+            "--export-mcap",
+            "out.mcap",
+            "--rwcrec-to-mcap",
+            "in.rwcrec",
+            "--out",
+            "conv.mcap",
+            "--foxglove-ws",
+            "127.0.0.1:8765",
+        ])
+        .unwrap();
+        assert!(mcap.sim_mcap_check);
+        assert_eq!(mcap.export_mcap, Some(PathBuf::from("out.mcap")));
+        assert_eq!(mcap.rwcrec_to_mcap, Some(PathBuf::from("in.rwcrec")));
+        assert_eq!(mcap.out, Some(PathBuf::from("conv.mcap")));
+        assert_eq!(mcap.foxglove_ws.as_deref(), Some("127.0.0.1:8765"));
+
+        let fg_default = Cli::try_parse_from(["rwc-pilot", "--foxglove-ws"]).unwrap();
+        assert_eq!(
+            fg_default.foxglove_ws.as_deref(),
+            Some(DEFAULT_FOXGLOVE_WS_BIND)
+        );
     }
 }

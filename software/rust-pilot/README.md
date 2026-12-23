@@ -272,6 +272,13 @@ cargo test -p rwc-core --features serial --lib --locked   # serial line over a p
 ./target/release/rwc-pilot --headless --sim --bridge-udp 127.0.0.1:9450 --mode sim-only
 python3 -B scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
 
+# Export a zero-dep Foxglove Studio MCAP v0 file (load alongside hardware/humanoid-a/description/rwc_h1a.urdf)
+# or stream read-only foxglove.sdk.v1 live WebSocket telemetry (host simulation; zero physical hardware):
+./target/release/rwc-pilot --sim-mcap-check --json
+./target/release/rwc-pilot --export-mcap ./h1a_sim.mcap --json
+./target/release/rwc-pilot --rwcrec-to-mcap ./flight.rwcrec --out ./flight.mcap --json
+./target/release/rwc-pilot --headless --sim --foxglove-ws 127.0.0.1:8765
+
 # Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
 python3 -B scripts/check_unwrap_budget.py --check
 
