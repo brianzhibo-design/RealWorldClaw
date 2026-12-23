@@ -169,7 +169,18 @@ For future bench testing with a real USB-TTL half-duplex adapter (read-only bus 
 
 ```bash
 cargo build --release -p rwc-pilot --features serial
+./target/release/rwc-pilot --find-port
 ./target/release/rwc-pilot --mode hardware-armed --feetech-port /dev/cu.usbserial-0001
+```
+
+### 6d. Pure-Rust Calibration & DS28E07 ID-Blob Toolkit (`--sim-calibrate-bench`, `--gen-id-blob`)
+
+Run the zero-hardware calibration bench (USB-TTL port diff → virtual Feetech ID reassignment → 6-DOF joint homing + EEPROM drift detection → `NAU7802` 2-point `0 g / 200 g` loadcell solver matching `h-core` `core.cpp:2093` → `DS28E07` 128-byte EEPROM generation & round-trip CRC-16 verification; host/virtual-bus only, physical servos/loadcells/DS28E07 untested):
+
+```bash
+./target/release/rwc-pilot --sim-calibrate-bench --json
+./target/release/rwc-pilot --gen-id-blob hand-p1 --id-serial 1001 --json
+./target/release/rwc-pilot --gen-id-blob tool-g1 --id-serial 2001 --json
 ```
 
 ### 6c. Cross-Platform Release Packaging

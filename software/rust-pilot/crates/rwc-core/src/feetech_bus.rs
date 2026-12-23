@@ -15,8 +15,8 @@ use std::fmt;
 use rwc_proto::feetech::{
     self, build_packet, build_ping, build_read, build_status_packet, build_sync_write, build_write,
     build_write_u8, encode_signed_mag, instr, parse_packet, parse_status, reg, steps_to_deg,
-    FeetechError, TelemetryBlock, BROADCAST_ID, CENTER_STEPS, MODEL_STS3215, MODEL_STS3250,
-    TELEMETRY_BLOCK_LEN, TELEMETRY_START_REG,
+    FeetechError, TelemetryBlock, BROADCAST_ID, CENTER_STEPS, MAX_SERVO_ID, MODEL_STS3215,
+    MODEL_STS3250, TELEMETRY_BLOCK_LEN, TELEMETRY_START_REG,
 };
 use serde::{Deserialize, Serialize};
 
@@ -222,6 +222,50 @@ impl<B: FeetechBus> FeetechDriver<B> {
         Ok(())
     }
 
+    /// Read `len` consecutive register bytes starting at `addr` from servo `id`.
+    pub fn read_regs(&mut self, id: u8, addr: u8, len: u8) -> Result<Vec<u8>, FeetechBusError> {
+        let pkt = build_read(id, addr, len);
+        let raw = self
+            .bus
+            .exchange(&pkt, true)?
+            .ok_or(FeetechBusError::NoReply(id))?;
+        let st = parse_status(&raw)?;
+        if st.id != id {
+            return Err(FeetechBusError::UnexpectedReplyId {
+                expected: id,
+                got: st.id,
+            });
+        }
+        if st.error != 0 {
+            return Err(FeetechBusError::ServoHardwareError {
+                id,
+                error_bits: st.error,
+            });
+        }
+        if st.params.len() < usize::from(len) {
+            return Err(FeetechBusError::Protocol(FeetechError::Truncated));
+        }
+        Ok(st.params)
+    }
+
+    /// Write raw register bytes `data` starting at `addr` on servo `id`.
+    pub fn write_regs(&mut self, id: u8, addr: u8, data: &[u8]) -> Result<(), FeetechBusError> {
+        let pkt = build_write(id, addr, data)?;
+        let expect = id != BROADCAST_ID;
+        let reply = self.bus.exchange(&pkt, expect)?;
+        if expect {
+            let raw = reply.ok_or(FeetechBusError::NoReply(id))?;
+            let st = parse_status(&raw)?;
+            if st.error != 0 {
+                return Err(FeetechBusError::ServoHardwareError {
+                    id,
+                    error_bits: st.error,
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// Read the 2-byte EEPROM model number (`0x03`).
     pub fn read_model(&mut self, id: u8) -> Result<u16, FeetechBusError> {
         let pkt = build_read(id, reg::MODEL_NUMBER, 2);
@@ -307,6 +351,7 @@ impl VirtualServo {
             .copy_from_slice(&1000u16.to_le_bytes());
         regs[usize::from(reg::TORQUE_LIMIT)..usize::from(reg::TORQUE_LIMIT) + 2]
             .copy_from_slice(&1000u16.to_le_bytes());
+        regs[usize::from(reg::LOCK)] = 1; // EEPROM locked by default like real STS servos
         regs[usize::from(reg::GOAL_POS)..usize::from(reg::GOAL_POS) + 2]
             .copy_from_slice(&start_steps.to_le_bytes());
         regs[usize::from(reg::GOAL_SPEED)..usize::from(reg::GOAL_SPEED) + 2]
@@ -335,9 +380,15 @@ impl VirtualServo {
 
     fn write_regs(&mut self, addr: u8, data: &[u8]) {
         let start = usize::from(addr);
+        let eeprom_locked = self.regs[usize::from(reg::LOCK)] != 0;
         for (off, &b) in data.iter().enumerate() {
-            if start + off < self.regs.len() {
-                self.regs[start + off] = b;
+            let idx = start + off;
+            if idx < self.regs.len() {
+                // Honor Feetech EEPROM write lock for addresses < 0x28 (TORQUE_ENABLE).
+                if idx < usize::from(reg::TORQUE_ENABLE) && eeprom_locked {
+                    continue;
+                }
+                self.regs[idx] = b;
             }
         }
     }
@@ -512,7 +563,14 @@ impl VirtualFeetechBus {
                     }
                     Ok(None)
                 } else if let Some(servo) = self.servos.get_mut(&pkt.id) {
+                    let prev_id = servo.regs[usize::from(reg::ID)];
                     servo.write_regs(addr, data);
+                    let next_id = servo.regs[usize::from(reg::ID)];
+                    if next_id != prev_id && next_id <= MAX_SERVO_ID {
+                        if let Some(moved) = self.servos.remove(&pkt.id) {
+                            self.servos.insert(next_id, moved);
+                        }
+                    }
                     Ok(Some(build_status_packet(pkt.id, 0, &[])?))
                 } else {
                     Ok(None)

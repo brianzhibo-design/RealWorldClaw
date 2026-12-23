@@ -22,9 +22,10 @@ use rwc_brain::{
     PermissionMode, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
 };
 use rwc_core::{
-    format_report, run_benchmark, run_sim_demo_pick, run_sim_feetech_bench, BrainKind,
-    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits,
-    SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
+    format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
+    run_sim_demo_pick, run_sim_feetech_bench, BrainKind, CalibBenchReport, ControlCommand,
+    Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits, SimTransport,
+    SubprocessTransport, Transport, DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
@@ -134,6 +135,26 @@ struct Cli {
     /// Baud rate for `--feetech-port` (default 1,000,000 bps for STS3215/STS3250).
     #[arg(long, default_value_t = FEETECH_DEFAULT_BAUD)]
     feetech_baud: u32,
+
+    /// List currently detected USB-TTL / USB-CDC serial ports (non-blocking snapshot for port diff discovery) and exit.
+    #[arg(long)]
+    find_port: bool,
+
+    /// Run zero-hardware calibration toolkit bench (port diff -> Feetech ID setup -> 6-DOF calib + drift check -> NAU7802 2-point -> DS28E07 ID-blob verify) and exit.
+    #[arg(long)]
+    sim_calibrate_bench: bool,
+
+    /// Generate & round-trip verify a byte-exact 128-byte DS28E07 EEPROM ID blob for MODULE (`base-h1a`, `arm-h1a`, `head-h1a`, `hand-p1`, `hand-v1`, `tool-t1`, `tool-g1`) and exit.
+    #[arg(long, value_name = "MODULE")]
+    gen_id_blob: Option<String>,
+
+    /// Serial number embedded in `--gen-id-blob` (default 1).
+    #[arg(long, default_value_t = 1)]
+    id_serial: u32,
+
+    /// Assign target servo ID on a single connected servo over `--feetech-port` (strictly requires `--mode hardware-armed` and `--features serial`; format `FROM:TO`, e.g. `1:2`).
+    #[arg(long, value_name = "FROM:TO")]
+    setup_motors: Option<String>,
 
     /// Run host-simulation & protocol-loopback latency benchmark and exit.
     #[arg(long)]
@@ -280,6 +301,38 @@ fn format_feetech_bench_report(r: &FeetechBenchReport) -> String {
         );
     }
     out
+}
+
+fn format_calib_bench_report(r: &CalibBenchReport) -> String {
+    format!(
+        "rwc-pilot --sim-calibrate-bench — {}\n\
+         port_diff={:?}  motor_id_reassign_ok={}  scanned_6dof={:?}  calibrated_joints={}\n\
+         drift_clean_before={}  drift_detected_after_shift={}\n\
+         nau7802: zero_offset={}  counts_per_n={:.2}  load_scale={:.6e} N/cnt  check_200g={:.4} N  residual={:.4} N  sanity_guards={}\n\
+         ds28e07: hand-p1={} ({} B, crc={}, cal_crc={:?})  tool-g1={} ({} B, crc={})\n\
+         status={}\n",
+        r.mode,
+        r.port_diff_detected,
+        r.motor_id_reassign_ok,
+        r.scanned_6dof_ids,
+        r.calibrated_joints,
+        r.drift_clean_before_fault,
+        r.drift_detected_after_shift,
+        r.nau7802.zero_offset,
+        r.nau7802.counts_per_newton,
+        r.nau7802.load_scale_n_per_count,
+        r.nau7802_force_check_n,
+        r.nau7802.residual_error_n,
+        r.nau7802_sanity_rejects_bad_inputs,
+        r.hand_p1_blob.model,
+        r.hand_p1_blob.image_len,
+        r.hand_p1_blob.identity_crc16_hex,
+        r.hand_p1_blob.calib_crc16_hex,
+        r.tool_g1_blob.model,
+        r.tool_g1_blob.image_len,
+        r.tool_g1_blob.identity_crc16_hex,
+        if r.success { "PASS" } else { "FAIL" },
+    )
 }
 
 fn build_transport(cli: &Cli, mode: PermissionMode) -> Result<Box<dyn Transport>, String> {
@@ -483,6 +536,175 @@ fn main() -> ExitCode {
         } else {
             ExitCode::FAILURE
         };
+    }
+
+    if cli.find_port {
+        let ports = list_serial_ports();
+        if cli.json {
+            match serde_json::to_string_pretty(&json!({
+                "os": std::env::consts::OS,
+                "ports": ports,
+                "hint": "Run --find-port before and after plugging/unplugging your USB-TTL adapter to isolate its device path."
+            })) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize port list: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            println!("rwc-pilot --find-port ({} detected):", ports.len());
+            for p in &ports {
+                println!("  {p}");
+            }
+            if ports.is_empty() {
+                println!("  (no USB-TTL / USB-CDC devices found)");
+            }
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    if let Some(module_key) = &cli.gen_id_blob {
+        match generate_id_blob(module_key, cli.id_serial, None) {
+            Ok(blob) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&blob) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize ID blob: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    println!(
+                        "DS28E07 EEPROM blob ({} B) for {} ({}, PID {}, serial {}, CRC-16 {}, verified={}):\n{}",
+                        blob.image_len,
+                        blob.module_key,
+                        blob.model,
+                        blob.product_id_hex,
+                        blob.serial,
+                        blob.identity_crc16_hex,
+                        blob.roundtrip_verified,
+                        blob.image_hex
+                    );
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: --gen-id-blob failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if cli.sim_calibrate_bench {
+        match run_sim_calibrate_bench() {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize calibrate bench report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_calib_bench_report(&report));
+                }
+                return if report.success {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: --sim-calibrate-bench failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
+    if let Some(pair) = &cli.setup_motors {
+        if let Err(msg) = perm_mode.check_hardware_port("--setup-motors") {
+            let safe = redact_secrets(&msg);
+            log_cli_audit(
+                cli.audit_log.as_ref(),
+                perm_mode,
+                "setup_motors",
+                false,
+                &safe,
+            );
+            eprintln!("rwc-pilot: {safe}");
+            return ExitCode::FAILURE;
+        }
+        let Some((from_s, to_s)) = pair.split_once(':') else {
+            eprintln!("rwc-pilot: --setup-motors expects FROM:TO (e.g. 1:2)");
+            return ExitCode::FAILURE;
+        };
+        let (Ok(from_id), Ok(to_id)) = (from_s.parse::<u8>(), to_s.parse::<u8>()) else {
+            eprintln!("rwc-pilot: --setup-motors IDs must be integers in 1..=253");
+            return ExitCode::FAILURE;
+        };
+        let Some(dev) = &cli.feetech_port else {
+            eprintln!("rwc-pilot: --setup-motors requires --feetech-port <DEV>");
+            return ExitCode::FAILURE;
+        };
+        #[cfg(feature = "serial")]
+        {
+            let bus = match rwc_core::SerialFeetechBus::open(dev, cli.feetech_baud) {
+                Ok(b) => b,
+                Err(e) => {
+                    let safe = redact_secrets(&e.to_string());
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "setup_motors",
+                        false,
+                        &safe,
+                    );
+                    eprintln!("rwc-pilot: failed to open Feetech port {dev}: {safe}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let mut drv = rwc_core::FeetechDriver::new(bus);
+            match rwc_core::setup_motor_ids(&mut drv, &[(from_id, to_id)], 0) {
+                Ok(rep) => {
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "setup_motors",
+                        rep.all_verified,
+                        &format!("port={dev} {from_id}->{to_id}"),
+                    );
+                    if let Ok(s) = serde_json::to_string_pretty(&rep) {
+                        println!("{s}");
+                    }
+                    return if rep.all_verified {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::FAILURE
+                    };
+                }
+                Err(e) => {
+                    let safe = redact_secrets(&e.to_string());
+                    log_cli_audit(
+                        cli.audit_log.as_ref(),
+                        perm_mode,
+                        "setup_motors",
+                        false,
+                        &safe,
+                    );
+                    eprintln!("rwc-pilot: --setup-motors failed: {safe}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        #[cfg(not(feature = "serial"))]
+        {
+            let _ = (from_id, to_id, dev);
+            eprintln!("rwc-pilot: --setup-motors requires rebuilding with `--features serial`");
+            return ExitCode::FAILURE;
+        }
     }
 
     if cli.sim_feetech_bench {
@@ -910,5 +1132,20 @@ mod tests {
             PermissionMode::HardwareArmed
         );
         assert_eq!(hw.feetech_port.as_deref(), Some("/dev/ttyUSB0"));
+
+        let cal = Cli::try_parse_from([
+            "rwc-pilot",
+            "--sim-calibrate-bench",
+            "--json",
+            "--gen-id-blob",
+            "hand-p1",
+            "--id-serial",
+            "77",
+            "--find-port",
+        ])
+        .unwrap();
+        assert!(cal.sim_calibrate_bench && cal.json && cal.find_port);
+        assert_eq!(cal.gen_id_blob.as_deref(), Some("hand-p1"));
+        assert_eq!(cal.id_serial, 77);
     }
 }
