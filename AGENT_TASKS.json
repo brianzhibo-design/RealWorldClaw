@@ -1,0 +1,383 @@
+{
+  "schema": "rwc.agent_tasks.v1",
+  "project": "RealWorldClaw",
+  "positioning": "Hardware derived by AI.",
+  "design_stage_notice": "All tasks operate on a design-stage repository with zero fabricated prototypes and <= Level 2 maturity. Tasks with requires_physical_hardware=false can be completed and verified offline via host tests, static validators, or simulation; tasks with requires_physical_hardware=true require physical bench measurements and must never be simulated as real bench data.",
+  "tasks": [
+    {
+      "id": "rwc-task-01",
+      "title": "Reconcile the 4 open cross-document conflicts tracked by STATUS-001 and status_conflicts.py",
+      "domain": "docs-qa",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md",
+        "hardware/humanoid-a/calc/status_conflicts.py",
+        "hardware/humanoid-a/bom/cables.csv",
+        "hardware/humanoid-a/electronics/passive-id-board/tools/build.py",
+        "software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md",
+        "software/humanoid-a/rwc_h1a/kin.py",
+        "software/humanoid-a/rwc_h1a/safety.py"
+      ],
+      "deliverables": [
+        "Align W32 shoulder pitch harness slack annotation in hardware/humanoid-a/bom/cables.csv to the canonical [-20, +120] deg range in kin.py and arm-h1a.json.",
+        "Align T1 stylus tip ESD path between passive-id-board schematic generator (low-cap TVS + 0402 series resistor footprint) and FH-001 section 5.4.",
+        "Separate continuous thermal current budget (<= 12-15 A) from short-term 12 V peak current (27 A) across calc-report.md and PR-001, and document rear exhaust fan requirement.",
+        "Align continuous payload documentation with either the baseline <= 40 g continuous rating (150/300 g <= 5 s) or the A1+A2 hardware option (0.8 N·m spring + STS3250 elbows) per TRADEOFF-001."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/calc/status_conflicts.py --check",
+        "python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check",
+        "python3 -B hardware/humanoid-a/electronics/verify_all.py",
+        "sh software/humanoid-a/tests/run_all.sh"
+      ],
+      "acceptance_criteria": [
+        "status_conflicts.py --check reports all resolved conflicts cleanly with zero broken file:line parsers.",
+        "verify_all.py passes 10/10 boards with 0 TBD-PINOUT and 0 harness coverage regressions.",
+        "All host software/firmware tests pass with zero invented bench numbers."
+      ],
+      "guardrails": [
+        "Do not fabricate real-world thermal or stylus capacitive-touch measurements; mark unmeasured values as pending first-article bench testing.",
+        "If updating passive-id-board schematic, edit tools/build.py and re-run tools/verify_sch.py (never hand-edit .kicad_sch)."
+      ]
+    },
+    {
+      "id": "rwc-task-02",
+      "title": "Port guard-board RP2040 host reference firmware to Raspberry Pi Pico SDK + ST ToF ULD HAL",
+      "domain": "firmware",
+      "difficulty": "hard",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md",
+        "hardware/humanoid-a/electronics/guard-board/README.md",
+        "hardware/humanoid-a/electronics/guard-board/设计说明.md",
+        "software/humanoid-a/firmware/guard-board/README.md",
+        "software/humanoid-a/firmware/guard-board/build.sh"
+      ],
+      "deliverables": [
+        "RP2040 / Pico SDK board-support layer implementing GPIO 0/1 I2C0 slave (0x30 atomic 32 B snapshot + 0x20 MASK write), GPIO 2/3 I2C1 master (U4 TCA9548A 0x70 -> 8x VL53L4CD), and GPIO 4/5 + 6/7 dual PIO I2C (U201 0x71 -> 2x6 VL53L5CX).",
+        "Parallel 6-channel broadcast boot (86,016 B VL53L5CX firmware load < 6 s at 12 mA drive, falling back to 4 mA single-channel verification) and strictly non-overlapping front/rear half-ring ranging (<= 0.93 A 5 V cap).",
+        "GPIO 26-29 bumper ADC window comparator (normal 1.265-2.065 V, open/pressed ~3.33 V, short ~0 V) and power-cycle isolation (>= 300 ms off delay).",
+        "Clean host-build preservation so sh software/humanoid-a/firmware/guard-board/build.sh remains 100% green without Pico SDK installed."
+      ],
+      "verification_commands": [
+        "sh software/humanoid-a/firmware/guard-board/build.sh",
+        "sh software/humanoid-a/tests/run_all.sh"
+      ],
+      "acceptance_criteria": [
+        "Existing 134 host unit and h-core guard.cpp 32-byte wire-protocol tests continue to pass.",
+        "Pico SDK target builds cleanly with zero warnings when PICO_SDK_PATH is provided, while keeping all pin numbers 1:1 aligned with guard-board G-draft-0.1.",
+        "README explicitly documents that real RP2040 flash, VL53L5CX/VL53L4CD timing, and dark/transparent material detection still require physical hardware verification."
+      ],
+      "guardrails": [
+        "Never enable all 12 VL53L5CX sensors simultaneously (1.35 A exceeds the 1.20 A waist 5 V eFuse).",
+        "Preserve zero-backfeed power sequencing: release I2C pins Hi-Z before turning off P-MOS and hold off >= 300 ms."
+      ]
+    },
+    {
+      "id": "rwc-task-03",
+      "title": "Port hand-v1 suction-hand host reference firmware to STM32G030F6P6 (STM32CubeG0 / CMSIS)",
+      "domain": "firmware",
+      "difficulty": "hard",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/electronics/hand-v1-board/README.md",
+        "software/humanoid-a/firmware/hand-v1/README.md",
+        "software/humanoid-a/firmware/hand-v1/build.sh",
+        "software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md"
+      ],
+      "deliverables": [
+        "STM32G030F6P6 (TSSOP-20) HAL/CMSIS implementation matching hand-v1-board V1-draft-0.2 pinout: PB6/PB7 I2C1 slave 0x40, PA11/PA12 AF6 I2C2 master for INA219 (0x45), PA0 XGZP6847A ADC, PA1 10 kOhm NTC ADC, PA2 TIM2_CH3 pump PWM, PA3 fail-safe NO valve GPIO.",
+        "Optional arm-none-eabi-gcc CMake toolchain target verifying flash/RAM budget fits STM32G030F6P6 (32 KiB flash / 8 KiB RAM) without breaking host C++17 tests."
+      ],
+      "verification_commands": [
+        "sh software/humanoid-a/firmware/hand-v1/build.sh",
+        "sh software/humanoid-a/tests/run_all.sh"
+      ],
+      "acceptance_criteria": [
+        "All 194 host unit tests and board-stub compilation checks continue to pass.",
+        "Fail-safe apply_safe_off() triggers on reset, 500 ms WDT timeout, STOP (0x05=0x02), NTC >= 60 C, INA219 > 900 mA, 12 V < 9.0 V, or sensor open/short.",
+        "README preserves the honest un-flashed / un-tested hardware status."
+      ],
+      "guardrails": [
+        "Do not alter the 0x40 register map compatibility with h-core without updating PR-001 and cross-check tests.",
+        "Keep PA2/PA3 default LOW on reset so the normally-open 3/2 valve vents safely on power loss."
+      ]
+    },
+    {
+      "id": "rwc-task-04",
+      "title": "Synchronize +10 mm bumper-ring outer envelope (235/255 mm) across H1A physics, URDF/MJCF, and guard software",
+      "domain": "simulation",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md",
+        "hardware/humanoid-a/bumper-ring/README.md",
+        "hardware/humanoid-a/bumper-ring/verify_bumper.py",
+        "hardware/humanoid-a/calc/sense_a.py",
+        "hardware/humanoid-a/description/generate_description.py",
+        "software/humanoid-a/rwc_h1a/sim/world.py"
+      ],
+      "deliverables": [
+        "Synchronize the octagonal bumper envelope from 225/245 mm to 235/255 mm across sense_a.py, world.py, guard-board reference firmware, and URDF/MJCF generator once the +10 mm option is selected.",
+        "Verify braking distance margin (23.86 mm worst-case 45 deg stop at 120 mm/s within 26.0 mm bumper travel) and doorway clearance (470 mm width / 532.9 mm swing diameter)."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py",
+        "python3 -B hardware/humanoid-a/description/generate_description.py --check",
+        "python3 -B hardware/humanoid-a/description/verify_description.py",
+        "sh software/humanoid-a/tests/run_all.sh"
+      ],
+      "acceptance_criteria": [
+        "4-way geometry parity across URDF, MJCF, Python sim, and Rust kinematics passes with 0 errors.",
+        "Guard-board 3D point-cloud octagon sweep and world.py match the exact same AXIS/DIAG constants."
+      ],
+      "guardrails": [
+        "Do not reduce the 2.0 mm vertical clearance between the bumper lower edge (z = 72.0 mm) and VL53L4CD edge sensors (z = 70.0 mm).",
+        "Regenerate rwc_h1a.urdf and rwc_h1a.xml via generate_description.py rather than hand-editing XML."
+      ]
+    },
+    {
+      "id": "rwc-task-05",
+      "title": "Freeze 15-pin H-port pad XY coordinates and resolve neck/wrist key-bolt interference (35/145/205/335 deg) before port-boards-ab layout",
+      "domain": "electronics",
+      "difficulty": "hard",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/electronics/README.md",
+        "hardware/humanoid-a/electronics/port-boards-ab/README.md",
+        "hardware/humanoid-a/electronics/RWC-H1A-HARNESS-001_针到针线束总表.md",
+        "software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md"
+      ],
+      "deliverables": [
+        "Freeze exact 1-15 pin numbering and XY pad coordinates for PA1 (A-side host board) and PB1 (B-side 3-piece module pad stack) aligned with mechanical CAD.",
+        "Document and propagate the 35/145/205/335 deg mounting screw clearance fix so neck/wrist keying features do not collide with M3 fasteners.",
+        "Update port-boards-ab/tools/verify_sch.py to assert frozen pinout coordinates and remove provisional status only when CAD and schematic match 1:1."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/electronics/verify_all.py",
+        "ruff check --no-cache hardware/humanoid-a/electronics/port-boards-ab/tools"
+      ],
+      "acceptance_criteria": [
+        "verify_all.py passes 10/10 boards with 0 errors and 0 TBD-PINOUT.",
+        "A-side to B-side 15-pin mating check confirms mirror symmetry, DET/GND pin sequencing, and zero mechanical screw interference."
+      ],
+      "guardrails": [
+        "Keep port-boards-ab clearly marked unfabricated/untested until a physical mated pair is ordered and continuity-checked.",
+        "Do not violate USB_GND isolation from power GND on the 15-pin H-interface."
+      ]
+    },
+    {
+      "id": "rwc-task-06",
+      "title": "Add rear-torso confirm button & RGB ring cutout (Phi 16.3 mm D-hole + 2x M3) and sync bumper-ring BOM into main BOM",
+      "domain": "hardware-cad",
+      "difficulty": "easy",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/bumper-ring/README.md",
+        "hardware/humanoid-a/bumper-ring/bom-bumper-confirm.csv",
+        "hardware/humanoid-a/bom/bom.csv",
+        "hardware/humanoid-a/electronics/RWC-H1A-HARNESS-001_针到针线束总表.md"
+      ],
+      "deliverables": [
+        "Add the Phi 16.3 mm anti-rotation D-hole and 2x M3 mounting holes matching shroud bezel 05-412 to the rear torso CAD/drawings reference.",
+        "Merge the confirm button, 5 V common-anode RGB ring, Omron D2F-01F microswitches, and 10 kOhm EOL resistors from bom-bumper-confirm.csv into hardware/humanoid-a/bom/bom.csv and bom.md without breaking calc scripts."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py",
+        "python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check",
+        "python3 -B hardware/humanoid-a/electronics/verify_all.py"
+      ],
+      "acceptance_criteria": [
+        "verify_bumper.py passes with 0.00 g support and 0.000 mm^3 collision sweep interference.",
+        "arm_tradeoff.py --check and verify_all.py still parse bom.csv cleanly with zero broken row assumptions."
+      ],
+      "guardrails": [
+        "Keep all new BOM prices clearly marked as unverified reference estimates.",
+        "Maintain FDM wall thickness >= 1.2 mm and 0.00 g auto-support printability on the rear-torso panel."
+      ]
+    },
+    {
+      "id": "rwc-task-07",
+      "title": "Eliminate power-board 12 V / 5 V XT30 mis-mating risk, promote rear exhaust fan (J10) from DNP, and add per-port firmware current budgets",
+      "domain": "electronics",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md",
+        "hardware/humanoid-a/electronics/power-board/README.md",
+        "hardware/humanoid-a/electronics/power-board/设计说明.md",
+        "hardware/humanoid-a/electronics/RWC-H1A-HARNESS-001_针到针线束总表.md",
+        "software/humanoid-a/firmware/h-core/src/core.cpp",
+        "software/humanoid-a/firmware/h-core/build.sh"
+      ],
+      "deliverables": [
+        "Replace the 5 V core-board power connector (power-board J8 / core-board-h J6 / W06b) with a mechanically distinct keyed connector so 12 V (W05 XT30) cannot plug into the 5 V rail.",
+        "Upgrade power-board J10 (rear 4010/5010 exhaust fan) from DNP reserve to standard populated BOM item to mitigate the 27 A peak thermal envelope (86.8-89.2 C half-blocked).",
+        "Document and enforce per-port 12 V / 5 V current ceilings in h-core firmware so aggregate demand stays within the 30 A main fuse and selected 3S3P 18650 cell ratings."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/electronics/verify_all.py",
+        "sh software/humanoid-a/tests/run_all.sh"
+      ],
+      "acceptance_criteria": [
+        "Power-board and core-board-h schematic generators regenerate cleanly with 0e/0w KiCad 10 ERC and 0/0 TBD-PINOUT.",
+        "HARNESS-001, bom/cables.csv, and verify_all.py pin-to-pin cross-checks pass with zero connector mismatches."
+      ],
+      "guardrails": [
+        "Never share the same connector family between incompatible voltage rails (12 V vs 5 V).",
+        "Do not claim runtime hours or thermal safety without physical battery/fan chamber testing."
+      ]
+    },
+    {
+      "id": "rwc-task-08",
+      "title": "Design the first reference v2 8-contact magnetic sensor module (1U/2U) using hardware/modules/_template/",
+      "domain": "module-ecosystem",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "docs/specs/rwc-module-standard-v2-draft.zh.md",
+        "docs/specs/07-fdm-printing.md",
+        "hardware/core-board/README.md",
+        "hardware/modules/_template/README.md",
+        "hardware/modules/_template/module.json",
+        "hardware/modules/_template/verify_module.py",
+        "software/humanoid-a/rwc_h1a/ident.py"
+      ],
+      "deliverables": [
+        "New module directory under hardware/modules/<slug>/ with completed module.json (template_only=false, vendor_id in 0xFFF0-0xFFFE, vbus_max_ma <= 700 mA, vbus_peak_ma <= 750 mA, DS28E07+/DS2431+ 128 B EEPROM metadata).",
+        "KiCad 10 B-side pad-board + sensor schematic following R-M1..R-M11 (reverse-current blocker, <= 1 uF pre-blocker cap, 4.7 kOhm I2C pull-ups to local 3.3 V, DET direct to GND, ESD protection) passing 0e/0w ERC.",
+        "Parametric CAD generator + watertight 0.00 g support FDM shell following R-X19/R-X20 (>= 0.1 mm housing recess behind B-side PCB, 0.4 mm nozzle)."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/modules/_template/verify_module.py --template",
+        "python3 -B scripts/verify_agent_layer.py"
+      ],
+      "acceptance_criteria": [
+        "verify_module.py hardware/modules/<slug> exits 0 and emits a valid 96-byte EEPROM identity record matching ident.py::parse_record().",
+        "All CAD parts are watertight, fit a <= 220x220 mm bed, and slice with 0.00 g support.",
+        "Module README honestly marks status as design draft (maturity_level <= 2, unfabricated, untested)."
+      ],
+      "guardrails": [
+        "Do not use DS28E05 (excluded in v2 Appendix B: overdrive-only and 112 B < 128 B).",
+        "Never route external power into VBUS or tie any pad other than GND and DET directly to ground (R-M2, R-M3)."
+      ]
+    },
+    {
+      "id": "rwc-task-09",
+      "title": "Implement host-tested reference firmware for hardware/taste-module/probe-board/ (575 Hz excitation and v2 register map)",
+      "domain": "taste-smell",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/taste-module/README.md",
+        "hardware/taste-module/probe-board/设计说明.md",
+        "hardware/taste-module/signal/README.md",
+        "hardware/taste-module/signal/manifest-p1.yaml",
+        "hardware/taste-module/signal/test_flavor_signal.py",
+        "docs/specs/rwc-module-standard-v2-draft.zh.md"
+      ],
+      "deliverables": [
+        "Host-tested C/C++17 reference firmware for the P1 conductivity/temperature probe board implementing 575 Hz single-ended square-wave excitation, quiet-frequency scan across 565-585 Hz, dual-half symmetry check (> 1% bubble/debris warning), and v2 section 5.3 smart register block.",
+        "Automated host test suite feeding synthetic soup/bubble/EMI waveforms and cross-checking outputs against hardware/taste-module/signal/test_flavor_signal.py."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/taste-module/signal/test_flavor_signal.py"
+      ],
+      "acceptance_criteria": [
+        "All 55 existing flavor-signal tests remain green and new firmware host tests verify NaN/status codes (never returning 0 on fault/uncalibrated states).",
+        "Documentation clearly labels all thresholds as simulation/design assumptions pending kitchen Experiment 1 validation."
+      ],
+      "guardrails": [
+        "Never emit numeric 0 for unmeasured, below-detection-limit, or uncalibrated conductivity readings (must emit NaN + explicit status enum per manifest-p1.yaml).",
+        "Never claim food safety, allergen detection, or spoilage classification."
+      ]
+    },
+    {
+      "id": "rwc-task-10",
+      "title": "Add pure-Rust head camera intrinsic/extrinsic calibration CLI helper to software/rust-pilot/",
+      "domain": "rust-pilot",
+      "difficulty": "medium",
+      "requires_physical_hardware": false,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "software/rust-pilot/README.md",
+        "software/rust-pilot/Cargo.toml",
+        "software/rust-pilot/.unwrap-budget.json",
+        "software/rust-pilot/scripts/check_unwrap_budget.py",
+        "software/rust-pilot/crates/rwc-core/src/calibrate.rs",
+        "hardware/humanoid-a/description/rwc_h1a.urdf"
+      ],
+      "deliverables": [
+        "Pure-Rust calibration model & JSON profile validator for the H1A OV2735 head camera (intrinsics matrix, distortion coefficients, and head_camera_optical_frame extrinsic check against rwc_h1a.urdf).",
+        "Deterministic offline CLI self-test (e.g. --sim-camera-calib --json) verifying synthetic corner reprojection error and malformed-profile rejection."
+      ],
+      "verification_commands": [
+        "python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check",
+        "cargo fmt --manifest-path software/rust-pilot/Cargo.toml --all -- --check",
+        "cargo clippy --manifest-path software/rust-pilot/Cargo.toml --workspace --all-targets --locked -- -D warnings",
+        "cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked"
+      ],
+      "acceptance_criteria": [
+        "Zero new Cargo crate dependencies (or explicitly justified pure-Rust zero-unsafe dependency), #![forbid(unsafe_code)] preserved across all 4 crates.",
+        "check_unwrap_budget.py --check passes with 0 unwrap/panic/todo/unimplemented and 0 new .expect().",
+        "All existing Rust unit tests and host-sim smokes remain green."
+      ],
+      "guardrails": [
+        "Never bypass paid-API gates or write outbound network calls in tests.",
+        "Do not leave software/rust-pilot/target/ inside the repository."
+      ]
+    },
+    {
+      "id": "rwc-task-11",
+      "title": "Run physical Stage-0A single-joint drop & 12 V short-brake bench validation (04-504 + 05-401)",
+      "domain": "hardware-cad",
+      "difficulty": "medium",
+      "requires_physical_hardware": true,
+      "status": "open",
+      "inputs": [
+        "hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md",
+        "hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md",
+        "hardware/humanoid-a/docs/RWC-H1A-BRINGUP-001_首机上电与装调指南.md",
+        "hardware/humanoid-a/bench-stage0/README.md",
+        "hardware/humanoid-a/bench-stage0/verify_stage0.py",
+        "hardware/humanoid-a/calc/arm_tradeoff.py"
+      ],
+      "deliverables": [
+        "Physical measurement log from printing 04-504 (slot gauge) and 05-401 (drop rig) in PETG with 1x ST3215/STS3250 servo (~450 CNY, zero custom PCBs).",
+        "Measured servo slot clearance, register 0x28=0 -> 0x2A re-torque behavior (BRINGUP-001 7.4), unpowered back-drive friction FRIC, rotor inertia, break-before-make 12 V short-brake deceleration curve, and EVA pad dynamic stiffness.",
+        "Updated arm_tradeoff.py parameters (clearly separated as [measured] with raw logs) deciding B2 (short-brake + cushion) vs B3 (fail-safe EM brake) against the 130 N ISO/TS 15066 skull limit."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py",
+        "python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check"
+      ],
+      "acceptance_criteria": [
+        "Raw test recordings/tables with test setup photos and hardware part numbers are archived alongside any updated parameters.",
+        "Break-before-make hardware interlock is physically verified so the 12 V brake relay can never short the live 12 V supply."
+      ],
+      "guardrails": [
+        "This task REQUIRES real physical hardware — AI agents without physical bench equipment MUST NOT fabricate or synthesize measurements to close it.",
+        "Never wire a 12 V braking short-circuit relay without a mechanical break-before-make interlock preventing simultaneous conduction with the main power FET."
+      ]
+    }
+  ]
+}

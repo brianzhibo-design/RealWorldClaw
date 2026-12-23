@@ -1,0 +1,104 @@
+# AGENTS.md — RealWorldClaw Contributor Guide for AI Agents
+
+> **RealWorldClaw — Hardware derived by AI. / 由 AI 自主衍生的物理形态**
+> AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design: **RWC-H1A** wheeled humanoid.
+
+---
+
+## 1. Non-Negotiable Honesty & Status Invariant
+
+**This repository is a design snapshot (`design stage`).** Before making any edit or claim, internalize these ground truths:
+
+- **Zero physical prototypes** have been printed, fabricated, assembled, weighed, or energized.
+- **Zero safety certification** is claimed anywhere in this repository.
+- Every subsystem in [`hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md`](hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md) is currently **`<= Level 2`** (maturity scale `0–4`).
+- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **schematic-only** (`0/0 TBD-PINOUT`, `0e/0w` ERC) — **no routed Gerber/PnP files; never claim they are fabrication-ready**.
+- All firmware (`h-core`, `head-display`, `hand-v1`, `guard-board`) and control stacks (`rwc_h1a`, `rwc-pilot`) are verified in **host simulation / protocol loopback only** — never on real ESP32-S3, RP2040, STM32G030, or Feetech servos.
+- **Never fabricate** hardware test results, bench measurements, current draws, or real-world weights. Tag design numbers clearly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
+
+---
+
+## 2. Where Everything Lives
+
+| Path | Role & Source of Truth | License (`LICENSING.md`) |
+|---|---|---|
+| [`AGENT_TASKS.json`](AGENT_TASKS.json) | Machine-readable open task registry (`rwc.agent_tasks.v1`) with verified repo inputs & commands | Apache-2.0 |
+| [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) | Portable closed-loop contributor skill for external AI agents | Apache-2.0 |
+| [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) | Open **v2.0-draft.3** 8-contact magnetic interface spec + [`tools/spec-calc/README.md`](tools/spec-calc/README.md) | CC BY 4.0 |
+| [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`) for new v2 plug-in modules | CERN-OHL-W-2.0 |
+| [`hardware/core-board/README.md`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic | CERN-OHL-W-2.0 (`lib/RWC_Core.kicad_sym` CC BY-SA 4.0) |
+| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `BRINGUP-001`), BOM, physics calc, URDF/MJCF [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
+| [`hardware/taste-module/README.md`](hardware/taste-module/README.md) | P1 salinity probe, C1 capsule, G1 smell head, KiCad `probe-board`, unified [`signal/`](hardware/taste-module/signal/README.md) layer | CERN-OHL-W-2.0 |
+| [`software/humanoid-a/README.md`](software/humanoid-a/README.md) | Python stdlib `rwc_h1a` daemon/CLI/MCP bridge, 4 C++17 host-tested firmwares, 7 H1A manifests, 5 manuals, runtime operate skill (`software/humanoid-a/skill/SKILL.md`) | Apache-2.0 |
+| [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`) | Apache-2.0 |
+| [`platform/`](platform/) · [`frontend/`](frontend/) · [`mcp/`](mcp/) · [`cli/`](cli/) | Capture-core software, web UI, platform MCP server, and CLI | Apache-2.0 |
+
+---
+
+## 3. Hard Engineering Red-Lines
+
+1. **Single-Source Manifests (`software/humanoid-a/manifests/`)**:
+   - **NEVER** hand-edit generated `*.json` or `digests.json` under `software/humanoid-a/manifests/`.
+   - Always edit `software/humanoid-a/manifests/build_manifests.py` and re-run `python3 -I software/humanoid-a/manifests/build_manifests.py` so canonical UTF-8 JSON SHA-256 8-byte `manifest_digest` values and `ident.py` 96-byte EEPROM records stay synchronized.
+2. **Rust Safety Ratchet (`software/rust-pilot/`)**:
+   - Keep `#![forbid(unsafe_code)]` across all 4 crates (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`).
+   - Non-test production sources under `software/rust-pilot/crates/*/src/` MUST have **`0` `.unwrap()`**, **`0` `panic!()`**, **`0` `todo!()`**, **`0` `unimplemented!()`**, and **zero new `.expect()`** above `software/rust-pilot/.unwrap-budget.json`. Verify with `python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check`.
+   - Never bypass paid cloud API gates (`--allow-paid-api` + provider key required; `--check-brain-gate` must remain `gated` by default).
+   - Never commit Cargo `target/` build artifacts under `software/rust-pilot/`.
+3. **3D Printing / CAD Constraints (`docs/specs/07-fdm-printing.md`, `docs/specs/rwc-module-standard-v2-draft.zh.md` §2.8)**:
+   - Target an ordinary desktop FDM printer: **`0.4 mm` nozzle**, `0.2 mm` layer height, PLA or PETG, wall thickness `>= 1.2 mm` structural (`2.0 mm` housing recommended), overhangs `<= 45°`, **`0.00 g` auto-support target**, fits `<= 220 × 220 mm` bed, watertight STL (`is_watertight=True`).
+   - On v2 8-contact magnetic modules (`R-X19`, `R-X20`), printed shells hold components only and **never** act as stop datum or contact height reference (PCB + metal standoffs/pins govern contact geometry; B-side housing sits recessed `>= 0.1 mm`).
+4. **KiCad 10 Schematics (`hardware/humanoid-a/electronics/`)**:
+   - Projects use KiCad 10 (`version 20260306`). Do **not** hand-edit `.kicad_sch` files generated by `hardware/humanoid-a/electronics/<board>/tools/build.py` scripts; update the generator and re-run `hardware/humanoid-a/electronics/<board>/tools/verify_sch.py`.
+   - Maintain **`0 / 0 TBD-PINOUT`** and **`kicad-cli sch erc --severity-all --exit-code-violations` = `0 errors, 0 warnings`**. Never leave `.kicad_prl` sidecars in git.
+5. **Frontend Quality Gates (`.github/workflows/ci.yml`)**:
+   - Zero `mock` / `MOCK` / `fake` / `dummy` strings or `alert(` calls in `frontend/app/**/*.{ts,tsx}` (outside test files).
+6. **Cleanliness, Licensing & DCO (`CONTRIBUTING.md`, `LICENSING.md`)**:
+   - Leave zero `__pycache__`, `.pyc`, `.DS_Store`, `.kicad_prl`, or local absolute machine paths.
+   - Sign off every commit with DCO (`git commit -s`, Conventional Commits). Preserve directory-specific licenses in `LICENSING.md`.
+
+---
+
+## 4. Exact Local Verification Commands
+
+Run the matching checks from the repository root before opening a PR (always pass `-B` to `python3` to avoid `__pycache__` pollution):
+
+```sh
+# 1. Agent-native layer & v2 module template
+python3 -B scripts/verify_agent_layer.py
+python3 -B hardware/modules/_template/verify_module.py --template
+
+# 2. H1A electronics, URDF/MJCF kinematics, CAD packages & trade-off physics
+python3 -B hardware/humanoid-a/electronics/verify_all.py
+python3 -B hardware/humanoid-a/description/generate_description.py --check
+python3 -B hardware/humanoid-a/description/verify_description.py
+python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
+python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
+python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
+python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
+
+# 3. H1A Python software & all 4 C++17 host-tested firmwares
+ruff check software/humanoid-a
+sh software/humanoid-a/tests/run_all.sh
+
+# 4. Rust deterministic control stack (rwc-pilot)
+python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check
+ruff check --no-cache software/rust-pilot/scripts
+cargo fmt --manifest-path software/rust-pilot/Cargo.toml --all -- --check
+cargo clippy --manifest-path software/rust-pilot/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked
+
+# 5. Taste-module unified signal layer
+python3 -B hardware/taste-module/signal/test_flavor_signal.py
+
+# 6. Frontend (when modifying frontend/)
+cd frontend && npm run lint && npx tsc --noEmit && npm test && npm run build
+```
+
+---
+
+## 5. How to Pick Up Work
+
+1. Read [`AGENT_TASKS.json`](AGENT_TASKS.json) and select an `"open"` task (filter `"requires_physical_hardware": false` for pure software/CAD/schematic/firmware-port work).
+2. Follow the end-to-end closed-loop workflow in [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md).
+3. If creating a new v2 plug-in module, start from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) and validate with `hardware/modules/_template/verify_module.py`.
