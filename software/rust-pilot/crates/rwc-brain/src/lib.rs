@@ -9,6 +9,7 @@ pub mod backend;
 pub mod bridge;
 pub mod camera;
 pub mod compat;
+pub mod foxglove_ws;
 pub mod gate;
 pub mod gemini;
 pub mod governance;
@@ -37,6 +38,12 @@ pub use camera::{
     SIM_CAM_HEIGHT, SIM_CAM_WIDTH,
 };
 pub use compat::{OpenAiCompatBackend, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL};
+pub use foxglove_ws::{
+    build_advertise_json, build_server_info_json, decode_foxglove_message_data,
+    encode_foxglove_message_data, run_sim_mcap_check, FoxgloveWsError, FoxgloveWsServer,
+    SimMcapCheckReport, DEFAULT_FOXGLOVE_HZ, DEFAULT_FOXGLOVE_WS_BIND, FOXGLOVE_OP_MESSAGE_DATA,
+    FOXGLOVE_SUBPROTOCOL, MAX_FOXGLOVE_CLIENTS,
+};
 pub use gate::{DropReason, FrameDiffConfig, FrameDiffGate, GateDecision, GateReason};
 pub use gemini::{
     GeminiLiveBackend, GeminiLiveSession, GeminiServerEvent, DEFAULT_GEMINI_CONNECT_TIMEOUT,
