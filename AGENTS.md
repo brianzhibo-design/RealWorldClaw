@@ -12,7 +12,7 @@
 - **Zero physical prototypes** have been printed, fabricated, assembled, weighed, or energized.
 - **Zero safety certification** is claimed anywhere in this repository.
 - Every subsystem in [`hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md`](hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md) is currently **`<= Level 2`** (maturity scale `0–4`).
-- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **schematic-only** (`0/0 TBD-PINOUT`, `0e/0w` ERC) — **no routed Gerber/PnP files; never claim they are fabrication-ready**.
+- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **unrouted** (`0/0 TBD-PINOUT`, `0e/0w` ERC; the `11/11` H1A `.kicad_pcb` files are `UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION` with 0 tracks/vias/zones) — **no Gerber/PnP files; never claim they are fabrication-ready**.
 - All firmware (`h-core`, `head-display`, `hand-v1`, `guard-board`) and control stacks (`rwc_h1a`, `rwc-pilot`) are verified in **host simulation / protocol loopback only** — never on real ESP32-S3, RP2040, STM32G030, or Feetech servos.
 - **Never fabricate** hardware test results, bench measurements, current draws, or real-world weights. Tag design numbers clearly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
 
@@ -27,7 +27,7 @@
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) | Open **v2.0-draft.3** 8-contact magnetic interface spec + [`tools/spec-calc/README.md`](tools/spec-calc/README.md) | CC BY 4.0 |
 | [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`) for new v2 plug-in modules | CERN-OHL-W-2.0 |
 | [`hardware/core-board/README.md`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic | CERN-OHL-W-2.0 (`lib/RWC_Core.kicad_sym` CC BY-SA 4.0) |
-| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `BRINGUP-001`), BOM, physics calc, URDF/MJCF [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
+| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics calc, URDF/MJCF [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects (`10/10` PDFs, `11/11` unrouted starter PCBs, [`DFM-READINESS-001.md`](hardware/humanoid-a/electronics/DFM-READINESS-001.md)) | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
 | [`hardware/taste-module/README.md`](hardware/taste-module/README.md) | P1 salinity probe, C1 capsule, G1 smell head, KiCad `probe-board`, unified [`signal/`](hardware/taste-module/signal/README.md) layer | CERN-OHL-W-2.0 |
 | [`software/humanoid-a/README.md`](software/humanoid-a/README.md) | Python stdlib `rwc_h1a` daemon/CLI/MCP bridge, 4 C++17 host-tested firmwares, 7 H1A manifests, 5 manuals, runtime operate skill (`software/humanoid-a/skill/SKILL.md`) | Apache-2.0 |
 | [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`) | Apache-2.0 |
@@ -68,12 +68,16 @@ Run the matching checks from the repository root before opening a PR (always pas
 python3 -B scripts/verify_agent_layer.py
 python3 -B hardware/modules/_template/verify_module.py --template
 
-# 2. H1A electronics, URDF/MJCF kinematics, CAD packages & trade-off physics
+# 2. H1A electronics, starter PCB templates, DFM, URDF/MJCF, conventions, CAD packages & trade-off physics
 python3 -B hardware/humanoid-a/electronics/verify_all.py
+python3 -B hardware/humanoid-a/electronics/verify_pcb_templates.py
+python3 -B hardware/humanoid-a/electronics/check_dfm_bom.py --check
 python3 -B hardware/humanoid-a/description/generate_description.py --check
 python3 -B hardware/humanoid-a/description/verify_description.py
+python3 -B hardware/humanoid-a/description/verify_conventions.py --check
 python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
 python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
+python3 -B hardware/humanoid-a/calib-jig/verify_calib_jig.py
 python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
 python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
 

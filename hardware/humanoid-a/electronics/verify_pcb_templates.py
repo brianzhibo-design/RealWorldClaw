@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Verify RWC-H1A Priority-5 unrouted mechanical starter KiCad 10 PCB templates.
+"""Verify all 11 RWC-H1A unrouted mechanical starter KiCad 10 PCB templates (10/10 projects).
+
+Covers all 11 starter boards across all 10 H1A electronics projects:
+  - Priority 6: port-board-a, port-board-b, core-board-h, power-board, arm-board, guard-board
+  - Remaining 5: head-board, base-board-a, hand-p1-board, hand-v1-board, passive-id-board
 
 Pure Python standard-library verifier (CI-ready without KiCad installed).
 Pass --kicad to additionally run live `kicad-cli pcb drc --severity-all --format json`
@@ -64,6 +68,7 @@ class BoardSpec:
     holes: tuple[HoleSpec, ...]
     expected_fab_tokens: tuple[str, ...]
     multi_out: bool = False  # True if generator uses --out-dir instead of --out
+    compact_silk: bool = False  # True for 10x10 mm board where 0.8 mm F.SilkS fits compact UNROUTED/NO FAB
 
 
 SPECS: tuple[BoardSpec, ...] = (
@@ -176,6 +181,83 @@ SPECS: tuple[BoardSpec, ...] = (
             HoleSpec("H4", "np_thru_hole", "circle", 3.20, 3.20, 56.0, 46.0),
         ),
         expected_fab_tokens=("J1 GH7P", "J2 USB", "SW1", "JC1", "JC2", "JH1", "JH4"),
+    ),
+    BoardSpec(
+        board_dir="head-board",
+        stem="head-board",
+        outline_kind="rect",
+        width=50.0,
+        height=40.0,
+        thickness=1.6,
+        copper_layers=4,
+        provisional=False,
+        holes=(
+            HoleSpec("H1", "np_thru_hole", "circle", 2.70, 2.70, 4.0, 4.0),
+            HoleSpec("H2", "np_thru_hole", "circle", 2.70, 2.70, 46.0, 4.0),
+            HoleSpec("H3", "np_thru_hole", "circle", 2.70, 2.70, 4.0, 36.0),
+            HoleSpec("H4", "np_thru_hole", "circle", 2.70, 2.70, 46.0, 36.0),
+        ),
+        expected_fab_tokens=("J1A MF6P", "J1B GH8P", "J2 PH3P", "J3 GH4P", "J4 GH4P", "J5 GH4P", "U4"),
+    ),
+    BoardSpec(
+        board_dir="base-board-a",
+        stem="base-board-a",
+        outline_kind="rect",
+        width=60.0,
+        height=56.0,
+        thickness=1.6,
+        copper_layers=4,
+        provisional=False,
+        holes=(
+            HoleSpec("H1", "np_thru_hole", "circle", 3.20, 3.20, 4.0, 4.0),
+            HoleSpec("H2", "np_thru_hole", "circle", 3.20, 3.20, 56.0, 4.0),
+            HoleSpec("H3", "np_thru_hole", "circle", 3.20, 3.20, 4.0, 52.0),
+            HoleSpec("H4", "np_thru_hole", "circle", 3.20, 3.20, 56.0, 52.0),
+        ),
+        expected_fab_tokens=("J1A MF6P", "J1B GH8P", "J2A PH3P", "J3B PH3P", "J5 GH7P", "LSM6DSLTR"),
+    ),
+    BoardSpec(
+        board_dir="hand-p1-board",
+        stem="hand-p1-board",
+        outline_kind="rect",
+        width=36.0,
+        height=30.0,
+        thickness=1.6,
+        copper_layers=4,
+        provisional=True,
+        holes=(
+            HoleSpec("H1", "np_thru_hole", "circle", 2.20, 2.20, 3.5, 5.0),
+            HoleSpec("H2", "np_thru_hole", "circle", 2.20, 2.20, 3.5, 25.0),
+        ),
+        expected_fab_tokens=("J1A MF6P", "J1B GH8P", "J2 PH3P", "J3 GH4P", "NAU7802"),
+    ),
+    BoardSpec(
+        board_dir="hand-v1-board",
+        stem="hand-v1-board",
+        outline_kind="rect",
+        width=20.0,
+        height=26.0,
+        thickness=1.6,
+        copper_layers=4,
+        provisional=True,
+        holes=(
+            HoleSpec("H1", "np_thru_hole", "circle", 2.20, 2.20, 2.5, 2.5),
+            HoleSpec("H2", "np_thru_hole", "circle", 2.20, 2.20, 17.5, 23.5),
+        ),
+        expected_fab_tokens=("J1A MF6P", "J1B GH8P", "XGZP6847A", "VAC", "J2/J3", "J4"),
+    ),
+    BoardSpec(
+        board_dir="passive-id-board",
+        stem="passive-id-board",
+        outline_kind="rect",
+        width=10.0,
+        height=10.0,
+        thickness=1.6,
+        copper_layers=2,
+        provisional=False,
+        compact_silk=True,
+        holes=(),
+        expected_fab_tokens=("J1 6P", "DS28E07", "J2 T1", "UGND"),
     ),
 )
 
@@ -499,16 +581,28 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
     silk_blob = " ".join(layer_texts["F.SilkS"]).upper()
     cmts_blob = " ".join(layer_texts["Cmts.User"]).upper()
     fab_blob = " ".join(layer_texts["F.Fab"]).upper()
+    dwgs_blob = " ".join(layer_texts["Dwgs.User"]).upper()
 
     for phrase in ("UNROUTED MECHANICAL TEMPLATE", "NOT FOR FABRICATION"):
-        if phrase not in silk_blob:
-            errs.append(f"F.SilkS missing required warning phrase: {phrase!r}")
         if phrase not in cmts_blob:
             errs.append(f"Cmts.User missing required warning phrase: {phrase!r}")
+
+    if spec.compact_silk:
+        for tok in ("UNROUTED", "NO FAB"):
+            if tok not in silk_blob:
+                errs.append(f"Compact F.SilkS missing required warning token: {tok!r}")
+    else:
+        for phrase in ("UNROUTED MECHANICAL TEMPLATE", "NOT FOR FABRICATION"):
+            if phrase not in silk_blob:
+                errs.append(f"F.SilkS missing required warning phrase: {phrase!r}")
 
     if spec.provisional:
         if "PROV" not in silk_blob or "PROVISIONAL" not in cmts_blob:
             errs.append("Provisional board missing PROVISIONAL stamp on F.SilkS / Cmts.User")
+
+    if spec.stem == "base-board-a":
+        if "+X RIGHT" not in dwgs_blob or "+Y FWD" not in dwgs_blob:
+            errs.append("base-board-a missing IMU +X RIGHT / +Y FWD orientation markers on Dwgs.User")
 
     # Verify non-empty F.Fab and F.CrtYd keepout shapes
     crtyd_count = 0

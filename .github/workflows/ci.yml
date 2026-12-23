@@ -210,7 +210,7 @@ jobs:
           RWC_CORE_HOST_BIN=/tmp/core-host-build/core_host \
             cargo test --manifest-path software/rust-pilot/Cargo.toml \
             -p rwc-core --locked -- --ignored hcore_crosscheck --nocapture
-      - name: Run offline simulation, loopback, brain-gate, calibration, policy, replay, and LeRobot v3.0 CLI smokes
+      - name: Run offline simulation, loopback, brain-gate, calibration, policy, replay, bridge, OpenPI, MCAP, safety, and LeRobot v3.0 CLI smokes
         run: |
           cargo build --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
           PILOT=software/rust-pilot/target/debug/rwc-pilot
@@ -223,6 +223,10 @@ jobs:
           "$PILOT" --sim-calibrate-bench --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["motor_id_reassign_ok"] is True and d["drift_detected_after_shift"] is True and d["nau7802_sanity_rejects_bad_inputs"] is True and d["hand_p1_blob"]["roundtrip_verified"] is True, d'
           "$PILOT" --sim-policy-loopback --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["schema_mismatch_rejected"] is True and d["jump_clamped_ok"] is True and d["timeout_hold_triggered"] is True and d["estop_flushed_queue"] is True, d'
           "$PILOT" --sim-replay-check --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["corruption_rejected"] is True and d["replay"]["bit_identical_trajectory"] is True and d["replay"]["estop_verified"] is True and d["disarm_smoothly"]["success"] is True and d["disarm_smoothly"]["estop_override_verified"] is True, d'
+          "$PILOT" --sim-bridge-loopback --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["urdf_joints_matched"] is True and d["read_only_denied"] is True and d["stale_seq_rejected"] is True and d["deadman_stop_triggered"] is True and d["estop_immediate_ok"] is True and d["max_telemetry_bytes"]<=2048, d'
+          "$PILOT" --sim-openpi-loopback --policy-protocol openpi-ws --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["remote_blocked_without_opt_in"] is True and d["healthz_ok"] is True and d["server_verified_obs_shapes"] is True and d["jump_clamped_ok"] is True and d["text_error_caught_gracefully"] is True and d["hold_fallback_triggered"] is True, d'
+          "$PILOT" --sim-mcap-check --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["corruption_rejected"] is True and d["foxglove_ws_readonly_caps_empty"] is True and d["foxglove_ws_readonly_publish_rejected"] is True and d["foxglove_ws_urdf_joints_matched"] is True and d["foxglove_ws_advertised_channels"]==5, d'
+          "$PILOT" --sim-safety-bench --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["lease_split_brain_denied"] is True and d["lease_human_preempt_ok"] is True and d["lease_estop_revoked_ok"] is True and d["term_bad_orientation_6deg_hard_stop"] is True and d["term_lost_connection_200ms_soft_hold"] is True and d["term_topology_hotswap_lockout_port"]==5 and d["term_topology_ack_clears_lockout"] is True and d["ramp_direct_zero_to_active_blocked"] is True and d["ramp_damped_to_active_zero_jump_deg"]==0.0 and d["ramp_estop_immediate_and_confirm_gated"] is True, d'
           rm -rf /tmp/ci-lerobot
           "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
           python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2, d'
@@ -236,28 +240,43 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install ruff and lint hardware verification tools
+      - name: Install ruff and lint hardware and agent verification tools
         run: |
           pip install ruff==0.15.10
           ruff check --no-cache \
             hardware/humanoid-a/electronics/verify_all.py \
+            hardware/humanoid-a/electronics/verify_pcb_templates.py \
+            hardware/humanoid-a/electronics/check_dfm_bom.py \
             hardware/humanoid-a/electronics/*/tools \
             hardware/humanoid-a/description \
             hardware/humanoid-a/bench-stage0 \
             hardware/humanoid-a/bumper-ring \
+            hardware/humanoid-a/calib-jig \
             hardware/humanoid-a/calc/arm_tradeoff.py \
-            hardware/humanoid-a/calc/status_conflicts.py
+            hardware/humanoid-a/calc/status_conflicts.py \
+            hardware/modules/_template/verify_module.py \
+            scripts/verify_agent_layer.py
       - name: Verify all 10 schematic drafts and harness coverage
         run: python3 -B hardware/humanoid-a/electronics/verify_all.py
-      - name: Verify URDF/MJCF determinism and 4-way geometry parity
+      - name: Verify all 11 unrouted starter PCB templates and 10-board DFM/BOM readiness
+        run: |
+          python3 -B hardware/humanoid-a/electronics/verify_pcb_templates.py
+          python3 -B hardware/humanoid-a/electronics/check_dfm_bom.py --check
+      - name: Verify URDF/MJCF determinism, 4-way geometry parity, and physical conventions
         run: |
           python3 -B hardware/humanoid-a/description/generate_description.py --check
           python3 -B hardware/humanoid-a/description/verify_description.py
-      - name: Verify Stage-0 bench and bumper-ring CAD/BOM packages
+          python3 -B hardware/humanoid-a/description/verify_conventions.py --check
+      - name: Verify Stage-0 bench, bumper-ring, and arm zeroing jig CAD/BOM packages
         run: |
           python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
           python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
+          python3 -B hardware/humanoid-a/calib-jig/verify_calib_jig.py
       - name: Verify arm trade-off physics and STATUS-001 conflict audit
         run: |
           python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
           python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
+      - name: Verify Agent-Native contributor layer and v2 magnetic module template
+        run: |
+          python3 -B hardware/modules/_template/verify_module.py --template
+          python3 -B scripts/verify_agent_layer.py
