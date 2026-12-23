@@ -242,10 +242,11 @@ python3 -B scripts/lerobot_to_parquet.py ./rwc-h1a-sim-dataset --check
 python3 -B scripts/lerobot_to_parquet.py ./rwc-h1a-sim-dataset --out ./rwc-h1a-sim-parquet  # requires pyarrow
 ```
 
-Verify the brain-agnostic async action-chunk policy execution loop (`HttpPolicyClient` + `ActionQueue` with schema handshake, temporal chunk splicing, `max_relative_target` jump clamping, server-stall `hold()` fail-safe, and E-STOP queue flush) offline over `127.0.0.1`:
+Verify the brain-agnostic async action-chunk policy execution loop (`HttpPolicyClient` + `ActionQueue` with schema handshake, temporal chunk splicing, `max_relative_target` jump clamping, server-stall `hold()` fail-safe, and E-STOP queue flush) OR the native pure-Rust **OpenPI (`pi0` / `pi0.5`) WebSocket + `msgpack_numpy`** client (`--policy-protocol openpi-ws`, zero Python/JAX) offline over `127.0.0.1`:
 
 ```bash
 ./target/release/rwc-pilot --sim-policy-loopback --json
+./target/release/rwc-pilot --sim-openpi-loopback --policy-protocol openpi-ws --json
 ```
 
 ### 9. Verify & Cross-Check

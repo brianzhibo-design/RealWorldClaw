@@ -18,12 +18,12 @@ use std::time::{Duration, Instant};
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
     export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
-    run_policy_loopback_smoke, AuditLogger, BrainLoopbackReport, BridgeLoopbackReport,
-    FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport,
-    LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, PermissionMode,
-    PolicyLoopbackReport, UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ,
-    DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
-    DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
+    run_openpi_loopback_smoke, run_policy_loopback_smoke, AuditLogger, BrainLoopbackReport,
+    BridgeLoopbackReport, FfmpegCameraSource, GeminiLiveBackend, LeRobotExportConfig,
+    LeRobotExportReport, LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend,
+    OpenAiTerraBackend, OpenPiLoopbackReport, PermissionMode, PolicyLoopbackReport, PolicyProtocol,
+    UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS,
+    DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
     format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
@@ -66,6 +66,23 @@ impl From<LeRobotVersionArg> for LeRobotVersion {
         match v {
             LeRobotVersionArg::V2 => Self::V2,
             LeRobotVersionArg::V3 => Self::V3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum PolicyProtocolArg {
+    #[value(name = "http")]
+    Http,
+    #[value(name = "openpi-ws")]
+    OpenPiWs,
+}
+
+impl From<PolicyProtocolArg> for PolicyProtocol {
+    fn from(p: PolicyProtocolArg) -> Self {
+        match p {
+            PolicyProtocolArg::Http => Self::Http,
+            PolicyProtocolArg::OpenPiWs => Self::OpenPiWs,
         }
     }
 }
@@ -191,6 +208,14 @@ struct Cli {
     /// Run offline 127.0.0.1 HTTP action-chunk policy loopback proof (schema check, temporal chunk splice, max_relative_target jump clamp, timeout hold(), and E-STOP queue flush).
     #[arg(long)]
     sim_policy_loopback: bool,
+
+    /// Run offline 127.0.0.1 OpenPI (`pi0`/`pi0.5`) WebSocket + `msgpack_numpy` loopback proof (/healthz, metadata, [25]+[240,320,3] -> [8,17] chunk, jump clamp, Text error -> Hold).
+    #[arg(long)]
+    sim_openpi_loopback: bool,
+
+    /// External policy server transport protocol (`http` JSON chunk server or `openpi-ws` binary msgpack_numpy WebSocket).
+    #[arg(long, value_enum, default_value_t = PolicyProtocolArg::Http)]
+    policy_protocol: PolicyProtocolArg,
 
     /// Record a simulated pick + E-STOP episode to binary `.rwcrec`, verify deterministic replay parity + CRC-32 corruption rejection, check `DisarmSmoothly`, and emit `Vetbook` snapshot.
     #[arg(long)]
@@ -538,6 +563,35 @@ fn format_brain_loopback_report(r: &BrainLoopbackReport) -> String {
         r.gemini_loopback_ok,
         r.gemini_tool_executed,
         r.final_face,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
+fn format_openpi_loopback_report(r: &OpenPiLoopbackReport) -> String {
+    format!(
+        "rwc-pilot --sim-openpi-loopback — {}\n\
+         remote_blocked={}  healthz={}  metadata_model={} (dim={}, horizon={})\n\
+         obs_shapes_verified={}  chunks={}  executed_steps={}  right_arm_moved={:.2} deg  infer_ms={:?}\n\
+         jump_clamped_ok={} (axes={}, max_delta={:.2}/{:.1} deg)  text_error_caught={}  hold_fallback={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.remote_blocked_without_opt_in,
+        r.healthz_ok,
+        r.metadata_model,
+        r.metadata_action_dim,
+        r.metadata_action_horizon,
+        r.server_verified_obs_shapes,
+        r.chunks_received,
+        r.executed_steps,
+        r.right_arm_moved_deg,
+        r.server_infer_ms,
+        r.jump_clamped_ok,
+        r.clamped_axes_on_jump,
+        r.max_applied_delta_deg,
+        r.max_relative_target_deg,
+        r.text_error_caught_gracefully,
+        r.hold_fallback_triggered,
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
     )
@@ -1047,8 +1101,29 @@ fn main() -> ExitCode {
         }
     }
 
+    if cli.sim_openpi_loopback {
+        let _proto: PolicyProtocol = cli.policy_protocol.into();
+        let report = run_openpi_loopback_smoke();
+        if cli.json {
+            match serde_json::to_string_pretty(&report) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize OpenPI loopback report: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            print!("{}", format_openpi_loopback_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
     if cli.sim_policy_loopback {
-        let _ = (&cli.policy_url, cli.policy_timeout_ms);
+        let _ = (&cli.policy_url, cli.policy_timeout_ms, cli.policy_protocol);
         let report = run_policy_loopback_smoke();
         if cli.json {
             match serde_json::to_string_pretty(&report) {
@@ -1489,6 +1564,9 @@ mod tests {
         let pol = Cli::try_parse_from([
             "rwc-pilot",
             "--sim-policy-loopback",
+            "--sim-openpi-loopback",
+            "--policy-protocol",
+            "openpi-ws",
             "--json",
             "--policy-url",
             "http://127.0.0.1:9000/predict",
@@ -1496,7 +1574,11 @@ mod tests {
             "300",
         ])
         .unwrap();
-        assert!(pol.sim_policy_loopback && pol.json);
+        assert!(pol.sim_policy_loopback && pol.sim_openpi_loopback && pol.json);
+        assert_eq!(
+            PolicyProtocol::from(pol.policy_protocol),
+            PolicyProtocol::OpenPiWs
+        );
         assert_eq!(pol.policy_url, "http://127.0.0.1:9000/predict");
         assert_eq!(pol.policy_timeout_ms, 300);
 

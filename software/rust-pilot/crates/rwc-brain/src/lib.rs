@@ -15,6 +15,7 @@ pub mod governance;
 pub mod lerobot;
 pub mod loopback;
 pub mod mcp;
+pub mod openpi;
 pub mod policy;
 pub mod skydive;
 pub mod terra;
@@ -54,6 +55,12 @@ pub use loopback::{run_brain_loopback_smoke, BrainLoopbackReport};
 pub use mcp::{
     dynamic_tool_schemas, parse_tool_command, McpConfig, McpServer, TokenBucket, MAX_REQUEST_BYTES,
     SUPPORTED_MCP_VERSIONS,
+};
+pub use openpi::{
+    run_openpi_loopback_smoke, OpenPiClient, OpenPiError, OpenPiImageRgb, OpenPiInferenceResult,
+    OpenPiLoopbackReport, OpenPiMetadata, OpenPiObservation, OpenPiServerTiming, OpenPiSession,
+    PolicyProtocol, DEFAULT_OPENPI_CONNECT_TIMEOUT, DEFAULT_OPENPI_IO_TIMEOUT,
+    DEFAULT_OPENPI_WS_URL, MAX_OPENPI_FRAME_BYTES, OPENPI_API_KEY_ENV,
 };
 pub use policy::{
     apply_action_to_controller, run_policy_loopback_smoke, ActionChunk, ActionQueue,
