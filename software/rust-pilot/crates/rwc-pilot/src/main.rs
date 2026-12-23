@@ -30,10 +30,10 @@ use rwc_brain::{
 use rwc_core::{
     export_sim_mcap, format_report, generate_id_blob, list_serial_ports, run_benchmark,
     run_sim_calibrate_bench, run_sim_demo_pick, run_sim_feetech_bench,
-    run_sim_replay_check_with_output, rwcrec_to_mcap, BinaryReplayer, BrainKind, CalibBenchReport,
-    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, McapExportReport, PilotRuntime,
-    RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport, SimTransport, SubprocessTransport,
-    Transport, DEFAULT_HZ,
+    run_sim_replay_check_with_output, run_sim_safety_bench, rwcrec_to_mcap, BinaryReplayer,
+    BrainKind, CalibBenchReport, ControlCommand, Controller, DemoPickReport, FeetechBenchReport,
+    McapExportReport, PilotRuntime, RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport,
+    SimSafetyBenchReport, SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
@@ -280,6 +280,10 @@ struct Cli {
         default_missing_value = DEFAULT_FOXGLOVE_WS_BIND
     )]
     foxglove_ws: Option<String>,
+
+    /// Run offline safety-hardening bench verifying `ControlLease` exclusivity, 5 pure `terminations` predicates (`6.0 deg` tilt, `200 ms` timeout, joint limits, `9.9 V`/`9.0 V` battery, `manifest_digest` hot-swap lock), and `ZeroTorque -> DampedHold -> Active` zero-jump sync.
+    #[arg(long)]
+    sim_safety_bench: bool,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -788,6 +792,34 @@ fn format_sim_mcap_check_report(r: &SimMcapCheckReport) -> String {
         r.foxglove_ws_joint_states_received,
         r.foxglove_ws_urdf_joints_matched,
         r.foxglove_ws_guard_scan_received,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
+fn format_safety_bench_report(r: &SimSafetyBenchReport) -> String {
+    format!(
+        "rwc-pilot --sim-safety-bench — {}\n\
+         lease: split_brain_denied={}  human_preempt={}  estop_revoked={}  ttl_expiry={}\n\
+         terminations: nominal={}  tilt_6deg={}  stale_200ms={}  joint_limit={}  battery_soft_crit={}  hotswap_port={:?}  ack_cleared={}\n\
+         safety_ramp: zero_to_active_blocked={}  damped_to_active_jump={:.3} deg  soft_fault_disarm={}  estop_confirm_gated={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.lease_split_brain_denied,
+        r.lease_human_preempt_ok,
+        r.lease_estop_revoked_ok,
+        r.lease_ttl_expiry_ok,
+        r.term_nominal_ok,
+        r.term_bad_orientation_6deg_hard_stop,
+        r.term_lost_connection_200ms_soft_hold,
+        r.term_joint_over_limit_hard_stop,
+        r.term_battery_soft_and_critical_ok,
+        r.term_topology_hotswap_lockout_port,
+        r.term_topology_ack_clears_lockout,
+        r.ramp_direct_zero_to_active_blocked,
+        r.ramp_damped_to_active_zero_jump_deg,
+        r.ramp_soft_fault_and_smooth_disarm_ok,
+        r.ramp_estop_immediate_and_confirm_gated,
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
     )
@@ -1373,6 +1405,26 @@ fn main() -> ExitCode {
         }
     }
 
+    if cli.sim_safety_bench {
+        let report = run_sim_safety_bench();
+        if cli.json {
+            match serde_json::to_string_pretty(&report) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize safety bench report: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            print!("{}", format_safety_bench_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
     if cli.sim_replay_check {
         match run_sim_replay_check_with_output(cli.hz, cli.write_rwcrec.as_deref()) {
             Ok(report) => {
@@ -1910,5 +1962,8 @@ mod tests {
             fg_default.foxglove_ws.as_deref(),
             Some(DEFAULT_FOXGLOVE_WS_BIND)
         );
+
+        let sb = Cli::try_parse_from(["rwc-pilot", "--sim-safety-bench", "--json"]).unwrap();
+        assert!(sb.sim_safety_bench && sb.json);
     }
 }
