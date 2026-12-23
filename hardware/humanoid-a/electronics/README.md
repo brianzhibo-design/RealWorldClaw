@@ -6,20 +6,20 @@
 
 ## 整机电路板状态表
 
-| 电路板 | 整机/选配 | 目录 | 当前状态 | 备注 |
-|---|---|---|---|---|
-| **核心板 H**（H Core） | 整机 ×1 | [`core-board-h/`](core-board-h/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`H-draft-0.3`，9 页层次图，`0 TBD-PINOUT`） | 4 口通道 + `DET` 硬件锁存；急停第 2 路（`ESTOP_OK` 低即清零锁存）与 `RAIL12_OK` 监测；`TPS2557DRBR` / `TPS259824LNRGER`（2-EP + `PG` 门控）/ `TS3USB221DRCR` / `USB2514B-AEZC` / `SN74LVC1G126DBVR` / `ABM8` / `SMF15A` 全锁定；**无 PCB/Gerber/PnP** |
-| **电源板**（Power Board） | 整机 ×1 | [`power-board/`](power-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`P-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `3S3P 18650` 防反接/开关/急停 `SQJ409EP` ×3、双触点急停（`J3` 4 针）、`SS54`、`BZT52C12`、`SMF15A`、`INA219` `0x45`、双路独立 `TPS568230RJER`（8 A + 8 A，600 kHz FCCM，5.00 V）；**无 PCB/Gerber/PnP** |
-| A 面口板（4 层 2 oz 沉金） | 整机 ×6（+4 备） | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`AB-draft-0.2`，第 2 页，`0 TBD-PINOUT`） | `Omron D2F-01F`（`1=COM 2=NO 3=NC`）、`SMF15A`（Vishay `85881`）、`HA1–HA4` 悬空 `M3` 止位柱；1–15 脚位编号与 `PA1` 封装 XY 坐标在 PCB 布线时按机械 CAD 冻结；**首台打样最高优先级，无 PCB/Gerber/PnP** |
-| B 面三件套（焊盘板、电源焊盘板、凸边板） | 整机 ×6 套 | [`port-boards-ab/`](port-boards-ab/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`AB-draft-0.2`，第 3 页，`0 TBD-PINOUT`） | 1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边（0 网络）；`DET` 直接地；可选 `DNP` `DS28E07P+`（TSOC-6，`1=GND 2=IO 3–6=NC`）；`PB1` 封装 XY 坐标临时；**无 PCB/Gerber/PnP** |
-| **头部板**（Head Board） | 整机 ×1 | [`head-board/`](head-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`HD-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `50×40 mm`（`F30`）；`USB2514B-AEZC` 完整 37 脚（`DN1=OV2735`、`DN2=LCD-2.8`、`DN3=USB TO AUDIO`、`~OCS1..4` 上拉）、`ABM8`（27 pF）、`S7/S8` 总线、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
-| **臂板**（Arm Board） | 整机 ×2 | [`arm-board/`](arm-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`A-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `30×56 mm`（冻结 `F32` `48.0 mm` 孔距）；腕口 `TPS259824LNRGER`（4.01 A，2-EP + `U16`/`Q1` `PG` 门控）/`TPS2557DRBR`（1.35 A nom）/`TS3USB221DRCR`、组合预断门控、`TCA9534PWR`（`0x20`）、`USB2514B-AEZC`、`DS28E07P+`；**无 PCB/Gerber/PnP** |
-| **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`BA-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、ST `LSM6DSLTR`（LGA-14L，I²C `0x6A`，`WHO_AM_I=0x6A`，`core.cpp:1102–1103`）、感知主板接口 `J5`（`W54`，`GH1.25-7P`，5 V 预算 800 / 1100 mA 含感知主板）、可选 `DNP` `DN4` USB、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
-| **夹爪板（P1）**（Hand P1 Board） | 整机 ×2 | [`hand-p1-board/`](hand-p1-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`P1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `S6` 夹爪舵机、Nuvoton `NAU7802SGI` 24 位 ADC（SOP-16 真实 16 脚，`0x2A`，**须接 2 kg 称重梁**）、无外部 NTC（温度读 `S6` 内部 `0x3F`）、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
-| **V1 吸盘手控制板**（Hand V1 Board） | 选配 ×1 | [`hand-v1-board/`](hand-v1-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`V1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | ST `STM32G030F6P6` 智能模块 MCU（I²C1 `0x40` + 私有 I²C2 AF6 `INA219` `0x45`，**固件尚未入库**）、370 泵 + **常开**电磁阀 `AO3400A`（`1G/2S/3D`）+ `SS34`（`100 kΩ` 下拉断电泄压）、`XGZP6847A` 真空传感器、NTC、`DS28E07P+`；**无 PCB/Gerber/PnP** |
-| **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`），`DS28E07P+` TSOC-6 + 原创 6 焊盘边缘封装；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；固件 `wrist_needs_12v`（`core.cpp:77,985,1291,1417`）保持腕口 `12 V` 断开，仍建议 `B2` 物理绝缘；**无 PCB/Gerber/PnP** |
-| **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`），`RWC_Passive_ID` 符号库与封装保持纯 **CERN-OHL-W-2.0**；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；**无 PCB/Gerber/PnP** |
-| **感知系统**（Guard Board） | 整机 ×1 套 | [`guard-board/`](guard-board/README.md) | **KiCad 10.0.9 ERC 0e/0w**（`G-draft-0.1`，3 页，`0 TBD-PINOUT`） | 感知主板 ×1（`RP2040`，腰口 I²C 从机 `0x30`）、领圈半环 ×2（`TCA9548A` + 共 12 只 `VL53L5CX` 小板）、边沿小板 ×8（`VL53L4CD`）、防撞圈 4 路闭合回路；两只传感器的引脚已对 ST 手册核过（`DS13754` Rev 2、`DS13812` Rev 8，前者不是最新版）；5 V 典型 0.60 A、最大 0.93 A（计算值）；**固件尚未编写，无 PCB/Gerber/PnP** |
+| 电路板 | 整机/选配 | 目录 | PDF 原理图 | 当前状态 | 备注 |
+|---|---|---|---|---|---|
+| **核心板 H**（H Core） | 整机 ×1 | [`core-board-h/`](core-board-h/README.md) | [9 页 PDF](core-board-h/exports/core-board-h-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`H-draft-0.3`，9 页层次图，`0 TBD-PINOUT`） | 4 口通道 + `DET` 硬件锁存；急停第 2 路（`ESTOP_OK` 低即清零锁存）与 `RAIL12_OK` 监测；`TPS2557DRBR` / `TPS259824LNRGER`（2-EP + `PG` 门控）/ `TS3USB221DRCR` / `USB2514B-AEZC` / `SN74LVC1G126DBVR` / `ABM8` / `SMF15A` 全锁定；**无 PCB/Gerber/PnP** |
+| **电源板**（Power Board） | 整机 ×1 | [`power-board/`](power-board/README.md) | [1 页 PDF](power-board/exports/power-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`P-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `3S3P 18650` 防反接/开关/急停 `SQJ409EP` ×3、双触点急停（`J3` 4 针）、`SS54`、`BZT52C12`、`SMF15A`、`INA219` `0x45`、双路独立 `TPS568230RJER`（8 A + 8 A，600 kHz FCCM，5.00 V）；**无 PCB/Gerber/PnP** |
+| A 面口板（4 层 2 oz 沉金） | 整机 ×6（+4 备） | [`port-boards-ab/`](port-boards-ab/README.md) | [3 页 PDF](port-boards-ab/exports/port-boards-ab-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`AB-draft-0.2`，第 2 页，`0 TBD-PINOUT`） | `Omron D2F-01F`（`1=COM 2=NO 3=NC`）、`SMF15A`（Vishay `85881`）、`HA1–HA4` 悬空 `M3` 止位柱；1–15 脚位编号与 `PA1` 封装 XY 坐标在 PCB 布线时按机械 CAD 冻结；**首台打样最高优先级，无 PCB/Gerber/PnP** |
+| B 面三件套（焊盘板、电源焊盘板、凸边板） | 整机 ×6 套 | [`port-boards-ab/`](port-boards-ab/README.md) | [3 页 PDF](port-boards-ab/exports/port-boards-ab-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`AB-draft-0.2`，第 3 页，`0 TBD-PINOUT`） | 1.0 mm 信号 + 1.6 mm 2 oz 电源 + 0.4 mm 凸边（0 网络）；`DET` 直接地；可选 `DNP` `DS28E07P+`（TSOC-6，`1=GND 2=IO 3–6=NC`）；`PB1` 封装 XY 坐标临时；**无 PCB/Gerber/PnP** |
+| **头部板**（Head Board） | 整机 ×1 | [`head-board/`](head-board/README.md) | [1 页 PDF](head-board/exports/head-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`HD-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `50×40 mm`（`F30`）；`USB2514B-AEZC` 完整 37 脚（`DN1=OV2735`、`DN2=LCD-2.8`、`DN3=USB TO AUDIO`、`~OCS1..4` 上拉）、`ABM8`（27 pF）、`S7/S8` 总线、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
+| **臂板**（Arm Board） | 整机 ×2 | [`arm-board/`](arm-board/README.md) | [1 页 PDF](arm-board/exports/arm-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`A-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `30×56 mm`（冻结 `F32` `48.0 mm` 孔距）；腕口 `TPS259824LNRGER`（4.01 A，2-EP + `U16`/`Q1` `PG` 门控）/`TPS2557DRBR`（1.35 A nom）/`TS3USB221DRCR`、组合预断门控、`TCA9534PWR`（`0x20`）、`USB2514B-AEZC`、`DS28E07P+`；**无 PCB/Gerber/PnP** |
+| **底盘板 A**（Base Board A） | 整机 ×1 | [`base-board-a/`](base-board-a/README.md) | [1 页 PDF](base-board-a/exports/base-board-a-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`BA-draft-0.3`，单页 A2，`0 TBD-PINOUT`） | `60×56 mm`（`A12`）；4 路星形并联轮舵机（`S11–S14`，单线 `1 Mbps` TTL，非双 UART）、ST `LSM6DSLTR`（LGA-14L，I²C `0x6A`，`WHO_AM_I=0x6A`，`core.cpp:1102–1103`）、感知主板接口 `J5`（`W54`，`GH1.25-7P`，5 V 预算 800 / 1100 mA 含感知主板）、可选 `DNP` `DN4` USB、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
+| **夹爪板（P1）**（Hand P1 Board） | 整机 ×2 | [`hand-p1-board/`](hand-p1-board/README.md) | [1 页 PDF](hand-p1-board/exports/hand-p1-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`P1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | `S6` 夹爪舵机、Nuvoton `NAU7802SGI` 24 位 ADC（SOP-16 真实 16 脚，`0x2A`，**须接 2 kg 称重梁**）、无外部 NTC（温度读 `S6` 内部 `0x3F`）、`DS28E07P+`、`SMF15A`；**无 PCB/Gerber/PnP** |
+| **V1 吸盘手控制板**（Hand V1 Board） | 选配 ×1 | [`hand-v1-board/`](hand-v1-board/README.md) | [1 页 PDF](hand-v1-board/exports/hand-v1-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`V1-draft-0.2`，单页 A2，`0 TBD-PINOUT`） | ST `STM32G030F6P6` 智能模块 MCU（I²C1 `0x40` + 私有 I²C2 AF6 `INA219` `0x45`，主机参考固件见 `software/humanoid-a/firmware/hand-v1/`，未上真片）、370 泵 + **常开**电磁阀 `AO3400A`（`1G/2S/3D`）+ `SS34`（`100 kΩ` 下拉断电泄压）、`XGZP6847A` 真空传感器、NTC、`DS28E07P+`；**无 PCB/Gerber/PnP** |
+| **T1 触控笔无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | [1 页 PDF](passive-id-board/exports/passive-id-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 G1 共板（`tool-t1` `0x1103`），`DS28E07P+` TSOC-6 + 原创 6 焊盘边缘封装；`T1` 变体贴装 `R1`/`J2` 将笔头接 `USB_GND`（非 `GND`）；固件 `wrist_needs_12v`（`core.cpp:77,985,1291,1417`）保持腕口 `12 V` 断开，仍建议 `B2` 物理绝缘；**无 PCB/Gerber/PnP** |
+| **G1 通用腕座无源识别小板** | 选配 ×1 | [`passive-id-board/`](passive-id-board/README.md) | [1 页 PDF](passive-id-board/exports/passive-id-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`PID-draft-0.2`，单页 A3，`0 TBD-PINOUT`） | `10×10 mm` 与 T1 共板（`tool-g1` `0x1104`），`RWC_Passive_ID` 符号库与封装保持纯 **CERN-OHL-W-2.0**；可选贴装 `U2`/`J3` 透传 USB 2.0（共享肩口 `1.2 A` 限流）；**无 PCB/Gerber/PnP** |
+| **感知系统**（Guard Board） | 整机 ×1 套 | [`guard-board/`](guard-board/README.md) | [3 页 PDF](guard-board/exports/guard-board-schematic.pdf) | **KiCad 10.0.9 ERC 0e/0w**（`G-draft-0.1`，3 页，`0 TBD-PINOUT`） | 感知主板 ×1（`RP2040`，腰口 I²C 从机 `0x30`）、领圈半环 ×2（`TCA9548A` + 共 12 只 `VL53L5CX` 小板）、边沿小板 ×8（`VL53L4CD`）、防撞圈 4 路闭合回路；两只传感器的引脚已对 ST 手册核过（`DS13754` Rev 2、`DS13812` Rev 8，前者不是最新版）；5 V 典型 0.60 A、最大 0.93 A（计算值）；主机参考固件见 `software/humanoid-a/firmware/guard-board/`（未上 RP2040 真片），**无 PCB/Gerber/PnP** |
 
 ## `TBD-PINOUT` 与 ERC 汇总（10 个工程）
 
@@ -39,13 +39,14 @@
 
 > 注：全部 10 个工程已清零所有 `TBD-PINOUT` 并通过实机 `kicad-cli 10.0.9` ERC（`0 errors, 0 warnings`）。`core-board-h` 的 4 条结构校验警告为 ESP32-S3 启动配置脚（`GPIO0`/`3`/`45`/`46`）人工核对提醒。**本目录仍为原理图阶段，不含任何 PCB 布线、Gerber 或贴片坐标文件。**
 
-## 统一校验
+## 统一校验与 PDF 导出
 
-默认模式为纯 Python 标准库一键校验（供 CI 无 KiCad 环境运行），校验全部 10 个工程的 `verify_sch.py`、残留 `__pycache__`/`.pyc`/`.DS_Store`、`LICENSING.md` 中英文双表登记状态、[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md) 对 `bom/cables.csv` 全部有效线束的覆盖率及本页与线束总表的相对链接；本机安装 KiCad 10+ 时可追加 `--erc` 同步对**全部 10 个工程**执行实机 `kicad-cli sch erc --severity-all --exit-code-violations`：
+默认模式为纯 Python 标准库一键校验（供 CI 无 KiCad 环境运行），校验全部 10 个工程的 `verify_sch.py`、10 份导出 PDF 原理图（存在性、`%PDF-`/`%%EOF` 与共 22 页页数）、残留 `__pycache__`/`.pyc`/`.DS_Store`/`.kicad_prl`、`LICENSING.md` 中英文双表登记状态、[`RWC-H1A-HARNESS-001_针到针线束总表.md`](RWC-H1A-HARNESS-001_针到针线束总表.md) 对 `bom/cables.csv` 全部有效线束的覆盖率及本页与线束总表的相对链接；本机安装 KiCad 10+ 时可追加 `--erc` 或 `--export-pdfs` 同步执行实机 ERC 与重新导出全部 10 份 PDF：
 
 ```sh
-python3 -B hardware/humanoid-a/electronics/verify_all.py        # CI 默认（纯 stdlib）
-python3 -B hardware/humanoid-a/electronics/verify_all.py --erc  # 追加 KiCad 10+ 实机 ERC（全部 10/10 工程）
+python3 -B hardware/humanoid-a/electronics/verify_all.py               # CI 默认（纯 stdlib，含 10/10 PDF 校验）
+python3 -B hardware/humanoid-a/electronics/verify_all.py --erc         # 追加 KiCad 10+ 实机 ERC（全部 10/10 工程）
+python3 -B hardware/humanoid-a/electronics/verify_all.py --export-pdfs # 用 KiCad 10+ 重新导出全部 10 份 PDF 并校验
 ```
 
 ## 跨板互连参考（已核对）
