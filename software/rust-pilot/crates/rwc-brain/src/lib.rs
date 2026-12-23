@@ -10,6 +10,7 @@ pub mod camera;
 pub mod compat;
 pub mod gate;
 pub mod gemini;
+pub mod governance;
 pub mod lerobot;
 pub mod loopback;
 pub mod mcp;
@@ -31,6 +32,7 @@ pub use gemini::{
     GeminiLiveBackend, GeminiLiveSession, GeminiServerEvent, DEFAULT_GEMINI_CONNECT_TIMEOUT,
     DEFAULT_GEMINI_IO_TIMEOUT, DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_WS_URL, GEMINI_API_KEY_ENV,
 };
+pub use governance::{redact_secrets, utc_now_iso8601, AuditEntry, AuditLogger, PermissionMode};
 pub use lerobot::{
     export_lerobot_dataset, extract_action_vector, extract_observation_state, EpisodeExportSummary,
     FeatureStats, LeRobotError, LeRobotExportConfig, LeRobotExportReport, LeRobotFrameRecord,
