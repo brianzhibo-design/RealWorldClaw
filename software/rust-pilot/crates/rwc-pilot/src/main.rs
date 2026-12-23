@@ -24,9 +24,9 @@ use rwc_brain::{
 };
 use rwc_core::{
     format_report, generate_id_blob, list_serial_ports, run_benchmark, run_sim_calibrate_bench,
-    run_sim_demo_pick, run_sim_feetech_bench, BrainKind, CalibBenchReport, ControlCommand,
-    Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits, SimTransport,
-    SubprocessTransport, Transport, DEFAULT_HZ,
+    run_sim_demo_pick, run_sim_feetech_bench, run_sim_replay_check, BrainKind, CalibBenchReport,
+    ControlCommand, Controller, DemoPickReport, FeetechBenchReport, PilotRuntime, SafetyLimits,
+    SimReplayCheckReport, SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
@@ -187,6 +187,10 @@ struct Cli {
     /// Run offline 127.0.0.1 HTTP action-chunk policy loopback proof (schema check, temporal chunk splice, max_relative_target jump clamp, timeout hold(), and E-STOP queue flush).
     #[arg(long)]
     sim_policy_loopback: bool,
+
+    /// Record a simulated pick + E-STOP episode to binary `.rwcrec`, verify deterministic replay parity + CRC-32 corruption rejection, check `DisarmSmoothly`, and emit `Vetbook` snapshot.
+    #[arg(long)]
+    sim_replay_check: bool,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -528,6 +532,35 @@ fn format_policy_loopback_report(r: &PolicyLoopbackReport) -> String {
         r.estop_flushed_queue,
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
+    )
+}
+
+fn format_replay_check_report(r: &SimReplayCheckReport) -> String {
+    format!(
+        "rwc-pilot --sim-replay-check — {}\n\
+         rwcrec_bytes={}  records_verified={}  bit_identical={}  max_joint_diff={:.2e} deg  max_force_diff={:.2e} N\n\
+         estop_verified={}  corruption_rejected={}\n\
+         disarm_smoothly: phase={:?}  peak_speed={:.2}/{:.1} deg/s  elapsed={:.2} s  estop_override={}  ok={}\n\
+         vetbook: total_events={}  recent_incidents={}  ring_capacity={}\n\
+         status={}\n",
+        r.mode,
+        r.recorded_bytes,
+        r.replay.records_verified,
+        r.replay.bit_identical_trajectory,
+        r.replay.max_joint_diff_deg,
+        r.replay.max_force_diff_n,
+        r.replay.estop_verified,
+        r.corruption_rejected,
+        r.disarm_smoothly.final_phase,
+        r.disarm_smoothly.peak_cmd_speed_deg_s,
+        r.disarm_smoothly.speed_cap_deg_s,
+        r.disarm_smoothly.elapsed_s,
+        r.disarm_smoothly.estop_override_verified,
+        r.disarm_smoothly.success,
+        r.vetbook.total_events_recorded,
+        r.vetbook.recent_incidents.len(),
+        r.vetbook.ring_capacity,
+        if r.success { "PASS" } else { "FAIL" },
     )
 }
 
@@ -934,6 +967,33 @@ fn main() -> ExitCode {
         };
     }
 
+    if cli.sim_replay_check {
+        match run_sim_replay_check(cli.hz) {
+            Ok(report) => {
+                if cli.json {
+                    match serde_json::to_string_pretty(&report) {
+                        Ok(s) => println!("{s}"),
+                        Err(e) => {
+                            eprintln!("rwc-pilot: failed to serialize replay report: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    print!("{}", format_replay_check_report(&report));
+                }
+                return if report.success {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                };
+            }
+            Err(e) => {
+                eprintln!("rwc-pilot: sim replay check failed: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+
     if cli.sim_brain_loopback {
         let report = run_brain_loopback_smoke();
         if cli.json {
@@ -1254,5 +1314,8 @@ mod tests {
         assert!(cal.sim_calibrate_bench && cal.json && cal.find_port);
         assert_eq!(cal.gen_id_blob.as_deref(), Some("hand-p1"));
         assert_eq!(cal.id_serial, 77);
+
+        let rep = Cli::try_parse_from(["rwc-pilot", "--sim-replay-check", "--json"]).unwrap();
+        assert!(rep.sim_replay_check && rep.json);
     }
 }

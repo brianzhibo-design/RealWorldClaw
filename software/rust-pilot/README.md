@@ -257,6 +257,12 @@ cargo clippy --workspace --all-targets --features rwc-pilot/gui,rwc-pilot/serial
 cargo test --workspace --locked
 cargo test -p rwc-core --features serial --lib --locked   # serial line over a pseudo terminal
 
+# Run deterministic binary .rwcrec replay, CRC corruption rejection, DisarmSmoothly, and Vetbook check:
+./target/release/rwc-pilot --sim-replay-check --json
+
+# Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
+python3 -B scripts/check_unwrap_budget.py --check
+
 # Against the real firmware logic, compiled for this computer (runs in real time, about 25 s):
 sh ../humanoid-a/firmware/h-core/build.sh
 RWC_CORE_HOST_BIN="$PWD/../humanoid-a/firmware/h-core/build-host/core_host" \
