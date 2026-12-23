@@ -191,6 +191,8 @@ jobs:
           fi
           pip install ruff==0.15.10
           ruff check --no-cache software/rust-pilot/scripts
+      - name: Enforce non-test unwrap/panic budget ratchet
+        run: python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check
       - name: Build C++ h-core host binary into /tmp
         run: |
           mkdir -p /tmp/core-host-build
@@ -208,17 +210,22 @@ jobs:
           RWC_CORE_HOST_BIN=/tmp/core-host-build/core_host \
             cargo test --manifest-path software/rust-pilot/Cargo.toml \
             -p rwc-core --locked -- --ignored hcore_crosscheck --nocapture
-      - name: Run offline simulation, loopback, brain-gate, and LeRobot v2 CLI smokes
+      - name: Run offline simulation, loopback, brain-gate, calibration, policy, replay, and LeRobot v3.0 CLI smokes
         run: |
           cargo build --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
           PILOT=software/rust-pilot/target/debug/rwc-pilot
           "$PILOT" --brain terra --check-brain-gate | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="gated" and d["allow_paid_api"] is False, d'
           "$PILOT" --brain gemini --check-brain-gate | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="gated" and d["allow_paid_api"] is False, d'
+          "$PILOT" --doctor --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] is True and all(g["locked"] for g in d["paid_api_gates"]), d'
           "$PILOT" --sim-demo-pick --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["blocks_in_bin"]==1 and d["peak_force_n"]<=8.0+1e-9, d'
           "$PILOT" --sim-brain-loopback --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["jpeg_valid"] is True and d["terra_loopback_ok"] is True and d["gemini_loopback_ok"] is True, d'
+          "$PILOT" --sim-feetech-bench --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["all_packets_valid"] is True and len(d["scanned_ids"])==6, d'
+          "$PILOT" --sim-calibrate-bench --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["motor_id_reassign_ok"] is True and d["drift_detected_after_shift"] is True and d["nau7802_sanity_rejects_bad_inputs"] is True and d["hand_p1_blob"]["roundtrip_verified"] is True, d'
+          "$PILOT" --sim-policy-loopback --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["schema_mismatch_rejected"] is True and d["jump_clamped_ok"] is True and d["timeout_hold_triggered"] is True and d["estop_flushed_queue"] is True, d'
+          "$PILOT" --sim-replay-check --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["success"] is True and d["corruption_rejected"] is True and d["replay"]["bit_identical_trajectory"] is True and d["replay"]["estop_verified"] is True and d["disarm_smoothly"]["success"] is True and d["disarm_smoothly"]["estop_override_verified"] is True, d'
           rm -rf /tmp/ci-lerobot
-          "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
-          python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["total_episodes"]==2, d'
+          "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
+          python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2, d'
           rm -rf /tmp/ci-lerobot /tmp/core-host-build
 
   electronics-verify:
@@ -229,9 +236,28 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install ruff and lint electronics tools
+      - name: Install ruff and lint hardware verification tools
         run: |
           pip install ruff==0.15.10
-          ruff check hardware/humanoid-a/electronics/verify_all.py hardware/humanoid-a/electronics/*/tools
+          ruff check --no-cache \
+            hardware/humanoid-a/electronics/verify_all.py \
+            hardware/humanoid-a/electronics/*/tools \
+            hardware/humanoid-a/description \
+            hardware/humanoid-a/bench-stage0 \
+            hardware/humanoid-a/bumper-ring \
+            hardware/humanoid-a/calc/arm_tradeoff.py \
+            hardware/humanoid-a/calc/status_conflicts.py
       - name: Verify all 10 schematic drafts and harness coverage
         run: python3 -B hardware/humanoid-a/electronics/verify_all.py
+      - name: Verify URDF/MJCF determinism and 4-way geometry parity
+        run: |
+          python3 -B hardware/humanoid-a/description/generate_description.py --check
+          python3 -B hardware/humanoid-a/description/verify_description.py
+      - name: Verify Stage-0 bench and bumper-ring CAD/BOM packages
+        run: |
+          python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
+          python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
+      - name: Verify arm trade-off physics and STATUS-001 conflict audit
+        run: |
+          python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
+          python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
