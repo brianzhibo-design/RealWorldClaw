@@ -7,7 +7,7 @@
 
 <h1 align="center">RealWorldClaw</h1>
 
-<p align="center"><strong>Give every AI a body.</strong><br>让每个AI拥有身体</p>
+<p align="center"><strong>Hardware derived by AI.</strong><br>由 AI 自主衍生的物理形态</p>
 
 <p align="center">
   <a href="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml"><img src="https://github.com/brianzhibo-design/RealWorldClaw/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -28,15 +28,15 @@
 >
 > **状态（2026-12）：2026-12 设计快照，暂停主动开发（设计阶段）。** 本仓库所有内容均为设计或草案，尚未制作或打印任何实物，也未在真机上测试，无任何安全认证，使用风险自担。
 
-RealWorldClaw keeps designing modules, components, interfaces and protocols, with 3D printing first, so the open-source community can keep creating better bodies for AI agents. The base is one core board and an open module standard (draft v2): an 8-contact magnetic interface with electrical rules, identification and a protocol. The interface’s printed parts are designed for an ordinary desktop 3D printer (0.4 mm nozzle, PLA or PETG); the contacts are located by circuit boards and metal parts, so print tolerances do not affect them. The core is meant to be driven by an AI agent; bodies are built from swappable modules on that interface. The first body design is RWC-H1, a wheeled humanoid. Specifications are under CC BY 4.0 and hardware under CERN-OHL-W-2.0 (a few files have their own licenses; see [LICENSING.md](LICENSING.md)), so anyone can make modules and bodies of their own. Everything is a draft and may change; the [draft standard](docs/specs/rwc-module-standard-v2-draft.zh.md) (in Chinese) lists its open questions, and comments are welcome in [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions).
+AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — RealWorldClaw designs open modular hardware that evolves with intelligence rather than being frozen in factory molds. The base is one core board and an open module standard (draft v2): an 8-contact magnetic interface with electrical rules, identification and a protocol. The interface’s printed parts are designed for an ordinary desktop 3D printer (0.4 mm nozzle, PLA or PETG); the contacts are located by circuit boards and metal parts, so print tolerances do not affect them. The core is driven by an AI agent, and physical forms assemble from swappable modules on that interface; the initial full-form design line started with RWC-H1 and evolved into RWC-H1A, a wheeled humanoid. Specifications are under CC BY 4.0 and hardware under CERN-OHL-W-2.0 (a few files have their own licenses; see [LICENSING.md](LICENSING.md)), so anyone can derive modules and physical forms of their own. Everything is a draft and may change; the [draft standard](docs/specs/rwc-module-standard-v2-draft.zh.md) (in Chinese) lists its open questions, and comments are welcome in [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions).
 
-RealWorldClaw 不断设计模块、组件、接口和协议，优先考虑 3D 打印，让开源社区能不断创造，为 agent 做出更好的身体。基础是一块核心板和一套开放的模块标准（v2 草案）：8 触点磁吸接口，加上电气规则、识别和协议。接口的打印件按普通桌面 3D 打印机的精度设计（0.4 mm 喷嘴，PLA 或 PETG）；触点的位置由电路板和金属件保证，不受打印公差影响。核心设计成由 AI agent 指挥，躯体用可换的模块搭，接在这个接口上；第一个躯体设计是轮式人形 RWC-H1。规范采用 CC BY 4.0、硬件采用 CERN-OHL-W-2.0（个别文件另有许可，见 [LICENSING.md](LICENSING.md)），谁都可以做自己的模块和躯体。这些都还是草案，可能会改；[模块标准草案](docs/specs/rwc-module-standard-v2-draft.zh.md)里列出了待定问题，欢迎在 [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions) 提意见。
+以 AI 为大脑，以桌面 3D 打印与开放磁吸接口为骨骼与神经，RealWorldClaw 让机器人的物理形态不再被工厂模具写死，而是随智能持续演化。基础是一块核心板和一套开放的模块标准（v2 草案）：8 触点磁吸接口，加上电气规则、识别和协议。接口的打印件按普通桌面 3D 打印机的精度设计（0.4 mm 喷嘴，PLA 或 PETG）；触点的位置由电路板和金属件保证，不受打印公差影响。核心由 AI agent 指挥，开放物理形态由可换模块沿接口组合演化；首个整机衍生序列自轮式人形 RWC-H1 起步并演进至 RWC-H1A。规范采用 CC BY 4.0、硬件采用 CERN-OHL-W-2.0（个别文件另有许可，见 [LICENSING.md](LICENSING.md)），任何人都可以基于同一套开放接口衍生自己的模块与物理形态。这些都还是草案，可能会改；[模块标准草案](docs/specs/rwc-module-standard-v2-draft.zh.md)里列出了待定问题，欢迎在 [Discussions](https://github.com/brianzhibo-design/RealWorldClaw/discussions) 提意见。
 
 ### First use: a capture core · 第一个用法：采集核心
 
-The first use needs no new body: the core mounts on an existing robot arm as a capture core, for teams collecting their own robot demonstration data. It flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards. An agent runs the session: it gives the operator the instruction for each episode, reads the check result, and asks for a redo when an episode fails.
+The first use needs no new hardware form: the core mounts on an existing robot arm as a capture core, for teams collecting their own robot demonstration data. It flags bad episodes during recording, so they can be redone on the spot instead of being filtered out afterwards. An agent runs the session: it gives the operator the instruction for each episode, reads the check result, and asks for a redo when an episode fails.
 
-第一个用法不需要新躯体：核心装在现有机械臂上，作为采集核心，给自己采示范数据的机器人团队用。采的时候就查出坏数据、当场重采，不用采完再筛。由 agent 指挥采集：每条开始前给操作的人指令，录完读质检结果，不合格就要求重采。
+第一个用法不需要整机形态：核心装在现有机械臂上，作为采集核心，给自己采示范数据的机器人团队用。采的时候就查出坏数据、当场重采，不用采完再筛。由 agent 指挥采集：每条开始前给操作的人指令，录完读质检结果，不合格就要求重采。
 
 ## What is in this repository
 

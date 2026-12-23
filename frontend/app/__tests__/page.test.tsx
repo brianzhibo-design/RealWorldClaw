@@ -6,7 +6,8 @@ describe("Home page", () => {
   it("renders mission headline, honest design-stage status, and synced RWC-H1A specs", () => {
     render(<HomePage />);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Give every\s*AI a body/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
+    expect(screen.getByText(/skeleton and nerves/i)).toBeInTheDocument();
     expect(screen.getByText(/No physical prototype yet/i)).toBeInTheDocument();
     expect(screen.getAllByText(formatRmb(H1A_SPECS.bom.totalRmb)).length).toBeGreaterThan(0);
     expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
@@ -42,13 +43,14 @@ describe("Home page", () => {
     fireEvent.click(zhBtn);
 
     expect(zhBtn).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/让每个 AI\s*拥有身体/);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/由 AI 自主衍生的\s*物理形态/);
+    expect(screen.getByText(/以 AI 为大脑/)).toBeInTheDocument();
     expect(screen.getAllByText(/尚无实物样机/).length).toBeGreaterThan(0);
     expect(screen.getByText(/零硬件 30 秒上手/)).toBeInTheDocument();
     expect(screen.getByText(/四级渐进上手阶梯/)).toBeInTheDocument();
 
     fireEvent.click(enBtn);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Give every\s*AI a body/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
   });
 
   it("switches RWC-H1A showcase angles via tabs and next button", () => {
