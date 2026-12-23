@@ -1,0 +1,192 @@
+name: rwc-pilot Release
+
+on:
+  push:
+    tags:
+      - "rust-pilot-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version label for artifact naming (e.g. v0.1.0-rc1)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            build_gui: true
+            cross_aarch64_linux: false
+            archive: tar.gz
+          - label: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            build_gui: false
+            cross_aarch64_linux: false
+            archive: tar.gz
+          - label: linux-aarch64
+            os: ubuntu-latest
+            target: aarch64-unknown-linux-gnu
+            build_gui: false
+            cross_aarch64_linux: true
+            archive: tar.gz
+          - label: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            build_gui: false
+            cross_aarch64_linux: false
+            archive: zip
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve release version label
+        id: meta
+        shell: bash
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            VER="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/rust-pilot-* ]]; then
+            VER="${GITHUB_REF#refs/tags/rust-pilot-}"
+          else
+            VER="dev-${GITHUB_SHA::7}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "software/rust-pilot -> target"
+          key: ${{ matrix.label }}
+
+      - name: Install aarch64 cross-linker (Raspberry Pi 5 target)
+        if: matrix.cross_aarch64_linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Build headless release binary
+        working-directory: software/rust-pilot
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot
+
+      - name: Build native GUI release binary (macOS arm64)
+        if: matrix.build_gui
+        working-directory: software/rust-pilot
+        run: |
+          cp "target/${{ matrix.target }}/release/rwc-pilot" "target/${{ matrix.target }}/release/rwc-pilot-headless"
+          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot --features gui
+          cp "target/${{ matrix.target }}/release/rwc-pilot" "target/${{ matrix.target }}/release/rwc-pilot-gui"
+          mv "target/${{ matrix.target }}/release/rwc-pilot-headless" "target/${{ matrix.target }}/release/rwc-pilot"
+
+      - name: Package Unix archive (.tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          ARGS=(
+            --version "${{ steps.meta.outputs.version }}"
+            --target-label "${{ matrix.label }}"
+            --out-dir "dist-release"
+            --bin "software/rust-pilot/target/${{ matrix.target }}/release/rwc-pilot"
+          )
+          if [ "${{ matrix.build_gui }}" = "true" ]; then
+            ARGS+=(--gui-bin "software/rust-pilot/target/${{ matrix.target }}/release/rwc-pilot-gui")
+          fi
+          sh software/rust-pilot/scripts/package_release.sh "${ARGS[@]}"
+
+      - name: Package Windows archive (.zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $pkg = "rwc-pilot-$ver-${{ matrix.label }}"
+          $stage = Join-Path "dist-stage" $pkg
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "scripts") | Out-Null
+          New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
+          Copy-Item "software/rust-pilot/target/${{ matrix.target }}/release/rwc-pilot.exe" (Join-Path $stage "rwc-pilot.exe")
+          Copy-Item "software/rust-pilot/LICENSE" (Join-Path $stage "LICENSE")
+          Copy-Item "software/rust-pilot/README.md" (Join-Path $stage "README.md")
+          Copy-Item "software/rust-pilot/scripts/lerobot_to_parquet.py" (Join-Path $stage "scripts/lerobot_to_parquet.py")
+          @"
+          RealWorldClaw rwc-pilot ($ver / ${{ matrix.label }})
+          ====================================================
+          Headless binary included: .\rwc-pilot.exe
+
+          IMPORTANT — DESIGN STAGE / HOST SIMULATION ONLY:
+          No physical RWC-H1A robot or Feetech servo bus has been energized or certified.
+          Physical ports (--serial / --feetech-port) stay locked without --mode hardware-armed.
+          Cloud VLMs stay locked without --allow-paid-api AND provider API key env var.
+
+          30-Second Zero-Hardware Quickstart
+          ----------------------------------
+          1. Standalone host diagnostics:     .\rwc-pilot.exe --doctor
+          2. 200 Hz pick-and-place sim:       .\rwc-pilot.exe --sim-demo-pick
+          3. Virtual Feetech STS bus bench:   .\rwc-pilot.exe --sim-feetech-bench
+          4. MCP server + redacted audit log: .\rwc-pilot.exe --headless --sim --mcp --mode sim-only --audit-log .\rwc-audit.jsonl
+          5. Export LeRobot v2 dataset:       .\rwc-pilot.exe --export-lerobot .\rwc-h1a-sim-dataset --episodes 2 --with-frames
+
+          License: Apache-2.0 (see LICENSE)
+          "@ | Set-Content -Encoding UTF8 (Join-Path $stage "QUICKSTART.txt")
+          $zipPath = Join-Path "dist-release" "$pkg.zip"
+          Compress-Archive -Path $stage -DestinationPath $zipPath -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rwc-pilot-${{ matrix.label }}
+          path: |
+            dist-release/*.tar.gz
+            dist-release/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Checksums & Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: rwc-pilot-*
+          merge-multiple: true
+
+      - name: Generate and verify unified SHA256SUMS
+        working-directory: release-assets
+        run: |
+          shopt -s nullglob
+          FILES=(*.tar.gz *.zip)
+          test "${#FILES[@]}" -gt 0
+          LC_ALL=C sha256sum "${FILES[@]}" | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rwc-pilot-release-bundle
+          path: release-assets/*
+
+      - name: Publish GitHub Release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/rust-pilot-v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          gh release create "$TAG" release-assets/* \
+            --title "rwc-pilot ${TAG}" \
+            --generate-notes
