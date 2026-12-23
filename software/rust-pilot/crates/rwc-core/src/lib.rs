@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bench;
+pub mod calibrate;
 pub mod feetech_bus;
 pub mod kin;
 pub mod loop_ctrl;
@@ -22,6 +23,15 @@ pub mod traj;
 pub mod transport;
 
 pub use bench::{format_report, run_benchmark, BenchReport, LatencySummary};
+pub use calibrate::{
+    apply_gripper_torque_protection, calibrate_joints_on_bus, check_eeprom_drift,
+    compute_homing_offset, diff_serial_ports, generate_id_blob, run_sim_calibrate_bench,
+    setup_motor_ids, solve_nau7802_two_point, verify_id_blob, CalibBenchReport, CalibError,
+    CalibProfile, DriftCheckReport, GeneratedIdBlob, JointCalib, JointDriftEntry,
+    MotorAssignmentOutcome, MotorSetupReport, Nau7802Calibration, PortDiff, VerifiedIdBlob,
+    DEFAULT_GRIPPER_TORQUE_PERMILLE, DEFAULT_MAX_DRIFT_STEPS, NAU7802_MAX_REL_NOISE,
+    NAU7802_MIN_SPAN_COUNTS, NAU7802_SATURATION_LIMIT, STD_GRAVITY_M_S2,
+};
 #[cfg(feature = "serial")]
 pub use feetech_bus::SerialFeetechBus;
 pub use feetech_bus::{
