@@ -8,16 +8,23 @@
  *   - hardware/humanoid-a/calc/calc-results.json
  *   - hardware/humanoid-a/calc/calc-report.md
  *   - hardware/humanoid-a/docs/RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md
+ *   - hardware/humanoid-a/docs/RWC-H1A-POWER-001_电池选型与整机功率预算.md
  *   - hardware/humanoid-a/docs/RWC-H1A-SENSE-001_避障与安全停机设计.md
  *   - hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md
  *   - hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md
  *   - hardware/humanoid-a/bench-stage0/README.md
+ *   - hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md
  *   - hardware/humanoid-a/calib-jig/README.md
  *   - hardware/humanoid-a/electronics/README.md
  *   - hardware/humanoid-a/electronics/DFM-READINESS-001.md
+ *   - hardware/humanoid-a/electronics/passive-id-board/README.md
  *   - hardware/humanoid-a/README.md
+ *   - hardware/modules/env-sense-1u/README.md
+ *   - hardware/taste-module/CAD_README.md
  *   - software/humanoid-a/README.md
  *   - software/rust-pilot/README.md
+ *   - software/bridges/README.md
+ *   - software/sim-envs/rwc_h1a_env/
  *   - software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md
  *   - software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md
  *   - AGENT_TASKS.json
@@ -113,6 +120,13 @@ export const H1A_SPECS = {
     batteryVoltageV: 11.1,
     batteryCapacityAh: 7.5,
     batteryEnergyWh: 83.25,
+    recommendedBatterySpec: "3S2P 21700",
+    recommendedBatteryVoltageV: 10.8,
+    recommendedBatteryCapacityAh: 10,
+    recommendedBatteryEnergyWh: 108,
+    runtimeIdleH: 3.51,
+    runtimeCruiseH: 1.48,
+    runtimeActiveH: 0.76,
     hostCompute: "Raspberry Pi 5 (4 GB)",
     coreMcu: "ESP32-S3",
     faceDisplay: "2.8″ 320×240 LCD",
@@ -123,7 +137,9 @@ export const H1A_SPECS = {
     kicadVersion: "10.0.9",
     kicadProjectsCount: 10,
     schematicPdfCount: 10,
-    starterPcbTemplatesCount: 11,
+    pcbFilesTotal: 11,
+    routedPcbPocCount: 1,
+    unroutedPcbTemplatesCount: 10,
     kicadComponentsCount: 1040,
     kicadNetsCount: 573,
     ccBySaH1aSymLibs: 9,
@@ -150,13 +166,25 @@ export const H1A_SPECS = {
     firmwareSuitesCount: 4,
     simCommand: "python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now",
     rustPilotSimCommand: "cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick",
-    rustPilotReleaseTag: "rust-pilot-v0.1.0",
+    rustPilotReleaseTag: "rust-pilot-v0.2.0",
     rustPilotReleasePlatforms: 4,
-    rustPilotHeadlessMiB: 4.46,
-    rustPilotGuiMiB: 8.51,
+    rustPilotMacArm64MiB: 6.41,
+    rustPilotLinuxX64MiB: 2.41,
+    rustPilotLinuxArm64MiB: 2.27,
+    rustPilotWinX64MiB: 2.45,
     rustPilotUnitTests: 129,
     daemonPythonMin: "3.11",
     cliPythonMin: "3.9",
+  },
+
+  modularRef: {
+    envSenseCode: "RWC-MOD-ENV-1U",
+    envSenseMassG: 3.08,
+    envSenseBomRmb: 68,
+    envSenseEepromBytes: 96,
+    tasteCode: "RWC-TM-01",
+    tasteMassG: 33.96,
+    tasteInterferenceMm3: "0.000",
   },
 
   entryLadder: {
@@ -166,7 +194,7 @@ export const H1A_SPECS = {
   },
 
   contribute: {
-    openAgentTasksCount: 11,
+    openAgentTasksCount: 14,
   },
 
   optionKits: {
