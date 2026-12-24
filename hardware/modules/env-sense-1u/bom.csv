@@ -1,0 +1,13 @@
+item_id,category,ref_des,part_name,spec_or_mpn,qty,unit_price_rmb,subtotal_rmb,status,notes
+ENV-01,Sensor,U3,Bosch BME688 gas/T/RH/P sensor carrier,"BME688 LGA-8 on 12.0x9.6 mm 4-pin I2C carrier (0x76)",1,42.0,42.0,est,Datasheet BST-BME688-DS000; 12 mA typ / 18 mA peak MOX heater
+ENV-02,ID_EEPROM,U2,1-Wire 1024-bit identity EEPROM,"DS28E07P+ TSOC-6 (128 B = 96 B record + 32 B calib)",1,9.0,9.0,est,R-M10/R-M11 standard-speed 15.4 kbps; DS28E05 excluded
+ENV-03,Power,U1,3.3 V 150 mA LDO regulator,"TI LP2985-33DBVR SOT-23-5 (16 V abs max input)",1,2.0,2.0,est,Withstands SMF6V0A clamp (~10 V); 0.85 mA max quiescent
+ENV-04,Protection,D1,Reverse-current blocking Schottky,"onsemi MBR0520LT1G SOD-123 (20 V 0.5 A)",1,0.6,0.6,est,R-M2/R-M4 reverse-current blocker on VBUS
+ENV-05,Protection,D2,Unidirectional VBUS TVS diode,"Vishay SMF6V0A SOD-123F (6.0 V standoff)",1,1.0,1.0,est,R-M9 +/-4 kV contact / +/-8 kV air ESD protection
+ENV-06,Protection,D3,4-ch low-cap ESD array,"TI TPD4E05U06DQAR USON-10 (0.5 pF)",1,0.8,0.8,est,Protects SDA/SCL/ID pads per R-M9
+ENV-07,Passives,"C1..C4,R1..R3,LED1",SMD capacitors / pull-ups / indicator,"0.47uF pre-blocker (<=1uF), 10uF+2x1uF post-blocker (12uF<=47uF), 2x4.7k I2C, 1k+0603 LED",1,2.0,2.0,est,Kit estimate; R-M5 <=47 uF after blocker (no soft-start needed)
+ENV-08,PCB,PCB1,1U B-side 8-contact magnetic pad PCB,"20.0x20.0x1.6 mm 2-layer FR-4 ENIG prototype (R-X3..R-X17)",1,6.0,6.0,est,JLC 5-pcs amortized prototype estimate; hard gold >=0.76 um for prod
+ENV-09,Connector,J1,4-pin 2.54 mm vertical interconnect header,"1x4 2.54 mm male/female stack header (7.2 mm standoff height)",1,0.6,0.6,est,Links B-side pad PCB 3.3V/GND/SDA/SCL to elevated BME688 carrier
+ENV-10,Magnet,M1..M2,N45 NdFeB disc magnets,"Phi 6.0x4.0 mm N45 Ni-plated (top S, bottom N per R-X10/R-X11)",2,1.5,3.0,est,Glue into shell Phi 6.30 mm C-cradles with 0.10 mm shim jig
+ENV-11,Mechanical,H1,3D-printed 1U vented shell,"PETG 1.27 g/cm3 (stl/env_sense_1u_shell.stl, 3.08 g, 0.00 g support)",1,0.5,0.5,calc,PrusaSlicer 2.9.4: 3.08 g PETG @ ~150 RMB/kg; 26m 49s print time
+ENV-12,Adhesive,ADH1,Silicone-free two-part epoxy,"Small drop for magnet + PCB assembly (NO silicone RTV)",1,0.5,0.5,est,Silicone-free required to avoid siloxane poisoning of BME688 MOX die
