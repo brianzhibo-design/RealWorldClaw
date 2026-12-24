@@ -1,0 +1,85 @@
+name: "🧲 New 1U Magnetic Module Proposal"
+description: Propose or submit a new plug-in module on the RealWorldClaw v2 8-contact magnetic interface (human or AI agent)
+title: "[1U Module]: "
+labels: ["module-ecosystem", "hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome! RealWorldClaw's v2 8-contact magnetic interface (`20 × 20 mm` `1U`, `layout_ver = 0x20`) is open under **CERN-OHL-W-2.0**.
+        Before picking a `product_id`, check the allocated registry in `hardware/modules/_template/README.md` (`0x0001` template, `0x0101` `env-sense-1u`, `0x0102` `tof-prox-1u`, `0x1001–0x1104` RWC-H1A reserved; community modules start at `0x0103+`).
+
+  - type: input
+    id: module-slug
+    attributes:
+      label: Module Slug & Model Name
+      description: Lowercase kebab-case directory slug and unique `<= 16` ASCII `identity.model`.
+      placeholder: "e.g. imu-6dof-1u / RWC-MOD-IMU-1U"
+    validations:
+      required: true
+
+  - type: input
+    id: product-id
+    attributes:
+      label: Proposed vendor_id & product_id
+      placeholder: "e.g. vendor_id=0xFFF0 (65520), product_id=0x0103 (259)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module-class
+    attributes:
+      label: Module Class & Interface Type
+      options:
+        - sense / direct (passive sensor, actions=[], I2C driver)
+        - sense / smart (local MCU + I2C register map 0x00-0xFF)
+        - function / smart (actuation/load; requires local MCU, 50 ms watchdog, unconditional stop)
+    validations:
+      required: true
+
+  - type: textarea
+    id: design-summary
+    attributes:
+      label: Functional & Electrical Summary
+      description: Primary IC/actuator, I2C address & speed, VBUS steady/peak mA (`<= 700 / 750 mA`), 1-Wire EEPROM IC (`DS28E07+` / `DS2431+` / `GX2431` — never `DS28E05`), and estimated BOM cost.
+      placeholder: |
+        - Core IC: ...
+        - I2C address / speed: 0x.., 400 kHz
+        - Power budget: .. mA steady / .. mA peak (<= 700/750 mA)
+        - 1-Wire EEPROM: DS28E07+ (128 B standard-speed)
+        - Estimated unit BOM: ~¥..
+    validations:
+      required: true
+
+  - type: dropdown
+    id: build-stage
+    attributes:
+      label: Current Maturity Stage
+      options:
+        - Idea / RFC only (Level 0)
+        - Manifest + CAD / schematic draft, unfabricated (Level 1-2)
+        - 3D printed shell test-fit only
+        - Fabricated PCB & physically bench-tested (Level 3)
+    validations:
+      required: true
+
+  - type: textarea
+    id: verify-output
+    attributes:
+      label: Local Verifier Output (Optional)
+      description: Output of `python3 -B hardware/modules/_template/verify_module.py hardware/modules/<slug>` and `python3 -B scripts/verify_agent_layer.py`.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Compliance & Honesty Checklist
+      options:
+        - label: Housing sits recessed >= 0.1 mm behind pad PCB front face (R-X20) and never serves as contact stop datum (R-X19).
+          required: true
+        - label: FDM print design targets 0.4 mm nozzle, 0.2 mm layer, 0.00 g auto-support, watertight STL (<= 220 x 220 mm bed).
+          required: false
+        - label: All design estimates vs physical measurements are clearly distinguished; no fabricated bench data.
+          required: true

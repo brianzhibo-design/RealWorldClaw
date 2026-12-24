@@ -57,6 +57,7 @@ REPO_PREFIXES = (
     "schemas/",
     "tools/",
     "platform/",
+    "plugins/",
     "frontend/",
     "mcp/",
     "cli/",
@@ -70,6 +71,7 @@ ROOT_REPO_FILES = {
     "LICENSE",
     "NOTICE",
     "README.md",
+    "README.zh-CN.md",
 }
 
 # Constructed dynamically so this script does not trip its own literal scan.
@@ -366,6 +368,165 @@ def _check_module_template(repo_root: Path) -> tuple[dict[str, Any], list[str]]:
     return meta, errs
 
 
+def _parse_u16_id(val: Any) -> int | None:
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return val if 0 <= val <= 0xFFFF else None
+    if isinstance(val, str):
+        try:
+            parsed = int(val.strip(), 0)
+        except ValueError:
+            return None
+        return parsed if 0 <= parsed <= 0xFFFF else None
+    return None
+
+
+def _check_module_catalog_uniqueness(repo_root: Path) -> tuple[dict[str, Any], list[str]]:
+    """Verify unique (vendor_id, product_id) and unique model across all hardware/modules/*/module.json."""
+    modules_root = repo_root / "hardware" / "modules"
+    if not modules_root.is_dir():
+        return {"modules_scanned": 0, "entries": []}, []
+
+    errs: list[str] = []
+    entries: list[dict[str, Any]] = []
+    seen_vid_pid: dict[tuple[int, int], str] = {}
+    seen_models: dict[str, str] = {}
+
+    for mod_json in sorted(modules_root.glob("*/module.json")):
+        slug = mod_json.parent.name
+        rel = f"hardware/modules/{slug}/module.json"
+        try:
+            doc = json.loads(mod_json.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errs.append(f"{rel}: invalid JSON: {exc}")
+            continue
+        if not isinstance(doc, dict):
+            errs.append(f"{rel}: top-level must be a JSON object")
+            continue
+
+        template_only = bool(doc.get("template_only", False))
+        if slug != "_template" and template_only:
+            errs.append(f"{rel}: non-template module must set template_only=false")
+
+        identity = doc.get("identity")
+        if not isinstance(identity, dict):
+            errs.append(f"{rel}: missing identity object")
+            continue
+
+        vid = _parse_u16_id(identity.get("vendor_id"))
+        pid = _parse_u16_id(identity.get("product_id"))
+        model = identity.get("model")
+
+        if vid is None or pid is None:
+            errs.append(
+                f"{rel}: invalid vendor_id/product_id ({identity.get('vendor_id')!r}, {identity.get('product_id')!r})"
+            )
+            continue
+        if not isinstance(model, str) or not model.strip():
+            errs.append(f"{rel}: missing non-empty identity.model")
+            continue
+
+        key = (vid, pid)
+        if key in seen_vid_pid:
+            errs.append(
+                f"{rel}: duplicate (vendor_id=0x{vid:04X}, product_id=0x{pid:04X}) collides with {seen_vid_pid[key]}"
+            )
+        else:
+            seen_vid_pid[key] = slug
+
+        if model in seen_models:
+            errs.append(f"{rel}: duplicate identity.model {model!r} collides with {seen_models[model]}")
+        else:
+            seen_models[model] = slug
+
+        entries.append(
+            {
+                "slug": slug,
+                "vendor_id": f"0x{vid:04X}",
+                "product_id": f"0x{pid:04X}",
+                "model": model,
+                "template_only": template_only,
+            }
+        )
+
+    return {"modules_scanned": len(entries), "entries": entries}, errs
+
+
+def _check_antigravity_plugin(repo_root: Path) -> tuple[dict[str, Any], list[str]]:
+    """Validate plugins/antigravity/{plugin.json,mcp_config.json,README.md} distribution bundle."""
+    plugin_dir = repo_root / "plugins" / "antigravity"
+    if not plugin_dir.exists():
+        return {"present": False}, ["Missing plugins/antigravity/ distribution bundle"]
+
+    errs: list[str] = []
+    meta: dict[str, Any] = {"present": True}
+
+    plugin_json_path = plugin_dir / "plugin.json"
+    mcp_json_path = plugin_dir / "mcp_config.json"
+    readme_path = plugin_dir / "README.md"
+
+    if not readme_path.is_file():
+        errs.append("Missing plugins/antigravity/README.md")
+
+    if not plugin_json_path.is_file():
+        errs.append("Missing plugins/antigravity/plugin.json")
+    else:
+        try:
+            pdoc = json.loads(plugin_json_path.read_text(encoding="utf-8"))
+            if not isinstance(pdoc, dict):
+                errs.append("plugins/antigravity/plugin.json: top-level must be an object")
+            else:
+                if pdoc.get("name") != "realworldclaw":
+                    errs.append(f"plugins/antigravity/plugin.json: name must be 'realworldclaw', got {pdoc.get('name')!r}")
+                if not isinstance(pdoc.get("version"), str) or not pdoc["version"].strip():
+                    errs.append("plugins/antigravity/plugin.json: missing non-empty version")
+                if not isinstance(pdoc.get("description"), str) or len(pdoc["description"].strip()) < 20:
+                    errs.append("plugins/antigravity/plugin.json: missing descriptive description")
+                prompts = pdoc.get("suggestedPrompts")
+                if not isinstance(prompts, list) or len(prompts) < 2 or not all(isinstance(x, str) and x.strip() for x in prompts):
+                    errs.append("plugins/antigravity/plugin.json: suggestedPrompts must be a list of >= 2 non-empty strings")
+                meta["name"] = pdoc.get("name")
+                meta["version"] = pdoc.get("version")
+                meta["suggested_prompts"] = len(prompts) if isinstance(prompts, list) else 0
+        except (OSError, json.JSONDecodeError) as exc:
+            errs.append(f"plugins/antigravity/plugin.json: invalid JSON: {exc}")
+
+    if not mcp_json_path.is_file():
+        errs.append("Missing plugins/antigravity/mcp_config.json")
+    else:
+        try:
+            mdoc = json.loads(mcp_json_path.read_text(encoding="utf-8"))
+            servers = mdoc.get("mcpServers") if isinstance(mdoc, dict) else None
+            if not isinstance(servers, dict) or not servers:
+                errs.append("plugins/antigravity/mcp_config.json: mcpServers must be a non-empty object")
+            else:
+                meta["mcp_servers"] = sorted(servers.keys())
+                for sname, cfg in servers.items():
+                    if not isinstance(cfg, dict):
+                        errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} must be an object")
+                        continue
+                    cmd = cfg.get("command")
+                    args = cfg.get("args", [])
+                    if not isinstance(cmd, str) or not cmd.strip():
+                        errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} missing command")
+                    elif cmd.startswith("/"):
+                        errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} command must not be an absolute machine path")
+                    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+                        errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} args must be a list of strings")
+                    else:
+                        if "hardware-armed" in args:
+                            errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} must never default to hardware-armed")
+                        if "--allow-paid-api" in args:
+                            errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} must never default to --allow-paid-api")
+                        if "--mcp" not in args:
+                            errs.append(f"plugins/antigravity/mcp_config.json: server {sname!r} must pass --mcp")
+        except (OSError, json.JSONDecodeError) as exc:
+            errs.append(f"plugins/antigravity/mcp_config.json: invalid JSON: {exc}")
+
+    return meta, errs
+
+
 def run_all_checks(repo_root: Path) -> dict[str, Any]:
     errors: list[str] = []
 
@@ -376,6 +537,7 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
         "AGENTS.md",
         "skills/rwc-contributor/SKILL.md",
         "hardware/modules/_template/README.md",
+        "plugins/antigravity/README.md",
     ]
     md_paths_checked = 0
     for rel_md in md_files:
@@ -392,6 +554,9 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
         "hardware/modules/_template/README.md",
         "hardware/modules/_template/module.json",
         "hardware/modules/_template/verify_module.py",
+        "plugins/antigravity/plugin.json",
+        "plugins/antigravity/mcp_config.json",
+        "plugins/antigravity/README.md",
         "scripts/verify_agent_layer.py",
     ]
     hygiene_errs = _check_hygiene(repo_root, hygiene_files)
@@ -400,6 +565,12 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
     template_meta, template_errs = _check_module_template(repo_root)
     errors.extend(template_errs)
 
+    catalog_meta, catalog_errs = _check_module_catalog_uniqueness(repo_root)
+    errors.extend(catalog_errs)
+
+    plugin_meta, plugin_errs = _check_antigravity_plugin(repo_root)
+    errors.extend(plugin_errs)
+
     return {
         "ok": len(errors) == 0,
         "agent_tasks": task_stats,
@@ -407,6 +578,8 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
         "hygiene_files_scanned": len(hygiene_files),
         "hygiene_hits": len(hygiene_errs),
         "module_template": template_meta,
+        "module_catalog": catalog_meta,
+        "antigravity_plugin": plugin_meta,
         "errors": errors,
     }
 
@@ -450,6 +623,15 @@ def main(argv: list[str] | None = None) -> int:
             f"guard_reject_rc={mt.get('template_guard_reject_rc')} "
             f"digest={mt.get('manifest_digest_hex')} "
             f"ident_py={mt.get('ident_py_crosscheck', 'SKIP')}"
+        )
+        mc = report.get("module_catalog", {})
+        pg = report.get("antigravity_plugin", {})
+        print(
+            f"  Module catalog   : {mc.get('modules_scanned', 0)} unique (vendor_id, product_id) & model entries"
+        )
+        print(
+            f"  Antigravity pkg  : name={pg.get('name')} v={pg.get('version')} "
+            f"servers={','.join(pg.get('mcp_servers', []))} prompts={pg.get('suggested_prompts', 0)}"
         )
         for err in report["errors"]:
             print(f"  ERROR: {err}", file=sys.stderr)

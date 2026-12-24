@@ -110,10 +110,65 @@ class TestAgentPrGateRouting(unittest.TestCase):
         )
 
     def test_agent_layer_routing(self) -> None:
-        for path in ("AGENTS.md", "AGENT_TASKS.json", "skills/rwc-contributor/SKILL.md", "scripts/verify_agent_layer.py"):
+        for path in (
+            "AGENTS.md",
+            "AGENT_TASKS.json",
+            "skills/rwc-contributor/SKILL.md",
+            "scripts/verify_agent_layer.py",
+            "plugins/antigravity/plugin.json",
+            "plugins/antigravity/mcp_config.json",
+        ):
             rc, data, _ = _run_gate_json(["--files", path, "--dry-run"])
             self.assertEqual(rc, 0, msg=path)
             self.assertIn("agent_layer_verify", _check_ids(data), msg=path)
+
+    def test_module_local_verify_auto_discovery_and_catalog_check(self) -> None:
+        # Live reference module env-sense-1u auto-discovers verify_env_sense.py + template verifier + agent_layer_verify
+        rc, data, _ = _run_gate_json(
+            ["--files", "hardware/modules/env-sense-1u/module.json", "--dry-run"]
+        )
+        self.assertEqual(rc, 0)
+        cmds = {c["id"]: c["command"] for c in data["planned_checks"]}
+        self.assertEqual(
+            cmds["module_verify_env_sense_1u"],
+            ["python3", "-B", "hardware/modules/_template/verify_module.py", "hardware/modules/env-sense-1u"],
+        )
+        self.assertEqual(
+            cmds["module_local_env_sense_1u_verify_env_sense"],
+            ["python3", "-B", "hardware/modules/env-sense-1u/verify_env_sense.py"],
+        )
+        self.assertIn("agent_layer_verify", cmds)
+
+        # Synthetic module with verify_*.py auto-discovers without hardcoding in agent_pr_gate.py
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            mod_dir = root / "hardware" / "modules" / "tof-prox-1u"
+            tmpl_dir = root / "hardware" / "modules" / "_template"
+            mod_dir.mkdir(parents=True)
+            tmpl_dir.mkdir(parents=True)
+            (tmpl_dir / "verify_module.py").write_text("print('[PASS] ok')\n", encoding="utf-8")
+            (mod_dir / "module.json").write_text("{}\n", encoding="utf-8")
+            (mod_dir / "verify_tof_prox.py").write_text("print('[PASS] tof')\n", encoding="utf-8")
+            rc_syn, syn, _ = _run_gate_json(
+                ["--files", "hardware/modules/tof-prox-1u/module.json", "--dry-run"],
+                repo_root=root,
+            )
+            self.assertEqual(rc_syn, 0)
+            syn_cmds = {c["id"]: c["command"] for c in syn["planned_checks"]}
+            self.assertEqual(
+                syn_cmds["module_local_tof_prox_1u_verify_tof_prox"],
+                ["python3", "-B", "hardware/modules/tof-prox-1u/verify_tof_prox.py"],
+            )
+
+    def test_python_ruff_auto_planned_for_existing_py_files(self) -> None:
+        rc, data, _ = _run_gate_json(["--files", "scripts/agent_pr_gate.py", "--dry-run"])
+        self.assertEqual(rc, 0)
+        cmds = {c["id"]: c["command"] for c in data["planned_checks"]}
+        skipped_ids = {s["id"] for s in data["skipped_missing_verifiers"]}
+        if "python_ruff" in cmds:
+            self.assertEqual(cmds["python_ruff"], ["ruff", "check", "--no-cache", "scripts/agent_pr_gate.py"])
+        else:
+            self.assertIn("python_ruff", skipped_ids)
 
     def test_rust_pilot_fast_vs_full_routing(self) -> None:
         rc1, fast, _ = _run_gate_json(["--files", "software/rust-pilot/README.md", "--dry-run"])
@@ -310,6 +365,67 @@ class TestAgentPrGateLiveAndGit(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         self.assertIn("## Agent Hardware PR Gate — **PASS**", proc.stdout)
         self.assertIn("- [x] `python3 -B scripts/verify_agent_layer.py` — **PASS**", proc.stdout)
+
+    def test_summary_line_prefers_primary_verdict_over_trailing_warn(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "scripts").mkdir()
+            (root / "AGENTS.md").write_text("# Clean\n", encoding="utf-8")
+            (root / "scripts" / "verify_agent_layer.py").write_text(
+                "print('[PASS] RWC-MOD-TEST: 96 B EEPROM verified')\n"
+                "print('  WARN: vendor_id 0xFFF0 is in the DIY/experimental range')\n",
+                encoding="utf-8",
+            )
+            rc, data, _ = _run_gate_json(["--files", "AGENTS.md", "--run"], repo_root=root)
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                data["planned_checks"][0]["summary_line"],
+                "[PASS] RWC-MOD-TEST: 96 B EEPROM verified",
+            )
+
+            # Failing verifier with trailing WARN still surfaces [FAIL] line
+            (root / "scripts" / "verify_agent_layer.py").write_text(
+                "import sys\n"
+                "print('[FAIL] CRC mismatch on EEPROM record')\n"
+                "print('  WARN: vendor_id 0xFFF0 is experimental')\n"
+                "sys.exit(2)\n",
+                encoding="utf-8",
+            )
+            rc_fail, fail_data, _ = _run_gate_json(["--files", "AGENTS.md", "--run"], repo_root=root)
+            self.assertEqual(rc_fail, 1)
+            self.assertEqual(
+                fail_data["planned_checks"][0]["summary_line"],
+                "[FAIL] CRC mismatch on EEPROM record",
+            )
+
+    def test_verify_agent_layer_catches_duplicate_module_ids(self) -> None:
+        sys.path.insert(0, str(REPO_ROOT / "scripts"))
+        try:
+            import verify_agent_layer  # type: ignore[import-not-found]
+
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                for slug, pid, model in (
+                    ("mod-a", 257, "RWC-MOD-A"),
+                    ("mod-b", 257, "RWC-MOD-B"),
+                ):
+                    d = root / "hardware" / "modules" / slug
+                    d.mkdir(parents=True)
+                    (d / "module.json").write_text(
+                        json.dumps(
+                            {
+                                "template_only": False,
+                                "identity": {"vendor_id": 65520, "product_id": pid, "model": model},
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                meta, errs = verify_agent_layer._check_module_catalog_uniqueness(root)
+                self.assertEqual(meta["modules_scanned"], 2)
+                self.assertTrue(any("duplicate (vendor_id=0xFFF0, product_id=0x0101)" in e for e in errs), errs)
+        finally:
+            if str(REPO_ROOT / "scripts") in sys.path:
+                sys.path.remove(str(REPO_ROOT / "scripts"))
 
     def test_live_run_propagates_failing_verifier(self) -> None:
         with tempfile.TemporaryDirectory() as td:
