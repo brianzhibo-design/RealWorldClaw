@@ -2,6 +2,7 @@
 import asyncio
 import os
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -690,6 +691,64 @@ class TestSimOnly(SimCase):
         self.assertEqual(ports[1]["state"], "fault")
         self.core.attach(1, "arm-h1a")
         self.core.attach(4, "hand-p1")
+
+    async def test_power_current_15a_derate_and_25a_cap(self):
+        """POWER-001 模拟器对齐：15 A/5 s 热降速（50% 速度 + 13 A 滞回解除）与 25 A 峰值立即保护停及 < 20 A 恢复门禁。"""
+        async def step(n):
+            for k in range(n):
+                now = time.monotonic()
+                self.core.last_rx = now
+                self.core.tick(0.01, now=now)
+                if (k + 1) % 50 == 0:
+                    await asyncio.sleep(0)
+
+        self.events.clear()
+        self.core.set_ina219(True, 11800, 18000)
+        await step(90)                                       # 0.9 s 瞬态不误报
+        self.assertFalse(self.core.power_derated)
+        self.assertEqual(self.core.safe_stop, set())
+
+        # 先回落到正常电流清零持续计时器，再验证完整 5.0 s 稳态门槛
+        self.core.set_ina219(True, 11800, 4000)
+        await step(2)
+
+        self.core.set_ina219(True, 11800, 15000)
+        await step(450)                                      # 4.5 s < 5.0 s 尚未触发
+        self.assertFalse(self.core.power_derated)
+        await step(60)                                       # >= 5.1 s 持续 >= 15 A -> 热降速
+        self.assertTrue(self.core.power_derated)
+        self.assertEqual(self.core.safe_stop, set())
+        c_der = (await self.c.list_ports())["core"]
+        self.assertTrue(c_der.get("power_derated"))
+        self.assertEqual(c_der.get("ibat_ma"), 15000)
+        await self.wait_event("power_thermal_warn")
+
+        # 热降速下底盘指令 120 mm/s（ttl_max 钳至 500 ms，400 ms 内稳定匀速）应被限制到 60 mm/s
+        await self.c.invoke(3, "set_velocity", {"vx": 120.0, "vy": 0.0, "wz": 0.0, "accel": 400.0, "ttl_ms": 500})
+        await step(40)
+        self.assertAlmostEqual(self.core.module_at(3).v[0], 60.0, delta=2.0)
+
+        # 滞回：14 A 保持降速，13 A 解除
+        self.core.set_ina219(True, 11800, 14000)
+        await step(100)
+        self.assertTrue(self.core.power_derated)
+        self.core.set_ina219(True, 11800, 13000)
+        await step(1)
+        self.assertFalse(self.core.power_derated)
+        await self.wait_event("power_thermal_clear")
+
+        # 25 A 峰值立即进 safe_stop(overcurrent)
+        self.core.set_ina219(True, 10200, 25000)
+        await step(1)
+        self.assertIn("overcurrent", self.core.safe_stop)
+        await self.wait_event("overcurrent")
+        with self.assertRaises(CoreError) as cm:
+            await self.c.port_ctrl("resume")
+        self.assertEqual(cm.exception.code, F.E_SAFE_STOP)
+
+        self.core.set_ina219(True, 11800, 4000)
+        await self.resume()
+        self.assertEqual(self.core.safe_stop, set())
 
 
 if __name__ == "__main__":

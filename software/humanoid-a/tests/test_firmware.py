@@ -25,7 +25,7 @@ from rwc_h1a.proto import frame as F  # noqa: E402
 BIN = os.path.join(ROOT, "firmware", "h-core", "build-host", "core_host")
 LAYOUT = {0: "head-h1a", 1: "arm-h1a", 2: "arm-h1a", 3: "base-h1a", 4: "hand-p1", 5: "hand-p1"}
 SERVOS = {"head-h1a": [7, 8], "arm-h1a": [1, 2, 3, 4, 5], "base-h1a": [11, 12, 13, 14], "hand-p1": [6]}
-SAFE = {1: "host_timeout", 2: "estop", 4: "battery"}
+SAFE = {1: "host_timeout", 2: "estop", 4: "battery", 8: "overcurrent"}
 REG = Registry.load_dir(default_dir())
 
 
@@ -719,6 +719,41 @@ class FwHardware(FwCase):
         self.assertAlmostEqual(c_off["vbat"], 11.3, places=1)
         self.assertNotIn("ibat_ma", c_off)
         self.assertEqual(self.core.safe_stop, set())
+
+    async def test_power_current_25a_peak_safe_stop_and_resume(self):
+        """POWER-001：18 A 短时瞬态不误停；25.5 A 峰值立即保护停（中止在飞动作并保持力矩），降到 < 20 A 且确认后恢复。"""
+        self.core.cmd("ina219 1 11800 18000")
+        await asyncio.sleep(0.25)
+        self.assertEqual(self.core.safe_stop, set())
+
+        call = await self.c.invoke(1, "move_joints", dict(ts.REST, s1=90.0, speed=15.0))
+        await asyncio.sleep(0.08)
+        self.events.clear()
+        self.core.cmd("ina219 1 10200 25500")
+        done = await asyncio.wait_for(call.done, 1.0)
+        self.assertEqual((done["status"], done["code"]), ("aborted", F.E_OVERCURRENT))
+        self.assertIn("overcurrent", self.core.safe_stop)
+        self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [1] * 5)
+        self.assertTrue(any(e.get("event") == "overcurrent" and e.get("port") == -1 for e in self.events))
+        self.assertTrue(
+            any(e.get("event") == "safe_stop" and (e.get("data") or {}).get("cause") == "overcurrent" for e in self.events)
+        )
+        c_oc = (await self.c.list_ports())["core"]
+        self.assertIn("overcurrent", c_oc["safe_stop"])
+
+        # 电流仍在 21 A（>= 20 A 门槛）：禁止 resume
+        self.core.cmd("ina219 1 11500 21000")
+        await asyncio.sleep(0.12)
+        with self.assertRaises(CoreError) as cm:
+            await self.c.port_ctrl("resume")
+        self.assertEqual(cm.exception.code, F.E_SAFE_STOP)
+
+        # 降至 4 A 后按确认键恢复
+        self.core.cmd("ina219 1 11800 4000")
+        await asyncio.sleep(0.12)
+        await self.resume()
+        self.assertEqual(self.core.safe_stop, set())
+        self.assertEqual(self.core.state()["out"], "111111")
 
 
 class FwLoadCell(FwCase):

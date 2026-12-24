@@ -46,6 +46,12 @@ class Port:
 class SimCore:
     BATT_WARN, BATT_CUT = 10.8, 9.9     # 和固件一致：3S 锂电 10.8 V 提醒，9.9 V 保护停止，都要持续 1 s
     BATT_FLOOR = 9.0                    # 低到这里（或采样断线）只等 0.2 s
+    IBAT_THERM_MA = 15000               # RWC-H1A-POWER-001 L1：热稳态持续上限（15.0 A）
+    IBAT_THERM_CLEAR_MA = 13000         # L1 热降速解除滞回门槛（13.0 A）
+    IBAT_THERM_HOLD_S = 5.0             # L1 持续判定时长（5.0 s，防瞬态误报）
+    IBAT_DERATE_SCALE = 0.5             # L1 热降速比例（50% 运动速度）
+    IBAT_PEAK_MA = 25000                # RWC-H1A-POWER-001 L2：峰值防掉电上限（25.0 A）
+    IBAT_PEAK_CLEAR_MA = 20000          # L2 人工恢复前母线电流安全门槛（< 20.0 A）
     HOT_RELEASE = 10.0                  # 过热锁定降到上限以下多少度才解除
     LOST_S, BACK_S = 0.25, 0.5          # 舵机多久没应答算失联、应答多久算回来
     CONFIRM_S = 10.0                    # 按确认键的时限
@@ -72,6 +78,10 @@ class SimCore:
         self.pending_confirm = []       # (到期时间, 回调, 请求帧)：最多一件
         self.out_queue = []             # 链路断开期间攒下的系统事件
         self.vbat = 12.1
+        self.ina219_present = False
+        self.ibat_ma = 0
+        self.power_derated = False
+        self._ibat_therm_s = 0.0
         self.world = W.World()          # 底盘周围有什么（测试、演示用）
         self.es_line = False            # 急停检测线断开（第二对触点）
         self.es_rail = True             # 急停后面的 12 V 母线有电（第一对触点）
@@ -184,6 +194,13 @@ class SimCore:
     def set_vbat(self, v):
         self.vbat = float(v)
 
+    def set_ina219(self, present=True, bus_mv=None, current_ma=0):
+        """模拟电源板 INA219（0x45，2 mΩ）：控制是否在线、总线电压（mV）与整机母线电流（mA）。"""
+        self.ina219_present = bool(present)
+        if bus_mv is not None:
+            self.vbat = float(bus_mv) / 1000.0
+        self.ibat_ma = int(current_ma)
+
     def set_estop(self, pressed: bool, fault=""):
         """按下、旋开急停。fault="rail"：12 V 没被切掉（MOS 管短路、第一对触点粘住）；fault="line"：检测线没断（第二对触点粘住）。"""
         self.rail_seen = self.rail_seen or self.es_rail       # 主循环可能还没转过一圈
@@ -236,6 +253,8 @@ class SimCore:
             return f"急停要检修：{self.estop_fault}。查好后按一次急停再旋开"
         if self._batt_bad():
             return "电量太低或采样异常，先检查电源"
+        if self.ina219_present and self.ibat_ma >= self.IBAT_PEAK_CLEAR_MA:
+            return "母线电流过高，先检查负载和电源"
         return ""
 
     def thing(self, x, y, r, kind=W.SEEN | W.TOUCH):
@@ -372,7 +391,7 @@ class SimCore:
     def _sys_event(self, ev, pid, **data):
         p = {"port": pid, "event": ev, "source": "core", "t_us": self.t_us(), "data": data,
              "severity": "critical" if ev in ("safe_stop", "estop_pressed", "estop_fault", "host_timeout", "overcurrent", "servo_lost")
-             else ("warning" if ev == "battery_low" else "info")}
+             else ("warning" if ev in ("battery_low", "power_thermal_warn") else "info")}
         if self.writer is not None and self.hello_done:
             self._send(F.EVENT, p)
         else:
@@ -445,6 +464,10 @@ class SimCore:
                     d["model"] = "?"
             out.append(d)
         core = {"vbat": self.vbat, "estop": self.estop, "safe_stop": sorted(self.safe_stop), "frame_errors": self.frame_errors}
+        if self.ina219_present:
+            core["ibat_ma"] = int(self.ibat_ma)
+        if self.power_derated:
+            core["power_derated"] = True
         if self.estop_fault:
             core["estop_fault"] = self.estop_fault
         base = self.module_at(3)
@@ -683,7 +706,12 @@ class SimCore:
                     return self._err(fr, F.E_SAFE_STOP, self._power_bad())
                 self.fold_t = None
                 cut = "estop" in self.safe_stop           # 急停断过 12 V：逐口重新上电，上力前核对每只舵机（同固件 rearm_step）
-                self.safe_stop.clear()
+                self.safe_stop.difference_update({"estop", "battery", "overcurrent"})
+                if self.ina219_present and self.ibat_ma <= self.IBAT_THERM_CLEAR_MA:
+                    self._ibat_therm_s = 0.0
+                    self.power_derated = False
+                if self.safe_stop:
+                    return self._err(fr, F.E_SAFE_STOP, "仍有其他保护停止未解除，请重新握手")
                 for prt in self.ports.values():
                     if not prt.module or (cut and not self._servos_answer(prt)):
                         continue
@@ -760,6 +788,7 @@ class SimCore:
             self._sys_event("safe_stop", -1, cause="host_timeout")
         self._watch_estop(dt)
         self._watch_battery(dt)
+        self._watch_power_current(dt)
         if self.pending_confirm and self.pending_confirm[0][0] < now:   # 没人按：回 E_CONFIRM，不让上位机干等
             _, _, fr0 = self.pending_confirm.pop()
             self._err(fr0, F.E_CONFIRM, "10 s 内没有按确认键")
@@ -832,6 +861,33 @@ class SimCore:
             for prt in self.ports.values():
                 if prt.module:
                     prt.module.relax()
+
+    def _watch_power_current(self, dt):
+        """RWC-H1A-POWER-001 母线电流两级保护（同固件 watch_power_current）：15 A/5 s 热降速，25 A 立即保护停。"""
+        if not self.ina219_present:
+            self._ibat_therm_s = 0.0
+            self.power_derated = False
+            return
+        ima = int(self.ibat_ma)
+        if ima >= self.IBAT_THERM_MA:
+            self._ibat_therm_s += dt
+            if not self.power_derated and self._ibat_therm_s >= self.IBAT_THERM_HOLD_S:
+                self.power_derated = True
+                self._sys_event("power_thermal_warn", -1, ibat_ma=ima, scale=self.IBAT_DERATE_SCALE)
+        else:
+            self._ibat_therm_s = 0.0
+            if self.power_derated and ima <= self.IBAT_THERM_CLEAR_MA:
+                self.power_derated = False
+                self._sys_event("power_thermal_clear", -1, ibat_ma=ima)
+        if ima >= self.IBAT_PEAK_MA and "overcurrent" not in self.safe_stop:
+            self.safe_stop.add("overcurrent")
+            for prt in self.ports.values():
+                if prt.module:
+                    self._abort_port(prt.id, F.E_OVERCURRENT, "bus_overcurrent")
+                    prt.module.halt()
+                    prt.module.output_enabled = False
+            self._sys_event("overcurrent", -1, ibat_ma=ima)
+            self._sys_event("safe_stop", -1, cause="overcurrent", ibat_ma=ima)
 
     def _watch_servos(self, prt, dt):
         """舵机在线监视（同固件 watch_servo）：失联时停下、报 servo_lost；恢复应答后按现在的位置接着保持，报 servo_back。"""

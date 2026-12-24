@@ -498,6 +498,8 @@ class Robot:
                 st[k] = self.core[k]
         if "ibat_ma" in self.core:
             st["battery_current_ma"] = self.core["ibat_ma"]
+        if self.core.get("power_derated"):
+            st["power_derated"] = True
         for p in r["ports"]:
             st["modules"][PORT_NAMES[p["port"]]] = {"model": p.get("model"), "state": p["state"]}
             if p.get("detail"):
@@ -541,6 +543,8 @@ class Robot:
         v = st.get("battery_v") or 0
         if v and v < BATTERY["warn_v"]:
             st["warnings"].append(f"电量低（{v:.1f} V）：低于 {BATTERY['cutoff_v']:.1f} V 会自动保护停止，请尽快充电。")
+        if st.get("power_derated"):
+            st["warnings"].append("母线持续电流偏高（≥ 15 A）：核心板已启动热降速保护（50% 速度）。")
         for side in sorted(self.overload.temp_latched):
             st["warnings"].append(self._hot_text(side))
         if self.tilt() > AGENT["tilt_no_reach"]:

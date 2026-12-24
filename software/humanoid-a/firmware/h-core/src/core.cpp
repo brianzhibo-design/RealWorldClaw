@@ -32,7 +32,7 @@ const int PARENT[NPORT] = {-1, -1, -1, -1, 1, 2};
 const uint8_t KIND[NPORT] = {1, 2, 2, 3, 4, 4};
 const char* const KIND_NAME[5] = {"?", "neck", "shoulder", "waist", "wrist"};
 const char* const SEV[3] = {"info", "warning", "critical"};
-enum : uint8_t { S_HOST = 1, S_ESTOP = 2, S_BATT = 4 };
+enum : uint8_t { S_HOST = 1, S_ESTOP = 2, S_BATT = 4, S_OVERCURRENT = 8 };
 constexpr uint8_t TCA = 0x20, NAU = 0x2A, SMART = 0x40, IMU = 0x6A;
 constexpr float PI_F = 3.14159265f;
 constexpr float BASE_R = 194.0f, WHEEL_R = 50.0f, OPEN_MM = 56.0f;
@@ -114,11 +114,13 @@ void fmt_num(char* out, size_t cap, double v) {                  // 和 Python �
   else sfmt(out, cap, "%g", v);
 }
 void safe_list(mp::Writer& w, uint8_t safe) {     // 按字母序，和上位机 sorted() 一致
-  int n = ((safe & S_BATT) ? 1 : 0) + ((safe & S_ESTOP) ? 1 : 0) + ((safe & S_HOST) ? 1 : 0);
+  int n = ((safe & S_BATT) ? 1 : 0) + ((safe & S_ESTOP) ? 1 : 0) + ((safe & S_HOST) ? 1 : 0) +
+          ((safe & S_OVERCURRENT) ? 1 : 0);
   w.arr(static_cast<uint32_t>(n));
   if (safe & S_BATT) w.str("battery");
   if (safe & S_ESTOP) w.str("estop");
   if (safe & S_HOST) w.str("host_timeout");
+  if (safe & S_OVERCURRENT) w.str("overcurrent");
 }
 }  // namespace
 
@@ -222,7 +224,8 @@ void Core::emit(int port, const char* ev, const char* source, const char* severi
 void Core::sys_event(int port, const char* ev, const Kv* kv, int n) {
   bool crit = eq(ev, "safe_stop") || eq(ev, "estop_pressed") || eq(ev, "host_timeout") || eq(ev, "overcurrent") ||
               eq(ev, "servo_lost") || eq(ev, "estop_fault");
-  emit(port, ev, "core", crit ? "critical" : (eq(ev, "battery_low") ? "warning" : "info"), kv, n);
+  bool warn = eq(ev, "battery_low") || eq(ev, "power_thermal_warn");
+  emit(port, ev, "core", crit ? "critical" : (warn ? "warning" : "info"), kv, n);
 }
 
 bool Core::has_event(const Port& p, const char* ev) const {
@@ -386,9 +389,10 @@ void Core::h_list_ports(uint16_t ref) {
     }
     wr.str("core");
     const bool bench = bench_on(ports_[3]);
-    wr.map(4u + (ina_ok_ ? 1u : 0u) + (estop_fault_[0] ? 1u : 0u) + (bench ? 1u : 0u));
+    wr.map(4u + (ina_ok_ ? 1u : 0u) + (ibat_derate_ ? 1u : 0u) + (estop_fault_[0] ? 1u : 0u) + (bench ? 1u : 0u));
     wr.kv("vbat", static_cast<double>(read_vbat_v()));
     if (ina_ok_) wr.kvi("ibat_ma", ina_current_ma_);
+    if (ibat_derate_) wr.kvb("power_derated", true);
     wr.kvb("estop", estop_);
     if (estop_fault_[0]) wr.kv("estop_fault", estop_fault_);
     if (bench) wr.kvi("bench_s", (ports_[3].ring.bench_until - hal_.millis() + 999) / 1000);
@@ -531,11 +535,11 @@ void Core::h_invoke(const mp::Doc& d, uint16_t ref) {
   int code = check_invoke(p, a, d, d.get(d.root(), "args"), caller, applied, clamped, detail, sizeof(detail));
   if (code != OK && code != W_CLAMPED) return reject(static_cast<uint8_t>(code), detail);
   if (safe_ && a.needs_output) {
-    char why[64] = "保护停止中：";
+    char why[80] = "保护停止中：";
     bool first = true;
-    const char* names[3] = {"battery", "estop", "host_timeout"};
-    const uint8_t bits[3] = {S_BATT, S_ESTOP, S_HOST};
-    for (int k = 0; k < 3; ++k) {
+    const char* names[4] = {"battery", "estop", "host_timeout", "overcurrent"};
+    const uint8_t bits[4] = {S_BATT, S_ESTOP, S_HOST, S_OVERCURRENT};
+    for (int k = 0; k < 4; ++k) {
       if (!(safe_ & bits[k])) continue;
       std::strncat(why, first ? "" : ",", sizeof(why) - std::strlen(why) - 1);
       std::strncat(why, names[k], sizeof(why) - std::strlen(why) - 1);
@@ -1330,7 +1334,9 @@ void Core::rearm_ports(bool send_ack, uint16_t ref) {
 
 void Core::rearm_step(uint32_t now) {
   if (!rearm_.active) return;
-  if (disarmed_ || estop_ || (safe_ & (S_ESTOP | S_BATT))) {
+  poll_ina219(now, true);
+  watch_power_current(now);
+  if (disarmed_ || estop_ || (safe_ & (S_ESTOP | S_BATT | S_OVERCURRENT))) {
     abort_rearm("恢复过程中触发保护停止", !disarmed_);
     return;
   }
@@ -2019,7 +2025,8 @@ void Core::settle_step(Port& p) {
 void Core::drive_joints(Port& p, float dt) {
   if (p.settle) return settle_step(p);
   if (!p.moving) return;
-  p.tt += dt;
+  const float step_dt = (ibat_derate_ && !p.fold) ? (dt * IBAT_DERATE_SCALE) : dt;
+  p.tt += step_dt;
   float s = min_jerk(p.tt / p.T);
   for (int k = 0; k < p.nj; ++k) {
     float qn = p.q0[k] + (p.q1[k] - p.q0[k]) * s;
@@ -2306,6 +2313,9 @@ void Core::drive_base(Port& p, float dt) {
       if (still(p.v)) finish(p, "done", OK, "");
     }
     std::memcpy(want, p.cmd, sizeof(want));
+  }
+  if (ibat_derate_) {
+    for (float& x : want) x *= IBAT_DERATE_SCALE;
   }
   if (still(want) && still(p.v)) return servos_goal(p);
   char why[128];
@@ -2620,6 +2630,44 @@ void Core::watch_battery(uint32_t now) {
   for (auto& p : ports_) if (p.st == PState::Ready) relax(p);
 }
 
+// RWC-H1A-POWER-001 整机母线电流两级保护（依赖电源板 INA219 0x45，2 mΩ，10 Hz 轮询；INA219 离线时不误报）：
+//   L1 热稳态上限：持续 >= 15,000 mA（15 A）达 5 s -> 热降速（50% 运动速度）并报 power_thermal_warn；回落至 <= 13,000 mA 解除。
+//   L2 峰值防掉电上限：>= 25,000 mA（25 A）-> 立即停住运动（safe_stop: overcurrent，保持力矩不坠臂），防 9.9 V 末期拉穿 Pi 5 8.51 V UVLO；
+//      须电流回落至 < 20,000 mA 后由人工 resume + 确认键恢复。
+void Core::watch_power_current(uint32_t now) {
+  if (!ina_ok_) {
+    ibat_therm_high_ = false;
+    ibat_derate_ = false;
+    return;
+  }
+  const int32_t ima = ina_current_ma_;
+  if (ima >= IBAT_THERM_MA) {
+    if (!ibat_therm_high_) {
+      ibat_therm_high_ = true;
+      t_ibat_therm_ = now;
+    }
+    if (!ibat_derate_ && (now - t_ibat_therm_) >= IBAT_THERM_HOLD_MS) {
+      ibat_derate_ = true;
+      Kv kv[2] = {ki("ibat_ma", ima), kf("scale", static_cast<double>(IBAT_DERATE_SCALE))};
+      sys_event(-1, "power_thermal_warn", kv, 2);
+    }
+  } else {
+    ibat_therm_high_ = false;
+    if (ibat_derate_ && ima <= IBAT_THERM_CLEAR_MA) {
+      ibat_derate_ = false;
+      Kv kv[1] = {ki("ibat_ma", ima)};
+      sys_event(-1, "power_thermal_clear", kv, 1);
+    }
+  }
+  if (ima >= IBAT_PEAK_MA && !(safe_ & S_OVERCURRENT)) {
+    safe_stop_all(S_OVERCURRENT, E_OVERCURRENT, "bus_overcurrent", false);
+    Kv kv_oc[1] = {ki("ibat_ma", ima)};
+    sys_event(-1, "overcurrent", kv_oc, 1);
+    Kv kv_ss[2] = {ks("cause", "overcurrent"), ki("ibat_ma", ima)};
+    sys_event(-1, "safe_stop", kv_ss, 2);
+  }
+}
+
 void Core::start_fold(Port& p) {
   static const float DOWN[4] = {0.0f, -6.0f, 0.0f, 0.0f};     // 上位机 kin.POSES["down"]；腕转 s5 不用动
   float dmax = 0;
@@ -2647,7 +2695,9 @@ const char* Core::power_bad() {
     return why;
   }
   poll_ina219(hal_.millis(), true);
-  return batt_bad(read_vbat_v()) ? "电量太低或采样异常，先检查电源" : nullptr;
+  if (batt_bad(read_vbat_v())) return "电量太低或采样异常，先检查电源";
+  if (ina_ok_ && ina_current_ma_ >= IBAT_PEAK_CLEAR_MA) return "母线电流过高，先检查负载和电源";
+  return nullptr;
 }
 
 void Core::estop_broken(const char* why) {
@@ -2726,6 +2776,7 @@ void Core::tick() {
   // 电池与电源板 INA219（0x45，2 mΩ，10 Hz 轮询；NACK 自动回退至核心板 ADC）
   poll_ina219(now);
   watch_battery(now);
+  watch_power_current(now);
   // 确认键：短按确认待办；长按 3 s 开配对窗口（上位机收到事件后在脸上显示配对码）
   bool cb = hal_.confirm_button();
   if (cb && !confirm_prev_) { confirm_down_ = now; long_sent_ = false; }
@@ -2768,10 +2819,14 @@ void Core::tick() {
       w.map(2); w.kv("op", "confirm"); w.kvi("code", OK);
       send(PORT_CTRL, w, pd.ref);
     } else if (pd.kind == 4) {
-      if (const char* bad = power_bad()) send_err(pd.ref, E_SAFE_STOP, bad);       // 等按键的这 10 s 里可能又按了急停
+      if (const char* bad = power_bad()) send_err(pd.ref, E_SAFE_STOP, bad);       // 等按键的这 10 s 里可能又按了急停或电流飙升
       else {
         folding_ = false;
-        safe_ &= static_cast<uint8_t>(~(S_ESTOP | S_BATT));
+        safe_ &= static_cast<uint8_t>(~(S_ESTOP | S_BATT | S_OVERCURRENT));
+        if (ina_ok_ && ina_current_ma_ <= IBAT_THERM_CLEAR_MA) {
+          ibat_therm_high_ = false;
+          ibat_derate_ = false;
+        }
         if (safe_ != 0) {
           send_err(pd.ref, E_SAFE_STOP, "仍有其他保护停止未解除，请重新握手");
         } else if (disarmed_) {
