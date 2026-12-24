@@ -51,30 +51,34 @@ graph LR
 
     subgraph Pilot["rwc-pilot v0.3.0 (Pure Rust · forbid unsafe · 200 Hz RT Loop)"]
         P1["Safety Supervisor<br/>Disarmed / Armed / E-STOP<br/>POWER-001 15 A / 25 A Guard"]
-        P2["Profiles & Kinematics<br/>RWC-H1A · SO-101 6-DOF"]
+        P2["Profiles & Kinematics<br/>RWC-H1A · SO-101 Virtual Bus Bench"]
         P3["Data & Bridges<br/>.rwcrec · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
     end
 
     subgraph Targets["Simulation Today · Open Hardware Designs (CERN-OHL-W-2.0, Unfabricated)"]
-        T1["Host Simulation & Loopback<br/>Headless Sim · Virtual Feetech<br/>MuJoCo Menagerie · Genesis · h-core"]
+        T1["Host Simulation & Loopback<br/>Headless Sim · Virtual Feetech Bus<br/>MuJoCo Menagerie · Genesis · h-core"]
         T2["v2 1U Magnetic Modules<br/>8-Contact · 96 B EEPROM<br/>env-sense-1u · tof-prox-1u"]
-        T3["Physical Bench Entry Points<br/>Stage-0A Brake Bench (~¥450)<br/>SO-100 / SO-101 USB-TTL"]
+        T3["Low-Cost Physical Prototyping<br/>Stage-0A Brake Bench (~¥450)<br/>3D-Printed 1U Shells & Jigs"]
     end
 
     B1 & B2 & B3 --> P1
     P1 --> P2 --> P3
     P2 --> T1
-    P2 -. "opt-in --mode hardware-armed" .-> T3
-    T2 -. "auto-ID plug-in" .-> P2
+    T2 -. "auto-ID spec (design)" .-> P2
 ```
 
 ---
 
 ## Two Instant Entry Paths (Try in 60 Seconds)
 
-### Path 1 — Run `rwc-pilot v0.3.0` (Zero Hardware Needed, or Test Your `SO-100 / SO-101` Arm)
+### Path 1 — Run `rwc-pilot v0.3.0` (Host Simulation & Virtual Bus Only)
 
-A single pure-Rust binary (`4.54 MiB` headless / `8.59 MiB` desktop GUI on Apple Silicon; `#![forbid(unsafe_code)]`; `0` non-test `.unwrap()`/`panic!()`; zero Python runtime required) with pre-built 4-platform binaries (`macOS arm64`, `Linux x86_64`, `Linux arm64 / Raspberry Pi 5`, `Windows x86_64`) on [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases):
+> **v0.3.0 Current Scope:** **Virtual bus & host simulation only; live physical servo motion and live episode recording are under development.**
+> - Pre-built `rust-pilot-v0.3.0` release binaries across all 4 platforms are compiled **without `--features serial`** (passing `--feetech-port` on a release binary exits immediately asking to recompile from source with `--features serial`).
+> - Even when compiled from source with `--features serial`, live serial currently supports **bus scan, register read, and motor ID setup only** — live physical arm motion and live recording are not implemented yet.
+> - `--profile so101` validates the **virtual Feetech `STS3215` bus bench (`--sim-so101-bench`) only**; interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
+
+A standalone pure-Rust binary (`4.54 MiB` headless / `8.59 MiB` desktop GUI on Apple Silicon; `#![forbid(unsafe_code)]`; `0` non-test `.unwrap()`/`panic!()`) with pre-built 4-platform binaries (`macOS arm64`, `Linux x86_64`, `Linux arm64 / Raspberry Pi 5`, `Windows x86_64`) on [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases):
 
 ```sh
 # macOS / Linux / Raspberry Pi 5 (add --pi5-systemd for RT systemd service template)
@@ -86,7 +90,7 @@ rwc-pilot --doctor
 # Run a deterministic 200 Hz FinRay (<= 8.0 N) pick-and-place cycle in host simulation
 rwc-pilot --sim-demo-pick
 
-# Run the SO-101 6-DOF virtual Feetech STS3215 bench (or connect a real arm via --feetech-port)
+# Run the SO-101 6-DOF virtual Feetech STS3215 bus bench (virtual bus only; live motion under development)
 rwc-pilot --profile so101 --sim-so101-bench
 
 # Measure host-simulation loop jitter & wire codec throughput
@@ -133,7 +137,7 @@ Zero physical prototypes have been built yet — **external builders can submit 
 |---|---|---|---|
 | **1. Prototype a `1U` Magnetic Module** | **`~¥44–¥68` + `~3 g` PETG**<br>(`0.00 g` print support) | Print and build [`env-sense-1u`](hardware/modules/env-sense-1u/README.md) (`BME688`, `3.08 g` shell) or `tof-prox-1u` (`VL53L4CD`), or derive your own `1U` module via [`_template/`](hardware/modules/_template/README.md). | [Module Template](hardware/modules/_template/README.md) · [Submit 1U Module](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 | **2. Stage-0A Single-Joint Brake Bench** | **`~¥450` + `~91 g` PETG**<br>(zero custom PCB, phone `240 fps` slow-mo) | Measure RWC-H1A's #1 safety question: `ST3215/STS3215` power-off back-EMF braking across `Open / 2.2 / 1.0 / 0.5 / 0 Ω`, static backdrive pull, and register `0x28` behavior (`analyze_drop_test.py`). | [Shopping & 10-Min Test Pack](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [Analyzer](hardware/humanoid-a/bench-stage0/analyze_drop_test.py) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. Existing `SO-100 / SO-101` Arm Owners** | **`¥0` incremental hardware** | Run `rwc-pilot v0.3.0 --profile so101` (`--doctor`, `--find-port`, virtual bench, then opt-in `--feetech-port` + `--mode hardware-armed`) on real Feetech `STS3215` servos. | [`software/rust-pilot/`](software/rust-pilot/README.md) · [Submit SO-101 Report](.github/ISSUE_TEMPLATE/so101-hardware-report.yml) |
+| **3. Zero-Electronics 3D-Printed Fit & Calibration Jigs** | **`~¥5–¥15` + `7–39 g` PETG**<br>(`0.00 g` print support, `< 1 h` for `04-504`) | Print the `04-504` servo slot tolerance gauge (`7.21 g`) or `04-505` arm zero-calibration jig (`39.22 g`) to measure real desktop FDM clearances and submit fit tolerances. | [Calibration Jig Guide](hardware/humanoid-a/calib-jig/README.md) · [Stage-0 Bench](hardware/humanoid-a/bench-stage0/README.md) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -147,7 +151,7 @@ The first practical deployment requires no full humanoid build: mount the core o
 
 | Path | What | Status (All Design Values Unless Noted) |
 |---|---|---|
-| [`software/rust-pilot/`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot` `v0.3.0`, `#![forbid(unsafe_code)]`, `H1A` & `SO-101` profiles, native MCP, OpenPI WS, LeRobot v3, MCAP/Foxglove, UDP bridge, optional 60 fps GUI) | Host simulation & protocol loopback verified; 4-platform pre-built binaries; never tested on real hardware |
+| [`software/rust-pilot/`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot` `v0.3.0`, `#![forbid(unsafe_code)]`, `H1A` sim & `SO-101` virtual-bus bench, native MCP, OpenPI WS, LeRobot v3, MCAP/Foxglove, UDP bridge, optional 60 fps GUI) | Virtual bus & host simulation only; pre-built `v0.3.0` binaries omit `--features serial`; source `--features serial` supports scan/read/ID setup only (live physical motion & recording under development; `--profile so101` status/MCP still show H1A defaults) |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent-native contributor layer, ready-to-install Antigravity/MCP plugin (`--mode sim-only` default), and single-command diff-aware PR gate ([`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)) | Live CI-tested tooling (`verify_agent_layer.py`, `test_agent_pr_gate.py`) |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | Module standard v2 (`2.0-draft.3`): `20 × 20 mm` `1U` 8-contact magnetic interface, electrical rules, 96 B 1-Wire EEPROM identity, and spec calculators | Draft; not fabricated, not bench-tested |
 | [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) | v2 magnetic module starter template (`verify_module.py` + `product_id` registry) and concrete `1U` reference modules (`env-sense-1u` BME688, `3.08 g` `0.00 g`-support shell, 96 B EEPROM verified) | Design drafts (`<= Level 2`); unprinted, unfabricated |

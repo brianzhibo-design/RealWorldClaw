@@ -8,7 +8,7 @@ This directory packages a ready-to-install **Antigravity plugin** ([`plugin.json
 
 ## 30-Second Setup
 
-### 1. Install the `rwc-pilot` binary (`v0.3.0`, single static-style binary, zero Python runtime)
+### 1. Install the `rwc-pilot` binary (`v0.3.0`, standalone Rust binary — host sim & virtual bus only)
 
 - **macOS / Linux / Raspberry Pi 5** (from [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases)):
   ```sh
@@ -65,8 +65,8 @@ Merge [`mcp_config.json`](mcp_config.json) directly into your client's MCP confi
 | Flag | What Is Allowed | Default in This Plugin? |
 |---|---|---|
 | `--mode read-only` | State inspection (`get_state`, `list_ports`) + unconditional `stop_all` | Optional (replace `sim-only` if you want zero simulated motion) |
-| `--sim --mode sim-only` | Full headless kinematic simulation (`H1A` or `--profile so101`), zero physical ports touched | **Yes (default)** |
-| `--mode hardware-armed` | Real USB-CDC / Feetech `--feetech-port` actuation (requires explicit CLI opt-in + `--features serial` build) | **Never enabled by default** |
+| `--sim --mode sim-only` | Full headless kinematic simulation (`H1A` sim or `--profile so101` virtual bus bench; note `--profile so101` interactive status/MCP still use H1A defaults), zero physical ports touched | **Yes (default)** |
+| `--mode hardware-armed` | Requires building from source with `--features serial` (pre-built `v0.3.0` release binaries omit `--features serial`); live Feetech serial currently covers bus scan, register read, and motor ID setup only — physical arm motion & live recording are under development | **Never enabled by default** |
 
 - **Paid cloud LLM adapters** (`gpt-6.1-terra`, `Gemini Live`) remain strictly blocked unless the operator explicitly passes `--allow-paid-api` and sets the corresponding API key environment variable.
 - For contributing new `1U` magnetic modules or repository PRs, see [`AGENTS.md`](../../AGENTS.md) and [`hardware/modules/_template/README.md`](../../hardware/modules/_template/README.md).

@@ -17,7 +17,10 @@
   - H1A ships 10/10 KiCad `10.0.9` ERC-clean projects (`1,040` components, `573` nets, `0` errors/warnings, `0` TBD-PINOUT) and 10/10 clickable schematic PDFs.
   - **`2/11`** H1A boards (`passive-id-board` 2L + `port-board-a` routed PoC) and **`env-sense-1u`** (2L) pass `kicad-cli 10.0.9` DRC `0e/0w/0u` as **`UNFABRICATED PROTOTYPE — NOT YET BUILT`** with **0 Gerbers and 0 PnP files**.
   - **`9/11`** H1A `.kicad_pcb` files remain **`UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION`** (`0` copper tracks, `0` vias, `0` zones).
-- **Software execution boundary**: All 4 C++17 firmware suites (`h-core`, `head-display`, `hand-v1`, `guard-board`), stdlib Python `rwc_h1a`, standalone `software/bridges`, `software/sim-envs/rwc_h1a_env`, and pure-Rust `rwc-pilot v0.3.0` (including `--profile so101`) have been verified in **host simulation / virtual Feetech bus / protocol loopback only** — never on physical MCUs or real servos.
+- **Software execution boundary**: All 4 C++17 firmware suites (`h-core`, `head-display`, `hand-v1`, `guard-board`), stdlib Python `rwc_h1a`, standalone `software/bridges`, `software/sim-envs/rwc_h1a_env`, and pure-Rust `rwc-pilot v0.3.0` are **virtual bus & host simulation only; live physical servo motion and live episode recording are under development**:
+  - Pre-built `rust-pilot-v0.3.0` release binaries across all 4 platforms are compiled **without `--features serial`** (passing `--feetech-port` on a release binary exits immediately asking to recompile from source with `--features serial`).
+  - Even when compiled from source with `--features serial`, live serial currently supports **bus scan, register read, and motor ID setup only** — live physical arm motion and live episode recording are not implemented yet.
+  - `--profile so101` validates the **virtual Feetech `STS3215` bus bench (`--sim-so101-bench`) only**; interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
 - **Never fabricate** measurements, bench currents, weights, or hardware test runs. Tag numbers cleanly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
 
 ---
@@ -32,8 +35,8 @@
    - Copy-paste procurement sheet + 10-min break-before-make (BBM) `12 V` brake-test SOP: `hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md`.
    - 3 zero-support STLs (`04-504` slot gauge `7.21 g`, `05-401` drop jig `44.68 g`, `04-505` arm zeroing jig `39.22 g` / `0.407°` RSS).
    - Post-test quantitative analyzer synced to `sense_a.py`: `python3 -B hardware/humanoid-a/bench-stage0/analyze_drop_test.py`.
-3. **Existing `SO-100 / SO-101` Desk-Arm Owners — Native `--profile so101` Testing**:
-   - Install `rwc-pilot v0.3.0` and validate real Feetech `STS3215` bus operation (`1 Mbps`, IDs `1..6`) with automatic gripper torque/current protection (`Max_Torque_Limit=500`, `Protection_Current=250`). Real hardware testers welcome!
+3. **~¥5–¥15 + 7–39 g PETG — Zero-Electronics 3D-Printed Fit & Calibration Jigs (`0.00 g` support)**:
+   - Print the `04-504` STS3215 servo slot tolerance gauge (`7.21 g`, `< 1 h`) or `04-505` (`K2`) arm zero-calibration jig (`39.22 g`, `0.407°` calculated RSS; `hardware/humanoid-a/calib-jig/`) to measure and submit real desktop FDM clearances.
 
 ---
 
@@ -42,6 +45,7 @@
 - **Pre-release**: https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.3.0
 - **4 platforms + `SHA256SUMS` + `release.json` (`rwc.release.v1`)**: `macos-arm64`, `linux-x86_64`, `linux-aarch64` (Raspberry Pi 5), `windows-x86_64`.
 - **Properties**: `#![forbid(unsafe_code)]` across all 4 crates (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`); `0` non-test `.unwrap()`/`panic!()`/`todo!()`/`unimplemented!()`; `134` unit tests passing; macOS arm64 `4.54 MiB` headless / `8.59 MiB` GUI.
+- **v0.3.0 release-binary scope**: Pre-built `v0.3.0` archives are compiled **without `--features serial`** (host simulation & virtual bus only). Building from source with `--features serial` currently supports bus scan, register read, and `--setup-motors` ID setup only; live physical servo motion and live episode recording are under development. `--profile so101` interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
 
 ### One-Line Installers (`SHA256SUMS` Verified Before Extract)
 
@@ -80,7 +84,7 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 - **Tiered stdio MCP server (`read-only` / `sim-only` / `hardware-armed`) & diagnostics**:
   `rwc-pilot --headless --sim --mcp --mode sim-only` (default used by `plugins/antigravity/mcp_config.json`)
   `rwc-pilot --doctor --json`
-- **Hardware port safety gate**: `--serial`, `--feetech-port`, and `--setup-motors` are unconditionally rejected unless `--mode hardware-armed` is explicitly passed.
+- **Hardware port safety gate & serial scope**: Pre-built `v0.3.0` binaries omit `--features serial` (`--feetech-port` asks to rebuild from source with `--features serial`). Even with `--features serial` from source, `--serial`, `--feetech-port`, and `--setup-motors` are unconditionally rejected unless `--mode hardware-armed` is explicitly passed, and live serial currently supports bus scan, register read, and motor ID setup only (live physical arm motion and recording are under development).
 
 ---
 
@@ -97,7 +101,7 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
   - `ControlLease`: exclusive single-owner motion lease with lease expiry.
   - `SafetyRamp` / `DampedHold`: zero-jump (`0.0°` step) velocity-limited arming and smooth disarming.
   - `TopologyLock`: inline 64-bit `manifest_digest` per port (`6` H1A ports); hot-swapping a module locks motion until explicitly re-acknowledged.
-- **`SO-101` hardware gripper protection**: EEPROM unlock -> `Max_Torque_Limit = 500` (`reg 0x10`), `Protection_Current = 250` (`reg 0x1C`) -> EEPROM lock -> `Torque_Limit = 500` (`reg 0x30`) + readback check.
+- **`SO-101` gripper protection sequence (virtual-bus verified)**: EEPROM unlock -> `Max_Torque_Limit = 500` (`reg 0x10`), `Protection_Current = 250` (`reg 0x1C`) -> EEPROM lock -> `Torque_Limit = 500` (`reg 0x30`) + readback check.
 
 ---
 
@@ -163,4 +167,4 @@ python3 -B hardware/modules/_template/verify_module.py hardware/modules/<slug>
 2. **Continuous arm payload (`TRADEOFF-001`)**: Baseline all-posture ceiling calculates to `44.7 g` (hitting `1.5×/5 s` auto-retract at `150 g`) — adopt A1+A2 (`0.8 N·m` shoulder spring + dual-elbow `STS3250`, `<= 1.25×`) or derate to `<= 40 g`.
 3. **PCB routing & fabrication**: `9/11` H1A boards remain unrouted mechanical templates; `passive-id-board`, `port-board-a`, and `env-sense-1u` are DRC-clean unfabricated PoCs (`0` Gerbers/PnP).
 4. **Chassis & thermal**: Unpowered slope roll-away risk `> 2.29°` until `ST3215` backdrive torque is measured; `15.8 mm` max threshold (`< 20 mm`); half-blocked natural convection reaches `73.5–76.2 °C` (entering PETG `Tg 70–80 °C`, mitigated by `J10` exhaust fan in `POWER-001`).
-5. **Physical validation**: Real `SO-100/SO-101` desk-arm logs with `rwc-pilot v0.3.0 --profile so101`, Stage-0A brake logs (`analyze_drop_test.py`), `25 A` brownout / thermal bench logs, and first 1U module prints/PCBs.
+5. **Physical validation & live serial motion**: Live physical servo motion and live episode recording in `rwc-pilot` (v0.3.0 pre-built binaries omit `--features serial`; source `--features serial` is scan/read/ID setup only), Stage-0A brake logs (`analyze_drop_test.py`), `25 A` brownout / thermal bench logs, `04-504`/`04-505` FDM tolerance logs, and first 1U module prints/PCBs.

@@ -2,7 +2,13 @@
 
 > **Design Stage · Host Simulation Only / 设计阶段 · 仅主机仿真**
 >
-> Zero RWC-H1A hardware has been printed, assembled, or energized. Every test, protocol cross-check, and benchmark below was executed in **host simulation / protocol loopback** (built-in `SimTransport` and host-compiled `h-core` `core_host` over loopback TCP). No safety certification is claimed. Provided **"AS IS"** under [Apache-2.0](LICENSE); do not deploy to physical hardware without independent hardware verification.
+> Zero RWC-H1A hardware has been printed, assembled, or energized. Every test, protocol cross-check, and benchmark below was executed in **host simulation / protocol loopback** (built-in `SimTransport`, `VirtualFeetechBus`, and host-compiled `h-core` `core_host` over loopback TCP). No safety certification is claimed. Provided **"AS IS"** under [Apache-2.0](LICENSE); do not deploy to physical hardware without independent hardware verification.
+>
+> **v0.3.0 Scope & Known Limitations / v0.3.0 当前边界与已知限制:**
+> - **Virtual bus & host simulation only; physical servo motion and live episode recording are under development**（仅虚拟总线验证，真机运动与录制开发中）.
+> - All 4 pre-built `rust-pilot-v0.3.0` release archives (`macos-arm64`, `linux-x86_64`, `linux-aarch64`, `windows-x86_64`) are compiled **without `--features serial`** — passing `--feetech-port` on a pre-built release binary immediately exits asking you to rebuild from source with `--features serial`.
+> - Even when compiled from source with `--features serial`, `--feetech-port` currently supports **bus scan, register read, and `--setup-motors` motor ID setup only** — live physical arm motion and live episode recording are not implemented yet.
+> - `--profile so101` currently validates the **virtual Feetech `STS3215` bus bench (`--sim-so101-bench`) only**; interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
 >
 > 截至目前 **尚无任何 RWC-H1A 实体样机完成打印、装配或上电测试**。下文全部测试、协议对照与基准数据均在 **主机仿真 / 协议回环** 环境下测得，不构成任何安全认证。按 Apache-2.0 协议按现状（AS IS）提供，切勿未经实机验证直接部署至实体硬件。
 
@@ -151,21 +157,21 @@ Moves return as soon as the target is sent. `get_state` tells when it is reached
 
 ### 6b. Standalone Diagnostics (`--doctor`) & Pure-Rust Feetech STS3215/STS3250 Bench Driver
 
-Run zero-Python host diagnostics (platform, serial device discovery, `ffmpeg`, `PaidApiGate` lock state, Feetech loopback self-test, LeRobot exporter readiness, and secret scrubber self-test):
+Run standalone host diagnostics (platform, serial device discovery, `ffmpeg`, `PaidApiGate` lock state, Feetech loopback self-test, LeRobot exporter readiness, and secret scrubber self-test):
 
 ```bash
 ./target/release/rwc-pilot --doctor
 ./target/release/rwc-pilot --doctor --json
 ```
 
-Run the deterministic virtual Feetech STS3215/STS3250 bus bench (`PING` scan → torque-on move → `SYNC_WRITE` → telemetry read → torque-off gravity drop & back-EMF peak logging; host virtual bus only — physical Feetech servos remain untested until bench hardware is connected):
+Run the deterministic virtual Feetech STS3215/STS3250 bus bench (`PING` scan → torque-on move → `SYNC_WRITE` → telemetry read → torque-off gravity drop & back-EMF peak logging; virtual bus & host simulation only — physical Feetech servos remain untested):
 
 ```bash
 ./target/release/rwc-pilot --sim-feetech-bench
 ./target/release/rwc-pilot --sim-feetech-bench --json
 ```
 
-For future bench testing with a real USB-TTL half-duplex adapter (read-only bus scan; does not energize torque):
+For future bench diagnostics with a real USB-TTL half-duplex adapter (**source build with `--features serial` required — pre-built `v0.3.0` release binaries omit `--features serial`; live serial currently supports read-only bus scan, register read, and `--setup-motors` ID setup only — live physical arm motion and live recording are under development**):
 
 ```bash
 cargo build --release -p rwc-pilot --features serial
@@ -185,7 +191,7 @@ Run the zero-hardware calibration bench (USB-TTL port diff → virtual Feetech I
 
 ### 6c. Cross-Platform Release Packaging & One-Line Installers
 
-Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt`, verified `SHA256SUMS`, and machine-readable `release.json`.
+Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt`, verified `SHA256SUMS`, and machine-readable `release.json`. **Note:** all 4 pre-built `v0.3.0` release binaries are compiled **without `--features serial`** (host simulation & virtual bus only; rebuild from source with `--features serial` for serial bus scan/read/ID setup).
 
 One-line installers (always verify `SHA256SUMS` before extracting; pass `--dry-run` / `-DryRun` for zero-network preview):
 
@@ -298,7 +304,7 @@ python3 -B scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
 # Run low-level safety hardening bench (ControlLease, pure terminations incl. POWER-001 15A/25A bus current guard, topology lock, DampedHold ramp):
 ./target/release/rwc-pilot --sim-safety-bench --json
 
-# Run 6-DOF SO-101 Feetech STS3215 virtual desk-arm bench (host/virtual-bus simulation; zero physical SO-101 hardware tested):
+# Run 6-DOF SO-101 Feetech STS3215 virtual bus bench (virtual bus & host simulation only; physical motion/recording under development; interactive status/MCP still show H1A defaults):
 ./target/release/rwc-pilot --profile so101 --sim-so101-bench --json
 
 # Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
