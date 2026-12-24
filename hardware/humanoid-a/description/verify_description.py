@@ -1,23 +1,35 @@
-"""Automated verifier for RWC-H1A URDF + MuJoCo MJCF + 4-way cross-language geometry parity.
+"""Automated verifier for RWC-H1A URDF + MuJoCo Menagerie MJCF + 4-way cross-language geometry parity.
 
-Pure Python standard library only (optionally runs real `mujoco.MjModel.from_xml_path` if `mujoco`
-is installed in the active Python environment, reporting honestly when skipped).
+Pure Python standard library only (optionally runs real `mujoco.MjModel.from_xml_path` + 0.1 s Halton
+control-noise zero-warning stability smoke if `mujoco` is installed, reporting honestly when skipped;
+pass `--mujoco-smoke` to require live MuJoCo execution).
 
 Checks:
-  1. XML syntax, tree connectivity (single root, zero orphan links, zero cycles), and referential
-     integrity across joints, actuators, equality constraints, contact pairs, sensors, and keyframes.
-  2. Physical validity: positive masses, exact robot mass sum vs calc-results.json (10.042 kg),
+  1. XML syntax, recursive `<include>` resolution, tree connectivity (single root, zero orphan links,
+     zero cycles), and referential integrity across bodies, joints, sites, geoms, materials, classes,
+     actuators, equality constraints, contact exclusions/pairs, sensors, and keyframes.
+  2. MuJoCo Menagerie compliance:
+       - `rwc_h1a.xml`: pure robot XML (`0` `<light>`, `0` floor/table/props, `0` `<keyframe>`),
+         `<compiler autolimits="true"/>`, `<option cone="elliptic" impratio="10"/>`, explicit
+         `visual` (group 2, contype=0/conaffinity=0) vs `collision` (group 3, condim=3) vs
+         `collision_gripper` (group 3, condim=6, solref="0.01 1", priority=1) separation.
+       - `scene.xml` (`nq=27, nu=18`) & `scene_tabletop.xml` (`nq=48, nu=18`): `<include file="rwc_h1a.xml"/>`,
+         studio lighting/floor, contact pair sanity, keyframe limit bounds & unit quaternions,
+         tabletop cube flush contact & non-overlap clearances.
+       - Menagerie packaging: verbatim `CERN-OHL-W-2.0` `LICENSE`, `CHANGELOG.md`, `README.md`.
+  3. Physical validity: positive masses, exact robot mass sum vs calc-results.json (10.042 kg),
      strictly positive definite principal inertias (triangle inequality), rest-pose COM parity.
-  3. 4-way geometry & limit parity against:
+  4. 4-way geometry & limit parity against:
        - software/humanoid-a/rwc_h1a/kin.py (+ 500 random right/left FK tests < 1e-3 mm!)
        - software/rust-pilot/crates/rwc-core/src/kin.rs
        - software/humanoid-a/firmware/h-core/src/{core.cpp,manifest_tables.hpp}
        - hardware/humanoid-a/calc/{sense_a.py,calc-results.json}
-  4. URDF <-> MJCF exact structural & numerical consistency.
-  5. Bit-for-bit determinism (fresh generation into temp dir matches committed SHA-256).
+  5. Bit-for-bit determinism across all 4 generated files (urdf, rwc_h1a.xml, scene.xml, scene_tabletop.xml).
+  6. Optional (or `--mujoco-smoke` required) real MuJoCo load & 0.1 s Halton stability gate.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import importlib.util
 import json
@@ -45,6 +57,12 @@ from rwc_h1a import kin as rwc_kin  # noqa: E402
 
 DEG = math.pi / 180.0
 RAD_TO_DEG = 180.0 / math.pi
+
+_PRIMES = (
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29,
+    31, 37, 41, 43, 47, 53, 59, 61, 67, 71,
+    73, 79, 83, 89, 97, 101, 103, 107, 109, 113,
+)
 
 
 # ------------------------------------------------------------------ Rigid-Body Transform Math
@@ -180,7 +198,6 @@ def _parse_urdf(path: Path) -> dict:
     roots = [ln for ln in links if ln not in parents]
     if len(roots) != 1:
         raise AssertionError(f"URDF must have exactly 1 root link, got {roots}")
-    # DFS cycle & orphan check
     visited = set()
 
     def _dfs(ln: str):
@@ -219,26 +236,126 @@ def _urdf_fk(urdf: dict, q_map: dict[str, float]) -> dict[str, list[list[float]]
     return frames
 
 
-# ------------------------------------------------------------------ MJCF Parser & FK
-def _parse_mjcf(path: Path) -> dict:
-    tree = ET.parse(path)
-    root = tree.getroot()
+# ------------------------------------------------------------------ MJCF Parser (with <include>) & FK
+def _load_mjcf_roots(path: Path, seen: set[Path] | None = None) -> tuple[list[ET.Element], list[str]]:
+    """Load an MJCF XML and recursively splice any `<include file="..."/>` in MuJoCo order."""
+    real = path.resolve()
+    seen = set() if seen is None else set(seen)
+    if real in seen:
+        raise AssertionError(f"Cyclic MJCF <include> detected at {path}")
+    seen.add(real)
+    root = ET.parse(real).getroot()
     if root.tag != "mujoco":
-        raise AssertionError(f"Expected <mujoco>, got <{root.tag}>")
-    wb = root.find("worldbody")
-    if wb is None:
-        raise AssertionError("MJCF missing <worldbody>")
+        raise AssertionError(f"{path.name}: expected <mujoco>, got <{root.tag}>")
 
-    bodies = {}
-    joints = {}
-    sites = {}
-    geoms = {}
-    qpos_order = []  # (name, dim)
+    ordered_roots: list[ET.Element] = []
+    direct_includes: list[str] = []
+    for inc in root.findall("include"):
+        rel = inc.attrib.get("file", "")
+        if not rel:
+            raise AssertionError(f"{path.name}: <include> missing file attribute")
+        inc_path = (real.parent / rel).resolve()
+        if not inc_path.is_file():
+            raise AssertionError(f"{path.name}: <include file='{rel}'> target not found ({inc_path})")
+        direct_includes.append(rel)
+        sub_roots, _ = _load_mjcf_roots(inc_path, seen)
+        ordered_roots.extend(sub_roots)
+    ordered_roots.append(root)
+    return ordered_roots, direct_includes
 
-    def _walk_body(el: ET.Element, parent: str | None, in_robot: bool):
+
+def _collect_defaults(root: ET.Element, defaults: dict[str, dict[str, dict[str, str]]]) -> None:
+    def _walk_def(el: ET.Element, inherited: dict[str, dict[str, str]]):
+        merged = {tag: dict(attrs) for tag, attrs in inherited.items()}
+        for ch in el:
+            if ch.tag != "default":
+                merged.setdefault(ch.tag, {}).update(ch.attrib)
+        cls = el.attrib.get("class")
+        if cls:
+            if cls in defaults:
+                raise AssertionError(f"Duplicate MJCF <default class='{cls}'>")
+            defaults[cls] = merged
+        for sub in el.findall("default"):
+            _walk_def(sub, merged)
+
+    for top in root.findall("default"):
+        _walk_def(top, {})
+
+
+def _parse_mjcf(path: Path) -> dict:
+    """Parse MJCF file (resolving `<include>` recursively) and enforce full referential integrity."""
+    roots, direct_includes = _load_mjcf_roots(path)
+
+    compiler_attrs: dict[str, str] = {}
+    option_attrs: dict[str, str] = {}
+    defaults: dict[str, dict[str, dict[str, str]]] = {}
+    materials: set[str] = set()
+    textures: list[dict[str, str]] = []
+    has_visual = False
+    has_statistic = False
+
+    for rt in roots:
+        for el in rt.findall("compiler"):
+            compiler_attrs.update(el.attrib)
+        for el in rt.findall("option"):
+            option_attrs.update(el.attrib)
+        _collect_defaults(rt, defaults)
+        if rt.find("visual") is not None:
+            has_visual = True
+        if rt.find("statistic") is not None:
+            has_statistic = True
+        for asset in rt.findall("asset"):
+            for mat in asset.findall("material"):
+                mname = mat.attrib["name"]
+                if mname in materials:
+                    raise AssertionError(f"{path.name}: duplicate material {mname}")
+                materials.add(mname)
+            for tex in asset.findall("texture"):
+                textures.append(dict(tex.attrib))
+
+    bodies: dict[str, dict] = {}
+    joints: dict[str, dict] = {}
+    sites: dict[str, dict] = {}
+    geoms: dict[str, dict] = {}
+    lights: list[dict[str, str]] = []
+    qpos_order: list[tuple[str, int, str]] = []  # (name, dim, kind)
+
+    def _record_geom(gm: ET.Element, owner_body: str, in_robot: bool) -> None:
+        gname = gm.attrib.get("name")
+        cls = gm.attrib.get("class")
+        if cls is not None and cls not in defaults:
+            raise AssertionError(f"{path.name}: geom {gname or '<unnamed>'} references unknown class '{cls}'")
+        mat = gm.attrib.get("material")
+        if mat is not None and mat not in materials:
+            raise AssertionError(f"{path.name}: geom {gname or '<unnamed>'} references unknown material '{mat}'")
+        eff_attrs = dict(defaults[cls].get("geom", {})) if cls else {}
+        eff_attrs.update(gm.attrib)
+        key = gname if gname is not None else f"<unnamed@{owner_body}#{len(geoms)}>"
+        if gname is not None and gname in geoms:
+            raise AssertionError(f"{path.name}: duplicate MJCF geom {gname}")
+        geoms[key] = {
+            "name": gname,
+            "body": owner_body,
+            "in_robot": in_robot,
+            "class": cls,
+            "type": eff_attrs.get("type", "sphere"),
+            "size": _vec(eff_attrs["size"]) if "size" in eff_attrs else None,
+            "pos": _vec(eff_attrs.get("pos", "0 0 0")),
+            "contype": eff_attrs.get("contype", "1"),
+            "conaffinity": eff_attrs.get("conaffinity", "1"),
+            "group": eff_attrs.get("group", "0"),
+            "condim": eff_attrs.get("condim", "3"),
+            "friction": eff_attrs.get("friction"),
+            "solref": eff_attrs.get("solref"),
+            "priority": eff_attrs.get("priority"),
+            "margin": eff_attrs.get("margin"),
+            "material": mat,
+        }
+
+    def _walk_body(el: ET.Element, parent: str | None, in_robot: bool) -> None:
         bname = el.attrib["name"]
         if bname in bodies:
-            raise AssertionError(f"Duplicate MJCF body {bname}")
+            raise AssertionError(f"{path.name}: duplicate MJCF body {bname}")
         pos = _vec(el.attrib.get("pos", "0 0 0"))
         quat = _vec(el.attrib.get("quat", "1 0 0 0"))
         ine = el.find("inertial")
@@ -251,109 +368,179 @@ def _parse_mjcf(path: Path) -> dict:
             "com": _vec(ine.attrib.get("pos", "0 0 0")) if ine is not None else (0.0, 0.0, 0.0),
             "diag": _vec(ine.attrib["diaginertia"]) if ine is not None else None,
             "joints": [],
+            "freejoints": [],
             "children": [],
         }
+        for lg in el.findall("light"):
+            lights.append(dict(lg.attrib))
         for fj in el.findall("freejoint"):
-            qpos_order.append((fj.attrib["name"], 7))
+            fj_name = fj.attrib.get("name", f"{bname}_free")
+            info["freejoints"].append(fj_name)
+            qpos_order.append((fj_name, 7, "free"))
         for jn in el.findall("joint"):
             jname = jn.attrib["name"]
-            cls = jn.attrib.get("class", "")
-            jtype = "slide" if cls == "grip_joint" else "hinge"
-            axis = _vec(jn.attrib.get("axis", "0 0 1"))
-            rng = _vec(jn.attrib["range"]) if "range" in jn.attrib else None
+            if jname in joints:
+                raise AssertionError(f"{path.name}: duplicate MJCF joint {jname}")
+            cls = jn.attrib.get("class")
+            if cls is not None and cls not in defaults:
+                raise AssertionError(f"{path.name}: joint {jname} references unknown class '{cls}'")
+            j_eff = dict(defaults[cls].get("joint", {})) if cls else {}
+            j_eff.update(jn.attrib)
+            jtype = j_eff.get("type", "hinge")
+            axis = _vec(j_eff.get("axis", "0 0 1"))
+            rng = _vec(j_eff["range"]) if "range" in j_eff else None
             joints[jname] = {"body": bname, "type": jtype, "axis": axis, "range": rng, "in_robot": in_robot}
             info["joints"].append(jname)
-            qpos_order.append((jname, 1))
+            qpos_order.append((jname, 1, jtype))
         for st in el.findall("site"):
             sname = st.attrib["name"]
+            if sname in sites:
+                raise AssertionError(f"{path.name}: duplicate MJCF site {sname}")
             sites[sname] = {
                 "body": bname,
                 "pos": _vec(st.attrib.get("pos", "0 0 0")),
                 "quat": _vec(st.attrib.get("quat", "1 0 0 0")),
             }
         for gm in el.findall("geom"):
-            if "name" in gm.attrib:
-                geoms[gm.attrib["name"]] = bname
+            _record_geom(gm, bname, in_robot)
         bodies[bname] = info
         if parent is not None:
             bodies[parent]["children"].append(bname)
         for ch in el.findall("body"):
             _walk_body(ch, bname, in_robot)
 
-    for gm in wb.findall("geom"):
-        if "name" in gm.attrib:
-            geoms[gm.attrib["name"]] = "world"
-    for b in wb.findall("body"):
-        _walk_body(b, None, b.attrib["name"] == "base_link")
+    wb_found = False
+    for rt in roots:
+        for wb in rt.findall("worldbody"):
+            wb_found = True
+            for lg in wb.findall("light"):
+                lights.append(dict(lg.attrib))
+            for gm in wb.findall("geom"):
+                _record_geom(gm, "world", False)
+            for b in wb.findall("body"):
+                _walk_body(b, None, b.attrib["name"] == "base_link")
+    if not wb_found:
+        raise AssertionError(f"{path.name}: missing <worldbody>")
 
-    # Validate referential integrity: equality, contact, actuator, sensor, keyframe
-    actuators = {}
-    act_el = root.find("actuator")
-    if act_el is not None:
-        for a in act_el:
-            aname = a.attrib["name"]
-            jname = a.attrib["joint"]
-            if jname not in joints:
-                raise AssertionError(f"MJCF actuator {aname} references missing joint {jname}")
-            actuators[aname] = {
-                "tag": a.tag,
-                "joint": jname,
-                "ctrlrange": _vec(a.attrib["ctrlrange"]) if "ctrlrange" in a.attrib else None,
-                "forcerange": _vec(a.attrib["forcerange"]) if "forcerange" in a.attrib else None,
-            }
+    actuators: dict[str, dict] = {}
+    actuator_order: list[str] = []
+    for rt in roots:
+        for act_el in rt.findall("actuator"):
+            for a in act_el:
+                aname = a.attrib["name"]
+                if aname in actuators:
+                    raise AssertionError(f"{path.name}: duplicate MJCF actuator {aname}")
+                jname = a.attrib["joint"]
+                if jname not in joints:
+                    raise AssertionError(f"{path.name}: actuator {aname} references missing joint {jname}")
+                actuators[aname] = {
+                    "tag": a.tag,
+                    "joint": jname,
+                    "ctrlrange": _vec(a.attrib["ctrlrange"]) if "ctrlrange" in a.attrib else None,
+                    "forcerange": _vec(a.attrib["forcerange"]) if "forcerange" in a.attrib else None,
+                }
+                actuator_order.append(aname)
 
-    eq_el = root.find("equality")
-    if eq_el is not None:
-        for e in eq_el.findall("joint"):
-            for attr in ("joint1", "joint2"):
-                if e.attrib[attr] not in joints:
-                    raise AssertionError(f"MJCF equality references missing joint {e.attrib[attr]}")
+    for rt in roots:
+        for eq_el in rt.findall("equality"):
+            for e in eq_el.findall("joint"):
+                for attr in ("joint1", "joint2"):
+                    if e.attrib[attr] not in joints:
+                        raise AssertionError(f"{path.name}: equality references missing joint {e.attrib[attr]}")
 
-    cnt_el = root.find("contact")
-    if cnt_el is not None:
-        for ex in cnt_el.findall("exclude"):
-            for attr in ("body1", "body2"):
-                if ex.attrib[attr] not in bodies:
-                    raise AssertionError(f"MJCF exclude references missing body {ex.attrib[attr]}")
-        for pr in cnt_el.findall("pair"):
-            for attr in ("geom1", "geom2"):
-                if pr.attrib[attr] not in geoms:
-                    raise AssertionError(f"MJCF contact pair references missing geom {pr.attrib[attr]}")
+    contact_excludes: set[tuple[str, str]] = set()
+    contact_pairs: list[dict[str, str]] = []
+    for rt in roots:
+        for cnt_el in rt.findall("contact"):
+            for ex in cnt_el.findall("exclude"):
+                b1, b2 = ex.attrib["body1"], ex.attrib["body2"]
+                if b1 not in bodies or b2 not in bodies:
+                    raise AssertionError(f"{path.name}: exclude references missing body ({b1}, {b2})")
+                contact_excludes.add(tuple(sorted((b1, b2))))
+            for pr in cnt_el.findall("pair"):
+                g1, g2 = pr.attrib["geom1"], pr.attrib["geom2"]
+                if g1 not in geoms or g2 not in geoms:
+                    raise AssertionError(f"{path.name}: contact pair references missing geom ({g1}, {g2})")
+                for gname in (g1, g2):
+                    ginfo = geoms[gname]
+                    if ginfo["class"] == "visual" or (ginfo["contype"] == "0" and ginfo["conaffinity"] == "0"):
+                        raise AssertionError(f"{path.name}: contact pair ({g1}, {g2}) references visual-only geom {gname}")
+                if "friction" in pr.attrib:
+                    fr = _vec(pr.attrib["friction"])
+                    if len(fr) != 5 or any(v <= 0.0 for v in fr):
+                        raise AssertionError(f"{path.name}: contact pair ({g1}, {g2}) invalid 5-tuple friction {fr}")
+                contact_pairs.append(dict(pr.attrib))
 
-    sens_el = root.find("sensor")
-    sensors = []
-    if sens_el is not None:
-        for s in sens_el:
-            sensors.append((s.tag, s.attrib["name"]))
-            if "site" in s.attrib and s.attrib["site"] not in sites:
-                raise AssertionError(f"MJCF sensor {s.attrib['name']} missing site {s.attrib['site']}")
-            if "objname" in s.attrib and s.attrib.get("objtype") == "site" and s.attrib["objname"] not in sites:
-                raise AssertionError(f"MJCF sensor {s.attrib['name']} missing site {s.attrib['objname']}")
-            if "joint" in s.attrib and s.attrib["joint"] not in joints:
-                raise AssertionError(f"MJCF sensor {s.attrib['name']} missing joint {s.attrib['joint']}")
-            if "actuator" in s.attrib and s.attrib["actuator"] not in actuators:
-                raise AssertionError(f"MJCF sensor {s.attrib['name']} missing actuator {s.attrib['actuator']}")
+    sensors: list[tuple[str, str]] = []
+    for rt in roots:
+        for sens_el in rt.findall("sensor"):
+            for s in sens_el:
+                sensors.append((s.tag, s.attrib["name"]))
+                if "site" in s.attrib and s.attrib["site"] not in sites:
+                    raise AssertionError(f"{path.name}: sensor {s.attrib['name']} missing site {s.attrib['site']}")
+                if "objname" in s.attrib and s.attrib.get("objtype") == "site" and s.attrib["objname"] not in sites:
+                    raise AssertionError(f"{path.name}: sensor {s.attrib['name']} missing site {s.attrib['objname']}")
+                if "joint" in s.attrib and s.attrib["joint"] not in joints:
+                    raise AssertionError(f"{path.name}: sensor {s.attrib['name']} missing joint {s.attrib['joint']}")
+                if "actuator" in s.attrib and s.attrib["actuator"] not in actuators:
+                    raise AssertionError(f"{path.name}: sensor {s.attrib['name']} missing actuator {s.attrib['actuator']}")
 
-    nq = sum(dim for _, dim in qpos_order)
+    nq = sum(dim for _, dim, _ in qpos_order)
     nu = len(actuators)
-    kf_el = root.find("keyframe")
-    keyframes = []
-    if kf_el is not None:
-        for k in kf_el.findall("key"):
-            qp = _vec(k.attrib["qpos"])
-            ct = _vec(k.attrib["ctrl"])
-            if len(qp) != nq:
-                raise AssertionError(f"Keyframe {k.attrib['name']} qpos len {len(qp)} != nq {nq}")
-            if len(ct) != nu:
-                raise AssertionError(f"Keyframe {k.attrib['name']} ctrl len {len(ct)} != nu {nu}")
-            keyframes.append(k.attrib["name"])
+    keyframes: list[str] = []
+    seen_kf: set[str] = set()
+    for rt in roots:
+        for kf_el in rt.findall("keyframe"):
+            for k in kf_el.findall("key"):
+                kname = k.attrib["name"]
+                if kname in seen_kf:
+                    raise AssertionError(f"{path.name}: duplicate keyframe {kname}")
+                seen_kf.add(kname)
+                qp = _vec(k.attrib["qpos"])
+                ct = _vec(k.attrib["ctrl"])
+                if len(qp) != nq:
+                    raise AssertionError(f"{path.name}: keyframe {kname} qpos len {len(qp)} != nq {nq}")
+                if len(ct) != nu:
+                    raise AssertionError(f"{path.name}: keyframe {kname} ctrl len {len(ct)} != nu {nu}")
+                # Check freejoint unit quaternions and joint range bounds
+                idx = 0
+                for qname, dim, kind in qpos_order:
+                    if kind == "free":
+                        qw, qx, qy, qz = qp[idx + 3 : idx + 7]
+                        qn = math.sqrt(qw * qw + qx * qx + qy * qy + qz * qz)
+                        if abs(qn - 1.0) > 1e-5:
+                            raise AssertionError(f"{path.name}: keyframe {kname} freejoint {qname} quat norm {qn}")
+                    else:
+                        rng = joints[qname]["range"]
+                        if rng is not None:
+                            val = qp[idx]
+                            if val < rng[0] - 1e-5 or val > rng[1] + 1e-5:
+                                raise AssertionError(f"{path.name}: keyframe {kname} joint {qname}={val} outside {rng}")
+                    idx += dim
+                for aname, cval in zip(actuator_order, ct):
+                    cr = actuators[aname]["ctrlrange"]
+                    if cr is not None and (cval < cr[0] - 1e-5 or cval > cr[1] + 1e-5):
+                        raise AssertionError(f"{path.name}: keyframe {kname} ctrl {aname}={cval} outside {cr}")
+                keyframes.append(kname)
 
     return {
+        "path": path,
+        "includes": direct_includes,
+        "compiler": compiler_attrs,
+        "option": option_attrs,
+        "defaults": defaults,
+        "materials": materials,
+        "textures": textures,
+        "has_visual": has_visual,
+        "has_statistic": has_statistic,
+        "lights": lights,
         "bodies": bodies,
         "joints": joints,
         "sites": sites,
         "geoms": geoms,
         "actuators": actuators,
+        "contact_excludes": contact_excludes,
+        "contact_pairs": contact_pairs,
         "sensors": sensors,
         "keyframes": keyframes,
         "nq": nq,
@@ -380,6 +567,150 @@ def _mjcf_fk(mjcf: dict, q_map: dict[str, float]) -> dict[str, list[list[float]]
 
     _walk("base_link", _mat_ident())
     return frames
+
+
+# ------------------------------------------------------------------ Menagerie Compliance Gate
+def _verify_menagerie_compliance(robot: dict, studio: dict, tabletop: dict, scene_spec: dict) -> None:
+    """Enforce MuJoCo Menagerie model/scene separation, contact defaults, clearances, and packaging."""
+    # 1. Pure robot XML (test_no_lights_in_base_xml + zero floor/table/props/keyframes)
+    assert robot["includes"] == [], f"rwc_h1a.xml must not include external scenes, got {robot['includes']}"
+    assert len(robot["lights"]) == 0, f"test_no_lights_in_base_xml FAILED: {len(robot['lights'])} lights in rwc_h1a.xml"
+    assert len(robot["keyframes"]) == 0, "rwc_h1a.xml must omit <keyframe> (scene*.xml owns keyframes for freejoint safety)"
+    assert "floor" not in robot["geoms"], "rwc_h1a.xml must not contain floor geom"
+    scene_leaks = [b for b in robot["bodies"] if not robot["bodies"][b]["in_robot"] or b.startswith("scene_")]
+    assert not scene_leaks, f"rwc_h1a.xml leaked non-robot bodies: {scene_leaks}"
+    assert len(robot["bodies"]) == 24, f"Expected 24 pure robot bodies, got {len(robot['bodies'])}"
+    assert robot["nq"] == 27 and robot["nu"] == 18 and len(robot["sensors"]) == 79
+    for forbidden_mat in ("groundplane", "mat_table", "mat_bin", "mat_red", "mat_teal", "mat_amber"):
+        assert forbidden_mat not in robot["materials"], f"rwc_h1a.xml leaked scene material {forbidden_mat}"
+
+    # 2. Compiler, solver, and default class hierarchy
+    assert robot["compiler"].get("angle") == "radian"
+    assert robot["compiler"].get("coordinate") == "local"
+    assert robot["compiler"].get("inertiafromgeom") == "false"
+    assert robot["compiler"].get("autolimits") == "true"
+    assert robot["option"].get("integrator") == "implicitfast"
+    assert robot["option"].get("cone") == "elliptic"
+    assert robot["option"].get("impratio") == "10"
+
+    defs = robot["defaults"]
+    for cls_name in ("visual", "collision", "collision_gripper", "arm_joint", "wheel_joint", "grip_joint"):
+        assert cls_name in defs, f"Missing <default class='{cls_name}'> in rwc_h1a.xml"
+    vis_g = defs["visual"].get("geom", {})
+    assert vis_g.get("contype") == "0" and vis_g.get("conaffinity") == "0" and vis_g.get("group") == "2"
+    col_g = defs["collision"].get("geom", {})
+    assert col_g.get("group") == "3" and col_g.get("condim") == "3"
+    assert col_g.get("margin") in (None, "0", "0.0")
+    grip_g = defs["collision_gripper"].get("geom", {})
+    assert grip_g.get("group") == "3" and grip_g.get("condim") == "6"
+    assert grip_g.get("priority") == "1" and grip_g.get("solref") == "0.01 1"
+    assert grip_g.get("friction") == "1.0 0.005 0.0001"
+    assert grip_g.get("margin") in (None, "0", "0.0")
+
+    # Every robot geom must explicitly declare visual / collision / collision_gripper
+    finger_col_names = {f"{s}_hand_p1_finger_{f}_col" for s in ("r", "l") for f in ("a", "b")}
+    for gname, ginfo in robot["geoms"].items():
+        cls = ginfo["class"]
+        assert cls in ("visual", "collision", "collision_gripper"), f"Robot geom {gname} missing Menagerie class ({cls})"
+        if gname.endswith("_vis"):
+            assert cls == "visual" and ginfo["contype"] == "0" and ginfo["conaffinity"] == "0" and ginfo["group"] == "2"
+        elif gname.endswith("_col"):
+            assert ginfo["group"] == "3"
+            if gname in finger_col_names:
+                assert cls == "collision_gripper" and ginfo["condim"] == "6" and ginfo["priority"] == "1"
+            else:
+                assert cls == "collision"
+        else:
+            raise AssertionError(f"Robot geom {gname} should end with _vis or _col")
+    assert finger_col_names.issubset(robot["geoms"].keys())
+
+    # Zero-offset wrist-roll seam exclusions must exist on both arms
+    for side in ("r", "l"):
+        pair = tuple(sorted((f"{side}_wrist_pitch_link", f"{side}_hand_p1_base_link")))
+        assert pair in robot["contact_excludes"], f"Missing zero-offset wrist-roll exclusion {pair}"
+
+    # 3. Studio scene.xml
+    assert studio["includes"] == ["rwc_h1a.xml"]
+    assert len(studio["lights"]) >= 1 and "floor" in studio["geoms"]
+    assert studio["has_visual"] and studio["has_statistic"]
+    assert studio["nq"] == 27 and studio["nu"] == 18 and len(studio["sensors"]) == 79
+    assert len(studio["bodies"]) == 24
+    for req_kf in ("home", "ready_manipulate", "safe_retract", "zero", "reach", "table"):
+        assert req_kf in studio["keyframes"], f"scene.xml missing keyframe {req_kf}"
+    studio_wheel_pairs = {
+        tuple(sorted((p["geom1"], p["geom2"]))) for p in studio["contact_pairs"]
+    }
+    for w in ("wheel_fr_col", "wheel_fl_col", "wheel_rl_col", "wheel_rr_col"):
+        assert tuple(sorted(("floor", w))) in studio_wheel_pairs
+
+    # 4. Tabletop scene_tabletop.xml
+    assert tabletop["includes"] == ["rwc_h1a.xml"]
+    assert len(tabletop["lights"]) >= 1 and "floor" in tabletop["geoms"]
+    assert tabletop["has_visual"] and tabletop["has_statistic"]
+    assert tabletop["nq"] == 48 and tabletop["nu"] == 18 and len(tabletop["sensors"]) == 79
+    assert len(tabletop["bodies"]) == 29
+    for req_body in ("scene_table", "scene_bin_a", "scene_red_cube", "scene_teal_cube", "scene_amber_cube"):
+        assert req_body in tabletop["bodies"], f"scene_tabletop.xml missing body {req_body}"
+    for req_kf in ("home", "ready_manipulate", "safe_retract", "zero", "reach", "table"):
+        assert req_kf in tabletop["keyframes"], f"scene_tabletop.xml missing keyframe {req_kf}"
+    for gname, ginfo in tabletop["geoms"].items():
+        if gname != "floor":
+            assert ginfo["class"] in ("visual", "collision", "collision_gripper"), f"Tabletop geom {gname} missing class"
+
+    # Verify 4 wheel-floor pairs + 12 isotropic condim=6 fingertip-cube pairs
+    tt_pairs = {(p["geom1"], p["geom2"]): p for p in tabletop["contact_pairs"]}
+    assert len(tt_pairs) == 16, f"Expected 16 contact pairs in scene_tabletop.xml, got {len(tt_pairs)}"
+    cube_cols = ("scene_red_cube_col", "scene_teal_cube_col", "scene_amber_cube_col")
+    for c_col in cube_cols:
+        for f_col in sorted(finger_col_names):
+            pr = tt_pairs.get((f_col, c_col)) or tt_pairs.get((c_col, f_col))
+            assert pr is not None, f"Missing fingertip-cube contact pair ({f_col}, {c_col})"
+            assert pr.get("condim") == "6" and pr.get("solref") == "0.01 1"
+            fr = _vec(pr["friction"])
+            assert abs(fr[0] - fr[1]) < 1e-9 and fr[0] >= 0.8, f"Fingertip pair ({f_col}, {c_col}) must have isotropic friction >= 0.8, got {fr}"
+
+    # Verify tabletop cube parity with scene.rs, flush resting on table, & zero bin overlap
+    table_top = tabletop["geoms"]["scene_table_top_col"]
+    table_z_top = table_top["pos"][2] + table_top["size"][2]
+    assert abs(table_z_top - scene_spec["table"]["z_mm"] * 1e-3) < 1e-6
+    bin_floor = tabletop["geoms"]["scene_bin_floor_col"]
+    bin_xmin = bin_floor["pos"][0] - bin_floor["size"][0]
+    bin_xmax = bin_floor["pos"][0] + bin_floor["size"][0]
+    bin_ymin = bin_floor["pos"][1] - bin_floor["size"][1]
+    bin_ymax = bin_floor["pos"][1] + bin_floor["size"][1]
+    spec_blocks = {f"scene_{blk['id']}": blk for blk in scene_spec["blocks"]}
+    cube_boxes = []
+    for cname in ("scene_red_cube", "scene_teal_cube", "scene_amber_cube"):
+        bpos = tabletop["bodies"][cname]["pos"]
+        hsz = tabletop["geoms"][f"{cname}_col"]["size"]
+        exp_pos = tuple(v * 1e-3 for v in spec_blocks[cname]["pos_mm"])
+        assert max(abs(a - b) for a, b in zip(bpos, exp_pos)) < 1e-6, f"{cname} pos {bpos} != scene.rs {exp_pos}"
+        assert abs((bpos[2] - hsz[2]) - table_z_top) < 1e-6, f"{cname} not flush on table top"
+        # Ensure cube lies outside bin walls (no initial wall interpenetration)
+        ov_x = (bpos[0] + hsz[0] > bin_xmin) and (bpos[0] - hsz[0] < bin_xmax)
+        ov_y = (bpos[1] + hsz[1] > bin_ymin) and (bpos[1] - hsz[1] < bin_ymax)
+        assert not (ov_x and ov_y), f"{cname} overlaps scene_bin_a at initial pose"
+        cube_boxes.append((cname, bpos, hsz))
+    for i in range(len(cube_boxes)):
+        for j in range(i + 1, len(cube_boxes)):
+            n1, p1, h1 = cube_boxes[i]
+            n2, p2, h2 = cube_boxes[j]
+            dist_xy = math.hypot(p1[0] - p2[0], p1[1] - p2[1])
+            assert dist_xy >= (h1[0] + h2[0]), f"Cube center distance {dist_xy:.4f} m < cube size between {n1} and {n2}"
+
+    # 5. Menagerie directory packaging files
+    lic_path = DESC_DIR / "LICENSE"
+    hw_lic_path = REPO_ROOT / "hardware" / "LICENSE"
+    assert lic_path.is_file() and lic_path.read_bytes() == hw_lic_path.read_bytes(), "description/LICENSE must match verbatim hardware/LICENSE (CERN-OHL-W-2.0)"
+    ch_path = DESC_DIR / "CHANGELOG.md"
+    assert ch_path.is_file()
+    ch_txt = ch_path.read_text(encoding="utf-8")
+    assert "0.2.0" in ch_txt and "0.1.0" in ch_txt
+    rm_path = DESC_DIR / "README.md"
+    assert rm_path.is_file()
+    rm_txt = rm_path.read_text(encoding="utf-8")
+    for req_ref in ("rwc_h1a.xml", "scene.xml", "scene_tabletop.xml"):
+        assert req_ref in rm_txt, f"description/README.md missing reference to {req_ref}"
 
 
 # ------------------------------------------------------------------ Cross-Language Parsers
@@ -447,6 +778,42 @@ def _parse_hcore_cpp(core_cpp: Path, tables_hpp: Path) -> dict:
     }
 
 
+# ------------------------------------------------------------------ Live MuJoCo Halton Smoke
+def _run_mujoco_smoke(models: list[tuple[str, Path, dict]]) -> str:
+    """Run Menagerie-style 0.1 s Halton pseudorandom control-noise zero-warning check on each MJCF."""
+    import mujoco  # type: ignore
+
+    summaries = []
+    for label, xml_path, parsed in models:
+        model = mujoco.MjModel.from_xml_path(str(xml_path))
+        data = mujoco.MjData(model)
+        assert model.nq == parsed["nq"], f"{label}: model.nq {model.nq} != {parsed['nq']}"
+        assert model.nu == parsed["nu"], f"{label}: model.nu {model.nu} != {parsed['nu']}"
+        assert model.nsensor == len(parsed["sensors"]), f"{label}: model.nsensor {model.nsensor} != {len(parsed['sensors'])}"
+        assert model.nkey == len(parsed["keyframes"]), f"{label}: model.nkey {model.nkey} != {len(parsed['keyframes'])}"
+
+        if model.nkey > 0:
+            mujoco.mj_resetDataKeyframe(model, data, 0)
+        else:
+            mujoco.mj_resetData(model, data)
+
+        nsteps = max(1, int(round(0.1 / float(model.opt.timestep))))
+        for step_idx in range(nsteps):
+            for act_idx in range(model.nu):
+                lo, hi = float(model.actuator_ctrlrange[act_idx, 0]), float(model.actuator_ctrlrange[act_idx, 1])
+                u = float(mujoco.mju_Halton(step_idx + 1, _PRIMES[act_idx]))
+                data.ctrl[act_idx] = lo + u * (hi - lo)
+            mujoco.mj_step(model, data)
+
+        warnings_nonzero = [int(w) for w in data.warning.number if int(w) != 0]
+        assert not warnings_nonzero, f"{label}: MuJoCo runtime warnings non-zero: {list(data.warning.number)}"
+        assert all(math.isfinite(float(x)) for x in data.qpos), f"{label}: non-finite qpos"
+        assert all(math.isfinite(float(x)) for x in data.qvel), f"{label}: non-finite qvel"
+        assert all(math.isfinite(float(x)) for x in data.sensordata), f"{label}: non-finite sensordata"
+        summaries.append(f"{label}(nq={model.nq},nu={model.nu},nkey={model.nkey},{nsteps}st/0warn)")
+    return "PASS [" + ", ".join(summaries) + "]"
+
+
 # ------------------------------------------------------------------ Verification Entrypoint
 def _check_inertia(name: str, mass: float, diag: tuple[float, float, float]) -> None:
     if mass <= 0.0:
@@ -459,11 +826,21 @@ def _check_inertia(name: str, mass: float, diag: tuple[float, float, float]) -> 
         raise AssertionError(f"Triangle inequality violated on {name}: {diag}")
 
 
-def verify() -> int:
+def verify(require_mujoco_smoke: bool = False) -> int:
     urdf_path = DESC_DIR / "rwc_h1a.urdf"
     mjcf_path = DESC_DIR / "rwc_h1a.xml"
+    scene_path = DESC_DIR / "scene.xml"
+    tabletop_path = DESC_DIR / "scene_tabletop.xml"
+
     urdf = _parse_urdf(urdf_path)
     mjcf = _parse_mjcf(mjcf_path)
+    studio = _parse_mjcf(scene_path)
+    tabletop = _parse_mjcf(tabletop_path)
+
+    # 0. Menagerie compliance gate (pure robot XML, scenes, contact classes, packaging)
+    scene_spec = gen._parse_scene_rs(REPO_ROOT / "software/rust-pilot/crates/rwc-core/src/scene.rs")
+    _verify_menagerie_compliance(mjcf, studio, tabletop, scene_spec)
+
     calc = json.loads((REPO_ROOT / "hardware/humanoid-a/calc/calc-results.json").read_text(encoding="utf-8"))
     rust_kin = _parse_rust_kin(REPO_ROOT / "software/rust-pilot/crates/rwc-core/src/kin.rs")
     hcore = _parse_hcore_cpp(
@@ -472,21 +849,26 @@ def verify() -> int:
     )
     sense = gen._parse_sense_a(REPO_ROOT / "hardware/humanoid-a/calc/sense_a.py")
 
-    # 1. Mass & Inertia checks (URDF & MJCF)
+    # 1. Mass & Inertia checks (URDF & all 3 MJCF files)
     expected_mass_kg = calc["poses"]["rest"]["mass_g"] / 1000.0
     urdf_mass = 0.0
     for lname, info in urdf["links"].items():
         if info["diag"] is not None:
             _check_inertia(f"URDF:{lname}", info["mass"], info["diag"])
             urdf_mass += info["mass"]
-    mjcf_robot_mass = 0.0
-    for bname, info in mjcf["bodies"].items():
-        if info["diag"] is not None:
-            _check_inertia(f"MJCF:{bname}", info["mass"], info["diag"])
-            if info["in_robot"]:
-                mjcf_robot_mass += info["mass"]
     assert abs(urdf_mass - expected_mass_kg) < 1e-6, f"URDF mass {urdf_mass} != {expected_mass_kg}"
-    assert abs(mjcf_robot_mass - expected_mass_kg) < 1e-6, f"MJCF robot mass {mjcf_robot_mass} != {expected_mass_kg}"
+
+    mjcf_robot_mass = 0.0
+    for label, parsed in (("rwc_h1a.xml", mjcf), ("scene.xml", studio), ("scene_tabletop.xml", tabletop)):
+        rmass = 0.0
+        for bname, info in parsed["bodies"].items():
+            if info["diag"] is not None:
+                _check_inertia(f"{label}:{bname}", info["mass"], info["diag"])
+                if info["in_robot"]:
+                    rmass += info["mass"]
+        assert abs(rmass - expected_mass_kg) < 1e-6, f"{label} robot mass {rmass} != {expected_mass_kg}"
+        if label == "rwc_h1a.xml":
+            mjcf_robot_mass = rmass
 
     # 2. Rest-pose COM check against calc-results.json poses.rest.cog_mm
     rest_q_map = {}
@@ -517,7 +899,6 @@ def verify() -> int:
     assert rwc_kin.WHEEL_R == rust_kin["WHEEL_R"] == hcore["WHEEL_R"]
     assert tuple(rwc_kin.WHEEL_PHI) == rust_kin["WHEEL_PHI"]
 
-    # Verify URDF & MJCF joint limits against kin.rs & h-core manifest_tables.hpp
     for side in ("r", "l"):
         for idx in range(5):
             jname = f"j_{side}_s{idx + 1}"
@@ -529,7 +910,6 @@ def verify() -> int:
             assert abs(ul["upper"] * RAD_TO_DEG - hi_deg) < 1e-3
             assert abs(ml[0] * RAD_TO_DEG - lo_deg) < 1e-3
             assert abs(ml[1] * RAD_TO_DEG - hi_deg) < 1e-3
-        # Gripper range (0..28 mm per finger -> 56 mm total == OPEN_MM)
         ul_g = urdf["joints"][f"j_{side}_finger_a"]["limit"]
         ml_g = mjcf["joints"][f"j_{side}_finger_a"]["range"]
         assert abs(ul_g["upper"] * 2000.0 - hcore["OPEN_MM"]) < 1e-4
@@ -569,7 +949,6 @@ def verify() -> int:
     assert max(abs(a - b) for a, b in zip(ucam, exp_cam)) < 1e-5
     assert max(abs(a - b) for a, b in zip(mcam, exp_cam)) < 1e-5
 
-    # Verify 12 collar + 8 edge ToF sensors exist in both URDF and MJCF & match sense_a.py
     collar_count = sum(1 for ln in urdf["links"] if ln.startswith("tof_collar_"))
     edge_count = sum(1 for ln in urdf["links"] if ln.startswith("tof_edge_"))
     assert collar_count == 12 and edge_count == 8
@@ -580,7 +959,6 @@ def verify() -> int:
             mp = mjcf["sites"][ln]["pos"]
             assert max(abs(a - b) for a, b in zip(up, mp)) < 1e-5
             if ln.startswith("tof_edge_"):
-                # Check ground intersection landing distance matches sense_a.py (~276.34 mm)
                 z_axis = (urdf_zero[ln][0][2], urdf_zero[ln][1][2], urdf_zero[ln][2][2])
                 t_hit = -up[2] / z_axis[2]
                 hx, hy = up[0] + t_hit * z_axis[0], up[1] + t_hit * z_axis[1]
@@ -588,7 +966,7 @@ def verify() -> int:
                 exp_r = math.hypot(exp_u, sense["sensor_v_mm"] * 1e-3)
                 assert abs(math.hypot(hx, hy) - exp_r) < 5e-4
 
-    # 4. 500 Random Forward-Kinematics Parity Checks (URDF & MJCF vs kin.py across BOTH arms!)
+    # 4. 500 Random Forward-Kinematics Parity Checks (URDF & MJCF vs kin.py across BOTH arms)
     rng = random.Random(20261223)
     max_pos_err_mm = 0.0
     max_ori_err_deg = 0.0
@@ -614,27 +992,35 @@ def verify() -> int:
     assert max_pos_err_mm < 1e-3, f"FK position parity exceeded 1e-3 mm: {max_pos_err_mm}"
     assert max_ori_err_deg < 1e-4, f"FK orientation parity exceeded 1e-4 deg: {max_ori_err_deg}"
 
-    # 5. Bit-for-bit determinism check
+    # 5. Bit-for-bit determinism check across all 4 generated files
     with tempfile.TemporaryDirectory(prefix="rwc-desc-det-") as td:
         out1 = gen.generate(Path(td))
         out2 = gen.generate(Path(td))
-        for key, disk_path in (("urdf", urdf_path), ("mjcf", mjcf_path)):
+        for key, disk_path in (
+            ("urdf", urdf_path),
+            ("mjcf", mjcf_path),
+            ("scene", scene_path),
+            ("scene_tabletop", tabletop_path),
+        ):
             h_disk = hashlib.sha256(disk_path.read_bytes()).hexdigest()
             h1 = hashlib.sha256(out1[key][1].encode("utf-8")).hexdigest()
             h2 = hashlib.sha256(out2[key][1].encode("utf-8")).hexdigest()
             assert h_disk == h1 == h2, f"Determinism / drift failure on {disk_path.name}"
 
-    # 6. Optional real MuJoCo XML load check
-    if importlib.util.find_spec("mujoco") is not None:
-        import mujoco  # type: ignore
-
-        model = mujoco.MjModel.from_xml_path(str(mjcf_path))
-        data = mujoco.MjData(model)
-        assert model.nq == mjcf["nq"] and model.nu == mjcf["nu"]
-        for _ in range(100):
-            mujoco.mj_step(model, data)
-        assert all(math.isfinite(float(x)) for x in data.qpos)
-        mujoco_status = f"PASS (loaded nq={model.nq} nu={model.nu}, 100 steps finite)"
+    # 6. Optional (or --mujoco-smoke required) real MuJoCo Halton 0.1 s stability smoke
+    has_mujoco = importlib.util.find_spec("mujoco") is not None
+    if has_mujoco:
+        mujoco_status = _run_mujoco_smoke([
+            ("rwc_h1a.xml", mjcf_path, mjcf),
+            ("scene.xml", scene_path, studio),
+            ("scene_tabletop.xml", tabletop_path, tabletop),
+        ])
+    elif require_mujoco_smoke:
+        print(
+            "ERROR: --mujoco-smoke requested, but `mujoco` Python package is not installed in this environment.",
+            file=sys.stderr,
+        )
+        return 1
     else:
         mujoco_status = "SKIP (mujoco package not installed in host Python)"
 
@@ -642,16 +1028,32 @@ def verify() -> int:
     print("verify_description summary:")
     print(f"  URDF: links={len(urdf['links'])} joints={len(urdf['joints'])} (moving={moving_joints}) mass={urdf_mass:.3f} kg")
     print(
-        f"  MJCF: bodies={len(mjcf['bodies'])} robot_mass={mjcf_robot_mass:.3f} kg "
-        f"actuators={mjcf['nu']} sensors={len(mjcf['sensors'])} keyframes={len(mjcf['keyframes'])} nq={mjcf['nq']}"
+        f"  MJCF robot (rwc_h1a.xml): bodies={len(mjcf['bodies'])} robot_mass={mjcf_robot_mass:.3f} kg "
+        f"actuators={mjcf['nu']} sensors={len(mjcf['sensors'])} lights=0 keyframes=0 nq={mjcf['nq']}"
     )
+    print(
+        f"  MJCF scenes: scene.xml(nq={studio['nq']},keyframes={len(studio['keyframes'])},pairs={len(studio['contact_pairs'])}) "
+        f"scene_tabletop.xml(nq={tabletop['nq']},keyframes={len(tabletop['keyframes'])},pairs={len(tabletop['contact_pairs'])})"
+    )
+    print("  Menagerie static gate: PASS (no_lights_in_base_xml, visual/collision/collision_gripper condim=6, elliptic/impratio=10, autolimits=true, LICENSE+CHANGELOG)")
     print(f"  COM @ rest: ({rest_com_mm[0]:.2f}, {rest_com_mm[1]:.2f}, {rest_com_mm[2]:.2f}) mm vs calc {exp_cog_mm} mm (err={com_err_mm:.3f} mm)")
     print(f"  4-way parity (kin.py / kin.rs / h-core / sense_a.py): 500 random R/L FK max_pos_err={max_pos_err_mm:.6f} mm max_ori_err={max_ori_err_deg:.6f} deg")
     print(f"  ToF frames: collar={collar_count} edge={edge_count} (total=20, verified vs sense_a.py)")
-    print(f"  Determinism: bit-identical SHA-256 on URDF & MJCF; MuJoCo live load: {mujoco_status}")
+    print(f"  Determinism: bit-identical SHA-256 on 4/4 files; MuJoCo Halton 0.1s smoke: {mujoco_status}")
     print("  result: PASS (0 errors)")
     return 0
 
 
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Verify RWC-H1A URDF, MuJoCo Menagerie MJCF, and 4-way geometry parity.")
+    ap.add_argument(
+        "--mujoco-smoke",
+        action="store_true",
+        help="Require real `mujoco` Python package and run 0.1 s Halton zero-warning stability smoke on all 3 MJCF files.",
+    )
+    args = ap.parse_args(argv)
+    return verify(require_mujoco_smoke=args.mujoco_smoke)
+
+
 if __name__ == "__main__":
-    sys.exit(verify())
+    sys.exit(main())
