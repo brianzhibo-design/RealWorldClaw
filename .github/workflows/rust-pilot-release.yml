@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional version label for artifact naming (e.g. v0.1.0-rc1)"
+        description: "Optional version label for artifact naming (e.g. v0.2.0-rc1)"
         required: false
         default: ""
 
@@ -123,11 +123,14 @@ jobs:
             Remove-Item -Recurse -Force $stage
           }
           New-Item -ItemType Directory -Force -Path (Join-Path $stage "scripts") | Out-Null
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage "docs") | Out-Null
           New-Item -ItemType Directory -Force -Path "dist-release" | Out-Null
           Copy-Item "software/rust-pilot/target/${{ matrix.target }}/release/rwc-pilot.exe" (Join-Path $stage "rwc-pilot.exe")
           Copy-Item "software/rust-pilot/LICENSE" (Join-Path $stage "LICENSE")
           Copy-Item "software/rust-pilot/README.md" (Join-Path $stage "README.md")
           Copy-Item "software/rust-pilot/scripts/lerobot_to_parquet.py" (Join-Path $stage "scripts/lerobot_to_parquet.py")
+          Copy-Item "software/rust-pilot/scripts/bridge_echo.py" (Join-Path $stage "scripts/bridge_echo.py")
+          Copy-Item "software/rust-pilot/docs/BRIDGE_ROS2_DORA.md" (Join-Path $stage "docs/BRIDGE_ROS2_DORA.md")
           @"
           RealWorldClaw rwc-pilot ($ver / ${{ matrix.label }})
           ====================================================
@@ -149,6 +152,12 @@ jobs:
           7. MCP server + redacted audit log:   .\rwc-pilot.exe --headless --sim --mcp --mode sim-only --audit-log .\rwc-audit.jsonl
           8. Export LeRobot v3.0 dataset:       .\rwc-pilot.exe --export-lerobot .\rwc-h1a-sim-dataset --episodes 2 --with-frames
              (Add --lerobot-version v2 for legacy v2.0 layout; verify with: python -B .\scripts\lerobot_to_parquet.py --check .\rwc-h1a-sim-dataset)
+          9. Offline UDP/JSON bridge proof:     .\rwc-pilot.exe --sim-bridge-loopback
+             (Live bridge + docs\BRIDGE_ROS2_DORA.md: .\rwc-pilot.exe --headless --sim --bridge-udp 127.0.0.1:9450 --mode sim-only & python -B .\scripts\bridge_echo.py --target 127.0.0.1:9450 --count 5)
+          10. Offline OpenPI pi0/pi0.5 WS:      .\rwc-pilot.exe --sim-openpi-loopback --policy-protocol openpi-ws
+          11. Foxglove MCAP v0 & read-only WS:  .\rwc-pilot.exe --sim-mcap-check
+             (Also: .\rwc-pilot.exe --export-mcap .\h1a_sim.mcap  |  .\rwc-pilot.exe --headless --sim --foxglove-ws 127.0.0.1:8765)
+          12. Low-level safety hardening bench: .\rwc-pilot.exe --sim-safety-bench
 
           License: Apache-2.0 (see LICENSE)
           "@ | Set-Content -Encoding utf8NoBOM (Join-Path $stage "QUICKSTART.txt")
