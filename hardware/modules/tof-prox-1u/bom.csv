@@ -1,0 +1,13 @@
+item_id,category,ref_des,part_name,spec_or_mpn,qty,unit_price_rmb,subtotal_rmb,status,notes
+TOF-01,Sensor,U3,ST VL53L4CD short-range ToF sensor carrier,"VL53L4CDV0DH/1 LGA-12 (4.4x2.4x1.0 mm) on 12.0x9.6 mm carrier (I2C 0x29)",1,18.0,18.0,est,ST DS13812 Rev 8 Table 14: 22 mA typ / 24 mA max / 40 mA peak; 940 nm Class 1
+TOF-02,ID_EEPROM,U2,1-Wire 1024-bit identity EEPROM,"DS28E07P+ TSOC-6 (128 B = 96 B record + 32 B calib)",1,9.0,9.0,est,R-M10/R-M11 standard-speed 15.4 kbps; DS28E05 excluded
+TOF-03,Power,U1,2.8 V 150 mA LDO regulator,"TI LP2985-28DBVR SOT-23-5 (16 V abs max input)",1,2.0,2.0,est,Nominal 2.8 V for VL53L4CD AVDD/AVDDVCSEL; withstands SMF6V0A ~10 V clamp
+TOF-04,Protection,D1,Reverse-current blocking Schottky,"onsemi MBR0520LT1G SOD-123 (20 V 0.5 A)",1,0.6,0.6,est,R-M2/R-M4 reverse-current blocker on VBUS
+TOF-05,Protection,D2,Unidirectional VBUS TVS diode,"Vishay SMF6V0A SOD-123F (6.0 V standoff)",1,1.0,1.0,est,R-M9 +/-4 kV contact / +/-8 kV air ESD protection
+TOF-06,Protection,D3,4-ch low-cap ESD array,"TI TPD4E05U06DQAR USON-10 (0.5 pF)",1,0.8,0.8,est,Protects SDA/SCL/AUX1(IRQ)/ID pads per R-M9
+TOF-07,Passives,"C1..C4,R1..R5,LED1",SMD capacitors / pull-ups / IRQ series R,"0.47uF pre-blocker, 10uF+2x1uF post-blocker (12uF<=47uF), 2x4.7k I2C, 10k XSHUT, 100R AUX1, 1k+0603 LED",1,2.0,2.0,est,Kit estimate; 100 ohm series on AUX1(GPIO1) per v2 §6.1 / R-M3
+TOF-08,PCB,PCB1,1U B-side 8-contact magnetic pad PCB,"20.0x20.0x1.6 mm 2-layer FR-4 ENIG prototype (R-X3..R-X17)",1,6.0,6.0,est,JLC 5-pcs amortized prototype estimate; hard gold >=0.76 um for prod
+TOF-09,Connector,J1,5-pin 2.54 mm vertical interconnect header,"1x5 2.54 mm stack header (8.2 mm standoff height: 2.8V/GND/SDA/SCL/GPIO1)",1,0.7,0.7,est,Links B-side pad PCB to elevated VL53L4CD carrier (Z_opt = 12.40 mm)
+TOF-10,Magnet,M1..M2,N45 NdFeB disc magnets,"Phi 6.0x4.0 mm N45 Ni-plated (top S, bottom N per R-X10/R-X11)",2,1.5,3.0,est,Glue into shell Phi 6.30 mm C-cradles with 0.10 mm shim jig
+TOF-11,Mechanical,H1,3D-printed 1U matte-black optical shell,"Matte-black PETG 1.27 g/cm3 (stl/tof_prox_1u_shell.stl, 3.08 g, 0.00 g support)",1,0.5,0.5,calc,PrusaSlicer 2.9.4: 3.08 g PETG; 26m 34s; matte black suppresses 940 nm stray reflection
+TOF-12,Adhesive,ADH1,Two-part epoxy adhesive,"Small drop for magnet + B-side PCB bonding",1,0.4,0.4,est,Flat-plate + 0.10 mm shim jig bonding per R-X10
