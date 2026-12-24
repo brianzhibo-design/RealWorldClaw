@@ -11,8 +11,8 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use rwc_core::{
-    ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotSnapshot, Side, TargetBox,
-    ARM_SPEED_DEFAULT_DEG_S,
+    ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotProfile, RobotSnapshot, Side,
+    TargetBox, ARM_SPEED_DEFAULT_DEG_S, SO101_JOINT_NAMES,
 };
 use serde_json::{json, Value};
 
@@ -270,6 +270,7 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
 pub struct McpConfig {
     pub read_only: bool,
     pub mode: PermissionMode,
+    pub profile: RobotProfile,
     pub audit_log: Option<PathBuf>,
     pub max_request_bytes: usize,
     pub burst_capacity: f64,
@@ -291,6 +292,7 @@ impl Default for McpConfig {
         Self {
             read_only: false,
             mode: PermissionMode::SimOnly,
+            profile: RobotProfile::H1a,
             audit_log: None,
             max_request_bytes: MAX_REQUEST_BYTES,
             burst_capacity: 12.0,
@@ -498,14 +500,21 @@ impl McpServer {
                         "capabilities": {"tools": {"listChanged": true}, "logging": {}},
                         "serverInfo": {
                             "name": "rwc-pilot",
-                            "title": "RealWorldClaw RWC-H1A Pilot",
+                            "title": format!("RealWorldClaw Pilot ({})", self.cfg.profile.display_name()),
+                            "profile": self.cfg.profile.as_str(),
                             "version": env!("CARGO_PKG_VERSION")
                         },
                         "instructions": format!(
-                            "RWC-H1A control stack (simulation={}, mode={}, read_only={}). Call get_state first. Coordinates are mm (x right, y forward, z up). Moves return at once: poll get_state until target_reached. A refused or failed move stops the robot with safety_state 'fault'. Call stop_all immediately on any unexpected event.",
+                            "{} control stack (profile={}, simulation={}, mode={}, read_only={}). Call get_state first. {} Call stop_all immediately on any unexpected event.",
+                            self.cfg.profile.display_name(),
+                            self.cfg.profile.as_str(),
                             snap.simulation,
                             eff_mode.as_str(),
-                            eff_mode == PermissionMode::ReadOnly
+                            eff_mode == PermissionMode::ReadOnly,
+                            match self.cfg.profile {
+                                RobotProfile::H1a => "Coordinates are mm (x right, y forward, z up). Moves return at once: poll get_state until target_reached. A refused or failed move stops the robot with safety_state 'fault'.".to_owned(),
+                                RobotProfile::So101 => format!("6-DOF Feetech STS3215 desk-arm profile (joints: {:?}, 1 Mbps, gripper protection Max_Torque=500 / Protection_Current=250; virtual/host sim unless --mode hardware-armed).", SO101_JOINT_NAMES),
+                            }
                         )
                     }),
                 ))

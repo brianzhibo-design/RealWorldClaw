@@ -20,6 +20,7 @@ pub mod scene;
 pub mod serial;
 pub mod servo;
 pub mod sim;
+pub mod so101;
 pub mod state;
 pub mod subprocess;
 pub mod terminations;
@@ -92,15 +93,22 @@ pub use scene::{
 pub use serial::SerialTransport;
 pub use servo::{ServoOutput, TargetBox, VisualServo, VisualServoConfig};
 pub use sim::SimTransport;
+pub use so101::{
+    apply_so101_gripper_protection, build_so101_joint_states_json, clamp_so101_q,
+    so101_within_limits, write_so101_mcap_sample, RobotProfile, So101GripperProtectionReceipt,
+    SO101_BAUD, SO101_DEFAULT_SWEEPS, SO101_DOF, SO101_FEATURE_NAMES, SO101_GRIPPER_ID,
+    SO101_GRIPPER_MAX_TORQUE_LIMIT, SO101_GRIPPER_PROTECTION_CURRENT, SO101_JOINT_LIMITS_DEG,
+    SO101_JOINT_NAMES, SO101_SERVO_IDS,
+};
 pub use state::{
     ArmState, BaseState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback,
     FingertipKit, GripperState, HeadState, LoopMetrics, PortInfo, RobotSnapshot, SafetyStateName,
 };
 pub use subprocess::SubprocessTransport;
 pub use terminations::{
-    bad_orientation, battery_status, evaluate_terminations, joint_over_limit, lost_connection,
-    termination_bits, topology_mismatch, TerminationInput, TerminationLimits, TerminationReport,
-    TerminationSeverity, TopologyLock,
+    bad_orientation, battery_status, bus_current_over_limit, evaluate_terminations,
+    joint_over_limit, lost_connection, termination_bits, topology_mismatch, TerminationInput,
+    TerminationLimits, TerminationReport, TerminationSeverity, TopologyLock,
 };
 pub use track::{ARRIVE_TOL_DEG, FRESH_S};
 pub use traj::{min_jerk, trap_s, AxisInterpolator, VelocityRamp};

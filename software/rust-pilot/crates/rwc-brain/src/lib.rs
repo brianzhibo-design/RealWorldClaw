@@ -19,6 +19,7 @@ pub mod mcp;
 pub mod openpi;
 pub mod policy;
 pub mod skydive;
+pub mod so101;
 pub mod terra;
 
 pub use backend::{
@@ -79,6 +80,10 @@ pub use policy::{
 pub use skydive::{
     format_status_ribbon, key_to_command, KeyBinding, OverlayPalette, OverlaySpec, SkydiveBridge,
     KEYMAP, STUDIO_PALETTE,
+};
+pub use so101::{
+    encode_and_verify_so101_openpi_obs, export_so101_lerobot_v3, run_sim_so101_bench,
+    So101BenchReport, So101LeRobotExportSummary,
 };
 pub use terra::{
     OpenAiTerraBackend, UreqTlsPoster, DEFAULT_TERRA_BASE_URL, DEFAULT_TERRA_CONNECT_TIMEOUT,

@@ -18,25 +18,43 @@ use std::time::{Duration, Instant};
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
     export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
-    run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check, AuditLogger,
-    BrainLoopbackReport, BridgeLoopbackReport, FfmpegCameraSource, FoxgloveWsServer, FrameSource,
-    GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, LeRobotVersion, McpConfig,
-    McpServer, OpenAiCompatBackend, OpenAiTerraBackend, OpenPiLoopbackReport, PermissionMode,
-    PolicyLoopbackReport, PolicyProtocol, SimCameraSource, SimMcapCheckReport, UdpBridgeConfig,
-    UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_FOXGLOVE_HZ,
-    DEFAULT_FOXGLOVE_WS_BIND, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
-    DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
+    run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check, run_sim_so101_bench,
+    AuditLogger, BrainLoopbackReport, BridgeLoopbackReport, FfmpegCameraSource, FoxgloveWsServer,
+    FrameSource, GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, LeRobotVersion,
+    McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, OpenPiLoopbackReport,
+    PermissionMode, PolicyLoopbackReport, PolicyProtocol, SimCameraSource, SimMcapCheckReport,
+    So101BenchReport, UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ,
+    DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_FOXGLOVE_HZ, DEFAULT_FOXGLOVE_WS_BIND,
+    DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
     export_sim_mcap, format_report, generate_id_blob, list_serial_ports, run_benchmark,
     run_sim_calibrate_bench, run_sim_demo_pick, run_sim_feetech_bench,
     run_sim_replay_check_with_output, run_sim_safety_bench, rwcrec_to_mcap, BinaryReplayer,
     BrainKind, CalibBenchReport, ControlCommand, Controller, DemoPickReport, FeetechBenchReport,
-    McapExportReport, PilotRuntime, RwcRecInspectSummary, SafetyLimits, SimReplayCheckReport,
-    SimSafetyBenchReport, SimTransport, SubprocessTransport, Transport, DEFAULT_HZ,
+    McapExportReport, PilotRuntime, RobotProfile, RwcRecInspectSummary, SafetyLimits,
+    SimReplayCheckReport, SimSafetyBenchReport, SimTransport, SubprocessTransport, Transport,
+    DEFAULT_HZ,
 };
 use rwc_proto::feetech::DEFAULT_BAUD as FEETECH_DEFAULT_BAUD;
 use serde_json::json;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ProfileArg {
+    #[value(name = "h1a")]
+    H1a,
+    #[value(name = "so101")]
+    So101,
+}
+
+impl From<ProfileArg> for RobotProfile {
+    fn from(p: ProfileArg) -> Self {
+        match p {
+            ProfileArg::H1a => Self::H1a,
+            ProfileArg::So101 => Self::So101,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum ModeArg {
@@ -281,9 +299,17 @@ struct Cli {
     )]
     foxglove_ws: Option<String>,
 
-    /// Run offline safety-hardening bench verifying `ControlLease` exclusivity, 5 pure `terminations` predicates (`6.0 deg` tilt, `200 ms` timeout, joint limits, `9.9 V`/`9.0 V` battery, `manifest_digest` hot-swap lock), and `ZeroTorque -> DampedHold -> Active` zero-jump sync.
+    /// Robot profile: `h1a` (default, RealWorldClaw RWC-H1A humanoid) or `so101` (6-DOF Feetech STS3215 desk arm, virtual/host sim unless `--mode hardware-armed`).
+    #[arg(long, value_enum, default_value_t = ProfileArg::H1a)]
+    profile: ProfileArg,
+
+    /// Run offline safety-hardening bench verifying `ControlLease` exclusivity, 6 pure `terminations` predicates (`6.0 deg` tilt, `200 ms` timeout, joint limits, `9.9 V`/`9.0 V` battery, `15 A`/`25 A` POWER-001 current cap, `manifest_digest` hot-swap lock), and `ZeroTorque -> DampedHold -> Active` zero-jump sync.
     #[arg(long)]
     sim_safety_bench: bool,
+
+    /// Run deterministic offline 6-DOF SO-101 Feetech `STS3215` bench (virtual 6-servo bus, ID setup, gripper `Max_Torque=500`/`Protection_Current=250`, calibration, `ControlLease`/`SafetyRamp`, `6-D` LeRobot v3.0 + OpenPI + MCAP v0, broadcast E-STOP) and exit.
+    #[arg(long)]
+    sim_so101_bench: bool,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -801,7 +827,7 @@ fn format_safety_bench_report(r: &SimSafetyBenchReport) -> String {
     format!(
         "rwc-pilot --sim-safety-bench — {}\n\
          lease: split_brain_denied={}  human_preempt={}  estop_revoked={}  ttl_expiry={}\n\
-         terminations: nominal={}  tilt_6deg={}  stale_200ms={}  joint_limit={}  battery_soft_crit={}  hotswap_port={:?}  ack_cleared={}\n\
+         terminations: nominal={}  tilt_6deg={}  stale_200ms={}  joint_limit={}  battery_soft_crit={}  bus_15a_25a={}  hotswap_port={:?}  ack_cleared={}\n\
          safety_ramp: zero_to_active_blocked={}  damped_to_active_jump={:.3} deg  soft_fault_disarm={}  estop_confirm_gated={}\n\
          status={} ({})\n",
         r.mode,
@@ -814,12 +840,53 @@ fn format_safety_bench_report(r: &SimSafetyBenchReport) -> String {
         r.term_lost_connection_200ms_soft_hold,
         r.term_joint_over_limit_hard_stop,
         r.term_battery_soft_and_critical_ok,
+        r.term_bus_current_15a_25a_ok,
         r.term_topology_hotswap_lockout_port,
         r.term_topology_ack_clears_lockout,
         r.ramp_direct_zero_to_active_blocked,
         r.ramp_damped_to_active_zero_jump_deg,
         r.ramp_soft_fault_and_smooth_disarm_ok,
         r.ramp_estop_immediate_and_confirm_gated,
+        if r.success { "PASS" } else { "FAIL" },
+        r.detail,
+    )
+}
+
+fn format_so101_bench_report(r: &So101BenchReport) -> String {
+    format!(
+        "rwc-pilot --sim-so101-bench — {}\n\
+         profile={}  robot_type={}  baud={}  scanned={:?}  all_sts3215={}  id_setup={}\n\
+         gripper_prot: max_torque={}  protection_current={}  torque_limit={}  verified={}\n\
+         calib={}/{}  drift={}  lease_lock={}  ramp_jump={:.3} deg  max_moved={:.2} deg  within_limits={}\n\
+         exports: lerobot_v3={} ({} frames)  openpi_6d={} ({} B)  mcap_v0={} ({} B, {} msgs)  foxglove_names={}  estop_off={}\n\
+         status={} ({})\n",
+        r.mode,
+        r.profile,
+        r.robot_type,
+        r.baud,
+        r.scanned_ids,
+        r.all_sts3215,
+        r.id_setup_verified,
+        r.gripper_max_torque_limit,
+        r.gripper_protection_current,
+        r.gripper_torque_limit,
+        r.gripper_protection_verified,
+        r.calibrated_joints,
+        r.dof,
+        r.eeprom_drift_detected,
+        r.lease_split_brain_denied,
+        r.ramp_damped_to_active_jump_deg,
+        r.max_joint_moved_deg,
+        r.all_joints_within_limits,
+        r.lerobot_v3_ok,
+        r.lerobot_frames,
+        r.openpi_roundtrip_ok,
+        r.openpi_obs_bytes,
+        r.mcap_valid,
+        r.mcap_bytes,
+        r.mcap_messages,
+        r.foxglove_joint_names_matched,
+        r.estop_all_torque_disabled,
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
     )
@@ -1405,6 +1472,26 @@ fn main() -> ExitCode {
         }
     }
 
+    if cli.sim_so101_bench {
+        let report = run_sim_so101_bench(cli.hz);
+        if cli.json {
+            match serde_json::to_string_pretty(&report) {
+                Ok(s) => println!("{s}"),
+                Err(e) => {
+                    eprintln!("rwc-pilot: failed to serialize SO-101 bench report: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        } else {
+            print!("{}", format_so101_bench_report(&report));
+        }
+        return if report.success {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+
     if cli.sim_safety_bench {
         let report = run_sim_safety_bench();
         if cli.json {
@@ -1563,12 +1650,15 @@ fn main() -> ExitCode {
         }
     }
 
+    let robot_profile: RobotProfile = cli.profile.into();
+
     if cli.mcp {
         let mut server = match McpServer::try_new(
             handle.clone(),
             McpConfig {
                 read_only: perm_mode == PermissionMode::ReadOnly,
                 mode: perm_mode,
+                profile: robot_profile,
                 audit_log: cli.audit_log.clone(),
                 ..McpConfig::default()
             },
@@ -1726,8 +1816,9 @@ fn main() -> ExitCode {
     let start = Instant::now();
     let limit = cli.smoke_ms.map(Duration::from_millis);
     eprintln!(
-        "rwc-pilot headless running ({} Hz, mode={}, simulation={}; Ctrl-C to exit)",
+        "rwc-pilot headless running ({} Hz, profile={}, mode={}, simulation={}; Ctrl-C to exit)",
         cli.hz.clamp(50, 1000),
+        robot_profile.as_str(),
         initial_brain.label(),
         handle.snapshot().simulation
     );
@@ -1965,5 +2056,17 @@ mod tests {
 
         let sb = Cli::try_parse_from(["rwc-pilot", "--sim-safety-bench", "--json"]).unwrap();
         assert!(sb.sim_safety_bench && sb.json);
+        assert_eq!(RobotProfile::from(sb.profile), RobotProfile::H1a);
+
+        let so = Cli::try_parse_from([
+            "rwc-pilot",
+            "--profile",
+            "so101",
+            "--sim-so101-bench",
+            "--json",
+        ])
+        .unwrap();
+        assert_eq!(RobotProfile::from(so.profile), RobotProfile::So101);
+        assert!(so.sim_so101_bench && so.json);
     }
 }

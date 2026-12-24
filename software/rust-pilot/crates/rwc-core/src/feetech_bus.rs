@@ -66,6 +66,8 @@ pub enum ServoProfile {
     SingleBenchSts3250,
     /// 6-DOF SO-101 / RWC-H1A arm bus (IDs 1..=6: shoulder/elbow STS3250 + wrist/grip STS3215).
     SixDofArm,
+    /// 6-DOF LeRobot SO-100/SO-101 follower desk arm (IDs 1..=6: all STS3215 @ 1 Mbps).
+    So101Follower,
 }
 
 impl ServoProfile {
@@ -73,6 +75,7 @@ impl ServoProfile {
         match self {
             Self::SingleBenchSts3250 => "single_bench_sts3250",
             Self::SixDofArm => "six_dof_arm",
+            Self::So101Follower => "so101_follower",
         }
     }
 }
@@ -349,6 +352,8 @@ impl VirtualServo {
             .copy_from_slice(&4095u16.to_le_bytes());
         regs[usize::from(reg::MAX_TORQUE)..usize::from(reg::MAX_TORQUE) + 2]
             .copy_from_slice(&1000u16.to_le_bytes());
+        regs[usize::from(reg::PROTECTION_CURRENT)..usize::from(reg::PROTECTION_CURRENT) + 2]
+            .copy_from_slice(&500u16.to_le_bytes());
         regs[usize::from(reg::TORQUE_LIMIT)..usize::from(reg::TORQUE_LIMIT) + 2]
             .copy_from_slice(&1000u16.to_le_bytes());
         regs[usize::from(reg::LOCK)] = 1; // EEPROM locked by default like real STS servos
@@ -507,6 +512,16 @@ impl VirtualFeetechBus {
                     };
                     let rest = if id <= 3 { 1280 } else { 1800 };
                     servos.insert(id, VirtualServo::new(id, model, CENTER_STEPS as u16, rest));
+                }
+            }
+            ServoProfile::So101Follower => {
+                // Canonical SO-101 follower arm: 6x STS3215 IDs 1..=6 @ 1 Mbps.
+                for id in 1u8..=6 {
+                    let rest = if id <= 3 { 1500 } else { 1900 };
+                    servos.insert(
+                        id,
+                        VirtualServo::new(id, MODEL_STS3215, CENTER_STEPS as u16, rest),
+                    );
                 }
             }
         }

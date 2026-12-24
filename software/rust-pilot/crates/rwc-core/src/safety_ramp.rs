@@ -292,6 +292,7 @@ pub struct SimSafetyBenchReport {
     pub term_lost_connection_200ms_soft_hold: bool,
     pub term_joint_over_limit_hard_stop: bool,
     pub term_battery_soft_and_critical_ok: bool,
+    pub term_bus_current_15a_25a_ok: bool,
     pub term_topology_hotswap_lockout_port: Option<u8>,
     pub term_topology_ack_clears_lockout: bool,
     pub ramp_direct_zero_to_active_blocked: bool,
@@ -381,6 +382,28 @@ pub fn run_sim_safety_bench() -> SimSafetyBenchReport {
         && bat_crit_rep.severity == TerminationSeverity::HardStop
         && bat_crit_rep.has_reason(termination_bits::BATTERY_CRITICAL);
 
+    // POWER-001 bus current guard: brief 18 A transient OK, sustained 15 A SoftHold, 25 A & negative HardStop.
+    let mut ibat_transient_in = base_in;
+    ibat_transient_in.ibat_a = 18.0;
+    ibat_transient_in.ibat_over_thermal_ms = 400;
+    let mut ibat_thermal_in = base_in;
+    ibat_thermal_in.ibat_a = 15.0;
+    ibat_thermal_in.ibat_over_thermal_ms = 1_000;
+    let mut ibat_peak_in = base_in;
+    ibat_peak_in.ibat_a = 25.0;
+    let mut ibat_neg_in = base_in;
+    ibat_neg_in.ibat_a = -1.0;
+    let ibat_thermal_rep = evaluate_terminations(&ibat_thermal_in, &limits);
+    let ibat_peak_rep = evaluate_terminations(&ibat_peak_in, &limits);
+    let ibat_neg_rep = evaluate_terminations(&ibat_neg_in, &limits);
+    let term_bus_current_15a_25a_ok = evaluate_terminations(&ibat_transient_in, &limits).is_ok()
+        && ibat_thermal_rep.severity == TerminationSeverity::SoftHold
+        && ibat_thermal_rep.has_reason(termination_bits::BUS_CURRENT_THERMAL_WARN)
+        && ibat_peak_rep.severity == TerminationSeverity::HardStop
+        && ibat_peak_rep.has_reason(termination_bits::BUS_CURRENT_PEAK_CAP)
+        && ibat_neg_rep.severity == TerminationSeverity::HardStop
+        && ibat_neg_rep.has_reason(termination_bits::BUS_CURRENT_PEAK_CAP);
+
     // Hot-swap right wrist (port 5) from hand-p1 to tool-g1 in SimTransport!
     let _ = ctrl.handle_command(ControlCommand::SimHotplug {
         port: 5,
@@ -460,6 +483,7 @@ pub fn run_sim_safety_bench() -> SimSafetyBenchReport {
         && term_lost_connection_200ms_soft_hold
         && term_joint_over_limit_hard_stop
         && term_battery_soft_and_critical_ok
+        && term_bus_current_15a_25a_ok
         && term_topology_hotswap_lockout_port == Some(5)
         && term_topology_ack_clears_lockout
         && ramp_direct_zero_to_active_blocked
@@ -468,7 +492,7 @@ pub fn run_sim_safety_bench() -> SimSafetyBenchReport {
         && ramp_estop_immediate_and_confirm_gated;
 
     let detail = if success {
-        "Safety hardening PASS: ControlLease split-brain/preempt/E-STOP OK, 5/5 pure terminations + port-5 manifest_digest hot-swap lockout OK, ZeroTorque->DampedHold->Active 0.000 deg jump sync + SmoothDisarm + E-STOP confirm gate OK".to_owned()
+        "Safety hardening PASS: ControlLease split-brain/preempt/E-STOP OK, 6/6 pure terminations (incl. POWER-001 15A/25A current guard) + port-5 manifest_digest hot-swap lockout OK, ZeroTorque->DampedHold->Active 0.000 deg jump sync + SmoothDisarm + E-STOP confirm gate OK".to_owned()
     } else {
         "one or more safety hardening bench checks failed".to_owned()
     };
@@ -485,6 +509,7 @@ pub fn run_sim_safety_bench() -> SimSafetyBenchReport {
         term_lost_connection_200ms_soft_hold,
         term_joint_over_limit_hard_stop,
         term_battery_soft_and_critical_ok,
+        term_bus_current_15a_25a_ok,
         term_topology_hotswap_lockout_port,
         term_topology_ack_clears_lockout,
         ramp_direct_zero_to_active_blocked,
@@ -533,6 +558,7 @@ mod tests {
         assert!(rep.term_lost_connection_200ms_soft_hold);
         assert!(rep.term_joint_over_limit_hard_stop);
         assert!(rep.term_battery_soft_and_critical_ok);
+        assert!(rep.term_bus_current_15a_25a_ok);
         assert_eq!(rep.term_topology_hotswap_lockout_port, Some(5));
         assert!(rep.term_topology_ack_clears_lockout);
         assert!(rep.ramp_direct_zero_to_active_blocked);
