@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "RWC_EnvSense_1U")(type "KiCad")(uri "${KIPRJMOD}/lib/RWC_EnvSense_1U.pretty")(options "")(descr "RWC-MOD-ENV-1U local footprints (original, CERN-OHL-W-2.0)"))
+)

@@ -7,18 +7,24 @@ isolated temporary directory (leaving zero `.kicad_prl` sidecars in the reposito
 
 Audits all 11 H1A boards across all 10 electronics projects:
   - Honest board-status classification:
-      * 1/11 (`passive-id-board`): `routed_poc_unfabricated` (2-layer routed PoC,
-        UNFABRICATED PROTOTYPE — NOT YET BUILT, 0 Gerber/drill/PnP files).
-      * 10/11 (all other boards): `unrouted_mechanical_template` (strictly 0 tracks,
-        0 vias, 0 zones, 0 arcs, only net 0).
-  - On placed/routed boards (`passive-id-board`):
+      * 2/11 (`passive-id-board` 2L + `port-board-a` 4L 2oz): `routed_poc_unfabricated`
+        (UNFABRICATED PROTOTYPE — NOT YET BUILT, 0 Gerber/drill/PnP files).
+      * 9/11 (all other boards, incl. `port-board-b`): `unrouted_mechanical_template`
+        (strictly 0 tracks, 0 vias, 0 zones, 0 arcs, only net 0).
+  - On placed/routed boards (`passive-id-board`, `port-board-a`):
       1. BOM <-> Footprint parity (every non-DNP BOM refdes + every schematic instance
-         from `exports/pinout.csv` placed with matching pad counts & net bindings).
-      2. Courtyard collision & board-edge clearance (`F.CrtYd` / `B.CrtYd` rotated/placed
-         bounding boxes: 0 same-side overlaps, >= 0.25 mm inside `Edge.Cuts`).
-      3. Pure-stdlib copper connectivity & netlist parity against `exports/netlist-draft.csv`
-         (every net has 1 connected component across pads/segments/vias — 0 ratlines).
-      4. `USB_GND` / `J2` (`PAD_TIP_T1`) electrical isolation from power `GND`.
+         from `exports/pinout.csv` [sheet-filtered on multi-board projects] placed with
+         matching pad counts & net bindings).
+      2. Courtyard collision & board-edge clearance (`F.CrtYd` / `B.CrtYd` rectangular or
+         true circular radial clearance: 0 same-side electrical overlaps, >= 0.25 mm inside
+         `Edge.Cuts`).
+      3. Pure-stdlib 2L/4L copper connectivity & netlist parity against `exports/netlist-draft.csv`
+         (every net has 1 connected component across pads/THT barrels/segments/vias — 0 ratlines).
+      4. Safety/isolation & power-stackup invariants:
+         - `passive-id-board`: `USB_GND` / `J2` (`PAD_TIP_T1`) isolated from power `GND`.
+         - `port-board-a`: `A_USB_GND` isolated from `A_GND` across all 4 layers + genuine 4L 2oz
+           power stackup (`In2.Cu` `A_12V` >= 2.5 mm & `A_5V` >= 1.0 mm, `In1.Cu` `A_GND` >= 2.5 mm,
+           multi-via `0.80/0.40 mm` power stitching arrays).
       5. Optional `--kicad`: live `kicad-cli pcb drc --severity-all` = 0 errors, 0 warnings,
          0 unconnected.
 
@@ -55,7 +61,7 @@ MIN_VIA_DRILL_MM = 0.30
 
 # Canonical 11-board registry: (board_dir, stem, expected_status)
 BOARD_REGISTRY: tuple[tuple[str, str, str], ...] = (
-    ("port-boards-ab", "port-board-a", "unrouted_mechanical_template"),
+    ("port-boards-ab", "port-board-a", "routed_poc_unfabricated"),
     ("port-boards-ab", "port-board-b", "unrouted_mechanical_template"),
     ("core-board-h", "core-board-h", "unrouted_mechanical_template"),
     ("power-board", "power-board", "unrouted_mechanical_template"),
@@ -67,6 +73,11 @@ BOARD_REGISTRY: tuple[tuple[str, str, str], ...] = (
     ("hand-v1-board", "hand-v1-board", "unrouted_mechanical_template"),
     ("passive-id-board", "passive-id-board", "routed_poc_unfabricated"),
 )
+
+# Sheet filter for multi-board KiCad projects sharing exports/*.csv
+MULTI_BOARD_SHEET_FILTER: dict[str, str] = {
+    "port-board-a": "/A_Side_Host_Board",
+}
 
 
 def parse_sexp(text: str) -> list[Any]:
@@ -149,6 +160,21 @@ def _transform_pt(cx: float, cy: float, angle_deg: float, lx: float, ly: float) 
     ca = math.cos(rad)
     sa = math.sin(rad)
     return (cx + lx * ca + ly * sa, cy - lx * sa + ly * ca)
+
+
+def _edge_cuts_circle(ast: list[Any]) -> tuple[float, float, float] | None:
+    circles = [
+        gc
+        for gc in child_nodes(ast, "gr_circle")
+        if (first_child(gc, "layer") or ["", ""])[1] == "Edge.Cuts"
+    ]
+    if len(circles) != 1:
+        return None
+    c, e = first_child(circles[0], "center"), first_child(circles[0], "end")
+    if not (c and e):
+        return None
+    cx, cy = float(c[1]), float(c[2])
+    return (cx, cy, math.hypot(float(e[1]) - cx, float(e[2]) - cy))
 
 
 def _edge_cuts_bbox(ast: list[Any]) -> tuple[float, float, float, float] | None:
@@ -342,13 +368,23 @@ def audit_routed_poc_board(
     bpath = HERE / board_dir
     pcb_path = bpath / f"{stem}.kicad_pcb"
     pro_path = bpath / f"{stem}.kicad_pro"
+    if not pro_path.exists():
+        pro_path = bpath / f"{board_dir}.kicad_pro"
     bom_path = bpath / "exports" / "bom-draft.csv"
     pin_path = bpath / "exports" / "pinout.csv"
     net_path = bpath / "exports" / "netlist-draft.csv"
 
     errs: list[str] = []
 
-    # 0. Honest unfabricated prototype & zero Gerber/drill/PnP guard
+    # 0. Honest unfabricated prototype & zero Gerber/drill/PnP guard + copper layer count
+    layers_node = first_child(ast, "layers")
+    cu_layers = [
+        str(c[1])
+        for c in (layers_node[1:] if layers_node else [])
+        if isinstance(c, list) and len(c) >= 2 and str(c[1]).endswith(".Cu")
+    ]
+    all_cu_set = set(cu_layers)
+
     cmts_blob = " ".join(
         str(gt[1])
         for gt in child_nodes(ast, "gr_text")
@@ -361,12 +397,13 @@ def audit_routed_poc_board(
     fab_files = sorted(
         p.name
         for p in (bpath / "exports").glob("*")
-        if p.suffix.lower() in (".gbr", ".drl", ".gbl", ".gtl") or "pos" in p.name.lower()
+        if p.suffix.lower() in (".gbr", ".drl", ".gbl", ".gtl", ".pos", ".cpl") or "pnp" in p.name.lower() or "gerber" in p.name.lower()
     )
     if fab_files:
         errs.append(f"Unfabricated PoC must emit 0 Gerber/drill/PnP files, found {fab_files}")
 
-    # 1. Board outline bbox
+    # 1. Board outline (rectangular bbox or exact circular boundary)
+    board_circle = _edge_cuts_circle(ast)
     board_bbox = _edge_cuts_bbox(ast)
     if board_bbox is None:
         errs.append("Missing Edge.Cuts outline")
@@ -394,6 +431,8 @@ def audit_routed_poc_board(
         cx = float(at[1]) if at and len(at) >= 3 else 0.0
         cy = float(at[2]) if at and len(at) >= 3 else 0.0
         ang = float(at[3]) if at and len(at) >= 4 else 0.0
+        attr_n = first_child(fp, "attr")
+        attrs = set(attr_n[1:]) if attr_n else set()
         if not ref:
             errs.append(f"Footprint {fp[1]!r} missing Reference property")
             continue
@@ -401,29 +440,47 @@ def audit_routed_poc_board(
             errs.append(f"Duplicate placed footprint Reference {ref!r}")
             continue
 
+        raw_pads = child_nodes(fp, "pad")
+        is_mech_hole = (
+            "exclude_from_bom" in attrs
+            and len(raw_pads) == 1
+            and str(raw_pads[0][2]) == "np_thru_hole"
+        )
+
         crtyd_layer = "B.CrtYd" if side == "B.Cu" else "F.CrtYd"
         cbox = _extract_courtyard_bbox(fp, cx, cy, ang, crtyd_layer)
-        if cbox is None:
-            errs.append(f"Footprint {ref} missing {crtyd_layer} courtyard geometry")
-        else:
-            edge_clr = min(cbox[0] - bx0, cbox[1] - by0, bx1 - cbox[2], by1 - cbox[3])
-            if edge_clr < MIN_COURTYARD_EDGE_CLEARANCE_MM - 1e-4:
-                errs.append(
-                    f"Footprint {ref} ({crtyd_layer}) edge clearance {edge_clr:.3f} mm < "
-                    f"{MIN_COURTYARD_EDGE_CLEARANCE_MM:.2f} mm"
+        if not is_mech_hole:
+            if cbox is None:
+                errs.append(f"Footprint {ref} missing {crtyd_layer} courtyard geometry")
+            else:
+                if board_circle is not None:
+                    ccx, ccy, cr = board_circle
+                    max_corner_r = max(
+                        math.hypot(x - ccx, y - ccy)
+                        for x in (cbox[0], cbox[2])
+                        for y in (cbox[1], cbox[3])
+                    )
+                    edge_clr = cr - max_corner_r
+                else:
+                    edge_clr = min(cbox[0] - bx0, cbox[1] - by0, bx1 - cbox[2], by1 - cbox[3])
+                if edge_clr < MIN_COURTYARD_EDGE_CLEARANCE_MM - 1e-4:
+                    errs.append(
+                        f"Footprint {ref} ({crtyd_layer}) edge clearance {edge_clr:.3f} mm < "
+                        f"{MIN_COURTYARD_EDGE_CLEARANCE_MM:.2f} mm"
+                    )
+                courtyards.append(
+                    {
+                        "ref": ref,
+                        "side": side,
+                        "bbox": [round(v, 4) for v in cbox],
+                        "edge_clearance_mm": round(edge_clr, 3),
+                    }
                 )
-            courtyards.append(
-                {
-                    "ref": ref,
-                    "side": side,
-                    "bbox": [round(v, 4) for v in cbox],
-                    "edge_clearance_mm": round(edge_clr, 3),
-                }
-            )
 
         fp_pads: list[dict[str, Any]] = []
-        for pnode in child_nodes(fp, "pad"):
+        for pnode in raw_pads:
             pnum = str(pnode[1])
+            ptype = str(pnode[2])
             shape = str(pnode[3])
             pat = first_child(pnode, "at")
             psz = first_child(pnode, "size")
@@ -435,10 +492,13 @@ def audit_routed_poc_board(
             sx = float(psz[1]) if psz else 0.0
             sy = float(psz[2]) if psz else 0.0
             net_name = str(pnet[2]) if (pnet and len(pnet) >= 3) else ""
+            pad_layers = all_cu_set if ptype == "thru_hole" else ({side} if ptype == "smd" else set())
             pad_rec = {
                 "ref": ref,
                 "pin": pnum,
+                "pad_type": ptype,
                 "side": side,
+                "layers": pad_layers,
                 "shape": shape,
                 "wx": wx,
                 "wy": wy,
@@ -455,11 +515,12 @@ def audit_routed_poc_board(
             "value": val,
             "footprint": fp_full,
             "side": side,
+            "is_mech_hole": is_mech_hole,
             "pad_count": len(fp_pads),
             "pads": fp_pads,
         }
 
-    # 4. Same-side courtyard overlap check
+    # 4. Same-side electrical courtyard overlap check
     crtyd_overlaps: list[str] = []
     for i in range(len(courtyards)):
         for j in range(i + 1, len(courtyards)):
@@ -475,28 +536,49 @@ def audit_routed_poc_board(
                 crtyd_overlaps.append(msg)
                 errs.append(msg)
 
-    # 5. BOM & schematic pinout parity
+    # 5. BOM & schematic pinout parity (with sheet filter for multi-board projects)
     bom_rows = list(csv.DictReader(bom_path.open(encoding="utf-8", newline="")))
     pin_rows = list(csv.DictReader(pin_path.open(encoding="utf-8", newline="")))
     net_rows = list(csv.DictReader(net_path.open(encoding="utf-8", newline="")))
 
-    non_dnp_refs = sorted(
-        d.strip()
-        for r in bom_rows
-        if not r.get("status", "").upper().startswith("DNP")
-        for d in r["designators"].split()
-        if d.strip()
-    )
-    all_bom_refs = sorted(
-        d.strip()
-        for r in bom_rows
-        for d in r["designators"].split()
-        if d.strip()
-    )
+    sheet_filter = MULTI_BOARD_SHEET_FILTER.get(stem)
+    if sheet_filter:
+        pin_rows = [r for r in pin_rows if r.get("sheet_path", "").strip() == sheet_filter]
+
     sch_pins_by_ref: dict[str, dict[str, str]] = defaultdict(dict)
     for pr in pin_rows:
         pnet = pr["net"].strip()
         sch_pins_by_ref[pr["ref"].strip()][pr["pin_num"].strip()] = "" if pnet == "NC" else pnet
+
+    board_sch_refs = set(sch_pins_by_ref.keys())
+    if sheet_filter:
+        non_dnp_refs = sorted(
+            d.strip()
+            for r in bom_rows
+            if not r.get("status", "").upper().startswith("DNP")
+            for d in r["designators"].split()
+            if d.strip() in board_sch_refs
+        )
+        all_bom_refs = sorted(
+            d.strip()
+            for r in bom_rows
+            for d in r["designators"].split()
+            if d.strip() in board_sch_refs
+        )
+    else:
+        non_dnp_refs = sorted(
+            d.strip()
+            for r in bom_rows
+            if not r.get("status", "").upper().startswith("DNP")
+            for d in r["designators"].split()
+            if d.strip()
+        )
+        all_bom_refs = sorted(
+            d.strip()
+            for r in bom_rows
+            for d in r["designators"].split()
+            if d.strip()
+        )
 
     for ref in non_dnp_refs:
         if ref not in placed_fps:
@@ -507,6 +589,9 @@ def audit_routed_poc_board(
     for ref, expected_pins in sorted(sch_pins_by_ref.items()):
         if ref not in placed_fps:
             errs.append(f"Schematic instance {ref} missing from PCB placement")
+            continue
+        # Isolated NPTH mounting holes (e.g. HA1-HA4 NC) carry a single unnumbered NPTH drill pad
+        if placed_fps[ref]["is_mech_hole"] and set(expected_pins.values()) == {""}:
             continue
         actual_by_pin: dict[str, set[str]] = defaultdict(set)
         for p in placed_fps[ref]["pads"]:
@@ -577,8 +662,18 @@ def audit_routed_poc_board(
             }
         )
 
-    # 7. Netlist parity & pure-stdlib copper connectivity check (0 unconnected ratlines!)
-    expected_nets = sorted(r["net"].strip() for r in net_rows if r["net"].strip())
+    # 7. Netlist parity & pure-stdlib 2L/4L copper connectivity check (0 unconnected ratlines!)
+    if sheet_filter:
+        expected_nets = sorted(
+            {
+                r["net"].strip()
+                for r in net_rows
+                if r["net"].strip()
+                and any(tok.split(".", 1)[0] in board_sch_refs for tok in r.get("pins", "").split())
+            }
+        )
+    else:
+        expected_nets = sorted(r["net"].strip() for r in net_rows if r["net"].strip())
     pcb_signal_nets = sorted(n for n in pcb_nets.values() if n)
     if pcb_signal_nets != expected_nets:
         errs.append(f"PCB signal nets {pcb_signal_nets} != netlist-draft.csv {expected_nets}")
@@ -592,8 +687,7 @@ def audit_routed_poc_board(
             errs.append(f"Net {net_name!r} has <2 pads on PCB ({len(net_pads)})")
             continue
 
-        # Build connectivity graph over endpoints + pads + vias on matching layers
-        # Nodes: ("pad", idx), ("seg_a", idx), ("seg_b", idx), ("via", idx)
+        # Build connectivity graph over endpoints + pads (supporting THT all-layer pads!) + vias
         adj: dict[tuple[str, int], set[tuple[str, int]]] = defaultdict(set)
 
         def link(u: tuple[str, int], v: tuple[str, int]) -> None:
@@ -602,30 +696,38 @@ def audit_routed_poc_board(
 
         for si, s in enumerate(net_segs):
             link(("seg_a", si), ("seg_b", si))
+            for sj in range(si + 1, len(net_segs)):
+                s2 = net_segs[sj]
+                if s2["layer"] != s["layer"]:
+                    continue
+                if (
+                    _dist_seg_seg(
+                        s["x0"], s["y0"], s["x1"], s["y1"],
+                        s2["x0"], s2["y0"], s2["x1"], s2["y1"],
+                    )
+                    <= 0.5 * (s["width"] + s2["width"]) + 0.03
+                ):
+                    link(("seg_a", si), ("seg_a", sj))
             for end_tag, px, py in (("seg_a", s["x0"], s["y0"]), ("seg_b", s["x1"], s["y1"])):
                 u = (end_tag, si)
                 for pi, p in enumerate(net_pads):
-                    if p["side"] == s["layer"] and _pt_in_pad(px, py, p):
+                    if s["layer"] in p["layers"] and _pt_in_pad(px, py, p):
                         link(u, ("pad", pi))
                 for vi, v in enumerate(net_vias):
                     if math.hypot(px - v["x"], py - v["y"]) <= 0.5 * v["size"] + 0.03:
                         link(u, ("via", vi))
-                for sj in range(si + 1, len(net_segs)):
-                    s2 = net_segs[sj]
-                    if s2["layer"] != s["layer"]:
-                        continue
-                    for end2, qx, qy in (("seg_a", s2["x0"], s2["y0"]), ("seg_b", s2["x1"], s2["y1"])):
-                        if math.hypot(px - qx, py - qy) <= 0.03:
-                            link(u, (end2, sj))
-                    # Also connect T-junctions where endpoint lies on segment interior
-                    vx, vy = s2["x1"] - s2["x0"], s2["y1"] - s2["y0"]
-                    l2 = vx * vx + vy * vy
-                    if l2 > 1e-12:
-                        t = max(0.0, min(1.0, ((px - s2["x0"]) * vx + (py - s2["y0"]) * vy) / l2))
-                        if math.hypot(px - (s2["x0"] + t * vx), py - (s2["y0"] + t * vy)) <= 0.03:
-                            link(u, ("seg_a", sj))
+            # Also connect vias or pads sitting along a segment interior (e.g. wide power buses)
+            for pi, p in enumerate(net_pads):
+                if s["layer"] not in p["layers"]:
+                    continue
+                d_ps = _dist_seg_seg(s["x0"], s["y0"], s["x1"], s["y1"], p["wx"], p["wy"], p["wx"], p["wy"])
+                if d_ps <= 0.5 * max(p["sx"], p["sy"]) + 0.5 * s["width"] + 0.03:
+                    link(("seg_a", si), ("pad", pi))
+            for vi, v in enumerate(net_vias):
+                d_vs = _dist_seg_seg(s["x0"], s["y0"], s["x1"], s["y1"], v["x"], v["y"], v["x"], v["y"])
+                if d_vs <= 0.5 * v["size"] + 0.5 * s["width"] + 0.03:
+                    link(("seg_a", si), ("via", vi))
 
-        # Check all pads of this net lie in 1 connected component
         visited: set[tuple[str, int]] = set()
         q: deque[tuple[str, int]] = deque([("pad", 0)])
         visited.add(("pad", 0))
@@ -642,30 +744,68 @@ def audit_routed_poc_board(
                 f"Net {net_name!r} incomplete copper connectivity: {reached_pads}/{len(net_pads)} pads reached"
             )
 
-    # 8. Critical T1 safety/functional invariant: USB_GND & J2 isolated from power GND
-    j2_nets = {p["net"] for p in placed_fps.get("J2", {}).get("pads", [])}
-    r1_nets = {p["pin"]: p["net"] for p in placed_fps.get("R1", {}).get("pads", [])}
-    usb_gnd_isolated = (
-        j2_nets == {"Net-(J2-Pad1)"}
-        and r1_nets == {"1": "USB_GND", "2": "Net-(J2-Pad1)"}
-        and "USB_GND" in pcb_signal_nets
-        and "GND" in pcb_signal_nets
-    )
-    min_ugnd_gnd_clr = 999.0
-    for s1 in segments:
-        if s1["net"] != "USB_GND":
-            continue
-        for s2 in segments:
-            if s2["net"] != "GND" or s2["layer"] != s1["layer"]:
-                continue
-            d = _dist_seg_seg(s1["x0"], s1["y0"], s1["x1"], s1["y1"], s2["x0"], s2["y0"], s2["x1"], s2["y1"])
-            clr = d - 0.5 * (s1["width"] + s2["width"])
-            min_ugnd_gnd_clr = min(min_ugnd_gnd_clr, clr)
-    if not usb_gnd_isolated or min_ugnd_gnd_clr < 0.20 - 1e-4:
-        errs.append(
-            f"USB_GND/J2 isolation check failed (isolated={usb_gnd_isolated}, "
-            f"min_track_clr={min_ugnd_gnd_clr:.3f} mm)"
+    # 8. Board-specific electrical isolation & 4L power-stackup invariants
+    usb_gnd_isolated = False
+    power_stackup_ok: bool | None = None
+    if stem == "passive-id-board":
+        j2_nets = {p["net"] for p in placed_fps.get("J2", {}).get("pads", [])}
+        r1_nets = {p["pin"]: p["net"] for p in placed_fps.get("R1", {}).get("pads", [])}
+        iso_nets = (
+            j2_nets == {"Net-(J2-Pad1)"}
+            and r1_nets == {"1": "USB_GND", "2": "Net-(J2-Pad1)"}
+            and "USB_GND" in pcb_signal_nets
+            and "GND" in pcb_signal_nets
         )
+        min_ugnd_gnd_clr = 999.0
+        for s1 in segments:
+            if s1["net"] != "USB_GND":
+                continue
+            for s2 in segments:
+                if s2["net"] != "GND" or s2["layer"] != s1["layer"]:
+                    continue
+                d = _dist_seg_seg(s1["x0"], s1["y0"], s1["x1"], s1["y1"], s2["x0"], s2["y0"], s2["x1"], s2["y1"])
+                min_ugnd_gnd_clr = min(min_ugnd_gnd_clr, d - 0.5 * (s1["width"] + s2["width"]))
+        usb_gnd_isolated = iso_nets and min_ugnd_gnd_clr >= 0.20 - 1e-4
+        if not usb_gnd_isolated:
+            errs.append(
+                f"USB_GND/J2 isolation check failed (isolated={iso_nets}, min_track_clr={min_ugnd_gnd_clr:.3f} mm)"
+            )
+    elif stem == "port-board-a":
+        ug_net = "/A_Side_Host_Board/A_USB_GND"
+        gnd_net = "A_GND"
+        min_ug_clr = 999.0
+        for s1 in segments:
+            if s1["net"] != ug_net:
+                continue
+            for s2 in segments:
+                if s2["net"] != gnd_net or s2["layer"] != s1["layer"]:
+                    continue
+                d = _dist_seg_seg(s1["x0"], s1["y0"], s1["x1"], s1["y1"], s2["x0"], s2["y0"], s2["x1"], s2["y1"])
+                min_ug_clr = min(min_ug_clr, d - 0.5 * (s1["width"] + s2["width"]))
+        usb_gnd_isolated = (ug_net in pcb_signal_nets and gnd_net in pcb_signal_nets and min_ug_clr >= 0.20 - 1e-4)
+        if not usb_gnd_isolated:
+            errs.append(f"port-board-a A_USB_GND/A_GND isolation failed (min_clr={min_ug_clr:.3f} mm)")
+
+        # Genuine 4L 2 oz power stackup check (In1.Cu A_GND >= 2.5 mm, In2.Cu A_12V >= 2.5 mm & A_5V >= 1.0 mm, heavy vias)
+        max_w_12v_in2 = max((s["width"] for s in segments if s["net"] == "A_12V" and s["layer"] == "In2.Cu"), default=0.0)
+        max_w_gnd_in1 = max((s["width"] for s in segments if s["net"] == "A_GND" and s["layer"] == "In1.Cu"), default=0.0)
+        max_w_5v_in2 = max((s["width"] for s in segments if s["net"] == "A_5V" and s["layer"] == "In2.Cu"), default=0.0)
+        pwr_vias_12v = sum(1 for v in vias if v["net"] == "A_12V" and v["size"] >= 0.80 - 1e-6 and v["drill"] >= 0.40 - 1e-6)
+        pwr_vias_gnd = sum(1 for v in vias if v["net"] == "A_GND" and v["size"] >= 0.80 - 1e-6 and v["drill"] >= 0.40 - 1e-6)
+        power_stackup_ok = (
+            len(cu_layers) == 4
+            and max_w_12v_in2 >= 2.50
+            and max_w_gnd_in1 >= 2.50
+            and max_w_5v_in2 >= 1.00
+            and pwr_vias_12v >= 4
+            and pwr_vias_gnd >= 6
+        )
+        if not power_stackup_ok:
+            errs.append(
+                f"port-board-a 4L 2oz power stackup failed (layers={len(cu_layers)}, "
+                f"A_12V_In2={max_w_12v_in2:.2f}mm, A_GND_In1={max_w_gnd_in1:.2f}mm, A_5V_In2={max_w_5v_in2:.2f}mm, "
+                f"vias12={pwr_vias_12v}, viasGnd={pwr_vias_gnd})"
+            )
 
     kicad_res = _run_kicad_drc(pcb_path, pro_path, kicad_cli) if kicad_cli else {"executed": False}
     if kicad_res.get("executed") and not kicad_res.get("ok"):
@@ -675,10 +815,11 @@ def audit_routed_poc_board(
         )
 
     min_edge_clr = min((c["edge_clearance_mm"] for c in courtyards), default=0.0)
-    return {
+    res: dict[str, Any] = {
         "board": f"{board_dir}/{stem}",
         "status": "routed_poc_unfabricated",
         "ok": len(errs) == 0,
+        "copper_layers": len(cu_layers),
         "sha256": hashlib.sha256(pcb_path.read_bytes()).hexdigest()[:16],
         "footprints_placed": len(placed_fps),
         "non_dnp_bom_count": len(non_dnp_refs),
@@ -691,11 +832,14 @@ def audit_routed_poc_board(
         "min_track_width_mm": round(min_track_w, 3) if segments else 0.0,
         "min_via_mm": [round(min_via_sz, 3), round(min_via_dr, 3)] if vias else [],
         "unconnected_nets": unconnected_nets,
-        "usb_gnd_j2_isolated": usb_gnd_isolated and min_ugnd_gnd_clr >= 0.20 - 1e-4,
+        "usb_gnd_j2_isolated": usb_gnd_isolated,
         "gerber_or_pnp_count": len(fab_files),
         "kicad_drc": kicad_res,
         "errors": errs,
     }
+    if power_stackup_ok is not None:
+        res["four_layer_power_stackup_ok"] = power_stackup_ok
+    return res
 
 
 def audit_unrouted_template_board(board_dir: str, stem: str, ast: list[Any]) -> dict[str, Any]:
@@ -781,12 +925,18 @@ def _print_human(rep: dict[str, Any]) -> None:
                 if kd.get("executed")
                 else ""
             )
+            lyr_tag = f"{b.get('copper_layers', 2)}L"
+            pwr_str = (
+                f", 4L_pwr_ok={b['four_layer_power_stackup_ok']}"
+                if "four_layer_power_stackup_ok" in b
+                else ""
+            )
             print(
-                f"  [{st}] {b['board']} [2L ROUTED POC — UNFABRICATED]: "
+                f"  [{st}] {b['board']} [{lyr_tag} ROUTED POC — UNFABRICATED]: "
                 f"fps={b['footprints_placed']}, overlaps={b['courtyard_overlaps']}, "
                 f"edge_clr={b['min_courtyard_edge_clearance_mm']:.2f}mm, "
                 f"nets={b['signal_net_count']}, segs={b['segment_count']}, vias={b['via_count']}, "
-                f"usb_gnd_iso={b['usb_gnd_j2_isolated']}{kstr}"
+                f"usb_gnd_iso={b['usb_gnd_j2_isolated']}{pwr_str}{kstr}"
             )
         else:
             print(
