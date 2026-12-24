@@ -1,0 +1,185 @@
+{
+  "schema": "rwc.module_manifest.v1",
+  "rwc_manifest": "2.0",
+  "template_only": false,
+  "design_status": {
+    "maturity_level": 2,
+    "fabricated": false,
+    "bench_tested": false,
+    "safety_certified": false,
+    "note": "Second reference 1U plug-in module built from hardware/modules/_template/ against docs/specs/rwc-module-standard-v2-draft.zh.md (v2.0-draft.3) and ST VL53L4CD DS13812 Rev 8. Design stage only: unprinted, unfabricated, and untested on physical hardware."
+  },
+  "identity": {
+    "vendor_id": 65520,
+    "product_id": 258,
+    "hw_versions": [
+      "0.1"
+    ],
+    "manifest_version": "0.1.0",
+    "model": "RWC-MOD-TOF-1U",
+    "class": "sense",
+    "name": {
+      "zh": "1U 磁吸短距 ToF 测距与手势传感模块（VL53L4CD）",
+      "en": "1U magnetic short-range ToF proximity & gesture sensor module (VL53L4CD)"
+    }
+  },
+  "interface": {
+    "port_standard": "rwc-v2-8contact-magnetic",
+    "type": "direct",
+    "driver": "vl53l4cd",
+    "i2c_address": 41,
+    "i2c_speed_khz": 400,
+    "aux1": {
+      "mode": "IRQ",
+      "param": 0
+    },
+    "aux2": {
+      "mode": "NC",
+      "param": 0
+    },
+    "aux_link": "none",
+    "aux_link_param": 0,
+    "boot_ms": 100
+  },
+  "power": {
+    "vbus_voltage_v": [
+      4.3,
+      5.5
+    ],
+    "vbus_max_ma": 40,
+    "vbus_peak_ma": 60,
+    "pre_blocker_cap_uf": 0.47,
+    "input_cap_uf": 12,
+    "soft_start": false,
+    "reports_current": false,
+    "external_input": null
+  },
+  "mechanical": {
+    "size": "1U",
+    "dimensions_mm": [
+      20.0,
+      20.0,
+      15.0
+    ],
+    "mass_g": 9.6,
+    "fixation": "magnet",
+    "lock_means": [],
+    "magnet_spec": "2x_N45_6x4mm_topS_botN",
+    "housing_recess_mm": 1.6,
+    "fdm_nozzle_mm": 0.4,
+    "fdm_supports_g": 0.0
+  },
+  "eeprom_id": {
+    "candidate_ic": "DS28E07+",
+    "eeprom_size_bytes": 128,
+    "record_size_bytes": 96,
+    "user_calib_bytes": 32,
+    "layout_ver": 32,
+    "magic": "RW",
+    "crc_algorithm": "CRC-16/CCITT-FALSE",
+    "onewire_speed": "standard_15.4kbps",
+    "write_protected": true
+  },
+  "limits": [
+    {
+      "id": "range_valid_mm",
+      "limit_index": 0,
+      "applies_to": [
+        "distance_mm"
+      ],
+      "min": 1.0,
+      "max": 1300.0,
+      "on_exceed": {
+        "property": "stop"
+      },
+      "human_adjustable": false
+    }
+  ],
+  "properties": [
+    {
+      "id": "distance_mm",
+      "index": 0,
+      "type": "number",
+      "unit": "mm",
+      "range": [
+        1.0,
+        1300.0
+      ],
+      "limit": "range_valid_mm",
+      "resolution": 1.0,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 50,
+      "monitor_hz": 10,
+      "description": {
+        "zh": "VL53L4CD 单区飞行时间测距距离（1–1300 mm，18° 视场角）",
+        "en": "VL53L4CD single-zone Time-of-Flight target distance (1-1300 mm, 18 deg FoV)"
+      }
+    },
+    {
+      "id": "signal_rate_kcps",
+      "index": 1,
+      "type": "integer",
+      "unit": "count",
+      "range": [
+        0,
+        65535
+      ],
+      "resolution": 1,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 50,
+      "description": {
+        "zh": "SPAD 回波信号速率计数（kcps，用于判别弱反射或暗色目标）",
+        "en": "SPAD return signal rate count (kcps, flags low-reflectance or dark targets)"
+      }
+    },
+    {
+      "id": "range_status",
+      "index": 2,
+      "type": "integer",
+      "unit": "count",
+      "range": [
+        0,
+        255
+      ],
+      "resolution": 1,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 50,
+      "description": {
+        "zh": "VL53L4CD ULD 测距状态码（0 表示有效读数）",
+        "en": "VL53L4CD ULD ranging status code (0 indicates valid measurement)"
+      }
+    }
+  ],
+  "actions": [],
+  "events": [
+    {
+      "id": "disconnected",
+      "index": 255,
+      "severity": "warning",
+      "source": "core",
+      "data": [],
+      "core_reaction": "none",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "description": {
+        "zh": "模块掉线或被拔出",
+        "en": "Module disconnected or detached"
+      }
+    }
+  ],
+  "package_ref": "rwc-mod-tof-1u"
+}
