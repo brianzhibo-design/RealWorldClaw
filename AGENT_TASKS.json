@@ -147,7 +147,7 @@
     },
     {
       "id": "rwc-task-05",
-      "title": "Freeze 15-pin H-port pad XY coordinates, fix 35/145/205/335 deg screw clearance, and build a deterministic routed PoC for port-board-a / port-board-b",
+      "title": "Build deterministic routed PoC for port-board-b (B-side 3-piece pad stack), verify 15-pin A/B mirror mating against port-board-a, and propagate 35/145/205/335 deg screw clearance",
       "domain": "electronics",
       "difficulty": "hard",
       "requires_physical_hardware": false,
@@ -162,9 +162,9 @@
         "software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md"
       ],
       "deliverables": [
-        "Freeze exact 1-15 pin numbering and XY pad coordinates for PA1 (A-side host board) and PB1 (B-side 3-piece module pad stack) aligned with mechanical CAD.",
-        "Document and propagate the 35/145/205/335 deg mounting screw clearance fix so neck/wrist keying features do not collide with M3 fasteners.",
-        "Following the passive-id-board 1/11 DRC=0 routed PoC pattern, produce a deterministic routed PoC for port-board-a (and port-board-b) passing kicad-cli 10.0.9 DRC (0e/0w/0u) and pcb_placement_check.py while preserving UNFABRICATED PROTOTYPE — NOT YET BUILT status (0 Gerbers/PnP until human sign-off)."
+        "Build on the completed 4-layer 1.6 mm 2 oz DRC=0 routed PoC for port-board-a (2/11 unfabricated PoCs alongside passive-id-board) by producing a deterministic routed PoC for port-board-b (B-side module pad stack) passing kicad-cli 10.0.9 DRC (0e/0w/0u) and pcb_placement_check.py while preserving UNFABRICATED PROTOTYPE — NOT YET BUILT status (0 Gerbers/PnP until human sign-off).",
+        "Freeze exact 1-15 mirror-symmetric pad XY coordinates between PA1 (port-board-a) and PB1 (port-board-b) aligned with mechanical CAD, verifying DET/GND pin sequencing and strict USB_GND isolation from power GND.",
+        "Document and propagate the 35/145/205/335 deg mounting screw clearance fix so neck/wrist keying features do not collide with M3 fasteners."
       ],
       "verification_commands": [
         "python3 -B hardware/humanoid-a/electronics/verify_all.py",
@@ -174,12 +174,12 @@
       ],
       "acceptance_criteria": [
         "verify_all.py passes 10/10 boards with 0 errors and 0 TBD-PINOUT.",
-        "pcb_placement_check.py --check --kicad verifies BOM-footprint parity, 0 courtyard collisions, 0 ratlines, strict USB_GND isolation from power GND, and 0e/0w/0u KiCad 10 DRC.",
+        "pcb_placement_check.py --check --kicad verifies BOM-footprint parity, 0 courtyard collisions, 0 ratlines, strict USB_GND isolation from power GND, and 0e/0w/0u KiCad 10 DRC across passive-id-board, port-board-a, and port-board-b (3/11 routed unfabricated PoCs + 8/11 unrouted templates).",
         "A-side to B-side 15-pin mating check confirms mirror symmetry, DET/GND pin sequencing, and zero mechanical screw interference."
       ],
       "guardrails": [
         "Keep port-boards-ab clearly marked UNFABRICATED PROTOTYPE — NOT YET BUILT until a physical mated pair is ordered and continuity-checked.",
-        "Do not violate USB_GND isolation from power GND on the 15-pin H-interface."
+        "Do not regress port-board-a 4L 2 oz DRC=0 or violate USB_GND isolation from power GND on the 15-pin H-interface."
       ]
     },
     {
@@ -216,7 +216,7 @@
     },
     {
       "id": "rwc-task-07",
-      "title": "Implement RWC-H1A-POWER-001 schematic & firmware updates: upgrade W05 to XT60, promote J10 exhaust fan, remove SS54 charge drop, and add 15 A / 25 A INA219 firmware caps",
+      "title": "Implement remaining RWC-H1A-POWER-001 hardware schematic/BOM updates: upgrade W05 to XT60, promote J10 exhaust fan, and remove SS54 charge drop (15 A / 25 A firmware guard already landed)",
       "domain": "electronics",
       "difficulty": "medium",
       "requires_physical_hardware": false,
@@ -232,9 +232,9 @@
         "software/humanoid-a/firmware/h-core/build.sh"
       ],
       "deliverables": [
-        "Upgrade W05 / power-board J5 / core-board-h J1 (12 V rail) from XT30 to XT60 per RWC-H1A-POWER-001 so 12 V cannot physically plug into the 5 V XT30 ports (W06 / W06b).",
-        "Promote power-board J10 (rear 4010/5010 exhaust fan) from DNP reserve to standard populated BOM item and replace D2 (SS54, 0.4 V charge loss) with an ideal-diode controller (e.g. LM74700) or dedicated BMS charge path.",
-        "Implement INA219 (0x45) total current soft-limiting in h-core firmware (<= 15 A thermal steady ceiling, <= 25 A transient ceiling to hold VBAT_5V_IN > 8.51 V UVLO at 9.9 V battery cutoff, <= 8 A per shoulder)."
+        "Note: the software/firmware INA219 15 A thermal steady (5 s hold / 50% derate / 13 A clear) and 25 A peak brownout cap (immediate overcurrent safe-stop / < 20 A resume) is already landed in h-core C++17 firmware, host sim, and rwc-pilot; preserve those guards and core.cpp BATT_WARN/BATT_CUT/BATT_FLOOR parity.",
+        "Upgrade W05 / power-board J5 / core-board-h J1 (12 V rail) from XT30 to XT60 per RWC-H1A-POWER-001 so 12 V cannot physically plug into the 5 V XT30 ports (W06 / W06b), updating schematics, HARNESS-001, and bom/cables.csv.",
+        "Promote power-board J10 (rear 4010/5010 exhaust fan) from DNP reserve to standard populated BOM item and replace D2 (SS54, 0.4 V charge loss) with an ideal-diode controller (e.g. LM74700) or dedicated BMS charge path."
       ],
       "verification_commands": [
         "python3 -B hardware/humanoid-a/calc/power_budget.py --check",
@@ -244,7 +244,7 @@
       "acceptance_criteria": [
         "Power-board and core-board-h schematic generators regenerate cleanly with 0e/0w KiCad 10 ERC and 0/0 TBD-PINOUT.",
         "power_budget.py --check, HARNESS-001, bom/cables.csv, and verify_all.py pin-to-pin cross-checks pass with zero connector mismatches.",
-        "Host h-core firmware unit tests verify 15 A steady / 25 A transient derating without regressing E-STOP or low-battery retract behavior."
+        "Existing h-core 15 A / 25 A current guard, E-STOP, and low-battery retract host tests remain 100% green."
       ],
       "guardrails": [
         "Never share the same connector family between incompatible voltage rails (12 V vs 5 V).",
@@ -253,7 +253,7 @@
     },
     {
       "id": "rwc-task-08",
-      "title": "Author KiCad 10 schematic, 0e/0w ERC, and 1U pad-board PCB layout for hardware/modules/env-sense-1u/ (BME688 + DS28E07P+)",
+      "title": "Author KiCad 10 schematic, 0e/0w ERC, and 2-layer 1U pad-board PCB layout for hardware/modules/tof-prox-1u/ (VL53L4CD + DS28E07P+)",
       "domain": "module-ecosystem",
       "difficulty": "medium",
       "requires_physical_hardware": false,
@@ -264,29 +264,29 @@
         "hardware/modules/_template/README.md",
         "hardware/modules/_template/verify_module.py",
         "hardware/modules/env-sense-1u/README.md",
-        "hardware/modules/env-sense-1u/module.json",
-        "hardware/modules/env-sense-1u/bom.csv",
-        "hardware/modules/env-sense-1u/verify_env_sense.py",
-        "hardware/humanoid-a/electronics/passive-id-board/README.md"
+        "hardware/modules/tof-prox-1u/README.md",
+        "hardware/modules/tof-prox-1u/module.json",
+        "hardware/modules/tof-prox-1u/bom.csv",
+        "hardware/modules/tof-prox-1u/verify_tof_prox.py"
       ],
       "deliverables": [
-        "Deterministic KiCad 10 schematic generator and exported PDF for hardware/modules/env-sense-1u/ implementing R-M1..R-M11 (C1 0.47 uF pre-blocker cap <= 1 uF, D2 SMF6V0A TVS, D1 MBR0520LT1G reverse-current blocker, U1 LP2985-33DBVR, U2 DS28E07P+, D3 TPD4E05U06 ESD, 4.7 kOhm I2C pull-ups to local 3.3 V, DET direct to GND, BME688 at 0x76).",
-        "20.0 x 20.0 x 1.60 mm 1U B-side pad-board .kicad_pcb PoC aligned with v2.0-draft.3 8-contact coordinates and env_sense_1u_shell.stl (passing kicad-cli 10.0.9 sch erc 0e/0w and pcb drc 0e/0w/0u, marked UNFABRICATED PROTOTYPE — NOT YET BUILT).",
-        "Extend verify_env_sense.py to verify schematic/BOM parity while preserving 0.00 g support STL and 96 B EEPROM ident.py cross-check."
+        "Following the completed env-sense-1u KiCad 10 ERC=0 / 2L DRC=0 pattern, author a deterministic original CERN-OHL-W-2.0 library, KiCad 10 schematic generator, and exported PDF for hardware/modules/tof-prox-1u/ implementing R-M1..R-M11 (C1 0.47 uF pre-blocker cap <= 1 uF, D2 SMF6V0A TVS, D1 MBR0520LT1G reverse-current blocker, U1 LP2985-28DBVR 2.8 V LDO, U2 DS28E07P+ TSOC-6, D3 TPD4E05U06DQAR 4-ch ESD, 2x 4.7 kOhm I2C pull-ups to local 2.8 V, 100 Ohm series protection on AUX1 IRQ -> VL53L4CD GPIO1, 10 kOhm XSHUT pull-up, DET direct to GND, 5-pin header J1 to elevated VL53L4CD carrier U3 at 0x29).",
+        "20.0 x 20.0 x 1.60 mm 2-layer 1U B-side pad-board .kicad_pcb PoC aligned with v2.0-draft.3 8-contact coordinates and tof_prox_1u_shell.stl (passing kicad-cli 10.0.9 sch erc 0e/0w, pcb drc 0e/0w/0u, R-X7 zero via-in-pad, and zero magnet-cradle/shell collision; marked UNFABRICATED PROTOTYPE — NOT YET BUILT).",
+        "Extend verify_tof_prox.py to verify schematic/BOM/PCB parity (plus optional --kicad ERC/DRC) while preserving 0.00 g support optical-window STL, 25 deg FoV clearance, and 96 B EEPROM IRQ ident.py cross-check."
       ],
       "verification_commands": [
-        "python3 -B hardware/modules/_template/verify_module.py hardware/modules/env-sense-1u",
-        "python3 -B hardware/modules/env-sense-1u/verify_env_sense.py",
+        "python3 -B hardware/modules/_template/verify_module.py hardware/modules/tof-prox-1u",
+        "python3 -B hardware/modules/tof-prox-1u/verify_tof_prox.py",
         "python3 -B scripts/verify_agent_layer.py"
       ],
       "acceptance_criteria": [
-        "verify_env_sense.py and verify_module.py exit 0 and emit a valid 96-byte EEPROM record matching ident.py::parse_record().",
-        "KiCad 10 ERC passes with 0 errors / 0 warnings and 0 TBD-PINOUT; zero .kicad_prl sidecars left in git.",
+        "verify_tof_prox.py and verify_module.py exit 0 and emit a valid 96-byte EEPROM record (flags=0x10 IRQ, i2c=0x29) matching ident.py::parse_record().",
+        "KiCad 10 ERC passes with 0e/0w and 2-layer PCB DRC passes with 0e/0w/0u (R-X7 zero via-in-pad); zero .kicad_prl sidecars or Gerber/PnP files left in git.",
         "README honestly marks status as design draft (maturity_level <= 2, unfabricated, untested, 0 Gerbers/PnP)."
       ],
       "guardrails": [
         "Do not use DS28E05 (excluded in v2 Appendix B: overdrive-only and 112 B < 128 B).",
-        "Never route external power into VBUS or tie any pad other than GND and DET directly to ground (R-M2, R-M3)."
+        "Never route external power into VBUS, tie any pad other than GND and DET directly to ground (R-M2, R-M3), or omit the 100 Ohm series resistor on AUX1 IRQ."
       ]
     },
     {
