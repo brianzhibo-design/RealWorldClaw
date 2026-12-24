@@ -23,15 +23,23 @@ describe("Home page", () => {
     expect(screen.getAllByText(/rust-pilot-v0\.3\.0/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/4\.54/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/8\.59/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/4\.75/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/8\.78/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/--profile so101/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/without --features serial/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/under development/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/FeetechLiveController/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/rwc\.organ_trial\.v1/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/AI Physical-Organ Evolution Loop/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/hardware\/organ-compiler/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/software\/organ-loop/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/bed_cleared_confirmed/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/16 CFR Part 1262/i).length).toBeGreaterThan(0);
     expect(screen.queryByText(/real desk-arm testers welcome/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/replaces the Python/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/install\.sh/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/release\.json/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/15 A \/ 25 A/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/134 unit tests/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/137 \/ 139 unit tests/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/dora-rs/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/ROS 2/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/software\/bridges/i).length).toBeGreaterThan(0);
@@ -81,7 +89,7 @@ describe("Home page", () => {
     expect(screen.getAllByText(/3 low-cost physical prototyping ramps/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENTS\.md/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENT_TASKS\.json/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/14 open tasks/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/17 open tasks/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/scripts\/agent_pr_gate\.py/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/plugins\/antigravity/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\/llms\.txt/i).length).toBeGreaterThan(0);
@@ -112,8 +120,11 @@ describe("Home page", () => {
     expect(screen.getByText(/磁吸外挂参考模块/)).toBeInTheDocument();
     expect(screen.getByText(/打样实测与开源协作（硬件开发者与 AI Agent）/)).toBeInTheDocument();
     expect(screen.getByText(/3 条低成本实物打样起手路径/)).toBeInTheDocument();
-    expect(screen.getAllByText(/仅虚拟总线验证/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/真机运动与录制开发中/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/AI 物理器官演化闭环/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/零松散磁铁/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/16 CFR Part 1262/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/17 项开放任务/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/实体桌面舵机/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/欢迎实机测试/)).not.toBeInTheDocument();
     expect(screen.queryByText(/实测 rwc-pilot v0\.3\.0 --profile so101/)).not.toBeInTheDocument();
     // Pure Chinese mode: zero stacked English marketing taglines.

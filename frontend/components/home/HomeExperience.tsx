@@ -38,6 +38,8 @@ import {
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   MODULE_STANDARD_V2_URL,
+  ORGAN_COMPILER_URL,
+  ORGAN_LOOP_URL,
   RELEASES_URL,
   REPO_URL,
   RUST_PILOT_RELEASE_V030_URL,
@@ -57,7 +59,7 @@ import { TopologyDiagram } from "./TopologyDiagram";
 export function HomeExperience() {
   const [locale, setLocale] = useState<Locale>("en");
   const [activeViewIdx, setActiveViewIdx] = useState(0);
-  const [copiedKey, setCopiedKey] = useState<"pilot" | "python" | null>(null);
+  const [copiedKey, setCopiedKey] = useState<"pilot" | "organ" | "python" | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -96,7 +98,7 @@ export function HomeExperience() {
     }
   }
 
-  async function handleCopyCommand(key: "pilot" | "python", command: string) {
+  async function handleCopyCommand(key: "pilot" | "organ" | "python", command: string) {
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(command);
@@ -1039,6 +1041,107 @@ export function HomeExperience() {
             </div>
           </div>
 
+          {/* AI Physical-Organ Evolution Loop companion card */}
+          <div className="mt-5 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-display text-[1.25rem] font-semibold tracking-[-0.016em] text-[var(--ink)]">
+                {copy.pilot.organLoop.title}
+              </h3>
+              <span className="inline-flex flex-wrap items-center gap-x-1.5 rounded-[3px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-2.5 py-1 font-mono text-[11.5px] font-medium text-[#095a5f]">
+                {copy.pilot.organLoop.badge.split(" · ").map((seg, segIdx, segs) => (
+                  <span key={seg} className="whitespace-nowrap">
+                    {seg}
+                    {segIdx < segs.length - 1 ? " ·" : ""}
+                  </span>
+                ))}
+              </span>
+            </div>
+
+            <p className="mt-3 max-w-[86ch] text-[14.5px] leading-[1.6] text-[var(--ink-2)]">
+              {copy.pilot.organLoop.lead}
+            </p>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-3">
+              {copy.pilot.organLoop.stages.map((stage) => (
+                <div
+                  key={stage.step}
+                  className="min-w-0 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] p-4"
+                >
+                  <span className="font-mono text-[11.5px] font-medium text-[var(--rwc-accent)]">{stage.step}</span>
+                  <h4 className="mt-1 font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                    {stage.title}
+                  </h4>
+                  <p className="mt-1.5 text-[13px] leading-[1.55] text-[var(--ink-2)]">{stage.detail}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              <p className="text-[12px] font-medium text-[var(--ink-3)]">{copy.pilot.organLoop.commandLabel}</p>
+              <div className="mt-2 flex min-w-0 items-center justify-between gap-2.5 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2.5 sm:gap-3 sm:px-3.5">
+                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11.5px] text-[var(--ink)] sm:text-[12.5px]">
+                  {H1A_SPECS.software.organEvolutionCommand}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCommand("organ", H1A_SPECS.software.organEvolutionCommand)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--rule)] bg-[var(--paper-raised)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
+                >
+                  {copiedKey === "organ" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--rwc-accent)]" aria-hidden="true" />
+                      <span>{copy.stack.copiedLabel}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[var(--ink-2)]" aria-hidden="true" />
+                      <span>{copy.stack.copyLabel}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--rule)] pt-4 text-[13px] font-medium">
+              <a
+                href={ORGAN_COMPILER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.organLoop.linkCompiler}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={ORGAN_LOOP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.organLoop.linkLoop}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={RUST_PILOT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.organLoop.linkPilot}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={H1A_STAGE0A_PACK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.organLoop.linkStage0a}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
           {/* Progressive Entry Ladder */}
           <div className="mt-12 lg:mt-14">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink)] pb-2.5">
@@ -1498,6 +1601,16 @@ export function HomeExperience() {
                 <li>
                   <a href={RUST_PILOT_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.rustPilot}
+                  </a>
+                </li>
+                <li>
+                  <a href={ORGAN_COMPILER_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.organCompiler}
+                  </a>
+                </li>
+                <li>
+                  <a href={ORGAN_LOOP_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.organLoop}
                   </a>
                 </li>
                 <li>

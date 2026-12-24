@@ -12,7 +12,7 @@
 - **Zero physical prototypes** have been printed, fabricated, assembled, weighed, or energized.
 - **Zero safety certification** is claimed anywhere in this repository.
 - Every subsystem in [`hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md`](hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md) is currently **`<= Level 2`** (maturity scale `0–4`).
-- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **unfabricated** (`0/0 TBD-PINOUT`, `0e/0w` ERC): **`1/11`** (`passive-id-board`) is a deterministic 2-layer routed PoC (`kicad-cli 10.0.9` DRC `0e/0w/0u`, `UNFABRICATED PROTOTYPE — NOT YET BUILT`), while the other **`10/11`** `.kicad_pcb` files remain `UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION` (0 tracks, 0 vias, 0 zones) — **zero Gerber/PnP files; never claim any board is fabrication-ready**.
+- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **unfabricated** (`0/0 TBD-PINOUT`, `0e/0w` ERC): **`2/11`** (`passive-id-board` 2L + `port-board-a` 4L `1.6 mm` 2 oz) are deterministic routed PoCs (`kicad-cli 10.0.9` DRC `0e/0w/0u`, `UNFABRICATED PROTOTYPE — NOT YET BUILT`), while the other **`9/11`** `.kicad_pcb` files remain `UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION` (0 tracks, 0 vias, 0 zones) — **zero Gerber/PnP files; never claim any board is fabrication-ready**.
 - All firmware (`h-core`, `head-display`, `hand-v1`, `guard-board`) and control stacks (`rwc_h1a`, `rwc-pilot`) are verified in **host simulation / protocol loopback only** — never on real ESP32-S3, RP2040, STM32G030, or Feetech servos.
 - **Never fabricate** hardware test results, bench measurements, current draws, or real-world weights. Tag design numbers clearly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
 
@@ -25,12 +25,14 @@
 | [`AGENT_TASKS.json`](AGENT_TASKS.json) | Machine-readable open task registry (`rwc.agent_tasks.v1`) with verified repo inputs & commands | Apache-2.0 |
 | [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) · [`plugins/antigravity/README.md`](plugins/antigravity/README.md) | Portable closed-loop contributor skill & ready-to-install Antigravity plugin bundle (`plugin.json` + safe `--mode sim-only` `mcp_config.json`) | Apache-2.0 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) | Open **v2.0-draft.3** 8-contact magnetic interface spec + [`tools/spec-calc/README.md`](tools/spec-calc/README.md) | CC BY 4.0 |
-| [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/README.md`](hardware/modules/env-sense-1u/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`) and first concrete 1U `BME688` v2 magnetic reference module (`96 B` EEPROM verified, `3.08 g` `0.00 g`-support shell, unfabricated) | CERN-OHL-W-2.0 |
+| [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/README.md`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/README.md`](hardware/modules/tof-prox-1u/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`), 1U `BME688` reference (`96 B` EEPROM, KiCad 10 ERC/2L DRC=0 unfabricated PoC, `3.08 g` `0.00 g`-support shell), and 1U `VL53L4CD` ToF reference (`96 B` EEPROM `IRQ`, `3.08 g` `0.00 g`-support optical shell); includes `14+` / `16 CFR Part 1262` high-flux magnet safety notices | CERN-OHL-W-2.0 |
+| [`hardware/organ-compiler/README.md`](hardware/organ-compiler/README.md) | Pure-3DP, **zero-loose-magnet** (`16 CFR Part 1262` eliminated) `SO-101` / `STS3215` quick-change wrist dock (`so101_wrist_dock.stl`, `so101_fit_coupon.stl`), 5 compositional mechanical primitives, Gen 1 → Gen 2 aluminum-can claws (`gen1_can_claw_smooth.stl`, `gen2_can_claw_ridged.stl`), FDM XY/Z anisotropy stress check, and ISO A4 ArUco calibration mat (`a4_calibration_mat.svg`); unprinted design stage | CERN-OHL-W-2.0 |
 | [`hardware/core-board/README.md`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic | CERN-OHL-W-2.0 (`lib/RWC_Core.kicad_sym` CC BY-SA 4.0) |
-| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `POWER-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics calc (`arm_tradeoff.py`, `power_budget.py`, `status_conflicts.py`), MuJoCo Menagerie split [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md) (`STAGE0A_SHOPPING_AND_TEST_PACK.md` + `analyze_drop_test.py`), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects (`10/10` PDFs, `1/11` 2L routed PoC + `10/11` unrouted templates, `pcb_placement_check.py`, [`DFM-READINESS-001.md`](hardware/humanoid-a/electronics/DFM-READINESS-001.md)) | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
+| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `POWER-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics calc (`arm_tradeoff.py`, `power_budget.py`, `status_conflicts.py`), MuJoCo Menagerie split [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md) (`STAGE0A_SHOPPING_AND_TEST_PACK.md` + `analyze_drop_test.py`), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects (`10/10` PDFs, `2/11` routed PoCs + `9/11` unrouted templates, `pcb_placement_check.py`, [`DFM-READINESS-001.md`](hardware/humanoid-a/electronics/DFM-READINESS-001.md)) | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
 | [`hardware/taste-module/README.md`](hardware/taste-module/README.md) | P1 salinity probe, C1 capsule, G1 smell head, KiCad `probe-board`, 3-zone FDM shell [`CAD_README.md`](hardware/taste-module/CAD_README.md) (`33.96 g`, `0.00 g` support, `verify_taste_cad.py`), unified [`signal/`](hardware/taste-module/signal/README.md) layer | CERN-OHL-W-2.0 |
 | [`software/humanoid-a/README.md`](software/humanoid-a/README.md) | Python stdlib `rwc_h1a` daemon/CLI/MCP bridge, 4 C++17 host-tested firmwares, 7 H1A manifests, 5 manuals, runtime operate skill (`software/humanoid-a/skill/SKILL.md`) | Apache-2.0 |
-| [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`; 4-platform pre-built `v0.3.0` releases compiled without `--features serial`; `--profile so101` validates virtual Feetech bus only while live serial in source builds covers scan/read/ID setup only and physical arm motion/recording are under development) | Apache-2.0 |
+| [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`); published `v0.3.0` binaries were built without `--features serial`, while `main` closes all 3 audit defects (isolated `--profile so101` status/GUI/MCP with 8 tools, safe `FeetechLiveController` `<= 16 deg/s` + `rwc.organ_trial.v1` telemetry, and `--features serial` in the 4-platform release workflow — verified on virtual Feetech bus & PTY loopback; physical desk servo field test still pending) | Apache-2.0 |
+| [`software/organ-loop/README.md`](software/organ-loop/README.md) | Pure-stdlib safe Printer-MCP (`rwc-print` CLI & stdio MCP with unbypassable bed-clear / armed / mass / time / temp / watertight / 0-support gate across Mock, Moonraker, OctoPrint, and Bambu LAN dry-run builder), A4 calibration contract (`aruco_measure.py`), and deterministic Gen N → Gen N+1 failure evolution engine (`evolution_loop.py`); verified offline via `MockPrinter`, synthetic trials, and local `PrusaSlicer` CLI only | Apache-2.0 |
 | [`software/bridges/README.md`](software/bridges/README.md) · [`software/sim-envs/rwc_h1a_env/README.md`](software/sim-envs/rwc_h1a_env/README.md) | Standalone zero-bloat `dora-rs` / ROS 2 UDP bridge pack (`test_bridges.py`) and LeRobot / MuJoCo / Genesis `v1.7` sim-env adapter (`software/sim-envs/rwc_h1a_env/test_env.py`) | Apache-2.0 |
 | [`platform/`](platform/) · [`frontend/`](frontend/) · [`mcp/`](mcp/) · [`cli/`](cli/) | Capture-core software, web UI, platform MCP server, and CLI | Apache-2.0 |
 
@@ -73,10 +75,14 @@ python3 -B scripts/test_agent_pr_gate.py
 Or run domain suites directly from the repository root (always pass `-B` to `python3` to avoid `__pycache__` pollution):
 
 ```sh
-# 1. Agent-native layer & v2 magnetic modules
+# 1. Agent-native layer, v2 magnetic modules & physical-organ evolution loop
 python3 -B scripts/verify_agent_layer.py
 python3 -B hardware/modules/_template/verify_module.py --template
 python3 -B hardware/modules/env-sense-1u/verify_env_sense.py
+python3 -B hardware/modules/tof-prox-1u/verify_tof_prox.py
+python3 -B hardware/organ-compiler/verify_organ_compiler.py
+python3 -B software/organ-loop/test_organ_loop.py
+python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
 
 # 2. H1A electronics, PCB templates/PoC, placement/routing, DFM, URDF/Menagerie MJCF, conventions, CAD & physics
 python3 -B hardware/humanoid-a/electronics/verify_all.py
@@ -103,7 +109,9 @@ python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check
 ruff check --no-cache software/rust-pilot/scripts
 cargo fmt --manifest-path software/rust-pilot/Cargo.toml --all -- --check
 cargo clippy --manifest-path software/rust-pilot/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo clippy --manifest-path software/rust-pilot/Cargo.toml --workspace --all-targets --locked --features rwc-pilot/serial -- -D warnings
 cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked
+cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked --features rwc-pilot/serial
 
 # 5. Taste-module CAD & unified signal layer
 python3 -B hardware/taste-module/verify_taste_cad.py

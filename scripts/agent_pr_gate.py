@@ -621,6 +621,25 @@ def route_checks(
             )
         )
 
+    # hardware/organ-compiler/**
+    if any_prefix("hardware/organ-compiler/"):
+        add(
+            PlannedCheck(
+                check_id="organ_compiler_verify",
+                domain="organ-compiler",
+                command=("python3", "-B", "hardware/organ-compiler/verify_organ_compiler.py"),
+                required_script="hardware/organ-compiler/verify_organ_compiler.py",
+            )
+        )
+        add(
+            PlannedCheck(
+                check_id="organ_compiler_ruff",
+                domain="organ-compiler",
+                command=("ruff", "check", "--no-cache", "hardware/organ-compiler"),
+                required_executable="ruff",
+            )
+        )
+
     # hardware/taste-module/**
     if any_prefix("hardware/taste-module/"):
         add(
@@ -802,6 +821,39 @@ def route_checks(
                     required_script="software/rust-pilot/Cargo.toml",
                 )
             )
+
+    # software/organ-loop/**
+    if any_prefix("software/organ-loop/"):
+        add(
+            PlannedCheck(
+                check_id="organ_loop_tests",
+                domain="organ-loop",
+                command=("python3", "-B", "software/organ-loop/test_organ_loop.py"),
+                required_script="software/organ-loop/test_organ_loop.py",
+            )
+        )
+        add(
+            PlannedCheck(
+                check_id="organ_loop_synth_demo",
+                domain="organ-loop",
+                command=(
+                    "python3",
+                    "-B",
+                    "software/organ-loop/evolution_loop.py",
+                    "--synthetic-evolution-demo",
+                    "--json",
+                ),
+                required_script="software/organ-loop/evolution_loop.py",
+            )
+        )
+        add(
+            PlannedCheck(
+                check_id="organ_loop_ruff",
+                domain="organ-loop",
+                command=("ruff", "check", "--no-cache", "software/organ-loop"),
+                required_executable="ruff",
+            )
+        )
 
     # software/bridges/**
     if any_prefix("software/bridges/"):

@@ -207,6 +207,24 @@ class TestAgentPrGateRouting(unittest.TestCase):
         self.assertIn("taste_module_signal_tests", ids)
         self.assertIn("taste_module_probe_board_sch", ids)
 
+    def test_organ_compiler_and_organ_loop_routing(self) -> None:
+        rc, data, _ = _run_gate_json(
+            [
+                "--files",
+                "hardware/organ-compiler/README.md",
+                "software/organ-loop/README.md",
+                "--dry-run",
+            ]
+        )
+        self.assertEqual(rc, 0)
+        ids = _check_ids(data)
+        self.assertIn("organ_compiler_verify", ids)
+        self.assertIn("organ_loop_tests", ids)
+        self.assertIn("organ_loop_synth_demo", ids)
+        skipped_ids = {s["id"] for s in data["skipped_missing_verifiers"]}
+        for ruff_id in ("organ_compiler_ruff", "organ_loop_ruff"):
+            self.assertTrue(ruff_id in ids or ruff_id in skipped_ids, msg=ruff_id)
+
     def test_future_verifiers_auto_activate_when_present(self) -> None:
         future_scripts = [
             "hardware/humanoid-a/electronics/pcb_placement_check.py",

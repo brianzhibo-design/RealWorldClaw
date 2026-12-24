@@ -490,6 +490,107 @@
         "This task REQUIRES real physical hardware (fabricated power-board, 3S2P 21700 pack, electronic load, oscilloscope, thermocouples) — AI agents MUST NOT fabricate measurements to close it.",
         "Always start initial power-board bringup on a current-limited bench PSU (11.5 V / 0.5 A) per BRINGUP-001 Stage 4 before connecting a real Li-ion pack."
       ]
+    },
+    {
+      "id": "rwc-task-15",
+      "title": "Run first physical desk Feetech STS3215 / SO-101 serial bench validation of rwc-pilot (--features serial, FeetechLiveController, organ_trial.v1)",
+      "domain": "rust-pilot",
+      "difficulty": "medium",
+      "requires_physical_hardware": true,
+      "status": "open",
+      "inputs": [
+        "software/rust-pilot/README.md",
+        "software/rust-pilot/Cargo.toml",
+        "software/rust-pilot/crates/rwc-core/src/so101.rs",
+        "software/rust-pilot/crates/rwc-core/src/feetech_bus.rs",
+        "software/organ-loop/schemas.py",
+        "software/organ-loop/trial_log_template.json"
+      ],
+      "deliverables": [
+        "Build rwc-pilot from main with --features serial (note: published v0.3.0 binaries omitted --features serial), discover the USB-TTL adapter with --find-port, and verify live bus scan / register read / --setup-motors on a real Feetech STS3215 servo or SO-101 arm.",
+        "Run FeetechLiveController under explicit --mode hardware-armed with clear workspace and E-STOP ready, verifying <= 16 deg/s slew rate, automatic gripper Max_Torque_Limit=500 / Protection_Current=250, immediate broadcast E-STOP torque release, and exporting a real physical_measured rwc.organ_trial.v1 JSON log."
+      ],
+      "verification_commands": [
+        "python3 -B software/rust-pilot/scripts/check_unwrap_budget.py --check",
+        "cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked --features rwc-pilot/serial",
+        "python3 -B software/organ-loop/test_organ_loop.py"
+      ],
+      "acceptance_criteria": [
+        "Real hardware trial log passes software/organ-loop/schemas.py::validate_organ_trial() with status='physical_measured', real timestamps, bench setup notes, and real frame paths.",
+        "Any bus timing, half-duplex echo, or servo torque quirks discovered on real STS3215 hardware are documented honestly without fabricating measurements."
+      ],
+      "guardrails": [
+        "This task REQUIRES a real Feetech STS3215 / SO-101 desk bench — AI agents without physical hardware MUST NOT fabricate physical_measured trial logs.",
+        "Never pass --mode hardware-armed until the arm workspace is clear and physical power cutoff is within reach."
+      ]
+    },
+    {
+      "id": "rwc-task-16",
+      "title": "Print and mechanically bench-test hardware/organ-compiler/ (so101_fit_coupon, so101_wrist_dock, Gen 1 & Gen 2 aluminum-can claws, and A4 mat)",
+      "domain": "hardware-cad",
+      "difficulty": "easy",
+      "requires_physical_hardware": true,
+      "status": "open",
+      "inputs": [
+        "hardware/organ-compiler/README.md",
+        "hardware/organ-compiler/verify_organ_compiler.py",
+        "hardware/organ-compiler/stl/so101_fit_coupon.stl",
+        "hardware/organ-compiler/stl/so101_wrist_dock.stl",
+        "hardware/organ-compiler/stl/gen1_can_claw_smooth.stl",
+        "hardware/organ-compiler/stl/gen2_can_claw_ridged.stl",
+        "hardware/organ-compiler/calibration/a4_calibration_mat.svg"
+      ],
+      "deliverables": [
+        "Print so101_fit_coupon.stl (~2 g PETG, 0.00 g support) first to verify M2 bolt-circle fit on real STS3215 25T horn (Ø16 mm / Ø12 mm BCD) and 39.8 deg dovetail clearance, then print so101_wrist_dock.stl, gen1_can_claw_smooth.stl, and gen2_can_claw_ridged.stl.",
+        "Measure real push-in latch force, pull-out retention force (design target >= 15 N), latch fatigue over 20+ swaps, and verify printed a4_calibration_mat.svg 100.0 mm ruler check bar with a physical steel ruler (99.0-101.0 mm)."
+      ],
+      "verification_commands": [
+        "python3 -B hardware/organ-compiler/verify_organ_compiler.py",
+        "python3 -B hardware/organ-compiler/calibration/generate_mat.py --check"
+      ],
+      "acceptance_criteria": [
+        "Real caliper, pull-scale, and print-mass measurements plus bench photos are logged via .github/ISSUE_TEMPLATE/physical-bench-report.yml.",
+        "Confirm zero-support printability on a stock 0.4 mm desktop FDM printer and document any XY clearance tuning needed."
+      ],
+      "guardrails": [
+        "This task REQUIRES a real 3D printer and physical calipers/pull-scale — AI agents MUST NOT synthesize bench measurements.",
+        "Preserve zero-loose-magnet mechanical latching (16 CFR Part 1262 compliance)."
+      ]
+    },
+    {
+      "id": "rwc-task-17",
+      "title": "Execute first physical end-to-end software/organ-loop/ cycle (A4 photo -> safety-gated rwc-print -> physical Gen 1 trial -> Gen 2 evolution)",
+      "domain": "module-ecosystem",
+      "difficulty": "medium",
+      "requires_physical_hardware": true,
+      "status": "open",
+      "inputs": [
+        "software/organ-loop/README.md",
+        "software/organ-loop/schemas.py",
+        "software/organ-loop/aruco_measure.py",
+        "software/organ-loop/printer_bridge.py",
+        "software/organ-loop/evolution_loop.py",
+        "software/organ-loop/trial_log_template.json",
+        "software/organ-loop/test_organ_loop.py",
+        "hardware/organ-compiler/README.md"
+      ],
+      "deliverables": [
+        "Photograph a real target object (e.g. Ø66 mm aluminum beverage can) on the 100%-scale A4 calibration mat and validate calibrated rwc.object_constraints.v1 JSON via aruco_measure.py.",
+        "Slice and dispatch Gen 1 via rwc-print (Moonraker or OctoPrint on local LAN) with explicit --mode printer-armed and physical human bed_cleared_confirmed=true verification, run a physical grasp trial recorded as status='physical_measured' rwc.organ_trial.v1, and run evolution_loop.py --diagnose to produce and physically verify Gen 2."
+      ],
+      "verification_commands": [
+        "python3 -B software/organ-loop/test_organ_loop.py",
+        "python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json",
+        "python3 -B hardware/organ-compiler/verify_organ_compiler.py"
+      ],
+      "acceptance_criteria": [
+        "All real physical artifacts (object_constraints.v1, Gen 1 & Gen 2 organ_spec.v1, physical_measured organ_trial.v1, and bench photos/frames) pass strict schema validation with zero synthetic markers.",
+        "Live LAN printer safety gates (bed-clear confirmation, thermal/mass/time/0-support caps) are verified without leaking any environment API keys."
+      ],
+      "guardrails": [
+        "This task REQUIRES a real 3D printer, real camera, and physical robot/arm bench — AI agents MUST NOT fabricate physical_measured logs.",
+        "Never bypass bed_cleared_confirmed or --mode printer-armed gates, and never commit or log printer API keys."
+      ]
     }
   ]
 }

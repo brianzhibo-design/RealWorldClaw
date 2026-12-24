@@ -29,6 +29,8 @@ import {
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   MODULE_TEMPLATE_URL,
+  ORGAN_COMPILER_URL,
+  ORGAN_LOOP_URL,
   RUST_PILOT_RELEASE_V030_URL,
   RUST_PILOT_URL,
   SIM_ENVS_URL,
@@ -200,6 +202,17 @@ export interface HomeCopy {
     linkSimEnvs: string;
     linkRelease: string;
     linkModels: string;
+    organLoop: {
+      title: string;
+      badge: string;
+      lead: string;
+      commandLabel: string;
+      stages: { step: string; title: string; detail: string }[];
+      linkCompiler: string;
+      linkLoop: string;
+      linkPilot: string;
+      linkStage0a: string;
+    };
     ladderHeading: string;
     ladderQualifier: string;
     steps: EntryStep[];
@@ -265,6 +278,8 @@ export interface HomeCopy {
       stage0: string;
       software: string;
       rustPilot: string;
+      organCompiler: string;
+      organLoop: string;
       bridges: string;
       protocol: string;
       smellTaste: string;
@@ -615,7 +630,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         },
       ],
       pluginHeading: "Magnetic plug-in reference modules",
-      pluginQualifier: "8-contact v2.0 draft · support-free PETG · unprinted / unbuilt",
+      pluginQualifier: `8-contact v2.0 draft · 14+ adult bench only (16 CFR Part 1262: ~${S.organEvolution.magnetFluxIndexKg2Mm2} vs ${S.organEvolution.cpscLimitKg2Mm2} kG²·mm² limit) · unbuilt`,
       plugins: [
         {
           code: S.modularRef.envSenseCode,
@@ -680,20 +695,20 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       intro:
         "Download the pre-built 4-platform binary or boot the deterministic control stack from source in 30 seconds — then step up only as each physical gate is proven.",
       cardTitle: "Rust Pilot (rwc-pilot)",
-      cardBadge: `${S.software.rustPilotReleaseTag} · Host sim & virtual bus only · Apache-2.0`,
-      cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests, ${S.software.rustPilotHeadlessMiB} MiB headless / ${S.software.rustPilotGuiMiB} MiB GUI on macOS arm64). Virtual bus & host simulation only; physical servo motion and recording are under development. Pre-built ${S.software.rustPilotReleaseTag} 4-platform archives (SHA256SUMS + release.json, install.sh / install.ps1) are compiled without --features serial; source builds with --features serial currently support bus scan, register read, and ID setup only.`,
+      cardBadge: `${S.software.rustPilotReleaseTag} & main · Virtual bus & host sim only · Apache-2.0`,
+      cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTestsDefault} default / ${S.software.rustPilotUnitTests} serial unit tests; main ${S.software.rustPilotMainHeadlessSerialMiB} MiB headless / ${S.software.rustPilotMainGuiSerialMiB} MiB GUI with --features serial vs published ${S.software.rustPilotReleaseTag} ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB compiled without --features serial). Main closes all 3 v0.3.0 audit defects (isolated ${S.software.rustPilotSo101McpTools}-tool --profile so101 MCP, rate-limited FeetechLiveController + rwc.organ_trial.v1, and 4-platform --features serial builds) — verified on virtual Feetech bus & PTY loopback only; physical desk servo field test is still pending.`,
       commandLabel: "30-second tabletop pick-and-place sandbox",
       specs: [
         { label: "Memory safety (0 unwrap)", value: "#![forbid(unsafe_code)]" },
-        { label: "macOS arm64 (headless/GUI)", value: `${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB` },
-        { label: "Test suite", value: `${S.software.rustPilotUnitTests} unit tests · 0 panic!()` },
-        { label: "Pre-release", value: `${S.software.rustPilotReleaseTag} (${S.software.rustPilotReleasePlatforms} platforms)` },
+        { label: "macOS arm64 (main w/ serial)", value: `${S.software.rustPilotMainHeadlessSerialMiB} / ${S.software.rustPilotMainGuiSerialMiB} MiB` },
+        { label: "Test suite (default / serial)", value: `${S.software.rustPilotUnitTestsDefault} / ${S.software.rustPilotUnitTests} unit tests` },
+        { label: "SO-101 MCP / release", value: `${S.software.rustPilotSo101McpTools} tools · ${S.software.rustPilotReleaseTag}` },
       ],
       features: [
         {
-          title: "--profile so101 (virtual-bus bench)",
+          title: "Isolated --profile so101 & FeetechLiveController",
           detail:
-            "Virtual bus & host simulation only (--sim-so101-bench: IDs 1..6, gripper limits 500/250, 6-D LeRobot v3 + OpenPI + MCAP). Live physical servo motion & recording are under development; status/GUI still displays RWC-H1A and MCP still exposes H1A base/head tools.",
+            "On main: strict 8-tool SO-101 MCP (0 H1A bleed; H1A calls rejected -32602), <= 16 deg/s slew cap, gripper 500/250 guard, rwc.organ_trial.v1 + 6-D LeRobot v3 export. Virtual bus & PTY loopback verified only (physical desk servo test pending).",
         },
         {
           title: "200 Hz sandbox & 15 A / 25 A guard",
@@ -716,9 +731,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
             "Zero-dep MCAP v0 + read-only Foxglove WS, LeRobot v3.0/v2.0 exporter, pure-robot MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), and sim-envs/rwc_h1a_env.",
         },
         {
-          title: "One-line installers & release.json",
+          title: "One-line installers & 4-platform serial workflow",
           detail:
-            "SHA256SUMS-verified install.sh (--pi5-systemd RT FIFO) & install.ps1 plus release.json across 4 platforms (pre-built v0.3.0 omits --features serial; source --features serial covers bus scan, register read, and ID setup only).",
+            "SHA256SUMS-verified install.sh (--pi5-systemd RT FIFO) & install.ps1 plus release.json. Published v0.3.0 archives omit --features serial; main enables --features serial across all 4 targets (ports stay locked without --mode hardware-armed).",
         },
       ],
       linkPreRelease: `Download ${S.software.rustPilotReleaseTag}`,
@@ -727,6 +742,33 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkSimEnvs: "sim-envs/rwc_h1a_env",
       linkRelease: "Release workflow",
       linkModels: "URDF / Menagerie",
+      organLoop: {
+        title: "AI Physical-Organ Evolution Loop",
+        badge: "Pure-3DP · Zero loose magnets · Offline-verified only",
+        lead: `Closed-loop design pipeline: measure targets on an ISO A4 ArUco mat, compile a zero-magnet SO-101 wrist dock & ${S.organEvolution.primitivesCount} mechanical primitives (${S.organEvolution.dovetailAngleDeg}° dovetail + XY snap latch, eliminating 16 CFR Part 1262 magnet risk), slice & gate prints via pure-stdlib rwc-print MCP (mandatory human bed_cleared_confirmed, <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min / 0.00 g support), log rwc.organ_trial.v1 telemetry from rwc-pilot --profile so101, and evolve Gen 1 -> Gen 2 across ${S.organEvolution.failureModesCount} failure modes. Verified offline via simulated printer, synthetic trials & PrusaSlicer only; zero physical prints or grasps yet.`,
+        commandLabel: "Offline Gen 1 -> Gen 2 evolution & safe printer-gate demo (zero hardware)",
+        stages: [
+          {
+            step: "01 · Compile",
+            title: "hardware/organ-compiler/",
+            detail: `Zero-magnet STS3215 wrist dock (${S.organEvolution.wristDockMassG} g), ${S.organEvolution.fitCouponMassG} g fit coupon (${S.organEvolution.fitCouponMinutes} min), ${S.organEvolution.primitivesCount} primitives, Gen 1 (${S.organEvolution.gen1ClawMassG} g) -> Gen 2 (${S.organEvolution.gen2ClawMassG} g) ridged can claws (0.00 g support, 0.000 mm³ interference), and A4 ArUco mat.`,
+          },
+          {
+            step: "02 · Safe Print Gate",
+            title: "software/organ-loop/ (rwc-print MCP)",
+            detail: `Pure-stdlib CLI & stdio MCP over dry-run, Moonraker, OctoPrint & Bambu LAN dry-run builder. Unbypassable --mode printer-armed + boolean bed_cleared_confirmed + <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min / watertight / 0-support gate.`,
+          },
+          {
+            step: "03 · Trial & Evolve",
+            title: "rwc.organ_trial.v1 -> Gen N+1",
+            detail: `Live CI wire-tested from rwc-pilot --profile so101 --so101-trial-out into evolution_loop.py (${S.organEvolution.failureModesCount} failure modes, FDM XY/Z SF >= 2.0). Physical servo, print, and grasp trials are open to external builders.`,
+          },
+        ],
+        linkCompiler: "hardware/organ-compiler",
+        linkLoop: "software/organ-loop",
+        linkPilot: "software/rust-pilot",
+        linkStage0a: "STAGE0A_SHOPPING_AND_TEST_PACK.md",
+      },
       ladderHeading: "Progressive entry ladder",
       ladderQualifier: "Design estimates · zero hardware built yet · builders welcome",
       steps: [
@@ -753,12 +795,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           stage: "Stage-0B",
           budget: `~${formatRmb(S.entryLadder.stage0bRmb)}`,
-          title: "SO-101 6-DOF arm (in development)",
+          title: "SO-101 6-DOF arm & organ-loop (virtual-bus verified)",
           meta: `0 custom PCBs · ~${formatRmb(S.entryLadder.stage0bSingleArmRmb)} single arm`,
           summary:
-            "Planned physical 6-DOF ramp: v0.3.0 pre-built binaries omit --features serial (virtual bus only); source --features serial currently covers bus scan, register read, and ID setup only while live arm motion & recording remain under development.",
-          linkLabel: "Stage-0B notes",
-          href: H1A_STAGE0_URL,
+            "Published v0.3.0 archives omit --features serial; main enables --features serial + isolated 8-tool MCP + <= 16 deg/s FeetechLiveController + zero-magnet organ-compiler dock (verified on virtual bus & PTY loopback; physical desk servo field test still pending).",
+          linkLabel: "hardware/organ-compiler",
+          href: ORGAN_COMPILER_URL,
         },
         {
           stage: "Full H1A",
@@ -857,10 +899,21 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           showCommand: true,
         },
         {
+          name: "Physical-Organ Compiler & Evolution Loop",
+          path: "hardware/organ-compiler/ · software/organ-loop/",
+          license: "CERN-OHL-W-2.0 / Apache-2.0",
+          description: `Pure-3DP zero-magnet SO-101/STS3215 quick-change wrist dock (${S.organEvolution.dovetailAngleDeg}° dovetail + XY snap latch, eliminating 16 CFR Part 1262 magnet hazard), ${S.organEvolution.fitCouponMassG} g fit coupon, ${S.organEvolution.primitivesCount} primitives, Gen 1 -> Gen 2 can claws (0.00 g support, 0.000 mm³ interference), A4 ArUco mat, pure-stdlib rwc-print MCP (unbypassable bed_cleared_confirmed & <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min gate), and ${S.organEvolution.failureModesCount}-mode failure-to-Gen2 evolution. Offline-verified only; zero physical prints or grasps yet.`,
+          href: ORGAN_COMPILER_URL,
+          secondaryLinks: [
+            { label: "software/organ-loop", href: ORGAN_LOOP_URL },
+            { label: "Stage-0A pack", href: H1A_STAGE0A_PACK_URL },
+          ],
+        },
+        {
           name: "Rust Pilot (rwc-pilot)",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description: `Pure-Rust stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests, ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB macOS arm64): ${S.software.rustPilotReleaseTag} 4-platform archives + SHA256SUMS + release.json (compiled without --features serial), install.sh / install.ps1, --profile so101 virtual-bus bench (status/MCP still show H1A defaults; source --features serial is scan/read/ID setup only; live physical servo motion & recording under development), 15 A / 25 A bus current guard, UDP/JSON bridge, OpenPI π0/π0.5 WS, MCAP v0 + Foxglove WS, ControlLease + SafetyRamp + TopologyLock, MCP, and LeRobot v3.0/v2.0.`,
+          description: `Pure-Rust stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTestsDefault} default / ${S.software.rustPilotUnitTests} serial unit tests; main ${S.software.rustPilotMainHeadlessSerialMiB} / ${S.software.rustPilotMainGuiSerialMiB} MiB macOS arm64 w/ serial): published ${S.software.rustPilotReleaseTag} 4-platform archives were compiled without --features serial; main closes all 3 audit defects with isolated ${S.software.rustPilotSo101McpTools}-tool --profile so101 MCP, rate-limited FeetechLiveController (<= 16 deg/s) + rwc.organ_trial.v1, and 4-platform --features serial builds — verified on virtual Feetech bus & PTY loopback only (physical desk servo field test pending), alongside 15 A / 25 A guard, UDP/JSON bridge, OpenPI π0/π0.5 WS, MCAP v0 + Foxglove WS, ControlLease + SafetyRamp + TopologyLock, and LeRobot v3.0/v2.0.`,
           href: RUST_PILOT_URL,
           secondaryLinks: [
             { label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V030_URL },
@@ -935,10 +988,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       availableHeading: "Available in the repo now",
       available: [
         `${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean projects (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards incl. guard-board, ${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors/warnings, 0 TBD-PINOUT), ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} schematic PDFs, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} (passive-id-board + port-board-a) DRC=0e/0w/0u routed PoCs (unfabricated, 0 Gerbers/PnP), ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter mechanical .kicad_pcb templates, DFM-READINESS-001, and HARNESS-001.`,
-        `Pre-built 4-platform ${S.software.rustPilotReleaseTag} archives (${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB macOS arm64 + SHA256SUMS + release.json, install.sh / install.ps1; compiled without --features serial — virtual bus & host sim only), --profile so101 virtual-bus bench, 15 A / 25 A bus current guard, ${S.software.rustPilotUnitTests} unit tests, 0 non-test .unwrap()/panic!(), standalone dora-rs + ROS 2 UDP bridges (software/bridges), LeRobot / Genesis v1.7 sim-envs (software/sim-envs/rwc_h1a_env), and stdlib Python rwc_h1a.`,
+        `Published 4-platform ${S.software.rustPilotReleaseTag} archives (${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB, compiled without --features serial) plus main closing all 3 audit defects (${S.software.rustPilotMainHeadlessSerialMiB} / ${S.software.rustPilotMainGuiSerialMiB} MiB w/ --features serial, isolated ${S.software.rustPilotSo101McpTools}-tool --profile so101 MCP, FeetechLiveController + rwc.organ_trial.v1, ${S.software.rustPilotUnitTestsDefault}/${S.software.rustPilotUnitTests} unit tests, 0 non-test .unwrap()/panic!(), 15 A / 25 A guard), plus hardware/organ-compiler (zero-magnet SO-101 dock, ${S.organEvolution.primitivesCount} primitives, Gen 1 -> Gen 2 claws, A4 ArUco mat), software/organ-loop (safe rwc-print MCP & ${S.organEvolution.failureModesCount}-mode evolution), software/bridges, software/sim-envs/rwc_h1a_env, and stdlib Python rwc_h1a.`,
         `${S.software.firmwareSuitesCount} host-tested C++17 firmware suites (h-core w/ 15 A / 25 A guard, head-display, hand-v1, guard-board) plus live Rust × C++ core_host E2E CI.`,
         `${S.printing.drawingPdfCount} PDF drawings, BOM (${formatInt(S.bom.cablesRows)} active cable kinds / ${formatInt(S.bom.cablesPcs)} pcs), JS-001, MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), Stage-0A ¥450 shopping & 10-min brake-test pack (STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py), RWC-H1A-POWER-001 (${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh), ${S.optionKits.k2Code} zeroing jig (0.00 g support, ${S.optionKits.k2RssDeg}° RSS), bumper-ring/, and CONVENTIONS-001.`,
-        `STL/DXF files and generator scripts under ${S.releaseTag} (MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, plugins/antigravity/, /llms.txt + /llms-full.txt, and ${S.contribute.openAgentTasksCount} scoped open tasks in AGENT_TASKS.json.`,
+        `STL/DXF files and generator scripts under ${S.releaseTag} (MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, plugins/antigravity/, /llms.txt + /llms-full.txt, and ${S.contribute.openAgentTasksCount} scoped open tasks (${S.contribute.offlineTasksCount} offline + ${S.contribute.physicalTasksCount} physical) in AGENT_TASKS.json.`,
         `Swappable face shells (F0–F3), wrist modules (P1, V1, T1), 6 optional printable kits (G1, J1, K1, W-SHIM, M1, 04-505), two 1U magnetic reference modules — env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, ${formatRmb(S.modularRef.envSenseBomRmb)}, KiCad 10 ERC/DRC PoC) & tof-prox-1u (${S.modularRef.tofProxCode}, VL53L4CD, ${S.modularRef.tofProxMassG} g, ${formatRmb(S.modularRef.tofProxBomRmb)}, ${S.modularRef.tofProxEepromBytes} B IRQ) — and 3D-printable taste-module enclosure (${S.modularRef.tasteMassG} g PETG, 0.00 g support, ${S.modularRef.tasteInterferenceMm3} mm³ interference).`,
       ],
       missingHeading: "Not done yet / open physical risks",
@@ -947,7 +1000,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `Unpowered arm drop (TRADEOFF-001): power-cut empty-hand drop calculates to ${S.bounds.armDropUnloadedN} N (${S.bounds.armDropLoadedN} N at 300 g, vs ${S.bounds.isoSkullLimitN} N ISO/TS 15066 skull limit) — requires Stage-0A single-servo 12 V brake bench test (B2) or fail-safe electromagnetic brake (B3).`,
         `Continuous arm payload (TRADEOFF-001): baseline all-posture ceiling calculates to ${S.bounds.baselineContArmCeilingG} g (hitting 1.5×/5 s auto-retract across 5/5 postures at 150 g) — adopt the A1+A2 upgrade (0.8 N·m shoulder spring + dual-elbow STS3250, ≤ ${S.bounds.a1a2MaxLoadRatio}×) or downgrade continuous rating to ≤ 40 g.`,
         `Chassis & thermal bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); half-blocked natural convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
-        `All 4 firmware suites, Python host, bridges, sim-envs, and Rust Pilot (incl. ${S.software.rustPilotReleaseTag} pre-built binaries, which omit --features serial) are virtual bus & host simulation only: source --features serial currently covers bus scan, register read, and ID setup only, live physical servo motion and recording are under development, and --profile so101 status/MCP still show H1A defaults.`,
+        `All 4 firmware suites, Python host, bridges, sim-envs, software/organ-loop, and Rust Pilot (published ${S.software.rustPilotReleaseTag} binaries omit --features serial; main enables --features serial, isolated ${S.software.rustPilotSo101McpTools}-tool SO-101 MCP, and FeetechLiveController) have been verified in host simulation, virtual Feetech bus, PTY loopback, or offline dry-run only — physical desk servo, physical 3D print, and physical arm grasp tests are still pending (hardware ports remain locked without --mode hardware-armed).`,
         `${S.bom.estimatedPct.toFixed(1)}% of the BOM is estimated (excl. NRE, MOQ, shipping, plus unpriced E-STOP button, 4 perception boards, bumper switches, and 3× USB hubs); ${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) await STEP/physical check; no safety certification; all images are CAD renders (PDF drawings take precedence).`,
       ],
       contribute: {
@@ -957,25 +1010,25 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         rampsHeading: "3 low-cost physical prototyping ramps",
         ramps: [
           {
+            budget: "~¥5–¥15 + 2–10 g PETG",
+            title: "Pure-3DP zero-magnet SO-101 dock & claws",
+            detail: `Print so101_fit_coupon.stl (${S.organEvolution.fitCouponMassG} g / ${S.organEvolution.fitCouponMinutes} min, 0.00 g support, zero magnets), wrist dock, Gen 1 / Gen 2 claws, and the A4 ArUco mat.`,
+            linkLabel: "hardware/organ-compiler",
+            href: ORGAN_COMPILER_URL,
+          },
+          {
             budget: "~¥44–¥68 + 3 g PETG",
-            title: "1U magnetic modules",
-            detail: "Print & prototype env-sense-1u (BME688) or tof-prox-1u (VL53L4CD), or derive a new 1U module from _template/.",
+            title: "1U magnetic modules (14+ adult bench only)",
+            detail: "Print & prototype env-sense-1u (BME688) or tof-prox-1u (VL53L4CD), or derive a new 1U module from _template/ (16 CFR Part 1262 magnet notice).",
             linkLabel: "env-sense-1u / tof-prox-1u",
             href: TOF_PROX_1U_URL,
           },
           {
             budget: "~¥450 + 91 g PETG",
-            title: "Stage-0A desk brake bench",
-            detail: "Run the 10-min single-joint 12 V brake test and submit analyze_drop_test.py logs for the first Level 2 → 3 data.",
+            title: "Stage-0A desk brake bench & fit jigs",
+            detail: "Run the 10-min single-joint 12 V brake test (analyze_drop_test.py) plus 04-504/04-505 jigs to submit the first Level 2 -> 3 bench logs.",
             linkLabel: "Stage-0A test pack",
             href: H1A_STAGE0A_PACK_URL,
-          },
-          {
-            budget: "~¥5–¥15 + 7–39 g PETG",
-            title: "3D-printed fit & calibration jigs",
-            detail: "Print the 04-504 servo slot gauge (7.21 g, < 1 h) or 04-505 arm zeroing jig (39.22 g, 0.00 g support) to report real FDM clearances.",
-            linkLabel: "calib-jig/ (04-505)",
-            href: H1A_CALIB_JIG_URL,
           },
         ],
         links: [
@@ -1015,6 +1068,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         stage0: "Stage-0A ¥450 Pack",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
+        organCompiler: "hardware/organ-compiler",
+        organLoop: "software/organ-loop",
         bridges: "software/bridges (Dora / ROS 2)",
         protocol: "PR-001 Protocol",
         smellTaste: "1U Modules & Smell/Taste",
@@ -1361,7 +1416,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         },
       ],
       pluginHeading: "磁吸外挂参考模块",
-      pluginQualifier: "8 触点 v2.0 草案 · 零支撑 PETG · 尚未打样实测",
+      pluginQualifier: `8 触点 v2.0 草案 · 仅限 14+ 成人工程台架（16 CFR Part 1262：约 ${S.organEvolution.magnetFluxIndexKg2Mm2} vs ${S.organEvolution.cpscLimitKg2Mm2} kG²·mm² 限值）· 尚未打样`,
       plugins: [
         {
           code: S.modularRef.envSenseCode,
@@ -1424,22 +1479,22 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     pilot: {
       heading: "零硬件 30 秒上手",
       intro:
-        "直接下载 4 平台预编译包，或从源码 30 秒启动确定性 Rust 控制栈与物理仿真；再按风险从低到高逐级推进（¥0 仿真 → 单关节台架 → SO-101（开发中）→ 整机）。",
+        "直接下载 4 平台预编译包，或从源码 30 秒启动确定性 Rust 控制栈与 AI 物理器官演化闭环；再按风险从低到高逐级推进（¥0 仿真 → 单关节台架 → SO-101 实体验证 → 整机）。",
       cardTitle: "Rust Pilot（rwc-pilot）",
-      cardBadge: `${S.software.rustPilotReleaseTag} · 仅主机仿真与虚拟总线 · Apache-2.0`,
-      cardLead: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试，macOS arm64 无头 ${S.software.rustPilotHeadlessMiB} MiB / GUI ${S.software.rustPilotGuiMiB} MiB）。仅虚拟总线验证，真机运动与录制开发中：${S.software.rustPilotReleaseTag} 四平台预编译包（附 SHA256SUMS、release.json 与 install.sh / install.ps1）均未启用 --features serial；即使从源码开启 --features serial，当前也仅支持总线扫描、寄存器读取与电机 ID 配置。`,
+      cardBadge: `${S.software.rustPilotReleaseTag} 与 main · 仅虚拟总线与主机仿真 · Apache-2.0`,
+      cardLead: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTestsDefault} 项默认 / ${S.software.rustPilotUnitTests} 项串口单元测试；main 主干启用 --features serial 后 Apple Silicon 无头 ${S.software.rustPilotMainHeadlessSerialMiB} MiB / GUI ${S.software.rustPilotMainGuiSerialMiB} MiB；已发布 ${S.software.rustPilotReleaseTag} 预编译包为 ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB 且未启用 --features serial）。main 现已闭环修复全部 3 项 v0.3.0 审计缺陷（独立隔离 ${S.software.rustPilotSo101McpTools} 工具 --profile so101 MCP、限速 FeetechLiveController + rwc.organ_trial.v1、4 平台 --features serial 流水线），均在虚拟飞特总线与 PTY 回环下验通，实体桌面舵机实测待开展。`,
       commandLabel: "30 秒桌面抓取物理沙箱（零硬件）",
       specs: [
         { label: "内存安全（0 unwrap）", value: "#![forbid(unsafe_code)]" },
-        { label: "macOS arm64（无头/GUI）", value: `${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB` },
-        { label: "单元测试", value: `${S.software.rustPilotUnitTests} 项通过 · 0 panic!()` },
-        { label: "预发布二进制", value: `${S.software.rustPilotReleaseTag}（${S.software.rustPilotReleasePlatforms} 平台）` },
+        { label: "macOS arm64（main 含串口）", value: `${S.software.rustPilotMainHeadlessSerialMiB} / ${S.software.rustPilotMainGuiSerialMiB} MiB` },
+        { label: "单元测试（默认 / 串口）", value: `${S.software.rustPilotUnitTestsDefault} / ${S.software.rustPilotUnitTests} 项通过` },
+        { label: "SO-101 MCP / 预发布", value: `${S.software.rustPilotSo101McpTools} 工具 · ${S.software.rustPilotReleaseTag}` },
       ],
       features: [
         {
-          title: "--profile so101（仅虚拟总线基准）",
+          title: "独立隔离 --profile so101 与 FeetechLiveController",
           detail:
-            "仅虚拟总线验证（--sim-so101-bench：ID 1..6、夹爪保护 500/250、6 维 LeRobot v3 / OpenPI / MCAP），真机运动与录制开发中；交互状态/GUI 仍显示 RWC-H1A，MCP 仍暴露底盘/头部工具。",
+            "main 主干实现 8 工具 SO-101 MCP 严格隔离（零 H1A 工具泄漏、越权调用返回 -32602）、<= 16 deg/s 限速、夹爪 500/250 保护与 rwc.organ_trial.v1 / 6 维 LeRobot v3 导出；仅在虚拟总线与 PTY 回环验通，实体桌面舵机待测。",
         },
         {
           title: "200 Hz 物理沙箱与 15 A / 25 A 保护",
@@ -1462,9 +1517,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
             "零依赖 MCAP v0 与只读 Foxglove WS、纯 Rust LeRobot v3.0/v2.0 导出、纯机器人 MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）与 sim-envs/rwc_h1a_env。",
         },
         {
-          title: "一行安装脚本与 release.json",
+          title: "一行安装脚本与 4 平台串口流水线",
           detail:
-            "经 SHA256SUMS 校验的 install.sh（含 --pi5-systemd 实时 FIFO 服务）与 install.ps1，配 4 平台 release.json（预编译 v0.3.0 未启用 --features serial；源码编译仅支持扫描/读取/ID 配置）。",
+            "经 SHA256SUMS 校验的 install.sh（含 --pi5-systemd 实时 FIFO 服务）与 install.ps1，配 release.json；已发布 v0.3.0 未启用 --features serial，main 流水线已为全部 4 平台启用 --features serial（未传 --mode hardware-armed 时硬件口锁定）。",
         },
       ],
       linkPreRelease: `下载 ${S.software.rustPilotReleaseTag}`,
@@ -1473,6 +1528,33 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkSimEnvs: "sim-envs/rwc_h1a_env",
       linkRelease: "Release 流水线",
       linkModels: "URDF / Menagerie",
+      organLoop: {
+        title: "AI 物理器官演化闭环",
+        badge: "纯 3D 打印 · 零松散磁铁 · 仅离线验通",
+        lead: `闭环工具演化设计管线：通过 ISO A4 ArUco 标定垫量测目标物体，用纯 3D 打印零松散磁铁器官编译器（${S.organEvolution.dovetailAngleDeg}° 自支撑燕尾 + XY 柔性卡扣，彻底规避 16 CFR Part 1262 强磁风险）生成 SO-101 快换腕座与 ${S.organEvolution.primitivesCount} 类组合原语，经纯标准库 rwc-print 安全打印机 MCP（强制人工 bed_cleared_confirmed、<= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟 / 0.00 g 支撑门禁）切片审查，对接 rwc-pilot --profile so101 的 rwc.organ_trial.v1 试抓遥测并按 ${S.organEvolution.failureModesCount} 种物理失效模式演化 Gen 1 -> Gen 2。目前仅在虚拟打印机、合成试抓与本地 PrusaSlicer 离线验通，尚未实体打印或实体抓取。`,
+        commandLabel: "离线 Gen 1 -> Gen 2 演化与安全打印门禁演示（零硬件）",
+        stages: [
+          {
+            step: "01 · 参数化编译",
+            title: "hardware/organ-compiler/",
+            detail: `零磁铁 STS3215 快换腕座（${S.organEvolution.wristDockMassG} g）、${S.organEvolution.fitCouponMassG} g 试打测试片（${S.organEvolution.fitCouponMinutes} 分钟）、${S.organEvolution.primitivesCount} 类机械原语、Gen 1（${S.organEvolution.gen1ClawMassG} g）-> Gen 2（${S.organEvolution.gen2ClawMassG} g）防滑铝罐夹爪（0.00 g 支撑、0.000 mm³ 干涉）与 A4 标定垫。`,
+          },
+          {
+            step: "02 · 安全打印门禁",
+            title: "software/organ-loop/（rwc-print MCP）",
+            detail: `纯标准库 CLI 与 stdio MCP，适配虚拟干跑、Moonraker、OctoPrint 与 Bambu LAN 干跑构建器；不可绕过 --mode printer-armed + 严格布尔 bed_cleared_confirmed + <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟 / 水密零支撑校验。`,
+          },
+          {
+            step: "03 · 试抓与演化",
+            title: "rwc.organ_trial.v1 -> Gen N+1",
+            detail: `已通过 CI 联调 rwc-pilot --profile so101 --so101-trial-out 与 evolution_loop.py（覆盖 ${S.organEvolution.failureModesCount} 种失效模式与 FDM XY/Z SF >= 2.0）；首批实体舵机、3D 打印与实体抓取欢迎外部开发者参与实测。`,
+          },
+        ],
+        linkCompiler: "hardware/organ-compiler",
+        linkLoop: "software/organ-loop",
+        linkPilot: "software/rust-pilot",
+        linkStage0a: "STAGE0A_SHOPPING_AND_TEST_PACK.md",
+      },
       ladderHeading: "四级渐进上手阶梯",
       ladderQualifier: "设计阶段参考估价 · 尚无实物样机 · 欢迎外部打样实测",
       steps: [
@@ -1499,12 +1581,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           stage: "Stage-0B",
           budget: `约 ${formatRmb(S.entryLadder.stage0bRmb)}`,
-          title: "SO-101 六轴桌面臂（开发中）",
+          title: "SO-101 六轴桌面臂与器官闭环（虚拟总线验通）",
           meta: `0 定制 PCB · 单从臂约 ${formatRmb(S.entryLadder.stage0bSingleArmRmb)}`,
           summary:
-            "后续六轴实物阶梯（规划中）：v0.3.0 预编译包未启用 --features serial（仅虚拟总线）；源码编译当前仅支持扫描/读取/ID 配置，真机运动与录制仍在开发中。",
-          linkLabel: "Stage-0B 说明",
-          href: H1A_STAGE0_URL,
+            "已发布 v0.3.0 未启用 --features serial；main 已启用四平台 --features serial、独立 8 工具 MCP、<= 16 deg/s 限速 FeetechLiveController 与零磁铁快换腕座（虚拟总线与 PTY 回环验通，实体桌面舵机实测待开展）。",
+          linkLabel: "hardware/organ-compiler",
+          href: ORGAN_COMPILER_URL,
         },
         {
           stage: "Full H1A",
@@ -1603,10 +1685,21 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           showCommand: true,
         },
         {
+          name: "物理器官编译器与演化闭环",
+          path: "hardware/organ-compiler/ · software/organ-loop/",
+          license: "CERN-OHL-W-2.0 / Apache-2.0",
+          description: `纯 3D 打印零松散磁铁 SO-101/STS3215 快换腕座（${S.organEvolution.dovetailAngleDeg}° 燕尾 + XY 卡扣，规避 16 CFR Part 1262 强磁风险）、${S.organEvolution.fitCouponMassG} g 试打片、${S.organEvolution.primitivesCount} 类组合原语、Gen 1 -> Gen 2 铝罐夹爪（0.00 g 支撑、0.000 mm³ 干涉）、A4 ArUco 标定垫、纯标准库 rwc-print 安全打印机 MCP（不可绕过 bed_cleared_confirmed 与 <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟门禁）与 ${S.organEvolution.failureModesCount} 种失效模式演化引擎。仅离线验通，尚未实体打印或抓取。`,
+          href: ORGAN_COMPILER_URL,
+          secondaryLinks: [
+            { label: "software/organ-loop", href: ORGAN_LOOP_URL },
+            { label: "Stage-0A 实测包", href: H1A_STAGE0A_PACK_URL },
+          ],
+        },
+        {
           name: "Rust Pilot（rwc-pilot）",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description: `纯 Rust 控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试，macOS arm64 ${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB）：${S.software.rustPilotReleaseTag} 4 平台预发布（未启用 --features serial，附 SHA256SUMS 与 release.json）、一行 install.sh / install.ps1、--profile so101 仅虚拟总线验证（真机运动与录制开发中；源码 --features serial 仅支持扫描/读取/ID 配置；状态与 MCP 仍沿用 H1A 默认）、15 A / 25 A 电流保护、UDP/JSON 桥、OpenPI π0/π0.5 WS、MCAP v0 + Foxglove WS、ControlLease + SafetyRamp + TopologyLock、MCP 与 LeRobot v3.0/v2.0。`,
+          description: `纯 Rust 控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTestsDefault} 默认 / ${S.software.rustPilotUnitTests} 串口单元测试，main 含串口 macOS arm64 ${S.software.rustPilotMainHeadlessSerialMiB}/${S.software.rustPilotMainGuiSerialMiB} MiB）：已发布 ${S.software.rustPilotReleaseTag} 预编译包未启用 --features serial；main 现已闭环修复全部 3 项审计缺陷（独立 ${S.software.rustPilotSo101McpTools} 工具 --profile so101 MCP、限速 FeetechLiveController <= 16 deg/s + rwc.organ_trial.v1、4 平台 --features serial 流水线），仅在虚拟飞特总线与 PTY 回环下验通（实体桌面舵机待测）；内置 15 A / 25 A 电流保护、UDP/JSON 桥、OpenPI π0/π0.5 WS、MCAP v0 + Foxglove WS、ControlLease + SafetyRamp + TopologyLock 与 LeRobot v3.0/v2.0。`,
           href: RUST_PILOT_URL,
           secondaryLinks: [
             { label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V030_URL },
@@ -1681,10 +1774,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       availableHeading: "仓库内已有内容",
       available: [
         `全部 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 工程通过实机 ERC（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研板含 guard-board，${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），附 ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} 份原理图 PDF、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}（passive-id-board 与 port-board-a）DRC=0e/0w/0u 布线 PoC（未制板、0 Gerber/PnP）、${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手板框模板、DFM-READINESS-001 与 HARNESS-001。`,
-        `4 平台预编译 ${S.software.rustPilotReleaseTag} 发行包（macOS arm64 ${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB 附 SHA256SUMS 与 release.json，配一行 install.sh / install.ps1；未启用 --features serial，仅虚拟总线与主机仿真）、--profile so101 虚拟总线基准、15 A / 25 A 电流保护、${S.software.rustPilotUnitTests} 项单元测试、0 非测试 .unwrap()/panic!()、独立 dora-rs + ROS 2 UDP 桥（software/bridges）、LeRobot / Genesis v1.7 仿真环境（software/sim-envs/rwc_h1a_env）与纯标准库 Python rwc_h1a。`,
+        `已发布 4 平台 ${S.software.rustPilotReleaseTag} 预编译包（${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB，未启用 --features serial）以及 main 主干全部 3 项审计缺陷闭环（${S.software.rustPilotMainHeadlessSerialMiB}/${S.software.rustPilotMainGuiSerialMiB} MiB 含 --features serial、独立 ${S.software.rustPilotSo101McpTools} 工具 --profile so101 MCP、FeetechLiveController + rwc.organ_trial.v1、${S.software.rustPilotUnitTestsDefault}/${S.software.rustPilotUnitTests} 项单元测试、0 非测试 .unwrap()/panic!()、15 A / 25 A 电流保护），配合 hardware/organ-compiler（零磁铁 SO-101 腕座、${S.organEvolution.primitivesCount} 类原语、Gen 1 -> Gen 2 夹爪、A4 标定垫）、software/organ-loop（安全 rwc-print MCP 与 ${S.organEvolution.failureModesCount} 模式演化）、software/bridges、software/sim-envs/rwc_h1a_env 与纯标准库 Python rwc_h1a。`,
         `${S.software.firmwareSuitesCount} 套主机测通 C++17 参考固件（h-core 含 15 A / 25 A 电流护栏、head-display、hand-v1、guard-board）与实时 Rust × C++ core_host E2E CI。`,
         `${S.printing.drawingPdfCount} 张工程图 PDF、BOM（有效线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、JS-001、MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）、Stage-0A ¥450 采购与 10 分钟刹车实测包（STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py）、RWC-H1A-POWER-001（${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh）、${S.optionKits.k2Code} 归零夹具（0.00 g 支撑、${S.optionKits.k2RssDeg}° RSS）、bumper-ring/ 与 CONVENTIONS-001。`,
-        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py、plugins/antigravity/、/llms.txt 与 /llms-full.txt 及 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务。`,
+        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py、plugins/antigravity/、/llms.txt 与 /llms-full.txt 及 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务（${S.contribute.offlineTasksCount} 项离线 + ${S.contribute.physicalTasksCount} 项实物）。`,
         `可换面部（F0–F3）、腕部末端（P1、V1、T1）、6 套选配打印套件（G1、J1、K1、W-SHIM、M1、04-505）、两款 1U 磁吸参考模块——env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、${formatRmb(S.modularRef.envSenseBomRmb)}、KiCad 10 ERC/DRC PoC）与 tof-prox-1u（${S.modularRef.tofProxCode}，VL53L4CD、${S.modularRef.tofProxMassG} g、${formatRmb(S.modularRef.tofProxBomRmb)}、${S.modularRef.tofProxEepromBytes} B IRQ）——及嗅味觉 3D 打印三舱外壳（${S.modularRef.tasteMassG} g PETG、0.00 g 支撑、${S.modularRef.tasteInterferenceMm3} mm³ 干涉）。`,
       ],
       missingHeading: "尚未完成 / 待台架实测风险",
@@ -1693,7 +1786,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `断电掉臂风险（TRADEOFF-001）：急停断电空手掉臂计算峰值 ${S.bounds.armDropUnloadedN} N（持 300 g 达 ${S.bounds.armDropLoadedN} N，远超 ISO/TS 15066 头骨上限 ${S.bounds.isoSkullLimitN} N），须先跑 Stage-0A 单舵机 12 V 短接制动台架（B2）或改用失电电磁抱闸（B3）。`,
         `手臂持续载荷上限（TRADEOFF-001）：基线全姿态可持续上限仅 ${S.bounds.baselineContArmCeilingG} g（持 150 g 在 5/5 姿态均触发 1.5×/5 s 自动收臂），须采纳 A1+A2 升级（0.8 N·m 肩弹簧 + 双肘 STS3250，降至 ≤ ${S.bounds.a1a2MaxLoadRatio}×）或下调持续标称至 ≤ 40 g。`,
         `底盘与散热边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm）；通风半堵自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
-        `全部 4 套固件、Python 上位机、桥接层、仿真环境与 Rust Pilot（含未启用 --features serial 的 ${S.software.rustPilotReleaseTag} 预编译包）均仅在主机仿真 / 虚拟总线 / 协议回环下验证：源码开启 --features serial 当前仅支持扫描/读取/ID 配置，真机运动与录制开发中，--profile so101 状态与 MCP 仍显示 H1A 默认。`,
+        `全部 4 套固件、Python 上位机、桥接层、仿真环境、software/organ-loop 与 Rust Pilot（已发布 ${S.software.rustPilotReleaseTag} 预编译包未启用 --features serial；main 已启用 --features serial、独立 ${S.software.rustPilotSo101McpTools} 工具 SO-101 MCP 与 FeetechLiveController）均仅在主机仿真、虚拟飞特总线、PTY 回环或离线干跑下验证——实体桌面舵机、实体 3D 打印与实体抓取均尚未开展（未传 --mode hardware-armed 时硬件口锁定）。`,
         `BOM 中 ${S.bom.estimatedPct.toFixed(1)}% 为估价项（不含 NRE、MOQ、运费及尚未查价的急停按钮、4 种感知板、防撞微动与 3 颗 USB 集线器）；另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）待 STEP/实物核对；无安全认证；全部画面为 CAD 渲染图（以工程图 PDF 为准）。`,
       ],
       contribute: {
@@ -1703,25 +1796,25 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         rampsHeading: "3 条低成本实物打样起手路径",
         ramps: [
           {
+            budget: "约 ¥5–¥15 + 2–10 g PETG",
+            title: "纯 3D 打印零松散磁铁 SO-101 腕座与夹爪",
+            detail: `打印 so101_fit_coupon.stl（${S.organEvolution.fitCouponMassG} g / ${S.organEvolution.fitCouponMinutes} 分钟、0.00 g 支撑、零磁铁）、快换腕座、Gen 1 / Gen 2 夹爪与 A4 标定垫。`,
+            linkLabel: "hardware/organ-compiler",
+            href: ORGAN_COMPILER_URL,
+          },
+          {
             budget: "约 ¥44–¥68 + 3 g PETG",
-            title: "1U 磁吸参考模块",
-            detail: "打印并试制 env-sense-1u（BME688）或 tof-prox-1u（VL53L4CD），或基于 _template/ 衍生新 1U 模块。",
+            title: "1U 磁吸参考模块（14+ 成人工程专用）",
+            detail: "打印并试制 env-sense-1u（BME688）或 tof-prox-1u（VL53L4CD），或基于 _template/ 衍生新 1U 模块（含 16 CFR Part 1262 强磁警示）。",
             linkLabel: "env-sense-1u / tof-prox-1u",
             href: TOF_PROX_1U_URL,
           },
           {
             budget: "约 ¥450 + 91 g PETG",
-            title: "Stage-0A 单关节刹车台架",
-            detail: "按 10 分钟规程完成单舵机 12 V 制动测试，并用 analyze_drop_test.py 贡献首批 Level 2 → 3 实测数据。",
+            title: "Stage-0A 单关节刹车台架与归零夹具",
+            detail: "按 10 分钟规程完成单舵机 12 V 制动测试（analyze_drop_test.py）并验证 04-504/04-505 夹具，贡献首批 Level 2 -> 3 实测数据。",
             linkLabel: "Stage-0A 实测包",
             href: H1A_STAGE0A_PACK_URL,
-          },
-          {
-            budget: "约 ¥5–¥15 + 7–39 g PETG",
-            title: "零电子 3D 打印公差与归零夹具",
-            detail: "打印 04-504 舵机槽公差规（7.21 g、< 1 h）或 04-505 手臂归零夹具（39.22 g、0.00 g 支撑），实测并提交桌面 FDM 配合公差。",
-            linkLabel: "calib-jig/（04-505）",
-            href: H1A_CALIB_JIG_URL,
           },
         ],
         links: [
@@ -1760,6 +1853,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         stage0: "Stage-0A ¥450 实测包",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
+        organCompiler: "hardware/organ-compiler",
+        organLoop: "software/organ-loop",
         bridges: "software/bridges（Dora / ROS 2）",
         protocol: "PR-001 协议",
         smellTaste: "1U 模块与嗅味觉",
