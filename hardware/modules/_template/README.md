@@ -22,11 +22,25 @@ This template provides the starting manifest (`module.json`) and zero-dependency
 4. Validate locally before opening a PR:
    ```sh
    python3 -B hardware/modules/_template/verify_module.py hardware/modules/<your-module-slug>
+   python3 -B scripts/verify_agent_layer.py
    ```
+   *(The agent-layer validator checks cross-module `(vendor_id, product_id)` and `model` uniqueness across every `hardware/modules/*/module.json`, and `scripts/agent_pr_gate.py` automatically runs both `_template/verify_module.py` and any module-local `verify_*.py` script.)*
    To self-check this template directory itself:
    ```sh
    python3 -B hardware/modules/_template/verify_module.py --template
    ```
+
+### 1.1 Allocated `product_id` Registry (`vendor_id = 0xFFF0` DIY / Reference Range)
+
+Check this table before picking a new `product_id` to avoid EEPROM identity collisions (enforced automatically by `scripts/verify_agent_layer.py`):
+
+| `vendor_id` | `product_id` | Module Slug / Scope | `model` | Status |
+|---|---|---|---|---|
+| `0xFFF0` (`65520`) | `0x0001` (`1`) | `_template` | `RWC-MOD-EXAMPLE` | Template placeholder (`template_only: true`) |
+| `0xFFF0` (`65520`) | `0x0101` (`257`) | `env-sense-1u` | `RWC-MOD-ENV-1U` | Reference 1U BME688 env/VOC sensor (design draft) |
+| `0xFFF0` (`65520`) | `0x0102` (`258`) | `tof-prox-1u` | `RWC-MOD-TOF-1U` | Reference 1U VL53L4CD ToF proximity sensor (design draft) |
+| `0xFFF0` / H1A | `0x1001–0x1104` | RWC-H1A H-class modules | `base-h1a` .. `tool-g1` | Reserved for RWC-H1A `layout_ver = 0x21` manifests |
+| `0xFFF0` (`65520`) | `0x0103+` | Community 1U/2U modules | Unique `<= 16` ASCII | Open for new community / AI-agent PRs |
 
 ---
 
@@ -61,6 +75,7 @@ Coordinates below are **B-side front view** (looking directly at the module's ma
   - Printed parts hold/house components only — **never** act as stop datum or contact height reference.
   - B-side housing MUST sit recessed `>= 0.1 mm` behind the pad PCB front face (`housing_recess_mm >= 0.1`).
   - Design for standard desktop FDM: `0.4 mm` nozzle, `0.2 mm` layer height, PLA or PETG, wall `>= 1.2 mm` (`2.0 mm` housing recommended), `<= 45°` overhang, **`0.00 g` support target**, fits `<= 220 × 220 mm` bed, watertight STL (`is_watertight=True`).
+  - **1U (`20 × 20 mm`) magnet-pocket FDM tip**: Because the two `Ø6.30 mm` magnet bores sit at `y = 3.8 mm` and `16.2 mm` (leaving only `0.65 mm < 1.2 mm` to the outer shell wall), use **C-cradle pockets with open outer glue windows** and `<= 42°` self-supporting corbels rather than closed outer skins that slice into fragile knife-edge walls.
 
 ---
 

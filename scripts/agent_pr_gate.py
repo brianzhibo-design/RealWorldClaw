@@ -25,6 +25,7 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -125,6 +126,7 @@ class PlannedCheck:
     command: tuple[str, ...]
     cwd: str = "."
     required_script: str | None = None
+    required_executable: str | None = None
 
     @property
     def display_command(self) -> str:
@@ -666,9 +668,10 @@ def route_checks(
                 )
             )
         else:
+            mod_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", mod)
             add(
                 PlannedCheck(
-                    check_id=f"module_verify_{re.sub(r'[^a-zA-Z0-9_]+', '_', mod)}",
+                    check_id=f"module_verify_{mod_slug}",
                     domain="modules",
                     command=(
                         "python3",
@@ -679,9 +682,36 @@ def route_checks(
                     required_script="hardware/modules/_template/verify_module.py",
                 )
             )
+            local_verifiers: set[str] = set()
+            mod_dir = repo_root / "hardware" / "modules" / mod
+            if mod_dir.is_dir():
+                for script_path in sorted(mod_dir.glob("verify_*.py")):
+                    if script_path.is_file():
+                        local_verifiers.add(f"hardware/modules/{mod}/{script_path.name}")
+            mod_prefix = f"hardware/modules/{mod}/"
+            for p in touched_files:
+                if p.startswith(mod_prefix):
+                    rel_tail = p[len(mod_prefix) :]
+                    if "/" not in rel_tail and rel_tail.startswith("verify_") and rel_tail.endswith(".py"):
+                        local_verifiers.add(p)
+            for rel_script in sorted(local_verifiers):
+                stem_slug = re.sub(r"[^a-zA-Z0-9_]+", "_", Path(rel_script).stem)
+                add(
+                    PlannedCheck(
+                        check_id=f"module_local_{mod_slug}_{stem_slug}",
+                        domain="modules",
+                        command=("python3", "-B", rel_script),
+                        required_script=rel_script,
+                    )
+                )
 
-    # Agent-native contributor layer
-    if any(p in AGENT_LAYER_EXACT or p.startswith("skills/") for p in touched_files):
+    # Agent-native contributor layer (including Antigravity plugin & cross-module catalog IDs)
+    if any(
+        p in AGENT_LAYER_EXACT
+        or p.startswith(("skills/", "plugins/antigravity/"))
+        or (p.startswith("hardware/modules/") and p.endswith("/module.json"))
+        for p in touched_files
+    ):
         add(
             PlannedCheck(
                 check_id="agent_layer_verify",
@@ -835,6 +865,20 @@ def route_checks(
                 )
             )
 
+    # Python lint (ruff check --no-cache on touched existing .py files)
+    touched_py_files = sorted(
+        p for p in touched_files if p.endswith(".py") and (repo_root / p).is_file()
+    )
+    if touched_py_files:
+        add(
+            PlannedCheck(
+                check_id="python_ruff",
+                domain="python-lint",
+                command=("ruff", "check", "--no-cache", *touched_py_files),
+                required_executable="ruff",
+            )
+        )
+
     active: list[PlannedCheck] = []
     skipped_missing: list[dict[str, Any]] = []
     for chk in candidates:
@@ -847,10 +891,74 @@ def route_checks(
                     "reason": "verifier_not_present_on_disk",
                 }
             )
+        elif chk.required_executable is not None and shutil.which(chk.required_executable) is None:
+            skipped_missing.append(
+                {
+                    "id": chk.check_id,
+                    "domain": chk.domain,
+                    "script": chk.required_executable,
+                    "reason": "executable_not_found_on_path",
+                }
+            )
         else:
             active.append(chk)
 
     return sorted(domains), active, skipped_missing
+
+
+_SUMMARY_WARN_PREFIXES: tuple[str, ...] = ("WARN:", "WARNING:", "[WARN]")
+_SUMMARY_PASS_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^\[PASS\]"),
+    re.compile(r"\[PASS\]$"),
+    re.compile(r"\bALL CHECKS PASSED\b", re.IGNORECASE),
+    re.compile(r"^PASS\b"),
+    re.compile(r"^OK\b"),
+)
+_SUMMARY_FAIL_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^\[FAIL\]"),
+    re.compile(r"\[FAIL\]$"),
+    re.compile(r"^FAIL[:\s]"),
+    re.compile(r"^ERROR[:\s]"),
+    re.compile(r"\bFAILED\b"),
+)
+
+
+def _is_warning_line(line: str) -> bool:
+    return line.lstrip().upper().startswith(_SUMMARY_WARN_PREFIXES)
+
+
+def _extract_summary_line(stdout: str, stderr: str, exit_code: int) -> str:
+    """Prefer primary verdict lines ([PASS]/[FAIL]/ALL CHECKS PASSED/OK/ERROR) over trailing WARN lines."""
+    out_lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    err_lines = [line.strip() for line in stderr.splitlines() if line.strip()]
+    combined = out_lines + err_lines
+    if not combined:
+        return ""
+
+    if exit_code == 0:
+        for stream in (out_lines, err_lines):
+            for line in reversed(stream):
+                if _is_warning_line(line):
+                    continue
+                if any(pat.search(line) for pat in _SUMMARY_PASS_PATTERNS):
+                    return line
+        for stream in (out_lines, combined):
+            for line in reversed(stream):
+                if not _is_warning_line(line):
+                    return line
+        return combined[-1]
+
+    for stream in (err_lines, out_lines):
+        for line in reversed(stream):
+            if _is_warning_line(line):
+                continue
+            if any(pat.search(line) for pat in _SUMMARY_FAIL_PATTERNS):
+                return line
+    for stream in (err_lines, combined):
+        for line in reversed(stream):
+            if not _is_warning_line(line):
+                return line
+    return combined[-1]
 
 
 def _execute_check(repo_root: Path, check: PlannedCheck) -> dict[str, Any]:
@@ -874,8 +982,7 @@ def _execute_check(repo_root: Path, check: PlannedCheck) -> dict[str, Any]:
         )
         duration_ms = round((time.monotonic() - t0) * 1000.0, 1)
         exit_code = int(proc.returncode)
-        combined = [line.strip() for line in (proc.stdout + "\n" + proc.stderr).splitlines() if line.strip()]
-        summary_line = combined[-1] if combined else ""
+        summary_line = _extract_summary_line(proc.stdout, proc.stderr, exit_code)
     except FileNotFoundError as exc:
         duration_ms = round((time.monotonic() - t0) * 1000.0, 1)
         exit_code = 127

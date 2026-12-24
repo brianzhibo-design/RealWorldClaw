@@ -1,0 +1,75 @@
+name: "🧪 Physical Prototype / Stage-0A Bench Report"
+description: Share real 3D print fit checks, Stage-0A single-joint drop-brake data (~¥450), or 1U module bench measurements (Level 2 -> Level 3)
+title: "[Bench Report]: "
+labels: ["hardware-report", "bench-validation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for building physical hardware on RealWorldClaw! Real measurements from external builders are what advance subsystems from **Level 2 (design/sim)** to **Level 3 (bench-validated)**.
+        **Stage-0A electrical safety red-line:** Always verify your break-before-make (`ON-OFF-ON` SPDT) switch with a multimeter before powering `12 V`, wear eye protection, and never short the PSU directly.
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Hardware Prototype Tested
+      options:
+        - Stage-0A single-joint drop-brake bench (~¥450 + 91 g PETG)
+        - 1U module — env-sense-1u (BME688)
+        - 1U module — tof-prox-1u (VL53L4CD)
+        - 1U module — custom / other
+        - Printed tolerance / calibration jig (04-504 slot gauge / 04-505 zero jig / bumper-ring)
+        - PCB fabrication / bring-up (passive-id-board / port-board-a / other)
+    validations:
+      required: true
+
+  - type: textarea
+    id: print-setup
+    attributes:
+      label: 3D Printer, Material & Fit Notes
+      description: Printer model, nozzle/layer height, filament (PLA/PETG), measured weight, and dimensional fit (e.g. `04-504` winning slot clearance).
+      placeholder: |
+        - Printer / nozzle / layer: e.g. Bambu A1 mini, 0.4 mm, 0.2 mm PETG
+        - Support used: 0 g
+        - Measured mass & fit: e.g. 04-504 slot +0.25 mm fits STS3215 cleanly
+    validations:
+      required: false
+
+  - type: textarea
+    id: measurements
+    attributes:
+      label: Measured Bench Results
+      description: "Real measurements taken on your desk (for Stage-0A: static backdrive pull F_fric in N, reg 0x28 behavior after 0x2A write, 240 fps drop times across Open / 2.2 / 1.0 / 0.5 / 0 ohm, servo temperature)."
+      placeholder: |
+        - Static backdrive pull @ R=250 mm: .. N
+        - reg_0x28_stays_zero_after_0x2a: true / false
+        - Drop times (350 g @ R=250 mm): Open=.. ms, 2.2Ω=.. ms, 1.0Ω=.. ms, 0.5Ω=.. ms, 0Ω=.. ms
+    validations:
+      required: true
+
+  - type: textarea
+    id: analyzer-output
+    attributes:
+      label: analyze_drop_test.py JSON / Raw Log (Optional)
+      description: Paste `python3 -B hardware/humanoid-a/bench-stage0/analyze_drop_test.py <your-run.json>` output or raw CSV/JSON measurements.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Photos / 240 fps Video Links & Takeaways
+      description: Attach photos of prints/wiring or share lessons learned (what broke, what should change in CAD/BOM).
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: safety-honesty
+    attributes:
+      label: Safety & Honesty Checklist
+      options:
+        - label: Every figure reported above is an actual physical measurement from my own build (not simulated or estimated).
+          required: true
+        - label: For energized Stage-0A / PCB tests, I verified wiring and break-before-make switching before applying power.
+          required: true

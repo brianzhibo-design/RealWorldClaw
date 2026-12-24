@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "realworldclaw": {
+      "command": "rwc-pilot",
+      "args": [
+        "--headless",
+        "--sim",
+        "--mcp",
+        "--mode",
+        "sim-only"
+      ]
+    }
+  }
+}
