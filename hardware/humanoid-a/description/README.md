@@ -1,30 +1,51 @@
-# RWC-H1A 统一机器人描述（URDF / MuJoCo MJCF）
+# RWC-H1A 统一机器人描述（URDF / MuJoCo Menagerie MJCF）
 
 > **设计阶段计算模型声明（未打样 / 未实测）**
 > 本目录中的 URDF 与 MuJoCo MJCF 均为 **2026-12 设计阶段的单一数据源计算模型**，整机质量 **`10.042 kg`**（`10,042 g`）直接读取自 [`calc-results.json`](../calc/calc-results.json)。RWC-H1A **从未 3D 打印、装配、称重或真机实测**：
-> - 连杆质量与整机休息姿态质心对齐计算书，但各连杆惯量张量目前采用**基本几何体解析近似**（均满足正定与三角不等式），待首件 CAD 实体导出 B-Rep 质量属性并实测称重后再替换；
-> - 本机校验环境未安装 `mujoco` Python 包，[`verify_description.py`](verify_description.py) 已完成全部 XML 结构、物理约束、引用完整性、四端几何一致性与 500 组随机 FK 校验，但实时 `mujoco.MjModel` 步进加载在无 `mujoco` 环境下显示为 `SKIP`，需在装有 MuJoCo 的环境中运行复核；
+> - 连杆质量与整机休息姿态质心对齐计算书，各连杆惯量张量采用**基本几何体解析近似**（均满足正定与三角不等式），待首件 CAD 实体导出 B-Rep 质量属性并实测称重后再替换；
+> - 关节反射惯量（`armature = 0.0235 kg·m²`）与静摩擦（`frictionloss = 0.20 N·m`）同步自 [`sense_a.py`](../calc/sense_a.py)，堵转力矩取自舵机规格书与 `manifests/*.json`；**执行器 `kp`/`kv`/阻尼及接触摩擦系数为设计阶段仿真默认值，非真机辨识实测值**；
+> - 本机无 `mujoco` Python 包的环境中，[`verify_description.py`](verify_description.py) 会完成全部静态 Menagerie 规范校验、XML/物理约束、引用完整性、四端几何一致性与 500 组随机 FK 校验，并在无 `mujoco` 环境下诚实报告 `SKIP`；在装有 `mujoco >= 3.0` 的环境中运行 `--mujoco-smoke` 即可执行全部 3 个 MJCF 文件的 `0.1 s` Halton 伪随机控制零警告稳定性校验；
 > - 严禁仅凭仿真模型直接下发高扭矩或超载指令至实物舵机。
 
-## 文件清单
+## 文件清单（MuJoCo Menagerie 规范目录）
 
 | 文件 | 作用 | 说明 |
 |---|---|---|
-| [`generate_description.py`](generate_description.py) | 单一数据源生成器（仅 Python 标准库） | 从仓库现有运动学、清单、计算书与桌面场景源码确定性生成 URDF 与 MJCF，支持 `--check` 逐字节漂移检查 |
+| [`generate_description.py`](generate_description.py) | 单一数据源生成器（仅 Python 标准库） | 从仓库现有运动学、清单、计算书与桌面场景源码确定性生成 4 份描述文件，支持 `--check` 逐字节漂移检查 |
 | [`rwc_h1a.urdf`](rwc_h1a.urdf) | URDF 1.0 整机描述 | 55 个连杆、54 个关节（20 个活动关节 / 18 个独立自由度）、完整传感器坐标系与硬/软指尖 TCP，适用 ROS 2 / Isaac / Pinocchio / PyBullet / Genesis |
-| [`rwc_h1a.xml`](rwc_h1a.xml) | 独立 MuJoCo MJCF 场景模型 | 含地面、完整 H1A 机器人（24 个机器人刚体）及与 [`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs) 一致的桌面、料盒 `bin_a` 与 3 块自由立方体，含 18 个执行器、79 个传感器与 6 个关键帧 |
-| [`verify_description.py`](verify_description.py) | 自动化校验与四端一致性测试 | 验证 XML/拓扑/物理有效性、URDF↔MJCF 一致性、500 组随机左右臂 FK、四端源码一致性、生成确定性，以及可选 MuJoCo 实载校验 |
-| `README.md` | 本说明文档 | 坐标系、关节/执行器/传感器规格、已知冲突与复现命令 |
+| [`rwc_h1a.xml`](rwc_h1a.xml) | **纯机器人 MuJoCo MJCF**（Menagerie 规范） | 仅含完整 H1A 机器人（24 个刚体、18 个执行器、79 个传感器、`nq = 27`）；**零 `<light>`、零地面、零桌面道具、零 `<keyframe>`**，可直接被任意外部场景或仿真器（MuJoCo / Genesis / LeRobot）安全 `<include>` |
+| [`scene.xml`](scene.xml) | **标准空白工作室场景**（Menagerie 规范） | `<include file="rwc_h1a.xml"/>` + 天空盒/棋盘格地面/方向光 + 4 组全向轮地面接触对 + 6 个纯机器人关键帧（`nq = 27`, `nu = 18`） |
+| [`scene_tabletop.xml`](scene_tabletop.xml) | **桌面抓取任务场景** | `<include file="rwc_h1a.xml"/>` + 与 [`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs) 一致的桌面 `scene_table`、料盒 `scene_bin_a` 与 3 块自由立方体 + 12 组指尖–方块 `condim="6"` 接触对 + 6 个桌面关键帧（`nq = 48`, `nu = 18`） |
+| [`verify_description.py`](verify_description.py) | 自动化校验与 Menagerie / 四端一致性门禁 | 递归解析 `<include>`、校验 Menagerie 静态规范（零 `<light>`、视觉/碰撞分层、`condim="6"`、关键帧越界检查）、500 组随机左右臂 FK、4 文件逐字节确定性，以及 `--mujoco-smoke` Halton 零警告稳定门禁 |
+| [`verify_conventions.py`](verify_conventions.py) | 全仓坐标系与命名规范交叉校验 | 校验 URDF / MJCF 与软件/固件关节名、轴向及坐标约定一致性（`--check`） |
+| [`LICENSE`](LICENSE) | 硬件开源许可证 | 原文无修改 `CERN-OHL-W-2.0`（对齐仓库 [`hardware/LICENSE`](../../LICENSE) 与 [`LICENSING.md`](../../../LICENSING.md)） |
+| [`CHANGELOG.md`](CHANGELOG.md) | 描述包版本变更日志 | 记录 `v0.2.0` Menagerie 拆分与接触升级及 `v0.1.0` 初版 |
+| `README.md` | 本说明文档 | 文件结构、Menagerie 拆分设计、接触与求解器配置、关键帧映射、已知冲突与复现命令 |
 
 ### 单一数据源上游
 
-[`generate_description.py`](generate_description.py) 不硬编码第二份几何表，直接读取仓库已有权威文件：
+[`generate_description.py`](generate_description.py) 不硬编码第二份几何表，直接读取仓库已有权威文件（切勿手工编辑生成的 `.urdf` / `.xml`）：
 
 - **Python 运动学 / 安全 / 避障几何**：[`kin.py`](../../../software/humanoid-a/rwc_h1a/kin.py)、[`safety.py`](../../../software/humanoid-a/rwc_h1a/safety.py)、[`guard.py`](../../../software/humanoid-a/rwc_h1a/guard.py)、[`world.py`](../../../software/humanoid-a/rwc_h1a/sim/world.py)
 - **模块清单**：[`arm-h1a.json`](../../../software/humanoid-a/manifests/arm-h1a.json)、[`head-h1a.json`](../../../software/humanoid-a/manifests/head-h1a.json)、[`base-h1a.json`](../../../software/humanoid-a/manifests/base-h1a.json)、[`hand-p1.json`](../../../software/humanoid-a/manifests/hand-p1.json)
 - **硬件计算书与感知/舵机参数**：[`calc-results.json`](../calc/calc-results.json)、[`sense_a.py`](../calc/sense_a.py)
 - **Rust 桌面抓取场景与运动学对照**：[`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs)、[`kin.rs`](../../../software/rust-pilot/crates/rwc-core/src/kin.rs)
 - **核心板固件对照**：[`core.cpp`](../../../software/humanoid-a/firmware/h-core/src/core.cpp)、[`manifest_tables.hpp`](../../../software/humanoid-a/firmware/h-core/src/manifest_tables.hpp)
+
+## MuJoCo Menagerie 拆分与接触设计
+
+本目录遵循 `google-deepmind/mujoco_menagerie`（参考 `robotstudio_so101` 与 `aloha`）的资产组织规范：
+
+1. **纯机器人 XML 严格隔离（`rwc_h1a.xml`）**：
+   - 仅定义机器人本体（24 个刚体、18 个执行器、79 个传感器、内部连杆碰撞排除与对称夹爪耦合约束）；
+   - **严禁包含 `<light>`、地面 `floor`、桌面/料盒/道具**，便于任何下游环境或仿真器直接 `<include file="rwc_h1a.xml"/>`；
+   - **关键帧放置在场景文件中而非 `rwc_h1a.xml`**：MuJoCo 编译器在展开 `<include file="rwc_h1a.xml"/>` 时会将子文件内所有 `<keyframe>` 直接拼入父模型；若 `rwc_h1a.xml` 内含 27 维 `<keyframe>`，则添加 3 块 `<freejoint/>` 方块的 `scene_tabletop.xml`（`nq = 48`）在编译时会因 `key 0: invalid qpos size` 直接报错。参照 `mujoco_menagerie/robotstudio_so101` 模式，27 维纯机器人关键帧放于 [`scene.xml`](scene.xml)，48 维桌面任务关键帧放于 [`scene_tabletop.xml`](scene_tabletop.xml)。
+2. **视觉 / 碰撞 / 夹爪指尖三层 `<default>` 隔离**：
+   - `class="visual"`：`contype="0" conaffinity="0" group="2"`（纯渲染几何，零接触开销，可按渲染组独立显隐）；
+   - `class="collision"`：`group="3" condim="3" friction="0.5 0.005 0.0001"`（机身/底盘/臂/桌面/料盒标准碰撞几何，无人工 `margin` 抬升）；
+   - `class="collision_gripper"`：`group="3" condim="6" friction="1.0 0.005 0.0001" solref="0.01 1" priority="1"`（4 片 P1 夹爪指尖专用 6 维含扭转/滚动摩擦的高优先级接触几何）；
+   - 求解器配置 `<compiler angle="radian" coordinate="local" inertiafromgeom="false" autolimits="true"/>` 与 `<option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic" impratio="10"/>`（椭圆摩擦锥提升低速捏持抗滑移稳定性）。
+   - `scene_tabletop.xml` 中 12 组指尖–方块显式 `<contact><pair>` 使用各向同性 5 元摩擦系数 `friction="1.0 1.0 0.005 0.0001 0.0001"`（`condim="6"`, `solref="0.01 1"`），4 组轮–地显式 `<pair>` 保留全向轮侧向滚子低摩擦 `friction="0.5 0.04 0.001 0.0001 0.0001"`。
 
 ## 坐标系与整机摘要
 
@@ -33,20 +54,29 @@
 - **国际单位制（SI）**：长度 `m`、角度 `rad`、质量 `kg`、力 `N`、力矩 `N·m`、角速度 `rad/s`。
 - **双臂自由度说明**：严格遵循仓库双 **5-DOF** 手臂运动学链（`s1` 肩俯仰、`s2` 肩侧摆、`s3` 肘俯仰、`s4` 腕俯仰、`s5` 腕旋转）；左臂在 `S = diag(-1, 1, 1)` 镜像下与右臂共享相同语义关节角，关节轴为 `(1,0,0), (0,-1,0), (1,0,0), (1,0,0), (0,0,-1)`，左右腕口均朝向 `Rx(π)`。
 
-| 项目 | URDF (`rwc_h1a.urdf`) | MuJoCo MJCF (`rwc_h1a.xml`) |
-|---|---|---|
-| 拓扑规模 | 55 个 `link` / 54 个 `joint`（20 活动，18 独立 DOF） | 29 个 `body`（24 机器人 + 5 桌面场景），`nq = 48` |
-| 整机质量 | `10.042 kg`（与 `calc-results.json` `10,042 g` 精确一致） | `10.042 kg`（机器人子树，不含桌面/料盒/立方体） |
-| 休息姿态整机质心 (`rest`) | `(0.20, 4.30, 375.28) mm`（计算书 `(0.2, 4.3, 375.3) mm`，误差 `0.020 mm`） | 与 URDF 相同 |
-| 主要结构尺寸 | 轮心半径 `194 mm`（45°/135°/225°/315°）、轮径 `Φ100 × 40 mm`、肩高 `605 mm`（`x = ±176 mm`）、上臂 `95 mm` / 前臂 `90 mm` / 腕 `96 mm`、颈俯仰轴高 `785 mm` | 另含桌面 `x ∈ [-320, 370] mm, y ∈ [250, 420] mm, z = 500 mm`、料盒 `bin_a` 与 3 块 `34 mm` 自由立方体（`red_cube` 60 g、`teal_cube` 55 g、`amber_cube` 65 g） |
-| 末端 TCP 坐标系 | 每侧 P1 夹爪均同时挂出 `hard`（`+108.5 mm`）与 `finray`（`+120.0 mm`）两个固定 TCP 帧 | 每侧提供 `r/l_tcp_hard` 与 `r/l_tcp_finray` 站点，并配指尖接触力站点 |
-| 执行器 / 耦合约束 | 20 个活动关节（`j_r_finger_b` / `j_l_finger_b` 通过 `<mimic multiplier="1"/>` 随 `finger_a` 同步） | 18 个独立执行器（4 轮速度 + 2 颈位置 + 10 臂位置 + 2 夹爪位置），左右指爪通过 `<equality><joint>` 同步 |
-| 传感器 | 1 IMU + 1 头部相机（含光学帧）+ 12 领口 ToF + 8 底盘悬崖 ToF 固定坐标系 | 79 个传感器：3 IMU（`accel`/`gyro`/`framequat`）+ 54 关节观测（18 × `jointpos`/`jointvel`/`actuatorfrc`）+ 2 夹爪称重触力 `touch` + 20 路 ToF `rangefinder` |
-| 关键帧 | — | 6 个关键帧：`zero`、`rest`、`down`、`ready`、`reach`、`table`（`len(qpos) = 48`、`len(ctrl) = 18`） |
+| 项目 | URDF (`rwc_h1a.urdf`) | 纯机器人 MJCF (`rwc_h1a.xml`) | 工作室场景 (`scene.xml`) | 桌面抓取场景 (`scene_tabletop.xml`) |
+|---|---|---|---|---|
+| 拓扑规模 | 55 `link` / 54 `joint`（20 活动，18 DOF） | 24 `body`，`nq = 27`，`nu = 18` | `<include>` + 地面/光照，`nq = 27`，`nu = 18` | `<include>` + 桌面/料盒/3 自由方块（29 `body`），`nq = 48`，`nu = 18` |
+| 整机质量 | `10.042 kg`（精确对齐 `calc-results.json`） | `10.042 kg` | `10.042 kg` | 机器人 `10.042 kg` + 3 方块 `0.180 kg` |
+| 休息姿态质心 (`rest`) | `(0.20, 4.30, 375.28) mm`（误差 `0.020 mm`） | 与 URDF 相同 | 与 URDF 相同 | 与 URDF 相同（机器人子树） |
+| 光照 / 地面 / 场景道具 | 无 | **严格为零**（Menagerie 规范） | 方向光 + 棋盘格地面 + 4 轮地接触对 | 方向光 + 地面 + 桌面/料盒/3 方块 + 16 接触对 |
+| 传感器 | 1 IMU + 1 相机（含光学帧）+ 20 ToF 固定帧 | 79 个（3 IMU + 54 关节 + 2 触力 + 20 ToF） | 继承 `rwc_h1a.xml`（79 个） | 继承 `rwc_h1a.xml`（79 个） |
+| 关键帧 | — | 无（防 `<freejoint>` 场景维度冲突） | 6 个（`nq = 27`, `nu = 18`） | 6 个（`nq = 48`, `nu = 18`） |
+
+### 关键帧对照表（`scene.xml` & `scene_tabletop.xml`）
+
+| 关键帧名 | 对应 `kin.py` 姿态 | 双臂关节角 `(s1, s2, s3, s4, s5)`（度） | 夹爪开口 | 用途说明 |
+|---|---|---|---|---|
+| `home` | `rest` | `(10, -6, 40, -40, 0)` | 全开 `56 mm`（单指 `28 mm`） | Menagerie 默认首页休息姿态（与计算书 `rest` 一致） |
+| `ready_manipulate` | `ready` | `(35, -8, 70, -15, 0)` | 全开 `56 mm` | 桌面操作预备姿态 |
+| `safe_retract` | `down` | `(0, -6, 0, 0, 0)` | 全开 `56 mm` | 双臂下垂安全收拢姿态 |
+| `zero` | — | `(0, 0, 0, 0, 0)` | 全开 `56 mm` | 运动学零位 |
+| `reach` | `reach` | `(62, -6, 28, 0, 0)` | 全开 `56 mm` | 前伸姿态 |
+| `table` | `table` | `(100, -8, 20, -30, 0)` | 全开 `56 mm` | 桌面俯探姿态 |
 
 ## 关节与执行器规格
 
-关节反射惯量 `armature = 0.0235 kg·m²` 与静摩擦 `frictionloss = 0.20 N·m` 取自 [`sense_a.py`](../calc/sense_a.py)。
+关节反射惯量 `armature = 0.0235 kg·m²` 与静摩擦 `frictionloss = 0.20 N·m` 取自 [`sense_a.py`](../calc/sense_a.py)；执行器 `kp`/`kv`/阻尼为设计阶段仿真默认值（未真机标定）。
 
 | 分组 | 关节名（URDF / MJCF） | 类型 | 行程范围 | 速度上限 | 堵转力矩 / 夹持力 | 舵机 / 备注 |
 |---|---|---|---|---|---|---|
@@ -58,7 +88,7 @@
 | 肘俯仰 ×2 | `j_{r,l}_s3` | 旋转 | `[0°, +105°]` | `24°/s`（`0.419 rad/s`） | `2.94 N·m` | `ST3215` |
 | 腕俯仰 ×2 | `j_{r,l}_s4` | 旋转 | `[-90°, +90°]` | `24°/s`（`0.419 rad/s`） | `2.94 N·m` | `ST3215` |
 | 腕旋转 ×2 | `j_{r,l}_s5` | 旋转 | `[-150°, +150°]` | `45°/s`（`0.785 rad/s`） | `2.94 N·m` | `ST3215` |
-| P1 夹爪指 ×4 | `j_{r,l}_finger_{a,b}` | 平动（对称耦合） | 单指 `[0, 28] mm`（总开口 `0–56 mm`） | 单指 `0.020 m/s`（总开合 `40 mm/s`） | `20.0 N` 硬指尖上限 | `finger_b` 随 `finger_a` 同步；软指尖（`finray`）在软件安全层限力 `8.0 N` |
+| P1 夹爪指 ×4 | `j_{r,l}_finger_{a,b}` | 平动（对称耦合） | 单指 `[0, 28] mm`（总开口 `0–56 mm`） | 单指 `0.020 m/s`（总开合 `40 mm/s`） | `20.0 N` 硬指尖上限 | `finger_b` 随 `finger_a` 同步；碰撞体采用 `collision_gripper`（`condim="6"`）；软指尖（`finray`）在软件安全层限力 `8.0 N` |
 
 ## 传感器布置摘要
 
@@ -76,35 +106,42 @@
    - 线束表 [`bom/cables.csv`](../bom/cables.csv) 目前按 `[-45°, +180°]` 估算走线余量。
    - **本描述文件锁定与软件/清单一致的 `[-20°, +120°]`**；冻结线束前须确认口径并重算线束余量。
 2. **持续负载与肩侧摆 `s2` 力矩余量**：按 [`calc-results.json`](../calc/calc-results.json) 与 `STATUS-001`，直臂大幅侧摆外展高载会逼近或超过 `ST3215` 堵转力矩；在仿真中做轨迹规划时应保留软件层的姿态与过流保护，勿仅靠执行器力矩上限替代整机安全检查。
-3. **无实际 STL 网格依赖**：当前 URDF 与 MJCF 全部采用解析基本体（`box` / `cylinder` / `sphere`）以保证仓库开箱即用、不依赖外部发布包中的打印 STL；待硬件构型解冻后可按需补充可选视觉网格。
+3. **无实际 STL 网格依赖**：当前 URDF 与 MJCF 全部采用解析基本体（`box` / `cylinder` / `sphere`）以保证仓库开箱即用、不依赖大型二进制 STL 网格；待硬件构型解冻后可按需补充可选视觉网格。
+4. **`scene_tabletop.xml` 方块初始坐标与 `scene.rs` 单一数据源一致性**：`scene_tabletop.xml` 逐字读取 [`scene.rs`](../../../software/rust-pilot/crates/rwc-core/src/scene.rs) 的 3 块 `34 mm` 方块初值（`red (190, 315)`、`teal (194, 362)`、`amber (224, 336)` mm），三者中心距均 `≥ 39.7 mm`，但 `teal` 与 `amber` 的轴对齐包络存在 `4 mm × 8 mm` 角部重叠；在 MuJoCo 首次步进时会由 `solref="0.01 1"` 平滑推开约 `4 mm`，后续若上游 `scene.rs` 调整方块间距，重跑 `generate_description.py` 即可自动同步。
 
 ## 复现、校验与仿真加载
 
 以下命令均在仓库根目录运行（建议带 `-B` 以免生成 `__pycache__`）：
 
 ```sh
-# 1. 从单一数据源重新生成 rwc_h1a.urdf 与 rwc_h1a.xml
+# 1. 从单一数据源重新生成 rwc_h1a.urdf / rwc_h1a.xml / scene.xml / scene_tabletop.xml
 python3 -B hardware/humanoid-a/description/generate_description.py
 
-# 2. CI / 漂移检查（确认仓库内 XML 与生成器逐字节一致）
+# 2. CI / 漂移检查（确认仓库内 4 份描述文件与生成器逐字节一致）
 python3 -B hardware/humanoid-a/description/generate_description.py --check
 
-# 3. 完整自动化校验（XML/质量/质心/500 组四端 FK 一致性/ToF 几何/确定性/可选 MuJoCo 实载）
+# 3. 完整自动化校验（Menagerie 静态规范 / 质量质心 / 500 组四端 FK / ToF 几何 / 4 文件确定性 / 自动探测 MuJoCo）
 python3 -B hardware/humanoid-a/description/verify_description.py
+
+# 4. 全仓坐标与关节命名规范校验
+python3 -B hardware/humanoid-a/description/verify_conventions.py --check
 ```
 
-在已安装 `mujoco`（建议 `>= 3.0`）的环境中加载预览与零步自检：
+在已安装 `mujoco`（建议 `>= 3.0`）的环境中运行实时 Halton 稳定门禁与交互式预览：
 
 ```sh
-# 交互式打开 MuJoCo 视图（可切换 zero / rest / down / ready / reach / table 关键帧）
-python3 -m mujoco.viewer --mjcf=hardware/humanoid-a/description/rwc_h1a.xml
+# 严格实时 MuJoCo Halton 0.1s 零警告稳定门禁（校验 rwc_h1a.xml + scene.xml + scene_tabletop.xml）
+python3 -B hardware/humanoid-a/description/verify_description.py --mujoco-smoke
 
-# 快速无头加载与 100 步前向仿真自检
-python3 -c "import mujoco; m=mujoco.MjModel.from_xml_path('hardware/humanoid-a/description/rwc_h1a.xml'); d=mujoco.MjData(m); mujoco.mj_resetDataKeyframe(m, d, 1); [mujoco.mj_step(m, d) for _ in range(100)]; print('OK', m.nq, m.nu, m.nsensor)"
+# 交互式打开空白工作室场景（支持切换 home / ready_manipulate / safe_retract / zero / reach / table）
+python3 -m mujoco.viewer --mjcf=hardware/humanoid-a/description/scene.xml
+
+# 交互式打开桌面抓取任务场景（含桌面、料盒 bin_a 与 3 块自由立方体）
+python3 -m mujoco.viewer --mjcf=hardware/humanoid-a/description/scene_tabletop.xml
 ```
 
-在 ROS 2 / Pinocchio / PyBullet / Isaac / Genesis 中可直接加载 `hardware/humanoid-a/description/rwc_h1a.urdf`（纯标准 URDF 1.0，无外部 `package://` 网格依赖）。
+在 ROS 2 / Pinocchio / PyBullet / Isaac / Genesis 中可直接加载 `hardware/humanoid-a/description/rwc_h1a.urdf`（纯标准 URDF 1.0，无外部 `package://` 网格依赖），或在 Genesis / MuJoCo 自定义任务中直接 `<include file="rwc_h1a.xml"/>`（建议在 Genesis 中保留 `recompute_inertia=False` 以沿用计算书解析惯量）。
 
 ## 许可证
 
-本目录位于 `hardware/` 下，遵循仓库根目录 [`LICENSING.md`](../../../LICENSING.md) 中的硬件许可证 **`CERN-OHL-W-2.0`** 按现状（AS IS）提供。
+本目录位于 `hardware/` 下，以 **`CERN-OHL-W-2.0`**（SPDX: `CERN-OHL-W-2.0`）按现状（AS IS）提供，详见本目录 [`LICENSE`](LICENSE) 与仓库根目录 [`LICENSING.md`](../../../LICENSING.md)。
