@@ -44,12 +44,13 @@ pub use disarm::{
     SmoothDisarmReport, DISARM_ANGLE_TOL_DEG, DISARM_MAX_SPEED_DEG_S, DISARM_PARK_POSE_DEG,
     DISARM_SETTLE_DWELL_S, DISARM_TIMEOUT_S, DISARM_VEL_TOL_DEG_S,
 };
-#[cfg(feature = "serial")]
-pub use feetech_bus::SerialFeetechBus;
 pub use feetech_bus::{
-    list_serial_ports, run_sim_feetech_bench, FeetechBenchReport, FeetechBus, FeetechBusError,
-    FeetechDriver, ServoProfile, ServoTelemetry, VirtualFeetechBus,
+    list_serial_ports, run_sim_feetech_bench, serial_feature_compiled, FeetechBenchReport,
+    FeetechBus, FeetechBus as FeetechTransport, FeetechBusError, FeetechDriver, ServoProfile,
+    ServoTelemetry, VirtualFeetechBus,
 };
+#[cfg(feature = "serial")]
+pub use feetech_bus::{SerialFeetechBus, SerialFeetechBus as SerialFeetechPort};
 pub use kin::Side;
 pub use lease::{
     ControlLease, ControlSource, LeaseError, LeaseToken, DEFAULT_LEASE_TTL_MS, MAX_LEASE_TTL_MS,
@@ -95,10 +96,12 @@ pub use servo::{ServoOutput, TargetBox, VisualServo, VisualServoConfig};
 pub use sim::SimTransport;
 pub use so101::{
     apply_so101_gripper_protection, build_so101_joint_states_json, clamp_so101_q,
-    so101_within_limits, write_so101_mcap_sample, RobotProfile, So101GripperProtectionReceipt,
-    SO101_BAUD, SO101_DEFAULT_SWEEPS, SO101_DOF, SO101_FEATURE_NAMES, SO101_GRIPPER_ID,
-    SO101_GRIPPER_MAX_TORQUE_LIMIT, SO101_GRIPPER_PROTECTION_CURRENT, SO101_JOINT_LIMITS_DEG,
-    SO101_JOINT_NAMES, SO101_SERVO_IDS,
+    so101_within_limits, write_so101_mcap_sample, FeetechLiveConfig, FeetechLiveController,
+    FeetechMoveReport, OrganTrialOutcome, OrganTrialSample, OrganTrialStatus, OrganTrialTelemetry,
+    RobotProfile, So101ArmReceipt, So101GripperProtectionReceipt, So101LiveError,
+    ORGAN_TRIAL_SCHEMA, SO101_BAUD, SO101_DEFAULT_SWEEPS, SO101_DOF, SO101_FEATURE_NAMES,
+    SO101_GRIPPER_ID, SO101_GRIPPER_MAX_TORQUE_LIMIT, SO101_GRIPPER_PROTECTION_CURRENT,
+    SO101_JOINT_LIMITS_DEG, SO101_JOINT_NAMES, SO101_MAX_SLEW_DEG_S, SO101_SERVO_IDS,
 };
 pub use state::{
     ArmState, BaseState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback,

@@ -81,8 +81,9 @@ RealWorldClaw rwc-pilot (${VERSION} / ${TARGET_LABEL})
 ======================================================
 ${GUI_NOTE}
 
-IMPORTANT — DESIGN STAGE / HOST SIMULATION ONLY:
-No physical RWC-H1A robot or Feetech servo bus has been energized or certified.
+IMPORTANT — DESIGN STAGE / VIRTUAL BUS VERIFIED ONLY:
+Compiled with --features serial and verified on virtual Feetech bus / loopback;
+physical desk servo field test is still pending and nothing is safety-certified.
 Physical ports (--serial / --feetech-port / --setup-motors) stay locked unless you
 explicitly pass --mode hardware-armed. Cloud VLMs and remote policy APIs stay locked
 unless you explicitly pass --allow-paid-api AND set OPENAI_API_KEY or GEMINI_API_KEY.

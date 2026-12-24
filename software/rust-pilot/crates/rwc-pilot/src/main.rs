@@ -18,14 +18,15 @@ use std::time::{Duration, Instant};
 use clap::{Parser, ValueEnum};
 use rwc_brain::{
     export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
-    run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check, run_sim_so101_bench,
-    AuditLogger, BrainLoopbackReport, BridgeLoopbackReport, FfmpegCameraSource, FoxgloveWsServer,
-    FrameSource, GeminiLiveBackend, LeRobotExportConfig, LeRobotExportReport, LeRobotVersion,
-    McpConfig, McpServer, OpenAiCompatBackend, OpenAiTerraBackend, OpenPiLoopbackReport,
-    PermissionMode, PolicyLoopbackReport, PolicyProtocol, SimCameraSource, SimMcapCheckReport,
-    So101BenchReport, UdpBridgeConfig, UdpBridgeServer, DEFAULT_BRIDGE_TELEMETRY_HZ,
-    DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_FOXGLOVE_HZ, DEFAULT_FOXGLOVE_WS_BIND,
-    DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
+    run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check,
+    run_sim_so101_bench_with_trial, AuditLogger, BrainLoopbackReport, BridgeLoopbackReport,
+    FfmpegCameraSource, FoxgloveWsServer, FrameSource, GeminiLiveBackend, LeRobotExportConfig,
+    LeRobotExportReport, LeRobotVersion, McpConfig, McpServer, OpenAiCompatBackend,
+    OpenAiTerraBackend, OpenPiLoopbackReport, PermissionMode, PolicyLoopbackReport, PolicyProtocol,
+    SimCameraSource, SimMcapCheckReport, So101BenchReport, UdpBridgeConfig, UdpBridgeServer,
+    DEFAULT_BRIDGE_TELEMETRY_HZ, DEFAULT_BRIDGE_TIMEOUT_MS, DEFAULT_FOXGLOVE_HZ,
+    DEFAULT_FOXGLOVE_WS_BIND, DEFAULT_LOCAL_BASE_URL, DEFAULT_LOCAL_MODEL,
+    DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 use rwc_core::{
     export_sim_mcap, format_report, generate_id_blob, list_serial_ports, run_benchmark,
@@ -307,9 +308,21 @@ struct Cli {
     #[arg(long)]
     sim_safety_bench: bool,
 
-    /// Run deterministic offline 6-DOF SO-101 Feetech `STS3215` bench (virtual 6-servo bus, ID setup, gripper `Max_Torque=500`/`Protection_Current=250`, calibration, `ControlLease`/`SafetyRamp`, `6-D` LeRobot v3.0 + OpenPI + MCAP v0, broadcast E-STOP) and exit.
+    /// Run deterministic offline 6-DOF SO-101 Feetech `STS3215` bench (virtual 6-servo bus, `FeetechLiveController` <= 16 deg/s `SYNC_WRITE`, gripper `500/250`, MCP isolation, `rwc.organ_trial.v1`, `6-D` LeRobot v3.0 + OpenPI + MCAP v0, broadcast E-STOP) and exit.
     #[arg(long)]
     sim_so101_bench: bool,
+
+    /// Write structured `rwc.organ_trial.v1` trial telemetry JSON (compatible with `software/organ-loop/evolution_loop.py`) during `--sim-so101-bench` or guarded live `--profile so101 --feetech-port` trials.
+    #[arg(long, value_name = "PATH")]
+    so101_trial_out: Option<PathBuf>,
+
+    /// Comma-separated 6-DOF SO-101 target angles in deg (`j1,j2,j3,j4,j5,j6`) for rate-limited (`<= 16 deg/s`) live `--profile so101 --feetech-port` motion (strictly requires `--mode hardware-armed` and `--features serial`).
+    #[arg(long, value_name = "DEG6")]
+    so101_move_deg: Option<String>,
+
+    /// Optional output directory for 6-D `LeRobot v3.0` episode capture during a `--profile so101 --feetech-port --so101-move-deg` trial.
+    #[arg(long, value_name = "DIR")]
+    so101_lerobot_out: Option<PathBuf>,
 
     /// External action-chunk policy HTTP/HTTPS endpoint URL (loopback free; remote requires --allow-paid-api).
     #[arg(long, value_name = "URL", default_value = DEFAULT_POLICY_URL)]
@@ -853,11 +866,16 @@ fn format_safety_bench_report(r: &SimSafetyBenchReport) -> String {
 }
 
 fn format_so101_bench_report(r: &So101BenchReport) -> String {
+    let trial_schema = r
+        .trial_telemetry
+        .as_ref()
+        .map_or("none", |t| t.schema.as_str());
     format!(
         "rwc-pilot --sim-so101-bench — {}\n\
          profile={}  robot_type={}  baud={}  scanned={:?}  all_sts3215={}  id_setup={}\n\
          gripper_prot: max_torque={}  protection_current={}  torque_limit={}  verified={}\n\
-         calib={}/{}  drift={}  lease_lock={}  ramp_jump={:.3} deg  max_moved={:.2} deg  within_limits={}\n\
+         calib={}/{}  drift={}  lease_lock={}  ramp_jump={:.3} deg  slew_cap={:.1} deg/s  max_moved={:.2} deg  within_limits={}\n\
+         mcp_isolation: tools={}  isolated={}  h1a_rejected={}  trial_schema={}  trial_out={:?}\n\
          exports: lerobot_v3={} ({} frames)  openpi_6d={} ({} B)  mcap_v0={} ({} B, {} msgs)  foxglove_names={}  estop_off={}\n\
          status={} ({})\n",
         r.mode,
@@ -876,8 +894,14 @@ fn format_so101_bench_report(r: &So101BenchReport) -> String {
         r.eeprom_drift_detected,
         r.lease_split_brain_denied,
         r.ramp_damped_to_active_jump_deg,
+        r.slew_cap_deg_s,
         r.max_joint_moved_deg,
         r.all_joints_within_limits,
+        r.mcp_so101_tool_count,
+        r.mcp_so101_isolated_ok,
+        r.mcp_h1a_tools_rejected,
+        trial_schema,
+        r.trial_out_path,
         r.lerobot_v3_ok,
         r.lerobot_frames,
         r.openpi_roundtrip_ok,
@@ -890,6 +914,27 @@ fn format_so101_bench_report(r: &So101BenchReport) -> String {
         if r.success { "PASS" } else { "FAIL" },
         r.detail,
     )
+}
+
+fn parse_so101_deg6_arg(raw: &str) -> Result<[f32; 6], String> {
+    let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
+    if parts.len() != 6 {
+        return Err(format!(
+            "--so101-move-deg expects 6 comma-separated degrees, got {}",
+            parts.len()
+        ));
+    }
+    let mut out = [0.0f32; 6];
+    for (i, tok) in parts.iter().enumerate() {
+        let v = tok
+            .parse::<f32>()
+            .map_err(|e| format!("invalid angle '{tok}' at index {i}: {e}"))?;
+        if !v.is_finite() {
+            return Err(format!("non-finite angle at index {i}"));
+        }
+        out[i] = v;
+    }
+    Ok(out)
 }
 
 fn format_lerobot_report(r: &LeRobotExportReport) -> String {
@@ -941,9 +986,15 @@ fn format_lerobot_report(r: &LeRobotExportReport) -> String {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let perm_mode = effective_permission_mode(&cli);
+    let robot_profile: RobotProfile = cli.profile.into();
 
     if cli.doctor {
-        let report = doctor::run_doctor(perm_mode, cli.allow_paid_api, cli.audit_log.as_deref());
+        let report = doctor::run_doctor(
+            robot_profile,
+            perm_mode,
+            cli.allow_paid_api,
+            cli.audit_log.as_deref(),
+        );
         if cli.json {
             println!(
                 "{}",
@@ -1087,6 +1138,130 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
+            if robot_profile == RobotProfile::So101 && cli.so101_move_deg.is_some() {
+                let target_deg = match cli.so101_move_deg.as_deref().map(parse_so101_deg6_arg) {
+                    Some(Ok(q)) => q,
+                    Some(Err(msg)) => {
+                        eprintln!("rwc-pilot: {msg}");
+                        return ExitCode::FAILURE;
+                    }
+                    None => [0.0; 6],
+                };
+                let mut live = match rwc_core::FeetechLiveController::new(
+                    bus,
+                    perm_mode == PermissionMode::HardwareArmed,
+                    rwc_core::FeetechLiveConfig::default(),
+                ) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        log_cli_audit(
+                            cli.audit_log.as_ref(),
+                            perm_mode,
+                            "so101_live_move",
+                            false,
+                            &safe,
+                        );
+                        eprintln!("rwc-pilot: {safe}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                let arm_receipt = match live.arm(rwc_core::ControlSource::HumanUi) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        log_cli_audit(
+                            cli.audit_log.as_ref(),
+                            perm_mode,
+                            "so101_live_arm",
+                            false,
+                            &safe,
+                        );
+                        eprintln!("rwc-pilot: SO-101 arm failed: {safe}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                let move_rep =
+                    match live.move_joints_deg(rwc_core::ControlSource::HumanUi, target_deg) {
+                        Ok(m) => m,
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_move_error");
+                            let safe = redact_secrets(&e.to_string());
+                            log_cli_audit(
+                                cli.audit_log.as_ref(),
+                                perm_mode,
+                                "so101_live_move",
+                                false,
+                                &safe,
+                            );
+                            eprintln!("rwc-pilot: SO-101 move failed (E-STOP sent): {safe}");
+                            return ExitCode::FAILURE;
+                        }
+                    };
+                let trial = if let Some(out_p) = &cli.so101_trial_out {
+                    match live.write_organ_trial_json(
+                        out_p,
+                        1,
+                        rwc_core::OrganTrialOutcome::Pass,
+                        Vec::new(),
+                    ) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_trial_write_error");
+                            eprintln!("rwc-pilot: failed to write trial JSON: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    live.build_organ_trial(1, rwc_core::OrganTrialOutcome::Pass, Vec::new())
+                };
+                let lerobot_summary = if let Some(lr_dir) = &cli.so101_lerobot_out {
+                    let (states, actions) = live.recorded_trajectory();
+                    match rwc_brain::export_so101_lerobot_v3(
+                        lr_dir,
+                        states,
+                        actions,
+                        live.config().control_hz,
+                    ) {
+                        Ok(s) => Some(s),
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_lerobot_export_error");
+                            eprintln!("rwc-pilot: failed to export SO-101 LeRobot v3.0: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    None
+                };
+                let estop_ok = live
+                    .emergency_stop("so101_live_trial_complete")
+                    .unwrap_or(false);
+                log_cli_audit(
+                    cli.audit_log.as_ref(),
+                    perm_mode,
+                    "so101_live_move",
+                    true,
+                    &format!(
+                        "port={dev} steps={} estop_disarmed={estop_ok}",
+                        move_rep.steps_executed
+                    ),
+                );
+                if let Ok(s) = serde_json::to_string_pretty(&json!({
+                    "profile": robot_profile.as_str(),
+                    "robot": robot_profile.display_name(),
+                    "port": dev,
+                    "baud": cli.feetech_baud,
+                    "mode": perm_mode.as_str(),
+                    "arm": arm_receipt,
+                    "move": move_rep,
+                    "trial": trial,
+                    "lerobot_v3": lerobot_summary,
+                    "estop_disarmed": estop_ok
+                })) {
+                    println!("{s}");
+                }
+                return ExitCode::SUCCESS;
+            }
             let mut drv = rwc_core::FeetechDriver::new(bus);
             match rwc_core::setup_motor_ids(&mut drv, &[(from_id, to_id)], 0) {
                 Ok(rep) => {
@@ -1158,6 +1333,18 @@ fn main() -> ExitCode {
             eprintln!("rwc-pilot: {safe}");
             return ExitCode::FAILURE;
         }
+        let parsed_so101_move = if robot_profile == RobotProfile::So101 {
+            match cli.so101_move_deg.as_deref().map(parse_so101_deg6_arg) {
+                Some(Ok(q)) => Some(q),
+                Some(Err(msg)) => {
+                    eprintln!("rwc-pilot: {msg}");
+                    return ExitCode::FAILURE;
+                }
+                None => None,
+            }
+        } else {
+            None
+        };
         #[cfg(feature = "serial")]
         {
             let bus = match rwc_core::SerialFeetechBus::open(dev, cli.feetech_baud) {
@@ -1175,6 +1362,122 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
+            if let Some(target_deg) = parsed_so101_move {
+                let mut live = match rwc_core::FeetechLiveController::new(
+                    bus,
+                    perm_mode == PermissionMode::HardwareArmed,
+                    rwc_core::FeetechLiveConfig::default(),
+                ) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        log_cli_audit(
+                            cli.audit_log.as_ref(),
+                            perm_mode,
+                            "so101_live_move",
+                            false,
+                            &safe,
+                        );
+                        eprintln!("rwc-pilot: {safe}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                let arm_receipt = match live.arm(rwc_core::ControlSource::HumanUi) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        log_cli_audit(
+                            cli.audit_log.as_ref(),
+                            perm_mode,
+                            "so101_live_arm",
+                            false,
+                            &safe,
+                        );
+                        eprintln!("rwc-pilot: SO-101 arm failed: {safe}");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                let move_rep =
+                    match live.move_joints_deg(rwc_core::ControlSource::HumanUi, target_deg) {
+                        Ok(m) => m,
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_move_error");
+                            let safe = redact_secrets(&e.to_string());
+                            log_cli_audit(
+                                cli.audit_log.as_ref(),
+                                perm_mode,
+                                "so101_live_move",
+                                false,
+                                &safe,
+                            );
+                            eprintln!("rwc-pilot: SO-101 move failed (E-STOP sent): {safe}");
+                            return ExitCode::FAILURE;
+                        }
+                    };
+                let trial = if let Some(out_p) = &cli.so101_trial_out {
+                    match live.write_organ_trial_json(
+                        out_p,
+                        1,
+                        rwc_core::OrganTrialOutcome::Pass,
+                        Vec::new(),
+                    ) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_trial_write_error");
+                            eprintln!("rwc-pilot: failed to write trial JSON: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    live.build_organ_trial(1, rwc_core::OrganTrialOutcome::Pass, Vec::new())
+                };
+                let lerobot_summary = if let Some(lr_dir) = &cli.so101_lerobot_out {
+                    let (states, actions) = live.recorded_trajectory();
+                    match rwc_brain::export_so101_lerobot_v3(
+                        lr_dir,
+                        states,
+                        actions,
+                        live.config().control_hz,
+                    ) {
+                        Ok(s) => Some(s),
+                        Err(e) => {
+                            let _ = live.emergency_stop("so101_lerobot_export_error");
+                            eprintln!("rwc-pilot: failed to export SO-101 LeRobot v3.0: {e}");
+                            return ExitCode::FAILURE;
+                        }
+                    }
+                } else {
+                    None
+                };
+                let estop_ok = live
+                    .emergency_stop("so101_live_trial_complete")
+                    .unwrap_or(false);
+                log_cli_audit(
+                    cli.audit_log.as_ref(),
+                    perm_mode,
+                    "so101_live_move",
+                    true,
+                    &format!(
+                        "port={dev} steps={} estop_disarmed={estop_ok}",
+                        move_rep.steps_executed
+                    ),
+                );
+                if let Ok(s) = serde_json::to_string_pretty(&json!({
+                    "profile": robot_profile.as_str(),
+                    "robot": robot_profile.display_name(),
+                    "port": dev,
+                    "baud": cli.feetech_baud,
+                    "mode": perm_mode.as_str(),
+                    "arm": arm_receipt,
+                    "move": move_rep,
+                    "trial": trial,
+                    "lerobot_v3": lerobot_summary,
+                    "estop_disarmed": estop_ok
+                })) {
+                    println!("{s}");
+                }
+                return ExitCode::SUCCESS;
+            }
             let mut drv = rwc_core::FeetechDriver::new(bus);
             let ids: Vec<u8> = (1..=16).collect();
             match drv.scan(&ids) {
@@ -1222,6 +1525,7 @@ fn main() -> ExitCode {
         }
         #[cfg(not(feature = "serial"))]
         {
+            let _ = parsed_so101_move;
             let msg = format!(
                 "Feetech serial backend for '{dev}' is disabled; rebuild with `--features serial`"
             );
@@ -1473,7 +1777,7 @@ fn main() -> ExitCode {
     }
 
     if cli.sim_so101_bench {
-        let report = run_sim_so101_bench(cli.hz);
+        let report = run_sim_so101_bench_with_trial(cli.hz, cli.so101_trial_out.as_deref());
         if cli.json {
             match serde_json::to_string_pretty(&report) {
                 Ok(s) => println!("{s}"),
@@ -1650,8 +1954,6 @@ fn main() -> ExitCode {
         }
     }
 
-    let robot_profile: RobotProfile = cli.profile.into();
-
     if cli.mcp {
         let mut server = match McpServer::try_new(
             handle.clone(),
@@ -1800,6 +2102,7 @@ fn main() -> ExitCode {
     #[cfg(feature = "gui")]
     if !cli.headless {
         let opts = gui::GuiConfig {
+            profile: robot_profile,
             allow_paid_api: cli.allow_paid_api,
             smoke_ms: cli.smoke_ms,
         };
@@ -1816,9 +2119,10 @@ fn main() -> ExitCode {
     let start = Instant::now();
     let limit = cli.smoke_ms.map(Duration::from_millis);
     eprintln!(
-        "rwc-pilot headless running ({} Hz, profile={}, mode={}, simulation={}; Ctrl-C to exit)",
+        "rwc-pilot headless running ({} Hz, profile={} [{}], mode={}, simulation={}; Ctrl-C to exit)",
         cli.hz.clamp(50, 1000),
         robot_profile.as_str(),
+        robot_profile.display_name(),
         initial_brain.label(),
         handle.snapshot().simulation
     );
@@ -1827,7 +2131,12 @@ fn main() -> ExitCode {
         let snap = handle.snapshot();
         println!(
             "{}",
-            rwc_brain::format_status_ribbon(&snap, rwc_core::Side::Right, 20.0)
+            rwc_brain::format_status_ribbon_for_profile(
+                robot_profile,
+                &snap,
+                rwc_core::Side::Right,
+                20.0
+            )
         );
         if let Some(why) = &snap.link_error {
             eprintln!("rwc-pilot: {why}");
@@ -2063,10 +2372,24 @@ mod tests {
             "--profile",
             "so101",
             "--sim-so101-bench",
+            "--so101-trial-out",
+            "trial.json",
+            "--so101-move-deg",
+            "10,-12,14,-6,4,25",
+            "--so101-lerobot-out",
+            "so101_ds",
             "--json",
         ])
         .unwrap();
         assert_eq!(RobotProfile::from(so.profile), RobotProfile::So101);
         assert!(so.sim_so101_bench && so.json);
+        assert_eq!(so.so101_trial_out, Some(PathBuf::from("trial.json")));
+        assert_eq!(so.so101_move_deg.as_deref(), Some("10,-12,14,-6,4,25"));
+        assert_eq!(so.so101_lerobot_out, Some(PathBuf::from("so101_ds")));
+        assert_eq!(
+            parse_so101_deg6_arg("10,-12,14,-6,4,25").unwrap(),
+            [10.0, -12.0, 14.0, -6.0, 4.0, 25.0]
+        );
+        assert!(parse_so101_deg6_arg("1,2,3").is_err());
     }
 }

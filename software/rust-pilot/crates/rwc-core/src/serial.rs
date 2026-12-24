@@ -18,11 +18,15 @@ impl SerialTransport {
             .timeout(Duration::from_millis(1))
             .open()
             .map_err(|e| TransportError::Protocol(format!("serial open {path}: {e}")))?;
-        Ok(Self {
+        Ok(Self::from_port(port, format!("serial({path})")))
+    }
+
+    pub fn from_port(port: Box<dyn serialport::SerialPort>, label: String) -> Self {
+        Self {
             port,
             deframer: Deframer::default(),
-            label: format!("serial({path})"),
-        })
+            label,
+        }
     }
 }
 
@@ -59,10 +63,18 @@ mod tests {
     /// A pair of pseudo terminals in place of the USB cable.
     #[test]
     fn frames_go_both_ways_and_a_pulled_cable_is_an_error() {
-        let (mut core_end, pilot_end) = TTYPort::pair().unwrap();
+        let (mut core_end, mut pilot_end) = TTYPort::pair().unwrap();
         let path = pilot_end.name().unwrap();
-        drop(pilot_end); // it is opened again by its name, as a real device is
-        let mut t = SerialTransport::open(&path, 115_200).unwrap();
+        // On Linux, re-opening the PTY slave by path exercises full SerialTransport::open().
+        // On macOS, serialport's IOSSIOSPEED ioctl returns ENOTTY on /dev/ttys* PTYs (it works
+        // on real /dev/cu.* USB-CDC devices), so attach the open PTY end directly there.
+        let mut t = if cfg!(target_os = "macos") {
+            pilot_end.set_timeout(Duration::from_millis(1)).unwrap();
+            SerialTransport::from_port(Box::new(pilot_end), format!("serial({path})"))
+        } else {
+            drop(pilot_end);
+            SerialTransport::open(&path, 115_200).unwrap()
+        };
 
         let ping = msg::ping(7, 1);
         t.send_frame(&ping).unwrap();

@@ -11,8 +11,12 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use rwc_core::{
-    ControlCommand, FaceExpr, FingertipKit, PilotHandle, RobotProfile, RobotSnapshot, Side,
-    TargetBox, ARM_SPEED_DEFAULT_DEG_S, SO101_JOINT_NAMES,
+    serial_feature_compiled, ControlCommand, ControlSource, FaceExpr, FeetechBus,
+    FeetechLiveConfig, FeetechLiveController, FingertipKit, OrganTrialOutcome, PilotHandle,
+    RobotProfile, RobotSnapshot, ServoProfile, Side, TargetBox, VirtualFeetechBus,
+    ARM_SPEED_DEFAULT_DEG_S, SO101_DOF, SO101_GRIPPER_MAX_TORQUE_LIMIT,
+    SO101_GRIPPER_PROTECTION_CURRENT, SO101_JOINT_LIMITS_DEG, SO101_JOINT_NAMES,
+    SO101_MAX_SLEW_DEG_S,
 };
 use serde_json::{json, Value};
 
@@ -267,6 +271,150 @@ pub fn dynamic_tool_schemas(snap: &RobotSnapshot, read_only: bool) -> Vec<ToolSp
     tools
 }
 
+/// Canonical allowed MCP tool names for `RobotProfile::So101` (`RWC-SO101 (6-DOF)`).
+pub const SO101_MCP_TOOL_NAMES: &[&str] = &[
+    "get_state",
+    "get_health",
+    "get_trial_telemetry",
+    "stop_all",
+    "move_joints",
+    "set_gripper",
+    "record_trial",
+    "resume",
+];
+
+/// Build the strictly isolated tool catalog for `profile`.
+///
+/// Under `RobotProfile::So101`, exposes ONLY 6-DOF arm, gripper, status, health, trial-telemetry,
+/// and E-STOP tools — ZERO H1A base, neck/head, face, or dual-arm tools!
+pub fn profile_tool_schemas(
+    profile: RobotProfile,
+    snap: &RobotSnapshot,
+    read_only: bool,
+) -> Vec<ToolSpec> {
+    if profile == RobotProfile::H1a {
+        return dynamic_tool_schemas(snap, read_only);
+    }
+
+    let mut tools = vec![
+        ToolSpec {
+            name: "get_state".to_owned(),
+            description: "Return RWC-SO101 (6-DOF) state snapshot (profile, safety ramp state, lease owner, 6-DOF joint angles in deg, gripper protection status, and telemetry summary).".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
+            name: "get_health".to_owned(),
+            description: "Return RWC-SO101 (6-DOF) Feetech STS3215 bus health, gripper burnout limits (Max_Torque=500, Protection_Current=250), slew cap (<= 16 deg/s), and arming gate status.".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
+            name: "get_trial_telemetry".to_owned(),
+            description: "Return the current RWC-SO101 (6-DOF) rwc.organ_trial.v1 telemetry summary (peak_load_pct, max_pos_error_deg, stalled_ms, outcome, status).".to_owned(),
+            input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+            read_only: true,
+            urgent: false,
+        },
+        ToolSpec {
+            name: "stop_all".to_owned(),
+            description: "Immediate O(1) emergency stop for RWC-SO101 (6-DOF): broadcasts TORQUE_ENABLE=0 to all 6 servos and revokes the control lease. Bypasses rate limit and queue.".to_owned(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {"reason": {"type": "string", "description": "Optional stop reason"}},
+                "additionalProperties": false
+            }),
+            read_only: true,
+            urgent: true,
+        },
+    ];
+
+    if read_only {
+        return tools;
+    }
+
+    tools.push(ToolSpec {
+        name: "move_joints".to_owned(),
+        description: "Move the 6-DOF RWC-SO101 arm to target joint angles [shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_roll, gripper] (deg) via rate-limited SYNC_WRITE (<= 16 deg/s slew cap).".to_owned(),
+        input_schema: json!({
+            "type": "object",
+            "required": ["q_deg"],
+            "properties": {
+                "q_deg": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "minItems": SO101_DOF,
+                    "maxItems": SO101_DOF
+                }
+            },
+            "additionalProperties": false
+        }),
+        read_only: false,
+        urgent: false,
+    });
+
+    tools.push(ToolSpec {
+        name: "set_gripper".to_owned(),
+        description: "Command RWC-SO101 gripper servo (ID 6) target angle in [-10, 100] deg with Max_Torque=500 and Protection_Current=250 burnout protection.".to_owned(),
+        input_schema: json!({
+            "type": "object",
+            "required": ["angle_deg"],
+            "properties": {
+                "angle_deg": {"type": "number", "minimum": SO101_JOINT_LIMITS_DEG[5].0, "maximum": SO101_JOINT_LIMITS_DEG[5].1}
+            },
+            "additionalProperties": false
+        }),
+        read_only: false,
+        urgent: false,
+    });
+
+    tools.push(ToolSpec {
+        name: "record_trial".to_owned(),
+        description: "Execute a bounded 6-DOF RWC-SO101 trial move and return structured rwc.organ_trial.v1 telemetry (optionally writing to out_path).".to_owned(),
+        input_schema: json!({
+            "type": "object",
+            "required": ["q_deg"],
+            "properties": {
+                "q_deg": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "minItems": SO101_DOF,
+                    "maxItems": SO101_DOF
+                },
+                "generation": {"type": "integer", "minimum": 1, "default": 1},
+                "outcome": {
+                    "type": "string",
+                    "enum": ["pass", "slip", "too_wide", "too_narrow", "flex_deflection", "layer_snap", "collision"],
+                    "default": "pass"
+                },
+                "out_path": {"type": "string"}
+            },
+            "additionalProperties": false
+        }),
+        read_only: false,
+        urgent: false,
+    });
+
+    tools.push(ToolSpec {
+        name: "resume".to_owned(),
+        description: "Arm RWC-SO101 (6-DOF) via ControlLease + SafetyRamp (ZeroTorque -> DampedHold -> Active, 0.000 deg jump) or clear E-STOP (requires confirmed=true).".to_owned(),
+        input_schema: json!({
+            "type": "object",
+            "required": ["confirmed"],
+            "properties": {
+                "confirmed": {"type": "boolean"}
+            },
+            "additionalProperties": false
+        }),
+        read_only: false,
+        urgent: false,
+    });
+
+    tools
+}
+
 pub struct McpConfig {
     pub read_only: bool,
     pub mode: PermissionMode,
@@ -308,6 +456,23 @@ pub struct McpServer {
     initialized: bool,
     last_port_sig: String,
     audit: Option<AuditLogger>,
+    so101_ctrl: Option<FeetechLiveController<VirtualFeetechBus>>,
+    so101_last_outcome: OrganTrialOutcome,
+    so101_last_generation: u32,
+}
+
+fn build_so101_sim_controller(
+    profile: RobotProfile,
+) -> Option<FeetechLiveController<VirtualFeetechBus>> {
+    if profile != RobotProfile::So101 {
+        return None;
+    }
+    FeetechLiveController::new(
+        VirtualFeetechBus::new(ServoProfile::So101Follower),
+        false,
+        FeetechLiveConfig::default(),
+    )
+    .ok()
 }
 
 impl McpServer {
@@ -328,6 +493,7 @@ impl McpServer {
             });
         let sig = port_signature(&handle.snapshot());
         let bucket = TokenBucket::new(cfg.burst_capacity, cfg.refill_per_sec);
+        let so101_ctrl = build_so101_sim_controller(cfg.profile);
         Self {
             handle,
             cfg,
@@ -335,6 +501,9 @@ impl McpServer {
             initialized: false,
             last_port_sig: sig,
             audit,
+            so101_ctrl,
+            so101_last_outcome: OrganTrialOutcome::Pass,
+            so101_last_generation: 1,
         }
     }
 
@@ -346,6 +515,7 @@ impl McpServer {
         };
         let sig = port_signature(&handle.snapshot());
         let bucket = TokenBucket::new(cfg.burst_capacity, cfg.refill_per_sec);
+        let so101_ctrl = build_so101_sim_controller(cfg.profile);
         Ok(Self {
             handle,
             cfg,
@@ -353,6 +523,9 @@ impl McpServer {
             initialized: false,
             last_port_sig: sig,
             audit,
+            so101_ctrl,
+            so101_last_outcome: OrganTrialOutcome::Pass,
+            so101_last_generation: 1,
         })
     }
 
@@ -421,7 +594,7 @@ impl McpServer {
     }
 
     pub fn poll_tools_changed(&mut self) -> Option<Value> {
-        if !self.initialized {
+        if !self.initialized || self.cfg.profile == RobotProfile::So101 {
             return None;
         }
         let sig = port_signature(&self.handle.snapshot());
@@ -529,7 +702,7 @@ impl McpServer {
                 let snap = self.handle.snapshot();
                 self.last_port_sig = port_signature(&snap);
                 let ro = self.cfg.effective_mode() == PermissionMode::ReadOnly;
-                let tools: Vec<Value> = dynamic_tool_schemas(&snap, ro)
+                let tools: Vec<Value> = profile_tool_schemas(self.cfg.profile, &snap, ro)
                     .into_iter()
                     .map(|t| {
                         json!({
@@ -547,7 +720,25 @@ impl McpServer {
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let (body, is_err) = self.dispatch_tool(name, &args);
+                if self.cfg.profile == RobotProfile::So101 && !SO101_MCP_TOOL_NAMES.contains(&name)
+                {
+                    let msg = format!(
+                        "tool '{name}' is not available under profile 'so101' (RWC-SO101 6-DOF only)"
+                    );
+                    self.log_audit(name, false, &msg, None, None, false, "code=E_PROFILE");
+                    return id.map(|mid| {
+                        json!({
+                            "jsonrpc": "2.0",
+                            "id": mid,
+                            "error": {"code": -32602, "message": msg}
+                        })
+                    });
+                }
+                let (body, is_err) = if self.cfg.profile == RobotProfile::So101 {
+                    self.dispatch_so101_tool(name, &args)
+                } else {
+                    self.dispatch_tool(name, &args)
+                };
                 id.map(|mid| {
                     reply_ok(
                         mid,
@@ -672,6 +863,400 @@ impl McpServer {
             &format!("code={}", outcome.code),
         );
         (serde_json::to_value(outcome).unwrap_or(Value::Null), is_err)
+    }
+
+    fn dispatch_so101_tool(&mut self, name: &str, args: &Value) -> (Value, bool) {
+        // Urgent safety path: unconditionally bypasses rate limit and permission mode.
+        if name == "stop_all" {
+            let reason = redact_secrets(
+                args.get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("mcp_so101_stop_all"),
+            );
+            let _ = self.handle.call(ControlCommand::StopAll {
+                reason: reason.clone(),
+            });
+            let all_disabled = match self.so101_ctrl.as_mut() {
+                Some(ctrl) => ctrl.emergency_stop(&reason).unwrap_or(false),
+                None => false,
+            };
+            self.log_audit(
+                name,
+                all_disabled,
+                &reason,
+                None,
+                None,
+                true,
+                if all_disabled {
+                    "code=OK"
+                } else {
+                    "code=E_ESTOP"
+                },
+            );
+            return (
+                json!({
+                    "ok": all_disabled,
+                    "profile": RobotProfile::So101.as_str(),
+                    "robot": RobotProfile::So101.display_name(),
+                    "all_torque_disabled": all_disabled,
+                    "reason": reason
+                }),
+                !all_disabled,
+            );
+        }
+
+        if !self.bucket.try_take(1.0) {
+            let msg = "rate limit exceeded; stop_all always bypasses";
+            self.log_audit(name, false, msg, None, None, false, "code=E_RATE");
+            return (json!({"ok": false, "code": "E_RATE", "message": msg}), true);
+        }
+
+        match name {
+            "get_state" => {
+                let snap = self.handle.snapshot();
+                let payload = match self.so101_ctrl.as_mut() {
+                    Some(ctrl) => {
+                        let q = ctrl.poll_telemetry().unwrap_or_else(|_| ctrl.last_q_deg());
+                        json!({
+                            "ok": true,
+                            "profile": RobotProfile::So101.as_str(),
+                            "robot": RobotProfile::So101.display_name(),
+                            "robot_type": RobotProfile::So101.lerobot_robot_type(),
+                            "dof": SO101_DOF,
+                            "joint_names": SO101_JOINT_NAMES,
+                            "joints_deg": q,
+                            "simulation": ctrl.is_simulation(),
+                            "armed": ctrl.is_armed(),
+                            "estopped": ctrl.is_estopped(),
+                            "ramp_state": format!("{:?}", ctrl.ramp_state()),
+                            "lease_owner": ctrl.lease_owner().as_str(),
+                            "max_slew_deg_s": ctrl.config().max_slew_deg_s,
+                            "gripper_protection": ctrl.gripper_protection(),
+                            "samples_recorded": ctrl.samples().len(),
+                            "loop_hz": snap.metrics.actual_hz
+                        })
+                    }
+                    None => {
+                        json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"})
+                    }
+                };
+                self.log_audit(name, true, "ok", None, None, false, "so101_read_only");
+                return (payload, false);
+            }
+            "get_health" => {
+                let payload = match self.so101_ctrl.as_ref() {
+                    Some(ctrl) => json!({
+                        "ok": true,
+                        "profile": RobotProfile::So101.as_str(),
+                        "robot": RobotProfile::So101.display_name(),
+                        "transport": ctrl.driver().bus().name(),
+                        "simulation": ctrl.is_simulation(),
+                        "serial_feature_compiled": serial_feature_compiled(),
+                        "gripper_limits": {
+                            "max_torque_limit": SO101_GRIPPER_MAX_TORQUE_LIMIT,
+                            "protection_current": SO101_GRIPPER_PROTECTION_CURRENT
+                        },
+                        "gripper_protection_verified": ctrl.gripper_protection().is_some_and(|r| r.verified),
+                        "max_slew_deg_s": SO101_MAX_SLEW_DEG_S,
+                        "armed": ctrl.is_armed(),
+                        "estopped": ctrl.is_estopped(),
+                        "note": "verified on virtual Feetech bus / loopback; physical desk servo field test pending"
+                    }),
+                    None => {
+                        json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"})
+                    }
+                };
+                self.log_audit(name, true, "ok", None, None, false, "so101_read_only");
+                return (payload, false);
+            }
+            "get_trial_telemetry" => {
+                let payload = match self.so101_ctrl.as_ref() {
+                    Some(ctrl) => {
+                        let trial = ctrl.build_organ_trial(
+                            self.so101_last_generation,
+                            self.so101_last_outcome,
+                            Vec::new(),
+                        );
+                        serde_json::to_value(trial).unwrap_or(Value::Null)
+                    }
+                    None => {
+                        json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"})
+                    }
+                };
+                self.log_audit(name, true, "ok", None, None, false, "so101_read_only");
+                return (payload, false);
+            }
+            _ => {}
+        }
+
+        let is_sim = self
+            .so101_ctrl
+            .as_ref()
+            .map_or(true, FeetechLiveController::is_simulation);
+        if let Err(deny_msg) = self.cfg.effective_mode().check_mutation(name, is_sim) {
+            let safe_msg = redact_secrets(&deny_msg);
+            self.log_audit(
+                name,
+                false,
+                &safe_msg,
+                None,
+                None,
+                false,
+                "code=E_PERMISSION",
+            );
+            return (
+                json!({"ok": false, "code": "E_PERMISSION", "message": safe_msg}),
+                true,
+            );
+        }
+
+        match name {
+            "resume" => {
+                let confirmed = args
+                    .get("confirmed")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                if !confirmed {
+                    let msg = "resume requires confirmed=true";
+                    self.log_audit(name, false, msg, None, None, false, "code=E_CONFIRM");
+                    return (
+                        json!({"ok": false, "code": "E_CONFIRM", "message": msg}),
+                        true,
+                    );
+                }
+                let res = match self.so101_ctrl.as_mut() {
+                    Some(ctrl) => ctrl.resume_from_estop(ControlSource::Mcp, true),
+                    None => {
+                        return (
+                            json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"}),
+                            true,
+                        );
+                    }
+                };
+                match res {
+                    Ok(receipt) => {
+                        self.log_audit(name, true, "armed", None, None, false, "code=OK");
+                        (json!({"ok": true, "code": "OK", "receipt": receipt}), false)
+                    }
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        self.log_audit(name, false, &safe, None, None, false, "code=E_STATE");
+                        (
+                            json!({"ok": false, "code": "E_STATE", "message": safe}),
+                            true,
+                        )
+                    }
+                }
+            }
+            "move_joints" => {
+                let target = match parse_so101_q_deg(args) {
+                    Ok(q) => q,
+                    Err(msg) => {
+                        self.log_audit(name, false, &msg, None, None, false, "code=E_PAYLOAD");
+                        return (
+                            json!({"ok": false, "code": "E_PAYLOAD", "message": msg}),
+                            true,
+                        );
+                    }
+                };
+                let res = match self.so101_ctrl.as_mut() {
+                    Some(ctrl) => ctrl.move_joints_deg(ControlSource::Mcp, target),
+                    None => {
+                        return (
+                            json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"}),
+                            true,
+                        );
+                    }
+                };
+                match res {
+                    Ok(rep) => {
+                        self.log_audit(
+                            name,
+                            true,
+                            "ok",
+                            Some(rep.slew_capped_deg_s),
+                            None,
+                            false,
+                            "code=OK",
+                        );
+                        (json!({"ok": true, "code": "OK", "move": rep}), false)
+                    }
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        self.log_audit(name, false, &safe, None, None, false, "code=E_STATE");
+                        (
+                            json!({"ok": false, "code": "E_STATE", "message": safe}),
+                            true,
+                        )
+                    }
+                }
+            }
+            "set_gripper" => {
+                let Some(angle) = args.get("angle_deg").and_then(Value::as_f64) else {
+                    let msg = "set_gripper requires numeric angle_deg";
+                    self.log_audit(name, false, msg, None, None, false, "code=E_PAYLOAD");
+                    return (
+                        json!({"ok": false, "code": "E_PAYLOAD", "message": msg}),
+                        true,
+                    );
+                };
+                let res = match self.so101_ctrl.as_mut() {
+                    Some(ctrl) => {
+                        let q = ctrl.last_q_deg();
+                        let target = [
+                            q[0] as f32,
+                            q[1] as f32,
+                            q[2] as f32,
+                            q[3] as f32,
+                            q[4] as f32,
+                            angle as f32,
+                        ];
+                        ctrl.move_joints_deg(ControlSource::Mcp, target)
+                    }
+                    None => {
+                        return (
+                            json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"}),
+                            true,
+                        );
+                    }
+                };
+                match res {
+                    Ok(rep) => {
+                        self.log_audit(
+                            name,
+                            true,
+                            "ok",
+                            Some(rep.slew_capped_deg_s),
+                            None,
+                            false,
+                            "code=OK",
+                        );
+                        (json!({"ok": true, "code": "OK", "move": rep}), false)
+                    }
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        self.log_audit(name, false, &safe, None, None, false, "code=E_STATE");
+                        (
+                            json!({"ok": false, "code": "E_STATE", "message": safe}),
+                            true,
+                        )
+                    }
+                }
+            }
+            "record_trial" => {
+                let target = match parse_so101_q_deg(args) {
+                    Ok(q) => q,
+                    Err(msg) => {
+                        self.log_audit(name, false, &msg, None, None, false, "code=E_PAYLOAD");
+                        return (
+                            json!({"ok": false, "code": "E_PAYLOAD", "message": msg}),
+                            true,
+                        );
+                    }
+                };
+                let generation = args
+                    .get("generation")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1)
+                    .clamp(1, u64::from(u32::MAX)) as u32;
+                let outcome = parse_organ_trial_outcome(
+                    args.get("outcome")
+                        .and_then(Value::as_str)
+                        .unwrap_or("pass"),
+                );
+                let out_path = args.get("out_path").and_then(Value::as_str);
+
+                let res = match self.so101_ctrl.as_mut() {
+                    Some(ctrl) => {
+                        ctrl.reset_trial_telemetry();
+                        match ctrl.move_joints_deg(ControlSource::Mcp, target) {
+                            Ok(mv) => {
+                                let trial_res = if let Some(p) = out_path {
+                                    ctrl.write_organ_trial_json(
+                                        std::path::Path::new(p),
+                                        generation,
+                                        outcome,
+                                        Vec::new(),
+                                    )
+                                } else {
+                                    Ok(ctrl.build_organ_trial(generation, outcome, Vec::new()))
+                                };
+                                trial_res.map(|t| (mv, t))
+                            }
+                            Err(e) => Err(e),
+                        }
+                    }
+                    None => {
+                        return (
+                            json!({"ok": false, "code": "E_INTERNAL", "message": "SO-101 controller unavailable"}),
+                            true,
+                        );
+                    }
+                };
+                match res {
+                    Ok((mv, trial)) => {
+                        self.so101_last_generation = generation;
+                        self.so101_last_outcome = outcome;
+                        self.log_audit(
+                            name,
+                            true,
+                            "ok",
+                            Some(mv.slew_capped_deg_s),
+                            None,
+                            false,
+                            "code=OK",
+                        );
+                        (
+                            json!({"ok": true, "code": "OK", "move": mv, "trial": trial}),
+                            false,
+                        )
+                    }
+                    Err(e) => {
+                        let safe = redact_secrets(&e.to_string());
+                        self.log_audit(name, false, &safe, None, None, false, "code=E_STATE");
+                        (
+                            json!({"ok": false, "code": "E_STATE", "message": safe}),
+                            true,
+                        )
+                    }
+                }
+            }
+            _ => (
+                json!({"ok": false, "code": "E_UNKNOWN", "message": format!("unknown SO-101 tool '{name}'")}),
+                true,
+            ),
+        }
+    }
+}
+
+fn parse_so101_q_deg(args: &Value) -> Result<[f32; SO101_DOF], String> {
+    let arr = args
+        .get("q_deg")
+        .and_then(Value::as_array)
+        .ok_or("missing q_deg array")?;
+    if arr.len() != SO101_DOF {
+        return Err(format!("q_deg must have exactly {SO101_DOF} numbers"));
+    }
+    let mut out = [0.0f32; SO101_DOF];
+    for (i, v) in arr.iter().enumerate() {
+        let num = v.as_f64().ok_or("q_deg entries must be finite numbers")?;
+        if !num.is_finite() {
+            return Err("q_deg entries must be finite numbers".to_owned());
+        }
+        out[i] = num as f32;
+    }
+    Ok(out)
+}
+
+fn parse_organ_trial_outcome(raw: &str) -> OrganTrialOutcome {
+    match raw {
+        "slip" => OrganTrialOutcome::Slip,
+        "too_wide" => OrganTrialOutcome::TooWide,
+        "too_narrow" => OrganTrialOutcome::TooNarrow,
+        "flex_deflection" => OrganTrialOutcome::FlexDeflection,
+        "layer_snap" => OrganTrialOutcome::LayerSnap,
+        "collision" => OrganTrialOutcome::Collision,
+        _ => OrganTrialOutcome::Pass,
     }
 }
 
@@ -1362,5 +1947,136 @@ mod tests {
         assert_eq!(entries[1].clamped_force_n, Some(8.0));
         assert_eq!(entries[2].tool, "stop_all");
         assert!(entries[2].estop);
+    }
+
+    #[test]
+    fn mcp_so101_profile_isolates_tools_and_rejects_h1a_calls_with_jsonrpc_error() {
+        let rt = make_runtime();
+        let h = rt.handle();
+        let mut srv = McpServer::new(
+            h.clone(),
+            McpConfig {
+                profile: RobotProfile::So101,
+                mode: PermissionMode::SimOnly,
+                ..McpConfig::default()
+            },
+        );
+
+        let init = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+        );
+        let init_str = init[0].to_string();
+        assert!(init_str.contains("RWC-SO101 (6-DOF)"), "{init_str}");
+        assert!(
+            !init_str.contains("RWC-H1A"),
+            "H1A leaked in SO-101 init: {init_str}"
+        );
+
+        let list = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
+        let names: Vec<&str> = list[0]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                "get_state",
+                "get_health",
+                "get_trial_telemetry",
+                "stop_all",
+                "move_joints",
+                "set_gripper",
+                "record_trial",
+                "resume"
+            ]
+        );
+        for forbidden in [
+            "drive_base",
+            "move_base",
+            "look_at",
+            "set_head",
+            "set_face",
+            "move_arm",
+            "nudge_tcp",
+            "track_target",
+            "list_ports",
+            "grip_until_force",
+            "get_scene_objects",
+            "reset_scene",
+        ] {
+            assert!(
+                !names.contains(&forbidden),
+                "H1A tool '{forbidden}' leaked into so101 tools/list"
+            );
+            let call = json!({
+                "jsonrpc": "2.0",
+                "id": 99,
+                "method": "tools/call",
+                "params": {"name": forbidden, "arguments": {}}
+            });
+            let reply = srv.handle_raw_line(&call.to_string());
+            assert_eq!(
+                reply[0]["error"]["code"], -32602,
+                "expected JSON-RPC error -32602 for H1A tool '{forbidden}', got {}",
+                reply[0]
+            );
+        }
+
+        // get_state under so101 carries RWC-SO101 (6-DOF) and zero RWC-H1A bleed.
+        let st = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_state"}}"#,
+        );
+        assert_eq!(st[0]["result"]["isError"], false);
+        let st_txt = st[0]["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(st_txt.contains("RWC-SO101 (6-DOF)"), "{st_txt}");
+        assert!(!st_txt.contains("RWC-H1A"), "{st_txt}");
+
+        // Arm via resume(confirmed=true), move 6 joints, capture trial telemetry, and E-STOP.
+        let res = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"resume","arguments":{"confirmed":true}}}"#,
+        );
+        assert_eq!(res[0]["result"]["isError"], false);
+
+        let tr = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"record_trial","arguments":{"q_deg":[10,-8,12,-5,6,25],"generation":1,"outcome":"pass"}}}"#,
+        );
+        assert_eq!(tr[0]["result"]["isError"], false);
+        let tr_body: Value =
+            serde_json::from_str(tr[0]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(tr_body["trial"]["schema"], "rwc.organ_trial.v1");
+        assert_eq!(tr_body["trial"]["status"], "synthetic_demo");
+        assert_eq!(tr_body["trial"]["gripper_protection_verified"], true);
+
+        let stop = srv.handle_raw_line(
+            r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"stop_all","arguments":{"reason":"so101_test"}}}"#,
+        );
+        assert_eq!(stop[0]["result"]["isError"], false);
+        let stop_body: Value =
+            serde_json::from_str(stop[0]["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(stop_body["all_torque_disabled"], true);
+
+        // Read-only SO-101 exposes strictly the 4 safe inspection/stop tools.
+        let mut ro_srv = McpServer::new(
+            h,
+            McpConfig {
+                profile: RobotProfile::So101,
+                read_only: true,
+                ..McpConfig::default()
+            },
+        );
+        let ro_list = ro_srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":7,"method":"tools/list"}"#);
+        let ro_names: Vec<&str> = ro_list[0]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ro_names,
+            vec!["get_state", "get_health", "get_trial_telemetry", "stop_all"]
+        );
     }
 }

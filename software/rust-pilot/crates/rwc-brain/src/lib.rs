@@ -61,8 +61,8 @@ pub use lerobot::{
 };
 pub use loopback::{run_brain_loopback_smoke, BrainLoopbackReport};
 pub use mcp::{
-    dynamic_tool_schemas, parse_tool_command, McpConfig, McpServer, TokenBucket, MAX_REQUEST_BYTES,
-    SUPPORTED_MCP_VERSIONS,
+    dynamic_tool_schemas, parse_tool_command, profile_tool_schemas, McpConfig, McpServer,
+    TokenBucket, MAX_REQUEST_BYTES, SO101_MCP_TOOL_NAMES, SUPPORTED_MCP_VERSIONS,
 };
 pub use openpi::{
     run_openpi_loopback_smoke, OpenPiClient, OpenPiError, OpenPiImageRgb, OpenPiInferenceResult,
@@ -78,12 +78,12 @@ pub use policy::{
     DEFAULT_MAX_RELATIVE_TARGET_DEG, DEFAULT_POLICY_TIMEOUT_MS, DEFAULT_POLICY_URL,
 };
 pub use skydive::{
-    format_status_ribbon, key_to_command, KeyBinding, OverlayPalette, OverlaySpec, SkydiveBridge,
-    KEYMAP, STUDIO_PALETTE,
+    format_status_ribbon, format_status_ribbon_for_profile, key_to_command, KeyBinding,
+    OverlayPalette, OverlaySpec, SkydiveBridge, KEYMAP, STUDIO_PALETTE,
 };
 pub use so101::{
     encode_and_verify_so101_openpi_obs, export_so101_lerobot_v3, run_sim_so101_bench,
-    So101BenchReport, So101LeRobotExportSummary,
+    run_sim_so101_bench_with_trial, So101BenchReport, So101LeRobotExportSummary,
 };
 pub use terra::{
     OpenAiTerraBackend, UreqTlsPoster, DEFAULT_TERRA_BASE_URL, DEFAULT_TERRA_CONNECT_TIMEOUT,
