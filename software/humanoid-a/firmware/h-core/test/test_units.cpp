@@ -1390,6 +1390,344 @@ void test_ina219_telemetry_and_fallback() {
   for (int k = 0; k < 110; ++k) { hal.fake_ms += 10; core.tick(); }
   CHECK(core.ina219_ok() && (core.safe_bits() & 4u) != 0, "INA219 持续 1 s 读到 9.6 V 触发 S_BATT 保护停止");
 }
+
+void test_power_current_guard() {
+  const uint8_t* arm_img = nullptr;
+  const uint8_t* base_img = nullptr;
+  for (const auto& v : vec::ID_VECS) {
+    if (!std::strcmp(v.key, "arm-h1a")) arm_img = v.img;
+    if (!std::strcmp(v.key, "base-h1a")) base_img = v.img;
+  }
+  CHECK(arm_img != nullptr && base_img != nullptr, "POWER-001 测试找到 arm-h1a 与 base-h1a 识别向量");
+  if (!arm_img || !base_img) return;
+
+  struct PowerHal : SimHal {
+    std::vector<uint8_t> rx_in;
+    std::vector<std::vector<uint8_t>> frames;
+    std::vector<uint8_t> cur;
+    size_t host_read(uint8_t* buf, size_t max) override {
+      size_t n = rx_in.size() < max ? rx_in.size() : max;
+      if (n) { std::memcpy(buf, rx_in.data(), n); rx_in.erase(rx_in.begin(), rx_in.begin() + static_cast<ptrdiff_t>(n)); }
+      return n;
+    }
+    void host_write(const uint8_t* b, size_t n) override {
+      for (size_t i = 0; i < n; ++i) {
+        if (b[i] == 0) { frames.push_back(cur); cur.clear(); }
+        else cur.push_back(b[i]);
+      }
+    }
+    void push_frame(uint8_t type, uint16_t seq, const mp::Writer& w) {
+      uint8_t wire[rwc::MAX_FRAME + 32];
+      size_t m = rwc::frame_build(type, rwc::F_ACK_REQ, seq, 0, w.data(), w.size(), wire, sizeof(wire));
+      rx_in.insert(rx_in.end(), wire, wire + m);
+    }
+    void push_resume(uint16_t seq) {
+      uint8_t pl[64];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(2); w.kv("caller", "human"); w.kv("op", "resume");
+      push_frame(rwc::PORT_CTRL, seq, w);
+    }
+    void push_move_arm(uint16_t seq, const char* call_id, double s1_deg, double speed_deg_s) {
+      uint8_t pl[256];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(5);
+      w.kvi("port", 1);
+      w.kv("action", "move_joints");
+      w.kv("caller", "human");
+      w.kv("call_id", call_id);
+      w.str("args");
+      w.map(7);
+      w.kv("s1", s1_deg); w.kv("s2", -6.0); w.kv("s3", 40.0); w.kv("s4", -40.0); w.kv("s5", 0.0);
+      w.kv("speed", speed_deg_s); w.kvi("duration_ms", 0);
+      push_frame(rwc::INVOKE, seq, w);
+    }
+    void push_base_vel(uint16_t seq, const char* call_id, double vx_mm_s) {
+      uint8_t pl[256];
+      mp::Writer w(pl, sizeof(pl));
+      w.map(5);
+      w.kvi("port", 3);
+      w.kv("action", "set_velocity");
+      w.kv("caller", "human");
+      w.kv("call_id", call_id);
+      w.str("args");
+      w.map(5);
+      w.kv("vx", vx_mm_s); w.kv("vy", 0.0); w.kv("wz", 0.0); w.kv("accel", 400.0); w.kv("ttl_ms", 500.0);
+      push_frame(rwc::INVOKE, seq, w);
+    }
+    int count_event(const char* name, const char* sev = nullptr, const char* cause = nullptr) const {
+      int cnt = 0;
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::EVENT || !d.parse(pl, h.len)) continue;
+        if (!mp::Doc::is_str(d.get(d.root(), "event"), name)) continue;
+        if (sev && !mp::Doc::is_str(d.get(d.root(), "severity"), sev)) continue;
+        if (cause) {
+          const mp::Val* dm = d.get(d.root(), "data");
+          if (!dm || !mp::Doc::is_str(d.get(dm, "cause"), cause)) continue;
+        }
+        ++cnt;
+      }
+      return cnt;
+    }
+    bool has_reply(uint8_t type, uint16_t ref, int64_t code) const {
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != type || h.ref != ref || !d.parse(pl, h.len)) continue;
+        const mp::Val* c = d.get(d.root(), "code");
+        if (c && c->t == mp::T::Int && c->i == code) return true;
+      }
+      return false;
+    }
+    bool has_action_done(const char* call_id, const char* status, int64_t code) const {
+      for (const auto& f : frames) {
+        uint8_t dec[rwc::MAX_FRAME + 8];
+        size_t dn = 0;
+        rwc::FrameHdr h{};
+        const uint8_t* pl = nullptr;
+        static mp::Doc d;
+        if (!rwc::cobs_decode(f.data(), f.size(), dec, sizeof(dec), &dn)) continue;
+        if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::ACTION_DONE || !d.parse(pl, h.len)) continue;
+        const mp::Val* c = d.get(d.root(), "code");
+        if (mp::Doc::is_str(d.get(d.root(), "call_id"), call_id) &&
+            mp::Doc::is_str(d.get(d.root(), "status"), status) && c && c->t == mp::T::Int && c->i == code)
+          return true;
+      }
+      return false;
+    }
+  } hal;
+
+  hal.use_fake_clock = true;
+  hal.vb = 11.8f;
+  hal.ina219_present = true;
+  hal.ina219_bus_mv = 11800;
+  hal.ina219_current_ma = 4000;
+  rwc::Core core(hal);
+  core.host_timeout_ms = 60000;
+  rwc::CoreTest::set_hello(core, true);
+  hal.attach(1, "arm-h1a", arm_img);
+  hal.attach(3, "base-h1a", base_img);
+
+  auto step_ms = [&](uint32_t ms) {
+    for (uint32_t t = 0; t < ms; t += 10) {
+      hal.fake_ms += 10;
+      hal.step(0.01f);
+      core.poll();
+      core.tick();
+    }
+  };
+  auto query_core = [&](bool& has_derated, std::vector<std::string>& safe_out) {
+    hal.frames.clear();
+    rwc::CoreTest::list_ports(core, 99);
+    if (hal.frames.empty()) return false;
+    uint8_t dec[rwc::MAX_FRAME + 8];
+    size_t dn = 0;
+    rwc::FrameHdr h{};
+    const uint8_t* pl = nullptr;
+    static mp::Doc d;
+    if (!rwc::cobs_decode(hal.frames.back().data(), hal.frames.back().size(), dec, sizeof(dec), &dn)) return false;
+    if (!rwc::frame_parse(dec, dn, h, pl) || h.type != rwc::PORTS || !d.parse(pl, h.len)) return false;
+    const mp::Val* cm = d.get(d.root(), "core");
+    if (!cm || cm->t != mp::T::Map) return false;
+    const mp::Val* pd = d.get(cm, "power_derated");
+    has_derated = pd && pd->t == mp::T::Bool && pd->i != 0;
+    safe_out.clear();
+    const mp::Val* ss = d.get(cm, "safe_stop");
+    if (ss && ss->t == mp::T::Arr) {
+      for (uint32_t k = 0; k < ss->n; ++k) {
+        const mp::Val* el = d.child(ss, k);
+        if (el && el->t == mp::T::Str) safe_out.emplace_back(reinterpret_cast<const char*>(el->p), el->n);
+      }
+    }
+    return true;
+  };
+
+  step_ms(1200);
+  CHECK(core.port(1).st == rwc::PState::Ready && core.port(3).st == rwc::PState::Ready, "臂与底盘就绪");
+
+  // 1. 正常 < 15 A（含 14.995 A 边界与 -3 A 充电电流）长期运行不误触发
+  hal.frames.clear();
+  hal.ina219_current_ma = 14995;
+  step_ms(6000);
+  CHECK(!core.power_derated() && core.safe_bits() == 0 && hal.count_event("power_thermal_warn") == 0,
+        "14.995 A 持续 6 s 不触发热降速或过流停机");
+  hal.ina219_current_ma = -3000;
+  step_ms(6000);
+  CHECK(!core.power_derated() && core.safe_bits() == 0, "-3.0 A 充电反向电流不误触发保护");
+
+  // 2. 短时瞬态（>= 15 A 但 < 25 A 且持续 < 5 s）反复冲击不得误触发热降速
+  for (int k = 0; k < 5; ++k) {
+    hal.ina219_current_ma = 22000;
+    step_ms(900);                                            // < 1 s 瞬态
+    hal.ina219_current_ma = 5000;
+    step_ms(200);
+  }
+  hal.ina219_current_ma = 18000;
+  step_ms(4800);                                             // 4.8 s < 5.0 s
+  hal.ina219_current_ma = 8000;
+  step_ms(200);
+  CHECK(!core.power_derated() && core.safe_bits() == 0 && hal.count_event("power_thermal_warn") == 0,
+        "短时瞬态（< 1 s 与 4.8 s）不得误触发 15 A 热稳态降速");
+
+  // 3. 持续 >= 15,000 mA 达 5.0 s -> 触发热降速（50% 速度）+ 告警事件 + LIST_PORTS power_derated=true
+  hal.frames.clear();
+  hal.ina219_current_ma = 15000;
+  step_ms(4900);
+  CHECK(!core.power_derated() && hal.count_event("power_thermal_warn") == 0, "15.0 A 持续 4.9 s 尚未触发热降速");
+  step_ms(300);
+  CHECK(core.power_derated() && core.safe_bits() == 0, "15.0 A 持续 >= 5.0 s 触发热降速且不进 safe_stop");
+  CHECK(hal.count_event("power_thermal_warn", "warning") == 1, "power_thermal_warn 告警仅发一次");
+  bool has_derated = false;
+  std::vector<std::string> safe_names;
+  CHECK(query_core(has_derated, safe_names) && has_derated && safe_names.empty(),
+        "LIST_PORTS 在热降速期间上报 core.power_derated=true 且 safe_stop 为空");
+
+  // 验证热降速实际生效：底盘指令 120 mm/s（ttl_max 钳至 500 ms，400 ms 内处于匀速段）应被限制在 60 mm/s，且臂轨迹按 0.5x 推进
+  hal.frames.clear();
+  hal.push_base_vel(101, "bv_derate", 120.0);
+  step_ms(400);
+  CHECK(std::fabs(core.port(3).v[0] - 60.0f) < 2.0f,
+        "热降速期间底盘 120 mm/s 指令被限至 60 mm/s（实际 %.2f）", static_cast<double>(core.port(3).v[0]));
+
+  hal.push_move_arm(102, "arm_derate", 60.0, 45.0);
+  step_ms(20);
+  const float tt_before = core.port(1).tt;
+  step_ms(400);                                              // 400 ms 真实时间 -> 应推进 200 ms 轨迹时间
+  const float dt_prog = core.port(1).tt - tt_before;
+  CHECK(core.port(1).moving && std::fabs(dt_prog - 0.20f) < 0.03f,
+        "热降速期间臂轨迹 400 ms 实际推进 ~200 ms（实际 %.3f s）", static_cast<double>(dt_prog));
+
+  // 滞回测试：14.0 A（> 13.0 A 解除线）保持热降速；降至 13.0 A 解除并恢复 100% 速度
+  hal.frames.clear();
+  hal.ina219_current_ma = 14000;
+  step_ms(1500);
+  CHECK(core.power_derated() && hal.count_event("power_thermal_clear") == 0, "14.0 A 处于滞回带内保持热降速");
+  hal.ina219_current_ma = 13000;
+  step_ms(200);
+  CHECK(!core.power_derated() && hal.count_event("power_thermal_clear", "info") == 1,
+        "13.0 A 解除热降速并发 power_thermal_clear");
+  CHECK(query_core(has_derated, safe_names) && !has_derated, "解除热降速后 LIST_PORTS 省略 power_derated");
+  step_ms(2500);                                             // 等臂和底盘先完成/超时停稳
+
+  // INA219 离线回退：热降速状态下 NACK 优雅清除热降速且不误进 safe_stop
+  hal.ina219_current_ma = 16000;
+  step_ms(5200);
+  CHECK(core.power_derated(), "再次进入热降速以验证 NACK 清理");
+  hal.ina219_present = false;
+  step_ms(150);
+  CHECK(!core.ina219_ok() && !core.power_derated() && core.safe_bits() == 0, "INA219 NACK 清除热降速且不误停机");
+  hal.ina219_present = true;
+  hal.ina219_current_ma = 4000;
+  step_ms(150);
+
+  // 4. 峰值 >= 25,000 mA（25 A Pi 5 UVLO 防掉电上限）：立即停机、保持手臂力矩、中止在飞动作并报 E_OVERCURRENT
+  hal.frames.clear();
+  hal.push_move_arm(103, "arm_peak", 90.0, 20.0);
+  step_ms(100);
+  CHECK(core.port(1).run.active && core.port(1).moving, "在飞手臂动作启动");
+  hal.ina219_current_ma = 25000;
+  step_ms(120);                                              // 1 个 10 Hz INA219 周期内立即响应
+  CHECK((core.safe_bits() & 8u) != 0 && !core.port(1).output && !core.port(3).output,
+        "25.0 A 峰值立即置位 S_OVERCURRENT 并关闭各口输出");
+  CHECK(core.port(1).torque, "25.0 A 母线过流保护保持手臂力矩不坠臂");
+  CHECK(hal.has_action_done("arm_peak", "aborted", rwc::E_OVERCURRENT), "在飞动作被 E_OVERCURRENT 中止");
+  CHECK(hal.count_event("overcurrent", "critical") == 1 &&
+            hal.count_event("safe_stop", "critical", "overcurrent") == 1,
+        "25.0 A 触发 overcurrent + safe_stop(cause=overcurrent) 两个 critical 事件");
+  CHECK(query_core(has_derated, safe_names) && safe_names.size() == 1 && safe_names[0] == "overcurrent",
+        "LIST_PORTS.core.safe_stop 上报 [\"overcurrent\"]");
+
+  // 保护停期间拒绝新的带输出动作
+  hal.frames.clear();
+  hal.push_move_arm(104, "arm_blocked", 10.0, 20.0);
+  step_ms(30);
+  CHECK(hal.has_reply(rwc::INVOKE_ACK, 104, rwc::E_SAFE_STOP), "S_OVERCURRENT 期间新动作被 E_SAFE_STOP 拒绝");
+
+  // 5. 恢复门禁：电流仍 >= 20 A 拒绝 resume；确认窗口期间电流复升也拒绝；< 20 A 且确认后成功恢复
+  hal.frames.clear();
+  hal.ina219_current_ma = 21000;
+  hal.push_resume(105);
+  step_ms(30);
+  CHECK(hal.has_reply(rwc::ERROR, 105, rwc::E_SAFE_STOP), "母线电流 21 A (>= 20 A) 拒绝 resume");
+
+  hal.frames.clear();
+  hal.ina219_current_ma = 5000;
+  hal.push_resume(106);
+  step_ms(30);
+  CHECK(hal.count_event("confirm_requested") == 1, "电流降至 5 A 后 resume 发出 confirm_requested");
+  hal.ina219_current_ma = 20500;                             // 按确认键前电流复升
+  hal.confirm_hold = true;
+  step_ms(30);
+  hal.confirm_hold = false;
+  step_ms(30);
+  CHECK(hal.has_reply(rwc::ERROR, 106, rwc::E_SAFE_STOP) && (core.safe_bits() & 8u) != 0,
+        "确认键松开瞬间复检电流 >= 20 A 拒绝恢复并保持 S_OVERCURRENT");
+
+  // 并发 S_HOST 保护：resume 只清 S_OVERCURRENT，不得误清 S_HOST
+  hal.frames.clear();
+  hal.ina219_current_ma = 4000;
+  rwc::CoreTest::set_safe(core, static_cast<uint8_t>(core.safe_bits() | 1u));
+  hal.push_resume(107);
+  step_ms(30);
+  hal.confirm_hold = true;
+  step_ms(30);
+  hal.confirm_hold = false;
+  step_ms(30);
+  CHECK(core.safe_bits() == 1u && hal.has_reply(rwc::ERROR, 107, rwc::E_SAFE_STOP),
+        "resume 清除 S_OVERCURRENT 但保留并发 S_HOST");
+
+  // 正常恢复
+  rwc::CoreTest::set_safe(core, 8u);
+  hal.frames.clear();
+  hal.push_resume(108);
+  step_ms(30);
+  hal.confirm_hold = true;
+  step_ms(30);
+  hal.confirm_hold = false;
+  step_ms(50);
+  CHECK(core.safe_bits() == 0 && core.port(1).output && core.port(3).output &&
+            hal.has_reply(rwc::PORT_CTRL, 108, rwc::OK) && hal.count_event("resumed") == 1,
+        "电流恢复正常并按确认键后完整清除 S_OVERCURRENT 并恢复输出");
+
+  // 6. E-STOP 保持 O(1) 最高优先级（即使已处 S_OVERCURRENT 仍立即撤防断力）
+  hal.ina219_current_ma = 26000;
+  step_ms(120);
+  CHECK((core.safe_bits() & 8u) != 0 && core.port(1).torque, "再次进入 S_OVERCURRENT（保持力矩）");
+  hal.set_estop(true);
+  step_ms(20);
+  CHECK((core.safe_bits() & 10u) == 10u && !hal.sys_arm && !core.port(1).torque,
+        "S_OVERCURRENT 期间拍急停仍按 O(1) 优先级立即撤防并断力");
+  CHECK(query_core(has_derated, safe_names) && safe_names.size() == 2 &&
+            safe_names[0] == "estop" && safe_names[1] == "overcurrent",
+        "safe_stop 列表按字母序输出 [\"estop\", \"overcurrent\"]");
+
+  // 7. 错峰复电中途突发 >= 25 A 峰值立即中止复电并撤防
+  hal.ina219_current_ma = 4000;
+  hal.set_estop(false);
+  step_ms(50);
+  hal.frames.clear();
+  hal.push_resume(109);
+  step_ms(20);
+  hal.confirm_hold = true;
+  step_ms(20);
+  hal.confirm_hold = false;
+  step_ms(20);
+  CHECK(core.rearming(), "急停后 resume 进入错峰复电");
+  hal.ina219_current_ma = 25500;
+  step_ms(120);
+  CHECK(!core.rearming() && !hal.sys_arm && (core.safe_bits() & 8u) != 0 &&
+            hal.has_reply(rwc::ERROR, 109, rwc::E_SAFE_STOP),
+        "错峰复电中途母线电流 >= 25 A 立即中止复电、撤防并回 E_SAFE_STOP");
+}
 }  // namespace
 
 void test_guard_rules() {
@@ -1532,6 +1870,7 @@ int main() {
   test_wrist_passive_tool_12v_off();
   test_rearm_stagger_and_estop_abort();
   test_ina219_telemetry_and_fallback();
+  test_power_current_guard();
   std::printf("%d 项检查，%d 项失败\n", checks, fails);
   return fails ? 1 : 0;
 }

@@ -16,6 +16,14 @@ constexpr int MAXJ = 5;
 constexpr int MAXL = 16;
 constexpr int MAX_SUBS = 16;   // 同时最多 16 个订阅（上位机每个模块 1 个）
 
+// RWC-H1A-POWER-001 整机母线电流两级保护（依赖电源板 INA219 0x45，2 mΩ，10 Hz 轮询）
+constexpr int32_t IBAT_THERM_MA = 15000;         // L1 热稳态持续上限（15.0 A）
+constexpr int32_t IBAT_THERM_CLEAR_MA = 13000;   // L1 热降速解除滞回门槛（13.0 A）
+constexpr uint32_t IBAT_THERM_HOLD_MS = 5000;    // L1 持续判定时长（5.0 s，防瞬态误报）
+constexpr float IBAT_DERATE_SCALE = 0.5f;        // L1 热降速比例（50% 运动速度）
+constexpr int32_t IBAT_PEAK_MA = 25000;          // L2 峰值防掉电上限（25.0 A，护 9.9 V 末期 Pi 5 8.51 V UVLO）
+constexpr int32_t IBAT_PEAK_CLEAR_MA = 20000;    // L2 人工恢复前母线电流安全门槛（< 20.0 A）
+
 enum class PState : uint8_t { Empty, Detect, Power5, Power12, Ready, Fault, Unknown, Mismatch };
 const char* pstate_name(PState s);
 
@@ -146,6 +154,7 @@ class Core {
   bool ina219_ok() const { return ina_ok_; }
   uint16_t ina219_bus_mv() const { return ina_bus_mv_; }
   int32_t ina219_current_ma() const { return ina_current_ma_; }
+  bool power_derated() const { return ibat_derate_; }
   uint32_t host_timeout_ms = 1000;
 
  private:
@@ -154,7 +163,7 @@ class Core {
   Deframer dfr_;
   bool hello_ = false;
   uint32_t last_rx_ = 0;
-  uint8_t safe_ = 0;                 // bit0 上位机超时，bit1 急停，bit2 电池过低
+  uint8_t safe_ = 0;                 // bit0 上位机超时，bit1 急停，bit2 电池过低，bit3 母线过流
   bool estop_ = false;
   // 急停的两条路：检测线（第二对触点）和急停后面的 12 V（第一对触点）互相核对
   bool es_line_ = false, es_opened_ = false, rail_seen_ = false;
@@ -173,6 +182,8 @@ class Core {
   bool ina_polled_ = false, ina_ok_ = false;
   uint16_t ina_bus_mv_ = 0;
   int32_t ina_current_ma_ = 0;
+  bool ibat_therm_high_ = false, ibat_derate_ = false;
+  uint32_t t_ibat_therm_ = 0;
   struct Rearm {
     enum class Phase : uint8_t { Idle, Power5, Power12 };
     bool active = false;
@@ -240,6 +251,7 @@ class Core {
   float read_vbat_v();
   bool batt_bad(float vb) const;
   void watch_battery(uint32_t now);
+  void watch_power_current(uint32_t now);
   void start_fold(Port& p);
   void estop_broken(const char* why);
   const char* power_bad();           // 还不能恢复上力的原因；可以恢复返回 nullptr

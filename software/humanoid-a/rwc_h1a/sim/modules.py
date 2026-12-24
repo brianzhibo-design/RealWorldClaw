@@ -193,7 +193,8 @@ class HeadSim(JointSim):
 
     def step(self, dt):
         if self.run and self.run.action == "look" and self.run.status is None and not self.settle:
-            self.t += dt
+            step_dt = dt * self.core.IBAT_DERATE_SCALE if getattr(self.core, "power_derated", False) else dt
+            self.t += step_dt
             s = min_jerk(self.t / self.T)
             self.q = [a + (b - a) * s for a, b in zip(self.q0, self.q1)]
             if self.t >= self.T:
@@ -352,7 +353,8 @@ class ArmSim(JointSim):
             self.dq = [(b - a) / dt for a, b in zip(self.qm, qn)]
             self.qm = qn
         elif self.moving:
-            self.t += dt
+            step_dt = dt * self.core.IBAT_DERATE_SCALE if (getattr(self.core, "power_derated", False) and not self.fold) else dt
+            self.t += step_dt
             s = min_jerk(self.t / self.T)
             qn = [a + (b - a) * s for a, b in zip(self.q0, self.q1)]
             self.dq = [(b - a) / dt for a, b in zip(self.q, qn)]
@@ -569,6 +571,9 @@ class BaseSim(ModSim):
                     self.cmd = want = [0.0, 0.0, 0.0]
                     if not any(self.v):
                         self.run.finish("done", reason="ttl")
+        if getattr(self.core, "power_derated", False):
+            scale_p = self.core.IBAT_DERATE_SCALE
+            want = [x * scale_p for x in want]
         if not any(want) and not any(self.v):
             return
         no = self.unready()
