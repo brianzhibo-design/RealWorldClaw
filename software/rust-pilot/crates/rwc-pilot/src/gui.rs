@@ -12,14 +12,14 @@ use eframe::egui::{
     Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2,
 };
 use rwc_brain::{
-    format_status_ribbon, FrameDiffConfig, FrameDiffGate, FrameSource, GateDecision,
+    format_status_ribbon_for_profile, FrameDiffConfig, FrameDiffGate, FrameSource, GateDecision,
     SimCameraSource,
 };
 use rwc_core::{
     kin::{self, BASE_R, HEAD_PITCH_Z, L_FORE, L_UPPER, L_WRIST, SHOULDER},
     ArmState, BrainKind, CommandOutcome, ControlCommand, FaceExpr, Feedback, FingertipKit,
-    GripperState, PilotHandle, RobotSnapshot, SafetyStateName, SceneBlockSnapshot, Side, TargetBox,
-    ARM_SPEED_DEFAULT_DEG_S,
+    GripperState, PilotHandle, RobotProfile, RobotSnapshot, SafetyStateName, SceneBlockSnapshot,
+    Side, TargetBox, ARM_SPEED_DEFAULT_DEG_S,
 };
 
 const BG_GROUND: Color32 = Color32::from_rgb(0x14, 0x15, 0x18);
@@ -35,14 +35,16 @@ const CAUTION_AMBER: Color32 = Color32::from_rgb(0xE5, 0xA9, 0x3C);
 const ESTOP_RED: Color32 = Color32::from_rgb(0xE0, 0x52, 0x52);
 
 pub struct GuiConfig {
+    pub profile: RobotProfile,
     pub allow_paid_api: bool,
     pub smoke_ms: Option<u64>,
 }
 
 pub fn run_gui(handle: PilotHandle, cfg: GuiConfig) -> eframe::Result<()> {
+    let window_title = format!("RealWorldClaw · rwc-pilot ({})", cfg.profile.short_label());
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("RealWorldClaw · rwc-pilot (RWC-H1A)")
+            .with_title(window_title)
             .with_inner_size([1380.0, 840.0])
             .with_min_inner_size([1080.0, 680.0]),
         ..Default::default()
@@ -242,34 +244,36 @@ impl PilotApp {
             if i.key_pressed(Key::E) {
                 cmds.push(nudge(0.0, 0.0, s, side));
             }
-            let mut vx = 0.0;
-            let mut vy = 0.0;
-            let mut wz = 0.0;
-            if i.key_down(Key::I) {
-                vy += 110.0;
-            }
-            if i.key_down(Key::K) {
-                vy -= 110.0;
-            }
-            if i.key_down(Key::J) {
-                vx -= 110.0;
-            }
-            if i.key_down(Key::L) {
-                vx += 110.0;
-            }
-            if i.key_down(Key::U) {
-                wz += 30.0;
-            }
-            if i.key_down(Key::O) {
-                wz -= 30.0;
-            }
-            if vx != 0.0 || vy != 0.0 || wz != 0.0 {
-                cmds.push(ControlCommand::DriveBase {
-                    vx_mm_s: vx,
-                    vy_mm_s: vy,
-                    wz_deg_s: wz,
-                    ttl_ms: 150,
-                });
+            if self.cfg.profile == RobotProfile::H1a {
+                let mut vx = 0.0;
+                let mut vy = 0.0;
+                let mut wz = 0.0;
+                if i.key_down(Key::I) {
+                    vy += 110.0;
+                }
+                if i.key_down(Key::K) {
+                    vy -= 110.0;
+                }
+                if i.key_down(Key::J) {
+                    vx -= 110.0;
+                }
+                if i.key_down(Key::L) {
+                    vx += 110.0;
+                }
+                if i.key_down(Key::U) {
+                    wz += 30.0;
+                }
+                if i.key_down(Key::O) {
+                    wz -= 30.0;
+                }
+                if vx != 0.0 || vy != 0.0 || wz != 0.0 {
+                    cmds.push(ControlCommand::DriveBase {
+                        vx_mm_s: vx,
+                        vy_mm_s: vy,
+                        wz_deg_s: wz,
+                        ttl_ms: 150,
+                    });
+                }
             }
             if i.key_pressed(Key::G) {
                 cmds.push(ControlCommand::SetGripper {
@@ -285,18 +289,20 @@ impl PilotApp {
                     speed_mm_s: 20.0,
                 });
             }
-            let ns = 8.0;
-            if i.key_pressed(Key::ArrowUp) {
-                cmds.extend(snap.head.step_look(0.0, ns, 60.0));
-            }
-            if i.key_pressed(Key::ArrowDown) {
-                cmds.extend(snap.head.step_look(0.0, -ns, 60.0));
-            }
-            if i.key_pressed(Key::ArrowLeft) {
-                cmds.extend(snap.head.step_look(ns, 0.0, 60.0));
-            }
-            if i.key_pressed(Key::ArrowRight) {
-                cmds.extend(snap.head.step_look(-ns, 0.0, 60.0));
+            if self.cfg.profile == RobotProfile::H1a {
+                let ns = 8.0;
+                if i.key_pressed(Key::ArrowUp) {
+                    cmds.extend(snap.head.step_look(0.0, ns, 60.0));
+                }
+                if i.key_pressed(Key::ArrowDown) {
+                    cmds.extend(snap.head.step_look(0.0, -ns, 60.0));
+                }
+                if i.key_pressed(Key::ArrowLeft) {
+                    cmds.extend(snap.head.step_look(ns, 0.0, 60.0));
+                }
+                if i.key_pressed(Key::ArrowRight) {
+                    cmds.extend(snap.head.step_look(-ns, 0.0, 60.0));
+                }
             }
         });
         if space {
@@ -357,11 +363,14 @@ impl PilotApp {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(
-                                RichText::new("REALWORLDCLAW")
-                                    .size(13.0)
-                                    .strong()
-                                    .color(INK_MUTED)
-                                    .monospace(),
+                                RichText::new(format!(
+                                    "REALWORLDCLAW · {}",
+                                    self.cfg.profile.short_label()
+                                ))
+                                .size(13.0)
+                                .strong()
+                                .color(INK_MUTED)
+                                .monospace(),
                             );
                             ui.separator();
                             ui.label(
@@ -399,26 +408,33 @@ impl PilotApp {
                                         BG_CARD,
                                         ACCENT_TEAL,
                                     );
-                                    let (bin_txt, bin_bg, bin_fg) = if snap.scene.task_complete {
-                                        (
-                                            format!(
-                                                "{}/{} COMPLETE",
-                                                snap.scene.blocks_in_bin, snap.scene.total_blocks
-                                            ),
-                                            Color32::from_rgb(0x11, 0x3A, 0x37),
-                                            ACCENT_TEAL,
-                                        )
+                                    if self.cfg.profile == RobotProfile::H1a {
+                                        let (bin_txt, bin_bg, bin_fg) = if snap.scene.task_complete
+                                        {
+                                            (
+                                                format!(
+                                                    "{}/{} COMPLETE",
+                                                    snap.scene.blocks_in_bin,
+                                                    snap.scene.total_blocks
+                                                ),
+                                                Color32::from_rgb(0x11, 0x3A, 0x37),
+                                                ACCENT_TEAL,
+                                            )
+                                        } else {
+                                            (
+                                                format!(
+                                                    "{}/{} IN BIN",
+                                                    snap.scene.blocks_in_bin,
+                                                    snap.scene.total_blocks
+                                                ),
+                                                BG_CARD,
+                                                CAUTION_AMBER,
+                                            )
+                                        };
+                                        pill(ui, &bin_txt, bin_bg, bin_fg);
                                     } else {
-                                        (
-                                            format!(
-                                                "{}/{} IN BIN",
-                                                snap.scene.blocks_in_bin, snap.scene.total_blocks
-                                            ),
-                                            BG_CARD,
-                                            CAUTION_AMBER,
-                                        )
-                                    };
-                                    pill(ui, &bin_txt, bin_bg, bin_fg);
+                                        pill(ui, "6-DOF SO-101", BG_CARD, ACCENT_TEAL);
+                                    }
                                     if snap.scene.demo_phase.is_running() {
                                         pill(
                                             ui,
@@ -437,7 +453,12 @@ impl PilotApp {
 
                 ui.add_space(4.0);
                 // Structured single-line status ribbon for deterministic Skydive OCR.
-                let ribbon = format_status_ribbon(snap, self.active_side, self.step_mm);
+                let ribbon = format_status_ribbon_for_profile(
+                    self.cfg.profile,
+                    snap,
+                    self.active_side,
+                    self.step_mm,
+                );
                 egui::Frame::new()
                     .fill(BG_PANEL)
                     .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))

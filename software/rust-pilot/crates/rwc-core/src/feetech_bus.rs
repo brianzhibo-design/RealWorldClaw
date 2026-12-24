@@ -672,11 +672,18 @@ impl SerialFeetechBus {
             .timeout(std::time::Duration::from_millis(15))
             .open()
             .map_err(|e| FeetechBusError::Io(format!("open {path} @ {baud_rate} baud: {e}")))?;
-        Ok(Self {
+        Ok(Self::from_port(
             port,
-            label: format!("serial-feetech({path}@{baud_rate})"),
+            format!("serial-feetech({path}@{baud_rate})"),
+        ))
+    }
+
+    pub fn from_port(port: Box<dyn serialport::SerialPort>, label: String) -> Self {
+        Self {
+            port,
+            label,
             packets: 0,
-        })
+        }
     }
 }
 
@@ -735,6 +742,11 @@ impl FeetechBus for SerialFeetechBus {
     fn packets_exchanged(&self) -> u64 {
         self.packets
     }
+}
+
+/// Returns `true` iff `rwc-core` was compiled with `--features serial`.
+pub const fn serial_feature_compiled() -> bool {
+    cfg!(feature = "serial")
 }
 
 /// Enumerate candidate USB-TTL / USB-CDC serial ports across macOS, Linux, and Windows.
@@ -953,5 +965,40 @@ mod tests {
         assert!(rep.torque_off_drop_steps > 1000);
         assert!(rep.peak_back_emf_v > 12.3);
         assert!(rep.packets_exchanged > 50);
+    }
+
+    #[cfg(all(feature = "serial", unix))]
+    #[test]
+    fn serial_feetech_bus_exchanges_wire_packets_over_pty_with_half_duplex_echo_strip() {
+        use serialport::{SerialPort, TTYPort};
+        use std::io::{Read, Write};
+        use std::thread;
+        use std::time::Duration;
+
+        let (mut servo_end, mut host_end) = TTYPort::pair().unwrap();
+        host_end.set_timeout(Duration::from_millis(15)).unwrap();
+        servo_end.set_timeout(Duration::from_secs(2)).unwrap();
+        let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+
+        let peer = thread::spawn(move || {
+            let mut rx = [0u8; 6];
+            servo_end.read_exact(&mut rx).unwrap();
+            assert_eq!(rx, build_ping(1).as_slice());
+            // Echo TX verbatim (like a real half-duplex USB-TTL adapter), then send status reply.
+            servo_end.write_all(&rx).unwrap();
+            let reply = build_status_packet(1, 0, &[]).unwrap();
+            servo_end.write_all(&reply).unwrap();
+            servo_end.flush().unwrap();
+            // Hold PTY master open until host finishes reading.
+            let _ = done_rx.recv_timeout(Duration::from_secs(2));
+        });
+
+        let bus = SerialFeetechBus::from_port(Box::new(host_end), "pty-feetech".to_owned());
+        assert!(!bus.is_simulation());
+        let mut drv = FeetechDriver::new(bus);
+        assert!(drv.ping(1).unwrap());
+        assert_eq!(drv.bus().packets_exchanged(), 1);
+        let _ = done_tx.send(());
+        peer.join().unwrap();
     }
 }

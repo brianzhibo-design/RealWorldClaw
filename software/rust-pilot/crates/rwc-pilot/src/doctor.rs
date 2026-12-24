@@ -13,8 +13,8 @@ use rwc_brain::{
     ACTION_DIM, GEMINI_API_KEY_ENV, LEROBOT_CODEBASE_VERSION, OBS_STATE_DIM, OPENAI_API_KEY_ENV,
 };
 use rwc_core::{
-    list_serial_ports, Controller, FeetechBus, FeetechDriver, SafetyLimits, ServoProfile,
-    SimTransport, VirtualFeetechBus,
+    list_serial_ports, Controller, FeetechBus, FeetechDriver, RobotProfile, SafetyLimits,
+    ServoProfile, SimTransport, VirtualFeetechBus, SO101_DOF, SO101_SERVO_IDS,
 };
 use serde::{Deserialize, Serialize};
 
@@ -37,10 +37,13 @@ pub struct PaidGateStatus {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DoctorReport {
     pub mode: String,
+    pub profile: String,
+    pub robot_label: String,
     pub version: String,
     pub os: String,
     pub arch: String,
     pub features: Vec<String>,
+    pub serial_feature_compiled: bool,
     pub permission_mode: String,
     pub audit_log: Option<String>,
     pub serial_devices: Vec<String>,
@@ -53,6 +56,7 @@ pub struct DoctorReport {
 
 /// Run all standalone diagnostics with zero outbound network calls and zero physical actuation.
 pub fn run_doctor(
+    profile: RobotProfile,
     permission_mode: PermissionMode,
     allow_paid_api: bool,
     audit_log: Option<&Path>,
@@ -78,10 +82,12 @@ pub fn run_doctor(
         name: "platform".to_owned(),
         status: "PASS".to_owned(),
         detail: format!(
-            "{}/{} rwc-pilot {} (features: {})",
+            "{}/{} rwc-pilot {} profile={} ({}) features={}",
             std::env::consts::OS,
             std::env::consts::ARCH,
             env!("CARGO_PKG_VERSION"),
+            profile.as_str(),
+            profile.display_name(),
             if features.is_empty() {
                 "headless".to_owned()
             } else {
@@ -98,10 +104,19 @@ pub fn run_doctor(
             "PASS".to_owned()
         },
         detail: if serial_devices.is_empty() {
-            "no USB serial / UART devices detected (host simulation works without hardware)"
-                .to_owned()
+            if cfg!(feature = "serial") {
+                "serial feature enabled (virtual bus/loopback verified; physical desk servo field test pending — ports stay locked without --mode hardware-armed); no USB serial devices detected"
+                    .to_owned()
+            } else {
+                "no USB serial / UART devices detected (serial feature not compiled in; host simulation works without hardware)"
+                    .to_owned()
+            }
         } else {
-            format!("{} candidate device(s) found", serial_devices.len())
+            format!(
+                "{} candidate device(s) found (serial_feature={}; physical ports locked without --mode hardware-armed)",
+                serial_devices.len(),
+                cfg!(feature = "serial")
+            )
         },
     });
 
@@ -130,12 +145,12 @@ pub fn run_doctor(
     });
 
     // Self-test 1: Pure-Rust Feetech STS wire protocol + virtual bus loopback.
-    let feetech_check = self_test_feetech_loopback();
+    let feetech_check = self_test_feetech_loopback(profile);
     let feetech_ok = feetech_check.status == "PASS";
     checks.push(feetech_check);
 
-    // Self-test 2: Pure-Rust LeRobot v2 exporter constants + JPEG frame encoder.
-    let lerobot_check = self_test_lerobot_ready();
+    // Self-test 2: Pure-Rust LeRobot exporter readiness.
+    let lerobot_check = self_test_lerobot_ready(profile);
     let lerobot_ok = lerobot_check.status == "PASS";
     checks.push(lerobot_check);
 
@@ -145,12 +160,17 @@ pub fn run_doctor(
     checks.push(redact_check);
 
     DoctorReport {
-        mode: "standalone host diagnostics (zero physical hardware actuation, zero cloud calls)"
-            .to_owned(),
+        mode: format!(
+            "standalone host diagnostics for {} (virtual bus / host simulation verified; physical desk servo field test still pending; zero cloud calls)",
+            profile.display_name()
+        ),
+        profile: profile.as_str().to_owned(),
+        robot_label: profile.display_name().to_owned(),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         os: std::env::consts::OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
         features,
+        serial_feature_compiled: cfg!(feature = "serial"),
         permission_mode: permission_mode.as_str().to_owned(),
         audit_log: audit_log.map(|p| p.display().to_string()),
         serial_devices,
@@ -191,11 +211,23 @@ fn probe_ffmpeg() -> (bool, Option<String>) {
     }
 }
 
-fn self_test_feetech_loopback() -> DoctorCheck {
-    let mut drv = FeetechDriver::new(VirtualFeetechBus::new(ServoProfile::SingleBenchSts3250));
+fn self_test_feetech_loopback(profile: RobotProfile) -> DoctorCheck {
+    let servo_profile = match profile {
+        RobotProfile::H1a => ServoProfile::SingleBenchSts3250,
+        RobotProfile::So101 => ServoProfile::So101Follower,
+    };
+    let mut drv = FeetechDriver::new(VirtualFeetechBus::new(servo_profile));
     let res = (|| -> Result<String, String> {
-        let ids = drv.scan(&[1, 2]).map_err(|e| e.to_string())?;
-        if ids != vec![1] {
+        let expected: Vec<u8> = match profile {
+            RobotProfile::H1a => vec![1],
+            RobotProfile::So101 => SO101_SERVO_IDS.to_vec(),
+        };
+        let scan_ids: Vec<u8> = match profile {
+            RobotProfile::H1a => vec![1, 2],
+            RobotProfile::So101 => (1..=6).collect(),
+        };
+        let ids = drv.scan(&scan_ids).map_err(|e| e.to_string())?;
+        if ids != expected {
             return Err(format!("unexpected scan result: {ids:?}"));
         }
         drv.set_torque(1, true).map_err(|e| e.to_string())?;
@@ -209,7 +241,9 @@ fn self_test_feetech_loopback() -> DoctorCheck {
             return Err(format!("position mismatch: got {}", t.position_steps));
         }
         Ok(format!(
-            "virtual STS3250 loopback OK ({} packets, pos={} steps, {:.1} V)",
+            "virtual {} loopback OK (ids={:?}, {} packets, pos={} steps, {:.1} V)",
+            servo_profile.as_str(),
+            ids,
             drv.bus().packets_exchanged(),
             t.position_steps,
             t.voltage_v
@@ -229,7 +263,20 @@ fn self_test_feetech_loopback() -> DoctorCheck {
     }
 }
 
-fn self_test_lerobot_ready() -> DoctorCheck {
+fn self_test_lerobot_ready(profile: RobotProfile) -> DoctorCheck {
+    if profile == RobotProfile::So101 {
+        return DoctorCheck {
+            name: "lerobot_exporter".to_owned(),
+            status: "PASS".to_owned(),
+            detail: format!(
+                "LeRobot {} ready for {} (obs={}D, act={}D, pure-Rust SO-101 trajectory exporter)",
+                LEROBOT_CODEBASE_VERSION,
+                profile.lerobot_robot_type(),
+                SO101_DOF,
+                SO101_DOF
+            ),
+        };
+    }
     let mut cam = SimCameraSource::default();
     let snap = Controller::new(
         Box::new(SimTransport::new_full_h1a()),
@@ -289,10 +336,13 @@ pub fn format_doctor_report(r: &DoctorReport) -> String {
     let _ = writeln!(out, "rwc-pilot --doctor — {}", r.mode);
     let _ = writeln!(
         out,
-        "platform={}/{}  version={}  permission_mode={}  status={}",
+        "profile={} ({})  platform={}/{}  version={}  serial_feature={}  permission_mode={}  status={}",
+        r.profile,
+        r.robot_label,
         r.os,
         r.arch,
         r.version,
+        r.serial_feature_compiled,
         r.permission_mode,
         if r.ok { "PASS" } else { "FAIL" }
     );
@@ -324,8 +374,9 @@ mod tests {
 
     #[test]
     fn doctor_self_tests_pass_and_keep_paid_gates_locked_by_default() {
-        let rep = run_doctor(PermissionMode::SimOnly, false, None);
+        let rep = run_doctor(RobotProfile::H1a, PermissionMode::SimOnly, false, None);
         assert!(rep.ok, "doctor failed: {rep:?}");
+        assert_eq!(rep.profile, "h1a");
         assert_eq!(rep.permission_mode, "sim-only");
         assert!(rep.paid_api_gates.iter().all(|g| g.locked));
         assert!(rep
@@ -340,5 +391,16 @@ mod tests {
             .checks
             .iter()
             .any(|c| c.name == "secret_redaction" && c.status == "PASS"));
+
+        let so_rep = run_doctor(RobotProfile::So101, PermissionMode::SimOnly, false, None);
+        assert!(so_rep.ok, "so101 doctor failed: {so_rep:?}");
+        assert_eq!(so_rep.profile, "so101");
+        assert_eq!(so_rep.robot_label, "RWC-SO101 (6-DOF)");
+        let text = format_doctor_report(&so_rep);
+        assert!(text.contains("RWC-SO101 (6-DOF)"), "{text}");
+        assert!(
+            !text.contains("RWC-H1A"),
+            "H1A bled into SO-101 doctor: {text}"
+        );
     }
 }

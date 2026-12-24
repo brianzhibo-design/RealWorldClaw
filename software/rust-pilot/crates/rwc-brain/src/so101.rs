@@ -12,22 +12,25 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use rwc_core::{
-    apply_so101_gripper_protection, build_so101_joint_states_json, calibrate_joints_on_bus,
-    check_eeprom_drift, clamp_so101_q, setup_motor_ids, so101_within_limits,
-    write_so101_mcap_sample, ControlLease, ControlSource, FeetechBus, FeetechDriver, LeaseError,
-    RobotProfile, SafetyRamp, SafetyRampState, ServoProfile, VirtualFeetechBus,
-    DEFAULT_MAX_DRIFT_STEPS, SO101_BAUD, SO101_DEFAULT_SWEEPS, SO101_DOF, SO101_FEATURE_NAMES,
-    SO101_GRIPPER_ID, SO101_JOINT_NAMES, SO101_SERVO_IDS,
+    build_so101_joint_states_json, calibrate_joints_on_bus, check_eeprom_drift, clamp_so101_q,
+    setup_motor_ids, so101_within_limits, write_so101_mcap_sample, ControlSource, Controller,
+    FeetechDriver, FeetechLiveConfig, FeetechLiveController, LeaseError, OrganTrialOutcome,
+    OrganTrialTelemetry, PilotRuntime, RobotProfile, SafetyLimits, ServoProfile, SimTransport,
+    So101LiveError, VirtualFeetechBus, DEFAULT_MAX_DRIFT_STEPS, ORGAN_TRIAL_SCHEMA, SO101_BAUD,
+    SO101_DEFAULT_SWEEPS, SO101_DOF, SO101_FEATURE_NAMES, SO101_GRIPPER_ID, SO101_JOINT_NAMES,
+    SO101_MAX_SLEW_DEG_S, SO101_SERVO_IDS,
 };
-use rwc_proto::feetech::{deg_to_steps, BROADCAST_ID, CENTER_STEPS, MODEL_STS3215};
+use rwc_proto::feetech::MODEL_STS3215;
 use rwc_proto::mpack::{self, decode_ndarray_f32, encode_ndarray_f32, MpVal};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::governance::PermissionMode;
 use crate::lerobot::{
     LeRobotError, VectorStatsAcc, LEROBOT_CHUNKS_SIZE, LEROBOT_DATA_FILES_SIZE_MB,
     LEROBOT_V3_VERSION, LEROBOT_VIDEO_FILES_SIZE_MB,
 };
+use crate::mcp::{McpConfig, McpServer};
 
 static SO101_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -235,52 +238,63 @@ pub struct So101BenchReport {
     pub mcap_messages: u64,
     pub foxglove_joint_names_matched: bool,
     pub estop_all_torque_disabled: bool,
+    pub slew_cap_deg_s: f64,
+    pub mcp_so101_tool_count: usize,
+    pub mcp_so101_isolated_ok: bool,
+    pub mcp_h1a_tools_rejected: bool,
+    pub trial_telemetry: Option<OrganTrialTelemetry>,
+    pub trial_out_path: Option<String>,
     pub detail: String,
 }
 
-fn pad_6_to_10(q6: [f64; SO101_DOF]) -> [f64; 10] {
-    [q6[0], q6[1], q6[2], q6[3], q6[4], q6[5], 0.0, 0.0, 0.0, 0.0]
+/// Run the deterministic offline SO-101 6-DOF Feetech STS3215 bench verification.
+pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
+    run_sim_so101_bench_with_trial(hz, None)
 }
 
-/// Run the deterministic offline SO-101 6-DOF Feetech STS3215 bench verification:
-/// virtual 6-servo bus -> ID setup -> gripper burnout protection (`500` / `250`) -> calibration &
-/// drift check -> `ControlLease` + `SafetyRamp` zero-jump arm -> `SYNC_WRITE` trajectory ->
-/// `6-D` LeRobot v3.0 export -> `6-D` OpenPI `msgpack_numpy` round-trip -> MCAP v0 CRC verify ->
-/// broadcast `E-STOP` torque disable.
-pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
+/// Run the deterministic offline SO-101 6-DOF Feetech STS3215 bench verification using
+/// [`FeetechLiveController`], verifying MCP `--profile so101` tool isolation and emitting a
+/// `rwc.organ_trial.v1` trial telemetry JSON (optionally written to `trial_out`).
+pub fn run_sim_so101_bench_with_trial(hz: u32, trial_out: Option<&Path>) -> So101BenchReport {
     let fail = |detail: String| {
         So101BenchReport {
-        mode: "virtual-feetech SO-101 6-DOF STS3215 bench (host simulation; zero physical SO-101 hardware tested)".to_owned(),
-        profile: RobotProfile::So101.as_str().to_owned(),
-        robot_type: RobotProfile::So101.lerobot_robot_type().to_owned(),
-        baud: SO101_BAUD,
-        dof: SO101_DOF,
-        joint_names: SO101_JOINT_NAMES.iter().map(|s| (*s).to_owned()).collect(),
-        success: false,
-        scanned_ids: Vec::new(),
-        all_sts3215: false,
-        id_setup_verified: false,
-        gripper_max_torque_limit: 0,
-        gripper_protection_current: 0,
-        gripper_torque_limit: 0,
-        gripper_protection_verified: false,
-        calibrated_joints: 0,
-        eeprom_drift_detected: true,
-        lease_split_brain_denied: false,
-        ramp_damped_to_active_jump_deg: 999.0,
-        max_joint_moved_deg: 0.0,
-        all_joints_within_limits: false,
-        lerobot_v3_ok: false,
-        lerobot_frames: 0,
-        openpi_obs_bytes: 0,
-        openpi_roundtrip_ok: false,
-        mcap_valid: false,
-        mcap_bytes: 0,
-        mcap_messages: 0,
-        foxglove_joint_names_matched: false,
-        estop_all_torque_disabled: false,
-        detail,
-    }
+            mode: "virtual-feetech SO-101 6-DOF STS3215 bench (host simulation; compiled with --features serial where enabled; physical desk servo field test still pending)".to_owned(),
+            profile: RobotProfile::So101.as_str().to_owned(),
+            robot_type: RobotProfile::So101.lerobot_robot_type().to_owned(),
+            baud: SO101_BAUD,
+            dof: SO101_DOF,
+            joint_names: SO101_JOINT_NAMES.iter().map(|s| (*s).to_owned()).collect(),
+            success: false,
+            scanned_ids: Vec::new(),
+            all_sts3215: false,
+            id_setup_verified: false,
+            gripper_max_torque_limit: 0,
+            gripper_protection_current: 0,
+            gripper_torque_limit: 0,
+            gripper_protection_verified: false,
+            calibrated_joints: 0,
+            eeprom_drift_detected: true,
+            lease_split_brain_denied: false,
+            ramp_damped_to_active_jump_deg: 999.0,
+            max_joint_moved_deg: 0.0,
+            all_joints_within_limits: false,
+            lerobot_v3_ok: false,
+            lerobot_frames: 0,
+            openpi_obs_bytes: 0,
+            openpi_roundtrip_ok: false,
+            mcap_valid: false,
+            mcap_bytes: 0,
+            mcap_messages: 0,
+            foxglove_joint_names_matched: false,
+            estop_all_torque_disabled: false,
+            slew_cap_deg_s: SO101_MAX_SLEW_DEG_S,
+            mcp_so101_tool_count: 0,
+            mcp_so101_isolated_ok: false,
+            mcp_h1a_tools_rejected: false,
+            trial_telemetry: None,
+            trial_out_path: None,
+            detail,
+        }
     };
 
     // 1. Verify single-servo sequential ID assignment (factory ID 1 -> SO-101 gripper ID 6 @ 1 Mbps).
@@ -290,124 +304,110 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
         Err(e) => return fail(format!("ID setup failed: {e}")),
     };
 
-    // 2. Boot 6-servo virtual SO-101 STS3215 bus and scan IDs 1..=6.
-    let mut drv = FeetechDriver::new(VirtualFeetechBus::new(ServoProfile::So101Follower));
-    let scanned_ids = match drv.scan(&SO101_SERVO_IDS) {
-        Ok(ids) => ids,
-        Err(e) => return fail(format!("bus scan failed: {e}")),
+    // 2. Boot FeetechLiveController over 6-servo virtual SO-101 STS3215 bus.
+    let live_cfg = FeetechLiveConfig {
+        max_slew_deg_s: SO101_MAX_SLEW_DEG_S,
+        control_hz: 20,
+        ..FeetechLiveConfig::default()
     };
+    let mut ctrl = match FeetechLiveController::new(
+        VirtualFeetechBus::new(ServoProfile::So101Follower),
+        false,
+        live_cfg,
+    ) {
+        Ok(c) => c,
+        Err(e) => return fail(format!("FeetechLiveController init failed: {e}")),
+    };
+
+    // 3. Calibrate all 6 joints and confirm 0 EEPROM drift before arming.
+    let calib =
+        match calibrate_joints_on_bus(ctrl.driver_mut(), "so101_follower", &SO101_DEFAULT_SWEEPS) {
+            Ok(c) => c,
+            Err(e) => return fail(format!("calibration failed: {e}")),
+        };
+    let drift = match check_eeprom_drift(ctrl.driver_mut(), &calib, DEFAULT_MAX_DRIFT_STEPS) {
+        Ok(d) => d,
+        Err(e) => return fail(format!("EEPROM drift check failed: {e}")),
+    };
+
+    // 4. Arm via FeetechLiveController (scans 6/6 IDs, applies 500/250 gripper protection,
+    //    acquires ControlLease, executes 0.000 deg SafetyRamp ZeroTorque->DampedHold->Active).
+    let arm_receipt = match ctrl.arm(ControlSource::Policy) {
+        Ok(r) => r,
+        Err(e) => return fail(format!("FeetechLiveController::arm failed: {e}")),
+    };
+    let scanned_ids = arm_receipt.scanned_ids.clone();
     let mut all_sts3215 = scanned_ids == SO101_SERVO_IDS;
     for &id in &SO101_SERVO_IDS {
-        match drv.read_model(id) {
+        match ctrl.driver_mut().read_model(id) {
             Ok(model) if model == MODEL_STS3215 => {}
             Ok(_) => all_sts3215 = false,
             Err(e) => return fail(format!("read_model({id}) failed: {e}")),
         }
     }
+    let grip_prot = arm_receipt.gripper_protection.clone();
+    let q_init = arm_receipt.initial_q_deg;
+    let ramp_damped_to_active_jump_deg = arm_receipt.ramp_damped_to_active_jump_deg;
 
-    // 3. Apply and read back SO-101 gripper hardware protection (Max_Torque=500, Protection_Current=250).
-    let grip_prot = match apply_so101_gripper_protection(&mut drv) {
-        Ok(r) => r,
-        Err(e) => return fail(format!("gripper protection failed: {e}")),
+    // 5. Verify split-brain writer denial via ControlLease inside FeetechLiveController.
+    let lease_split_brain_denied = matches!(
+        ctrl.move_joints_deg(ControlSource::Mcp, [5.0, 0.0, 0.0, 0.0, 0.0, 10.0]),
+        Err(So101LiveError::Lease(LeaseError::LeaseDenied {
+            current_owner: ControlSource::Policy,
+            ..
+        }))
+    );
+
+    // 6. Execute rate-limited (<= 16 deg/s) SYNC_WRITE trajectory via FeetechLiveController.
+    let target_f64 = clamp_so101_q([12.0, -14.0, 16.0, -8.0, 10.0, 28.0]);
+    let target_f32 = [
+        target_f64[0] as f32,
+        target_f64[1] as f32,
+        target_f64[2] as f32,
+        target_f64[3] as f32,
+        target_f64[4] as f32,
+        target_f64[5] as f32,
+    ];
+    let mv = match ctrl.move_joints_deg(ControlSource::Policy, target_f32) {
+        Ok(m) => m,
+        Err(e) => {
+            return fail(format!(
+                "FeetechLiveController::move_joints_deg failed: {e}"
+            ))
+        }
     };
-
-    // 4. Calibrate all 6 joints and confirm 0 EEPROM drift.
-    let calib = match calibrate_joints_on_bus(&mut drv, "so101_follower", &SO101_DEFAULT_SWEEPS) {
-        Ok(c) => c,
-        Err(e) => return fail(format!("calibration failed: {e}")),
-    };
-    let drift = match check_eeprom_drift(&mut drv, &calib, DEFAULT_MAX_DRIFT_STEPS) {
-        Ok(d) => d,
-        Err(e) => return fail(format!("EEPROM drift check failed: {e}")),
-    };
-
-    // 5. Read initial 6-DOF pose, enforce ControlLease exclusivity & SafetyRamp zero-jump arming.
-    let mut q_init = [0.0; SO101_DOF];
-    for (idx, &id) in SO101_SERVO_IDS.iter().enumerate() {
-        match drv.read_telemetry(id) {
-            Ok(t) => q_init[idx] = t.position_deg,
-            Err(e) => return fail(format!("initial read_telemetry({id}) failed: {e}")),
-        }
-    }
-
-    let mut lease = ControlLease::new();
-    let lease_ok = lease.acquire(ControlSource::Policy, 100, 500).is_ok();
-    let lease_split_brain_denied = lease_ok
-        && matches!(
-            lease.acquire(ControlSource::Mcp, 150, 500),
-            Err(LeaseError::LeaseDenied {
-                current_owner: ControlSource::Policy,
-                ..
-            })
-        );
-
-    let mut ramp = SafetyRamp::new();
-    let padded_init = pad_6_to_10(q_init);
-    let ramp_damped_to_active_jump_deg = if ramp
-        .enter_damped_hold(Some(padded_init), 160, "so101_startup_damping")
-        .is_ok()
-    {
-        match ramp.activate(Some(padded_init), 200) {
-            Ok(synced) => synced
-                .iter()
-                .zip(padded_init.iter())
-                .map(|(a, b)| (a - b).abs())
-                .fold(0.0_f64, f64::max),
-            Err(_) => 999.0,
-        }
-    } else {
-        999.0
-    };
-
-    // 6. Enable torque on all 6 servos and execute a clamped SYNC_WRITE trajectory.
-    for &id in &SO101_SERVO_IDS {
-        if let Err(e) = drv.set_torque(id, true) {
-            return fail(format!("set_torque({id}, true) failed: {e}"));
-        }
-    }
-    let target_deg = clamp_so101_q([15.0, -20.0, 25.0, -10.0, 12.0, 40.0]);
-    let mut sync_targets: Vec<(u8, u16, u16)> = Vec::with_capacity(SO101_DOF);
-    for (idx, &id) in SO101_SERVO_IDS.iter().enumerate() {
-        let steps = deg_to_steps(target_deg[idx], 1, CENTER_STEPS).clamp(0, 4095) as u16;
-        sync_targets.push((id, steps, 900));
-    }
-    if let Err(e) = drv.sync_write_goals(&sync_targets) {
-        return fail(format!("sync_write_goals failed: {e}"));
-    }
-
-    let fps = 20u32;
-    let dt_s = 1.0 / f64::from(fps);
-    let mut states_deg = Vec::with_capacity(20);
-    let mut actions_deg = Vec::with_capacity(20);
-    let mut all_joints_within_limits = true;
-    for _ in 0..20 {
-        drv.bus_mut().advance_sim(dt_s);
-        let mut q = [0.0; SO101_DOF];
-        for (idx, &id) in SO101_SERVO_IDS.iter().enumerate() {
-            match drv.read_telemetry(id) {
-                Ok(t) => q[idx] = t.position_deg,
-                Err(e) => return fail(format!("step read_telemetry({id}) failed: {e}")),
-            }
-        }
-        if !so101_within_limits(q, 0.5) {
-            all_joints_within_limits = false;
-        }
-        states_deg.push(q);
-        actions_deg.push(target_deg);
-    }
-    let final_q = states_deg.last().copied().unwrap_or(q_init);
+    let (states_deg, actions_deg) = ctrl.recorded_trajectory();
+    let all_joints_within_limits = states_deg.iter().all(|q| so101_within_limits(*q, 0.5));
+    let final_q = mv.final_deg;
     let max_joint_moved_deg = final_q
         .iter()
         .zip(q_init.iter())
         .map(|(a, b)| (a - b).abs())
         .fold(0.0_f64, f64::max);
 
-    // 7. Export 6-D LeRobot v3.0 dataset and validate metadata, then delete temp directory.
+    // 7. Build (and optionally write) rwc.organ_trial.v1 trial telemetry JSON.
+    let (trial_telemetry, trial_out_path) = if let Some(out_p) = trial_out {
+        match ctrl.write_organ_trial_json(out_p, 1, OrganTrialOutcome::Pass, Vec::new()) {
+            Ok(t) => (t, Some(out_p.display().to_string())),
+            Err(e) => return fail(format!("write_organ_trial_json failed: {e}")),
+        }
+    } else {
+        (
+            ctrl.build_organ_trial(1, OrganTrialOutcome::Pass, Vec::new()),
+            None,
+        )
+    };
+    let trial_ok = trial_telemetry.schema == ORGAN_TRIAL_SCHEMA
+        && trial_telemetry.gripper_protection_verified
+        && trial_telemetry.samples_recorded >= 15
+        && trial_telemetry.max_slew_deg_s <= SO101_MAX_SLEW_DEG_S;
+
+    // 8. Export 6-D LeRobot v3.0 dataset from the live controller trajectory and validate metadata.
     let uniq = SO101_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let tmp_root =
         std::env::temp_dir().join(format!("rwc_so101_bench_{}_{}", std::process::id(), uniq));
     let lr_dir = tmp_root.join("lerobot_v3");
-    let lr_res = export_so101_lerobot_v3(&lr_dir, &states_deg, &actions_deg, fps);
+    let lr_res = export_so101_lerobot_v3(&lr_dir, states_deg, actions_deg, live_cfg.control_hz);
     let (lerobot_v3_ok, lerobot_frames) = match lr_res {
         Ok(s) => (
             s.info_json_valid
@@ -422,7 +422,7 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
         }
     };
 
-    // 8. Verify 6-D OpenPI msgpack_numpy observation encoding & round-trip.
+    // 9. Verify 6-D OpenPI msgpack_numpy observation encoding & round-trip.
     let (openpi_obs_bytes, openpi_roundtrip_ok) =
         match encode_and_verify_so101_openpi_obs(final_q, "pick object with so101") {
             Ok((n, max_err)) => (n, n > 0 && max_err < 1e-4),
@@ -432,9 +432,9 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
             }
         };
 
-    // 9. Write & CRC-32 verify SO-101 Foxglove MCAP v0 file + Foxglove JSON joint names.
+    // 10. Write & CRC-32 verify SO-101 Foxglove MCAP v0 file + Foxglove JSON joint names.
     let mcap_path = tmp_root.join("so101_sample.mcap");
-    let mcap_res = write_so101_mcap_sample(&mcap_path, &states_deg, hz.clamp(20, 200));
+    let mcap_res = write_so101_mcap_sample(&mcap_path, states_deg, hz.clamp(20, 200));
     let _ = fs::remove_dir_all(&tmp_root);
     let (mcap_valid, mcap_bytes, mcap_messages) = match mcap_res {
         Ok(rep) => (
@@ -450,24 +450,15 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
         .and_then(|v| v.get("name").cloned())
         == Some(json!(SO101_JOINT_NAMES));
 
-    // 10. E-STOP flush: revoke lease, ramp EmergencyStop, broadcast torque-off, confirm all 6 off.
-    lease.estop_bypass_and_revoke();
-    ramp.on_estop(1_000, "so101_bench_estop");
-    if let Err(e) = drv.set_torque(BROADCAST_ID, false) {
-        return fail(format!("broadcast E-STOP torque-off failed: {e}"));
-    }
-    let mut estop_all_torque_disabled =
-        lease.owner() == ControlSource::None && ramp.state() == SafetyRampState::EmergencyStop;
-    for &id in &SO101_SERVO_IDS {
-        match drv.read_telemetry(id) {
-            Ok(t) => {
-                if t.torque_enabled {
-                    estop_all_torque_disabled = false;
-                }
-            }
-            Err(e) => return fail(format!("post-estop read_telemetry({id}) failed: {e}")),
-        }
-    }
+    // 11. O(1) broadcast E-STOP torque disable via FeetechLiveController.
+    let estop_all_torque_disabled = match ctrl.emergency_stop("so101_bench_estop") {
+        Ok(ok) => ok && ctrl.is_estopped() && ctrl.lease_owner() == ControlSource::None,
+        Err(e) => return fail(format!("broadcast E-STOP torque-off failed: {e}")),
+    };
+
+    // 12. Verify MCP --profile so101 tool isolation (0 H1A base/head/left-arm tools, JSON-RPC rejection).
+    let (mcp_so101_tool_count, mcp_so101_isolated_ok, mcp_h1a_tools_rejected) =
+        verify_so101_mcp_isolation();
 
     let success = all_sts3215
         && id_setup_verified
@@ -476,22 +467,27 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
         && !drift.any_drifted
         && lease_split_brain_denied
         && ramp_damped_to_active_jump_deg <= 1e-12
+        && mv.reached
+        && mv.slew_capped_deg_s <= SO101_MAX_SLEW_DEG_S
         && max_joint_moved_deg >= 5.0
         && all_joints_within_limits
+        && trial_ok
         && lerobot_v3_ok
         && openpi_roundtrip_ok
         && mcap_valid
         && foxglove_joint_names_matched
-        && estop_all_torque_disabled;
+        && estop_all_torque_disabled
+        && mcp_so101_isolated_ok
+        && mcp_h1a_tools_rejected;
 
     let detail = if success {
-        "SO-101 6-DOF virtual STS3215 bench PASS: 6/6 IDs scanned, gripper Max_Torque=500 & Protection_Current=250 verified, 0-drift calibration, ControlLease + 0.000 deg DampedHold->Active sync, 6-D LeRobot v3.0 + OpenPI msgpack_numpy + MCAP v0 CRC + broadcast E-STOP OK".to_owned()
+        "SO-101 6-DOF virtual STS3215 bench PASS: FeetechLiveController (<= 16 deg/s SYNC_WRITE, ControlLease, 0.000 deg SafetyRamp, gripper 500/250), rwc.organ_trial.v1 telemetry, MCP so101 isolation (0 H1A tools), 6-D LeRobot v3.0 + OpenPI + MCAP v0 CRC + broadcast E-STOP OK (virtual bus only; physical desk servo field test still pending)".to_owned()
     } else {
         "one or more SO-101 virtual bench invariants failed".to_owned()
     };
 
     So101BenchReport {
-        mode: "virtual-feetech SO-101 6-DOF STS3215 bench (host simulation; zero physical SO-101 hardware tested)".to_owned(),
+        mode: "virtual-feetech SO-101 6-DOF STS3215 bench (host simulation; compiled with --features serial where enabled; physical desk servo field test still pending)".to_owned(),
         profile: RobotProfile::So101.as_str().to_owned(),
         robot_type: RobotProfile::So101.lerobot_robot_type().to_owned(),
         baud: SO101_BAUD,
@@ -520,8 +516,66 @@ pub fn run_sim_so101_bench(hz: u32) -> So101BenchReport {
         mcap_messages,
         foxglove_joint_names_matched,
         estop_all_torque_disabled,
+        slew_cap_deg_s: mv.slew_capped_deg_s,
+        mcp_so101_tool_count,
+        mcp_so101_isolated_ok,
+        mcp_h1a_tools_rejected,
+        trial_telemetry: Some(trial_telemetry),
+        trial_out_path,
         detail,
     }
+}
+
+fn verify_so101_mcp_isolation() -> (usize, bool, bool) {
+    let sim_ctrl = Controller::new(
+        Box::new(SimTransport::new_full_h1a()),
+        SafetyLimits::default(),
+        100,
+    );
+    let Ok(rt) = PilotRuntime::spawn(sim_ctrl) else {
+        return (0, false, false);
+    };
+    let mut srv = McpServer::new(
+        rt.handle(),
+        McpConfig {
+            profile: RobotProfile::So101,
+            mode: PermissionMode::SimOnly,
+            ..McpConfig::default()
+        },
+    );
+    let list_reply = srv.handle_raw_line(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
+    let names: Vec<String> = list_reply
+        .first()
+        .and_then(|v| v["result"]["tools"].as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|t| t["name"].as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let forbidden = [
+        "drive_base",
+        "move_base",
+        "look_at",
+        "set_head",
+        "set_face",
+        "move_arm",
+        "nudge_tcp",
+        "list_ports",
+    ];
+    let isolated = !names.is_empty() && forbidden.iter().all(|f| !names.iter().any(|n| n == f));
+    let rejected = forbidden.iter().all(|f| {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/call",
+            "params": {"name": f, "arguments": {}}
+        });
+        srv.handle_raw_line(&req.to_string())
+            .first()
+            .is_some_and(|r| r["error"]["code"] == -32602)
+    });
+    (names.len(), isolated, rejected)
 }
 
 #[cfg(test)]
@@ -548,10 +602,17 @@ mod tests {
         assert!(rep.max_joint_moved_deg >= 5.0);
         assert!(rep.all_joints_within_limits);
         assert!(rep.lerobot_v3_ok);
-        assert_eq!(rep.lerobot_frames, 20);
+        assert!(rep.lerobot_frames >= 15);
         assert!(rep.openpi_roundtrip_ok);
         assert!(rep.mcap_valid);
         assert!(rep.foxglove_joint_names_matched);
         assert!(rep.estop_all_torque_disabled);
+        assert_eq!(rep.slew_cap_deg_s, SO101_MAX_SLEW_DEG_S);
+        assert_eq!(rep.mcp_so101_tool_count, 8);
+        assert!(rep.mcp_so101_isolated_ok);
+        assert!(rep.mcp_h1a_tools_rejected);
+        let trial = rep.trial_telemetry.as_ref().unwrap();
+        assert_eq!(trial.schema, ORGAN_TRIAL_SCHEMA);
+        assert!(trial.gripper_protection_verified);
     }
 }

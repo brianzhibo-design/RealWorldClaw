@@ -1,7 +1,9 @@
 //! `SkydiveBridge`: zero-API-cost adapter pairing with the native desktop GUI's deterministic
 //! keymap, high-contrast vision overlay metadata, and structured single-line status ribbon.
 
-use rwc_core::{BrainKind, ControlCommand, FaceExpr, RobotSnapshot, Side, ARM_SPEED_DEFAULT_DEG_S};
+use rwc_core::{
+    BrainKind, ControlCommand, FaceExpr, RobotProfile, RobotSnapshot, Side, ARM_SPEED_DEFAULT_DEG_S,
+};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -127,11 +129,38 @@ pub const KEYMAP: &[KeyBinding] = &[
 ///
 /// Every measured value reads `UNKNOWN` or `STALE` while there is no current reading of it.
 pub fn format_status_ribbon(snap: &RobotSnapshot, active_side: Side, step_mm: f64) -> String {
+    format_status_ribbon_for_profile(RobotProfile::H1a, snap, active_side, step_mm)
+}
+
+/// Profile-aware status ribbon: emits `RWC-H1A` for `H1a` and strictly isolated
+/// `RWC-SO101 (6-DOF)` (zero base/neck/H1A bleed) for `So101`.
+pub fn format_status_ribbon_for_profile(
+    profile: RobotProfile,
+    snap: &RobotSnapshot,
+    active_side: Side,
+    step_mm: f64,
+) -> String {
     let flags = if snap.safety_flags.is_empty() {
         "NONE".to_owned()
     } else {
         snap.safety_flags.join(",")
     };
+    if profile == RobotProfile::So101 {
+        let mut ribbon = format!(
+            "RWC-SO101 (6-DOF) | STATE={} | SIM={} | HZ={:.0}/{} | P99={:.2}ms | PROFILE=so101 | SLEW<=16deg/s | FLAGS={}",
+            snap.safety_state.banner(),
+            u8::from(snap.simulation),
+            snap.metrics.actual_hz,
+            snap.metrics.target_hz,
+            snap.metrics.jitter_p99_us / 1000.0,
+            flags,
+        );
+        if !snap.safety_reason.is_empty() {
+            ribbon.push_str(" | REASON=");
+            ribbon.push_str(&snap.safety_reason);
+        }
+        return ribbon;
+    }
     let arm = snap.arm(active_side);
     let grip = match active_side {
         Side::Left => &snap.left_gripper,
@@ -447,6 +476,12 @@ mod tests {
         let snap = c.snapshot();
         let ribbon = format_status_ribbon(&snap, Side::Right, 20.0);
         assert!(ribbon.contains("RWC-H1A | STATE=DISARMED"));
+        let so_ribbon =
+            format_status_ribbon_for_profile(RobotProfile::So101, &snap, Side::Right, 20.0);
+        assert!(so_ribbon.contains("RWC-SO101 (6-DOF)"));
+        assert!(!so_ribbon.contains("RWC-H1A"));
+        assert!(!so_ribbon.contains("BASE="));
+        assert!(!so_ribbon.contains("NECK="));
         assert!(ribbon.contains("STEP=20mm"));
         assert!(matches!(
             key_to_command("SPACE", Side::Right, 20.0, &snap),

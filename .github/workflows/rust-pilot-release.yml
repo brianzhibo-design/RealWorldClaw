@@ -85,14 +85,14 @@ jobs:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
         run: |
-          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot
+          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot --features serial
 
       - name: Build native GUI release binary (macOS arm64)
         if: matrix.build_gui
         working-directory: software/rust-pilot
         run: |
           cp "target/${{ matrix.target }}/release/rwc-pilot" "target/${{ matrix.target }}/release/rwc-pilot-headless"
-          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot --features gui
+          cargo build --release --locked --target ${{ matrix.target }} -p rwc-pilot --features gui,serial
           cp "target/${{ matrix.target }}/release/rwc-pilot" "target/${{ matrix.target }}/release/rwc-pilot-gui"
           mv "target/${{ matrix.target }}/release/rwc-pilot-headless" "target/${{ matrix.target }}/release/rwc-pilot"
 
@@ -136,8 +136,9 @@ jobs:
           ====================================================
           Headless binary included: .\rwc-pilot.exe
 
-          IMPORTANT — DESIGN STAGE / HOST SIMULATION ONLY:
-          No physical RWC-H1A robot or Feetech servo bus has been energized or certified.
+          IMPORTANT — DESIGN STAGE / VIRTUAL BUS VERIFIED ONLY:
+          Compiled with --features serial and verified on virtual Feetech bus / loopback;
+          physical desk servo field test is still pending and nothing is safety-certified.
           Physical ports (--serial / --feetech-port / --setup-motors) stay locked without --mode hardware-armed.
           Cloud VLMs and remote policy APIs stay locked without --allow-paid-api AND provider API key env var.
 
