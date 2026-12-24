@@ -24,6 +24,10 @@ describe("Home page", () => {
     expect(screen.getAllByText(/4\.54/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/8\.59/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/--profile so101/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/without --features serial/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/under development/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/real desk-arm testers welcome/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/replaces the Python/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/install\.sh/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/release\.json/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/15 A \/ 25 A/i).length).toBeGreaterThan(0);
@@ -108,6 +112,10 @@ describe("Home page", () => {
     expect(screen.getByText(/磁吸外挂参考模块/)).toBeInTheDocument();
     expect(screen.getByText(/打样实测与开源协作（硬件开发者与 AI Agent）/)).toBeInTheDocument();
     expect(screen.getByText(/3 条低成本实物打样起手路径/)).toBeInTheDocument();
+    expect(screen.getAllByText(/仅虚拟总线验证/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/真机运动与录制开发中/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/欢迎实机测试/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/实测 rwc-pilot v0\.3\.0 --profile so101/)).not.toBeInTheDocument();
     // Pure Chinese mode: zero stacked English marketing taglines.
     expect(container.textContent ?? "").not.toMatch(/Hardware derived by AI/i);
     expect(container.textContent ?? "").not.toMatch(/Open modular hardware/i);

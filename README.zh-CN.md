@@ -49,30 +49,34 @@ graph LR
 
     subgraph Pilot["rwc-pilot v0.3.0（纯 Rust · 零 unsafe · 200 Hz 实时环）"]
         P1["安全监督器<br/>未解锁 / 已解锁 / 急停 E-STOP<br/>POWER-001 15 A / 25 A 保护"]
-        P2["机型配置与运动学<br/>RWC-H1A · SO-101 6 自由度"]
+        P2["机型配置与运动学<br/>RWC-H1A · SO-101 虚拟总线台架"]
         P3["数据与生态桥接<br/>.rwcrec · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
     end
 
     subgraph Targets["当下可跑仿真 · 开源硬件设计（CERN-OHL-W-2.0，未打板未实物验证）"]
         T1["主机仿真与协议回环<br/>无头仿真 · 虚拟飞特总线<br/>MuJoCo Menagerie · Genesis · h-core"]
         T2["v2 1U 磁吸模块生态<br/>8 触点 · 96 B EEPROM<br/>env-sense-1u · tof-prox-1u"]
-        T3["低成本实物切入点<br/>Stage-0A 单关节刹车台架 (~¥450)<br/>SO-100 / SO-101 串口测试"]
+        T3["低成本实物打样切入点<br/>Stage-0A 单关节刹车台架 (~¥450)<br/>纯 3D 打印 1U 外壳与夹具"]
     end
 
     B1 & B2 & B3 --> P1
     P1 --> P2 --> P3
     P2 --> T1
-    P2 -. "显式开启 --mode hardware-armed" .-> T3
-    T2 -. "即插自动识别" .-> P2
+    T2 -. "自动识别规范（设计态）" .-> P2
 ```
 
 ---
 
 ## 两条 60 秒快速上手路径
 
-### 路径 1 — 运行 `rwc-pilot v0.3.0`（零硬件即可体验，或接已有 `SO-100 / SO-101` 机械臂）
+### 路径 1 — 运行 `rwc-pilot v0.3.0`（仅主机仿真与虚拟总线验证）
 
-单文件纯 Rust 可执行程序（Apple Silicon 无头版 `4.54 MiB` / 桌面 GUI 版 `8.59 MiB`；全仓 `#![forbid(unsafe_code)]`；生产代码零 `.unwrap()`/`panic!()`；无需 Python 运行时），在 [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases) 提供四平台预编译包（`macOS arm64`、`Linux x86_64`、`Linux arm64 / Raspberry Pi 5`、`Windows x86_64`）：
+> **v0.3.0 当前能力边界：** **仅虚拟总线验证与主机仿真，真机舵机运动与实机录制仍在开发中。**
+> - 四平台 `rust-pilot-v0.3.0` 预编译发布包均**未启用 `--features serial`**（在预编译包上直接传 `--feetech-port` 会立即报错并提示需从源码加 `--features serial` 重编）。
+> - 即便从源码启用 `--features serial` 编译，当前串口能力也**仅覆盖总线扫描、寄存器读取与舵机 ID 设置**，真机机械臂运动与实机录制尚未实现。
+> - `--profile so101` 目前**仅验证虚拟飞特 `STS3215` 总线台架（`--sim-so101-bench`）**；交互状态与 GUI 仍显示 `RWC-H1A`，MCP 仍暴露 H1A 底盘/头部工具。
+
+单文件纯 Rust 可执行程序（Apple Silicon 无头版 `4.54 MiB` / 桌面 GUI 版 `8.59 MiB`；全仓 `#![forbid(unsafe_code)]`；生产代码零 `.unwrap()`/`panic!()`），在 [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases) 提供四平台预编译包（`macOS arm64`、`Linux x86_64`、`Linux arm64 / Raspberry Pi 5`、`Windows x86_64`）：
 
 ```sh
 # macOS / Linux / 树莓派 5（可加 --pi5-systemd 生成实时 systemd 服务模板）
@@ -84,7 +88,7 @@ rwc-pilot --doctor
 # 在主机仿真中跑一次确定性 200 Hz FinRay（<= 8.0 N 柔性抓持）桌面抓取闭环
 rwc-pilot --sim-demo-pick
 
-# 运行 SO-101 6 自由度虚拟飞特 STS3215 台架校验（实机可通过 --feetech-port 接入）
+# 运行 SO-101 6 自由度虚拟飞特 STS3215 总线台架校验（仅虚拟总线，真机运动开发中）
 rwc-pilot --profile so101 --sim-so101-bench
 
 # 测试主机仿真实时环抖动与线协议吞吐基准
@@ -122,7 +126,7 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 |---|---|---|---|
 | **1. 打样一款 `1U` 磁吸模块** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，`3.08 g` 外壳）或 `tof-prox-1u`（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 | **2. Stage-0A 单关节桌面刹车实测** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`）。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [分析脚本](hardware/humanoid-a/bench-stage0/analyze_drop_test.py) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. 已有 `SO-100 / SO-101` 机械臂** | **`¥0` 额外硬件** | 在真实飞特 `STS3215` 舵机上实测 `rwc-pilot v0.3.0 --profile so101`（先跑 `--doctor` / `--find-port` / 虚拟台架，再显式开启 `--feetech-port` + `--mode hardware-armed`）。 | [`software/rust-pilot/`](software/rust-pilot/README.md) · [提交 SO-101 实测报告](.github/ISSUE_TEMPLATE/so101-hardware-report.yml) |
+| **3. 零电路纯 3D 打印公差与归零夹具** | **`~¥5–¥15` + `7–39 g` PETG**<br>（`0.00 g` 打印支撑，`04-504` `< 1 小时`） | 打印 `04-504` 舵机槽公差规（`7.21 g`）或 `04-505` 手臂机械归零夹具（`39.22 g`），实测普通桌面 FDM 装配间隙并回传实测数据。 | [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [Stage-0 台架](hardware/humanoid-a/bench-stage0/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -136,7 +140,7 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 | 路径 | 内容 | 当前状态（未注明实测者均为设计/仿真值） |
 |---|---|---|
-| [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`rwc-pilot v0.3.0`，`#![forbid(unsafe_code)]`，支持 `H1A` 与 `SO-101`、原生 MCP、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 主机仿真与协议回环通过；四平台预编译包；尚未在真机测试 |
+| [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`rwc-pilot v0.3.0`，`#![forbid(unsafe_code)]`，含 `H1A` 仿真与 `SO-101` 虚拟总线台架、原生 MCP、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 仅虚拟总线验证与主机仿真；四平台 `v0.3.0` 预编译包未启用 `--features serial`，源码启用 `--features serial` 仅支持扫描/读取/ID 设置（真机运动与录制开发中，`--profile so101` 状态与 MCP 仍沿用 H1A 默认项） |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | 模块标准 v2（`2.0-draft.3`）：`20 × 20 mm` `1U` 8 触点磁吸接口、电气规范、96 B 1-Wire EEPROM 识别与计算脚本 | 草案；未打板、未实测 |
 | [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) | v2 磁吸模块脚手架（含 `verify_module.py` 与 `product_id` 分配表）及参考 `1U` 模块（`env-sense-1u` BME688，`3.08 g` 零支撑外壳、96 B EEPROM 校验通过） | 设计草案（`<= Level 2`）；未打印、未打板 |

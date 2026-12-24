@@ -15,7 +15,7 @@
   "suggestedPrompts": [
     "Call get_state and list_ports on the simulated RWC-H1A robot via MCP, then summarize seated modules and safety supervisor status.",
     "Read hardware/modules/_template/README.md and hardware/modules/env-sense-1u/README.md, then help derive a new 1U v2 magnetic sensor module that passes verify_module.py and verify_agent_layer.py.",
-    "Guide me through running rwc-pilot --doctor and rwc-pilot --profile so101 --sim-so101-bench in host simulation before connecting any physical Feetech STS3215 servos.",
+    "Guide me through running rwc-pilot --doctor and rwc-pilot --profile so101 --sim-so101-bench to verify the virtual Feetech STS3215 bus in host simulation.",
     "Inspect AGENT_TASKS.json for open offline tasks (requires_physical_hardware=false) and plan checks with scripts/agent_pr_gate.py --dry-run."
   ]
 }
