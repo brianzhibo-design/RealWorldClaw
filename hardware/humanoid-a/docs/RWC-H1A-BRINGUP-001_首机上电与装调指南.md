@@ -1,11 +1,11 @@
 # RWC-H1A-BRINGUP-001 首机上电与装调指南（草案）
 
-> **DRAFT — 设计阶段（2026-12 设计快照）：从未打印、从未制作物理样机、从未通电实测；全部 10 个 KiCad 10+ 原理图工程已通过 ERC、`TBD-PINOUT` 已清零，全部 11 块 `.kicad_pcb` 均为未布线机械起点模板（0 走线/0 过孔/无 Gerber/无 PnP）；严禁在未完成第 2 阶段门禁前直接制板或通电。**
+> **DRAFT — 设计阶段（2026-12 设计快照）：从未打印、从未制作物理样机、从未通电实测；全部 10 个 KiCad 10+ 原理图工程已通过 ERC、`TBD-PINOUT` 已清零，其中 `1/11`（`passive-id-board`）为 2 层确定性布线 PoC（`kicad-cli 10.0.9` DRC `0e/0w/0u`，`UNFABRICATED PROTOTYPE — NOT YET BUILT`，`0` Gerber/`0` PnP），其余 `10/11` 块 `.kicad_pcb` 仍为未布线机械起点模板（0 走线/0 过孔/无 Gerber/无 PnP）；严禁在未完成第 2 阶段门禁前直接制板或通电。**
 
 本手册提供 RWC-H1A（人形机器人 A 工程版）首台样机从 3D 打印试件校准、制板前硬门禁、分板限流上电、逐口联调到下地前物理边界验证的完整装调顺序。凡标注“未实测”或“首台实测”的项目均为设计计算值或软件仿真行为，必须以首机实测结果为准。
 
-- **文档号**：RWC-H1A-BRINGUP-001（草案 0.3，2026-12-24）
-- **适用前置文档**：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)、[`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)、[`../bench-stage0/`](../bench-stage0/README.md)、[`../calib-jig/`](../calib-jig/README.md)、[`../bumper-ring/`](../bumper-ring/README.md)、[`../description/`](../description/README.md)、[`../electronics/README.md`](../electronics/README.md)、[`DFM-READINESS-001`](../electronics/DFM-READINESS-001.md)、[`RWC-H1A-HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)、[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../calc/calc-report.md`](../calc/calc-report.md)
+- **文档号**：RWC-H1A-BRINGUP-001（草案 0.4，2026-12-24）
+- **适用前置文档**：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)、[`RWC-H1A-POWER-001`](RWC-H1A-POWER-001_电池选型与整机功率预算.md)、[`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)、[`../bench-stage0/`](../bench-stage0/README.md)（含 [`STAGE0A_SHOPPING_AND_TEST_PACK`](../bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md)）、[`../calib-jig/`](../calib-jig/README.md)、[`../bumper-ring/`](../bumper-ring/README.md)、[`../description/`](../description/README.md)、[`../electronics/README.md`](../electronics/README.md)、[`DFM-READINESS-001`](../electronics/DFM-READINESS-001.md)、[`RWC-H1A-HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)、[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`../calc/calc-report.md`](../calc/calc-report.md)
 
 ---
 
@@ -22,7 +22,7 @@
    - `F24`（8 颗 `M2×8 PA`：敞口腔 `S2 ×4`、`S7 ×2`、`S8 ×2`，待对照 `ST3215` 官方 STEP 补孔）；
    - `F33`（4 颗 `M2×5 PA`：腕部 `OV2735` 摄像头每臂 2 颗，待先购 1 只实物核对板孔距并修腕法兰槽）。
 4. **低成本零 PCB 单舵机前置台架（推荐先跑，[`../bench-stage0/`](../bench-stage0/README.md)）**：
-   - 在投入任何自研 PCB 或整机 `~507 h` 打印前，可按 **Stage-0A（估价约 `¥450`）** 仅采购 1 只 `ST3215`/`STS3250` + USB-TTL 舵机板 + `12 V 5 A` 电源 + 先断后合 `SPDT` 制动开关，打印免支撑 **`04-504` 舵机槽宽量规**（`7.2–8.1 g`，锁定切片补偿）与 **`05-401` 单关节落臂测试架**（`44.7 g`），提前在桌面完成 **Stage 7.4** 的 `0x28=0 → 0x2A` 复电行为与 [`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md) 的断电反拖摩擦 / 12 V 短接发电刹车实测（未打印/未实测）。
+   - 在投入任何自研 PCB 或整机 `~507 h` 打印前，直接按 **[`STAGE0A_SHOPPING_AND_TEST_PACK.md`](../bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md)**（**Stage-0A 估价约 `¥450`**）采购 1 只 `ST3215`/`STS3250` + USB-TTL 舵机板 + `12 V 5 A` 电源 + 先断后合 `ON-OFF-ON` `SPDT` 制动开关，打印免支撑 **`04-504` 舵机槽宽量规**（`7.21 g`，锁定切片补偿）与 **`05-401` 单关节落臂测试架**（`44.68 g`），按 10 分钟桌面刹车规程完成 **Stage 7.4** 的 `0x28=0 → 0x2A` 复电行为与 [`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md) 的断电反拖摩擦 / 12 V 短接发电刹车实测，再将 240 fps 慢动作帧数与测力计读数填入 [`bench_log_template.json`](../bench-stage0/bench_log_template.json) 并运行 [`analyze_drop_test.py`](../bench-stage0/analyze_drop_test.py) 自动拟合输出 `B2 / B3` 判定（未打印/未实测）。
    - 手臂装调归零前，可一并打印 **`04-505`（`K2`）免支撑手臂机械归零夹具**（[`../calib-jig/README.md`](../calib-jig/README.md)，`39.2–43.5 g` PETG，`0.00 g` 支撑），配合 `4–5 × Φ4×30 mm` 销轴将肩/肘硬锁于 `0°`（综合 RSS 角误差 `0.407° < 0.50°`）并支持 `+90°` 屈肘复核，避免肉眼对零导致的 `24.5–49.0 mm` TCP 偏置（未打印/未实测）；各关节/轮系正方向与线色定义统一对照 [`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)。
    - 无硬件时可先加载统一单一数据源 URDF / MuJoCo MJCF 模型（[`../description/`](../description/README.md)）完成运动学与控制预演。
 
@@ -38,14 +38,16 @@
 
 ## Stage 2 — 制板前硬门禁（未过全部门禁严禁投板）
 
-1. **运行统一工程、未布线 PCB 模板与 DFM 校验**：
+1. **运行统一工程、PCB 模板/布局、功率预算与 DFM 校验**：
    ```sh
    python3 -B hardware/humanoid-a/electronics/verify_all.py
    python3 -B hardware/humanoid-a/electronics/verify_pcb_templates.py
+   python3 -B hardware/humanoid-a/electronics/pcb_placement_check.py --check
    python3 -B hardware/humanoid-a/electronics/check_dfm_bom.py --check
+   python3 -B hardware/humanoid-a/calc/power_budget.py --check
    python3 -B hardware/humanoid-a/description/verify_conventions.py --check
    ```
-   确认全部 **10/10 工程原理图 + 22 页 PDF PASS**、`11/11` 未布线起点 `.kicad_pcb` 模板 PASS、`10/10` DFM/BOM 审计开放项见 [`DFM-READINESS-001`](../electronics/DFM-READINESS-001.md)（投板前须清零 `part-not-selected`、`provisional-mech-interface`、缺封装、`XT30` 跨压防呆与 `LCSC` 料号；`--strict-fab` 在未布线前强制阻断）、坐标系与线色 `18/18` 跨源一致、以及 `HARNESS-001` 覆盖 `cables.csv` 全部 `41/41` 有效线束。
+   确认全部 **10/10 工程原理图 + 22 页 PDF PASS**、`1/11`（`passive-id-board`）2L 确定性布线 PoC 布局/网表连通 PASS（`UNFABRICATED PROTOTYPE — NOT YET BUILT`，`0` Gerber/PnP）+ `10/11` 未布线机械起点 `.kicad_pcb` 模板 PASS、`10/10` DFM/BOM 审计开放项见 [`DFM-READINESS-001`](../electronics/DFM-READINESS-001.md)（投板前须清零 `part-not-selected`、`provisional-mech-interface`、缺封装、`XT30` 跨压防呆与 `LCSC` 料号；`--strict-fab` 在未布线前强制阻断）、整机电池与四轨功率预算 [`RWC-H1A-POWER-001`](RWC-H1A-POWER-001_电池选型与整机功率预算.md) 校验 PASS、坐标系与线色 `18/18` 跨源一致、以及 `HARNESS-001` 覆盖 `cables.csv` 全部 `41/41` 有效线束。
 2. **复核引脚**：`TBD-PINOUT` 占位已于 2026-12-18 全部清零；制板前由另一个人对照原厂 PDF 数据手册再核一遍引脚与封装（重点核对 `TPS25982` 24 脚、`USB2514B` 36 脚散热焊盘、`NAU7802`、`TCA9534`、`DS28E07` 封装、`LSM6DSLTR` 与 `V1` 控制板各料号）。
 3. **完成 PCB**：全部 10 个工程的 `kicad-cli sch erc --severity-all` 已为零错误，改动后重跑仍须为零；完成 2/4 层 PCB 布线、DRC、Gerber、钻孔与 PnP 坐标输出。
 4. **清零 `HARNESS-001` 第 4 节全部 13 项已知缺口**（见 [`HARNESS-001`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)）：重点包括补录 `W25b`、`hand-v1` 内部 4 根线束与 MCU 固件、`passive-id-board` 飞线或改 `B1 UB2` 直贴、将 3× `USB2514B` 计入主 BOM、冻结 `hand-p1`/`hand-v1` 板外形与固定螺钉、以及将 `base-board-a` `C1`（`100u/25V`）由无极性 `Device:C` 改为极性电容符号。
@@ -83,7 +85,7 @@
    - 按下时短接 `J3.1` 与 `J3.4`：`+12V_SW` 仍在，但 `J9.1` 必须为 `0 V`（`Q4` 栅极约 `0.56 V`，不得超过 `0.7 V`）。测完拆掉短接线。
    - 带载关断：`+12V_SW` 接假负载，用示波器看 `Q3`。按下后电流应在 `0.4 ms` 内降到 1%；松开时充电尖峰不超过 `30 A`，`+5V_PI` 不掉电。
    - 断开 `W07` 或 `W07b`：核心侧读到低电平，即“按下”，4 个端口不得上电。
-4. **互连前强防呆核对**：**在接插 `W05`（`12 V`，`J5 → 核心板 J1`）、`W06`（`5 V`，`J6 → Pi 5`）、`W06b`（`5 V`，`J8 → 核心板 J6`）前，逐根万用表复测极性与电压并做好醒目色标防呆**——三者草案均为 `XT30`，误将 `12 V` 插入 `5 V` 口会立即损坏后级！确认无误后再接入 `3S3P` 电池包（`W01`）。
+4. **互连前强防呆与电池选型核对**：**在接插 `W05`（`12 V`，`J5 → 核心板 J1`）、`W06`（`5 V`，`J6 → Pi 5`）、`W06b`（`5 V`，`J8 → 核心板 J6`）前，逐根万用表复测极性与电压并做好醒目色标防呆**——现行草案三者均为 `XT30`，误将 `12 V` 插入 `5 V` 口会立即损坏后级！电池选型与限流要求详见 **[`RWC-H1A-POWER-001`](RWC-H1A-POWER-001_电池选型与整机功率预算.md)**：推荐主选 **`P1_3S2P_21700`**（`10.8 V / 10.0 Ah / 108 Wh`，`≥ 25 A/节` 动力电芯 + `3S 30 A` BMS，直接适配现行抽屉），配合固件 `INA219` **`≤ 15 A` 持续 / `≤ 25 A` 瞬时总流软限流**（防 `9.9 V` 低电下 `VBAT_5V_IN` 跌破 `8.51 V` UVLO 致 Pi 5 掉电），正式改版须将 `W05/J5` 升级为 **`XT60`** 以机械根除 `12 V / 5 V` 混插并标配 `J10` 排气扇。确认无误后再接入电池包（`W01`）。
 
 ---
 
@@ -158,7 +160,7 @@
    - **测距**：对着纸箱、黑布、透明亚克力板、桌腿、桌沿各开 5 次，记下停住时还剩多远。黑布和透明板看不见是预料之中的，要由防撞圈接住。
    - **急停两条路**：按下急停，看 `core.estop_fault` 没有出现；断电短接触点 1（`J3.1–2`）再上电，按下急停：应当立刻停，3 s 后报 `estop_fault`（12 V 没断）。改成短接触点 2（`J3.3–4`）：12 V 掉下去以后停下并报 `estop_fault`（检测线说没按）。两种情况 `resume` 都要被拒。测完断电拆掉短接线，再完整地按一次、旋开一次，故障应当清除。
 6. **可选零 Python Rust 控制与装调 CLI（[`software/rust-pilot/`](../../../software/rust-pilot/README.md)）**：
-   - 可从源码编译或直接下载四平台预编译预发布版（[`rust-pilot-v0.1.0`](https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.1.0)，含 macOS arm64 / Linux x86_64 / Linux aarch64 Pi 5 / Windows x86_64 与 `SHA256SUMS`；后续新增桥接/OpenPI/MCAP/安全加固功能以仓库 `main` 源码编译为准）。
+   - 可从源码编译或直接下载四平台预编译预发布版（[`rust-pilot-v0.2.0`](https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.2.0)，含 macOS arm64 / Linux x86_64 / Linux aarch64 Pi 5 / Windows x86_64 与 `SHA256SUMS`，已内置 UDP 桥接、OpenPI WebSocket、MCAP + Foxglove WS、`ControlLease` / `SafetyRamp` 安全加固与 LeRobot v3.0 导出；独立零膨胀 `dora-rs` / ROS 2 桥接包见 [`software/bridges/`](../../../software/bridges/README.md)）。
    - 无实物时可在宿主机零硬件跑通整套离线诊断与仿真烟测：`rwc-pilot --doctor --json`、`--sim-feetech-bench --json`、`--sim-calibrate-bench --json`、`--sim-policy-loopback --json`、`--sim-replay-check --json`（含 `--inspect-rwcrec` / `--export-jsonl`）、`--sim-bridge-loopback --json`、`--sim-openpi-loopback --policy-protocol openpi-ws --json`、`--sim-mcap-check --json`（含 `--export-mcap`）、`--sim-safety-bench --json` 以及 `--headless --sim` / `--bench` / `--mcp`；
    - 首台实物装调时可用同一单文件工具执行 `--find-port`（插拔前后串口差集定位）、`--gen-id-blob`（生成 128 B `DS28E07` 身份+标定镜像）、`--setup-motors`（须显式传入 `--mode hardware-armed --feetech-port <DEV>`），以及 `--headless --mode hardware-armed --serial /dev/rwc-core`（**全部目前仅在宿主机与虚拟总线测通，尚未连接真实舵机、称重梁或核心板实测**）。手臂机械零位装调步骤见 [`../calib-jig/README.md`](../calib-jig/README.md) 与 [`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)。
 
@@ -182,9 +184,9 @@
 - [ ] **Stage 0**：已打印 `K1`（`04-500`）并通过 `6806-2RS` `Φ30.00 ± 0.02 mm`、热熔孔、`RWC-FT1`（硬 ≥ 15 N / 软 ≥ 10 N）复核
 - [ ] **Stage 0**：已购 1 只全向轮实测宽与孔距，仅打印匹配 1 种 `W-SHIM ×4` 并配 `M3×40/45`；已复核 `F24`/`F33` 实物孔距
 - [ ] **Stage 1**：已打印 `M1`（`05-300`）×4 并将底盘稳固架高（四轮离地 `32 mm`、`±2°` 仍 `≥ 26.8 mm`）
-- [ ] **Stage 2**：`verify_all.py` `10/10 PASS`、引脚已由第二人对照 PDF 复核、KiCad 10+ ERC 重跑仍为零、PCB/Gerber/PnP 与 `HARNESS-001` 13 项缺口已闭环
+- [ ] **Stage 2**：`verify_all.py` `10/10 PASS`、`pcb_placement_check.py --check` 与 `power_budget.py --check` PASS、引脚已由第二人对照 PDF 复核、KiCad 10+ ERC 重跑仍为零、PCB/Gerber/PnP 与 `HARNESS-001` 13 项缺口已闭环
 - [ ] **Stage 3**：1 对 `port-boards-ab` 试制完成，预断时序、`8 A` 温升与 `1 Mbps` TTL / USB 波形通过
-- [ ] **Stage 4**：台式限流电源验证 `power-board` 防反接、急停切断 `+12V_SW`、`VBAT_IN` 保持、`ESTOP_OK`：松开 ≈ `3.00 V`、按下或断线 `0 V`；已完成 `W05`（`12 V`）vs `W06`/`W06b`（`5 V`）`XT30` 防混插核对
+- [ ] **Stage 4**：台式限流电源验证 `power-board` 防反接、急停切断 `+12V_SW`、`VBAT_IN` 保持、`ESTOP_OK`：松开 ≈ `3.00 V`、按下或断线 `0 V`；已完成 `W05`（`12 V`，正式版升 `XT60`）vs `W06`/`W06b`（`5 V` `XT30`）防混插核对，并核实 `RWC-H1A-POWER-001` `P1_3S2P_21700` 电芯、`25 A` 固件软限流与 `J10` 排气扇配置
 - [ ] **Stage 5**：限流验证 `core-board-h` 默认全口断电、`DET` 硬件锁存（100 次冷启动 0 误上电 + 跨口隔离）、`1-Wire` 分片 `≤ 8.96 ms`、`/dev/rwc-core` 与 `INA219` `0x45` 应答
 - [ ] **Stage 6**：逐口联调 `head-board`、`arm-board`（含 `T1`/`G1` 腕口 `12 V` 断开与 `B2` 焊盘绝缘）、`base-board-a`（`MODE=1` 解锁回读 + IMU `0x6A`）、`hand-p1-board`（2 kg 称重梁 + `8 N` 软指限力）与选配 `hand-v1-board`（常开阀断电泄压）
 - [ ] **Stage 7**：`rwc doctor` 全绿、`deploy/probe-usb.sh` 核对 `DN1–DN4`、`rwc base-test --wheels-lifted` 干跑及离地实转正常；舵机掉线、被挡住、急停复电不弹回、起步跌压四项已测，避障、防跌落、防撞圈和急停两条路已测（没装感知系统的写明没装），`ARRIVE_TOL`、`OPEN_TOL`、`SERVO_BOOT_MS` 已按实测改
@@ -192,11 +194,11 @@
 
 ### 参考文档
 
-- 模块成熟度、避障安全、坐标系约定与手臂/制动取舍：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)、[`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)
-- 零 PCB 单舵机台架、手臂归零夹具、防撞圈/确认键与 URDF/MJCF 模型：[`../bench-stage0/README.md`](../bench-stage0/README.md)、[`../calib-jig/README.md`](../calib-jig/README.md)、[`../bumper-ring/README.md`](../bumper-ring/README.md)、[`../description/README.md`](../description/README.md)
-- 自研电路板总索引与 DFM 投板前自检：[`../electronics/README.md`](../electronics/README.md)、[`../electronics/DFM-READINESS-001.md`](../electronics/DFM-READINESS-001.md)
+- 模块成熟度、避障安全、坐标系约定、电池功率预算与手臂/制动取舍：[`RWC-H1A-STATUS-001`](RWC-H1A-STATUS-001_模块成熟度与待设计清单.md)、[`RWC-H1A-SENSE-001`](RWC-H1A-SENSE-001_避障与安全停机设计.md)、[`RWC-H1A-TRADEOFF-001`](RWC-H1A-TRADEOFF-001_手臂载荷与断电制动取舍.md)、[`RWC-H1A-POWER-001`](RWC-H1A-POWER-001_电池选型与整机功率预算.md)、[`RWC-H1A-CONVENTIONS-001`](RWC-H1A-CONVENTIONS-001_坐标系与正方向和线色规范.md)
+- 零 PCB 单舵机台架（含 Stage-0A 采购与 10 分钟刹车实测包）、手臂归零夹具、防撞圈/确认键与 URDF/MuJoCo Menagerie 模型：[`../bench-stage0/README.md`](../bench-stage0/README.md)、[`../bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md`](../bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md)、[`../bench-stage0/analyze_drop_test.py`](../bench-stage0/analyze_drop_test.py)、[`../calib-jig/README.md`](../calib-jig/README.md)、[`../bumper-ring/README.md`](../bumper-ring/README.md)、[`../description/README.md`](../description/README.md)
+- 自研电路板总索引、代码先行布局校验与 DFM 投板前自检：[`../electronics/README.md`](../electronics/README.md)、[`../electronics/pcb_placement_check.py`](../electronics/pcb_placement_check.py)、[`../electronics/DFM-READINESS-001.md`](../electronics/DFM-READINESS-001.md)
 - 针到针线束总表：[`../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md`](../electronics/RWC-H1A-HARNESS-001_针到针线束总表.md)
 - 物料清单与线束表：[`../bom/bom.md`](../bom/bom.md)、[`../bom/cables.csv`](../bom/cables.csv)、[`../bom/hardware.csv`](../bom/hardware.csv)
-- 工程计算书与核查脚本：[`../calc/calc-report.md`](../calc/calc-report.md)、[`../calc/arm_tradeoff.py`](../calc/arm_tradeoff.py)、[`../calc/status_conflicts.py`](../calc/status_conflicts.py)
+- 工程计算书与核查脚本：[`../calc/calc-report.md`](../calc/calc-report.md)、[`../calc/arm_tradeoff.py`](../calc/arm_tradeoff.py)、[`../calc/power_budget.py`](../calc/power_budget.py)、[`../calc/status_conflicts.py`](../calc/status_conflicts.py)
 - 软件使用与协议手册：[`RWC-H1A-SC-001`](../../../software/humanoid-a/docs/RWC-H1A-SC-001_使用手册.md)、[`RWC-H1A-PR-001`](../../../software/humanoid-a/docs/RWC-H1A-PR-001_接口与通信协议.md)、[`RWC-H1A-FH-001`](../../../software/humanoid-a/docs/RWC-H1A-FH-001_可换面部与手部.md)、[`software/humanoid-a/README.md`](../../../software/humanoid-a/README.md)
-- 可选 Rust 控制栈：[`software/rust-pilot/README.md`](../../../software/rust-pilot/README.md)
+- 可选 Rust 控制栈与独立 `dora-rs` / ROS 2 桥接包：[`software/rust-pilot/README.md`](../../../software/rust-pilot/README.md)、[`software/bridges/README.md`](../../../software/bridges/README.md)
