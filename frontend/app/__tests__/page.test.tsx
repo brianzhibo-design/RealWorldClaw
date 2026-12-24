@@ -13,18 +13,21 @@ describe("Home page", () => {
     expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
     expect(screen.getByText(/2×5-DOF arms · 2 grippers · 2 neck · 4 wheels/)).toBeInTheDocument();
     expect(screen.getAllByText(/10\/10/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/1\/11/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/10\/11/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/2\/11/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/9\/11/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/passive-id-board/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/port-board-a/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/guard-board/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/hand-v1/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Rust Pilot/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/rust-pilot-v0\.2\.0/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/6\.41 MiB/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/2\.41 MiB/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/2\.27 MiB/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/2\.45 MiB/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/129 unit tests/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/rust-pilot-v0\.3\.0/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/4\.54/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/8\.59/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/--profile so101/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/install\.sh/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/release\.json/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/15 A \/ 25 A/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/134 unit tests/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/dora-rs/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/ROS 2/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/software\/bridges/i).length).toBeGreaterThan(0);
@@ -41,14 +44,17 @@ describe("Home page", () => {
     expect(screen.getAllByText("04-505").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/0\.407°/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/RWC-MOD-ENV-1U/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/RWC-MOD-TOF-1U/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/VL53L4CD/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/3\.08 g/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/¥68/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/¥44/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/96 B/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/33\.96 g/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/0\.000 mm³/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Start with zero hardware/i)).toBeInTheDocument();
     expect(screen.getByText(/Progressive entry ladder/i)).toBeInTheDocument();
-    expect(screen.getByText(/~¥450/)).toBeInTheDocument();
+    expect(screen.getAllByText(/~¥450/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/STAGE0A_SHOPPING_AND_TEST_PACK\.md/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/analyze_drop_test\.py/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/~¥1,350/)).toBeInTheDocument();
@@ -65,23 +71,32 @@ describe("Home page", () => {
     expect(screen.getAllByText(/DFM-READINESS-001/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/704 N/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/44\.7 g/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/LeRobot v3\.0 \/ v2\.0/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/LeRobot v3\.0\/v2\.0/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Robot smell & taste/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Actively developed/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/3 low-cost physical prototyping ramps/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENTS\.md/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENT_TASKS\.json/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/14 open tasks/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/scripts\/agent_pr_gate\.py/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/plugins\/antigravity/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/llms\.txt/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/llms-full\.txt/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/skills\/rwc-contributor\/SKILL\.md/i)).toBeInTheDocument();
     expect(screen.getByText(/Distinct from H1A/i)).toBeInTheDocument();
   });
 
-  it("switches cleanly between English and Chinese", () => {
-    render(<HomePage />);
+  it("switches cleanly between English and Chinese without bilingual mixing", () => {
+    const { container } = render(<HomePage />);
 
     const zhBtn = screen.getByRole("button", { name: "中文" });
     const enBtn = screen.getByRole("button", { name: "EN" });
 
     expect(enBtn).toHaveAttribute("aria-pressed", "true");
+    // Pure English mode: zero CJK characters outside the "中文" language toggle button.
+    const enTextWithoutToggle = (container.textContent ?? "").replace("中文", "");
+    expect(enTextWithoutToggle).not.toMatch(/[\u4e00-\u9fff]/);
+
     fireEvent.click(zhBtn);
 
     expect(zhBtn).toHaveAttribute("aria-pressed", "true");
@@ -91,7 +106,11 @@ describe("Home page", () => {
     expect(screen.getByText(/零硬件 30 秒上手/)).toBeInTheDocument();
     expect(screen.getByText(/四级渐进上手阶梯/)).toBeInTheDocument();
     expect(screen.getByText(/磁吸外挂参考模块/)).toBeInTheDocument();
-    expect(screen.getByText(/参与协作（人类工程师与 AI Agent）/)).toBeInTheDocument();
+    expect(screen.getByText(/打样实测与开源协作（硬件开发者与 AI Agent）/)).toBeInTheDocument();
+    expect(screen.getByText(/3 条低成本实物打样起手路径/)).toBeInTheDocument();
+    // Pure Chinese mode: zero stacked English marketing taglines.
+    expect(container.textContent ?? "").not.toMatch(/Hardware derived by AI/i);
+    expect(container.textContent ?? "").not.toMatch(/Open modular hardware/i);
 
     fireEvent.click(enBtn);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);

@@ -16,6 +16,7 @@ import {
 import { H1A_SPECS } from "@/lib/h1a-specs";
 import {
   AGENTS_MD_URL,
+  ANTIGRAVITY_PLUGIN_URL,
   CORE_BOARD_V2_URL,
   DISCUSSIONS_URL,
   H1A_BOM_URL,
@@ -34,10 +35,12 @@ import {
   H1A_STATUS_URL,
   H1A_TRADEOFF_URL,
   LICENSING_URL,
+  LLMS_FULL_TXT_PATH,
+  LLMS_TXT_PATH,
   MODULE_STANDARD_V2_URL,
   RELEASES_URL,
   REPO_URL,
-  RUST_PILOT_RELEASE_V020_URL,
+  RUST_PILOT_RELEASE_V030_URL,
   RUST_PILOT_RELEASE_WORKFLOW_URL,
   RUST_PILOT_URL,
   SIM_ENVS_URL,
@@ -240,14 +243,7 @@ export function HomeExperience() {
                   )}
                 </p>
 
-                <p
-                  lang={copy.hero.sublineLang}
-                  className="mt-2 text-[12.5px] leading-[1.5] text-[var(--ink-3)] sm:mt-2.5 sm:text-[13px] xl:text-[13.5px]"
-                >
-                  {copy.hero.subline}
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-5 sm:gap-3 lg:mt-7 xl:mt-8">
+                <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3 lg:mt-8 xl:mt-9">
                   <a
                     href={REPO_URL}
                     target="_blank"
@@ -790,36 +786,34 @@ export function HomeExperience() {
               <span className="text-[12px] text-[var(--ink-3)]">{copy.modules.pluginQualifier}</span>
             </div>
 
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
               {copy.modules.plugins.map((mod) => (
                 <article
                   key={mod.code}
                   className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
                 >
                   <div>
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="shrink-0 rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#095a5f]">
-                        {mod.code}
-                      </span>
-                      <h4 className="font-display text-[1.05rem] font-semibold tracking-[-0.01em] text-[var(--ink)]">
-                        {mod.name}
-                      </h4>
-                    </div>
-                    <p className="mt-2.5 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{mod.description}</p>
+                    <span className="inline-block rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-[#095a5f]">
+                      {mod.code}
+                    </span>
+                    <h4 className="mt-2 font-display text-[1rem] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                      {mod.name}
+                    </h4>
+                    <p className="mt-2 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{mod.description}</p>
                   </div>
 
                   <div>
-                    <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--rule)] pt-3 sm:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2">
+                    <dl className="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-[var(--rule)] pt-3">
                       {mod.metrics.map((metric) => (
                         <div key={metric.label} className="min-w-0">
-                          <dt className="text-[11.5px] text-[var(--ink-3)] sm:whitespace-nowrap">{metric.label}</dt>
-                          <dd className="mt-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)] sm:whitespace-nowrap">
+                          <dt className="text-[11px] text-[var(--ink-3)]">{metric.label}</dt>
+                          <dd className="mt-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]">
                             {metric.value}
                           </dd>
                         </div>
                       ))}
                     </dl>
-                    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--rule)] pt-3 text-[12.5px] font-medium">
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--rule)] pt-3 text-[12.5px] font-medium">
                       {mod.links.map((item) => (
                         <a
                           key={item.label}
@@ -989,7 +983,7 @@ export function HomeExperience() {
 
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[var(--rule)] pt-4 text-[13px] font-medium">
               <a
-                href={RUST_PILOT_RELEASE_V020_URL}
+                href={RUST_PILOT_RELEASE_V030_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--ink)] bg-[var(--ink)] px-3 py-1.5 font-mono text-[12.5px] font-medium text-[var(--paper-raised)] no-underline transition-colors hover:border-[#2a2c31] hover:bg-[#2a2c31]"
@@ -1353,7 +1347,7 @@ export function HomeExperience() {
               </div>
             </div>
 
-            {/* Agent-Native Contributor Entry */}
+            {/* Hardware Builders & Agent-Native Contributor Entry */}
             <aside className="mt-10 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <h3 className="font-display text-[1.1rem] font-semibold tracking-[-0.012em] text-[var(--ink)]">
@@ -1363,20 +1357,51 @@ export function HomeExperience() {
                   {copy.status.contribute.tag}
                 </span>
               </div>
-              <p className="mt-2 max-w-[82ch] text-[14px] leading-[1.58] text-[var(--ink-2)]">
+              <p className="mt-2 max-w-[84ch] text-[14px] leading-[1.58] text-[var(--ink-2)]">
                 {copy.status.contribute.body}
               </p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--rule)] pt-3.5 text-[12.5px] font-medium">
+
+              <p className="mt-4 text-[12px] font-medium text-[var(--ink-3)]">
+                {copy.status.contribute.rampsHeading}
+              </p>
+              <div className="mt-2 grid gap-3 md:grid-cols-3">
+                {copy.status.contribute.ramps.map((ramp) => (
+                  <div
+                    key={ramp.title}
+                    className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] p-3.5"
+                  >
+                    <div>
+                      <span className="font-mono text-[11.5px] font-medium text-[var(--rwc-accent)]">
+                        {ramp.budget}
+                      </span>
+                      <h4 className="mt-1 font-display text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                        {ramp.title}
+                      </h4>
+                      <p className="mt-1 text-[13px] leading-[1.52] text-[var(--ink-2)]">{ramp.detail}</p>
+                    </div>
+                    <a
+                      href={ramp.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2.5 inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)] hover:underline"
+                    >
+                      <span>{ramp.linkLabel}</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--rule)] pt-3.5 text-[12.5px] font-medium">
                 {copy.status.contribute.links.map((item) => (
                   <a
                     key={item.label}
                     href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    {...(item.internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                     className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
                   >
                     <span>{item.label}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    {!item.internal && <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />}
                   </a>
                 ))}
               </div>
@@ -1420,13 +1445,18 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
-                  <a href={RUST_PILOT_RELEASE_V020_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                  <a href={RUST_PILOT_RELEASE_V030_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.pilotRelease}
                   </a>
                 </li>
                 <li>
                   <a href={AGENTS_MD_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.agents}
+                  </a>
+                </li>
+                <li>
+                  <a href={ANTIGRAVITY_PLUGIN_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.plugin}
                   </a>
                 </li>
                 <li>
@@ -1500,6 +1530,16 @@ export function HomeExperience() {
                   <Link href="/docs" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.docs}
                   </Link>
+                </li>
+                <li>
+                  <a href={LLMS_TXT_PATH} className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.llms}
+                  </a>
+                </li>
+                <li>
+                  <a href={LLMS_FULL_TXT_PATH} className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.llmsFull}
+                  </a>
                 </li>
                 <li>
                   <Link href="/privacy" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
