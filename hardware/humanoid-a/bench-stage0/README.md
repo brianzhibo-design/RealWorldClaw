@@ -4,6 +4,8 @@
 
 > **Summary.** The full RWC-H1A build currently carries a steep entry cliff (`~¥10,282+` marginal BOM excluding NRE/E-stop/sensing boards, `10` unrouted custom KiCad PCBs, and `507 h` of printing). This **Stage-0 Zero-PCB Bench Kit** cuts the first-hardware barrier down to **`~¥450` / `~3–5 h` print** (Stage-0A single-joint drop & brake bench) or **`~¥1,350`** (Stage-0B off-the-shelf 6-DOF SO-101 arm kit), requiring **zero custom PCBs** and letting contributors validate the highest-risk physical unknowns first.
 
+> **一键采购与 10 分钟桌面刹车实测执行包**：直接下单淘宝/立创料号、单盘打印核对、5 组电阻扫描接线与自动判级脚本见 **[`STAGE0A_SHOPPING_AND_TEST_PACK.md`](STAGE0A_SHOPPING_AND_TEST_PACK.md)**、实测数据模板 **[`bench_log_template.json`](bench_log_template.json)** 与离线分析器 **[`analyze_drop_test.py`](analyze_drop_test.py)**。
+
 ---
 
 ## 1. 四级零风险上手阶梯

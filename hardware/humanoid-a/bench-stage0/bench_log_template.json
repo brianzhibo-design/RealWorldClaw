@@ -1,0 +1,85 @@
+{
+  "schema": "rwc.stage0a_drop_log.v1",
+  "status": "unmeasured_template",
+  "honesty_notice": "TEMPLATE ONLY — zero physical measurements recorded. Copy this file, run real bench trials with a verified Break-Before-Make SPDT switch, set status='measured', fill observed trial data, and run analyze_drop_test.py.",
+  "metadata": {
+    "date_utc": null,
+    "operator": null,
+    "ambient_temp_c": null,
+    "notes": ""
+  },
+  "rig_config": {
+    "jig_stl": "RWC-H1A-05-401",
+    "servo_model": "ST3215",
+    "servo_voltage_v": 12.0,
+    "lever_radius_mm": 250.0,
+    "lever_self_mass_g": 17.0,
+    "lever_self_com_mm": 112.4,
+    "payload_mass_g": 350.0,
+    "payload_role_note": "350 g at R=250 mm approximates H1A empty forearm+P1 inertia I2=0.0230 kg*m^2; use 470 g to match H1A empty elbow static torque 1.17 N*m.",
+    "drop_angle_deg": 90.0,
+    "camera_fps": 240.0,
+    "assumed_rotor_inertia_kgm2": 0.0235,
+    "custom_pad_stiffness_n_per_mm": null
+  },
+  "pre_checks": {
+    "spdt_bbm_verified": false,
+    "psu_disconnected_before_brake": false,
+    "reg_0x28_stays_zero_after_0x2a": null,
+    "slot_gauge_04_504_best_fit_slot_mm": null,
+    "static_backdrive_pull_n": null,
+    "static_backdrive_radius_mm": 250.0
+  },
+  "trial_field_reference": {
+    "trial_id": "integer >= 1",
+    "frame_start": "integer frame index at release (horizontal 0 deg), optional if dt_ms provided",
+    "frame_end": "integer frame index at vertical stop (-90 deg), optional if dt_ms provided",
+    "dt_ms": "float drop duration in ms (computed from (frame_end-frame_start)/camera_fps*1000 if null)",
+    "terminal_omega_rad_s": "optional direct angular velocity (rad/s) measured over the final ruler ticks before -90 deg",
+    "scale_peak_force_n": "optional digital scale / force gauge peak reading (N) at impact stop",
+    "servo_temp_c": "optional servo case temperature (deg C) after trial",
+    "notes": "free-text observation (e.g. bounce, switch arc, pad bottom-out)"
+  },
+  "runs": [
+    {
+      "run_id": "run_a_open",
+      "label": "Run A — Open-Circuit Free Drop Baseline",
+      "brake_mode": "open_circuit",
+      "brake_resistance_ohm": null,
+      "min_required_trials": 3,
+      "trials": []
+    },
+    {
+      "run_id": "run_b_short_0r0",
+      "label": "Run B — Direct 12 V Bus Short-Circuit Brake (0 Ohm)",
+      "brake_mode": "direct_short",
+      "brake_resistance_ohm": 0.0,
+      "min_required_trials": 3,
+      "trials": []
+    },
+    {
+      "run_id": "run_c_res_0r5",
+      "label": "Run C — 0.5 Ohm / 10 W Dump-Resistor Brake",
+      "brake_mode": "resistor_brake",
+      "brake_resistance_ohm": 0.5,
+      "min_required_trials": 3,
+      "trials": []
+    },
+    {
+      "run_id": "run_d_res_1r0",
+      "label": "Run D — 1.0 Ohm / 10 W Dump-Resistor Brake",
+      "brake_mode": "resistor_brake",
+      "brake_resistance_ohm": 1.0,
+      "min_required_trials": 3,
+      "trials": []
+    },
+    {
+      "run_id": "run_e_res_2r2",
+      "label": "Run E — 2.2 Ohm / 10 W Dump-Resistor Brake",
+      "brake_mode": "resistor_brake",
+      "brake_resistance_ohm": 2.2,
+      "min_required_trials": 3,
+      "trials": []
+    }
+  ]
+}
