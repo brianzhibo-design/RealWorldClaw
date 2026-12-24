@@ -210,7 +210,7 @@ jobs:
           RWC_CORE_HOST_BIN=/tmp/core-host-build/core_host \
             cargo test --manifest-path software/rust-pilot/Cargo.toml \
             -p rwc-core --locked -- --ignored hcore_crosscheck --nocapture
-      - name: Run offline simulation, loopback, brain-gate, calibration, policy, replay, bridge, OpenPI, MCAP, safety, and LeRobot v3.0 CLI smokes
+      - name: Run offline simulation, loopback, brain-gate, calibration, policy, replay, bridge, OpenPI, MCAP, safety, LeRobot v3.0, and live UDP bridge E2E smokes
         run: |
           cargo build --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
           PILOT=software/rust-pilot/target/debug/rwc-pilot
@@ -230,6 +230,7 @@ jobs:
           rm -rf /tmp/ci-lerobot
           "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
           python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2, d'
+          python3 -B software/bridges/tests/test_bridges.py --with-pilot-bin "$PILOT" --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); l=d["live_pilot_e2e"]; assert d["ok"] is True and l["ok"] is True and l["urdf_joints_verified"]==16 and l["estop_verified"] is True, d'
           rm -rf /tmp/ci-lerobot /tmp/core-host-build
 
   electronics-verify:
@@ -240,12 +241,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install ruff and lint hardware and agent verification tools
+      - name: Install ruff and lint hardware, bridge, sim-env, and agent verification tools
         run: |
           pip install ruff==0.15.10
           ruff check --no-cache \
             hardware/humanoid-a/electronics/verify_all.py \
             hardware/humanoid-a/electronics/verify_pcb_templates.py \
+            hardware/humanoid-a/electronics/pcb_placement_check.py \
             hardware/humanoid-a/electronics/check_dfm_bom.py \
             hardware/humanoid-a/electronics/*/tools \
             hardware/humanoid-a/description \
@@ -253,30 +255,45 @@ jobs:
             hardware/humanoid-a/bumper-ring \
             hardware/humanoid-a/calib-jig \
             hardware/humanoid-a/calc/arm_tradeoff.py \
+            hardware/humanoid-a/calc/power_budget.py \
             hardware/humanoid-a/calc/status_conflicts.py \
+            hardware/taste-module \
             hardware/modules/_template/verify_module.py \
-            scripts/verify_agent_layer.py
+            hardware/modules/env-sense-1u \
+            software/bridges \
+            software/sim-envs \
+            scripts/verify_agent_layer.py \
+            scripts/agent_pr_gate.py \
+            scripts/test_agent_pr_gate.py
       - name: Verify all 10 schematic drafts and harness coverage
         run: python3 -B hardware/humanoid-a/electronics/verify_all.py
-      - name: Verify all 11 unrouted starter PCB templates and 10-board DFM/BOM readiness
+      - name: Verify all 11 PCB templates/PoC, courtyard placement/routing, and 10-board DFM/BOM readiness
         run: |
           python3 -B hardware/humanoid-a/electronics/verify_pcb_templates.py
+          python3 -B hardware/humanoid-a/electronics/pcb_placement_check.py --check
           python3 -B hardware/humanoid-a/electronics/check_dfm_bom.py --check
       - name: Verify URDF/MJCF determinism, 4-way geometry parity, and physical conventions
         run: |
           python3 -B hardware/humanoid-a/description/generate_description.py --check
           python3 -B hardware/humanoid-a/description/verify_description.py
           python3 -B hardware/humanoid-a/description/verify_conventions.py --check
-      - name: Verify Stage-0 bench, bumper-ring, and arm zeroing jig CAD/BOM packages
+      - name: Verify Stage-0 bench, drop-test analyzer, bumper-ring, arm zeroing jig, and taste-module CAD/BOM packages
         run: |
           python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
+          python3 -B hardware/humanoid-a/bench-stage0/analyze_drop_test.py --template-check
           python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
           python3 -B hardware/humanoid-a/calib-jig/verify_calib_jig.py
-      - name: Verify arm trade-off physics and STATUS-001 conflict audit
+          python3 -B hardware/taste-module/verify_taste_cad.py
+      - name: Verify arm trade-off physics, battery/power budget, and STATUS-001 conflict audit
         run: |
           python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
+          python3 -B hardware/humanoid-a/calc/power_budget.py --check
           python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
-      - name: Verify Agent-Native contributor layer and v2 magnetic module template
+      - name: Verify Agent-Native contributor layer, v2 modules, bridges, sim-envs, and PR gate
         run: |
           python3 -B hardware/modules/_template/verify_module.py --template
+          python3 -B hardware/modules/env-sense-1u/verify_env_sense.py
+          python3 -B software/bridges/tests/test_bridges.py
+          python3 -B software/sim-envs/rwc_h1a_env/test_env.py
           python3 -B scripts/verify_agent_layer.py
+          python3 -B scripts/test_agent_pr_gate.py

@@ -12,7 +12,7 @@
 - **Zero physical prototypes** have been printed, fabricated, assembled, weighed, or energized.
 - **Zero safety certification** is claimed anywhere in this repository.
 - Every subsystem in [`hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md`](hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md) is currently **`<= Level 2`** (maturity scale `0–4`).
-- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **unrouted** (`0/0 TBD-PINOUT`, `0e/0w` ERC; the `11/11` H1A `.kicad_pcb` files are `UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION` with 0 tracks/vias/zones) — **no Gerber/PnP files; never claim they are fabrication-ready**.
+- All 10 KiCad 10 projects in [`hardware/humanoid-a/electronics/README.md`](hardware/humanoid-a/electronics/README.md) and [`hardware/core-board/README.md`](hardware/core-board/README.md) are **unfabricated** (`0/0 TBD-PINOUT`, `0e/0w` ERC): **`1/11`** (`passive-id-board`) is a deterministic 2-layer routed PoC (`kicad-cli 10.0.9` DRC `0e/0w/0u`, `UNFABRICATED PROTOTYPE — NOT YET BUILT`), while the other **`10/11`** `.kicad_pcb` files remain `UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION` (0 tracks, 0 vias, 0 zones) — **zero Gerber/PnP files; never claim any board is fabrication-ready**.
 - All firmware (`h-core`, `head-display`, `hand-v1`, `guard-board`) and control stacks (`rwc_h1a`, `rwc-pilot`) are verified in **host simulation / protocol loopback only** — never on real ESP32-S3, RP2040, STM32G030, or Feetech servos.
 - **Never fabricate** hardware test results, bench measurements, current draws, or real-world weights. Tag design numbers clearly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
 
@@ -25,12 +25,13 @@
 | [`AGENT_TASKS.json`](AGENT_TASKS.json) | Machine-readable open task registry (`rwc.agent_tasks.v1`) with verified repo inputs & commands | Apache-2.0 |
 | [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) | Portable closed-loop contributor skill for external AI agents | Apache-2.0 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) | Open **v2.0-draft.3** 8-contact magnetic interface spec + [`tools/spec-calc/README.md`](tools/spec-calc/README.md) | CC BY 4.0 |
-| [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`) for new v2 plug-in modules | CERN-OHL-W-2.0 |
+| [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/README.md`](hardware/modules/env-sense-1u/README.md) | Starter manifest (`module.json`) + validator (`verify_module.py`) and first concrete 1U `BME688` v2 magnetic reference module (`96 B` EEPROM verified, `3.08 g` `0.00 g`-support shell, unfabricated) | CERN-OHL-W-2.0 |
 | [`hardware/core-board/README.md`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic | CERN-OHL-W-2.0 (`lib/RWC_Core.kicad_sym` CC BY-SA 4.0) |
-| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics calc, URDF/MJCF [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects (`10/10` PDFs, `11/11` unrouted starter PCBs, [`DFM-READINESS-001.md`](hardware/humanoid-a/electronics/DFM-READINESS-001.md)) | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
-| [`hardware/taste-module/README.md`](hardware/taste-module/README.md) | P1 salinity probe, C1 capsule, G1 smell head, KiCad `probe-board`, unified [`signal/`](hardware/taste-module/signal/README.md) layer | CERN-OHL-W-2.0 |
+| [`hardware/humanoid-a/README.md`](hardware/humanoid-a/README.md) | RWC-H1A wheeled humanoid: docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `POWER-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics calc (`arm_tradeoff.py`, `power_budget.py`, `status_conflicts.py`), MuJoCo Menagerie split [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md) (`STAGE0A_SHOPPING_AND_TEST_PACK.md` + `analyze_drop_test.py`), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects (`10/10` PDFs, `1/11` 2L routed PoC + `10/11` unrouted templates, `pcb_placement_check.py`, [`DFM-READINESS-001.md`](hardware/humanoid-a/electronics/DFM-READINESS-001.md)) | CERN-OHL-W-2.0 (9 derived KiCad `.kicad_sym` libs CC BY-SA 4.0) |
+| [`hardware/taste-module/README.md`](hardware/taste-module/README.md) | P1 salinity probe, C1 capsule, G1 smell head, KiCad `probe-board`, 3-zone FDM shell [`CAD_README.md`](hardware/taste-module/CAD_README.md) (`33.96 g`, `0.00 g` support, `verify_taste_cad.py`), unified [`signal/`](hardware/taste-module/signal/README.md) layer | CERN-OHL-W-2.0 |
 | [`software/humanoid-a/README.md`](software/humanoid-a/README.md) | Python stdlib `rwc_h1a` daemon/CLI/MCP bridge, 4 C++17 host-tested firmwares, 7 H1A manifests, 5 manuals, runtime operate skill (`software/humanoid-a/skill/SKILL.md`) | Apache-2.0 |
-| [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`) | Apache-2.0 |
+| [`software/rust-pilot/README.md`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`; 4-platform pre-built `rust-pilot-v0.2.0` pre-release) | Apache-2.0 |
+| [`software/bridges/README.md`](software/bridges/README.md) · [`software/sim-envs/rwc_h1a_env/README.md`](software/sim-envs/rwc_h1a_env/README.md) | Standalone zero-bloat `dora-rs` / ROS 2 UDP bridge pack (`test_bridges.py`) and LeRobot / MuJoCo / Genesis `v1.7` sim-env adapter (`software/sim-envs/rwc_h1a_env/test_env.py`) | Apache-2.0 |
 | [`platform/`](platform/) · [`frontend/`](frontend/) · [`mcp/`](mcp/) · [`cli/`](cli/) | Capture-core software, web UI, platform MCP server, and CLI | Apache-2.0 |
 
 ---
@@ -61,24 +62,36 @@
 
 ## 4. Exact Local Verification Commands
 
-Run the matching checks from the repository root before opening a PR (always pass `-B` to `python3` to avoid `__pycache__` pollution):
+For day-to-day PRs, start with the **single-command diff-aware PR gate** (`scripts/agent_pr_gate.py`), which inspects your git diff against `origin/main` and runs every impacted verifier, `ruff` check, honesty/hygiene scan, and stray-file guard automatically:
 
 ```sh
-# 1. Agent-native layer & v2 module template
+# 0. Single-command diff-aware PR gate (recommended first command on every branch)
+python3 -B scripts/agent_pr_gate.py --base origin/main --run
+python3 -B scripts/test_agent_pr_gate.py
+```
+
+Or run domain suites directly from the repository root (always pass `-B` to `python3` to avoid `__pycache__` pollution):
+
+```sh
+# 1. Agent-native layer & v2 magnetic modules
 python3 -B scripts/verify_agent_layer.py
 python3 -B hardware/modules/_template/verify_module.py --template
+python3 -B hardware/modules/env-sense-1u/verify_env_sense.py
 
-# 2. H1A electronics, starter PCB templates, DFM, URDF/MJCF, conventions, CAD packages & trade-off physics
+# 2. H1A electronics, PCB templates/PoC, placement/routing, DFM, URDF/Menagerie MJCF, conventions, CAD & physics
 python3 -B hardware/humanoid-a/electronics/verify_all.py
 python3 -B hardware/humanoid-a/electronics/verify_pcb_templates.py
+python3 -B hardware/humanoid-a/electronics/pcb_placement_check.py --check
 python3 -B hardware/humanoid-a/electronics/check_dfm_bom.py --check
 python3 -B hardware/humanoid-a/description/generate_description.py --check
 python3 -B hardware/humanoid-a/description/verify_description.py
 python3 -B hardware/humanoid-a/description/verify_conventions.py --check
 python3 -B hardware/humanoid-a/bench-stage0/verify_stage0.py
+python3 -B hardware/humanoid-a/bench-stage0/analyze_drop_test.py --template-check
 python3 -B hardware/humanoid-a/bumper-ring/verify_bumper.py
 python3 -B hardware/humanoid-a/calib-jig/verify_calib_jig.py
 python3 -B hardware/humanoid-a/calc/arm_tradeoff.py --check
+python3 -B hardware/humanoid-a/calc/power_budget.py --check
 python3 -B hardware/humanoid-a/calc/status_conflicts.py --check
 
 # 3. H1A Python software & all 4 C++17 host-tested firmwares
@@ -92,10 +105,15 @@ cargo fmt --manifest-path software/rust-pilot/Cargo.toml --all -- --check
 cargo clippy --manifest-path software/rust-pilot/Cargo.toml --workspace --all-targets --locked -- -D warnings
 cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked
 
-# 5. Taste-module unified signal layer
+# 5. Taste-module CAD & unified signal layer
+python3 -B hardware/taste-module/verify_taste_cad.py
 python3 -B hardware/taste-module/signal/test_flavor_signal.py
 
-# 6. Frontend (when modifying frontend/)
+# 6. Standalone bridges (dora-rs + ROS 2) & LeRobot/MuJoCo/Genesis sim-envs
+python3 -B software/bridges/tests/test_bridges.py
+python3 -B software/sim-envs/rwc_h1a_env/test_env.py
+
+# 7. Frontend (when modifying frontend/)
 cd frontend && npm run lint && npx tsc --noEmit && npm test && npm run build
 ```
 
@@ -104,5 +122,5 @@ cd frontend && npm run lint && npx tsc --noEmit && npm test && npm run build
 ## 5. How to Pick Up Work
 
 1. Read [`AGENT_TASKS.json`](AGENT_TASKS.json) and select an `"open"` task (filter `"requires_physical_hardware": false` for pure software/CAD/schematic/firmware-port work).
-2. Follow the end-to-end closed-loop workflow in [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md).
-3. If creating a new v2 plug-in module, start from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md) and validate with `hardware/modules/_template/verify_module.py`.
+2. Follow the end-to-end closed-loop workflow in [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) and gate your diff with `python3 -B scripts/agent_pr_gate.py --base origin/main --run`.
+3. If creating a new v2 plug-in module, start from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md), reference the first concrete 1U module [`hardware/modules/env-sense-1u/README.md`](hardware/modules/env-sense-1u/README.md), and validate with `hardware/modules/_template/verify_module.py`.
