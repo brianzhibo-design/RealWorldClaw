@@ -8,6 +8,7 @@
 |---|---|
 | P1 探头：管内七个环，测咸淡和温度 | `cad/probe.py`、`cad/p1_probe.step`；电场 `calc/cell.py`；要等多久、怎么换水 `calc/settle.py` |
 | P1 读数电路（KiCad 原理图） | [`probe-board/`](probe-board/设计说明.md) |
+| RWC-TM-01 可 3D 打印外壳（8 触点磁吸接口 v2 草案） | [`CAD_README.md`](CAD_README.md)、`cad/taste_enclosure.py`、`stl/taste_base.stl`、`stl/taste_lid.stl`、`verify_taste_cad.py` |
 | C1 尝味胶囊：一次性，咸甜酸鲜辣 | [`docs/capsule_zh.md`](docs/capsule_zh.md)；各种观测办法的信号大小 `calc/observe.py` |
 | G1 气味滤头：可换 | [`docs/smell-head_zh.md`](docs/smell-head_zh.md)；`calc/gas.py` |
 | 统一信号：给人、程序、agent | [`signal/`](signal/README.md) |
