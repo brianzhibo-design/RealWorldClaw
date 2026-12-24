@@ -49,52 +49,50 @@ graph LR
         B3["VLM / Teleop<br/>Skydive UI · Local VLM · Human"]
     end
 
-    subgraph Pilot["rwc-pilot v0.3.0 (Pure Rust · forbid unsafe · 200 Hz RT Loop)"]
+    subgraph Pilot["rwc-pilot (Pure Rust · forbid unsafe · 200 Hz RT Loop)"]
         P1["Safety Supervisor<br/>Disarmed / Armed / E-STOP<br/>POWER-001 15 A / 25 A Guard"]
-        P2["Profiles & Kinematics<br/>RWC-H1A · SO-101 Virtual Bus Bench"]
-        P3["Data & Bridges<br/>.rwcrec · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
+        P2["Profiles & Kinematics<br/>RWC-H1A · Isolated SO-101 (main)"]
+        P3["Data, Organ Loop & Bridges<br/>organ_trial.v1 · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
     end
 
     subgraph Targets["Simulation Today · Open Hardware Designs (CERN-OHL-W-2.0, Unfabricated)"]
         T1["Host Simulation & Loopback<br/>Headless Sim · Virtual Feetech Bus<br/>MuJoCo Menagerie · Genesis · h-core"]
-        T2["v2 1U Magnetic Modules<br/>8-Contact · 96 B EEPROM<br/>env-sense-1u · tof-prox-1u"]
-        T3["Low-Cost Physical Prototyping<br/>Stage-0A Brake Bench (~¥450)<br/>3D-Printed 1U Shells & Jigs"]
+        T2["AI Physical-Organ Evolution Loop<br/>Zero-Magnet SO-101 Wrist Dock (CAD)<br/>Safe rwc-print MCP · Gen 1 -> Gen 2"]
+        T3["v2 1U Magnetic Modules & Stage-0A<br/>env-sense-1u · tof-prox-1u (14+)<br/>Stage-0A Brake Bench (~¥450)"]
     end
 
     B1 & B2 & B3 --> P1
     P1 --> P2 --> P3
     P2 --> T1
-    T2 -. "auto-ID spec (design)" .-> P2
+    P3 -. "trial -> diagnose -> print (offline-verified)" .-> T2
+    T3 -. "auto-ID spec (design)" .-> P2
 ```
 
 ---
 
 ## Two Instant Entry Paths (Try in 60 Seconds)
 
-### Path 1 — Run `rwc-pilot v0.3.0` (Host Simulation & Virtual Bus Only)
+### Path 1 — Run `rwc-pilot` & the AI Physical-Organ Evolution Loop (Offline-Verified Today)
 
-> **v0.3.0 Current Scope:** **Virtual bus & host simulation only; live physical servo motion and live episode recording are under development.**
-> - Pre-built `rust-pilot-v0.3.0` release binaries across all 4 platforms are compiled **without `--features serial`** (passing `--feetech-port` on a release binary exits immediately asking to recompile from source with `--features serial`).
-> - Even when compiled from source with `--features serial`, live serial currently supports **bus scan, register read, and motor ID setup only** — live physical arm motion and live recording are not implemented yet.
-> - `--profile so101` validates the **virtual Feetech `STS3215` bus bench (`--sim-so101-bench`) only**; interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
+> **Published `v0.3.0` vs `main` Honesty Status:**
+> - **Pre-built `rust-pilot-v0.3.0` release binaries** across all 4 platforms were compiled **without `--features serial`** (host simulation & virtual bus only; passing `--feetech-port` on a `v0.3.0` binary exits asking to rebuild with `--features serial`).
+> - **`main` now closes all 3 `v0.3.0` audit defects**: true `--profile so101` isolation across status, GUI, and MCP (`8` SO-101 tools, zero H1A bleed), rate-limited `FeetechLiveController` (`<= 16 deg/s`) + `rwc.organ_trial.v1` trial telemetry, and `--features serial` enabled in the 4-platform release workflow — **verified on virtual Feetech bus & PTY loopback; physical desk servo, physical 3D print, and physical grasp tests are still pending** (hardware ports stay locked without `--mode hardware-armed`).
 
-A standalone pure-Rust binary (`4.54 MiB` headless / `8.59 MiB` desktop GUI on Apple Silicon; `#![forbid(unsafe_code)]`; `0` non-test `.unwrap()`/`panic!()`) with pre-built 4-platform binaries (`macOS arm64`, `Linux x86_64`, `Linux arm64 / Raspberry Pi 5`, `Windows x86_64`) on [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases):
+A standalone pure-Rust binary (`4.75 MiB` headless with `--features serial` / `8.78 MiB` GUI with `--features gui,serial` on Apple Silicon; `#![forbid(unsafe_code)]`; `0` non-test `.unwrap()`/`panic!()`), paired with the pure-3DP zero-magnet organ compiler ([`hardware/organ-compiler/`](hardware/organ-compiler/README.md)) and safe `rwc-print` Printer-MCP & evolution engine ([`software/organ-loop/`](software/organ-loop/README.md)):
 
 ```sh
-# macOS / Linux / Raspberry Pi 5 (add --pi5-systemd for RT systemd service template)
+# 1) Install published v0.3.0 binaries (macOS / Linux / Raspberry Pi 5; host-sim/virtual-bus build)
 curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
 
 # Verify host environment, PaidApiGate safety defaults, and virtual Feetech loopback
 rwc-pilot --doctor
-
-# Run a deterministic 200 Hz FinRay (<= 8.0 N) pick-and-place cycle in host simulation
 rwc-pilot --sim-demo-pick
-
-# Run the SO-101 6-DOF virtual Feetech STS3215 bus bench (virtual bus only; live motion under development)
 rwc-pilot --profile so101 --sim-so101-bench
 
-# Measure host-simulation loop jitter & wire codec throughput
-rwc-pilot --bench
+# 2) Run the offline AI Physical-Organ Evolution Loop (Gen 1 smooth slip -> Gen 2 ridged claw + MockPrinter safety gate)
+python3 -B hardware/organ-compiler/verify_organ_compiler.py
+python3 -B software/organ-loop/test_organ_loop.py
+python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json
 ```
 
 <details>
@@ -135,9 +133,9 @@ Zero physical prototypes have been built yet — **external builders can submit 
 
 | Entry Path | Estimated Cost & Print | What You Validate | Guide & Report Form |
 |---|---|---|---|
-| **1. Prototype a `1U` Magnetic Module** | **`~¥44–¥68` + `~3 g` PETG**<br>(`0.00 g` print support) | Print and build [`env-sense-1u`](hardware/modules/env-sense-1u/README.md) (`BME688`, `3.08 g` shell) or `tof-prox-1u` (`VL53L4CD`), or derive your own `1U` module via [`_template/`](hardware/modules/_template/README.md). | [Module Template](hardware/modules/_template/README.md) · [Submit 1U Module](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **2. Stage-0A Single-Joint Brake Bench** | **`~¥450` + `~91 g` PETG**<br>(zero custom PCB, phone `240 fps` slow-mo) | Measure RWC-H1A's #1 safety question: `ST3215/STS3215` power-off back-EMF braking across `Open / 2.2 / 1.0 / 0.5 / 0 Ω`, static backdrive pull, and register `0x28` behavior (`analyze_drop_test.py`). | [Shopping & 10-Min Test Pack](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [Analyzer](hardware/humanoid-a/bench-stage0/analyze_drop_test.py) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. Zero-Electronics 3D-Printed Fit & Calibration Jigs** | **`~¥5–¥15` + `7–39 g` PETG**<br>(`0.00 g` print support, `< 1 h` for `04-504`) | Print the `04-504` servo slot tolerance gauge (`7.21 g`) or `04-505` arm zero-calibration jig (`39.22 g`) to measure real desktop FDM clearances and submit fit tolerances. | [Calibration Jig Guide](hardware/humanoid-a/calib-jig/README.md) · [Stage-0 Bench](hardware/humanoid-a/bench-stage0/README.md) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **1. Pure-3DP Zero-Magnet `SO-101` Wrist Dock & Can Claws** | **`~¥5–¥15` + `2–10 g` PETG**<br>(`0.00 g` print support, zero PCB, zero loose magnets) | Print [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl) (`~2 g` / `15 min`) to test `STS3215` horn fit & `39.8°` dovetail clearance, then print [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl) + Gen 1 / Gen 2 claws and verify [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg). | [Organ Compiler](hardware/organ-compiler/README.md) · [Organ Loop](software/organ-loop/README.md) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **2. Prototype a `1U` Magnetic Module (`14+` Adult Only)** | **`~¥44–¥68` + `~3 g` PETG**<br>(`0.00 g` print support; `16 CFR Part 1262` adult bench notice) | Print and build [`env-sense-1u`](hardware/modules/env-sense-1u/README.md) (`BME688`, KiCad 10 ERC/2L DRC=0 unfabricated PoC) or [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md) (`VL53L4CD`), or derive your own `1U` module via [`_template/`](hardware/modules/_template/README.md). | [Module Template](hardware/modules/_template/README.md) · [Submit 1U Module](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **3. Stage-0A Single-Joint Brake Bench & Fit Jigs** | **`~¥450` + `~91 g` PETG**<br>(zero custom PCB, phone `240 fps` slow-mo) | Measure RWC-H1A's #1 safety question: `ST3215/STS3215` power-off back-EMF braking across `Open / 2.2 / 1.0 / 0.5 / 0 Ω`, static backdrive pull, and register `0x28` behavior (`analyze_drop_test.py`), plus `04-504`/`04-505` fit & zeroing jigs. | [Shopping & 10-Min Test Pack](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [Calibration Jig](hardware/humanoid-a/calib-jig/README.md) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -151,10 +149,12 @@ The first practical deployment requires no full humanoid build: mount the core o
 
 | Path | What | Status (All Design Values Unless Noted) |
 |---|---|---|
-| [`software/rust-pilot/`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot` `v0.3.0`, `#![forbid(unsafe_code)]`, `H1A` sim & `SO-101` virtual-bus bench, native MCP, OpenPI WS, LeRobot v3, MCAP/Foxglove, UDP bridge, optional 60 fps GUI) | Virtual bus & host simulation only; pre-built `v0.3.0` binaries omit `--features serial`; source `--features serial` supports scan/read/ID setup only (live physical motion & recording under development; `--profile so101` status/MCP still show H1A defaults) |
+| [`software/rust-pilot/`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`, `#![forbid(unsafe_code)]`, `H1A` + isolated `--profile so101` with `8` MCP tools, `FeetechLiveController` + `rwc.organ_trial.v1`, OpenPI WS, LeRobot v3, MCAP/Foxglove, UDP bridge, optional 60 fps GUI) | Published `v0.3.0` binaries built without `--features serial`; `main` enables `--features serial` in 4-platform builds and closes all 3 audit defects — verified on virtual Feetech bus & PTY loopback only (physical desk servo field test still pending) |
+| [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | Pure-3DP, **zero-loose-magnet** (`16 CFR Part 1262` eliminated) `SO-101` / `STS3215` quick-change wrist dock, `~2 g` fit coupon, 5 compositional mechanical primitives, Gen 1 → Gen 2 aluminum-can claws (`0.00 g` PrusaSlicer support, `0.000 mm³` interference), FDM XY/Z stress gate, and A4 ArUco mat | Design draft (`<= Level 2`); verified by `verify_organ_compiler.py`, `manifold3d`, and `PrusaSlicer 2.9.4` slicing — unprinted, no physical grasp tests yet |
+| [`software/organ-loop/`](software/organ-loop/README.md) | Pure-stdlib safe Printer-MCP (`rwc-print` CLI & stdio MCP with unbypassable bed-clear / armed / mass / time / temp / watertight / 0-support gate across Mock, Moonraker, OctoPrint, and Bambu LAN dry-run builder), A4 calibration contract (`aruco_measure.py`), and deterministic Gen N → Gen N+1 failure evolution engine | Verified offline via `MockPrinter`, synthetic trial bundles (`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`), loopback HTTP, and local `PrusaSlicer` CLI only; zero physical prints or grasps yet |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent-native contributor layer, ready-to-install Antigravity/MCP plugin (`--mode sim-only` default), and single-command diff-aware PR gate ([`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)) | Live CI-tested tooling (`verify_agent_layer.py`, `test_agent_pr_gate.py`) |
-| [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | Module standard v2 (`2.0-draft.3`): `20 × 20 mm` `1U` 8-contact magnetic interface, electrical rules, 96 B 1-Wire EEPROM identity, and spec calculators | Draft; not fabricated, not bench-tested |
-| [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) | v2 magnetic module starter template (`verify_module.py` + `product_id` registry) and concrete `1U` reference modules (`env-sense-1u` BME688, `3.08 g` `0.00 g`-support shell, 96 B EEPROM verified) | Design drafts (`<= Level 2`); unprinted, unfabricated |
+| [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | Module standard v2 (`2.0-draft.3`): `20 × 20 mm` `1U` 8-contact magnetic interface, electrical rules, 96 B 1-Wire EEPROM identity, `16 CFR Part 1262` magnet safety addendum, and spec calculators | Draft; not fabricated, not bench-tested |
+| [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/`](hardware/modules/tof-prox-1u/README.md) | v2 magnetic module starter template (`verify_module.py` + `product_id` registry) and concrete `1U` reference modules (`env-sense-1u` BME688 w/ KiCad 10 ERC/2L DRC=0 unfabricated PoC; `tof-prox-1u` VL53L4CD w/ `IRQ` & optical shell) | Design drafts (`<= Level 2`); `14+` adult bench notice; unprinted, unfabricated |
 | [`hardware/core-board/`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic, ERC report, and BOM | Schematic only (`0e/0w` ERC); unrouted, unfabricated |
 | [`hardware/humanoid-a/`](hardware/humanoid-a/README.md) | **RWC-H1A** wheeled humanoid design line: engineering docs (`STATUS-001`, `SENSE-001`, `TRADEOFF-001`, `POWER-001`, `CONVENTIONS-001`, `BRINGUP-001`), BOM, physics scripts, MuJoCo Menagerie split [`description/`](hardware/humanoid-a/description/README.md), [`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md) (`~¥450` brake bench + `analyze_drop_test.py`), [`calib-jig/`](hardware/humanoid-a/calib-jig/README.md), [`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md), and 10 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) projects | Design draft (`<= Level 2`); not printed or built; `0/0 TBD-PINOUT` & `0e/0w` ERC across schematics; routed PoC boards remain unfabricated (zero Gerber/PnP; do not manufacture or energize) |
 | [`hardware/taste-module/`](hardware/taste-module/README.md) · [`docs/research/robot-smell-and-taste/`](docs/research/robot-smell-and-taste/README.md) | P1 salinity probe, C1 capsule, G1 smell head, 3-zone `0.00 g`-support FDM shell, KiCad `probe-board`, unified signal layer, and bilingual research preprint | Design and simulation only; no hardware built or tested |

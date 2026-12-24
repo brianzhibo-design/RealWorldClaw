@@ -47,52 +47,50 @@ graph LR
         B3["VLM / 遥操<br/>Skydive UI · 本地 VLM · 人工"]
     end
 
-    subgraph Pilot["rwc-pilot v0.3.0（纯 Rust · 零 unsafe · 200 Hz 实时环）"]
+    subgraph Pilot["rwc-pilot（纯 Rust · 零 unsafe · 200 Hz 实时环）"]
         P1["安全监督器<br/>未解锁 / 已解锁 / 急停 E-STOP<br/>POWER-001 15 A / 25 A 保护"]
-        P2["机型配置与运动学<br/>RWC-H1A · SO-101 虚拟总线台架"]
-        P3["数据与生态桥接<br/>.rwcrec · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
+        P2["机型配置与运动学<br/>RWC-H1A · 独立隔离 SO-101（main）"]
+        P3["数据、器官闭环与桥接<br/>organ_trial.v1 · MCAP · Foxglove<br/>LeRobot v3 · UDP dora/ROS 2"]
     end
 
     subgraph Targets["当下可跑仿真 · 开源硬件设计（CERN-OHL-W-2.0，未打板未实物验证）"]
         T1["主机仿真与协议回环<br/>无头仿真 · 虚拟飞特总线<br/>MuJoCo Menagerie · Genesis · h-core"]
-        T2["v2 1U 磁吸模块生态<br/>8 触点 · 96 B EEPROM<br/>env-sense-1u · tof-prox-1u"]
-        T3["低成本实物打样切入点<br/>Stage-0A 单关节刹车台架 (~¥450)<br/>纯 3D 打印 1U 外壳与夹具"]
+        T2["AI 物理器官演化闭环<br/>零磁铁 SO-101 快换腕座（纯 3DP）<br/>安全 rwc-print MCP · Gen 1 -> Gen 2"]
+        T3["v2 1U 磁吸模块与 Stage-0A<br/>env-sense-1u · tof-prox-1u（14+）<br/>Stage-0A 单关节刹车台架 (~¥450)"]
     end
 
     B1 & B2 & B3 --> P1
     P1 --> P2 --> P3
     P2 --> T1
-    T2 -. "自动识别规范（设计态）" .-> P2
+    P3 -. "试抓 -> 诊断 -> 打印（离线验通）" .-> T2
+    T3 -. "自动识别规范（设计态）" .-> P2
 ```
 
 ---
 
 ## 两条 60 秒快速上手路径
 
-### 路径 1 — 运行 `rwc-pilot v0.3.0`（仅主机仿真与虚拟总线验证）
+### 路径 1 — 运行 `rwc-pilot` 与 AI 物理器官演化闭环（当前均已完成离线验证）
 
-> **v0.3.0 当前能力边界：** **仅虚拟总线验证与主机仿真，真机舵机运动与实机录制仍在开发中。**
-> - 四平台 `rust-pilot-v0.3.0` 预编译发布包均**未启用 `--features serial`**（在预编译包上直接传 `--feetech-port` 会立即报错并提示需从源码加 `--features serial` 重编）。
-> - 即便从源码启用 `--features serial` 编译，当前串口能力也**仅覆盖总线扫描、寄存器读取与舵机 ID 设置**，真机机械臂运动与实机录制尚未实现。
-> - `--profile so101` 目前**仅验证虚拟飞特 `STS3215` 总线台架（`--sim-so101-bench`）**；交互状态与 GUI 仍显示 `RWC-H1A`，MCP 仍暴露 H1A 底盘/头部工具。
+> **已发布 `v0.3.0` 与 `main` 主干现状对照：**
+> - 四平台已发布的 **`rust-pilot-v0.3.0` 预编译二进制包**在构建时**未启用 `--features serial`**（仅含主机仿真与虚拟总线；直接传 `--feetech-port` 会提示需带 `--features serial` 从源码重编）。
+> - **`main` 主干现已完整修复全部 3 项 `v0.3.0` 审计缺陷**：`--profile so101` 在状态栏、GUI 与 MCP（仅暴露 `8` 个 SO-101 工具、零 H1A 工具泄漏）全链隔离；新增限速 `FeetechLiveController`（`≤ 16 deg/s`）与 `rwc.organ_trial.v1` 试抓遥测；四平台发布流水线已启用 `--features serial`——**以上均在虚拟飞特总线与 PTY 串口回环下验通，实体桌面舵机、实体 3D 打印与实体抓取尚未开展实测**（不显式传入 `--mode hardware-armed` 时硬件口始终锁定）。
 
-单文件纯 Rust 可执行程序（Apple Silicon 无头版 `4.54 MiB` / 桌面 GUI 版 `8.59 MiB`；全仓 `#![forbid(unsafe_code)]`；生产代码零 `.unwrap()`/`panic!()`），在 [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases) 提供四平台预编译包（`macOS arm64`、`Linux x86_64`、`Linux arm64 / Raspberry Pi 5`、`Windows x86_64`）：
+单文件纯 Rust 可执行程序（Apple Silicon 带 `--features serial` 无头版 `4.75 MiB` / `--features gui,serial` 桌面 GUI 版 `8.78 MiB`；全仓 `#![forbid(unsafe_code)]`；生产代码零 `.unwrap()`/`panic!()`），配套纯 3D 打印零磁铁物理器官编译器（[`hardware/organ-compiler/`](hardware/organ-compiler/README.md)）与安全打印机 MCP / 演化闭环（[`software/organ-loop/`](software/organ-loop/README.md)）：
 
 ```sh
-# macOS / Linux / 树莓派 5（可加 --pi5-systemd 生成实时 systemd 服务模板）
+# 1) 安装已发布的 v0.3.0 预编译包（macOS / Linux / 树莓派 5；主机仿真/虚拟总线构建）
 curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
 
 # 检查本机环境、付费 API 门禁默认锁定状态与虚拟飞特总线回环
 rwc-pilot --doctor
-
-# 在主机仿真中跑一次确定性 200 Hz FinRay（<= 8.0 N 柔性抓持）桌面抓取闭环
 rwc-pilot --sim-demo-pick
-
-# 运行 SO-101 6 自由度虚拟飞特 STS3215 总线台架校验（仅虚拟总线，真机运动开发中）
 rwc-pilot --profile so101 --sim-so101-bench
 
-# 测试主机仿真实时环抖动与线协议吞吐基准
-rwc-pilot --bench
+# 2) 运行离线 AI 物理器官演化闭环（Gen 1 平滑打滑 -> Gen 2 锯齿微棱进化 + MockPrinter 安全门禁验证）
+python3 -B hardware/organ-compiler/verify_organ_compiler.py
+python3 -B software/organ-loop/test_organ_loop.py
+python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json
 ```
 
 Windows PowerShell 安装命令：
@@ -124,9 +122,9 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 | 切入路径 | 参考预算与打印耗材 | 你能验证什么 | 指南与实测提交通道 |
 |---|---|---|---|
-| **1. 打样一款 `1U` 磁吸模块** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，`3.08 g` 外壳）或 `tof-prox-1u`（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **2. Stage-0A 单关节桌面刹车实测** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`）。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [分析脚本](hardware/humanoid-a/bench-stage0/analyze_drop_test.py) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. 零电路纯 3D 打印公差与归零夹具** | **`~¥5–¥15` + `7–39 g` PETG**<br>（`0.00 g` 打印支撑，`04-504` `< 1 小时`） | 打印 `04-504` 舵机槽公差规（`7.21 g`）或 `04-505` 手臂机械归零夹具（`39.22 g`），实测普通桌面 FDM 装配间隙并回传实测数据。 | [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [Stage-0 台架](hardware/humanoid-a/bench-stage0/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **1. 纯 3D 打印零磁铁 `SO-101` 快换腕座与进化夹爪** | **`~¥5–¥15` + `2–10 g` PETG**<br>（`0.00 g` 支撑、零 PCB、零松散磁铁） | 先打印 [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl)（`~2 g` / `15 分钟`）验证 `STS3215` 舵盘孔位与 `39.8°` 燕尾间隙，再打印 [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl) 与 Gen 1 / Gen 2 铝罐夹爪并核验 [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg)。 | [器官编译器](hardware/organ-compiler/README.md) · [演化闭环](software/organ-loop/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **2. 打样一款 `1U` 磁吸模块（`14+` 成人工程专用）** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑；含 `16 CFR Part 1262` 强磁警示） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，含 KiCad 10 ERC/2L DRC=0 未制板 PoC）或 [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md)（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **3. Stage-0A 单关节刹车台架与公差/归零夹具** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`），并验证 `04-504`/`04-505` 夹具公差。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -140,10 +138,12 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 | 路径 | 内容 | 当前状态（未注明实测者均为设计/仿真值） |
 |---|---|---|
-| [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`rwc-pilot v0.3.0`，`#![forbid(unsafe_code)]`，含 `H1A` 仿真与 `SO-101` 虚拟总线台架、原生 MCP、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 仅虚拟总线验证与主机仿真；四平台 `v0.3.0` 预编译包未启用 `--features serial`，源码启用 `--features serial` 仅支持扫描/读取/ID 设置（真机运动与录制开发中，`--profile so101` 状态与 MCP 仍沿用 H1A 默认项） |
+| [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`#![forbid(unsafe_code)]`，含 `H1A` + 独立隔离的 `--profile so101` `8` 工具 MCP、`FeetechLiveController` 与 `rwc.organ_trial.v1`、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 已发布 `v0.3.0` 预编译包未启用 `--features serial`；`main` 主干已启用四平台 `--features serial` 并修复全部 3 项审计缺陷——目前仅在虚拟飞特总线与 PTY 回环下验通，实体桌面舵机实测待开展 |
+| [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | 纯 3D 打印、**零松散磁铁**（规避 `16 CFR Part 1262`）`SO-101` / `STS3215` 快换腕座、`~2 g` 试打测试片、5 类组合机械原语、Gen 1 → Gen 2 铝罐进化夹爪（`PrusaSlicer` `0.00 g` 支撑、`0.000 mm³` 干涉）、FDM XY/Z 应力校验与 A4 标定垫 | 设计草案（`<= Level 2`）；已通过 `verify_organ_compiler.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机抓取 |
+| [`software/organ-loop/`](software/organ-loop/README.md) | 纯标准库安全打印机 MCP（`rwc-print` CLI 与 stdio MCP，对 Mock/Moonraker/OctoPrint/Bambu LAN 干跑构建器强制执行热床清空/解锁/耗材/时长/温度/水密/零支撑硬门禁）、A4 标定契约（`aruco_measure.py`）与确定性 Gen N → Gen N+1 失效演化引擎 | 仅经 `MockPrinter`、合成试抓包（`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`）、本机回环 HTTP 与本机 `PrusaSlicer` CLI 离线验证；尚未实机打印或实机抓取 |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |
-| [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | 模块标准 v2（`2.0-draft.3`）：`20 × 20 mm` `1U` 8 触点磁吸接口、电气规范、96 B 1-Wire EEPROM 识别与计算脚本 | 草案；未打板、未实测 |
-| [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) | v2 磁吸模块脚手架（含 `verify_module.py` 与 `product_id` 分配表）及参考 `1U` 模块（`env-sense-1u` BME688，`3.08 g` 零支撑外壳、96 B EEPROM 校验通过） | 设计草案（`<= Level 2`）；未打印、未打板 |
+| [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | 模块标准 v2（`2.0-draft.3`）：`20 × 20 mm` `1U` 8 触点磁吸接口、电气规范、96 B 1-Wire EEPROM 识别、`16 CFR Part 1262` 强磁安全附注与计算脚本 | 草案；未打板、未实测 |
+| [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/`](hardware/modules/tof-prox-1u/README.md) | v2 磁吸模块脚手架（含 `verify_module.py` 与 `product_id` 分配表）及参考 `1U` 模块（`env-sense-1u` BME688 含 KiCad 10 ERC/2L DRC=0 未制板 PoC；`tof-prox-1u` VL53L4CD 含 `IRQ` 与阶梯光窗壳） | 设计草案（`<= Level 2`）；`14+` 成人工程打样警示；未打印、未打板 |
 | [`hardware/core-board/`](hardware/core-board/README.md) | v2 核心板 Draft A KiCad 10 原理图、ERC 报告与 BOM | 仅原理图（`0e/0w` ERC）；未布线、未打板 |
 | [`hardware/humanoid-a/`](hardware/humanoid-a/README.md) | **RWC-H1A** 轮式人形设计线：工程文档（`STATUS-001`、`SENSE-001`、`TRADEOFF-001`、`POWER-001`、`CONVENTIONS-001`、`BRINGUP-001`）、BOM、物理计算、MuJoCo Menagerie 分文件 [`description/`](hardware/humanoid-a/description/README.md)、[`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md)、[`calib-jig/`](hardware/humanoid-a/calib-jig/README.md)、[`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md) 及 10 个 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) 工程 | 设计草案（`<= Level 2`）；未打印、未装配；原理图全部 `0e/0w` ERC 与 `0/0 TBD-PINOUT`；已布线概念验证板均未打板（零 Gerber/PnP，切勿直接投产或上电） |
 | [`hardware/taste-module/`](hardware/taste-module/README.md) · [`docs/research/robot-smell-and-taste/`](docs/research/robot-smell-and-taste/README.md) | 机器人嗅觉与味觉模块（P1 盐度探头、C1 胶囊、G1 气味头、零支撑三区 FDM 外壳、统一信号层与中英预印本） | 设计与仿真阶段；无实物验证 |

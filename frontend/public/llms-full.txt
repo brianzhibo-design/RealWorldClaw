@@ -10,47 +10,47 @@
 ## 1. Status & Non-Negotiable Honesty Invariants
 
 - **Actively developed (design stage)**: RealWorldClaw is under active open development and explicitly welcomes external hardware builders to print, prototype, run bench tests, and contribute real physical measurements.
-- **Zero physical prototypes built yet**: No H1A frame, 1U module, or custom PCB has been 3D-printed, fabricated, assembled, weighed, or energized.
+- **Zero physical prototypes built yet**: No H1A frame, organ-compiler STL, 1U module, or custom PCB has been 3D-printed, fabricated, assembled, weighed, or energized, and zero physical desk servo or physical arm grasp tests have been completed.
 - **Zero safety certification**: Not CE, FCC, CCC, or ISO collaborative-robot certified. Provided "AS IS"; use at your own risk.
 - **Maturity ceiling**: Every subsystem in `RWC-H1A-STATUS-001` (`hardware/humanoid-a/docs/`) is currently `<= Level 2` (0–4 scale).
 - **PCB fabrication boundary**:
   - H1A ships 10/10 KiCad `10.0.9` ERC-clean projects (`1,040` components, `573` nets, `0` errors/warnings, `0` TBD-PINOUT) and 10/10 clickable schematic PDFs.
   - **`2/11`** H1A boards (`passive-id-board` 2L + `port-board-a` routed PoC) and **`env-sense-1u`** (2L) pass `kicad-cli 10.0.9` DRC `0e/0w/0u` as **`UNFABRICATED PROTOTYPE — NOT YET BUILT`** with **0 Gerbers and 0 PnP files**.
   - **`9/11`** H1A `.kicad_pcb` files remain **`UNROUTED MECHANICAL TEMPLATE — NOT FOR FABRICATION`** (`0` copper tracks, `0` vias, `0` zones).
-- **Software execution boundary**: All 4 C++17 firmware suites (`h-core`, `head-display`, `hand-v1`, `guard-board`), stdlib Python `rwc_h1a`, standalone `software/bridges`, `software/sim-envs/rwc_h1a_env`, and pure-Rust `rwc-pilot v0.3.0` are **virtual bus & host simulation only; live physical servo motion and live episode recording are under development**:
-  - Pre-built `rust-pilot-v0.3.0` release binaries across all 4 platforms are compiled **without `--features serial`** (passing `--feetech-port` on a release binary exits immediately asking to recompile from source with `--features serial`).
-  - Even when compiled from source with `--features serial`, live serial currently supports **bus scan, register read, and motor ID setup only** — live physical arm motion and live episode recording are not implemented yet.
-  - `--profile so101` validates the **virtual Feetech `STS3215` bus bench (`--sim-so101-bench`) only**; interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
+- **Software & serial execution boundary (`v0.3.0` vs `main`)**: All 4 C++17 firmware suites (`h-core`, `head-display`, `hand-v1`, `guard-board`), stdlib Python `rwc_h1a`, `software/organ-loop`, `software/bridges`, `software/sim-envs/rwc_h1a_env`, and pure-Rust `rwc-pilot` have been verified in **host simulation, virtual Feetech bus, PTY loopback, or offline dry-run only**:
+  - Published **`rust-pilot-v0.3.0`** pre-built 4-platform release binaries were compiled **without `--features serial`** (passing `--feetech-port` on a `v0.3.0` archive exits immediately asking to rebuild from source with `--features serial`).
+  - **`main`** now closes all 3 `v0.3.0` audit defects: true `--profile so101` isolation across status, `--doctor`, desktop GUI, and stdio MCP (`8` SO-101 tools; `0` H1A base/head/left-arm bleed; H1A-only calls rejected with `-32602`), rate-limited `FeetechLiveController` (`<= 16 deg/s`) + `rwc.organ_trial.v1` trial telemetry (`--so101-trial-out`) + `6-D` `LeRobot v3.0` export (`--so101-lerobot-out`), and `--features serial` enabled across all 4 targets in `.github/workflows/rust-pilot-release.yml` — **verified on virtual Feetech bus & PTY loopback only; physical desk servo field test is still pending**, and hardware ports stay locked without `--mode hardware-armed`.
+- **Magnet safety notice (`16 CFR Part 1262`)**: 1U magnetic modules use `R-X10` `Ø6×4 mm` N45 neodymium magnets (`~625 kG²·mm²` flux index, `> 12×` the `50 kG²·mm²` US CPSC limit). Keep strictly for **`14+` adult engineering bench prototyping**; for moving or consumer-facing parts, use print-pause full encapsulation or zero-magnet mechanical latching (`hardware/organ-compiler/`).
 - **Never fabricate** measurements, bench currents, weights, or hardware test runs. Tag numbers cleanly (`[spec]`, `[calc]`, `[assumed]`, `[untested]`).
 
 ---
 
 ## 2. 3 Low-Cost Physical Prototyping Entry Ramps
 
-1. **~¥44–¥68 + 3 g PETG — 1U Magnetic Plug-In Modules (`20 × 20 × 15 mm`)**:
+1. **~¥5–¥15 + 2–10 g PETG — Pure-3DP Zero-Magnet `SO-101` Wrist Dock & Can Claws (`hardware/organ-compiler/`)**:
+   - Print [`so101_fit_coupon.stl`](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/organ-compiler/stl/so101_fit_coupon.stl) (`1.98 g`, `15m 29s`, `0.00 g` support, zero loose magnets) to verify dual `STS3215` 25T horn BCD bolt circles (`Ø16.0` & `Ø12.0 mm`) and `39.8°` dovetail fit.
+   - Then print `so101_wrist_dock.stl` (`6.38 g`) + `gen1_can_claw_smooth.stl` (`7.56 g`) / `gen2_can_claw_ridged.stl` (`10.22 g`) and verify `calibration/a4_calibration_mat.svg` at 100% scale (`100.0 mm` horizontal & `50.0 mm` vertical ruler bars).
+2. **~¥44–¥68 + 3 g PETG — 1U Magnetic Plug-In Modules (`20 × 20 × 15 mm`, `14+` adult bench only)**:
    - `hardware/modules/env-sense-1u/` (`RWC-MOD-ENV-1U`): Bosch `BME688` T/RH/P + gas, `3.08 g` PETG (`0.00 g` support), est. `¥68`, `96 B` `DS28E07+` EEPROM verified, KiCad 10 ERC `0e/0w` + 2L DRC `0e/0w/0u` unfabricated PoC.
    - `hardware/modules/tof-prox-1u/` (`RWC-MOD-TOF-1U`): ST `VL53L4CD` short-range ToF (`I2C 0x29`, `41.5°` unobstructed flare), `3.08 g` PETG (`0.00 g` support), est. `¥44`, `96 B` EEPROM (`AUX1=IRQ` flag `0x10`) verified.
    - Or derive a brand-new 1U module starting from `hardware/modules/_template/`.
-2. **~¥450 + 91 g PETG — Stage-0A Single-Joint Desk Brake Bench (`0` custom PCBs)**:
+3. **~¥450 + 91 g PETG — Stage-0A Single-Joint Desk Brake Bench & Fit Jigs (`0` custom PCBs)**:
    - Copy-paste procurement sheet + 10-min break-before-make (BBM) `12 V` brake-test SOP: `hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md`.
-   - 3 zero-support STLs (`04-504` slot gauge `7.21 g`, `05-401` drop jig `44.68 g`, `04-505` arm zeroing jig `39.22 g` / `0.407°` RSS).
+   - 3 zero-support STLs (`04-504` slot gauge `7.21 g`, `05-401` drop jig `44.68 g`, `04-505` arm zeroing jig `39.22 g` / `0.407°` RSS in `hardware/humanoid-a/calib-jig/`).
    - Post-test quantitative analyzer synced to `sense_a.py`: `python3 -B hardware/humanoid-a/bench-stage0/analyze_drop_test.py`.
-3. **~¥5–¥15 + 7–39 g PETG — Zero-Electronics 3D-Printed Fit & Calibration Jigs (`0.00 g` support)**:
-   - Print the `04-504` STS3215 servo slot tolerance gauge (`7.21 g`, `< 1 h`) or `04-505` (`K2`) arm zero-calibration jig (`39.22 g`, `0.407°` calculated RSS; `hardware/humanoid-a/calib-jig/`) to measure and submit real desktop FDM clearances.
 
 ---
 
-## 3. `rwc-pilot v0.3.0` — Installers, Profiles & CLI Reference
+## 3. `rwc-pilot` — Installers, Profiles & CLI Reference
 
-- **Pre-release**: https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.3.0
-- **4 platforms + `SHA256SUMS` + `release.json` (`rwc.release.v1`)**: `macos-arm64`, `linux-x86_64`, `linux-aarch64` (Raspberry Pi 5), `windows-x86_64`.
-- **Properties**: `#![forbid(unsafe_code)]` across all 4 crates (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`); `0` non-test `.unwrap()`/`panic!()`/`todo!()`/`unimplemented!()`; `134` unit tests passing; macOS arm64 `4.54 MiB` headless / `8.59 MiB` GUI.
-- **v0.3.0 release-binary scope**: Pre-built `v0.3.0` archives are compiled **without `--features serial`** (host simulation & virtual bus only). Building from source with `--features serial` currently supports bus scan, register read, and `--setup-motors` ID setup only; live physical servo motion and live episode recording are under development. `--profile so101` interactive status/GUI still displays `RWC-H1A`, and MCP still exposes H1A base/head tools.
+- **Published Pre-Release (`v0.3.0`)**: https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.3.0 — 4-platform archives (`macos-arm64`, `linux-x86_64`, `linux-aarch64` Pi 5, `windows-x86_64`) + `SHA256SUMS` + `release.json` (`rwc.release.v1`), `4.54 MiB` headless / `8.59 MiB` GUI on macOS arm64, compiled **without `--features serial`**.
+- **`main` Status**: `#![forbid(unsafe_code)]` across all 4 crates (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`); `0` non-test `.unwrap()`/`panic!()`/`todo!()`/`unimplemented!()`; `137` default / `139` `--features serial` unit tests passing; macOS arm64 `4.75 MiB` headless (`--features serial`) / `8.78 MiB` GUI (`--features gui,serial`); `--features serial` enabled across all 4 targets in `.github/workflows/rust-pilot-release.yml`.
+- **True `--profile so101` isolation on `main`**: Status ribbon, `--doctor --json`, GUI title/header, and stdio MCP report `RWC-SO101 (6-DOF)` with strictly `8` SO-101 MCP tools (`get_state`, `get_health`, `get_trial_telemetry`, `stop_all`, `move_joints`, `set_gripper`, `record_trial`, `resume`; `4` tools in `--mode read-only`; H1A-only calls like `drive_base`/`look_at` deterministically rejected with JSON-RPC `-32602`).
 
 ### One-Line Installers (`SHA256SUMS` Verified Before Extract)
 
 ```sh
-# macOS arm64 / Linux x86_64 / Linux aarch64 (Pi 5)
+# macOS arm64 / Linux x86_64 / Linux aarch64 (Pi 5) — installs published v0.3.0 host-sim/virtual-bus build
 curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
 
 # Preview without network or writes; or generate Pi 5 RT FIFO systemd unit (sim-only safe default)
@@ -67,8 +67,8 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 
 - **30-second H1A tabletop sandbox (`200 Hz`, `8.0 N` soft-tip cap)**:
   `rwc-pilot --sim-demo-pick` (or `cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick`)
-- **Native 6-DOF `SO-101` virtual-bus end-to-end bench** (IDs `1..6` `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`, `gripper`; gripper `Max_Torque_Limit=500`, `Protection_Current=250`, `Torque_Limit=500`; `6-D` LeRobot v3 + OpenPI + MCAP v0 CRC + E-STOP):
-  `rwc-pilot --profile so101 --sim-so101-bench --json`
+- **Isolated 6-DOF `SO-101` virtual-bus bench + `rwc.organ_trial.v1` + `6-D` LeRobot export** (`main`; IDs `1..6`, gripper `500/250`, `<= 16 deg/s` slew rate):
+  `rwc-pilot --profile so101 --sim-so101-bench --so101-trial-out /tmp/trial.json --so101-lerobot-out /tmp/lerobot --json`
 - **Safety predicate & `15 A / 25 A` current-guard bench**:
   `rwc-pilot --sim-safety-bench --json`
 - **Zero-dep UDP/JSON bridge (`< 2 KiB` MTU, dead-man timeout, unconditional `seq=0` E-STOP)** for standalone `software/bridges/` (`dora-rs v1.2+` & ROS 2 Humble/Jazzy):
@@ -84,11 +84,35 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 - **Tiered stdio MCP server (`read-only` / `sim-only` / `hardware-armed`) & diagnostics**:
   `rwc-pilot --headless --sim --mcp --mode sim-only` (default used by `plugins/antigravity/mcp_config.json`)
   `rwc-pilot --doctor --json`
-- **Hardware port safety gate & serial scope**: Pre-built `v0.3.0` binaries omit `--features serial` (`--feetech-port` asks to rebuild from source with `--features serial`). Even with `--features serial` from source, `--serial`, `--feetech-port`, and `--setup-motors` are unconditionally rejected unless `--mode hardware-armed` is explicitly passed, and live serial currently supports bus scan, register read, and motor ID setup only (live physical arm motion and recording are under development).
+- **Hardware port safety gate**: `--serial`, `--feetech-port`, and `--setup-motors` are unconditionally rejected unless `--mode hardware-armed` is explicitly passed. `FeetechLiveController` operates identically over virtual bus and `SerialFeetechBus` (`--features serial`), verified on virtual bus & PTY loopback only (physical desk servo field test still pending).
 
 ---
 
-## 4. Canonical Safety Limits (`RWC-H1A` & `SO-101`)
+## 4. AI Physical-Organ Evolution Loop (`hardware/organ-compiler/` + `software/organ-loop/`)
+
+Closed-loop design pipeline letting an AI agent measure a target object, compile a support-free zero-magnet 3D-printable tool, slice & dispatch through a hard-gated Printer-MCP, log trial telemetry (`rwc.organ_trial.v1`), and deterministically evolve Gen N -> Gen N+1 geometry on failure (**verified offline via simulated dry-run printer, `SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`, loopback HTTP, and local `PrusaSlicer 2.9.4` only; zero physical prints or grasps yet**):
+
+- **Pure-3DP zero-magnet wrist dock & 5 primitives (`hardware/organ-compiler/`)**:
+  - Zero loose magnets (`16 CFR Part 1262` eliminated); mechanical locking uses a self-supporting `39.8°` dovetail slide + XY-plane PETG snap latch (`SF_XY = 2.06 >= 2.0`, `4.6 N` push-in, `34.3 N` pull-out / `23.0 N` conservative).
+  - Dual concentric `STS3215` 25T horn bolt circles (`4× M2 @ Ø16.0 mm` & `Ø12.0 mm` BCD, `Ø6.20 mm` center pilot).
+  - 5 compositional primitives sharing immutable `organ_adapter_root` (`0.000000 mm³` 3D boolean interference across 8 assembly pairs): `cylindrical_cradle_jaw`, `finray_compliant_finger`, `thin_object_scoop_wedge`, `narrow_gap_hook`, `switch_pusher_tip`.
+  - Gen 1 (`gen1_can_claw_smooth.stl`, `7.56 g`, `3.0 mm` gap, `SF_XY = 1.23` @ `10 N` FAIL) -> Gen 2 (`gen2_can_claw_ridged.stl`, `10.22 g`, `0.5 mm` gap, `+1.2 mm` serrated ridges, `114°` wrap, `3.8 mm + 2.0 mm` rib, `SF_XY = 4.61` & `SF_Z = 2.05` @ `10 N` PASS) — all 4 STLs verified `0.00 g` support in `PrusaSlicer 2.9.4`.
+  - Printable ISO A4 (`210 × 297 mm`) calibration mat (`calibration/a4_calibration_mat.svg`) with `4×` `50.0 mm` OpenCV `DICT_4X4_50` corner markers, `100.0 mm` / `50.0 mm` physical ruler check bars, and `Ø66.0 mm` reference circle.
+- **Pure-stdlib Safe Printer-MCP & 6-Mode Evolution Engine (`software/organ-loop/`)**:
+  - Schemas (`schemas.py`): `rwc.object_constraints.v1`, `rwc.organ_spec.v1`, `rwc.organ_trial.v1` (live wire-tested from `rwc-pilot --so101-trial-out`), `rwc.print_job.v1`.
+  - Unbypassable `rwc-print` safety gate (`printer_bridge.py` CLI & stdio MCP): requires explicit `--mode printer-armed` (default `--mode dry-run`), strict boolean `bed_cleared_confirmed is True`, `<= 35.0 g` filament, `<= 60.0 min` print time, `<= 220 × 220 × 200 mm` build volume, material temp ceilings (`PLA <= 230/70 °C`, `PETG <= 260/90 °C`), watertight STL, and `0` support blocks / `0.0 g` support across simulated dry-run, Moonraker, OctoPrint, and Bambu LAN dry-run builder (API keys/access codes scrubbed from all outputs).
+  - Deterministic failure-to-Gen2 diagnosis (`evolution_loop.py`) covering 6 modes: `slip`, `too_wide`, `too_narrow`, `flex_deflection`, `layer_snap`, `collision` + `pass` convergence (`SF >= 2.0`).
+
+```sh
+# Offline end-to-end verification (zero hardware required)
+python3 -B hardware/organ-compiler/verify_organ_compiler.py
+python3 -B software/organ-loop/test_organ_loop.py
+python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json
+```
+
+---
+
+## 5. Canonical Safety Limits (`RWC-H1A` & `SO-101`)
 
 - **Tilt cutoff (`SENSE-001` / `terminations.rs`)**: `|tilt_deg| >= 6.0°` -> `HardStop` (`BAD_ORIENTATION`).
 - **Link watchdog (`PR-001 §9.7`)**: `stale_ms >= 200 ms` -> `SoftHold`; `>= 1,000 ms` -> `HardStop` (`LOST_CONNECTION`).
@@ -101,11 +125,11 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
   - `ControlLease`: exclusive single-owner motion lease with lease expiry.
   - `SafetyRamp` / `DampedHold`: zero-jump (`0.0°` step) velocity-limited arming and smooth disarming.
   - `TopologyLock`: inline 64-bit `manifest_digest` per port (`6` H1A ports); hot-swapping a module locks motion until explicitly re-acknowledged.
-- **`SO-101` gripper protection sequence (virtual-bus verified)**: EEPROM unlock -> `Max_Torque_Limit = 500` (`reg 0x10`), `Protection_Current = 250` (`reg 0x1C`) -> EEPROM lock -> `Torque_Limit = 500` (`reg 0x30`) + readback check.
+- **`SO-101` gripper protection sequence & slew cap (virtual-bus / PTY verified)**: EEPROM unlock -> `Max_Torque_Limit = 500` (`reg 0x10`), `Protection_Current = 250` (`reg 0x1C`) -> EEPROM lock -> `Torque_Limit = 500` (`reg 0x30`) + readback check; `FeetechLiveController` caps `SYNC_WRITE` slew rate at `<= 16 deg/s` with O(1) broadcast E-STOP (`torque=0` across IDs `1..6`).
 
 ---
 
-## 5. RWC-H1A Key Calculated Design Specs (All Untested)
+## 6. RWC-H1A Key Calculated Design Specs (All Untested)
 
 - **Envelope & mass**: `846 × 485 × 511 mm` (`18.8 mm` min clearance), `10,042 g` (`~10.0 kg`) calculated (`5.15 kg` printed net across `168` pcs / `~507 h`, `5.37 kg` PETG + `0.33 kg` TPU 95A).
 - **Actuation**: `18` bus servos (`2×5-DOF` arms, `2` grippers, `2-DOF` neck, `4` omni wheels); default `2× STS3250` (S1 shoulder pitch) + `16× ST3215` (`12 V` 1 Mbps TTL bus).
@@ -114,8 +138,9 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 
 ---
 
-## 6. v2.0-draft.3 8-Contact Magnetic Module Rules (`layout_ver = 0x20`)
+## 7. v2.0-draft.3 8-Contact Magnetic Module Rules (`layout_ver = 0x20`, `14+` Adult Only)
 
+- **High-flux magnet safety (`16 CFR Part 1262`)**: `R-X10` specifies 2× `Ø6 × 4 mm` N45 neodymium magnets (`~625 kG²·mm²` per magnet, `> 12×` the `50 kG²·mm²` US CPSC limit). Strictly **`14+` adult engineering bench prototyping only**; keep away from children and pets. For moving end-effectors or consumer-facing builds, use print-pause full magnet encapsulation or mechanical latching without loose magnets (see `hardware/organ-compiler/`).
 - **Interface zone**: `20.0 × 20.0 mm` (`1U`), B-side flat gold pads (`Ø1.6 mm`, `DET` `Ø1.0 mm`, no vias in pads, `2 × 4` @ `2.54 mm` pitch centered `(10.0, 10.0)` mm):
   1. `VBUS` `(13.81, 8.73)` — `4.3–5.5 V` in via reverse-current blocker (`<= 1.0 µF` before blocker, `<= 47 µF` after).
   2. `DET` `(11.27, 8.73)` — tied directly to `GND` (`<= 1 Ω`).
@@ -138,15 +163,15 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 
 ---
 
-## 7. Agent-Native Contribution Workflow & Open Physical Gaps
+## 8. Agent-Native Contribution Workflow & Open Physical Gaps
 
 ### One-Command Verification Gate
 
 ```sh
-# Run automatically-routed verifiers, ruff, honesty/hygiene & stray-file guards against origin/main
+# Run automatically-routed verifiers (incl. organ-compiler & organ-loop), ruff, honesty/hygiene & stray-file guards against origin/main
 python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
-# Validate agent layer, 14 tasks, cross-module unique IDs, and Antigravity plugin JSON
+# Validate agent layer, 17 tasks (12 offline + 5 physical), cross-module unique IDs, and Antigravity plugin JSON
 python3 -B scripts/verify_agent_layer.py
 
 # Validate any 1U magnetic module manifest + 96 B EEPROM ident.py round-trip
@@ -167,4 +192,4 @@ python3 -B hardware/modules/_template/verify_module.py hardware/modules/<slug>
 2. **Continuous arm payload (`TRADEOFF-001`)**: Baseline all-posture ceiling calculates to `44.7 g` (hitting `1.5×/5 s` auto-retract at `150 g`) — adopt A1+A2 (`0.8 N·m` shoulder spring + dual-elbow `STS3250`, `<= 1.25×`) or derate to `<= 40 g`.
 3. **PCB routing & fabrication**: `9/11` H1A boards remain unrouted mechanical templates; `passive-id-board`, `port-board-a`, and `env-sense-1u` are DRC-clean unfabricated PoCs (`0` Gerbers/PnP).
 4. **Chassis & thermal**: Unpowered slope roll-away risk `> 2.29°` until `ST3215` backdrive torque is measured; `15.8 mm` max threshold (`< 20 mm`); half-blocked natural convection reaches `73.5–76.2 °C` (entering PETG `Tg 70–80 °C`, mitigated by `J10` exhaust fan in `POWER-001`).
-5. **Physical validation & live serial motion**: Live physical servo motion and live episode recording in `rwc-pilot` (v0.3.0 pre-built binaries omit `--features serial`; source `--features serial` is scan/read/ID setup only), Stage-0A brake logs (`analyze_drop_test.py`), `25 A` brownout / thermal bench logs, `04-504`/`04-505` FDM tolerance logs, and first 1U module prints/PCBs.
+5. **First physical bench & organ-loop runs (`AGENT_TASKS.json` physical tasks)**: First real desk `STS3215`/`SO-101` serial bench of `rwc-pilot` (`--features serial`, `FeetechLiveController`, `organ_trial.v1`), first `hardware/organ-compiler/` FDM print (`so101_fit_coupon.stl` + wrist dock + Gen 1/2 claws + A4 mat), first real `software/organ-loop/` physical grasp cycle, Stage-0A brake logs (`analyze_drop_test.py`), `25 A` brownout / thermal logs, and first 1U module prints/PCBs.

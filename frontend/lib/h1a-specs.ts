@@ -22,8 +22,10 @@
  *   - hardware/humanoid-a/README.md
  *   - hardware/modules/env-sense-1u/README.md
  *   - hardware/modules/tof-prox-1u/README.md
+ *   - hardware/organ-compiler/README.md
  *   - hardware/taste-module/CAD_README.md
  *   - software/humanoid-a/README.md
+ *   - software/organ-loop/README.md
  *   - software/rust-pilot/README.md
  *   - software/bridges/README.md
  *   - software/sim-envs/rwc_h1a_env/
@@ -169,13 +171,33 @@ export const H1A_SPECS = {
     simCommand: "python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now",
     rustPilotSimCommand: "cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick",
     rustPilotInstallCommand: "curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh",
+    organEvolutionCommand: "python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json",
     rustPilotReleaseTag: "rust-pilot-v0.3.0",
     rustPilotReleasePlatforms: 4,
     rustPilotHeadlessMiB: 4.54,
     rustPilotGuiMiB: 8.59,
-    rustPilotUnitTests: 134,
+    rustPilotMainHeadlessSerialMiB: 4.75,
+    rustPilotMainGuiSerialMiB: 8.78,
+    rustPilotUnitTestsDefault: 137,
+    rustPilotUnitTests: 139,
+    rustPilotSo101McpTools: 8,
     daemonPythonMin: "3.11",
     cliPythonMin: "3.9",
+  },
+
+  organEvolution: {
+    primitivesCount: 5,
+    failureModesCount: 6,
+    fitCouponMassG: 1.98,
+    fitCouponMinutes: 15,
+    wristDockMassG: 6.38,
+    gen1ClawMassG: 7.56,
+    gen2ClawMassG: 10.22,
+    dovetailAngleDeg: 39.8,
+    printMaxMassG: 35,
+    printMaxMinutes: 60,
+    magnetFluxIndexKg2Mm2: 625,
+    cpscLimitKg2Mm2: 50,
   },
 
   modularRef: {
@@ -199,7 +221,9 @@ export const H1A_SPECS = {
   },
 
   contribute: {
-    openAgentTasksCount: 14,
+    openAgentTasksCount: 17,
+    offlineTasksCount: 12,
+    physicalTasksCount: 5,
   },
 
   optionKits: {

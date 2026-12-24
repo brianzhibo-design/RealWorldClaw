@@ -87,6 +87,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - name: No mock data check
         run: |
           if grep -rn "mock\|MOCK\|fake\|dummy" frontend/app/ --include="*.tsx" --include="*.ts" | grep -v "node_modules" | grep -v ".test." | grep -v "__mock__"; then
@@ -101,6 +104,13 @@ jobs:
             exit 1
           fi
           echo "✅ No alert() found"
+      - name: Verify physical-organ compiler, organ-loop safety/evolution suite, and ruff
+        run: |
+          pip install ruff==0.15.10
+          ruff check --no-cache hardware/organ-compiler software/organ-loop
+          python3 -B hardware/organ-compiler/verify_organ_compiler.py
+          python3 -B software/organ-loop/test_organ_loop.py
+          python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
       - name: Dependency audit
         run: |
           cd frontend && npm audit --audit-level=high || true
@@ -155,6 +165,9 @@ jobs:
         working-directory: software/rust-pilot
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -165,8 +178,29 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy (--features rwc-pilot/serial)
+        run: cargo clippy --workspace --all-targets --locked --features rwc-pilot/serial -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
+      - name: Test (--features rwc-pilot/serial)
+        run: cargo test --workspace --locked --features rwc-pilot/serial
+      - name: Verify Rust SO-101 organ_trial.v1 wire parity with organ-loop
+        run: |
+          rm -f /tmp/ci-so101-trial.json
+          cargo run --locked -p rwc-pilot --features serial -- --profile so101 --sim-so101-bench --so101-trial-out /tmp/ci-so101-trial.json --json > /dev/null
+          python3 -B -c '
+          import json, sys
+          sys.path.insert(0, "../organ-loop")
+          import aruco_measure, evolution_loop, schemas
+          trial = json.load(open("/tmp/ci-so101-trial.json", encoding="utf-8"))
+          errs = schemas.validate_organ_trial(trial)
+          assert not errs, f"organ_trial.v1 errors: {errs}"
+          spec = evolution_loop.build_gen1_can_claw_spec(aruco_measure.make_synthetic_can_demo())
+          res = evolution_loop.diagnose_and_mutate(spec, trial)
+          assert res["ok"] is True and res["observed_outcome"] == "pass" and res["converged"] is True, res
+          print("RUST_ORGAN_LOOP_WIRE_PARITY_OK", trial["schema"], trial["outcome"])
+          '
+          rm -f /tmp/ci-so101-trial.json
       - name: Build the core firmware for this machine
         run: sh ../humanoid-a/firmware/h-core/build.sh
       - name: Test against the core firmware
