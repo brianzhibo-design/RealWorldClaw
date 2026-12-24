@@ -1,0 +1,17 @@
+{
+  "schema": "rwc.organ_trial.v1",
+  "status": "unmeasured_template",
+  "organ_id": "organ_gen1_unmeasured",
+  "generation": 1,
+  "outcome": null,
+  "peak_load_pct": null,
+  "max_pos_error_deg": null,
+  "stalled_ms": null,
+  "key_frame_paths": [],
+  "profile": "so101",
+  "notes": "Fill with real servo telemetry & camera frame paths after a physical bench trial.",
+  "hardware_notes": null,
+  "measured_at_utc": null,
+  "synthetic_marker": null,
+  "honesty_notice": "UNMEASURED_TEMPLATE: No physical print or grasp trial has been performed. Set status='physical_measured' ONLY after recording real hardware measurements."
+}
