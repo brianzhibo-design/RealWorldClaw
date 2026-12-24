@@ -1,0 +1,206 @@
+{
+  "schema": "rwc.module_manifest.v1",
+  "rwc_manifest": "2.0",
+  "template_only": false,
+  "design_status": {
+    "maturity_level": 2,
+    "fabricated": false,
+    "bench_tested": false,
+    "safety_certified": false,
+    "note": "First reference 1U plug-in module built from hardware/modules/_template/ against docs/specs/rwc-module-standard-v2-draft.zh.md (v2.0-draft.3). Design stage only: unprinted, unfabricated, and untested on physical hardware."
+  },
+  "identity": {
+    "vendor_id": 65520,
+    "product_id": 257,
+    "hw_versions": [
+      "0.1"
+    ],
+    "manifest_version": "0.1.0",
+    "model": "RWC-MOD-ENV-1U",
+    "class": "sense",
+    "name": {
+      "zh": "1U 磁吸环境与空气质量传感模块（BME688）",
+      "en": "1U magnetic environmental & air-quality sensor module (BME688)"
+    }
+  },
+  "interface": {
+    "port_standard": "rwc-v2-8contact-magnetic",
+    "type": "direct",
+    "driver": "bme688",
+    "i2c_address": 118,
+    "i2c_speed_khz": 400,
+    "aux1": {
+      "mode": "NC",
+      "param": 0
+    },
+    "aux2": {
+      "mode": "NC",
+      "param": 0
+    },
+    "aux_link": "none",
+    "aux_link_param": 0,
+    "boot_ms": 100
+  },
+  "power": {
+    "vbus_voltage_v": [
+      4.3,
+      5.5
+    ],
+    "vbus_max_ma": 35,
+    "vbus_peak_ma": 55,
+    "pre_blocker_cap_uf": 0.47,
+    "input_cap_uf": 12,
+    "soft_start": false,
+    "reports_current": false,
+    "external_input": null
+  },
+  "mechanical": {
+    "size": "1U",
+    "dimensions_mm": [
+      20.0,
+      20.0,
+      15.0
+    ],
+    "mass_g": 9.8,
+    "fixation": "magnet",
+    "lock_means": [],
+    "magnet_spec": "2x_N45_6x4mm_topS_botN",
+    "housing_recess_mm": 1.6,
+    "fdm_nozzle_mm": 0.4,
+    "fdm_supports_g": 0.0
+  },
+  "eeprom_id": {
+    "candidate_ic": "DS28E07+",
+    "eeprom_size_bytes": 128,
+    "record_size_bytes": 96,
+    "user_calib_bytes": 32,
+    "layout_ver": 32,
+    "magic": "RW",
+    "crc_algorithm": "CRC-16/CCITT-FALSE",
+    "onewire_speed": "standard_15.4kbps",
+    "write_protected": true
+  },
+  "limits": [
+    {
+      "id": "temp_operating",
+      "limit_index": 0,
+      "applies_to": [
+        "temperature"
+      ],
+      "min": -20.0,
+      "max": 85.0,
+      "on_exceed": {
+        "property": "stop"
+      },
+      "human_adjustable": false
+    }
+  ],
+  "properties": [
+    {
+      "id": "temperature",
+      "index": 0,
+      "type": "number",
+      "unit": "°C",
+      "range": [
+        -40.0,
+        85.0
+      ],
+      "limit": "temp_operating",
+      "resolution": 0.01,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 2,
+      "monitor_hz": 1,
+      "description": {
+        "zh": "环境温度（BME688）",
+        "en": "Ambient temperature (BME688)"
+      }
+    },
+    {
+      "id": "humidity",
+      "index": 1,
+      "type": "number",
+      "unit": "%",
+      "range": [
+        0.0,
+        100.0
+      ],
+      "resolution": 0.01,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 2,
+      "description": {
+        "zh": "相对湿度（BME688）",
+        "en": "Relative humidity (BME688)"
+      }
+    },
+    {
+      "id": "pressure",
+      "index": 2,
+      "type": "number",
+      "unit": "Pa",
+      "range": [
+        30000.0,
+        110000.0
+      ],
+      "resolution": 1.0,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 2,
+      "description": {
+        "zh": "大气压强（BME688）",
+        "en": "Barometric pressure (BME688)"
+      }
+    },
+    {
+      "id": "gas_resistance_raw",
+      "index": 3,
+      "type": "integer",
+      "unit": "count",
+      "range": [
+        0,
+        1023
+      ],
+      "resolution": 1,
+      "access": "read",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "rate_hz": 1,
+      "description": {
+        "zh": "BME688 金属氧化物气体通道 10 位原始 ADC 读数（未校准 IAQ）",
+        "en": "BME688 MOX gas channel 10-bit raw ADC count (uncalibrated IAQ)"
+      }
+    }
+  ],
+  "actions": [],
+  "events": [
+    {
+      "id": "disconnected",
+      "index": 255,
+      "severity": "warning",
+      "source": "core",
+      "data": [],
+      "core_reaction": "none",
+      "callers": [
+        "agent",
+        "human"
+      ],
+      "description": {
+        "zh": "模块掉线或被拔出",
+        "en": "Module disconnected or detached"
+      }
+    }
+  ],
+  "package_ref": "rwc-mod-env-1u"
+}
