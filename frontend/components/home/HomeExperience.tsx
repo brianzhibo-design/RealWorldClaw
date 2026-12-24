@@ -26,20 +26,24 @@ import {
   H1A_HARDWARE_URL,
   H1A_HARNESS_URL,
   H1A_MANIFEST_URL,
+  H1A_POWER_URL,
   H1A_PROTOCOL_URL,
   H1A_RELEASE_URL,
   H1A_SOFTWARE_URL,
-  H1A_STAGE0_URL,
+  H1A_STAGE0A_PACK_URL,
   H1A_STATUS_URL,
   H1A_TRADEOFF_URL,
   LICENSING_URL,
   MODULE_STANDARD_V2_URL,
   RELEASES_URL,
   REPO_URL,
-  RUST_PILOT_RELEASE_V010_URL,
+  RUST_PILOT_RELEASE_V020_URL,
   RUST_PILOT_RELEASE_WORKFLOW_URL,
   RUST_PILOT_URL,
+  SIM_ENVS_URL,
   SMELL_TASTE_RESEARCH_URL,
+  SOFTWARE_BRIDGES_URL,
+  TASTE_CAD_README_URL,
   TASTE_MODULE_URL,
   X_URL,
 } from "@/lib/site-links";
@@ -572,6 +576,10 @@ export function HomeExperience() {
               ·{" "}
               <a href={H1A_TRADEOFF_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] hover:text-[var(--ink)]">
                 TRADEOFF-001
+              </a>{" "}
+              ·{" "}
+              <a href={H1A_POWER_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] hover:text-[var(--ink)]">
+                POWER-001
               </a>
             </p>
           </div>
@@ -773,6 +781,64 @@ export function HomeExperience() {
             ))}
           </div>
 
+          {/* Magnetic plug-in reference modules (env-sense-1u + taste-module CAD) */}
+          <div className="mt-10 lg:mt-12">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--ink)] pb-2.5">
+              <h3 className="font-display text-[1.2rem] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+                {copy.modules.pluginHeading}
+              </h3>
+              <span className="text-[12px] text-[var(--ink-3)]">{copy.modules.pluginQualifier}</span>
+            </div>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {copy.modules.plugins.map((mod) => (
+                <article
+                  key={mod.code}
+                  className="flex min-w-0 flex-col justify-between rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] p-5"
+                >
+                  <div>
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="shrink-0 rounded-[2px] border border-[#b3d4d1] bg-[var(--accent-tint)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-[#095a5f]">
+                        {mod.code}
+                      </span>
+                      <h4 className="font-display text-[1.05rem] font-semibold tracking-[-0.01em] text-[var(--ink)]">
+                        {mod.name}
+                      </h4>
+                    </div>
+                    <p className="mt-2.5 text-[13.5px] leading-[1.58] text-[var(--ink-2)]">{mod.description}</p>
+                  </div>
+
+                  <div>
+                    <dl className="mt-4 grid grid-cols-1 gap-2 border-t border-[var(--rule)] pt-3 sm:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_auto] sm:gap-x-5 sm:gap-y-2">
+                      {mod.metrics.map((metric) => (
+                        <div key={metric.label} className="min-w-0">
+                          <dt className="text-[11.5px] text-[var(--ink-3)] sm:whitespace-nowrap">{metric.label}</dt>
+                          <dd className="mt-0.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)] sm:whitespace-nowrap">
+                            {metric.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[var(--rule)] pt-3 text-[12.5px] font-medium">
+                      {mod.links.map((item) => (
+                        <a
+                          key={item.label}
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] no-underline hover:text-[var(--ink)] hover:underline"
+                        >
+                          <span>{item.label}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
           {/* Earlier v2 3-port core board A-rev archival reference */}
           <aside className="mt-12 grid items-center gap-6 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] p-5 sm:p-7 lg:mt-16 lg:grid-cols-12 lg:gap-10">
             <figure className="m-0 overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[#2a2b2d] lg:col-span-4">
@@ -921,9 +987,9 @@ export function HomeExperience() {
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2.5 border-t border-[var(--rule)] pt-4 text-[13px] font-medium">
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[var(--rule)] pt-4 text-[13px] font-medium">
               <a
-                href={RUST_PILOT_RELEASE_V010_URL}
+                href={RUST_PILOT_RELEASE_V020_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--ink)] bg-[var(--ink)] px-3 py-1.5 font-mono text-[12.5px] font-medium text-[var(--paper-raised)] no-underline transition-colors hover:border-[#2a2c31] hover:bg-[#2a2c31]"
@@ -941,12 +1007,21 @@ export function HomeExperience() {
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <a
-                href={RUST_PILOT_RELEASE_WORKFLOW_URL}
+                href={SOFTWARE_BRIDGES_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
               >
-                <span>{copy.pilot.linkRelease}</span>
+                <span>{copy.pilot.linkBridges}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={SIM_ENVS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.linkSimEnvs}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <a
@@ -956,6 +1031,15 @@ export function HomeExperience() {
                 className="inline-flex items-center gap-1 text-[var(--rwc-accent)] hover:text-[var(--ink)]"
               >
                 <span>{copy.pilot.linkModels}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={RUST_PILOT_RELEASE_WORKFLOW_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.linkRelease}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>
@@ -1030,6 +1114,15 @@ export function HomeExperience() {
                   className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
                 >
                   <span>{copy.pilot.research.linkPaper}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+                <a
+                  href={TASTE_CAD_README_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+                >
+                  <span>{copy.pilot.research.linkCad}</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
                 <a
@@ -1204,7 +1297,7 @@ export function HomeExperience() {
             </div>
 
             <div className="mt-6" aria-label={copy.status.docsHeading}>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {copy.status.docs.map((doc) => (
                   <a
                     key={doc.code}
@@ -1327,7 +1420,7 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
-                  <a href={RUST_PILOT_RELEASE_V010_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                  <a href={RUST_PILOT_RELEASE_V020_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.pilotRelease}
                   </a>
                 </li>
@@ -1368,13 +1461,18 @@ export function HomeExperience() {
                   </a>
                 </li>
                 <li>
-                  <a href={H1A_STAGE0_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                  <a href={H1A_STAGE0A_PACK_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.stage0}
                   </a>
                 </li>
                 <li>
                   <a href={RUST_PILOT_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.rustPilot}
+                  </a>
+                </li>
+                <li>
+                  <a href={SOFTWARE_BRIDGES_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.bridges}
                   </a>
                 </li>
                 <li>
