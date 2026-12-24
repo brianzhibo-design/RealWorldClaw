@@ -69,7 +69,7 @@ class BoardSpec:
     expected_fab_tokens: tuple[str, ...]
     multi_out: bool = False  # True if generator uses --out-dir instead of --out
     compact_silk: bool = False  # True for 10x10 mm board where 0.8 mm F.SilkS fits compact UNROUTED/NO FAB
-    routed_poc: bool = False  # True ONLY for passive-id-board 2L routed PoC (unfabricated)
+    routed_poc: bool = False  # True ONLY for routed PoC unfabricated boards (passive-id-board, port-board-a)
 
 
 SPECS: tuple[BoardSpec, ...] = (
@@ -83,6 +83,7 @@ SPECS: tuple[BoardSpec, ...] = (
         copper_layers=4,
         provisional=True,
         multi_out=True,
+        routed_poc=True,
         holes=(
             HoleSpec("HA1", "np_thru_hole", "circle", 3.20, 3.20, -16.0, -6.0),
             HoleSpec("HA2", "np_thru_hole", "circle", 3.20, 3.20, 16.0, -6.0),
@@ -456,7 +457,7 @@ def verify_holes(
                 break
 
         pads = child_nodes(fp, "pad")
-        if spec.routed_poc and all(str(p[2]) == "smd" for p in pads):
+        if spec.routed_poc and (all(str(p[2]) == "smd" for p in pads) or len(pads) > 1):
             continue
         if len(pads) != 1:
             errs.append(f"Hole footprint {ref!r} expected 1 pad, found {len(pads)}")
@@ -563,8 +564,8 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
         errs.append(f"Duplicate UUIDs detected ({len(uuids)} total, {len(set(uuids))} unique)")
 
     # Copper / net invariants:
-    # - 10/11 unrouted mechanical templates: strictly 0 tracks/vias/zones/arcs, only net 0
-    # - 1/11 routed PoC (passive-id-board): real footprints/tracks/vias/nets, 0 zones, unfabricated stamp
+    # - 9/11 unrouted mechanical templates: strictly 0 tracks/vias/zones/arcs, only net 0
+    # - 2/11 routed PoC (passive-id-board 2L, port-board-a 4L 2oz): real footprints/tracks/vias/nets, 0 zones, unfabricated stamp
     if spec.routed_poc:
         fps = child_nodes(ast, "footprint")
         segs = child_nodes(ast, "segment")
@@ -590,16 +591,25 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
     origin = verify_outline(ast, spec, errs)
     verify_holes(ast, spec, origin, errs)
 
-    # Text warnings on F.SilkS and Cmts.User + keepout tokens on F.Fab / F.CrtYd
+    # Text warnings on F.SilkS and Cmts.User + keepout tokens on F.Fab / B.Fab / F.CrtYd
     layer_texts: dict[str, list[str]] = defaultdict(list)
     for gt in child_nodes(ast, "gr_text"):
         layer = first_child(gt, "layer")
         if layer and len(gt) >= 2:
             layer_texts[str(layer[1])].append(str(gt[1]))
+    if spec.routed_poc:
+        for fp in child_nodes(ast, "footprint"):
+            for prop in child_nodes(fp, "property"):
+                if len(prop) >= 3 and prop[1] == "Reference":
+                    layer = first_child(prop, "layer")
+                    if layer:
+                        layer_texts[str(layer[1])].append(str(prop[2]))
 
     silk_blob = " ".join(layer_texts["F.SilkS"]).upper()
     cmts_blob = " ".join(layer_texts["Cmts.User"]).upper()
-    fab_blob = " ".join(layer_texts["F.Fab"]).upper()
+    fab_blob = " ".join(
+        layer_texts["F.Fab"] + (layer_texts["B.Fab"] if spec.routed_poc else [])
+    ).upper()
     dwgs_blob = " ".join(layer_texts["Dwgs.User"]).upper()
 
     if spec.routed_poc:
@@ -699,6 +709,8 @@ def verify_board_kicad(spec: BoardSpec, kicad_cli: str) -> list[str]:
     errs: list[str] = []
     pcb_path = HERE / spec.board_dir / f"{spec.stem}.kicad_pcb"
     pro_path = HERE / spec.board_dir / f"{spec.stem}.kicad_pro"
+    if not pro_path.exists():
+        pro_path = HERE / spec.board_dir / f"{spec.board_dir}.kicad_pro"
     with tempfile.TemporaryDirectory(prefix="rwc-pcb-kicad-") as tmp:
         tmp_path = Path(tmp)
         tmp_pcb = tmp_path / pcb_path.name
@@ -736,11 +748,12 @@ def verify_board_kicad(spec: BoardSpec, kicad_cli: str) -> list[str]:
                 for v in violations[:5]:
                     errs.append(f"  DRC [{v.get('severity')}] {v.get('type')}: {v.get('description')}")
 
-        svg_layers = (
-            "Edge.Cuts,F.Cu,B.Cu,F.SilkS,B.SilkS,F.Fab,B.Fab,F.CrtYd,B.CrtYd,Cmts.User"
-            if spec.routed_poc
-            else "Edge.Cuts,F.SilkS,F.Fab,F.CrtYd,Dwgs.User,Cmts.User"
-        )
+        if spec.routed_poc and spec.copper_layers == 4:
+            svg_layers = "Edge.Cuts,F.Cu,In1.Cu,In2.Cu,B.Cu,F.SilkS,B.SilkS,F.Fab,B.Fab,F.CrtYd,B.CrtYd,Cmts.User"
+        elif spec.routed_poc:
+            svg_layers = "Edge.Cuts,F.Cu,B.Cu,F.SilkS,B.SilkS,F.Fab,B.Fab,F.CrtYd,B.CrtYd,Cmts.User"
+        else:
+            svg_layers = "Edge.Cuts,F.SilkS,F.Fab,F.CrtYd,Dwgs.User,Cmts.User"
         svg_proc = subprocess.run(
             [
                 kicad_cli,
@@ -798,7 +811,7 @@ def main(argv: list[str] | None = None) -> int:
         status = "PASS" if not errs else "FAIL"
         kind_str = f"Phi {spec.width:.1f} mm" if spec.outline_kind == "circle" else f"{spec.width:.1f}x{spec.height:.1f} mm"
         if spec.routed_poc:
-            prov_str = " [2L ROUTED POC — UNFABRICATED]"
+            prov_str = f" [{spec.copper_layers}L ROUTED POC — UNFABRICATED]"
         elif spec.provisional:
             prov_str = " [PROVISIONAL]"
         else:

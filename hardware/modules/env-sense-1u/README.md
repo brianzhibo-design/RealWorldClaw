@@ -1,6 +1,6 @@
 # RWC-MOD-ENV-1U：首款 1U 磁吸环境与空气质量传感参考模块（`BME688`）
 
-> **设计阶段声明（Design Draft · Maturity Level 2）**：本目录是严格遵循 [`../_template/README.md`](../_template/README.md) 与 [RWC 模块标准 v2.0 草案](../../../docs/specs/rwc-module-standard-v2-draft.zh.md)（`2.0-draft.3`）构建的首款非模板参考外挂模块（`template_only: false`）。当前仅完成清单、`96 B` EEPROM 身份记录校验、BOM 估算与可打印 1U 外壳 CAD/切片验证，**尚未打板、尚未打印、尚未进行实机通电或标定测试**；所有成本与质量均为工程估算或切片计算值。依据 [`../../../LICENSING.md`](../../../LICENSING.md)，硬件设计按 **CERN-OHL-W-2.0** 开源。
+> **设计阶段声明（UNFABRICATED PROTOTYPE — NOT YET BUILT · Maturity ≤ Level 2）**：本目录是严格遵循 [`../_template/README.md`](../_template/README.md) 与 [RWC 模块标准 v2.0 草案](../../../docs/specs/rwc-module-standard-v2-draft.zh.md)（`2.0-draft.3`）构建的首款非模板参考外挂模块（`template_only: false`）。当前已完成清单、`96 B` EEPROM 身份记录校验、BOM 估算、可打印 1U 外壳 CAD/切片验证以及 **KiCad 10 完整原理图（ERC `0e/0w`）与 2 层 `20.0 × 20.0 mm` 路由验证板（DRC `0e/0w/0u`）**；**尚未投板打样、尚未打印、尚未进行实机通电或标定测试**，仓库**刻意不提交任何 Gerber / 钻孔 / 贴片坐标（PnP）生产文件**，人工复核前请勿直接投产。依据 [`../../../LICENSING.md`](../../../LICENSING.md)，硬件设计按 **CERN-OHL-W-2.0** 开源。
 
 ---
 
@@ -57,21 +57,36 @@ B 面焊盘坐标与电气保护严格按 [`../_template/README.md`](../_templat
 
 ---
 
-## 4. BOM 成本估算（[`bom.csv`](bom.csv)）
+## 4. KiCad 10 原理图与 2 层 1U 磁吸底板 PCB（`electronics/` · 未打板原型）
+
+本模块已具备与 `module.json`、`bom.csv` 及 `cad/env_sense_1u.py` 机械几何严格对齐的 **KiCad 10.0.9** 工程（`UNFABRICATED PROTOTYPE — NOT YET BUILT`，零 Gerber/钻孔/PnP 生产文件）：
+
+- **原理图与本地原厂符号库（100% 原创 CERN-OHL-W-2.0）**：[`electronics/env-sense-1u.kicad_sch`](electronics/env-sense-1u.kicad_sch)、[`electronics/lib/RWC_EnvSense_1U.kicad_sym`](electronics/lib/RWC_EnvSense_1U.kicad_sym)、[`electronics/exports/env-sense-1u-schematic.pdf`](electronics/exports/env-sense-1u-schematic.pdf)、[`electronics/exports/pinout.csv`](electronics/exports/pinout.csv)、[`electronics/exports/netlist-draft.csv`](electronics/exports/netlist-draft.csv)、[`electronics/exports/bom-draft.csv`](electronics/exports/bom-draft.csv)（覆盖 `P1` 8 触点焊盘阵、`U1 LP2985-33DBVR`、`U2 DS28E07P+`、`D1 MBR0520LT1G`、`D2 SMF6V0A`、`D3 TPD4E05U06DQAR`、`C1..C4`、`R1..R3`、`LED1`、`J1` 4 针直立排针及板外架高 `U3 BME688` 载板，实测 **`kicad-cli 10.0.9 sch erc --severity-all` = `0 errors / 0 warnings`**）。
+- **2 层 `20.0 × 20.0 × 1.60 mm` 路由 PCB（`R2.00 mm` 圆角匹配 1U 外壳）**：[`electronics/env-sense-1u.kicad_pcb`](electronics/env-sense-1u.kicad_pcb)、轮廓/封装预览 [`electronics/exports/env-sense-1u-pcb-outline.svg`](electronics/exports/env-sense-1u-pcb-outline.svg)、双面走线预览 [`electronics/exports/env-sense-1u-pcb-copper.svg`](electronics/exports/env-sense-1u-pcb-copper.svg)：
+  - **正面 `F.Cu`（磁吸对插面）**：仅布置齐平 `2 × 4` 沉金焊盘阵 `P1`（严格遵守 `R-X7` **零焊盘内过孔**、最小过孔到焊盘阻焊开窗裕度 `0.203 mm > 0.20 mm`），`P1.2 DET` 直连 `P1.5 GND`（`R-M3`）。
+  - **背面 `B.Cu`（位于 1U 壳体内腔）**：14 颗板载 SMD 器件全部避让 `1.40 mm` 壳壁、对角支撑筋、`Φ8.70 mm` 磁铁 C 型托槽及 6 个机械无铜孔（`M1/M2` `Φ6.20`、`DP1` `Φ2.15`、`DP2` `3.90 × 3.30 mm` 定位长槽、`MH1/MH2` `Φ3.20`），8 条原理图网络 100% 连通，实测 **`kicad-cli 10.0.9 pcb drc --severity-all` = `0 errors / 0 warnings / 0 unconnected`**。
+- **确定性生成脚本**：[`electronics/tools/build_lib.py`](electronics/tools/build_lib.py)、[`electronics/tools/build_sch.py`](electronics/tools/build_sch.py)、[`electronics/tools/build_pcb.py`](electronics/tools/build_pcb.py)（纯 Python 标准库，`--check` 逐字节校验）。
+
+---
+
+## 5. BOM 成本估算（[`bom.csv`](bom.csv)）
 
 完整物料清单见 [`bom.csv`](bom.csv)（12 项，小批量/样机估算合计 **`¥68.0` / 颗**，其中 `BME688` 占 `¥42.0`、`DS28E07P+` 占 `¥9.0`、1U 沉金小板摊销 `¥6.0`、3D 打印 PETG 耗材 `¥0.5`）。**重要提示**：粘接磁铁与外壳请使用**无硅氧烷环氧胶**，严禁使用含硅 RTV 硅胶，避免挥发性硅氧烷毒化 `BME688` 金属氧化物气体敏感层。
 
 ---
 
-## 5. 本地复现与校验命令
+## 6. 本地复现与校验命令
 
 ```bash
 # 1) 调用仓库统一模板校验器（验证 module.json + 96 B EEPROM 打包）
 python3 -B hardware/modules/_template/verify_module.py hardware/modules/env-sense-1u
 
-# 2) 纯标准库完整 CI 校验（verify_module + ident.py 解码 + STL 水密/尺寸 + BOM + 链接）
+# 2) 纯标准库完整 CI 校验（清单 + ident.py + STL + BOM + 链接 + 原理图/PCB 确定性与 2L 连通性）
 python3 -B hardware/modules/env-sense-1u/verify_env_sense.py
 
-# 3) 附加确定性 STL 逐字节复现与 5 组 3D 布尔干涉核对（并支持 --json）
-/opt/homebrew/bin/python3.12 -B hardware/modules/env-sense-1u/verify_env_sense.py --regen
+# 3) 附加本机 KiCad 10 实测 ERC (0e/0w) 与 DRC (0e/0w/0u) 门禁（隔离临时目录，不留 .kicad_prl）
+python3 -B hardware/modules/env-sense-1u/verify_env_sense.py --kicad
+
+# 4) 附加确定性 STL 逐字节复现与 5 组 3D 布尔干涉核对（并支持 --json）
+/opt/homebrew/bin/python3.12 -B hardware/modules/env-sense-1u/verify_env_sense.py --regen --kicad
 ```
