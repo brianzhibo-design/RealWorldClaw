@@ -58,7 +58,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-mkdir -p "${STAGE_DIR}/scripts"
+mkdir -p "${STAGE_DIR}/scripts" "${STAGE_DIR}/docs"
 
 cp "$HEADLESS_BIN" "${STAGE_DIR}/rwc-pilot"
 chmod +x "${STAGE_DIR}/rwc-pilot"
@@ -73,6 +73,8 @@ fi
 cp "${PILOT_ROOT}/LICENSE" "${STAGE_DIR}/LICENSE"
 cp "${PILOT_ROOT}/README.md" "${STAGE_DIR}/README.md"
 cp "${PILOT_ROOT}/scripts/lerobot_to_parquet.py" "${STAGE_DIR}/scripts/lerobot_to_parquet.py"
+cp "${PILOT_ROOT}/scripts/bridge_echo.py" "${STAGE_DIR}/scripts/bridge_echo.py"
+cp "${PILOT_ROOT}/docs/BRIDGE_ROS2_DORA.md" "${STAGE_DIR}/docs/BRIDGE_ROS2_DORA.md"
 
 cat > "${STAGE_DIR}/QUICKSTART.txt" <<EOF
 RealWorldClaw rwc-pilot (${VERSION} / ${TARGET_LABEL})
@@ -114,7 +116,24 @@ unless you explicitly pass --allow-paid-api AND set OPENAI_API_KEY or GEMINI_API
      python3 -B ./scripts/lerobot_to_parquet.py --check ./rwc-h1a-sim-dataset
    (Pass --lerobot-version v2 for legacy LeRobot v2.0 per-episode layout.)
 
-9. Run native 60 fps desktop console (when rwc-pilot-gui is included):
+9. Run offline 127.0.0.1 UDP/JSON bridge loopback proof (ROS 2 / dora-rs / Foxglove IPC):
+     ./rwc-pilot --sim-bridge-loopback
+   Or serve live UDP telemetry + subscribe via stdlib Python (see docs/BRIDGE_ROS2_DORA.md):
+     ./rwc-pilot --headless --sim --bridge-udp 127.0.0.1:9450 --mode sim-only
+     python3 -B ./scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
+
+10. Run offline 127.0.0.1 OpenPI (pi0 / pi0.5) WebSocket + msgpack_numpy policy proof:
+     ./rwc-pilot --sim-openpi-loopback --policy-protocol openpi-ws
+
+11. Run zero-dep Foxglove MCAP v0 export & read-only foxglove.sdk.v1 WS proof:
+     ./rwc-pilot --sim-mcap-check
+     ./rwc-pilot --export-mcap ./h1a_sim.mcap
+     ./rwc-pilot --headless --sim --foxglove-ws 127.0.0.1:8765
+
+12. Run low-level safety hardening bench (ControlLease, pure terminations, TopologyLock, SafetyRamp):
+     ./rwc-pilot --sim-safety-bench
+
+13. Run native 60 fps desktop console (when rwc-pilot-gui is included):
      ./rwc-pilot-gui --sim
 
 License: Apache-2.0 (see LICENSE)

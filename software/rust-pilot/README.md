@@ -188,7 +188,7 @@ Run the zero-hardware calibration bench (USB-TTL port diff → virtual Feetech I
 Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt` and verified `SHA256SUMS`. Package locally on macOS/Linux via:
 
 ```bash
-sh scripts/package_release.sh --version v0.1.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
+sh scripts/package_release.sh --version v0.2.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
   --bin ./target/release/rwc-pilot
 ```
 

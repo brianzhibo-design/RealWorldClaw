@@ -32,7 +32,7 @@ use crate::vetbook::{IncidentKind, IncidentSeverity, SubsystemId, Vetbook};
 
 /// Official 8-byte MCAP v0 leading and trailing magic (`\x89MCAP0\r\n`).
 pub const MCAP_MAGIC: [u8; 8] = [0x89, b'M', b'C', b'A', b'P', 0x30, b'\r', b'\n'];
-pub const MCAP_LIBRARY: &str = "rwc-pilot-mcap 0.1.0";
+pub const MCAP_LIBRARY: &str = concat!("rwc-pilot-mcap ", env!("CARGO_PKG_VERSION"));
 
 /// Official MCAP v0 record opcodes implemented by this writer/validator.
 pub mod mcap_opcode {
