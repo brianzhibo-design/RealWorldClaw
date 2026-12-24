@@ -1,0 +1,35 @@
+# RealWorldClaw RWC-H1A zero-bloat dora-rs (v1.2+) dataflow.
+#
+# Design stage / host simulation only: start `rwc-pilot` in host simulation first:
+#   rwc-pilot --headless --sim --bridge-udp 127.0.0.1:9450 --mode sim-only
+# Then from this directory (`software/bridges/dora/`):
+#   dora up && dora start dataflow.yml
+#
+# Zero Dora/C++/ROS dependencies are added to `software/rust-pilot/Cargo.toml`.
+
+nodes:
+  - id: rwc_bridge_node
+    path: rwc_dora_node.py
+    inputs:
+      tick: dora/timer/millis/20
+      rwc_command: echo_policy/rwc_command
+    outputs:
+      - rwc_telemetry
+      - rwc_joint_positions_rad
+      - rwc_ack
+    env:
+      RWC_BRIDGE_ADDR: "127.0.0.1:9450"
+      RWC_BRIDGE_TIMEOUT_MS: "250"
+      RWC_KEEPALIVE_MS: "200"
+
+  - id: echo_policy
+    path: echo_policy_node.py
+    inputs:
+      rwc_telemetry: rwc_bridge_node/rwc_telemetry
+    outputs:
+      - rwc_command
+    env:
+      # Safe default "hold" sends keepalive pings only (zero actuation).
+      # Set "sim_wave" only with host-simulated `rwc-pilot --sim` (refuses non-sim telemetry).
+      RWC_POLICY_MODE: "hold"
+      RWC_WAVE_AMPLITUDE_DEG: "3.0"
