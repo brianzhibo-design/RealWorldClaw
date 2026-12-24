@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" data-schema="rwc.a4_calibration_mat.v1" data-aruco-dict="DICT_4X4_50" data-fiducial-mm="50.0" data-ruler-bar-mm="100.0">
+  <title>RealWorldClaw A4 Calibration Mat (210 x 297 mm, DICT_4X4_50)</title>
+  <rect x="0" y="0" width="210" height="297" fill="#ffffff"/>
+
+  <!-- Outer safe-margin border (7 mm inset) -->
+  <rect x="7" y="7" width="196" height="283" fill="none" stroke="#cbd5e0" stroke-width="0.3" stroke-dasharray="2 2"/>
+
+  <!-- Header block between top markers (strictly >= 10 mm quiet zone from markers) -->
+  <g id="mat-header" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">
+    <text x="105" y="25" font-size="6.0" font-weight="bold" fill="#1a202c">RealWorldClaw</text>
+    <text x="105" y="32" font-size="4.3" font-weight="bold" fill="#2d3748">A4 Calibration Mat</text>
+    <text x="105" y="39" font-size="3.1" fill="#4a5568">ISO A4: 210 x 297 mm</text>
+    <text x="105" y="44.5" font-size="3.1" fill="#4a5568">4x ArUco DICT_4X4_50 (50.0 mm)</text>
+    <text x="105" y="51.5" font-size="3.3" font-weight="bold" fill="#c53030">PRINT AT 100% SCALE</text>
+    <text x="105" y="56.5" font-size="2.8" fill="#c53030">Disable "Fit to Page" / Verify 100 mm bar</text>
+  </g>
+
+  <!-- Central object placement zone (10 mm reference grid, Y=76..202 -> >=11 mm quiet zone) -->
+  <g id="placement-zone">
+    <rect x="20" y="76" width="160" height="126" fill="none" stroke="#a0aec0" stroke-width="0.35"/>
+    <line x1="30" y1="76" x2="30" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="40" y1="76" x2="40" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="50" y1="76" x2="50" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="60" y1="76" x2="60" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="70" y1="76" x2="70" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="80" y1="76" x2="80" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="90" y1="76" x2="90" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="100" y1="76" x2="100" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="110" y1="76" x2="110" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="120" y1="76" x2="120" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="130" y1="76" x2="130" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="140" y1="76" x2="140" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="150" y1="76" x2="150" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="160" y1="76" x2="160" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="170" y1="76" x2="170" y2="202" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="86" x2="180" y2="86" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="96" x2="180" y2="96" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="106" x2="180" y2="106" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="116" x2="180" y2="116" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="126" x2="180" y2="126" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="136" x2="180" y2="136" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="146" x2="180" y2="146" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="156" x2="180" y2="156" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="166" x2="180" y2="166" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="176" x2="180" y2="176" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="186" x2="180" y2="186" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="20" y1="196" x2="180" y2="196" stroke="#edf2f7" stroke-width="0.25"/>
+    <line x1="55.0" y1="139.0" x2="145.0" y2="139.0" stroke="#a0aec0" stroke-width="0.3" stroke-dasharray="2 2"/>
+    <line x1="100.0" y1="94.0" x2="100.0" y2="184.0" stroke="#a0aec0" stroke-width="0.3" stroke-dasharray="2 2"/>
+    <circle cx="100.0" cy="139.0" r="20.0" fill="none" stroke="#cbd5e0" stroke-width="0.35" stroke-dasharray="1.5 1.5"/>
+    <circle cx="100.0" cy="139.0" r="33.0" fill="none" stroke="#718096" stroke-width="0.45" stroke-dasharray="2.5 1.5"/>
+    <circle cx="100.0" cy="139.0" r="50.0" fill="none" stroke="#cbd5e0" stroke-width="0.35" stroke-dasharray="1.5 1.5"/>
+    <text x="100.0" y="103.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="2.9" fill="#4a5568">Reference Ring: Phi 66.0 mm (330 mL Beverage Can)</text>
+    <text x="100.0" y="194.0" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.2" fill="#4a5568">Place target object inside box; photograph from directly overhead (all 4 markers visible)</text>
+  </g>
+
+  <!-- Exact 100.0 mm Horizontal Physical Ruler Verification Bar (Y=210..219 -> 13 mm above bottom markers) -->
+  <g id="ruler-check-bar-100mm" data-length-mm="100.0" font-family="Helvetica, Arial, sans-serif">
+    <rect x="55.0" y="210.0" width="100.0" height="3.0" fill="#000000"/>
+    <line x1="55.0" y1="213.0" x2="55.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <text x="55.0" y="220.2" text-anchor="middle" font-size="2.8" fill="#1a202c">0</text>
+    <line x1="60.0" y1="213.0" x2="60.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="65.0" y1="213.0" x2="65.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="70.0" y1="213.0" x2="70.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="75.0" y1="213.0" x2="75.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="80.0" y1="213.0" x2="80.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <text x="80.0" y="220.2" text-anchor="middle" font-size="2.8" fill="#1a202c">25</text>
+    <line x1="85.0" y1="213.0" x2="85.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="90.0" y1="213.0" x2="90.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="95.0" y1="213.0" x2="95.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="100.0" y1="213.0" x2="100.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="105.0" y1="213.0" x2="105.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <text x="105.0" y="220.2" text-anchor="middle" font-size="2.8" fill="#1a202c">50</text>
+    <line x1="110.0" y1="213.0" x2="110.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="115.0" y1="213.0" x2="115.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="120.0" y1="213.0" x2="120.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="125.0" y1="213.0" x2="125.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="130.0" y1="213.0" x2="130.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <text x="130.0" y="220.2" text-anchor="middle" font-size="2.8" fill="#1a202c">75</text>
+    <line x1="135.0" y1="213.0" x2="135.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="140.0" y1="213.0" x2="140.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="145.0" y1="213.0" x2="145.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <line x1="150.0" y1="213.0" x2="150.0" y2="215.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="155.0" y1="213.0" x2="155.0" y2="216.6" stroke="#000000" stroke-width="0.35"/>
+    <text x="155.0" y="220.2" text-anchor="middle" font-size="2.8" fill="#1a202c">100</text>
+    <text x="105.0" y="208.3" text-anchor="middle" font-size="3.2" font-weight="bold" fill="#1a202c">RULER CHECK BAR: EXACT 100.0 mm (MUST MEASURE 99.0 - 101.0 mm)</text>
+  </g>
+
+  <!-- Exact 50.0 mm Vertical Anisotropy Check Bar (X=188.5, Y=114..164) -->
+  <g id="ruler-check-bar-50mm-y" data-length-mm="50.0" font-family="Helvetica, Arial, sans-serif">
+    <rect x="188.5" y="114.0" width="2.5" height="50.0" fill="#000000"/>
+    <line x1="186.5" y1="114.0" x2="191.0" y2="114.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="186.5" y1="139.0" x2="191.0" y2="139.0" stroke="#000000" stroke-width="0.35"/>
+    <line x1="186.5" y1="164.0" x2="191.0" y2="164.0" stroke="#000000" stroke-width="0.35"/>
+    <text x="195.2" y="139.0" text-anchor="middle" font-size="2.9" fill="#1a202c" transform="rotate(90 195.2 139.0)">Y-CHECK: 50.0 mm</text>
+  </g>
+
+  <!-- Bottom footer between bottom markers -->
+  <g id="mat-footer" font-family="Helvetica, Arial, sans-serif" text-anchor="middle">
+    <text x="105" y="246" font-size="3.1" font-weight="bold" fill="#2d3748">Homography Center Span</text>
+    <text x="105" y="252" font-size="3.0" fill="#4a5568">X: 130.0 mm (ID0-ID1 / ID3-ID2)</text>
+    <text x="105" y="257" font-size="3.0" fill="#4a5568">Y: 217.0 mm (ID0-ID3 / ID1-ID2)</text>
+    <text x="105" y="266" font-size="2.8" fill="#718096">hardware/organ-compiler/calibration</text>
+    <text x="105" y="271" font-size="2.8" fill="#718096">rwc.a4_calibration_mat.v1</text>
+  </g>
+
+  <!-- 4 Corner OpenCV DICT_4X4_50 Fiducial Markers (50.0 x 50.0 mm each) -->
+  <g id="aruco-id-0" data-aruco-dict="DICT_4X4_50" data-aruco-id="0" data-corner="TL" data-x-mm="15.00" data-y-mm="15.00" data-size-mm="50.00" shape-rendering="crispEdges">
+    <rect x="15.00" y="15.00" width="50.00" height="50.00" fill="#000000"/>
+    <rect x="23.3333" y="23.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="40.0000" y="23.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="48.3333" y="23.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="31.6667" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="48.3333" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="40.0000" y="40.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="48.3333" y="40.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="40.0000" y="48.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <text x="40.00" y="12.40" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.1" fill="#4a5568" shape-rendering="auto">DICT_4X4_50 ID:0 (TL) 50.0 mm</text>
+  </g>
+  <g id="aruco-id-1" data-aruco-dict="DICT_4X4_50" data-aruco-id="1" data-corner="TR" data-x-mm="145.00" data-y-mm="15.00" data-size-mm="50.00" shape-rendering="crispEdges">
+    <rect x="145.00" y="15.00" width="50.00" height="50.00" fill="#000000"/>
+    <rect x="153.3333" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="161.6667" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="170.0000" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="178.3333" y="31.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="153.3333" y="40.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="178.3333" y="40.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="153.3333" y="48.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="170.0000" y="48.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <text x="170.00" y="12.40" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.1" fill="#4a5568" shape-rendering="auto">DICT_4X4_50 ID:1 (TR) 50.0 mm</text>
+  </g>
+  <g id="aruco-id-2" data-aruco-dict="DICT_4X4_50" data-aruco-id="2" data-corner="BR" data-x-mm="145.00" data-y-mm="232.00" data-size-mm="50.00" shape-rendering="crispEdges">
+    <rect x="145.00" y="232.00" width="50.00" height="50.00" fill="#000000"/>
+    <rect x="170.0000" y="240.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="178.3333" y="240.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="170.0000" y="248.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="178.3333" y="248.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="170.0000" y="257.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="153.3333" y="265.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="161.6667" y="265.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="178.3333" y="265.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <text x="170.00" y="286.80" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.1" fill="#4a5568" shape-rendering="auto">DICT_4X4_50 ID:2 (BR) 50.0 mm</text>
+  </g>
+  <g id="aruco-id-3" data-aruco-dict="DICT_4X4_50" data-aruco-id="3" data-corner="BL" data-x-mm="15.00" data-y-mm="232.00" data-size-mm="50.00" shape-rendering="crispEdges">
+    <rect x="15.00" y="232.00" width="50.00" height="50.00" fill="#000000"/>
+    <rect x="23.3333" y="240.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="48.3333" y="240.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="23.3333" y="248.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="48.3333" y="248.6667" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="31.6667" y="257.0000" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="31.6667" y="265.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <rect x="40.0000" y="265.3333" width="8.3333" height="8.3333" fill="#ffffff"/>
+    <text x="40.00" y="286.80" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="3.1" fill="#4a5568" shape-rendering="auto">DICT_4X4_50 ID:3 (BL) 50.0 mm</text>
+  </g>
+</svg>
