@@ -69,6 +69,7 @@ class BoardSpec:
     expected_fab_tokens: tuple[str, ...]
     multi_out: bool = False  # True if generator uses --out-dir instead of --out
     compact_silk: bool = False  # True for 10x10 mm board where 0.8 mm F.SilkS fits compact UNROUTED/NO FAB
+    routed_poc: bool = False  # True ONLY for passive-id-board 2L routed PoC (unfabricated)
 
 
 SPECS: tuple[BoardSpec, ...] = (
@@ -256,6 +257,7 @@ SPECS: tuple[BoardSpec, ...] = (
         copper_layers=2,
         provisional=False,
         compact_silk=True,
+        routed_poc=True,
         holes=(),
         expected_fab_tokens=("J1 6P", "DS28E07", "J2 T1", "UGND"),
     ),
@@ -454,6 +456,8 @@ def verify_holes(
                 break
 
         pads = child_nodes(fp, "pad")
+        if spec.routed_poc and all(str(p[2]) == "smd" for p in pads):
+            continue
         if len(pads) != 1:
             errs.append(f"Hole footprint {ref!r} expected 1 pad, found {len(pads)}")
             continue
@@ -558,14 +562,29 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
     if len(uuids) != len(set(uuids)):
         errs.append(f"Duplicate UUIDs detected ({len(uuids)} total, {len(set(uuids))} unique)")
 
-    # Strict unrouted invariants: 0 copper tracks/vias/zones, only net 0
-    for forbidden in ("segment", "via", "zone", "arc"):
-        found_items = child_nodes(ast, forbidden)
-        if found_items:
-            errs.append(f"Unrouted template must contain 0 ({forbidden}) items, found {len(found_items)}")
-    nets = child_nodes(ast, "net")
-    if len(nets) != 1 or nets[0][1] != "0" or nets[0][2] != "":
-        errs.append(f"Unrouted template must contain only (net 0 \"\"), found {nets}")
+    # Copper / net invariants:
+    # - 10/11 unrouted mechanical templates: strictly 0 tracks/vias/zones/arcs, only net 0
+    # - 1/11 routed PoC (passive-id-board): real footprints/tracks/vias/nets, 0 zones, unfabricated stamp
+    if spec.routed_poc:
+        fps = child_nodes(ast, "footprint")
+        segs = child_nodes(ast, "segment")
+        zones = child_nodes(ast, "zone")
+        nets = child_nodes(ast, "net")
+        sig_nets = [n for n in nets if len(n) >= 3 and str(n[2])]
+        if not fps or not segs or not sig_nets:
+            errs.append(
+                f"Routed PoC expected footprints/segments/signal nets (fps={len(fps)}, segs={len(segs)}, nets={len(sig_nets)})"
+            )
+        if zones:
+            errs.append(f"Routed PoC expected 0 zones, found {len(zones)}")
+    else:
+        for forbidden in ("segment", "via", "zone", "arc"):
+            found_items = child_nodes(ast, forbidden)
+            if found_items:
+                errs.append(f"Unrouted template must contain 0 ({forbidden}) items, found {len(found_items)}")
+        nets = child_nodes(ast, "net")
+        if len(nets) != 1 or nets[0][1] != "0" or nets[0][2] != "":
+            errs.append(f"Unrouted template must contain only (net 0 \"\"), found {nets}")
 
     # Outline & holes
     origin = verify_outline(ast, spec, errs)
@@ -583,18 +602,23 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
     fab_blob = " ".join(layer_texts["F.Fab"]).upper()
     dwgs_blob = " ".join(layer_texts["Dwgs.User"]).upper()
 
-    for phrase in ("UNROUTED MECHANICAL TEMPLATE", "NOT FOR FABRICATION"):
-        if phrase not in cmts_blob:
-            errs.append(f"Cmts.User missing required warning phrase: {phrase!r}")
-
-    if spec.compact_silk:
-        for tok in ("UNROUTED", "NO FAB"):
-            if tok not in silk_blob:
-                errs.append(f"Compact F.SilkS missing required warning token: {tok!r}")
+    if spec.routed_poc:
+        for phrase in ("UNFABRICATED PROTOTYPE", "NOT YET BUILT"):
+            if phrase not in cmts_blob:
+                errs.append(f"Cmts.User missing required PoC honesty phrase: {phrase!r}")
     else:
         for phrase in ("UNROUTED MECHANICAL TEMPLATE", "NOT FOR FABRICATION"):
-            if phrase not in silk_blob:
-                errs.append(f"F.SilkS missing required warning phrase: {phrase!r}")
+            if phrase not in cmts_blob:
+                errs.append(f"Cmts.User missing required warning phrase: {phrase!r}")
+
+        if spec.compact_silk:
+            for tok in ("UNROUTED", "NO FAB"):
+                if tok not in silk_blob:
+                    errs.append(f"Compact F.SilkS missing required warning token: {tok!r}")
+        else:
+            for phrase in ("UNROUTED MECHANICAL TEMPLATE", "NOT FOR FABRICATION"):
+                if phrase not in silk_blob:
+                    errs.append(f"F.SilkS missing required warning phrase: {phrase!r}")
 
     if spec.provisional:
         if "PROV" not in silk_blob or "PROVISIONAL" not in cmts_blob:
@@ -604,7 +628,7 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
         if "+X RIGHT" not in dwgs_blob or "+Y FWD" not in dwgs_blob:
             errs.append("base-board-a missing IMU +X RIGHT / +Y FWD orientation markers on Dwgs.User")
 
-    # Verify non-empty F.Fab and F.CrtYd keepout shapes
+    # Verify non-empty F.Fab and F.CrtYd keepout/footprint shapes
     crtyd_count = 0
     fab_count = 0
     for tag in ("gr_rect", "gr_circle", "gr_line"):
@@ -615,6 +639,16 @@ def verify_board_stdlib(spec: BoardSpec) -> tuple[list[str], str]:
                     crtyd_count += 1
                 elif layer[1] == "F.Fab":
                     fab_count += 1
+    if spec.routed_poc:
+        for fp in child_nodes(ast, "footprint"):
+            for tag in ("fp_rect", "fp_circle", "fp_line"):
+                for item in child_nodes(fp, tag):
+                    layer = first_child(item, "layer")
+                    if layer:
+                        if layer[1] in ("F.CrtYd", "B.CrtYd"):
+                            crtyd_count += 1
+                        elif layer[1] in ("F.Fab", "B.Fab"):
+                            fab_count += 1
     if crtyd_count == 0 or fab_count == 0:
         errs.append(f"Missing mechanical keepout graphics (F.Fab={fab_count}, F.CrtYd={crtyd_count})")
 
@@ -702,6 +736,11 @@ def verify_board_kicad(spec: BoardSpec, kicad_cli: str) -> list[str]:
                 for v in violations[:5]:
                     errs.append(f"  DRC [{v.get('severity')}] {v.get('type')}: {v.get('description')}")
 
+        svg_layers = (
+            "Edge.Cuts,F.Cu,B.Cu,F.SilkS,B.SilkS,F.Fab,B.Fab,F.CrtYd,B.CrtYd,Cmts.User"
+            if spec.routed_poc
+            else "Edge.Cuts,F.SilkS,F.Fab,F.CrtYd,Dwgs.User,Cmts.User"
+        )
         svg_proc = subprocess.run(
             [
                 kicad_cli,
@@ -710,7 +749,7 @@ def verify_board_kicad(spec: BoardSpec, kicad_cli: str) -> list[str]:
                 "svg",
                 "--mode-single",
                 "--layers",
-                "Edge.Cuts,F.SilkS,F.Fab,F.CrtYd,Dwgs.User,Cmts.User",
+                svg_layers,
                 "--page-size-mode",
                 "1",
                 "--exclude-drawing-sheet",
@@ -758,7 +797,12 @@ def main(argv: list[str] | None = None) -> int:
             errs.extend(verify_board_kicad(spec, kicad_cli))
         status = "PASS" if not errs else "FAIL"
         kind_str = f"Phi {spec.width:.1f} mm" if spec.outline_kind == "circle" else f"{spec.width:.1f}x{spec.height:.1f} mm"
-        prov_str = " [PROVISIONAL]" if spec.provisional else " [CAD-FROZEN/REF]"
+        if spec.routed_poc:
+            prov_str = " [2L ROUTED POC — UNFABRICATED]"
+        elif spec.provisional:
+            prov_str = " [PROVISIONAL]"
+        else:
+            prov_str = " [CAD-FROZEN/REF]"
         print(
             f"[{status}] {spec.board_dir}/{spec.stem}.kicad_pcb "
             f"({kind_str}, {spec.copper_layers}L {spec.thickness:.1f}mm, {len(spec.holes)} holes{prov_str}) "
