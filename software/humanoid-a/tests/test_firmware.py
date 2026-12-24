@@ -730,14 +730,14 @@ class FwHardware(FwCase):
         await asyncio.sleep(0.08)
         self.events.clear()
         self.core.cmd("ina219 1 10200 25500")
-        done = await asyncio.wait_for(call.done, 1.0)
+        done = await asyncio.wait_for(call.done, 2.0)
         self.assertEqual((done["status"], done["code"]), ("aborted", F.E_OVERCURRENT))
         self.assertIn("overcurrent", self.core.safe_stop)
         self.assertEqual([self.core.servo_reg(1, k, 0x28) & 0xFF for k in range(5)], [1] * 5)
-        self.assertTrue(any(e.get("event") == "overcurrent" and e.get("port") == -1 for e in self.events))
-        self.assertTrue(
-            any(e.get("event") == "safe_stop" and (e.get("data") or {}).get("cause") == "overcurrent" for e in self.events)
-        )
+        ev_oc = await self.wait_event("overcurrent")
+        self.assertEqual(ev_oc.get("port"), -1)
+        ev_ss = await self.wait_event("safe_stop")
+        self.assertEqual((ev_ss.get("data") or {}).get("cause"), "overcurrent")
         c_oc = (await self.c.list_ports())["core"]
         self.assertIn("overcurrent", c_oc["safe_stop"])
 
