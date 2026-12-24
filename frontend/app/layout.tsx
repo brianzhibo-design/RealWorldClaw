@@ -41,7 +41,7 @@ const ibmPlexMono = localFont({
 
 const TITLE = "RealWorldClaw — Hardware derived by AI.";
 const DESCRIPTION =
-  "Hardware derived by AI. AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design: RWC-H1A wheeled humanoid. Design stage snapshot (Dec 2026); no physical prototype, no routed PCBs, no bench tests yet.";
+  "Hardware derived by AI. AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design: RWC-H1A wheeled humanoid. Actively developed design stage; no physical prototypes or fabricated PCBs yet.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://realworldclaw.com"),

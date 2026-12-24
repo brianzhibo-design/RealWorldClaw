@@ -18,8 +18,10 @@
  *   - hardware/humanoid-a/electronics/README.md
  *   - hardware/humanoid-a/electronics/DFM-READINESS-001.md
  *   - hardware/humanoid-a/electronics/passive-id-board/README.md
+ *   - hardware/humanoid-a/electronics/port-boards-ab/
  *   - hardware/humanoid-a/README.md
  *   - hardware/modules/env-sense-1u/README.md
+ *   - hardware/modules/tof-prox-1u/README.md
  *   - hardware/taste-module/CAD_README.md
  *   - software/humanoid-a/README.md
  *   - software/rust-pilot/README.md
@@ -138,8 +140,8 @@ export const H1A_SPECS = {
     kicadProjectsCount: 10,
     schematicPdfCount: 10,
     pcbFilesTotal: 11,
-    routedPcbPocCount: 1,
-    unroutedPcbTemplatesCount: 10,
+    routedPcbPocCount: 2,
+    unroutedPcbTemplatesCount: 9,
     kicadComponentsCount: 1040,
     kicadNetsCount: 573,
     ccBySaH1aSymLibs: 9,
@@ -166,13 +168,12 @@ export const H1A_SPECS = {
     firmwareSuitesCount: 4,
     simCommand: "python3 -m rwc_h1a.robotd --sim --http --port 8765 --pair-now",
     rustPilotSimCommand: "cd software/rust-pilot && cargo run --release -p rwc-pilot -- --sim-demo-pick",
-    rustPilotReleaseTag: "rust-pilot-v0.2.0",
+    rustPilotInstallCommand: "curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh",
+    rustPilotReleaseTag: "rust-pilot-v0.3.0",
     rustPilotReleasePlatforms: 4,
-    rustPilotMacArm64MiB: 6.41,
-    rustPilotLinuxX64MiB: 2.41,
-    rustPilotLinuxArm64MiB: 2.27,
-    rustPilotWinX64MiB: 2.45,
-    rustPilotUnitTests: 129,
+    rustPilotHeadlessMiB: 4.54,
+    rustPilotGuiMiB: 8.59,
+    rustPilotUnitTests: 134,
     daemonPythonMin: "3.11",
     cliPythonMin: "3.9",
   },
@@ -182,6 +183,10 @@ export const H1A_SPECS = {
     envSenseMassG: 3.08,
     envSenseBomRmb: 68,
     envSenseEepromBytes: 96,
+    tofProxCode: "RWC-MOD-TOF-1U",
+    tofProxMassG: 3.08,
+    tofProxBomRmb: 44,
+    tofProxEepromBytes: 96,
     tasteCode: "RWC-TM-01",
     tasteMassG: 33.96,
     tasteInterferenceMm3: "0.000",

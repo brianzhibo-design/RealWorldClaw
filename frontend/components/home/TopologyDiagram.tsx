@@ -87,7 +87,7 @@ export function TopologyDiagram({ locale }: { locale: Locale }) {
           {isZh ? "1-Wire 识别 · 分口限流" : "1-Wire ID · per-port eFuse"}
         </text>
         <text x="234" y="146" fontSize="10" fill="#9ea3a9" fontFamily="var(--font-sans), sans-serif">
-          {isZh ? "E-STOP · 3S3P 11.1 V" : "E-STOP · 3S3P 11.1 V"}
+          {isZh ? "E-STOP · 3S2P 10.8 V" : "E-STOP · 3S2P 10.8 V"}
         </text>
       </g>
 

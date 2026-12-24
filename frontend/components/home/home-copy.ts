@@ -3,6 +3,7 @@ import {
   AGENTS_MD_URL,
   AGENT_PR_GATE_URL,
   AGENT_TASKS_URL,
+  ANTIGRAVITY_PLUGIN_URL,
   CONTRIBUTOR_SKILL_URL,
   ENV_SENSE_1U_URL,
   H1A_BUMPER_RING_URL,
@@ -16,6 +17,7 @@ import {
   H1A_HARNESS_URL,
   H1A_HOST_URL,
   H1A_PASSIVE_ID_BOARD_URL,
+  H1A_PORT_BOARD_A_URL,
   H1A_POWER_URL,
   H1A_PROTOCOL_URL,
   H1A_SENSE_URL,
@@ -24,13 +26,16 @@ import {
   H1A_STATUS_URL,
   H1A_TRADEOFF_URL,
   LICENSING_URL,
+  LLMS_FULL_TXT_PATH,
+  LLMS_TXT_PATH,
   MODULE_TEMPLATE_URL,
-  RUST_PILOT_RELEASE_V020_URL,
+  RUST_PILOT_RELEASE_V030_URL,
   RUST_PILOT_URL,
   SIM_ENVS_URL,
   SMELL_TASTE_RESEARCH_URL,
   SOFTWARE_BRIDGES_URL,
   TASTE_CAD_README_URL,
+  TOF_PROX_1U_URL,
 } from "@/lib/site-links";
 
 export type Locale = "en" | "zh";
@@ -107,8 +112,6 @@ export interface HomeCopy {
     headlineLines: [string, string];
     lead: string;
     leadTail?: string;
-    subline: string;
-    sublineLang: string;
     ctaGithub: string;
     ctaExplore: string;
     ctaDiscussions: string;
@@ -233,7 +236,9 @@ export interface HomeCopy {
       heading: string;
       tag: string;
       body: string;
-      links: { label: string; href: string }[];
+      rampsHeading: string;
+      ramps: { budget: string; title: string; detail: string; linkLabel: string; href: string }[];
+      links: { label: string; href: string; internal?: boolean }[];
     };
   };
   footer: {
@@ -251,6 +256,7 @@ export interface HomeCopy {
       releases: string;
       pilotRelease: string;
       agents: string;
+      plugin: string;
       licensing: string;
       hardware: string;
       electronics: string;
@@ -265,6 +271,8 @@ export interface HomeCopy {
       privacy: string;
       terms: string;
       docs: string;
+      llms: string;
+      llmsFull: string;
     };
   };
 }
@@ -287,13 +295,11 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     hero: {
       headlineLines: ["Hardware", "derived by AI"],
       lead: "AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design:\u00A0RWC-H1A.",
-      subline: "由 AI 自主衍生的物理形态 · 桌面 3D\u00A0打\u2060印与开放磁吸接口",
-      sublineLang: "zh-CN",
       ctaGithub: "View on GitHub",
       ctaExplore: "Explore RWC-H1A",
       ctaDiscussions: "Discussions",
-      statusPill: "Design stage · Dec 2026 · No physical prototype yet",
-      statusNote: "Design snapshot — no physical prototype, no fabricated PCBs, no bench tests yet.",
+      statusPill: "Actively developed · Design stage · No physical prototype yet",
+      statusNote: "Open hardware design — zero prototypes built yet; physical builders welcome.",
       plateLabel: S.model,
       plateNote: "Wheeled humanoid · CAD render",
       heroAlt: "RWC-H1A wheeled humanoid three-quarter CAD render on a dark gray studio backdrop",
@@ -332,7 +338,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       downloadHeading: "Source files",
       downloadRelease: `STL/DXF & CAD scripts (${S.releaseTag})`,
       downloadDrawings: `Browse ${S.printing.drawingPdfCount} PDF drawings`,
-      downloadElectronics: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
+      downloadElectronics: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoCs · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
       downloadHarness: "Pin-to-pin harness (HARNESS-001)",
       downloadManifest: "Release manifest (MANIFEST.md)",
       specsHeading: "Key specifications",
@@ -613,16 +619,31 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       plugins: [
         {
           code: S.modularRef.envSenseCode,
-          name: "1U environmental sensor module (env-sense-1u)",
+          name: "1U environmental sensor (env-sense-1u)",
           description:
-            "First non-template 1U magnetic plug-in module built from hardware/modules/_template/: Bosch BME688 (T/RH/P + gas), 96 B DS28E07 EEPROM verified via ident.py, and 0.000 mm³ CAD clearance. Unbuilt draft.",
+            "First 1U magnetic module from _template/: Bosch BME688 (T/RH/P + gas), KiCad 10 ERC 0e/0w + 2L DRC 0e/0w/0u unfabricated PoC, 96 B DS28E07 EEPROM verified. Unbuilt draft.",
           metrics: [
-            { label: "Shell / Supports", value: `${S.modularRef.envSenseMassG} g · 0.00 g` },
+            { label: "Shell (0 g supp.)", value: `${S.modularRef.envSenseMassG} g` },
             { label: "Est. BOM", value: formatRmb(S.modularRef.envSenseBomRmb) },
-            { label: "EEPROM", value: `${S.modularRef.envSenseEepromBytes} B verified` },
+            { label: "EEPROM", value: `${S.modularRef.envSenseEepromBytes} B` },
           ],
           links: [
-            { label: "hardware/modules/env-sense-1u", href: ENV_SENSE_1U_URL },
+            { label: "env-sense-1u/", href: ENV_SENSE_1U_URL },
+            { label: "_template/", href: MODULE_TEMPLATE_URL },
+          ],
+        },
+        {
+          code: S.modularRef.tofProxCode,
+          name: "1U ToF proximity sensor (tof-prox-1u)",
+          description:
+            "Second 1U reference module: ST VL53L4CD short-range ToF (I2C 0x29, 41.5° clear optical flare), 96 B EEPROM (AUX1 IRQ), and 0.000 mm³ 3D clearance. Unbuilt draft.",
+          metrics: [
+            { label: "Shell (0 g supp.)", value: `${S.modularRef.tofProxMassG} g` },
+            { label: "Est. BOM", value: formatRmb(S.modularRef.tofProxBomRmb) },
+            { label: "EEPROM", value: `${S.modularRef.tofProxEepromBytes} B IRQ` },
+          ],
+          links: [
+            { label: "tof-prox-1u/", href: TOF_PROX_1U_URL },
             { label: "_template/", href: MODULE_TEMPLATE_URL },
           ],
         },
@@ -630,22 +651,22 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           code: S.modularRef.tasteCode,
           name: "3D-printable smell & taste enclosure",
           description:
-            "Two-piece support-free PETG housing separating dry 8-contact magnetic electronics, BME688 odor channel, and wet probe socket with 4.75 mL drip sump. Unprinted draft.",
+            "Two-piece support-free PETG shell isolating dry 8-contact magnetic electronics, BME688 odor channel, and wet probe socket with 4.75 mL drip sump. Unprinted draft.",
           metrics: [
-            { label: "Mass / Supports", value: `${S.modularRef.tasteMassG} g · 0.00 g` },
-            { label: "3D interference", value: `${S.modularRef.tasteInterferenceMm3} mm³` },
-            { label: "Bed footprint", value: "220 × 220 mm" },
+            { label: "PETG (0 g supp.)", value: `${S.modularRef.tasteMassG} g` },
+            { label: "Interference", value: `${S.modularRef.tasteInterferenceMm3} mm³` },
+            { label: "Bed", value: "220×220" },
           ],
           links: [
-            { label: "hardware/taste-module/CAD_README.md", href: TASTE_CAD_README_URL },
-            { label: "Smell & taste paper", href: SMELL_TASTE_RESEARCH_URL },
+            { label: "CAD_README.md", href: TASTE_CAD_README_URL },
+            { label: "Paper", href: SMELL_TASTE_RESEARCH_URL },
           ],
         },
       ],
       legacy: {
         heading: "Earlier v2 3-port core board (Draft A)",
         tag: "Distinct from H1A’s 4-port board",
-        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean schematics, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} unfabricated 2L routed PoC + ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter PCB templates).`,
+        body: `KiCad 10 schematic (5 sheets), ERC report, BOM, and unrouted ${S.electronics.v2CoreBoardSizeMm} mm placement preview for the earlier ${S.electronics.v2InterfaceContacts}-contact v2 small-module interface (ports P1–P3). Not routed, no Gerber files, and distinct from RWC-H1A’s ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom board entries (${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} ERC-clean schematics, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} unfabricated routed PoCs + ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter PCB templates).`,
         captureNote:
           "The repository also retains the earlier single-arm capture-core software draft (rule-based checks during recording, LeRobot v3.0 export, simulation only).",
         imageAlt: "Earlier v2 3-port core board Draft A unrouted placement preview from KiCad",
@@ -659,45 +680,45 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       intro:
         "Download the pre-built 4-platform binary or boot the deterministic control stack from source in 30 seconds — then step up only as each physical gate is proven.",
       cardTitle: "Rust Pilot (rwc-pilot)",
-      cardBadge: `${S.software.rustPilotReleaseTag} · Host sim & loopback only · Apache-2.0`,
-      cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests). Pre-built ${S.software.rustPilotReleaseTag} archives for 4 platforms with SHA256SUMS — macOS arm64 (${S.software.rustPilotMacArm64MiB} MiB), Linux x86_64 (${S.software.rustPilotLinuxX64MiB} MiB), Linux aarch64 Pi 5 (${S.software.rustPilotLinuxArm64MiB} MiB), and Windows x86_64 (${S.software.rustPilotWinX64MiB} MiB) — bundling bridge_echo.py, BRIDGE_ROS2_DORA.md, and QUICKSTART.txt (items 1–13). Untested on physical hardware.`,
+      cardBadge: `${S.software.rustPilotReleaseTag} · Host sim & virtual bus only · Apache-2.0`,
+      cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests, ${S.software.rustPilotHeadlessMiB} MiB headless / ${S.software.rustPilotGuiMiB} MiB GUI on macOS arm64). ${S.software.rustPilotReleaseTag} ships 4-platform archives with SHA256SUMS + release.json, one-line install.sh / install.ps1 installers, native --profile so101 (6-DOF Feetech STS3215 desk arm, virtual-bus verified — real testers welcome), and the 15 A / 25 A POWER-001 bus current guard.`,
       commandLabel: "30-second tabletop pick-and-place sandbox",
       specs: [
         { label: "Memory safety (0 unwrap)", value: "#![forbid(unsafe_code)]" },
-        { label: "4-platform archives", value: `${S.software.rustPilotLinuxArm64MiB} – ${S.software.rustPilotMacArm64MiB} MiB` },
+        { label: "macOS arm64 (headless/GUI)", value: `${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB` },
         { label: "Test suite", value: `${S.software.rustPilotUnitTests} unit tests · 0 panic!()` },
         { label: "Pre-release", value: `${S.software.rustPilotReleaseTag} (${S.software.rustPilotReleasePlatforms} platforms)` },
       ],
       features: [
         {
-          title: "200 Hz sandbox & safety hardening",
+          title: "Native --profile so101 (6-DOF arm)",
           detail:
-            "Run --sim-demo-pick (8.0 N soft-tip cap) with ControlLease, SafetyRamp / DampedHold, manifest_digest TopologyLock, and live Rust × C++ core_host E2E CI.",
+            "Canonical SO-100 / SO-101 IDs 1..6 @ 1 Mbps STS3215, auto gripper torque/current limits (500/250), 6-D LeRobot v3 + OpenPI + MCAP (--sim-so101-bench). Virtual-bus verified; real desk-arm testers welcome.",
+        },
+        {
+          title: "200 Hz sandbox & 15 A / 25 A guard",
+          detail:
+            "Run --sim-demo-pick (8.0 N cap) with POWER-001 bus current guard (15 A sustained thermal / 25 A peak Pi 5 UVLO), ControlLease, SafetyRamp, TopologyLock, and Rust × C++ core_host E2E CI.",
         },
         {
           title: "dora-rs & ROS 2 thin UDP bridges",
           detail:
-            "Standalone zero-bloat adapters (software/bridges) over --bridge-udp (< 2 KiB UDP/JSON, dead-man timeout, unconditional E-STOP), plus .rwcrec replay/NDJSON inspector (--inspect-rwcrec) and bridge_echo.py.",
+            "Standalone zero-bloat adapters (software/bridges) over --bridge-udp (< 2 KiB UDP/JSON, dead-man timeout, unconditional E-STOP), plus .rwcrec inspector (--inspect-rwcrec) and bridge_echo.py.",
         },
         {
           title: "OpenPI π0/π0.5 WS & tiered MCP",
           detail:
-            "Native OpenPI WebSocket protocol (--policy-protocol openpi-ws), pure-Rust rustls cloud adapters (--allow-paid-api), plus stdio MCP (read-only / sim-only / hardware-armed), redacted JSONL audit, and --doctor.",
+            "Native OpenPI WebSocket (--policy-protocol openpi-ws), rustls cloud adapters (--allow-paid-api), stdio MCP (read-only / sim-only / hardware-armed), plugins/antigravity/, and --doctor.",
         },
         {
-          title: "Zero-dep MCAP v0 & Foxglove WS",
+          title: "MCAP v0, Menagerie & Genesis v1.7",
           detail:
-            "Native MCAP v0 recording and read-only Foxglove WebSocket visualization alongside async PolicyClient / ActionQueue chunk splicing with stall hold().",
+            "Zero-dep MCAP v0 + read-only Foxglove WS, LeRobot v3.0/v2.0 exporter, pure-robot MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), and sim-envs/rwc_h1a_env.",
         },
         {
-          title: "LeRobot, Menagerie & Genesis v1.7",
+          title: "One-line installers & release.json",
           detail:
-            "Pure-Rust LeRobot v3.0 / v2.0 exporter (--export-lerobot), pure-robot MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), and software/sim-envs/rwc_h1a_env (LeRobot / Genesis v1.7).",
-        },
-        {
-          title: "Feetech bus, DS28E07 & v0.2.0 bundle",
-          detail:
-            "Direct STS3215/STS3250 USB-TTL driver (--feetech-port), calibration & 1-Wire DS28E07 ID-blob toolkit, plus 4-platform rust-pilot-v0.2.0 archives (QUICKSTART.txt items 1–13, BRIDGE_ROS2_DORA.md, SHA256SUMS).",
+            "SHA256SUMS-verified install.sh (--pi5-systemd RT FIFO) & install.ps1, machine-readable release.json across 4 platforms, plus direct STS3215/STS3250 & 1-Wire DS28E07 tools.",
         },
       ],
       linkPreRelease: `Download ${S.software.rustPilotReleaseTag}`,
@@ -707,15 +728,15 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkRelease: "Release workflow",
       linkModels: "URDF / Menagerie",
       ladderHeading: "Progressive entry ladder",
-      ladderQualifier: "Design estimates · zero hardware built or bench-tested yet",
+      ladderQualifier: "Design estimates · zero hardware built yet · builders welcome",
       steps: [
         {
           stage: "Level 0",
           budget: "¥0",
-          title: "Rust Pilot, bridges & Menagerie sim",
+          title: "Rust Pilot v0.3.0 & Menagerie sim",
           meta: "0 custom PCBs · 0 h print",
           summary:
-            "Run pre-built rust-pilot-v0.2.0, dora-rs / ROS 2 UDP bridges (software/bridges), MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), and LeRobot / Genesis v1.7 sim-envs.",
+            "Install rust-pilot-v0.3.0 via install.sh / install.ps1, run --sim-demo-pick & --profile so101 --sim-so101-bench, dora-rs / ROS 2 bridges, MuJoCo Menagerie, and Genesis v1.7 sim-envs.",
           linkLabel: "description/",
           href: H1A_DESCRIPTION_URL,
         },
@@ -732,10 +753,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           stage: "Stage-0B",
           budget: `~${formatRmb(S.entryLadder.stage0bRmb)}`,
-          title: "SO-101 6-DOF teleop arm",
+          title: "SO-100 / SO-101 6-DOF desk arm",
           meta: `0 custom PCBs · ~${formatRmb(S.entryLadder.stage0bSingleArmRmb)} single arm`,
           summary:
-            "Off-the-shelf 6-DOF SO-101 arm kit over a standard USB-TTL servo board to verify real rwc-pilot MCP control and LeRobot data pipelines.",
+            "Test rwc-pilot v0.3.0 --profile so101 on real Feetech STS3215 servos over USB-TTL (virtual-bus verified; real desk-arm testers welcome) for MCP control & LeRobot data pipelines.",
           linkLabel: "Stage-0B notes",
           href: H1A_STAGE0_URL,
         },
@@ -743,9 +764,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           stage: "Full H1A",
           budget: `${formatRmb(S.bom.totalRmb)}+`,
           title: "Full wheeled humanoid draft",
-          meta: `${S.electronics.routedPcbPocCount} routed PoC + ${S.electronics.unroutedPcbTemplatesCount} unrouted PCBs · ~${S.printing.printHours} h`,
+          meta: `${S.electronics.routedPcbPocCount} routed PoCs + ${S.electronics.unroutedPcbTemplatesCount} unrouted PCBs · ~${S.printing.printHours} h`,
           summary:
-            "3S2P 21700 battery budget (POWER-001), 4-quadrant bumper-ring/, 10/10 schematic PDFs, 1/11 unfabricated routed PoC + 10/11 unrouted starter PCBs. Commit only after Stage-0 passes.",
+            "3S2P 21700 battery budget (POWER-001), 4-quadrant bumper-ring/, 10/10 schematic PDFs, 2/11 unfabricated routed PoCs + 9/11 unrouted starter PCBs. Commit only after Stage-0 passes.",
           linkLabel: "bumper-ring/",
           href: H1A_BUMPER_RING_URL,
         },
@@ -762,7 +783,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     stack: {
       heading: "Open stack & interfaces",
       intro:
-        "From CAD drawings, MuJoCo Menagerie models, schematic PDFs, 1/11 routed PCB PoC + 10/11 starter templates, and power budgets down to host-tested firmware, thin Dora/ROS 2 bridges, and pre-built Rust Pilot v0.2.0 binaries.",
+        "From CAD drawings, MuJoCo Menagerie models, schematic PDFs, 2/11 routed PCB PoCs + 9/11 starter templates, and power budgets down to host-tested firmware, thin Dora/ROS 2 bridges, and pre-built Rust Pilot v0.3.0 binaries.",
       diagramCaption:
         "RWC-H1A system topology (PR-001). Each H-interface carries 15 pogo pins (6 power, 9 signal, single-wire 1 Mbps half-duplex TTL servo bus), 4 magnet pairs, and a 304 stainless mechanical latch.",
       copyLabel: "Copy",
@@ -782,14 +803,14 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           ],
         },
         {
-          name: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
+          name: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoCs · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
           path: "hardware/humanoid-a/electronics/",
           license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
-          description: `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards across ${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors/warnings, 0 TBD-PINOUT) with ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} clickable schematic PDFs, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} (passive-id-board) DRC=0e/0w/0u 2-layer routed PoC (UNFABRICATED PROTOTYPE — 0 Gerbers/PnP), ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter mechanical .kicad_pcb templates, DFM-READINESS-001, and HARNESS-001.`,
+          description: `All ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards across ${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean projects (${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors/warnings, 0 TBD-PINOUT) with ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} clickable schematic PDFs, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} (passive-id-board + port-board-a) DRC=0e/0w/0u routed PoCs (UNFABRICATED PROTOTYPE — 0 Gerbers/PnP), ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter mechanical .kicad_pcb templates, DFM-READINESS-001, and HARNESS-001.`,
           href: H1A_ELECTRONICS_URL,
           secondaryLinks: [
             { label: "passive-id-board", href: H1A_PASSIVE_ID_BOARD_URL },
-            { label: "HARNESS-001", href: H1A_HARNESS_URL },
+            { label: "port-board-a", href: H1A_PORT_BOARD_A_URL },
             { label: "DFM-READINESS-001", href: H1A_DFM_READINESS_URL },
           ],
         },
@@ -797,7 +818,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Safety, power & trade-offs",
           path: "POWER-001 / SENSE-001 / TRADEOFF-001",
           license: "CC BY 4.0 / CERN-OHL-W-2.0",
-          description: `RWC-H1A-POWER-001 (${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh; calc. ${S.electronics.runtimeIdleH} h idle / ${S.electronics.runtimeCruiseH} h cruise / ${S.electronics.runtimeActiveH} h dual-arm; 25 A cap), 3-layer perception (guard-board RP2040, 12× VL53L5CX, 8× VL53L4CD, 4× NC bumper) + dual-path E-STOP, and arm-drop / payload calculators.`,
+          description: `RWC-H1A-POWER-001 (${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh; calc. ${S.electronics.runtimeIdleH} h idle / ${S.electronics.runtimeCruiseH} h cruise / ${S.electronics.runtimeActiveH} h dual-arm; 15 A / 25 A cap), 3-layer perception (guard-board RP2040, 12× VL53L5CX, 8× VL53L4CD, 4× NC bumper) + dual-path E-STOP, and arm-drop / payload calculators.`,
           href: H1A_POWER_URL,
           secondaryLinks: [
             { label: "SENSE-001", href: H1A_SENSE_URL },
@@ -808,10 +829,11 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "4-port interface, protocol & 1U modules",
           path: "RWC-H1A-PR-001 / modules/",
           license: "Apache-2.0 / CERN-OHL-W-2.0",
-          description: `${S.electronics.coreBoardPorts} load-bearing H-interface ports on Core Board H plus ${S.electronics.wristSubPorts} wrist sub-ports (${S.electronics.hInterfaceContacts}-contact pogo, 1 Mbps TTL bus, DS28E07 ID, debounce → ID → 5 V → 12 V sequencing), alongside the v2 1U module template and first reference module env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, 0.00 g support, ${formatRmb(S.modularRef.envSenseBomRmb)}, ${S.modularRef.envSenseEepromBytes} B EEPROM verified).`,
+          description: `${S.electronics.coreBoardPorts} load-bearing H-interface ports on Core Board H plus ${S.electronics.wristSubPorts} wrist sub-ports (${S.electronics.hInterfaceContacts}-contact pogo, 1 Mbps TTL bus, DS28E07 ID, debounce → ID → 5 V → 12 V sequencing), alongside the v2 1U module template and two reference modules: env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, ${formatRmb(S.modularRef.envSenseBomRmb)}, KiCad 10 ERC/DRC PoC) and tof-prox-1u (${S.modularRef.tofProxCode}, VL53L4CD, ${S.modularRef.tofProxMassG} g, ${formatRmb(S.modularRef.tofProxBomRmb)}, ${S.modularRef.tofProxEepromBytes} B IRQ).`,
           href: H1A_PROTOCOL_URL,
           secondaryLinks: [
             { label: "env-sense-1u", href: ENV_SENSE_1U_URL },
+            { label: "tof-prox-1u", href: TOF_PROX_1U_URL },
             { label: "taste-module CAD", href: TASTE_CAD_README_URL },
           ],
         },
@@ -819,7 +841,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: `Firmware (${S.software.firmwareSuitesCount} host-tested suites)`,
           path: "software/humanoid-a/firmware/",
           license: "Apache-2.0",
-          description: `C++17 reference firmware for h-core (ESP32-S3), head-display (${S.electronics.faceDisplay}, ${S.software.expressionsCount} expressions), hand-v1 (STM32G030 suction hand), and guard-board (RP2040 perception), plus live Rust × C++ core_host E2E CI. Host-compiled tests only; untested on real MCUs.`,
+          description: `C++17 reference firmware for h-core (ESP32-S3, incl. 15 A / 25 A POWER-001 current guard), head-display (${S.electronics.faceDisplay}, ${S.software.expressionsCount} expressions), hand-v1 (STM32G030 suction hand), and guard-board (RP2040 perception), plus live Rust × C++ core_host E2E CI. Host-compiled tests only; untested on real MCUs.`,
           href: H1A_FIRMWARE_URL,
         },
         {
@@ -838,9 +860,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Rust Pilot (rwc-pilot)",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description: `Pure-Rust stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests): ${S.software.rustPilotReleaseTag} 4-platform archives (${S.software.rustPilotMacArm64MiB} / ${S.software.rustPilotLinuxX64MiB} / ${S.software.rustPilotLinuxArm64MiB} / ${S.software.rustPilotWinX64MiB} MiB + SHA256SUMS, bridge_echo.py, BRIDGE_ROS2_DORA.md, QUICKSTART.txt 1–13), UDP/JSON bridge + .rwcrec inspector, OpenPI π0/π0.5 WS, zero-dep MCAP v0 + Foxglove WS, ControlLease + SafetyRamp + TopologyLock, tiered MCP, and LeRobot v3.0/v2.0. Host simulation only.`,
+          description: `Pure-Rust stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTests} unit tests, ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB macOS arm64): ${S.software.rustPilotReleaseTag} 4-platform archives + SHA256SUMS + release.json, one-line install.sh / install.ps1, native --profile so101 (6-DOF STS3215 virtual-bus verified), 15 A / 25 A bus current guard, UDP/JSON bridge, OpenPI π0/π0.5 WS, zero-dep MCAP v0 + Foxglove WS, ControlLease + SafetyRamp + TopologyLock, tiered MCP, and LeRobot v3.0/v2.0.`,
           href: RUST_PILOT_URL,
-          secondaryLinks: [{ label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V020_URL }],
+          secondaryLinks: [
+            { label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V030_URL },
+            { label: "plugins/antigravity", href: ANTIGRAVITY_PLUGIN_URL },
+          ],
         },
         {
           name: "Multi-licensing",
@@ -854,8 +879,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     },
     status: {
       heading: "Engineering status",
-      bannerTitle: "Design stage — no physical prototype, no fabricated PCBs, no bench tests yet",
-      bannerBody: `Design snapshot (Dec 2026); active maintenance is paused. Everything here is a design draft: zero physical hardware has been printed, built, or bench-tested, zero PCBs have been fabricated or energized (passive-id-board is a 1/11 DRC-clean 2-layer routed PoC with 0 Gerbers/PnP; the other 10/11 .kicad_pcb files are unrouted mechanical starter templates only), and nothing is safety-certified (not CE, FCC, CCC, or ISO collaborative). Do not order parts or print the full ~${S.printing.printHours} h kit directly. Provided “AS IS”; use at your own risk.`,
+      bannerTitle: "Actively developed (design stage) — no physical prototype or fabricated PCBs yet",
+      bannerBody: `RealWorldClaw is actively developed in the open and welcomes external builders to print, prototype, and contribute the first real bench measurements. Everything here is still a design draft: zero physical hardware has been printed, built, or bench-tested, zero PCBs have been fabricated or energized (${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} passive-id-board + port-board-a are DRC-clean routed PoCs with 0 Gerbers/PnP; ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} .kicad_pcb files are unrouted mechanical starter templates only), and nothing is safety-certified (not CE, FCC, CCC, or ISO collaborative). Do not order the full ~${S.printing.printHours} h kit directly — start with the 3 low-cost prototyping ramps below. Provided “AS IS”; use at your own risk.`,
       docsHeading: "Key engineering ledgers",
       docs: [
         {
@@ -879,7 +904,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           code: "POWER-001",
           title: "3S2P 21700 battery & power budget",
-          summary: `${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh pack (${S.electronics.runtimeIdleH} h idle / ${S.electronics.runtimeCruiseH} h cruise / ${S.electronics.runtimeActiveH} h active; 25 A cap).`,
+          summary: `${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh pack (${S.electronics.runtimeIdleH} h idle / ${S.electronics.runtimeCruiseH} h cruise / ${S.electronics.runtimeActiveH} h active; 15 A / 25 A cap).`,
           href: H1A_POWER_URL,
         },
         {
@@ -896,8 +921,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         },
         {
           code: "DFM-READINESS-001",
-          title: "Pre-fab DFM & 1/11 PoC audit",
-          summary: "10-board MPN/copper/keying checklist + passive-id-board DRC=0 2L PoC (0 Gerbers yet).",
+          title: "Pre-fab DFM & 2/11 PoC audit",
+          summary: "10-board MPN/copper/keying checklist + passive-id-board & port-board-a DRC=0 PoCs (0 Gerbers yet).",
           href: H1A_DFM_READINESS_URL,
         },
         {
@@ -909,37 +934,64 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
       availableHeading: "Available in the repo now",
       available: [
-        `${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean projects (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards incl. guard-board, ${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors/warnings, 0 TBD-PINOUT), ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} schematic PDFs, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} (passive-id-board) DRC=0e/0w/0u 2L routed PoC (unfabricated, 0 Gerbers/PnP), ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter mechanical .kicad_pcb templates, DFM-READINESS-001, and HARNESS-001.`,
-        `Pre-built 4-platform ${S.software.rustPilotReleaseTag} archives (macOS arm64 ${S.software.rustPilotMacArm64MiB} MiB, Linux x86_64 ${S.software.rustPilotLinuxX64MiB} MiB, Linux aarch64 Pi 5 ${S.software.rustPilotLinuxArm64MiB} MiB, Windows x86_64 ${S.software.rustPilotWinX64MiB} MiB + SHA256SUMS; bridge_echo.py, BRIDGE_ROS2_DORA.md, QUICKSTART.txt 1–13), ${S.software.rustPilotUnitTests} unit tests, 0 non-test .unwrap()/panic!(), standalone dora-rs + ROS 2 UDP bridges (software/bridges), LeRobot / Genesis v1.7 sim-envs (software/sim-envs/rwc_h1a_env), and stdlib Python rwc_h1a.`,
-        `${S.software.firmwareSuitesCount} host-tested C++17 firmware suites (h-core, head-display, hand-v1, guard-board) plus live Rust × C++ core_host E2E CI.`,
+        `${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} KiCad ${S.electronics.kicadVersion} ERC-clean projects (${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} custom boards incl. guard-board, ${formatInt(S.electronics.kicadComponentsCount)} components, ${formatInt(S.electronics.kicadNetsCount)} nets, 0 errors/warnings, 0 TBD-PINOUT), ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} schematic PDFs, ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} (passive-id-board + port-board-a) DRC=0e/0w/0u routed PoCs (unfabricated, 0 Gerbers/PnP), ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} unrouted starter mechanical .kicad_pcb templates, DFM-READINESS-001, and HARNESS-001.`,
+        `Pre-built 4-platform ${S.software.rustPilotReleaseTag} archives (${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB macOS arm64 + SHA256SUMS + release.json, one-line install.sh / install.ps1), native --profile so101 (6-DOF STS3215 virtual-bus verified), 15 A / 25 A bus current guard, ${S.software.rustPilotUnitTests} unit tests, 0 non-test .unwrap()/panic!(), standalone dora-rs + ROS 2 UDP bridges (software/bridges), LeRobot / Genesis v1.7 sim-envs (software/sim-envs/rwc_h1a_env), and stdlib Python rwc_h1a.`,
+        `${S.software.firmwareSuitesCount} host-tested C++17 firmware suites (h-core w/ 15 A / 25 A guard, head-display, hand-v1, guard-board) plus live Rust × C++ core_host E2E CI.`,
         `${S.printing.drawingPdfCount} PDF drawings, BOM (${formatInt(S.bom.cablesRows)} active cable kinds / ${formatInt(S.bom.cablesPcs)} pcs), JS-001, MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), Stage-0A ¥450 shopping & 10-min brake-test pack (STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py), RWC-H1A-POWER-001 (${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh), ${S.optionKits.k2Code} zeroing jig (0.00 g support, ${S.optionKits.k2RssDeg}° RSS), bumper-ring/, and CONVENTIONS-001.`,
-        `STL/DXF files and generator scripts under ${S.releaseTag} (MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, and ${S.contribute.openAgentTasksCount} scoped open tasks in AGENT_TASKS.json.`,
-        `Swappable face shells (F0–F3), wrist modules (P1, V1, T1), 6 optional printable kits (G1, J1, K1, W-SHIM, M1, 04-505), first real 1U magnetic module env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, 0.00 g support, ${formatRmb(S.modularRef.envSenseBomRmb)}, ${S.modularRef.envSenseEepromBytes} B EEPROM), and 3D-printable taste-module enclosure (${S.modularRef.tasteMassG} g PETG, 0.00 g support, ${S.modularRef.tasteInterferenceMm3} mm³ interference).`,
+        `STL/DXF files and generator scripts under ${S.releaseTag} (MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, plugins/antigravity/, /llms.txt + /llms-full.txt, and ${S.contribute.openAgentTasksCount} scoped open tasks in AGENT_TASKS.json.`,
+        `Swappable face shells (F0–F3), wrist modules (P1, V1, T1), 6 optional printable kits (G1, J1, K1, W-SHIM, M1, 04-505), two 1U magnetic reference modules — env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, ${formatRmb(S.modularRef.envSenseBomRmb)}, KiCad 10 ERC/DRC PoC) & tof-prox-1u (${S.modularRef.tofProxCode}, VL53L4CD, ${S.modularRef.tofProxMassG} g, ${formatRmb(S.modularRef.tofProxBomRmb)}, ${S.modularRef.tofProxEepromBytes} B IRQ) — and 3D-printable taste-module enclosure (${S.modularRef.tasteMassG} g PETG, 0.00 g support, ${S.modularRef.tasteInterferenceMm3} mm³ interference).`,
       ],
       missingHeading: "Not done yet / open physical risks",
       missing: [
-        `Zero physical prototypes or bench tests — no part printed, assembled, weighed, or powered on; passive-id-board (${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}) is an unfabricated 2L routed PoC (0 Gerbers, 0 PnP), and the remaining ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} .kicad_pcb files are unrouted mechanical starter templates only (do not manufacture or energize).`,
+        `Zero physical prototypes or bench tests — no part printed, assembled, weighed, or powered on; passive-id-board & port-board-a (${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}) plus env-sense-1u are unfabricated DRC-clean PoCs (0 Gerbers, 0 PnP), and the remaining ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} H1A .kicad_pcb files are unrouted mechanical starter templates only (do not manufacture or energize).`,
         `Unpowered arm drop (TRADEOFF-001): power-cut empty-hand drop calculates to ${S.bounds.armDropUnloadedN} N (${S.bounds.armDropLoadedN} N at 300 g, vs ${S.bounds.isoSkullLimitN} N ISO/TS 15066 skull limit) — requires Stage-0A single-servo 12 V brake bench test (B2) or fail-safe electromagnetic brake (B3).`,
         `Continuous arm payload (TRADEOFF-001): baseline all-posture ceiling calculates to ${S.bounds.baselineContArmCeilingG} g (hitting 1.5×/5 s auto-retract across 5/5 postures at 150 g) — adopt the A1+A2 upgrade (0.8 N·m shoulder spring + dual-elbow STS3250, ≤ ${S.bounds.a1a2MaxLoadRatio}×) or downgrade continuous rating to ≤ 40 g.`,
         `Chassis & thermal bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); half-blocked natural convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
-        `All 4 firmware suites, Python host, bridges, sim-envs, and Rust Pilot (incl. ${S.software.rustPilotReleaseTag} binaries) have never run on real silicon or hardware (host simulation / loopback only); no measured torque, sensor, thermal, or runtime data.`,
+        `All 4 firmware suites, Python host, bridges, sim-envs, and Rust Pilot (incl. ${S.software.rustPilotReleaseTag} binaries & --profile so101) have never run on real silicon or physical servos (host simulation / virtual bus / loopback only); no measured torque, sensor, thermal, or runtime data.`,
         `${S.bom.estimatedPct.toFixed(1)}% of the BOM is estimated (excl. NRE, MOQ, shipping, plus unpriced E-STOP button, 4 perception boards, bumper switches, and 3× USB hubs); ${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) await STEP/physical check; no safety certification; all images are CAD renders (PDF drawings take precedence).`,
       ],
       contribute: {
-        heading: "Contribute — humans & AI agents",
-        tag: `${S.contribute.openAgentTasksCount} open tasks · diff-aware PR gate`,
-        body: "Human engineers and coding agents share the same entry points: read repository invariants, claim a verified open task, run the one-command diff-aware PR gate, scaffold a magnetic module from the template (see env-sense-1u), or load the contributor skill.",
+        heading: "Build & contribute — hardware builders & AI agents",
+        tag: `${S.contribute.openAgentTasksCount} open tasks · builders welcome`,
+        body: "External hardware builders and AI coding agents are both welcome: start physical prototyping today via one of three low-cost entry ramps to contribute the project’s first real bench measurements, or pick an offline task and verify with the diff-aware PR gate.",
+        rampsHeading: "3 low-cost physical prototyping ramps",
+        ramps: [
+          {
+            budget: "~¥44–¥68 + 3 g PETG",
+            title: "1U magnetic modules",
+            detail: "Print & prototype env-sense-1u (BME688) or tof-prox-1u (VL53L4CD), or derive a new 1U module from _template/.",
+            linkLabel: "env-sense-1u / tof-prox-1u",
+            href: TOF_PROX_1U_URL,
+          },
+          {
+            budget: "~¥450 + 91 g PETG",
+            title: "Stage-0A desk brake bench",
+            detail: "Run the 10-min single-joint 12 V brake test and submit analyze_drop_test.py logs for the first Level 2 → 3 data.",
+            linkLabel: "Stage-0A test pack",
+            href: H1A_STAGE0A_PACK_URL,
+          },
+          {
+            budget: "Existing SO-100 / SO-101",
+            title: "Real desk-arm v0.3.0 testing",
+            detail: "Test rwc-pilot v0.3.0 --profile so101 on real Feetech STS3215 servos (virtual-bus verified) and file field reports.",
+            linkLabel: "rust-pilot-v0.3.0",
+            href: RUST_PILOT_RELEASE_V030_URL,
+          },
+        ],
         links: [
           { label: "AGENTS.md", href: AGENTS_MD_URL },
           { label: `AGENT_TASKS.json (${S.contribute.openAgentTasksCount} tasks)`, href: AGENT_TASKS_URL },
           { label: "scripts/agent_pr_gate.py", href: AGENT_PR_GATE_URL },
           { label: "hardware/modules/_template/", href: MODULE_TEMPLATE_URL },
           { label: "skills/rwc-contributor/SKILL.md", href: CONTRIBUTOR_SKILL_URL },
+          { label: "plugins/antigravity/", href: ANTIGRAVITY_PLUGIN_URL },
+          { label: "/llms.txt", href: LLMS_TXT_PATH, internal: true },
+          { label: "/llms-full.txt", href: LLMS_FULL_TXT_PATH, internal: true },
         ],
       },
     },
     footer: {
-      mission: "Hardware derived by AI. / 由 AI 自主衍生的物理形态。",
+      mission: "Hardware derived by AI.",
       licenses: `Software Apache-2.0 · Hardware CERN-OHL-W-2.0 (incl. RWC_Passive_ID.kicad_sym) · Specs CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · Site fonts SIL OFL 1.1`,
       archiveNote:
         "An earlier direction of this project (an open manufacturing network) stays in the repository for the record. Accounts and community features are no longer hosted on this site.",
@@ -954,9 +1006,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases",
         pilotRelease: S.software.rustPilotReleaseTag,
         agents: "AGENTS.md & PR Gate",
+        plugin: "plugins/antigravity",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
-        electronics: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
+        electronics: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoCs · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
         harness: "HARNESS-001",
         safetyDocs: "POWER / SENSE / STATUS / TRADEOFF",
         stage0: "Stage-0A ¥450 Pack",
@@ -964,10 +1017,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         rustPilot: "software/rust-pilot",
         bridges: "software/bridges (Dora / ROS 2)",
         protocol: "PR-001 Protocol",
-        smellTaste: "Smell & Taste + env-sense-1u",
+        smellTaste: "1U Modules & Smell/Taste",
         privacy: "Privacy",
         terms: "Terms",
         docs: "Docs",
+        llms: "/llms.txt",
+        llmsFull: "/llms-full.txt",
       },
     },
   },
@@ -988,13 +1043,11 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       headlineLines: ["由 AI 自主衍生的", "物理形态"],
       lead: "以 AI 为大脑，以桌面 3D\u00A0打\u2060印与开放磁吸接口为骨骼与神经，让机器人的形态不再被工厂模具写死，而是随智能持续演化。",
       leadTail: "首个整机衍生方案：RWC-H1A 轮式人形。",
-      subline: "Hardware derived by AI. · Open modular hardware, 3D-printing first",
-      sublineLang: "en",
       ctaGithub: "访问 GitHub 仓库",
       ctaExplore: "查看 RWC-H1A",
       ctaDiscussions: "参与讨论",
-      statusPill: "设计阶段 · 2026 年 12 月 · 尚无实物样机",
-      statusNote: "设计快照：尚无实物样机、无制板/Gerber、尚未开展台架实测。",
+      statusPill: "持续演进中 · 设计阶段 · 尚无实物样机",
+      statusNote: "开放硬件设计稿：尚无实物样机与制板，欢迎外部硬件玩家打样实测。",
       plateLabel: S.model,
       plateNote: "轮式人形 · CAD 渲染图",
       heroAlt: "RWC-H1A 轮式人形机器人斜前视三维渲染图",
@@ -1312,16 +1365,31 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       plugins: [
         {
           code: S.modularRef.envSenseCode,
-          name: "1U 环境与气体传感模块（env-sense-1u）",
+          name: "1U 环境与气体传感（env-sense-1u）",
           description:
-            "首个按 hardware/modules/_template/ 构建的非模板 1U 磁吸参考模块：Bosch BME688（温湿压 + 气体）、96 B DS28E07 EEPROM 已通过 ident.py 解码校验，3D 干涉 0.000 mm³。尚未打样。",
+            "首个按 _template/ 构建的 1U 磁吸模块：Bosch BME688（温湿压 + 气体）、KiCad 10 ERC 0e/0w + 2 层 DRC 0e/0w/0u 未制板 PoC、96 B EEPROM 校验通过。",
           metrics: [
-            { label: "外壳 / 支撑", value: `${S.modularRef.envSenseMassG} g · 0.00 g` },
+            { label: "外壳（0 g 支撑）", value: `${S.modularRef.envSenseMassG} g` },
             { label: "估算 BOM", value: formatRmb(S.modularRef.envSenseBomRmb) },
-            { label: "EEPROM", value: `${S.modularRef.envSenseEepromBytes} B 校验通过` },
+            { label: "EEPROM", value: `${S.modularRef.envSenseEepromBytes} B` },
           ],
           links: [
-            { label: "hardware/modules/env-sense-1u", href: ENV_SENSE_1U_URL },
+            { label: "env-sense-1u/", href: ENV_SENSE_1U_URL },
+            { label: "_template/", href: MODULE_TEMPLATE_URL },
+          ],
+        },
+        {
+          code: S.modularRef.tofProxCode,
+          name: "1U ToF 近距传感（tof-prox-1u）",
+          description:
+            "第二款 1U 参考模块：ST VL53L4CD 短距 ToF（I2C 0x29、41.5° 无遮挡光学窗）、96 B EEPROM（AUX1 IRQ）与 0.000 mm³ 3D 干涉校验。尚未打样。",
+          metrics: [
+            { label: "外壳（0 g 支撑）", value: `${S.modularRef.tofProxMassG} g` },
+            { label: "估算 BOM", value: formatRmb(S.modularRef.tofProxBomRmb) },
+            { label: "EEPROM", value: `${S.modularRef.tofProxEepromBytes} B IRQ` },
+          ],
+          links: [
+            { label: "tof-prox-1u/", href: TOF_PROX_1U_URL },
             { label: "_template/", href: MODULE_TEMPLATE_URL },
           ],
         },
@@ -1331,20 +1399,20 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           description:
             "两件式零支撑 PETG 外壳，全高隔板分离 8 触点磁吸干燥电路舱、BME688 嗅觉气舱与 4.75 mL 湿区探头接液槽。尚未打印或防水实测。",
           metrics: [
-            { label: "质量 / 支撑", value: `${S.modularRef.tasteMassG} g · 0.00 g` },
-            { label: "3D 布尔干涉", value: `${S.modularRef.tasteInterferenceMm3} mm³` },
-            { label: "热床适配", value: "220 × 220 mm" },
+            { label: "PETG（0 g 支撑）", value: `${S.modularRef.tasteMassG} g` },
+            { label: "布尔干涉", value: `${S.modularRef.tasteInterferenceMm3} mm³` },
+            { label: "热床", value: "220×220" },
           ],
           links: [
-            { label: "hardware/taste-module/CAD_README.md", href: TASTE_CAD_README_URL },
-            { label: "嗅味觉论文草案", href: SMELL_TASTE_RESEARCH_URL },
+            { label: "CAD_README.md", href: TASTE_CAD_README_URL },
+            { label: "论文草案", href: SMELL_TASTE_RESEARCH_URL },
           ],
         },
       ],
       legacy: {
         heading: "早期 v2 三口核心板（A 版草案）",
         tag: "非 H1A 四口核心板",
-        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 的 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板为不同设计（后者含 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个过 ERC 原理图、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} 份未制板 2 层布线 PoC 与 ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手板框模板）。`,
+        body: `对应早期 ${S.electronics.v2InterfaceContacts} 触点 v2 小模块标准的 KiCad 10 原理图（5 页）、ERC 报告、BOM 及 ${S.electronics.v2CoreBoardSizeMm} mm 未布线摆放预览（P1–P3 三口）。未布线、无 Gerber，且与 RWC-H1A 的 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板为不同设计（后者含 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个过 ERC 原理图、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} 份未制板布线 PoC 与 ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手板框模板）。`,
         captureNote:
           "仓库同时保留早期单臂“采集核心”软件草案（采集期规则质检、导出 LeRobot v3.0 数据集，仅在仿真下自测）。",
         imageAlt: "早期 v2 三口核心板 A 版 KiCad 未布线摆放预览图",
@@ -1358,20 +1426,25 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       intro:
         "直接下载 4 平台预编译包，或从源码 30 秒启动确定性 Rust 控制栈与物理仿真；再按风险从低到高逐级推进（¥0 仿真 → 单关节台架 → SO-101 → 整机）。",
       cardTitle: "Rust Pilot（rwc-pilot）",
-      cardBadge: `${S.software.rustPilotReleaseTag} · 仅主机仿真与协议回环 · Apache-2.0`,
-      cardLead: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试）。现已提供 ${S.software.rustPilotReleaseTag} 4 平台预编译包（附 SHA256SUMS）：macOS arm64（${S.software.rustPilotMacArm64MiB} MiB）、Linux x86_64（${S.software.rustPilotLinuxX64MiB} MiB）、Linux aarch64 树莓派 5（${S.software.rustPilotLinuxArm64MiB} MiB）与 Windows x86_64（${S.software.rustPilotWinX64MiB} MiB），内置 bridge_echo.py、BRIDGE_ROS2_DORA.md 与 QUICKSTART.txt（1–13 步）。未在真实硬件上测试。`,
+      cardBadge: `${S.software.rustPilotReleaseTag} · 仅主机仿真与虚拟总线 · Apache-2.0`,
+      cardLead: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试，macOS arm64 无头 ${S.software.rustPilotHeadlessMiB} MiB / GUI ${S.software.rustPilotGuiMiB} MiB）。${S.software.rustPilotReleaseTag} 提供 4 平台预编译包（附 SHA256SUMS 与 release.json）、一行 install.sh / install.ps1 安装脚本、原生 --profile so101（六轴飞特 STS3215 桌面臂，已过虚拟总线检验，欢迎实机测试）以及 15 A / 25 A POWER-001 电流保护。`,
       commandLabel: "30 秒桌面抓取物理沙箱（零硬件）",
       specs: [
         { label: "内存安全（0 unwrap）", value: "#![forbid(unsafe_code)]" },
-        { label: "4 平台预编译包", value: `${S.software.rustPilotLinuxArm64MiB} – ${S.software.rustPilotMacArm64MiB} MiB` },
+        { label: "macOS arm64（无头/GUI）", value: `${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB` },
         { label: "单元测试", value: `${S.software.rustPilotUnitTests} 项通过 · 0 panic!()` },
         { label: "预发布二进制", value: `${S.software.rustPilotReleaseTag}（${S.software.rustPilotReleasePlatforms} 平台）` },
       ],
       features: [
         {
-          title: "200 Hz 物理沙箱与底层安全加固",
+          title: "原生 --profile so101（六轴桌面臂）",
           detail:
-            "执行 --sim-demo-pick（8.0 N 软指限力），集成 ControlLease 租约、SafetyRamp / DampedHold、manifest_digest TopologyLock 与实时 Rust × C++ core_host E2E CI。",
+            "对齐 SO-100 / SO-101 规范 ID 1..6 @ 1 Mbps 飞特 STS3215，自动写入夹爪保护（500/250）与 6 维 LeRobot v3 / OpenPI / MCAP（--sim-so101-bench）。虚拟总线已验，欢迎实机测报。",
+        },
+        {
+          title: "200 Hz 物理沙箱与 15 A / 25 A 保护",
+          detail:
+            "执行 --sim-demo-pick（8.0 N 限力），集成 POWER-001 母线电流护栏（15 A 持续热告警 / 25 A 峰值防树莓派 5 掉电）、ControlLease、SafetyRamp、TopologyLock 与 Rust × C++ E2E CI。",
         },
         {
           title: "dora-rs 与 ROS 2 零膨胀 UDP 桥",
@@ -1381,22 +1454,17 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           title: "OpenPI π0/π0.5 WS 与分级 MCP",
           detail:
-            "原生 OpenPI WebSocket 协议（--policy-protocol openpi-ws）、纯 Rust rustls 云端适配器（需 --allow-paid-api），以及分级 stdio MCP（read-only / sim-only / hardware-armed）、脱敏审计与 --doctor。",
+            "原生 OpenPI WebSocket（--policy-protocol openpi-ws）、rustls 云端适配器（需 --allow-paid-api）、分级 stdio MCP（read-only / sim-only / hardware-armed）、plugins/antigravity/ 与 --doctor。",
         },
         {
-          title: "零依赖 MCAP v0 与 Foxglove WS",
+          title: "MCAP v0、Menagerie 与 Genesis v1.7",
           detail:
-            "原生 MCAP v0 录制与只读 Foxglove WebSocket 可视化，配合带断连 hold() 兜底的异步 PolicyClient / ActionQueue 动作块拼接。",
+            "零依赖 MCAP v0 与只读 Foxglove WS、纯 Rust LeRobot v3.0/v2.0 导出、纯机器人 MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）与 sim-envs/rwc_h1a_env。",
         },
         {
-          title: "LeRobot、Menagerie 与 Genesis v1.7",
+          title: "一行安装脚本与 release.json",
           detail:
-            "纯 Rust LeRobot v3.0 / v2.0 导出（--export-lerobot）、纯机器人 MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）与 software/sim-envs/rwc_h1a_env（LeRobot / Genesis v1.7）。",
-        },
-        {
-          title: "飞特总线、DS28E07 与 v0.2.0 发行包",
-          detail:
-            "直连 STS3215/STS3250 USB-TTL 驱动（--feetech-port）、标定与 1-Wire DS28E07 身份生成，以及含 QUICKSTART.txt（1–13 步）、BRIDGE_ROS2_DORA.md 与 SHA256SUMS 的 4 平台预发布包。",
+            "经 SHA256SUMS 校验的 install.sh（含 --pi5-systemd 实时 FIFO 服务）与 install.ps1、机读 release.json（4 平台预编译包）以及飞特总线与 DS28E07 工具。",
         },
       ],
       linkPreRelease: `下载 ${S.software.rustPilotReleaseTag}`,
@@ -1406,15 +1474,15 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkRelease: "Release 流水线",
       linkModels: "URDF / Menagerie",
       ladderHeading: "四级渐进上手阶梯",
-      ladderQualifier: "设计阶段参考估价 · 尚未打样或实物实测",
+      ladderQualifier: "设计阶段参考估价 · 尚无实物样机 · 欢迎外部打样实测",
       steps: [
         {
           stage: "Level 0",
           budget: "¥0",
-          title: "Rust Pilot、桥接与 Menagerie 仿真",
+          title: "Rust Pilot v0.3.0 与 Menagerie 仿真",
           meta: "0 定制 PCB · 0 h 打印",
           summary:
-            "直接运行预编译 rust-pilot-v0.2.0、dora-rs / ROS 2 桥（software/bridges）、MuJoCo Menagerie 拆分模型（rwc_h1a.xml + scene.xml + scene_tabletop.xml）与 LeRobot / Genesis v1.7 仿真环境。",
+            "用 install.sh / install.ps1 一键安装 rust-pilot-v0.3.0，运行 --sim-demo-pick、--profile so101 --sim-so101-bench、dora-rs / ROS 2 桥与 Genesis v1.7 仿真环境。",
           linkLabel: "description/",
           href: H1A_DESCRIPTION_URL,
         },
@@ -1431,10 +1499,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           stage: "Stage-0B",
           budget: `约 ${formatRmb(S.entryLadder.stage0bRmb)}`,
-          title: "SO-101 六轴遥操机械臂",
+          title: "SO-100 / SO-101 六轴桌面机械臂",
           meta: `0 定制 PCB · 单从臂约 ${formatRmb(S.entryLadder.stage0bSingleArmRmb)}`,
           summary:
-            "用现成开源六轴 SO-101 与标准 USB-TTL 总线板，跑通 rwc-pilot 实机 MCP 控制与 LeRobot 真实采数闭环。",
+            "使用现成 SO-100/SO-101 与 USB-TTL 总线板实测 rwc-pilot v0.3.0 --profile so101（已过虚拟总线检验，欢迎真机反馈），跑通 MCP 与 LeRobot 采数闭环。",
           linkLabel: "Stage-0B 说明",
           href: H1A_STAGE0_URL,
         },
@@ -1444,7 +1512,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           title: "完整轮式人形设计稿",
           meta: `${S.electronics.routedPcbPocCount} 份布线 PoC + ${S.electronics.unroutedPcbTemplatesCount} 份未布线板框 · 约 ${S.printing.printHours} h`,
           summary:
-            "3S2P 21700 电池预算（POWER-001）、四象限防撞圈、10/10 原理图 PDF、1/11 未制板布线 PoC + 10/11 未布线起手板框；仅在 Stage-0 实测通过后再投入。",
+            "3S2P 21700 电池预算（POWER-001）、四象限防撞圈、10/10 原理图 PDF、2/11 未制板布线 PoC + 9/11 未布线起手板框；仅在 Stage-0 实测通过后再投入。",
           linkLabel: "bumper-ring/",
           href: H1A_BUMPER_RING_URL,
         },
@@ -1461,7 +1529,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     stack: {
       heading: "开放栈与接口",
       intro:
-        "覆盖机械 CAD、MuJoCo Menagerie 模型、原理图 PDF、1/11 布线 PoC + 10/11 起手板框、电源预算、4 套主机测通固件、Dora/ROS 2 桥与 4 平台预编译 Rust Pilot v0.2.0。",
+        "覆盖机械 CAD、MuJoCo Menagerie 模型、原理图 PDF、2/11 布线 PoC + 9/11 起手板框、电源预算、4 套主机测通固件、Dora/ROS 2 桥与 4 平台预编译 Rust Pilot v0.3.0。",
       diagramCaption:
         "RWC-H1A 系统拓扑（PR-001）。每个 H 型接口含 15 根弹簧顶针（电源 6、信号 9、单线 1 Mbps 半双工 TTL 舵机总线）、4 对磁铁与 304 不锈钢机械锁板。",
       copyLabel: "复制",
@@ -1484,11 +1552,11 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: `电路板（${S.electronics.schematicPdfCount} PDF · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} 板框）`,
           path: "hardware/humanoid-a/electronics/",
           license: "CERN-OHL-W-2.0 / CC BY-SA 4.0",
-          description: `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板分属 ${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 过 ERC 工程（${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），附 ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} 份可点击原理图 PDF、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}（passive-id-board）DRC=0e/0w/0u 2 层布线 PoC（未制板样机、0 Gerber/PnP）、${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手机械板框 .kicad_pcb 模板、DFM-READINESS-001 与 HARNESS-001。`,
+          description: `全部 ${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研电路板分属 ${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 过 ERC 工程（${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），附 ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} 份可点击原理图 PDF、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}（passive-id-board 与 port-board-a）DRC=0e/0w/0u 布线 PoC（未制板样机、0 Gerber/PnP）、${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手机械板框 .kicad_pcb 模板、DFM-READINESS-001 与 HARNESS-001。`,
           href: H1A_ELECTRONICS_URL,
           secondaryLinks: [
             { label: "passive-id-board", href: H1A_PASSIVE_ID_BOARD_URL },
-            { label: "HARNESS-001", href: H1A_HARNESS_URL },
+            { label: "port-board-a", href: H1A_PORT_BOARD_A_URL },
             { label: "DFM-READINESS-001", href: H1A_DFM_READINESS_URL },
           ],
         },
@@ -1496,7 +1564,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "避障感知、电源预算与取舍",
           path: "POWER-001 / SENSE-001 / TRADEOFF-001",
           license: "CC BY 4.0 / CERN-OHL-W-2.0",
-          description: `RWC-H1A-POWER-001（${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh，计算待机 ${S.electronics.runtimeIdleH} / 巡航 ${S.electronics.runtimeCruiseH} / 双臂 ${S.electronics.runtimeActiveH} h，25 A 软限流）、三层避障/跌落/防撞感知与双路硬件急停，配掉臂制动与载荷取舍计算器。`,
+          description: `RWC-H1A-POWER-001（${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh，计算待机 ${S.electronics.runtimeIdleH} / 巡航 ${S.electronics.runtimeCruiseH} / 双臂 ${S.electronics.runtimeActiveH} h，15 A / 25 A 软限流）、三层避障/跌落/防撞感知与双路硬件急停，配掉臂制动与载荷取舍计算器。`,
           href: H1A_POWER_URL,
           secondaryLinks: [
             { label: "SENSE-001", href: H1A_SENSE_URL },
@@ -1507,10 +1575,11 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "四口接口、协议与 1U 外挂模块",
           path: "RWC-H1A-PR-001 / modules/",
           license: "Apache-2.0 / CERN-OHL-W-2.0",
-          description: `核心板 H 版承载 ${S.electronics.coreBoardPorts} 个 H 型承力口与 ${S.electronics.wristSubPorts} 个腕部子口（${S.electronics.hInterfaceContacts} 触点顶针、1 Mbps TTL 总线、DS28E07 识别、消抖 → 识别 → 5 V → 12 V 上电），并附 v2 1U 模块模板与首款参考模块 env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、0.00 g 支撑、${formatRmb(S.modularRef.envSenseBomRmb)}、${S.modularRef.envSenseEepromBytes} B EEPROM 校验通过）。`,
+          description: `核心板 H 版承载 ${S.electronics.coreBoardPorts} 个 H 型承力口与 ${S.electronics.wristSubPorts} 个腕部子口（${S.electronics.hInterfaceContacts} 触点顶针、1 Mbps TTL 总线、DS28E07 识别、消抖 → 识别 → 5 V → 12 V 上电），并附 v2 1U 模块模板与两款参考模块：env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、${formatRmb(S.modularRef.envSenseBomRmb)}、KiCad 10 ERC/DRC PoC）与 tof-prox-1u（${S.modularRef.tofProxCode}，VL53L4CD、${S.modularRef.tofProxMassG} g、${formatRmb(S.modularRef.tofProxBomRmb)}、${S.modularRef.tofProxEepromBytes} B IRQ）。`,
           href: H1A_PROTOCOL_URL,
           secondaryLinks: [
             { label: "env-sense-1u", href: ENV_SENSE_1U_URL },
+            { label: "tof-prox-1u", href: TOF_PROX_1U_URL },
             { label: "taste-module CAD", href: TASTE_CAD_README_URL },
           ],
         },
@@ -1518,7 +1587,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: `固件（${S.software.firmwareSuitesCount} 套主机测通套件）`,
           path: "software/humanoid-a/firmware/",
           license: "Apache-2.0",
-          description: `C++17 参考固件覆盖 h-core（ESP32-S3）、head-display（${S.electronics.faceDisplay}，${S.software.expressionsCount} 种表情）、hand-v1（STM32G030 吸盘手）与 guard-board（RP2040 感知板），并接入实时 Rust × C++ core_host E2E CI。仅主机编译测通，未上真片。`,
+          description: `C++17 参考固件覆盖 h-core（ESP32-S3，含 15 A / 25 A POWER-001 电流护栏）、head-display（${S.electronics.faceDisplay}，${S.software.expressionsCount} 种表情）、hand-v1（STM32G030 吸盘手）与 guard-board（RP2040 感知板），并接入实时 Rust × C++ core_host E2E CI。仅主机编译测通，未上真片。`,
           href: H1A_FIRMWARE_URL,
         },
         {
@@ -1537,9 +1606,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           name: "Rust Pilot（rwc-pilot）",
           path: "software/rust-pilot/",
           license: "Apache-2.0",
-          description: `纯 Rust 控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试）：${S.software.rustPilotReleaseTag} 4 平台预发布（${S.software.rustPilotMacArm64MiB} / ${S.software.rustPilotLinuxX64MiB} / ${S.software.rustPilotLinuxArm64MiB} / ${S.software.rustPilotWinX64MiB} MiB 附 SHA256SUMS，含 bridge_echo.py、BRIDGE_ROS2_DORA.md、QUICKSTART.txt 1–13 步）、UDP/JSON 桥与 .rwcrec 检视、OpenPI π0/π0.5 WS、零依赖 MCAP v0 + Foxglove WS、ControlLease + SafetyRamp + TopologyLock、分级 MCP 与 LeRobot v3.0/v2.0。仅主机仿真。`,
+          description: `纯 Rust 控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTests} 项单元测试，macOS arm64 ${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB）：${S.software.rustPilotReleaseTag} 4 平台预发布（附 SHA256SUMS 与 release.json）、一行 install.sh / install.ps1、原生 --profile so101（虚拟总线已验）、15 A / 25 A 电流保护、UDP/JSON 桥、OpenPI π0/π0.5 WS、零依赖 MCAP v0 + Foxglove WS、ControlLease + SafetyRamp + TopologyLock、分级 MCP 与 LeRobot v3.0/v2.0。`,
           href: RUST_PILOT_URL,
-          secondaryLinks: [{ label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V020_URL }],
+          secondaryLinks: [
+            { label: S.software.rustPilotReleaseTag, href: RUST_PILOT_RELEASE_V030_URL },
+            { label: "plugins/antigravity", href: ANTIGRAVITY_PLUGIN_URL },
+          ],
         },
         {
           name: "多许可证授权",
@@ -1553,8 +1625,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     },
     status: {
       heading: "工程状态与公开风险",
-      bannerTitle: "设计阶段快照（2026 年 12 月）— 尚无实物样机、无制板/Gerber、无台架实测",
-      bannerBody: `本仓库现已暂停主动维护与开发。全部内容均为设计稿或草案：尚未 3D 打印、装配或台架实测任何实物硬件，无任何电路板打样、制板或通电（仅 passive-id-board 为 1/11 过 DRC 的 2 层布线 PoC 且零 Gerber/PnP，其余 10/11 份 .kicad_pcb 均为未布线起手机械模板），无安全认证（非 CE/FCC/CCC，非 ISO 协作机器人）。请勿直接照单采购或打印全套约 ${S.printing.printHours} 小时打印件。按“现状（AS IS）”提供，使用风险自担。`,
+      bannerTitle: "持续演进中（设计阶段）— 尚无实物样机与制板，欢迎外部打样实测",
+      bannerBody: `RealWorldClaw 正在持续公开演进，欢迎外部硬件开发者基于当前设计稿打样、实测并贡献首批物理台架数据。当前全部内容仍属设计稿或草案：尚未 3D 打印、装配或台架实测任何实物硬件，无任何电路板制板或通电（仅 passive-id-board 与 port-board-a ${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal} 份为过 DRC 的未制板布线 PoC 且零 Gerber/PnP，其余 ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份 .kicad_pcb 为未布线起手机械模板），无安全认证（非 CE/FCC/CCC，非 ISO 协作机器人）。请勿直接采购或打印全套约 ${S.printing.printHours} 小时整机——建议从下方 3 条低成本实物起手路径开始。按“现状（AS IS）”提供，使用风险自担。`,
       docsHeading: "核心工程账本",
       docs: [
         {
@@ -1578,7 +1650,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         {
           code: "POWER-001",
           title: "3S2P 21700 电池与功率预算",
-          summary: `${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh（待机 ${S.electronics.runtimeIdleH} / 巡航 ${S.electronics.runtimeCruiseH} / 双臂 ${S.electronics.runtimeActiveH} h，25 A 软限流）。`,
+          summary: `${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryCapacityAh} Ah / ${S.electronics.recommendedBatteryEnergyWh} Wh（待机 ${S.electronics.runtimeIdleH} / 巡航 ${S.electronics.runtimeCruiseH} / 双臂 ${S.electronics.runtimeActiveH} h，15 A / 25 A 限流）。`,
           href: H1A_POWER_URL,
         },
         {
@@ -1595,8 +1667,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         },
         {
           code: "DFM-READINESS-001",
-          title: "制板前 DFM 与 1/11 PoC 审计",
-          summary: "10 块板 MPN/铜厚/防呆清单与 passive-id-board DRC=0 2 层 PoC（0 Gerber）。",
+          title: "制板前 DFM 与 2/11 PoC 审计",
+          summary: "10 块板 MPN/铜厚/防呆清单与 passive-id-board、port-board-a DRC=0 PoC（0 Gerber）。",
           href: H1A_DFM_READINESS_URL,
         },
         {
@@ -1608,37 +1680,64 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
       availableHeading: "仓库内已有内容",
       available: [
-        `全部 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 工程通过实机 ERC（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研板含 guard-board，${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），附 ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} 份原理图 PDF、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}（passive-id-board）DRC=0e/0w/0u 2 层布线 PoC（未制板、0 Gerber/PnP）、${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手板框模板、DFM-READINESS-001 与 HARNESS-001。`,
-        `4 平台预编译 ${S.software.rustPilotReleaseTag} 发行包（macOS arm64 ${S.software.rustPilotMacArm64MiB} MiB、Linux x86_64 ${S.software.rustPilotLinuxX64MiB} MiB、Linux aarch64 树莓派 5 ${S.software.rustPilotLinuxArm64MiB} MiB、Windows x86_64 ${S.software.rustPilotWinX64MiB} MiB 附 SHA256SUMS，含 bridge_echo.py、BRIDGE_ROS2_DORA.md、QUICKSTART.txt 1–13 步）、${S.software.rustPilotUnitTests} 项单元测试、0 非测试 .unwrap()/panic!()、独立 dora-rs + ROS 2 UDP 桥（software/bridges）、LeRobot / Genesis v1.7 仿真环境（software/sim-envs/rwc_h1a_env）与纯标准库 Python rwc_h1a。`,
-        `${S.software.firmwareSuitesCount} 套主机测通 C++17 参考固件（h-core、head-display、hand-v1、guard-board）与实时 Rust × C++ core_host E2E CI。`,
+        `全部 ${S.electronics.kicadProjectsCount}/${S.electronics.kicadProjectsCount} 个 KiCad ${S.electronics.kicadVersion} 工程通过实机 ERC（${S.electronics.boardEntriesDrafted}/${S.electronics.boardEntriesTotal} 项自研板含 guard-board，${formatInt(S.electronics.kicadComponentsCount)} 器件、${formatInt(S.electronics.kicadNetsCount)} 网络，0 错 0 警、0 TBD-PINOUT），附 ${S.electronics.schematicPdfCount}/${S.electronics.schematicPdfCount} 份原理图 PDF、${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}（passive-id-board 与 port-board-a）DRC=0e/0w/0u 布线 PoC（未制板、0 Gerber/PnP）、${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份未布线起手板框模板、DFM-READINESS-001 与 HARNESS-001。`,
+        `4 平台预编译 ${S.software.rustPilotReleaseTag} 发行包（macOS arm64 ${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB 附 SHA256SUMS 与 release.json，配一行 install.sh / install.ps1）、原生 --profile so101（六轴 STS3215 虚拟总线已验）、15 A / 25 A 电流保护、${S.software.rustPilotUnitTests} 项单元测试、0 非测试 .unwrap()/panic!()、独立 dora-rs + ROS 2 UDP 桥（software/bridges）、LeRobot / Genesis v1.7 仿真环境（software/sim-envs/rwc_h1a_env）与纯标准库 Python rwc_h1a。`,
+        `${S.software.firmwareSuitesCount} 套主机测通 C++17 参考固件（h-core 含 15 A / 25 A 电流护栏、head-display、hand-v1、guard-board）与实时 Rust × C++ core_host E2E CI。`,
         `${S.printing.drawingPdfCount} 张工程图 PDF、BOM（有效线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、JS-001、MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）、Stage-0A ¥450 采购与 10 分钟刹车实测包（STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py）、RWC-H1A-POWER-001（${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh）、${S.optionKits.k2Code} 归零夹具（0.00 g 支撑、${S.optionKits.k2RssDeg}° RSS）、bumper-ring/ 与 CONVENTIONS-001。`,
-        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py 与 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务。`,
-        `可换面部（F0–F3）、腕部末端（P1、V1、T1）、6 套选配打印套件（G1、J1、K1、W-SHIM、M1、04-505）、首款 1U 磁吸参考模块 env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、0.00 g 支撑、${formatRmb(S.modularRef.envSenseBomRmb)}、${S.modularRef.envSenseEepromBytes} B EEPROM）与嗅味觉 3D 打印三舱外壳（${S.modularRef.tasteMassG} g PETG、0.00 g 支撑、${S.modularRef.tasteInterferenceMm3} mm³ 干涉）。`,
+        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py、plugins/antigravity/、/llms.txt 与 /llms-full.txt 及 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务。`,
+        `可换面部（F0–F3）、腕部末端（P1、V1、T1）、6 套选配打印套件（G1、J1、K1、W-SHIM、M1、04-505）、两款 1U 磁吸参考模块——env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、${formatRmb(S.modularRef.envSenseBomRmb)}、KiCad 10 ERC/DRC PoC）与 tof-prox-1u（${S.modularRef.tofProxCode}，VL53L4CD、${S.modularRef.tofProxMassG} g、${formatRmb(S.modularRef.tofProxBomRmb)}、${S.modularRef.tofProxEepromBytes} B IRQ）——及嗅味觉 3D 打印三舱外壳（${S.modularRef.tasteMassG} g PETG、0.00 g 支撑、${S.modularRef.tasteInterferenceMm3} mm³ 干涉）。`,
       ],
       missingHeading: "尚未完成 / 待台架实测风险",
       missing: [
-        `零实物样机与零台架实测——没有任何零件被打印、装配、称重或通电；passive-id-board（${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}）为未制板 2 层布线 PoC（0 Gerber、0 贴片坐标），其余 ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份 .kicad_pcb 仅为未布线起手机械模板（严禁制板或通电）。`,
+        `零实物样机与零台架实测——没有任何零件被打印、装配、称重或通电；passive-id-board 与 port-board-a（${S.electronics.routedPcbPocCount}/${S.electronics.pcbFilesTotal}）及 env-sense-1u 为未制板过 DRC 布线 PoC（0 Gerber、0 贴片坐标），其余 ${S.electronics.unroutedPcbTemplatesCount}/${S.electronics.pcbFilesTotal} 份 H1A .kicad_pcb 仅为未布线起手机械模板（严禁制板或通电）。`,
         `断电掉臂风险（TRADEOFF-001）：急停断电空手掉臂计算峰值 ${S.bounds.armDropUnloadedN} N（持 300 g 达 ${S.bounds.armDropLoadedN} N，远超 ISO/TS 15066 头骨上限 ${S.bounds.isoSkullLimitN} N），须先跑 Stage-0A 单舵机 12 V 短接制动台架（B2）或改用失电电磁抱闸（B3）。`,
         `手臂持续载荷上限（TRADEOFF-001）：基线全姿态可持续上限仅 ${S.bounds.baselineContArmCeilingG} g（持 150 g 在 5/5 姿态均触发 1.5×/5 s 自动收臂），须采纳 A1+A2 升级（0.8 N·m 肩弹簧 + 双肘 STS3250，降至 ≤ ${S.bounds.a1a2MaxLoadRatio}×）或下调持续标称至 ≤ 40 g。`,
         `底盘与散热边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm）；通风半堵自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
-        `全部 4 套固件、Python 上位机、桥接层、仿真环境与 Rust Pilot（含 ${S.software.rustPilotReleaseTag} 二进制）从未在真片或真机上运行（仅主机仿真 / 协议回环）；缺少实测扭矩、传感器、温升与续航数据。`,
+        `全部 4 套固件、Python 上位机、桥接层、仿真环境与 Rust Pilot（含 ${S.software.rustPilotReleaseTag} 二进制与 --profile so101）从未在真片或真机舵机上运行（仅主机仿真 / 虚拟总线 / 协议回环）；缺少实测扭矩、传感器、温升与续航数据。`,
         `BOM 中 ${S.bom.estimatedPct.toFixed(1)}% 为估价项（不含 NRE、MOQ、运费及尚未查价的急停按钮、4 种感知板、防撞微动与 3 颗 USB 集线器）；另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）待 STEP/实物核对；无安全认证；全部画面为 CAD 渲染图（以工程图 PDF 为准）。`,
       ],
       contribute: {
-        heading: "参与协作（人类工程师与 AI Agent）",
-        tag: `${S.contribute.openAgentTasksCount} 项开放任务 · 差异感知 PR 门禁`,
-        body: "人类贡献者与编程 Agent 共用同一套开放入口：先读仓库工程约束，从机器可读清单认领任务，用单命令差异感知门禁自检 PR，按模块模板扩展磁吸硬件（参考 env-sense-1u），或加载协作技能。",
+        heading: "打样实测与开源协作（硬件开发者与 AI Agent）",
+        tag: `${S.contribute.openAgentTasksCount} 项开放任务 · 欢迎实物打样`,
+        body: "欢迎外部硬件开发者与编程 Agent 共同参与：今天即可按以下 3 条低成本路径开始真实物理打样并提交首批台架测量数据，或认领离线任务并通过单命令差异感知 PR 门禁提交。",
+        rampsHeading: "3 条低成本实物打样起手路径",
+        ramps: [
+          {
+            budget: "约 ¥44–¥68 + 3 g PETG",
+            title: "1U 磁吸参考模块",
+            detail: "打印并试制 env-sense-1u（BME688）或 tof-prox-1u（VL53L4CD），或基于 _template/ 衍生新 1U 模块。",
+            linkLabel: "env-sense-1u / tof-prox-1u",
+            href: TOF_PROX_1U_URL,
+          },
+          {
+            budget: "约 ¥450 + 91 g PETG",
+            title: "Stage-0A 单关节刹车台架",
+            detail: "按 10 分钟规程完成单舵机 12 V 制动测试，并用 analyze_drop_test.py 贡献首批 Level 2 → 3 实测数据。",
+            linkLabel: "Stage-0A 实测包",
+            href: H1A_STAGE0A_PACK_URL,
+          },
+          {
+            budget: "已有 SO-100 / SO-101 机械臂",
+            title: "真机实测 v0.3.0 --profile so101",
+            detail: "在真实飞特 STS3215 舵机上验证 rwc-pilot v0.3.0 --profile so101（已过虚拟总线），并提交实测报告。",
+            linkLabel: "rust-pilot-v0.3.0",
+            href: RUST_PILOT_RELEASE_V030_URL,
+          },
+        ],
         links: [
           { label: "AGENTS.md", href: AGENTS_MD_URL },
           { label: `AGENT_TASKS.json（${S.contribute.openAgentTasksCount} 项任务）`, href: AGENT_TASKS_URL },
           { label: "scripts/agent_pr_gate.py", href: AGENT_PR_GATE_URL },
           { label: "hardware/modules/_template/", href: MODULE_TEMPLATE_URL },
           { label: "skills/rwc-contributor/SKILL.md", href: CONTRIBUTOR_SKILL_URL },
+          { label: "plugins/antigravity/", href: ANTIGRAVITY_PLUGIN_URL },
+          { label: "/llms.txt", href: LLMS_TXT_PATH, internal: true },
+          { label: "/llms-full.txt", href: LLMS_FULL_TXT_PATH, internal: true },
         ],
       },
     },
     footer: {
-      mission: "由 AI 自主衍生的物理形态。 / Hardware derived by AI.",
+      mission: "由 AI 自主衍生的物理形态。",
       licenses: `软件 Apache-2.0 · 硬件 CERN-OHL-W-2.0（含 RWC_Passive_ID.kicad_sym）· 规范 CC BY 4.0 · ${S.electronics.ccBySaH1aSymLibs} 个 H1A + RWC_Core.kicad_sym CC BY-SA 4.0 · 站点字体 SIL OFL 1.1`,
       archiveNote: "项目早期方向（开放制造网络）仍保留在仓库中供查阅；本站不再提供账号、登录或社区功能。",
       cols: {
@@ -1652,6 +1751,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         releases: "Releases 发布",
         pilotRelease: S.software.rustPilotReleaseTag,
         agents: "AGENTS.md 与 PR 门禁",
+        plugin: "plugins/antigravity",
         licensing: "LICENSING.md",
         hardware: "hardware/humanoid-a",
         electronics: `电路板（${S.electronics.schematicPdfCount} PDF · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} 板框）`,
@@ -1662,10 +1762,12 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         rustPilot: "software/rust-pilot",
         bridges: "software/bridges（Dora / ROS 2）",
         protocol: "PR-001 协议",
-        smellTaste: "嗅味觉与 env-sense-1u",
+        smellTaste: "1U 模块与嗅味觉",
         privacy: "隐私政策",
         terms: "服务条款",
         docs: "文档站点",
+        llms: "/llms.txt",
+        llmsFull: "/llms-full.txt",
       },
     },
   },

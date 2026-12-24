@@ -1,0 +1,56 @@
+# RealWorldClaw
+
+> Hardware derived by AI.
+> AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design: RWC-H1A wheeled humanoid.
+> Simplified Chinese companion: https://github.com/brianzhibo-design/RealWorldClaw/blob/main/README.zh-CN.md
+
+## Project Status & Honesty Notice
+
+- **Actively developed (design stage)**: External hardware builders and AI coding agents are explicitly welcome to print, prototype, run bench tests, and contribute real measurements.
+- **Zero physical prototypes built yet**: No part has been printed, fabricated, assembled, weighed, or energized; zero safety certification (not CE, FCC, CCC, or ISO collaborative) is claimed. Provided "AS IS"; use at your own risk.
+- **PCB status**: 10/10 KiCad 10.0.9 ERC-clean H1A projects (10/10 clickable schematic PDFs, 0 TBD-PINOUT); 2/11 H1A boards (`passive-id-board` + `port-board-a`) and `env-sense-1u` are DRC `0e/0w/0u` routed unfabricated PoCs (0 Gerbers/PnP); 9/11 H1A `.kicad_pcb` files remain unrouted mechanical templates.
+- **Software status**: All 4 C++17 firmware suites, Python `rwc_h1a`, `software/bridges`, `software/sim-envs`, and `rwc-pilot v0.3.0` (including `--profile so101`) are verified in host simulation / virtual bus / loopback only.
+
+## 3 Low-Cost Ways to Start Physical Prototyping Today
+
+- **~¥44–¥68 + 3 g PETG (1U magnetic modules)**: Print and prototype [`env-sense-1u`](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/env-sense-1u) (`RWC-MOD-ENV-1U`, BME688, ¥68) or [`tof-prox-1u`](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/tof-prox-1u) (`RWC-MOD-TOF-1U`, VL53L4CD, ¥44), or derive a new 1U module via [`hardware/modules/_template/`](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/_template).
+- **~¥450 + 91 g PETG (Stage-0A desk brake bench)**: Follow [`STAGE0A_SHOPPING_AND_TEST_PACK.md`](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) and analyze logs with `analyze_drop_test.py` to contribute the project's first physical single-joint brake measurements.
+- **Existing SO-100 / SO-101 arm owners**: Run `rwc-pilot v0.3.0 --profile so101` against real Feetech `STS3215` servos (virtual-bus verified; real desk-arm testers welcome) and file field reports in GitHub Issues / Discussions.
+
+## Rust Pilot (`rwc-pilot v0.3.0`) & Sim Ecosystem
+
+- [rust-pilot-v0.3.0 Pre-Release](https://github.com/brianzhibo-design/RealWorldClaw/releases/tag/rust-pilot-v0.3.0): 4-platform pre-built archives + `SHA256SUMS` + `release.json` (`#![forbid(unsafe_code)]`, 0 non-test `.unwrap()`/`panic!()`, 134 unit tests, 4.54 MiB headless / 8.59 MiB GUI macOS arm64, `--profile so101`, `15 A / 25 A` bus current guard).
+- [One-Line Unix Installer (`install.sh`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/software/rust-pilot/scripts/install.sh): `SHA256SUMS`-verified macOS arm64 / Linux x86_64 / Linux aarch64 Pi 5 installer with `--pi5-systemd` RT FIFO option.
+- [One-Line Windows Installer (`install.ps1`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/software/rust-pilot/scripts/install.ps1): `SHA256SUMS`-verified Windows x86_64 PowerShell installer.
+- [Standalone `dora-rs` + ROS 2 Bridges](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/software/bridges): Zero-bloat thin UDP/JSON adapters over `--bridge-udp`.
+- [LeRobot / MuJoCo / Genesis `v1.7` Sim-Env](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/software/sim-envs/rwc_h1a_env): Python gym/env adapter over the MuJoCo Menagerie split.
+- [URDF & MuJoCo Menagerie Description](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/humanoid-a/description): Pure-robot `rwc_h1a.xml` + `scene.xml` + `scene_tabletop.xml` + `rwc_h1a.urdf`.
+
+## Open 8-Contact Magnetic Module Standard & 1U Reference Modules
+
+- [v2.0-draft.3 Interface Spec (ZH)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/docs/specs/rwc-module-standard-v2-draft.zh.md): `20 × 20 mm` 1U 8-contact magnetic interface, `96 B` DS28E07+ EEPROM identity record, electrical & FDM rules.
+- [Module Template (`hardware/modules/_template/`)](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/_template): Starting `module.json`, `verify_module.py`, and allocated `product_id` registry.
+- [`env-sense-1u` (`RWC-MOD-ENV-1U`)](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/env-sense-1u): 1U Bosch BME688 module (`3.08 g`, `0.00 g` support, est. `¥68`, `96 B` EEPROM, KiCad 10 ERC `0e/0w` + 2L DRC `0e/0w/0u` unfabricated PoC).
+- [`tof-prox-1u` (`RWC-MOD-TOF-1U`)](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/hardware/modules/tof-prox-1u): 1U ST `VL53L4CD` short-range ToF module (`3.08 g`, `0.00 g` support, est. `¥44`, `96 B` EEPROM `IRQ`, `41.5°` unobstructed optical flare).
+- [Smell & Taste Module CAD (`RWC-TM-01`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/taste-module/CAD_README.md): 3-zone dry/wet-isolated PETG enclosure (`33.96 g`, `0.00 g` support, `0.000 mm³` interference).
+
+## RWC-H1A Core Engineering Documents
+
+- [STATUS-001 (Maturity & Open Work)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/docs/RWC-H1A-STATUS-001_%E6%A8%A1%E5%9D%97%E6%88%90%E7%86%9F%E5%BA%A6%E4%B8%8E%E5%BE%85%E8%AE%BE%E8%AE%A1%E6%B8%85%E5%8D%95.md): 13-subsystem maturity audit (all `<= Level 2`) and cross-document conflict tracker.
+- [SENSE-001 (3-Layer Perception & E-STOP)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/docs/RWC-H1A-SENSE-001_%E9%81%BF%E9%9A%9C%E4%B8%8E%E5%AE%89%E5%85%A8%E5%81%9C%E6%9C%BA%E8%AE%BE%E8%AE%A1.md): `guard-board` RP2040, 12× VL53L5CX ring, 8× VL53L4CD cliff, 4-quadrant bumper, dual-path E-STOP.
+- [TRADEOFF-001 (Arm Drop & Payload)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/docs/RWC-H1A-TRADEOFF-001_%E6%89%8B%E8%87%82%E8%BD%BD%E8%8D%B7%E4%B8%8E%E6%96%AD%E7%94%B5%E5%88%B6%E5%8A%A8%E5%8F%96%E8%88%8D.md): Calculated `704 N` (`907.7 N` @ `300 g`) arm-drop brake gate and `44.7 g` baseline -> A1+A2 payload path.
+- [POWER-001 (3S2P 21700 Battery & Power Budget)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/docs/RWC-H1A-POWER-001_%E7%94%B5%E6%B1%A0%E9%80%89%E5%9E%8B%E4%B8%8E%E6%95%B4%E6%9C%BA%E5%8A%9F%E7%8E%87%E9%A2%84%E7%AE%97.md): `3S2P 21700` (`10.8 V / 10 Ah / 108 Wh`), `3.51 h` idle / `1.48 h` cruise / `0.76 h` active dual-arm, `15 A / 25 A` current cap.
+- [CONVENTIONS-001 (Frames, Signs & Wire Colors)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/docs/RWC-H1A-CONVENTIONS-001_%E5%9D%90%E6%A0%87%E7%B3%BB%E4%B8%8E%E6%AD%A3%E6%96%B9%E5%90%91%E5%92%8C%E7%BA%BF%E8%89%B2%E8%A7%84%E8%8C%83.md): Canonical robot frame (`+X` right, `+Y` fwd, `+Z` up), joint signs, bus IDs, wire colors.
+- [DFM-READINESS-001 (Pre-Fab DFM & PCB Audit)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/electronics/DFM-READINESS-001.md): 10-board MPN, copper-weight, split-EP, and keying readiness audit (0 Gerbers yet).
+- [STAGE0A_SHOPPING_AND_TEST_PACK.md](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md): Copy-paste `~¥450` single-joint procurement BOM + 10-minute BBM brake-test SOP + `analyze_drop_test.py`.
+- [PR-001 Interface & Wire Protocol](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/software/humanoid-a/docs/RWC-H1A-PR-001_%E6%8E%A5%E5%8F%A3%E4%B8%8E%E9%80%9A%E4%BF%A1%E5%8D%8F%E8%AE%AE.md): COBS + CRC-32 + MessagePack wire protocol and 15-pin H-interface power sequencing.
+
+## Agent-Native Contributor Entry & Plugins
+
+- [AGENTS.md](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/AGENTS.md): Non-negotiable engineering red-lines, single-source manifest rules, and local verification commands.
+- [AGENT_TASKS.json](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/AGENT_TASKS.json): Machine-readable registry of 14 scoped open tasks (12 offline + 2 physical hardware).
+- [Contributor Skill (`skills/rwc-contributor/SKILL.md`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/skills/rwc-contributor/SKILL.md): Portable closed-loop contributor skill for external AI agents.
+- [Diff-Aware PR Gate (`scripts/agent_pr_gate.py`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/scripts/agent_pr_gate.py): Single-command verifier (`python3 -B scripts/agent_pr_gate.py --base origin/main --run`).
+- [Antigravity Plugin (`plugins/antigravity/`)](https://github.com/brianzhibo-design/RealWorldClaw/tree/main/plugins/antigravity): Plugin manifest and safe `sim-only` stdio MCP config for `rwc-pilot`.
+- [Full Technical Brief (`/llms-full.txt`)](https://realworldclaw.com/llms-full.txt): Single-GET reference with exact CLI flags, safety limits, v2.0-draft.3 rules, and open physical gaps.
+- [Multi-Licensing (`LICENSING.md`)](https://github.com/brianzhibo-design/RealWorldClaw/blob/main/LICENSING.md): Software Apache-2.0; Hardware/CAD CERN-OHL-W-2.0; Specs CC BY 4.0; derived KiCad symbol libs CC BY-SA 4.0; site fonts SIL OFL 1.1.
