@@ -130,11 +130,18 @@ unless you explicitly pass --allow-paid-api AND set OPENAI_API_KEY or GEMINI_API
      ./rwc-pilot --export-mcap ./h1a_sim.mcap
      ./rwc-pilot --headless --sim --foxglove-ws 127.0.0.1:8765
 
-12. Run low-level safety hardening bench (ControlLease, pure terminations, TopologyLock, SafetyRamp):
+12. Run low-level safety hardening bench (ControlLease, pure terminations incl. POWER-001 15A/25A guard, TopologyLock, SafetyRamp):
      ./rwc-pilot --sim-safety-bench
 
-13. Run native 60 fps desktop console (when rwc-pilot-gui is included):
+13. Run 6-DOF SO-101 Feetech STS3215 virtual desk-arm bench (ID setup, gripper 500/250 protection, 6-D LeRobot v3 + OpenPI + MCAP):
+     ./rwc-pilot --profile so101 --sim-so101-bench
+
+14. Run native 60 fps desktop console (when rwc-pilot-gui is included):
      ./rwc-pilot-gui --sim
+
+One-line installers (SHA256SUMS verified):
+  macOS / Linux / Pi 5: curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
+  Windows (PowerShell): irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.ps1 | iex
 
 License: Apache-2.0 (see LICENSE)
 EOF
@@ -169,5 +176,57 @@ fi
 LC_ALL=C sort -k2 "$TMP_SUMS" > "$SUMS_FILE"
 rm -f "$TMP_SUMS"
 
+RELEASE_JSON="${OUT_DIR}/release.json"
+if command -v python3 >/dev/null 2>&1; then
+  RWC_OUT_DIR="$OUT_DIR" RWC_VERSION="$VERSION" python3 -B - <<'PY'
+import datetime, json, os, pathlib
+
+out_dir = pathlib.Path(os.environ["RWC_OUT_DIR"])
+ver_raw = os.environ["RWC_VERSION"]
+ver = ver_raw.lstrip("v")
+tag = f"rust-pilot-{ver_raw}"
+repo = "brianzhibo-design/RealWorldClaw"
+base_url = f"https://github.com/{repo}/releases/download/{tag}"
+
+assets = {}
+sums_path = out_dir / "SHA256SUMS"
+for line in sums_path.read_text(encoding="utf-8").splitlines():
+    parts = line.strip().split()
+    if len(parts) < 2:
+        continue
+    sha, fname = parts[0], parts[-1]
+    fpath = out_dir / fname
+    if not fpath.is_file():
+        continue
+    prefix = f"rwc-pilot-{ver_raw}-"
+    stem = fname[len(prefix):] if fname.startswith(prefix) else fname
+    for ext in (".tar.gz", ".zip"):
+        if stem.endswith(ext):
+            stem = stem[:-len(ext)]
+            break
+    assets[stem] = {
+        "filename": fname,
+        "bytes": fpath.stat().st_size,
+        "sha256": sha,
+        "url": f"{base_url}/{fname}",
+    }
+
+doc = {
+    "schema": "rwc.release.v1",
+    "tag": tag,
+    "version": ver,
+    "prerelease": True,
+    "repo": repo,
+    "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "checksums_url": f"{base_url}/SHA256SUMS",
+    "assets": dict(sorted(assets.items())),
+}
+(out_dir / "release.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+PY
+fi
+
 echo "Packaged: ${OUT_DIR}/${ARCHIVE_FILE}"
 echo "Checksums: ${SUMS_FILE}"
+if [ -f "$RELEASE_JSON" ]; then
+  echo "Manifest:  ${RELEASE_JSON}"
+fi

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional version label for artifact naming (e.g. v0.2.0-rc1)"
+        description: "Optional version label for artifact naming (e.g. v0.3.0-rc1)"
         required: false
         default: ""
 
@@ -158,6 +158,10 @@ jobs:
           11. Foxglove MCAP v0 & read-only WS:  .\rwc-pilot.exe --sim-mcap-check
              (Also: .\rwc-pilot.exe --export-mcap .\h1a_sim.mcap  |  .\rwc-pilot.exe --headless --sim --foxglove-ws 127.0.0.1:8765)
           12. Low-level safety hardening bench: .\rwc-pilot.exe --sim-safety-bench
+          13. SO-101 6-DOF STS3215 bench:       .\rwc-pilot.exe --profile so101 --sim-so101-bench
+
+          One-line installer (PowerShell, SHA256SUMS verified):
+            irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.ps1 | iex
 
           License: Apache-2.0 (see LICENSE)
           "@ | Set-Content -Encoding utf8NoBOM (Join-Path $stage "QUICKSTART.txt")
@@ -188,8 +192,12 @@ jobs:
           pattern: rwc-pilot-*
           merge-multiple: true
 
-      - name: Generate and verify unified SHA256SUMS
+      - name: Generate and verify unified SHA256SUMS and release.json
         working-directory: release-assets
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           shopt -s nullglob
           FILES=(*.tar.gz *.zip)
@@ -197,6 +205,61 @@ jobs:
           LC_ALL=C sha256sum "${FILES[@]}" | sort -k2 > SHA256SUMS
           cat SHA256SUMS
           sha256sum -c SHA256SUMS
+          python3 -B - <<'PY'
+          import datetime, json, os, pathlib
+
+          inp_ver = os.environ.get("INPUT_VERSION", "").strip()
+          ref = os.environ.get("GITHUB_REF", "")
+          sha_commit = os.environ.get("GITHUB_SHA", "")
+          if inp_ver:
+              ver_label = inp_ver
+          elif ref.startswith("refs/tags/rust-pilot-"):
+              ver_label = ref[len("refs/tags/rust-pilot-"):]
+          else:
+              ver_label = f"dev-{sha_commit[:7]}"
+          version = ver_label.lstrip("v")
+          tag = f"rust-pilot-{ver_label}"
+          repo = "brianzhibo-design/RealWorldClaw"
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
+
+          assets = {}
+          for line in pathlib.Path("SHA256SUMS").read_text(encoding="utf-8").splitlines():
+              parts = line.strip().split()
+              if len(parts) < 2:
+                  continue
+              digest, fname = parts[0], parts[-1]
+              fpath = pathlib.Path(fname)
+              prefix = f"rwc-pilot-{ver_label}-"
+              platform = fname[len(prefix):] if fname.startswith(prefix) else fname
+              for ext in (".tar.gz", ".zip"):
+                  if platform.endswith(ext):
+                      platform = platform[:-len(ext)]
+                      break
+              assets[platform] = {
+                  "filename": fname,
+                  "bytes": fpath.stat().st_size,
+                  "sha256": digest,
+                  "url": f"{base_url}/{fname}",
+              }
+
+          expected_platforms = {"macos-arm64", "linux-x86_64", "linux-aarch64", "windows-x86_64"}
+          missing = sorted(expected_platforms - set(assets.keys()))
+          assert not missing, f"missing platform assets in release.json: {missing}"
+
+          doc = {
+              "schema": "rwc.release.v1",
+              "tag": tag,
+              "version": version,
+              "prerelease": True,
+              "commit": sha_commit,
+              "published_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "repo": repo,
+              "checksums_url": f"{base_url}/SHA256SUMS",
+              "assets": dict(sorted(assets.items())),
+          }
+          pathlib.Path("release.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+          print(pathlib.Path("release.json").read_text(encoding="utf-8"))
+          PY
 
       - uses: actions/upload-artifact@v4
         with:

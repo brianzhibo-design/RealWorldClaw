@@ -183,12 +183,28 @@ Run the zero-hardware calibration bench (USB-TTL port diff → virtual Feetech I
 ./target/release/rwc-pilot --gen-id-blob tool-g1 --id-serial 2001 --json
 ```
 
-### 6c. Cross-Platform Release Packaging
+### 6c. Cross-Platform Release Packaging & One-Line Installers
 
-Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt` and verified `SHA256SUMS`. Package locally on macOS/Linux via:
+Tag pushes matching `rust-pilot-v*` (or manual `workflow_dispatch`) run `.github/workflows/rust-pilot-release.yml` to build and package `macos-arm64` (headless + GUI), `linux-x86_64` (headless), `linux-aarch64` (Raspberry Pi 5 headless), and `windows-x86_64` (headless `.zip`) with embedded `QUICKSTART.txt`, verified `SHA256SUMS`, and machine-readable `release.json`.
+
+One-line installers (always verify `SHA256SUMS` before extracting; pass `--dry-run` / `-DryRun` for zero-network preview):
 
 ```bash
-sh scripts/package_release.sh --version v0.2.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
+# macOS arm64 / Linux x86_64 / Raspberry Pi 5 (aarch64):
+curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
+# Optional Pi 5 RT systemd unit (CPUSchedulingPolicy=fifo, MemoryLock=infinity):
+sh scripts/install.sh --pi5-systemd --profile h1a --dry-run
+```
+
+```powershell
+# Windows x86_64 (PowerShell):
+irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.ps1 | iex
+```
+
+Package locally on macOS/Linux via:
+
+```bash
+sh scripts/package_release.sh --version v0.3.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
   --bin ./target/release/rwc-pilot
 ```
 
@@ -279,8 +295,11 @@ python3 -B scripts/bridge_echo.py --target 127.0.0.1:9450 --count 5
 ./target/release/rwc-pilot --rwcrec-to-mcap ./flight.rwcrec --out ./flight.mcap --json
 ./target/release/rwc-pilot --headless --sim --foxglove-ws 127.0.0.1:8765
 
-# Run low-level safety hardening bench (ControlLease, pure terminations, topology lock, DampedHold ramp):
+# Run low-level safety hardening bench (ControlLease, pure terminations incl. POWER-001 15A/25A bus current guard, topology lock, DampedHold ramp):
 ./target/release/rwc-pilot --sim-safety-bench --json
+
+# Run 6-DOF SO-101 Feetech STS3215 virtual desk-arm bench (host/virtual-bus simulation; zero physical SO-101 hardware tested):
+./target/release/rwc-pilot --profile so101 --sim-so101-bench --json
 
 # Verify the non-test Rust .unwrap()/.expect()/panic!() ratchet (0 unwrap / 0 panic in crates/*/src/):
 python3 -B scripts/check_unwrap_budget.py --check

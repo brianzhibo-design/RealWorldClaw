@@ -27,6 +27,10 @@ pub mod termination_bits {
     pub const BATTERY_SOFT_RETRACT: u32 = 1 << 3;
     pub const BATTERY_CRITICAL: u32 = 1 << 4;
     pub const TOPOLOGY_MISMATCH: u32 = 1 << 5;
+    /// Sustained battery bus current >= 15.0 A (`RWC-H1A-POWER-001` thermal steady limit).
+    pub const BUS_CURRENT_THERMAL_WARN: u32 = 1 << 6;
+    /// Peak battery bus current >= 25.0 A (or invalid negative/NaN reading; `RWC-H1A-POWER-001` Pi 5 UVLO cap).
+    pub const BUS_CURRENT_PEAK_CAP: u32 = 1 << 7;
 }
 
 /// Ordered action severity returned by [`evaluate_terminations`].
@@ -53,6 +57,12 @@ pub struct TerminationLimits {
     pub vbat_critical_v: f64,
     /// Small measurement tolerance around canonical `ARM_LIMITS` / neck limits (`deg`).
     pub joint_limit_tol_deg: f64,
+    /// `RWC-H1A-POWER-001` sustained thermal steady bus current limit (`15.0 A` / `15_000 mA`).
+    pub ibat_thermal_warn_a: f64,
+    /// Minimum duration (`ms`) at/above `ibat_thermal_warn_a` before raising thermal warning (`SoftHold`).
+    pub ibat_thermal_sustained_ms: u64,
+    /// `RWC-H1A-POWER-001` immediate peak bus current cutoff (`25.0 A` / `25_000 mA`, prevents `9.9 V -> 8.10 V` Pi 5 UVLO).
+    pub ibat_peak_cap_a: f64,
 }
 
 impl Default for TerminationLimits {
@@ -64,6 +74,9 @@ impl Default for TerminationLimits {
             vbat_soft_retract_v: 9.9,
             vbat_critical_v: 9.0,
             joint_limit_tol_deg: 0.5,
+            ibat_thermal_warn_a: 15.0,
+            ibat_thermal_sustained_ms: 1_000,
+            ibat_peak_cap_a: 25.0,
         }
     }
 }
@@ -131,6 +144,12 @@ pub struct TerminationInput {
     pub right_q_deg: Option<[f64; 5]>,
     pub neck_deg: Option<[f64; 2]>,
     pub vbat_v: f64,
+    /// Measured battery bus current in Amperes (`0.0` when unmeasured; negative/NaN fails safe).
+    #[serde(default)]
+    pub ibat_a: f64,
+    /// Continuous elapsed duration (`ms`) at or above `ibat_thermal_warn_a`.
+    #[serde(default)]
+    pub ibat_over_thermal_ms: u64,
     pub expected_topology: TopologyLock,
     pub observed_topology: TopologyLock,
 }
@@ -149,6 +168,8 @@ impl TerminationInput {
             right_q_deg: snap.right_arm.q_deg,
             neck_deg: snap.head.measured_deg(),
             vbat_v: snap.vbat_v,
+            ibat_a: snap.ibat_ma.map_or(0.0, |ma| f64::from(ma) / 1000.0),
+            ibat_over_thermal_ms: 0,
             expected_topology,
             observed_topology: TopologyLock::capture_from_snapshot(snap),
         }
@@ -193,6 +214,12 @@ impl TerminationReport {
         }
         if self.has_reason(termination_bits::TOPOLOGY_MISMATCH) {
             out.push("topology_mismatch");
+        }
+        if self.has_reason(termination_bits::BUS_CURRENT_THERMAL_WARN) {
+            out.push("bus_current_thermal_warn");
+        }
+        if self.has_reason(termination_bits::BUS_CURRENT_PEAK_CAP) {
+            out.push("bus_current_peak_cap");
         }
         out
     }
@@ -261,7 +288,35 @@ pub fn topology_mismatch(expected: &TopologyLock, observed: &TopologyLock) -> Op
     expected.first_mismatch_port(observed)
 }
 
-/// Evaluate all 5 composable safety predicates with zero heap allocation.
+/// Pure predicate grounded in `RWC-H1A-POWER-001`: returns `(thermal_soft_hold, peak_hard_stop)`
+/// for battery bus current `ibat_a` (Amperes).
+///
+/// - Non-finite (`NaN`/`Inf`) or negative current (`< 0.0 A`) indicates a shunt/ADC fault and
+///   fails safe to `peak_hard_stop`.
+/// - `>= 25.0 A` (`ibat_peak_cap_a`) trips `peak_hard_stop` immediately to prevent `3S2P 21700`
+///   `9.9 V -> 8.10 V < 8.51 V` Raspberry Pi 5 UVLO brownout.
+/// - `>= 15.0 A` (`ibat_thermal_warn_a`) sustained for `>= 1000 ms` trips `thermal_soft_hold`;
+///   brief transients `< 1000 ms` below `25.0 A` do not false-trip.
+pub fn bus_current_over_limit(
+    ibat_a: f64,
+    sustained_ms: u64,
+    limits: &TerminationLimits,
+) -> (bool, bool) {
+    if !ibat_a.is_finite() || ibat_a < 0.0 {
+        return (false, true);
+    }
+    if ibat_a >= limits.ibat_peak_cap_a {
+        (false, true)
+    } else if ibat_a >= limits.ibat_thermal_warn_a
+        && sustained_ms >= limits.ibat_thermal_sustained_ms
+    {
+        (true, false)
+    } else {
+        (false, false)
+    }
+}
+
+/// Evaluate all 6 composable safety predicates with zero heap allocation.
 pub fn evaluate_terminations(
     input: &TerminationInput,
     limits: &TerminationLimits,
@@ -320,6 +375,20 @@ pub fn evaluate_terminations(
         );
     }
 
+    let (curr_soft, curr_peak) =
+        bus_current_over_limit(input.ibat_a, input.ibat_over_thermal_ms, limits);
+    if curr_peak {
+        raise(
+            TerminationSeverity::HardStop,
+            termination_bits::BUS_CURRENT_PEAK_CAP,
+        );
+    } else if curr_soft {
+        raise(
+            TerminationSeverity::SoftHold,
+            termination_bits::BUS_CURRENT_THERMAL_WARN,
+        );
+    }
+
     TerminationReport {
         severity,
         reasons_mask,
@@ -346,6 +415,8 @@ mod tests {
             right_q_deg: Some([0.0, -6.0, 20.0, 0.0, 0.0]),
             neck_deg: Some([0.0, 0.0]),
             vbat_v: 12.1,
+            ibat_a: 3.5,
+            ibat_over_thermal_ms: 0,
             expected_topology: topo,
             observed_topology: topo,
         };
@@ -436,6 +507,8 @@ mod tests {
             right_q_deg: None,
             neck_deg: None,
             vbat_v: 0.0,
+            ibat_a: 0.0,
+            ibat_over_thermal_ms: 0,
             expected_topology: topo,
             observed_topology: topo,
         };
@@ -457,6 +530,59 @@ mod tests {
             let rep = evaluate_terminations(&input, &lim);
             assert_eq!(rep.severity, TerminationSeverity::HardStop);
             assert!(rep.has_reason(termination_bits::BATTERY_CRITICAL));
+        }
+    }
+
+    #[test]
+    fn bus_current_guard_enforces_power001_15a_thermal_and_25a_peak_cap() {
+        let lim = TerminationLimits::default();
+        let topo = TopologyLock::default();
+        let base = TerminationInput {
+            tilt_deg: 0.0,
+            stale_ms: 10,
+            left_q_deg: None,
+            right_q_deg: None,
+            neck_deg: None,
+            vbat_v: 11.4,
+            ibat_a: 12.0,
+            ibat_over_thermal_ms: 0,
+            expected_topology: topo,
+            observed_topology: topo,
+        };
+        assert!(evaluate_terminations(&base, &lim).is_ok());
+
+        // Brief transient above 15 A (< 1000 ms) below 25 A does not false-trip.
+        let mut transient = base;
+        transient.ibat_a = 18.0;
+        transient.ibat_over_thermal_ms = 500;
+        assert!(evaluate_terminations(&transient, &lim).is_ok());
+
+        // Sustained >= 15.0 A (>= 1000 ms) raises SoftHold thermal warning.
+        let mut thermal = base;
+        thermal.ibat_a = 15.0;
+        thermal.ibat_over_thermal_ms = 1_000;
+        let rep_t = evaluate_terminations(&thermal, &lim);
+        assert_eq!(rep_t.severity, TerminationSeverity::SoftHold);
+        assert!(rep_t.has_reason(termination_bits::BUS_CURRENT_THERMAL_WARN));
+        assert!(rep_t.reason_labels().contains(&"bus_current_thermal_warn"));
+
+        // Peak >= 25.0 A triggers immediate HardStop even at 0 ms duration.
+        let mut peak = base;
+        peak.ibat_a = 25.0;
+        peak.ibat_over_thermal_ms = 0;
+        let rep_p = evaluate_terminations(&peak, &lim);
+        assert_eq!(rep_p.severity, TerminationSeverity::HardStop);
+        assert!(rep_p.has_reason(termination_bits::BUS_CURRENT_PEAK_CAP));
+        assert!(rep_p.reason_labels().contains(&"bus_current_peak_cap"));
+
+        // Negative or non-finite current readings fail safe to HardStop.
+        for bad_i in [-0.01, -5.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(bus_current_over_limit(bad_i, 0, &lim), (false, true));
+            let mut bad = base;
+            bad.ibat_a = bad_i;
+            let rep = evaluate_terminations(&bad, &lim);
+            assert_eq!(rep.severity, TerminationSeverity::HardStop);
+            assert!(rep.has_reason(termination_bits::BUS_CURRENT_PEAK_CAP));
         }
     }
 }

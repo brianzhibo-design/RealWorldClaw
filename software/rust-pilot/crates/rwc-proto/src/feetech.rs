@@ -59,6 +59,8 @@ pub mod reg {
     pub const MAX_ANGLE: u8 = 0x0B;
     /// Maximum torque limit (2 B LE, EEPROM, 0..=1000).
     pub const MAX_TORQUE: u8 = 0x10;
+    /// Protection current threshold (2 B LE, EEPROM, 0..=511, 6.5 mA/unit).
+    pub const PROTECTION_CURRENT: u8 = 0x1C;
     /// Zero-position offset (2 B LE, EEPROM, sign bit 11).
     pub const OFFSET: u8 = 0x1F;
     /// Operating mode (1 B, EEPROM: 0=position servo, 1=wheel/speed).
