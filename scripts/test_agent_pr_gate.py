@@ -225,6 +225,30 @@ class TestAgentPrGateRouting(unittest.TestCase):
         for ruff_id in ("organ_compiler_ruff", "organ_loop_ruff"):
             self.assertTrue(ruff_id in ids or ruff_id in skipped_ids, msg=ruff_id)
 
+    def test_render_studio_and_h1a_id_v2_routing(self) -> None:
+        for cmf_path in (
+            "docs/design/RWC-ID-CMF-001.md",
+            "hardware/render-studio/cmf_tokens.json",
+        ):
+            rc, data, _ = _run_gate_json(["--files", cmf_path, "--dry-run"])
+            self.assertEqual(rc, 0, msg=cmf_path)
+            ids = _check_ids(data)
+            skipped_ids = {s["id"] for s in data["skipped_missing_verifiers"]}
+            self.assertIn("render_studio_verify", ids, msg=cmf_path)
+            self.assertTrue(
+                "render_studio_ruff" in ids or "render_studio_ruff" in skipped_ids,
+                msg=cmf_path,
+            )
+
+        rc_v2, data_v2, _ = _run_gate_json(
+            ["--files", "hardware/humanoid-a/id-v2/README.md", "--dry-run"]
+        )
+        self.assertEqual(rc_v2, 0)
+        ids_v2 = _check_ids(data_v2)
+        skipped_v2 = {s["id"] for s in data_v2["skipped_missing_verifiers"]}
+        self.assertIn("h1a_id_v2_verify", ids_v2)
+        self.assertTrue("h1a_id_v2_ruff" in ids_v2 or "h1a_id_v2_ruff" in skipped_v2)
+
     def test_future_verifiers_auto_activate_when_present(self) -> None:
         future_scripts = [
             "hardware/humanoid-a/electronics/pcb_placement_check.py",
