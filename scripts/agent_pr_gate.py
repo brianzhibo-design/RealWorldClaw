@@ -660,25 +660,6 @@ def route_checks(
             )
         )
 
-    # hardware/orb-s1/** (RWC-ORB S1 Ø200 mm sphere-foldable desktop AI body)
-    if any_prefix("hardware/orb-s1/"):
-        add(
-            PlannedCheck(
-                check_id="orb_s1_verify",
-                domain="orb-s1",
-                command=("python3", "-B", "hardware/orb-s1/verify_orb_s1.py"),
-                required_script="hardware/orb-s1/verify_orb_s1.py",
-            )
-        )
-        add(
-            PlannedCheck(
-                check_id="orb_s1_ruff",
-                domain="orb-s1",
-                command=("ruff", "check", "--no-cache", "hardware/orb-s1"),
-                required_executable="ruff",
-            )
-        )
-
     # hardware/organ-compiler/**
     if any_prefix("hardware/organ-compiler/"):
         add(

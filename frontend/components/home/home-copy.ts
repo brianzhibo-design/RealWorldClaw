@@ -16,7 +16,6 @@ import {
   H1A_HARDWARE_URL,
   H1A_HARNESS_URL,
   H1A_HOST_URL,
-  H1A_ID_V2_URL,
   H1A_PASSIVE_ID_BOARD_URL,
   H1A_PORT_BOARD_A_URL,
   H1A_POWER_URL,
@@ -31,11 +30,9 @@ import {
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   MODULE_TEMPLATE_URL,
-  ORB_S1_URL,
+  ORGAN_COMPILER_GLB_URL,
   ORGAN_COMPILER_URL,
-  ORGAN_GLB_URL,
   ORGAN_LOOP_URL,
-  RENDER_STUDIO_URL,
   RUST_PILOT_RELEASE_V030_URL,
   RUST_PILOT_URL,
   SIM_ENVS_URL,
@@ -108,7 +105,6 @@ export interface HomeCopy {
   navAria: string;
   langAria: string;
   nav: {
-    sim: string;
     h1a: string;
     modules: string;
     pilot: string;
@@ -121,7 +117,6 @@ export interface HomeCopy {
     lead: string;
     leadTail?: string;
     ctaGithub: string;
-    ctaSim: string;
     ctaExplore: string;
     ctaDiscussions: string;
     statusPill: string;
@@ -129,7 +124,6 @@ export interface HomeCopy {
     plateLabel: string;
     plateNote: string;
     heroAlt: string;
-    heroStates: { id: string; label: string; src: string; alt: string; caption: string }[];
     ledger: { label: string; value: string; note: string }[];
   };
   showcase: {
@@ -145,10 +139,6 @@ export interface HomeCopy {
     downloadElectronics: string;
     downloadHarness: string;
     downloadManifest: string;
-    downloadOrbS1: string;
-    downloadIdV2: string;
-    downloadCmfSpec: string;
-    downloadRenderStudio: string;
     specsHeading: string;
     specsQualifier: string;
     specsFootnote: string;
@@ -218,13 +208,15 @@ export interface HomeCopy {
       title: string;
       badge: string;
       lead: string;
+      renderBadge: string;
+      renders: { src: string; alt: string; label: string; caption: string }[];
       commandLabel: string;
-      gallery: { src: string; alt: string; label: string; tag: string; caption: string; aspect: "16/10" | "16/9" }[];
       stages: { step: string; title: string; detail: string }[];
       linkCompiler: string;
       linkLoop: string;
-      linkGlb: string;
       linkPilot: string;
+      linkGlb: string;
+      linkCmf: string;
       linkStage0a: string;
     };
     ladderHeading: string;
@@ -292,11 +284,8 @@ export interface HomeCopy {
       stage0: string;
       software: string;
       rustPilot: string;
-      orbS1: string;
       organCompiler: string;
       organLoop: string;
-      idV2: string;
-      cmfSpec: string;
       bridges: string;
       protocol: string;
       smellTaste: string;
@@ -317,8 +306,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     navAria: "Primary navigation",
     langAria: "Language",
     nav: {
-      sim: "3D Sim",
-      h1a: "ORB & H1A",
+      h1a: "RWC-H1A",
       modules: "Modules",
       pilot: "Rust Pilot",
       stack: "Stack",
@@ -327,81 +315,53 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     },
     hero: {
       headlineLines: ["Hardware", "derived by AI"],
-      lead: "AI as the brain; desktop 3D printing and open modular interfaces as skeleton and nerves — featuring the Ø200 mm sphere-foldable desktop AI body RWC-ORB S1, pure-3DP zero-magnet organ compiler, and wheeled humanoid line\u00A0RWC-H1A.",
+      lead: "AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design:\u00A0RWC-H1A.",
       ctaGithub: "View on GitHub",
-      ctaSim: "Interactive 3D Sim",
-      ctaExplore: "Explore ORB S1 & H1A",
+      ctaExplore: "Explore RWC-H1A",
       ctaDiscussions: "Discussions",
       statusPill: "Actively developed · Design stage · No physical prototype yet",
-      statusNote: "CAD renders & real PrusaSlicer 2.9.4 G-code simulations — zero hardware built yet; physical builders welcome.",
-      plateLabel: `${S.orbS1.model} · Ø${S.orbS1.sphereDiamMm} mm`,
-      plateNote: "CAD Render · Unprinted · 0.00 g PrusaSlicer support",
-      heroAlt: "RWC-ORB S1 Ø200 mm volcanic-charcoal sphere-foldable desktop AI body — CAD Render · Unprinted",
-      heroStates: [
-        {
-          id: "closed",
-          label: "Closed Ø200 mm",
-          src: "/orb-s1/orb_closed_sphere.jpg",
-          alt: "RWC-ORB S1 closed Ø200 mm matte volcanic-charcoal sphere with 1.2 mm seam and warm titanium hinge caps — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Unbroken Ø${S.orbS1.sphereDiamMm} mm volcanic-charcoal sphere (${S.orbS1.seamGapMm} mm seam, ${S.orbS1.containmentPairs}-pair 0.000000 mm³ containment within R <= ${S.orbS1.maxFoldedRadiusMm} mm).`,
-        },
-        {
-          id: "mid",
-          label: "Mid-Unfold",
-          src: "/orb-s1/orb_unfolding_mid.jpg",
-          alt: "RWC-ORB S1 mid-unfold clamshell petals parting 115 degrees around satin warm-titanium equatorial pivots — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Twin 0.00 g-support hemispheres part ${S.orbS1.shellOpenDeg}° on warm-titanium equatorial pivots as the 5-DOF STS3215 arm rises.`,
-        },
-        {
-          id: "open",
-          label: "Active Reach",
-          src: "/orb-s1/orb_open_active.jpg",
-          alt: "RWC-ORB S1 unfolded 5-DOF arm reaching 232.5 mm with smooth Gen 2 crescent claw grasping a smoked glass — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — ${S.orbS1.activeReachMm} mm active reach (${S.orbS1.shoulderTorquePct}% STS3215 stall @ 150 g, SF_tip ${S.orbS1.tippingSf}) mating the smooth Gen 2 crescent claw.`,
-        },
-      ],
+      statusNote: "Open hardware design — zero prototypes built yet; physical builders welcome.",
+      plateLabel: S.model,
+      plateNote: "Wheeled humanoid · CAD render",
+      heroAlt: "RWC-H1A wheeled humanoid three-quarter CAD render on a dark gray studio backdrop",
       ledger: [
         {
-          label: "RWC-ORB S1 sphere",
-          value: `Ø${S.orbS1.sphereDiamMm} mm`,
-          note: `${S.orbS1.activeReachMm} mm reach · ${S.orbS1.shoulderTorquePct}% stall · SF ${S.orbS1.tippingSf}`,
+          label: "Height",
+          value: `${S.dimensionsMm.height} mm`,
+          note: `${S.dimensionsMm.width} × ${S.dimensionsMm.depth} mm footprint`,
         },
         {
-          label: "3D containment & support",
-          value: "0.00 g · 0.000 mm³",
-          note: `${S.orbS1.containmentPairs} boolean pairs · PrusaSlicer 2.9.4`,
+          label: "Est. mass",
+          value: `~${S.mass.totalKgRounded.toFixed(1)} kg`,
+          note: `${formatInt(S.mass.totalG)} g calculated`,
         },
         {
-          label: "RWC-H1A baseline",
-          value: `${S.dimensionsMm.height} mm · ${S.kinematics.totalServos} servos`,
+          label: "Actuation",
+          value: `${S.kinematics.totalServos} servos`,
           note: `${S.kinematics.armCount}×${S.kinematics.armDofPerSide}-DOF arms · ${S.kinematics.gripperServos} grippers · ${S.kinematics.neckDof} neck · ${S.kinematics.omniWheels} wheels`,
         },
         {
           label: "Est. marginal BOM",
-          value: `${formatRmb(S.bom.totalRmb)} (H1A)`,
-          note: `RWC-ORB S1 ~$${S.orbS1.estBomUsd} · excl. NRE & sensing PCBs`,
+          value: formatRmb(S.bom.totalRmb),
+          note: "Excl. NRE, E-STOP & sensing PCBs",
         },
       ],
     },
     showcase: {
-      heading: "RWC-ORB S1 & RWC-H1A",
+      heading: "RWC-H1A",
       intro:
-        "From the serene Ø200 mm sphere-foldable desktop AI body (RWC-ORB S1) and smooth zero-magnet organ compiler up to the full wheeled humanoid line (RWC-H1A) — engineered for 0.00 g-support desktop FDM printing and verified before fabrication.",
-      tablistAria: "RWC-ORB S1 and Organ Compiler render views",
+        "A wheeled humanoid built from a 3D-printable bone exoskeleton over the shared H1 modular core. Six mechanically latched magnetic H-ports connect the head, arms, wrists, and omni-wheel base.",
+      tablistAria: "RWC-H1A render views",
       prevAria: "Previous view",
       nextAria: "Next view",
       renderDisclaimer:
-        "CAD Render · Unprinted: Rendered 1:1 from watertight desktop-printable STLs under hardware/orb-s1/ and hardware/organ-compiler/ (0.00 g PrusaSlicer 2.9.4 support). Zero parts printed or physically tested yet; PDF drawings & STL geometry take precedence.",
+        "Full-body and base renders reflect the widened dual-6806-2RS wheel bay (+19 mm track radius); upper-body, head, face, and hand views show those sub-assemblies only. CAD renders, not photographs; PDF drawings take precedence.",
       downloadHeading: "Source files",
-      downloadRelease: `H1A STL/DXF & scripts (${S.releaseTag})`,
-      downloadDrawings: `Browse ${S.printing.drawingPdfCount} H1A PDF drawings`,
-      downloadElectronics: `H1A Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoCs · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
+      downloadRelease: `STL/DXF & CAD scripts (${S.releaseTag})`,
+      downloadDrawings: `Browse ${S.printing.drawingPdfCount} PDF drawings`,
+      downloadElectronics: `Electronics (${S.electronics.schematicPdfCount} PDFs · ${S.electronics.routedPcbPocCount} PoCs · ${S.electronics.unroutedPcbTemplatesCount} PCBs)`,
       downloadHarness: "Pin-to-pin harness (HARNESS-001)",
       downloadManifest: "Release manifest (MANIFEST.md)",
-      downloadOrbS1: "RWC-ORB S1 Flagship (hardware/orb-s1/)",
-      downloadIdV2: "Archived H1A ID-v2 Study (id-v2/)",
-      downloadCmfSpec: "Rev 1.1 CMF Spec (RWC-ID-CMF-001)",
-      downloadRenderStudio: "Blender Render Studio (render-studio/)",
       specsHeading: "Key specifications",
       specsQualifier: "Estimated / calculated — zero hardware tested",
       specsFootnote:
@@ -460,68 +420,82 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
       views: [
         {
-          id: "orb-closed",
-          src: "/orb-s1/orb_closed_sphere.jpg",
-          label: "Closed Sphere",
-          title: "RWC-ORB S1 — Closed Ø200 mm Sphere",
-          alt: "RWC-ORB S1 closed Ø200 mm volcanic-charcoal sphere with 1.2 mm seam and warm titanium hinge caps — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Unbroken Ø${S.orbS1.sphereDiamMm} mm volcanic-charcoal sphere (${S.orbS1.seamGapMm} mm seam, Ø${S.orbS1.footDiamMm} mm flat desk foot, whisper warm-amber optical hairline).`,
+          id: "hero",
+          src: "/h1a/a_00_hero.jpg",
+          label: "Hero",
+          title: "Full assembly — hero stance",
+          alt: "RWC-H1A full assembly hero CAD render",
+          caption: "Standard F0 visor, dual P1 parallel grippers, and 4-wheel X-omni chassis.",
           notes: [
-            `16-pair 3D boolean containment verified strictly at 0.000000 mm³ with all folded parts within R <= ${S.orbS1.maxFoldedRadiusMm} mm (limit ${S.orbS1.packRadiusLimitMm} mm).`,
-            `Base hemisphere (${S.orbS1.baseMassG} g) and twin shell petals (${S.orbS1.petalMassG} g each) slice at 0.00 g auto-support in PrusaSlicer 2.9.4.`,
-            `Internal ${S.orbS1.ballastRingG} g laser-cut steel ballast ring anchors the Ø${S.orbS1.footDiamMm} mm desk foot (est. BOM ~$${S.orbS1.estBomUsd}).`,
+            "Open bone-white PETG exoskeleton over dual 2020 aluminum torso rails.",
+            "Teal sliding release latches mark quick-disconnect H-interface ports.",
+            "Smoked 1.0 mm polycarbonate chest window covers the internal compute bay.",
           ],
         },
         {
-          id: "orb-mid",
-          src: "/orb-s1/orb_unfolding_mid.jpg",
-          label: "Mid-Unfold",
-          title: "Clamshell Petals Parting 115°",
-          alt: "RWC-ORB S1 mid-unfold clamshell petals parting around warm-titanium equatorial pivots — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Symmetric matte hemispheres rotate ${S.orbS1.shellOpenDeg}° on satin warm-titanium equatorial pivots while the 5-DOF capsule arm rises.`,
+          id: "front34",
+          src: "/h1a/a_01_front34.jpg",
+          label: "Front 3/4",
+          title: "Front three-quarter view",
+          alt: "RWC-H1A front three-quarter CAD render",
+          caption: "Symmetric shoulder mounts allow left and right 5-DOF arms to swap cleanly.",
           notes: [
-            "Continuous smooth outer curvature (R >= 5 mm) following RWC-ID-CMF-001 Rev 1.1 — zero boxy armor slabs or decorative stickers.",
-            `Printed capsule arm links (${S.orbS1.link1MassG} g L1 + ${S.orbS1.link2MassG} g L2) orient flat on the bed for XY filament bending strength.`,
-            "Zero collision verified at both closed (0°) and fully parted (115°) states across all 16 3D boolean pairs.",
+            "S1 shoulder pitch uses STS3250 (50 kg·cm peak); S2–S5 use ST3215 (30 kg·cm).",
+            "Each wrist embeds an H-interface sub-port plus an OV2735 2 MP camera.",
+            "Default P1 grippers ship with tool-free RWC-FT1 hard fingertip inserts.",
           ],
         },
         {
-          id: "orb-open",
-          src: "/orb-s1/orb_open_active.jpg",
-          label: "Active Reach",
-          title: "5-DOF Active Reach & Target Grasp",
-          alt: "RWC-ORB S1 active unfolded 5-DOF arm reaching 232.5 mm with Gen 2 crescent claw — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — ${S.orbS1.activeReachMm} mm active reach (${S.orbS1.worstReachMm} mm worst-case) with ${S.orbS1.shoulderTorquePct}% STS3215 stall torque and SF_tip = ${S.orbS1.tippingSf}.`,
+          id: "rear34",
+          src: "/h1a/a_02_rear34.jpg",
+          label: "Rear 3/4",
+          title: "Rear spine, E-STOP & battery bay",
+          alt: "RWC-H1A rear three-quarter CAD render showing red emergency stop button and battery drawer",
+          caption: "Safety stop and battery access are grouped along the dorsal spine.",
           notes: [
-            `Worst-case horizontal shoulder torque with 150 g payload calculates to ${S.orbS1.shoulderTorqueWorstNm} N·m (${S.orbS1.shoulderTorquePct}% of 3.00 N·m STS3215 stall).`,
-            `Restoring moment 1.132 N·m vs 0.448 N·m overturning yields static tipping SF_tip = ${S.orbS1.tippingSf} (>= 2.20 pass).`,
-            "Wrist natively mates the pure-3DP zero-magnet hardware/organ-compiler/ dock and smooth Gen 2 crescent claw.",
+            "Dual-NC locking 22 mm E-STOP switch at top of spine cuts 12 V via two independent paths.",
+            `Removable lower drawer accepts the POWER-001 recommended ${S.electronics.recommendedBatterySpec} pack (${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryEnergyWh} Wh) and DC5521 charge jack.`,
+            "Physical confirm button sits beside power switch for pairing and human sign-off.",
           ],
         },
         {
-          id: "organ-exploded",
-          src: "/organ-compiler/organ_exploded_cmf.jpg",
-          label: "Exploded Dock",
-          title: "Smooth Capsule Dock & 39.8° Dovetail",
-          alt: "Exploded CAD render of smooth capsule wrist dock, 4x M2 screws, warm-titanium STS3215 horn, scalloped Gen 2 claw, and 2.08 g pill coupon — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Smooth capsule dock (${S.organEvolution.wristDockMassG} g), ${S.organEvolution.fitCouponMassG} g pill coupon, dual Ø16/Ø12 mm BCD counterbored M2 bolts, and single cinnabar datum dot.`,
+          id: "upper",
+          src: "/h1a/a_08_upper34.jpg",
+          label: "Upper body",
+          title: "Torso exoskeleton & dual arms",
+          alt: "RWC-H1A upper body close-up CAD render",
+          caption: "Close view of the sternum frame, clavicle arch, and P1 wrist grippers.",
           notes: [
-            "Zero loose magnets (16 CFR Part 1262 eliminated): flush XY PETG cantilever flexes +1.60 mm (Push 4.6 N, Pull 34.3 N).",
-            `All 4 redesigned STLs slice at 0.00 g support in PrusaSlicer 2.9.4 with 0.000000 mm³ 3D boolean interference.`,
-            `Interactive ${S.organEvolution.glbSizeKb} KB .glb plus browser G-code & kinematic assembly datasets live in hardware/organ-compiler/.`,
+            "Chest frame houses the Raspberry Pi 5 (4 GB) and 4-port Core Board H.",
+            "Shoulder, neck, and wrist H-ports rely on 304 steel latches—not magnets—for load.",
+            "P1 grippers carry 0–56 mm parallel stroke with a 2 kg load cell per hand.",
           ],
         },
         {
-          id: "organ-diff",
-          src: "/organ-compiler/organ_gen1_vs_gen2.jpg",
-          label: "Gen 1 vs Gen 2",
-          title: "Smooth Tapered Crescent Evolution Diff",
-          alt: "Side-by-side CAD render comparing Gen 1 smooth baseline claw and Gen 2 tapered scalloped crescent claw — CAD Render · Unprinted",
-          caption: `CAD Render · Unprinted — Gen 1 (${S.organEvolution.gen1ClawMassG} g, SF_XY 1.23 FAIL) evolves into Gen 2 (${S.organEvolution.gen2ClawMassG} g, ${S.organEvolution.gen2PrintMin} min, ${S.organEvolution.gen2WrapDeg}° wrap, SF_XY 4.61 / SF_Z 2.05 PASS).`,
+          id: "base",
+          src: "/h1a/a_05_base34.jpg",
+          label: "Base",
+          title: "X-omni wheeled base & spine column",
+          alt: "RWC-H1A four-wheel omni base CAD render",
+          caption:
+            "Four Ø100 mm double-row omni wheels with compliant TPU 95A ring struts and the widened dual-6806-2RS wheel bay (+19 mm track radius). CAD render; PDF drawings take precedence.",
           notes: [
-            "Continuous 1.15 mm sinusoidal inner waves replace harsh sawteeth, cutting Gen 2 print time by 13.1 min to 43.8 min.",
-            "Tapered 3.8 mm crescent spine achieves 4.61× XY safety factor and 2.05× Z-layer safety factor under 10 N load.",
-            "Compare both Gen 2 and Gen 1 claws live in Tab 3 of the 3D Simulation Theater above.",
+            "±2° rear rocker beam keeps wheel contact; TPU straight struts absorb twist.",
+            "Single central waist H-port atop the ribbed 150 mm 2020 spine core.",
+            "Four dedicated wheel-servo cables fan out in parallel from the base sub-board.",
+          ],
+        },
+        {
+          id: "head",
+          src: "/h1a/a_10_head34.jpg",
+          label: "Head",
+          title: "2-DOF head & swappable front shell",
+          alt: "RWC-H1A head close-up CAD render showing visor and neck mount",
+          caption: "Shared rear shell, inner frame, display, audio, and camera across all four faces.",
+          notes: [
+            "2-DOF neck: ±90° yaw, ±35° pitch, mounted on core port 0.",
+            "2.8″ ESP32-S3 LCD (320×240 logical landscape) behind a cold-bent 0.5 mm PC visor.",
+            "Two bottom M3 screws swap the front face shell without disturbing electronics.",
           ],
         },
       ],
@@ -530,10 +504,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       heading: "Swappable modules & kits",
       intro:
         "One shared modular platform accepts four interchangeable face shells, multiple wrist effectors, and low-cost printable accessories. Optional kits are excluded from the main BOM.",
-      facesHeading: "RWC-ORB S1 & H1A Swappable Shells (F0–F3)",
-      facesNote: "RWC-ORB S1 folds a 5-DOF arm inside a serene Ø200 mm shell; H1A baseline supports four M3-swappable head shells (F0–F3).",
-      facesCaption: `CAD Render · Unprinted — RWC-ORB S1 unfolded active reach (${S.orbS1.activeReachMm} mm, ${S.orbS1.shoulderTorquePct}% STS3215 stall, SF_tip ${S.orbS1.tippingSf}) with 0.00 g-support printable shells.`,
-      facesAlt: "RWC-ORB S1 unfolded desktop sphere with 5-DOF arm and smooth Gen 2 crescent claw grasping smoked glass — CAD Render · Unprinted",
+      facesHeading: "Face shells (F0–F3)",
+      facesNote: "Swap with two M3 screws, then run rwc face-type to update display safe-area layout.",
+      facesCaption: "Left to right: F3 open, F2 privacy, F1 full-screen, F0 standard.",
+      facesAlt: "Four RWC-H1A interchangeable face shells lined up: F3 open, F2 privacy, F1 full-screen, F0 standard",
       faces: [
         {
           code: "F0",
@@ -560,10 +534,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           summary: `No visor for development; full LCD + open lens (${S.optionKits.f3Hours} h print).`,
         },
       ],
-      handsHeading: "Hands & printable organ primitives",
-      handsNote: "H1A wrists use 1-Wire DS28E07 magnetic-latched ports; Track 1 organ-compiler adds a zero-magnet 3D-printable 5-primitive tool kit.",
-      handsCaption: `CAD Render · Unprinted — Smooth sculptural modular tool kit (hardware/organ-compiler/): ${S.organEvolution.wristDockMassG} g capsule dock, ${S.organEvolution.fitCouponMassG} g pill coupon, and ${S.organEvolution.primitivesCount} smooth primitives (0.00 g PrusaSlicer support).`,
-      handsAlt: "CAD render lineup of the smooth capsule SO-101 quick-change wrist dock, pill fit coupon, and 5 sculptural 3D-printable organ primitives — CAD Render · Unprinted",
+      handsHeading: "Hands & wrist tools",
+      handsNote: "Auto-identified via 1-Wire DS28E07 chip on the magnetic, mechanically latched wrist port.",
+      handsCaption: "Left to right: P1 hard fingertips, P1 soft fin-ray fingertips, V1 suction hand, T1 stylus.",
+      handsAlt: "Four RWC-H1A wrist effectors: P1 hard gripper, P1 soft gripper, V1 suction hand, and T1 stylus",
       hands: [
         {
           code: "P1",
@@ -590,10 +564,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           summary: `Passive spring-loaded capacitive tip, 6 mm stroke, 1–3 N force (${S.optionKits.t1Hours} h print).`,
         },
       ],
-      comboCaption: `CAD Render · Unprinted — Exploded capsule assembly: ${S.organEvolution.dovetailAngleDeg}° dovetail, dual Ø16/Ø12 mm BCD M2 bolts, ${S.organEvolution.wristDockMassG} g dock, ${S.organEvolution.gen2ClawMassG} g Gen 2 crescent (${S.organEvolution.gen2PrintMin} min, ${S.organEvolution.gen2WrapDeg}° wrap), and ${S.organEvolution.fitCouponMassG} g pill coupon.`,
-      comboAlt: "Exploded CAD render showing the warm-titanium STS3215 horn, four M2 bolts, smooth capsule wrist dock, scalloped Gen 2 crescent claw, and 2.08 g pill fit coupon — CAD Render · Unprinted",
+      comboCaption: "Mixed build: F1 full-screen face, right P1 gripper, left V1 suction hand.",
+      comboAlt: "RWC-H1A fitted with F1 full-screen face, right P1 gripper, and left V1 suction hand",
       comboNote:
-        "Zero loose magnets (16 CFR Part 1262 eliminated) and 0.000 mm³ 3D boolean interference across 8 assembly pairs. Rendered 1:1 from watertight printable STLs — unprinted draft.",
+        "Both wrist ports are symmetric. Mix any two tools freely — swapping updates the agent’s active tool list automatically once re-seated and verified.",
       kitsHeading: "Optional printable kits",
       kitsQualifier: "Excluded from main BOM · unprinted drafts · est.",
       kits: [
@@ -776,32 +750,35 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkModels: "URDF / Menagerie",
       organLoop: {
         title: "AI Physical-Organ Evolution Loop",
-        badge: "Rev 1.1 Smooth Pure-3DP · Zero loose magnets · Offline-verified only",
+        badge: "Pure-3DP · Zero loose magnets · Offline-verified only",
         lead: `Closed-loop design pipeline: measure targets on an ISO A4 ArUco mat, compile a smooth sculptural zero-magnet SO-101 capsule wrist dock & ${S.organEvolution.primitivesCount} mechanical primitives (${S.organEvolution.dovetailAngleDeg}° dovetail + flush XY snap latch, eliminating 16 CFR Part 1262 magnet risk), slice & gate prints via pure-stdlib rwc-print MCP (mandatory human bed_cleared_confirmed, <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min / 0.00 g support), log rwc.organ_trial.v1 telemetry from rwc-pilot --profile so101, and evolve Gen 1 -> Gen 2 across ${S.organEvolution.failureModesCount} failure modes. Verified offline via simulated printer, synthetic trials & PrusaSlicer only; zero physical prints or grasps yet.`,
-        commandLabel: "Offline Gen 1 -> Gen 2 evolution & safe printer-gate demo (zero hardware)",
-        gallery: [
+        renderBadge: "CAD Render · Unprinted",
+        renders: [
           {
             src: "/organ-compiler/organ_hero_mated.jpg",
-            alt: "Smooth sculptural CAD render of the capsule SO-101 wrist dock mated with the tapered scalloped Gen 2 claw gripping a 66 mm cylinder — CAD Render · Unprinted",
-            label: "Capsule Wrist Dock + Tapered Scalloped Gen 2",
-            tag: "CAD Render · Unprinted",
-            caption: `1:1 printable STL render: ${S.organEvolution.wristDockMassG} g capsule dock + ${S.organEvolution.gen2ClawMassG} g Gen 2 crescent (${S.organEvolution.gen2PrintMin} min, ${S.organEvolution.gen2WrapDeg}° wrap, 0.00 g support, ${S.organEvolution.glbSizeKb} KB .glb).`,
-            aspect: "16/10",
+            alt: "Smooth volcanic-charcoal SO-101 capsule wrist dock mated with Gen 2 scalloped crescent can claw — CAD Render · Unprinted",
+            label: "Mated Capsule Dock + Gen 2",
+            caption: `${S.organEvolution.wristDockMassG.toFixed(2)} g dock + ${S.organEvolution.gen2ClawMassG.toFixed(2)} g Gen 2 crescent (${S.organEvolution.gen2ClawMinutes} min · 0.00 g support)`,
           },
           {
             src: "/organ-compiler/organ_gen1_vs_gen2.jpg",
-            alt: "Side-by-side smooth sculptural CAD render comparing Gen 1 smooth baseline claw against Gen 2 tapered scalloped crescent claw — CAD Render · Unprinted",
-            label: "Gen 1 Baseline vs Gen 2 Scalloped Diff",
-            tag: "CAD Render · Unprinted",
-            caption: `Gen 1 (${S.organEvolution.gen1ClawMassG} g smooth, SF_XY 1.23 @ 10 N FAIL) -> Gen 2 (${S.organEvolution.gen2ClawMassG} g, ${S.organEvolution.gen2PrintMin} min, 1.15 mm sinusoidal waves, ${S.organEvolution.gen2WrapDeg}° wrap, SF_XY 4.61 / SF_Z 2.05 PASS).`,
-            aspect: "16/9",
+            alt: "Gen 1 smooth baseline claw versus Gen 2 tapered 112-degree scalloped crescent claw — CAD Render · Unprinted",
+            label: "Gen 1 -> Gen 2 Evolution",
+            caption: `Gen 1 (${S.organEvolution.gen1ClawMassG.toFixed(2)} g smooth) -> Gen 2 (${S.organEvolution.gen2ClawMassG.toFixed(2)} g · ${S.organEvolution.gen2WrapDeg}° sinusoidal wrap · 0.000000 mm³ clearance)`,
+          },
+          {
+            src: "/organ-compiler/organ_exploded_cmf.jpg",
+            alt: "Exploded CMF view of STS3215 warm-titanium horn, four M2 screws, capsule wrist dock, fit coupon, and Gen 2 claw — CAD Render · Unprinted",
+            label: "Exploded 39.8° Dovetail & Fit Coupon",
+            caption: `${S.organEvolution.fitCouponMassG.toFixed(2)} g fit coupon (${S.organEvolution.fitCouponMinutes} min) · 4× M2 · zero loose magnets · ${S.organEvolution.glbSizeKb} KB .glb`,
           },
         ],
+        commandLabel: "Offline Gen 1 -> Gen 2 evolution & safe printer-gate demo (zero hardware)",
         stages: [
           {
             step: "01 · Compile",
             title: "hardware/organ-compiler/",
-            detail: `Zero-magnet STS3215 capsule dock (${S.organEvolution.wristDockMassG} g), ${S.organEvolution.fitCouponMassG} g pill coupon (${S.organEvolution.fitCouponMinutes} min), ${S.organEvolution.primitivesCount} smooth primitives, Gen 1 (${S.organEvolution.gen1ClawMassG} g) -> Gen 2 (${S.organEvolution.gen2ClawMassG} g / ${S.organEvolution.gen2PrintMin} min, ${S.organEvolution.gen2WrapDeg}° wrap) scalloped claws (0.00 g support, 0.000 mm³ interference, ${S.organEvolution.glbSizeKb} KB .glb), and A4 ArUco mat.`,
+            detail: `Smooth zero-magnet STS3215 capsule wrist dock (${S.organEvolution.wristDockMassG.toFixed(2)} g), ${S.organEvolution.fitCouponMassG.toFixed(2)} g fit coupon (${S.organEvolution.fitCouponMinutes} min), ${S.organEvolution.primitivesCount} primitives, Gen 1 (${S.organEvolution.gen1ClawMassG.toFixed(2)} g) -> Gen 2 (${S.organEvolution.gen2ClawMassG.toFixed(2)} g / ${S.organEvolution.gen2ClawMinutes} min, ${S.organEvolution.gen2WrapDeg}° scalloped crescent) can claws (0.00 g support, 0.000000 mm³ interference, ${S.organEvolution.glbSizeKb} KB .glb), and A4 ArUco mat.`,
           },
           {
             step: "02 · Safe Print Gate",
@@ -816,8 +793,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         ],
         linkCompiler: "hardware/organ-compiler",
         linkLoop: "software/organ-loop",
-        linkGlb: `organ_mated_assembly.glb (${S.organEvolution.glbSizeKb} KB)`,
         linkPilot: "software/rust-pilot",
+        linkGlb: `${S.organEvolution.glbSizeKb} KB .glb`,
+        linkCmf: "RWC-ID-CMF-001",
         linkStage0a: "STAGE0A_SHOPPING_AND_TEST_PACK.md",
       },
       ladderHeading: "Progressive entry ladder",
@@ -950,17 +928,15 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           showCommand: true,
         },
         {
-          name: "RWC-ORB S1, Organ Compiler & Evolution Loop",
-          path: "hardware/{orb-s1,organ-compiler,render-studio}/ · software/organ-loop/",
+          name: "Physical-Organ Compiler & Evolution Loop",
+          path: "hardware/organ-compiler/ · software/organ-loop/",
           license: "CERN-OHL-W-2.0 / Apache-2.0",
-          description: `Flagship RWC-ORB S1 Ø${S.orbS1.sphereDiamMm} mm sphere-foldable desktop AI body (4 PrusaSlicer 0.00 g-support STLs, 0.000000 mm³ 16-pair containment, ${S.orbS1.shoulderTorquePct}% torque, SF_tip ${S.orbS1.tippingSf}, browser fold & G-code sim JSONs), Rev 1.1 smooth-curvature CMF (RWC-ID-CMF-001) & Blender studio (hardware/render-studio/), smooth zero-magnet SO-101 capsule dock (${S.organEvolution.wristDockMassG} g, ${S.organEvolution.dovetailAngleDeg}° dovetail + flush XY latch), ${S.organEvolution.fitCouponMassG} g pill coupon, ${S.organEvolution.primitivesCount} primitives, Gen 1 (${S.organEvolution.gen1ClawMassG} g) -> Gen 2 (${S.organEvolution.gen2ClawMassG} g / ${S.organEvolution.gen2PrintMin} min, ${S.organEvolution.glbSizeKb} KB .glb), A4 ArUco mat, pure-stdlib rwc-print MCP (unbypassable bed_cleared_confirmed & <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min gate), and ${S.organEvolution.failureModesCount}-mode failure-to-Gen2 evolution (plus archived H1A ID-v2 exploratory study). Offline-verified only; zero physical prints or grasps yet.`,
-          href: ORB_S1_URL,
+          description: `Pure-3DP zero-magnet smooth sculptural SO-101/STS3215 capsule wrist dock (${S.organEvolution.wristDockMassG.toFixed(2)} g, ${S.organEvolution.dovetailAngleDeg}° dovetail + flush XY snap latch, eliminating 16 CFR Part 1262 magnet hazard), ${S.organEvolution.fitCouponMassG.toFixed(2)} g fit coupon, ${S.organEvolution.primitivesCount} smooth primitives, Gen 1 (${S.organEvolution.gen1ClawMassG.toFixed(2)} g) -> Gen 2 (${S.organEvolution.gen2ClawMassG.toFixed(2)} g / ${S.organEvolution.gen2ClawMinutes} min, ${S.organEvolution.gen2WrapDeg}° scalloped crescent) can claws (0.00 g support, 0.000000 mm³ interference, ${S.organEvolution.glbSizeKb} KB .glb), A4 ArUco mat, pure-stdlib rwc-print MCP (unbypassable bed_cleared_confirmed & <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} min gate), and ${S.organEvolution.failureModesCount}-mode failure-to-Gen2 evolution. Offline-verified only; zero physical prints or grasps yet.`,
+          href: ORGAN_COMPILER_URL,
           secondaryLinks: [
-            { label: "hardware/organ-compiler", href: ORGAN_COMPILER_URL },
             { label: "software/organ-loop", href: ORGAN_LOOP_URL },
             { label: "RWC-ID-CMF-001", href: ID_CMF_SPEC_URL },
-            { label: "hardware/render-studio", href: RENDER_STUDIO_URL },
-            { label: "archived id-v2/", href: H1A_ID_V2_URL },
+            { label: `${S.organEvolution.glbSizeKb} KB .glb`, href: ORGAN_COMPILER_GLB_URL },
           ],
         },
         {
@@ -1045,7 +1021,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `Published 4-platform ${S.software.rustPilotReleaseTag} archives (${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB, compiled without --features serial) plus main closing all 3 audit defects (${S.software.rustPilotMainHeadlessSerialMiB} / ${S.software.rustPilotMainGuiSerialMiB} MiB w/ --features serial, isolated ${S.software.rustPilotSo101McpTools}-tool --profile so101 MCP, FeetechLiveController + rwc.organ_trial.v1, ${S.software.rustPilotUnitTestsDefault}/${S.software.rustPilotUnitTests} unit tests, 0 non-test .unwrap()/panic!(), 15 A / 25 A guard), plus hardware/organ-compiler (zero-magnet SO-101 dock, ${S.organEvolution.primitivesCount} primitives, Gen 1 -> Gen 2 claws, A4 ArUco mat), software/organ-loop (safe rwc-print MCP & ${S.organEvolution.failureModesCount}-mode evolution), software/bridges, software/sim-envs/rwc_h1a_env, and stdlib Python rwc_h1a.`,
         `${S.software.firmwareSuitesCount} host-tested C++17 firmware suites (h-core w/ 15 A / 25 A guard, head-display, hand-v1, guard-board) plus live Rust × C++ core_host E2E CI.`,
         `${S.printing.drawingPdfCount} PDF drawings, BOM (${formatInt(S.bom.cablesRows)} active cable kinds / ${formatInt(S.bom.cablesPcs)} pcs), JS-001, MuJoCo Menagerie split (rwc_h1a.xml + scene.xml + scene_tabletop.xml), Stage-0A ¥450 shopping & 10-min brake-test pack (STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py), RWC-H1A-POWER-001 (${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh), ${S.optionKits.k2Code} zeroing jig (0.00 g support, ${S.optionKits.k2RssDeg}° RSS), bumper-ring/, and CONVENTIONS-001.`,
-        `Flagship RWC-ORB S1 (hardware/orb-s1/: 4 PrusaSlicer 2.9.4 0.00 g-support STLs, 16-pair 0.000000 mm³ containment, 23.1% torque, SF_tip 2.52, browser fold & G-code sim JSONs), STL/DXF files under ${S.releaseTag} (MANIFEST.md), Rev 1.1 CMF spec (docs/design/RWC-ID-CMF-001.md), Blender studio (hardware/render-studio/), SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, plugins/antigravity/, /llms.txt + /llms-full.txt, and ${S.contribute.openAgentTasksCount} scoped open tasks (${S.contribute.offlineTasksCount} offline + ${S.contribute.physicalTasksCount} physical) in AGENT_TASKS.json.`,
+        `STL/DXF files and generator scripts under ${S.releaseTag} (MANIFEST.md), plus SENSE-001, STATUS-001, TRADEOFF-001, BRINGUP-001, one-command scripts/agent_pr_gate.py, plugins/antigravity/, /llms.txt + /llms-full.txt, and ${S.contribute.openAgentTasksCount} scoped open tasks (${S.contribute.offlineTasksCount} offline + ${S.contribute.physicalTasksCount} physical) in AGENT_TASKS.json.`,
         `Swappable face shells (F0–F3), wrist modules (P1, V1, T1), 6 optional printable kits (G1, J1, K1, W-SHIM, M1, 04-505), two 1U magnetic reference modules — env-sense-1u (${S.modularRef.envSenseCode}, ${S.modularRef.envSenseMassG} g, ${formatRmb(S.modularRef.envSenseBomRmb)}, KiCad 10 ERC/DRC PoC) & tof-prox-1u (${S.modularRef.tofProxCode}, VL53L4CD, ${S.modularRef.tofProxMassG} g, ${formatRmb(S.modularRef.tofProxBomRmb)}, ${S.modularRef.tofProxEepromBytes} B IRQ) — and 3D-printable taste-module enclosure (${S.modularRef.tasteMassG} g PETG, 0.00 g support, ${S.modularRef.tasteInterferenceMm3} mm³ interference).`,
       ],
       missingHeading: "Not done yet / open physical risks",
@@ -1055,7 +1031,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `Continuous arm payload (TRADEOFF-001): baseline all-posture ceiling calculates to ${S.bounds.baselineContArmCeilingG} g (hitting 1.5×/5 s auto-retract across 5/5 postures at 150 g) — adopt the A1+A2 upgrade (0.8 N·m shoulder spring + dual-elbow STS3250, ≤ ${S.bounds.a1a2MaxLoadRatio}×) or downgrade continuous rating to ≤ 40 g.`,
         `Chassis & thermal bounds: unpowered slope roll-away risk > ${S.bounds.slopeRollAwayDeg}° until ST3215 backdrive torque is measured; ${S.bounds.maxThresholdMm} mm max threshold (< ${S.bounds.thresholdRefMm} mm); half-blocked natural convection reaches ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C (entering PETG Tg ${S.bounds.petgTgRangeC}).`,
         `All 4 firmware suites, Python host, bridges, sim-envs, software/organ-loop, and Rust Pilot (published ${S.software.rustPilotReleaseTag} binaries omit --features serial; main enables --features serial, isolated ${S.software.rustPilotSo101McpTools}-tool SO-101 MCP, and FeetechLiveController) have been verified in host simulation, virtual Feetech bus, PTY loopback, or offline dry-run only — physical desk servo, physical 3D print, and physical arm grasp tests are still pending (hardware ports remain locked without --mode hardware-armed).`,
-        `${S.bom.estimatedPct.toFixed(1)}% of the H1A BOM is estimated (excl. NRE, MOQ, shipping, plus unpriced E-STOP button, 4 perception boards, bumper switches, and 3× USB hubs); ${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) await STEP/physical check; no safety certification; all RWC-ORB S1 & organ-compiler images and 3D browser simulations are unprinted CAD/G-code renders (PDF drawings & STL geometry take precedence).`,
+        `${S.bom.estimatedPct.toFixed(1)}% of the BOM is estimated (excl. NRE, MOQ, shipping, plus unpriced E-STOP button, 4 perception boards, bumper switches, and 3× USB hubs); ${S.bom.hardwarePendingHoleRows} fastener entries (${S.bom.hardwarePendingHolePcs} pcs) await STEP/physical check; no safety certification; all images are CAD renders (PDF drawings take precedence).`,
       ],
       contribute: {
         heading: "Build & contribute — hardware builders & AI agents",
@@ -1122,11 +1098,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         stage0: "Stage-0A ¥450 Pack",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
-        orbS1: "hardware/orb-s1 (RWC-ORB S1)",
         organCompiler: "hardware/organ-compiler",
         organLoop: "software/organ-loop",
-        idV2: "hardware/humanoid-a/id-v2 (archived)",
-        cmfSpec: "RWC-ID-CMF-001 (Rev 1.1 CMF)",
         bridges: "software/bridges (Dora / ROS 2)",
         protocol: "PR-001 Protocol",
         smellTaste: "1U Modules & Smell/Taste",
@@ -1144,8 +1117,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     navAria: "主导航",
     langAria: "切换语言",
     nav: {
-      sim: "3D 仿真",
-      h1a: "ORB 与 H1A",
+      h1a: "RWC-H1A",
       modules: "模块与套件",
       pilot: "零硬件上手",
       stack: "开放架构",
@@ -1154,82 +1126,54 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     },
     hero: {
       headlineLines: ["由 AI 自主衍生的", "物理形态"],
-      lead: "以 AI 为大脑，以桌面 3D\u00A0打\u2060印与开放模块接口为骨骼与神经，涵盖 Ø200 mm 球体折叠桌面旗舰 RWC-ORB S1、零磁铁器官编译器与轮式人形序列。",
-      leadTail: "全部支持浏览器 60 FPS 真实切片与运动学交互仿真。",
+      lead: "以 AI 为大脑，以桌面 3D\u00A0打\u2060印与开放磁吸接口为骨骼与神经，让机器人的形态不再被工厂模具写死，而是随智能持续演化。",
+      leadTail: "首个整机衍生方案：RWC-H1A 轮式人形。",
       ctaGithub: "访问 GitHub 仓库",
-      ctaSim: "进入 3D 实时仿真",
-      ctaExplore: "查看 ORB S1 与 H1A",
+      ctaExplore: "查看 RWC-H1A",
       ctaDiscussions: "参与讨论",
       statusPill: "持续演进中 · 设计阶段 · 尚无实物样机",
-      statusNote: "全部画面为 CAD 渲染与 PrusaSlicer 2.9.4 真实切片仿真，尚未实体打印，欢迎外部硬件玩家打样实测。",
-      plateLabel: `${S.orbS1.model} · Ø${S.orbS1.sphereDiamMm} mm`,
-      plateNote: "CAD 渲染图 · 未打印 · PrusaSlicer 0.00 g 支撑",
-      heroAlt: "RWC-ORB S1 Ø200 mm 火山炭黑球体折叠桌面 AI 硬件三维渲染图（未打印）",
-      heroStates: [
-        {
-          id: "closed",
-          label: "闭合 Ø200 mm",
-          src: "/orb-s1/orb_closed_sphere.jpg",
-          alt: "RWC-ORB S1 闭合 Ø200 mm 丝绒哑光火山炭黑球体渲染图，含 1.2 mm 暗影分缝与暖钛赤道转轴盖（未打印）",
-          caption: `CAD 渲染图 · 未打印——完整 Ø${S.orbS1.sphereDiamMm} mm 火山炭黑球体（${S.orbS1.seamGapMm} mm 分缝，${S.orbS1.containmentPairs} 组 3D 布尔收容严格 0.000000 mm³，R <= ${S.orbS1.maxFoldedRadiusMm} mm）。`,
-        },
-        {
-          id: "mid",
-          label: "中段展开",
-          src: "/orb-s1/orb_unfolding_mid.jpg",
-          alt: "RWC-ORB S1 中段展开态渲染图，双半球瓣沿缎面暖钛转轴对称打开 115 度（未打印）",
-          caption: `CAD 渲染图 · 未打印——两片 0.00 g 支撑球瓣沿缎面暖钛赤道转轴对称展开 ${S.orbS1.shellOpenDeg}°，五自由度 STS3215 胶囊臂平稳升起。`,
-        },
-        {
-          id: "open",
-          label: "展开工作态",
-          src: "/orb-s1/orb_open_active.jpg",
-          alt: "RWC-ORB S1 完全展开工作态渲染图，五自由度机械臂前伸 232.5 mm 并以顺滑 Gen 2 新月爪抱合玻璃杯（未打印）",
-          caption: `CAD 渲染图 · 未打印——${S.orbS1.activeReachMm} mm 有效前伸（150 g 负载占 STS3215 堵转 ${S.orbS1.shoulderTorquePct}%、抗倾覆 ${S.orbS1.tippingSf}），原生对接顺滑 Gen 2 新月爪。`,
-        },
-      ],
+      statusNote: "开放硬件设计稿：尚无实物样机与制板，欢迎外部硬件玩家打样实测。",
+      plateLabel: S.model,
+      plateNote: "轮式人形 · CAD 渲染图",
+      heroAlt: "RWC-H1A 轮式人形机器人斜前视三维渲染图",
       ledger: [
         {
-          label: "RWC-ORB S1 球体",
-          value: `Ø${S.orbS1.sphereDiamMm} mm`,
-          note: `${S.orbS1.activeReachMm} mm 前伸 · ${S.orbS1.shoulderTorquePct}% 力矩 · SF ${S.orbS1.tippingSf}`,
+          label: "整机高度",
+          value: `${S.dimensionsMm.height} mm`,
+          note: `宽 × 深 ${S.dimensionsMm.width} × ${S.dimensionsMm.depth} mm`,
         },
         {
-          label: "收容与切片支撑",
-          value: "0.00 g · 0.000 mm³",
-          note: `${S.orbS1.containmentPairs} 组布尔校验 · PrusaSlicer 2.9.4`,
+          label: "估算质量",
+          value: `约 ${S.mass.totalKgRounded.toFixed(1)} kg`,
+          note: `计算值 ${formatInt(S.mass.totalG)} g`,
         },
         {
-          label: "RWC-H1A 整机基线",
-          value: `${S.dimensionsMm.height} mm · ${S.kinematics.totalServos} 舵机`,
+          label: "执行器",
+          value: `${S.kinematics.totalServos} 只舵机`,
           note: `双臂 ${S.kinematics.armCount}×${S.kinematics.armDofPerSide} · ${S.kinematics.gripperServos} 夹爪 · 颈 ${S.kinematics.neckDof} · ${S.kinematics.omniWheels} 轮`,
         },
         {
           label: "边际 BOM 估价",
-          value: `${formatRmb(S.bom.totalRmb)}（H1A）`,
-          note: `ORB S1 约 $${S.orbS1.estBomUsd} · 不含 NRE 与感知板`,
+          value: formatRmb(S.bom.totalRmb),
+          note: "不含 NRE、急停与感知板",
         },
       ],
     },
     showcase: {
-      heading: "RWC-ORB S1 与 RWC-H1A",
+      heading: "RWC-H1A",
       intro:
-        "从休眠时凝练为 Ø200 mm 完整哑光球体的桌面旗舰 RWC-ORB S1、顺滑零磁铁物理器官编译器，到全形态轮式人形序列 RWC-H1A——全系面向桌面 FDM 0.00 g 零支撑打印并在制板/打印前完成数学与切片验证。",
-      tablistAria: "RWC-ORB S1 与器官编译器渲染视角切换",
+        "基于共享 H1 模块核心打造的轮式人形 A 版设计，外覆可 3D 打印的骨架外壳。6 个带机械锁板的磁吸 H 型接口连接头部、双臂、腕部末端与四轮全向底盘。",
+      tablistAria: "RWC-H1A 渲染视角切换",
       prevAria: "上一个视角",
       nextAria: "下一个视角",
       renderDisclaimer:
-        "CAD 渲染图 · 未打印：由 hardware/orb-s1/ 与 hardware/organ-compiler/ 真实水密可打印 STL 1:1 渲染（PrusaSlicer 2.9.4 自动支撑均 0.00 g）。尚未实体打印或台架实测，结构尺寸以工程图 PDF 与 STL 为准。",
+        "整机与底盘渲染图已更新为加宽后的双 6806-2RS 轮舱（轮心半径 +19 mm）；上半身、头部、面部与手部视图仅展示对应局部组件。均为 CAD 渲染图，非实物照片；以工程图 PDF 为准。",
       downloadHeading: "源文件",
-      downloadRelease: `H1A STL/DXF 与脚本（${S.releaseTag}）`,
-      downloadDrawings: `查看 ${S.printing.drawingPdfCount} 张 H1A 工程图 PDF`,
-      downloadElectronics: `H1A 电路板（${S.electronics.schematicPdfCount} PDF · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} 板框）`,
+      downloadRelease: `STL/DXF 与生成脚本（${S.releaseTag}）`,
+      downloadDrawings: `查看 ${S.printing.drawingPdfCount} 张工程图 PDF`,
+      downloadElectronics: `电路板（${S.electronics.schematicPdfCount} PDF · ${S.electronics.routedPcbPocCount} PoC · ${S.electronics.unroutedPcbTemplatesCount} 板框）`,
       downloadHarness: "针到针线束表（HARNESS-001）",
       downloadManifest: "发布清单（MANIFEST.md）",
-      downloadOrbS1: "RWC-ORB S1 球体旗舰（hardware/orb-s1/）",
-      downloadIdV2: "归档 H1A ID-v2 探索稿（id-v2/）",
-      downloadCmfSpec: "Rev 1.1 CMF 规范（RWC-ID-CMF-001）",
-      downloadRenderStudio: "Blender 渲染工作室（render-studio/）",
       specsHeading: "核心规格",
       specsQualifier: "全部为估算 / 计算值 · 未经真机测试",
       specsFootnote:
@@ -1288,68 +1232,82 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ],
       views: [
         {
-          id: "orb-closed",
-          src: "/orb-s1/orb_closed_sphere.jpg",
-          label: "闭合球体",
-          title: "RWC-ORB S1 · 闭合 Ø200 mm 球体",
-          alt: "RWC-ORB S1 闭合 Ø200 mm 火山炭黑球体渲染图，含 1.2 mm 暗影分缝与暖钛转轴盖（未打印）",
-          caption: `CAD 渲染图 · 未打印——完整 Ø${S.orbS1.sphereDiamMm} mm 哑光火山炭黑球体（${S.orbS1.seamGapMm} mm 分缝、Ø${S.orbS1.footDiamMm} mm 承重足环与极细暖琥珀光学带）。`,
+          id: "hero",
+          src: "/h1a/a_00_hero.jpg",
+          label: "总览",
+          title: "整机装配 · 展示姿态",
+          alt: "RWC-H1A 整机展示姿态渲染图",
+          caption: "标配 F0 标准面罩、双 P1 平行夹爪与四轮 X 形全向底盘。",
           notes: [
-            `16 组三维布尔球内收容严格为 0.000000 mm³，闭合态所有内部组件最大半径 R <= ${S.orbS1.maxFoldedRadiusMm} mm（上限 ${S.orbS1.packRadiusLimitMm} mm）。`,
-            `下球壳（${S.orbS1.baseMassG} g）与双上球瓣（单片 ${S.orbS1.petalMassG} g）在 PrusaSlicer 2.9.4 中全部实现 0.00 g 自动支撑。`,
-            `内置 ${S.orbS1.ballastRingG} g 激光切割环形钢配重稳固 Ø${S.orbS1.footDiamMm} mm 承重底面（整机估算 BOM 约 $${S.orbS1.estBomUsd}）。`,
+            "骨白色 PETG 镂空骨架外壳，内挂两根 2020 黑色阳极氧化铝型材导轨。",
+            "青绿色滑扣标记所有可快拆 H 型承力接口位置。",
+            "前胸 1.0 mm 烟色 PC 窗保护内部计算与主控舱。",
           ],
         },
         {
-          id: "orb-mid",
-          src: "/orb-s1/orb_unfolding_mid.jpg",
-          label: "中段展开",
-          title: "双半球瓣对称展开 115°",
-          alt: "RWC-ORB S1 中段展开态渲染图，双半球瓣沿缎面暖钛赤道转轴对称开启（未打印）",
-          caption: `CAD 渲染图 · 未打印——对称哑光球瓣沿缎面暖钛赤道枢轴开启 ${S.orbS1.shellOpenDeg}°，五自由度胶囊臂自球心升起。`,
+          id: "front34",
+          src: "/h1a/a_01_front34.jpg",
+          label: "前斜 3/4",
+          title: "前斜四分之三视角",
+          alt: "RWC-H1A 前斜四分之三渲染图",
+          caption: "双肩采用同一口位编码，左右五自由度机械臂可互换。",
           notes: [
-            "严格遵循 RWC-ID-CMF-001 Rev 1.1 连续顺滑大曲率美学（R >= 5 mm），零生硬方块装甲、零装饰贴纸。",
-            `胶囊连杆（L1 ${S.orbS1.link1MassG} g + L2 ${S.orbS1.link2MassG} g）平贴热床打印，沿高强度 XY 丝路承载主弯矩。`,
-            "闭合（0°）与完全展开（115°）两态全部通过 16 组 3D 布尔零碰撞证明。",
+            "肩俯仰 S1 默认 STS3250（峰值 50 kg·cm），S2–S5 使用 ST3215（30 kg·cm）。",
+            "每只腕部内置 H 型子口及一颗 OV2735 2MP USB 摄像头。",
+            "标配 P1 平行夹爪带 RWC-FT1 无工具快换硬指尖。",
           ],
         },
         {
-          id: "orb-open",
-          src: "/orb-s1/orb_open_active.jpg",
-          label: "展开工作态",
-          title: "五自由度有效前伸与抱合",
-          alt: "RWC-ORB S1 完全展开工作态渲染图，五自由度机械臂前伸 232.5 mm 并搭载 Gen 2 新月爪（未打印）",
-          caption: `CAD 渲染图 · 未打印——${S.orbS1.activeReachMm} mm 有效前伸（最劣 ${S.orbS1.worstReachMm} mm），肩力矩占 STS3215 堵转 ${S.orbS1.shoulderTorquePct}%，静态抗倾覆 SF_tip = ${S.orbS1.tippingSf}。`,
+          id: "rear34",
+          src: "/h1a/a_02_rear34.jpg",
+          label: "后斜 3/4",
+          title: "背部脊条、急停与电池舱",
+          alt: "RWC-H1A 后斜渲染图，可见红色急停按钮与背部电池抽屉",
+          caption: "安全切断与能源维护入口集中布置在背部脊条。",
           notes: [
-            `150 g 额定负载最劣水平伸展肩力矩 ${S.orbS1.shoulderTorqueWorstNm} N·m，仅占 3.00 N·m 堵转力矩 ${S.orbS1.shoulderTorquePct}%。`,
-            `稳定恢复力矩 1.132 N·m 对比倾覆力矩 0.448 N·m，静态抗倾覆安全系数 SF_tip = ${S.orbS1.tippingSf}（>= 2.20 通过）。`,
-            "末端腕口原生兼容纯 3D 打印零磁铁 hardware/organ-compiler/ 胶囊腕座与顺滑 Gen 2 新月爪。",
+            "顶部双常闭 22 mm 自锁急停按钮，通过两条独立硬件路径切断整机 12 V 供电。",
+            `下方可抽拉电池舱适配 POWER-001 推荐 ${S.electronics.recommendedBatterySpec} 电池组（${S.electronics.recommendedBatteryVoltageV} V / ${S.electronics.recommendedBatteryEnergyWh} Wh）与 DC5521 充电座。`,
+            "电源键旁设有物理确认键，用于配对窗口开启与待办人工确认。",
           ],
         },
         {
-          id: "organ-exploded",
-          src: "/organ-compiler/organ_exploded_cmf.jpg",
-          label: "腕座爆炸图",
-          title: "顺滑胶囊腕座与 39.8° 燕尾快换",
-          alt: "顺滑胶囊腕座、4 颗 M2 螺钉、暖钛 STS3215 舵盘、波浪 Gen 2 新月爪与 2.08 g 试打片爆炸图（未打印）",
-          caption: `CAD 渲染图 · 未打印——顺滑胶囊腕座（${S.organEvolution.wristDockMassG} g）、${S.organEvolution.fitCouponMassG} g 试打片、双 Ø16/Ø12 mm 沉头 M2 螺钉与单枚朱砂红基准点。`,
+          id: "upper",
+          src: "/h1a/a_08_upper34.jpg",
+          label: "上半身",
+          title: "躯干外骨与双臂细节",
+          alt: "RWC-H1A 上半身特写渲染图",
+          caption: "展示胸框、锁骨拱梁与腕部 P1 夹爪结构。",
           notes: [
-            "全程零松散磁铁（规避 16 CFR Part 1262）：齐平 XY 悬臂卡扣挠曲 +1.60 mm 回弹锁止（推入 4.6 N、拔出 34.3 N）。",
-            "重设计的 4 件 STL 均通过 PrusaSlicer 2.9.4 0.00 g 自动支撑与 8 组 0.000000 mm³ 布尔零干涉校验。",
-            `仓库附带 ${S.organEvolution.glbSizeKb} KB 轻量 .glb 与真实切片/装配浏览器仿真数据。`,
+            "胸腔内置树莓派 5（4 GB）与四口核心板 H 版。",
+            "颈、肩、腕 H 型接口由 304 不锈钢锁板承重，磁铁仅辅助对准。",
+            "P1 夹爪开口 0–56 mm，每只内置 2 kg 称重传感器。",
           ],
         },
         {
-          id: "organ-diff",
-          src: "/organ-compiler/organ_gen1_vs_gen2.jpg",
-          label: "Gen 1 对比 Gen 2",
-          title: "渐缩波浪新月夹爪演化对比",
-          alt: "并排渲染对比图：Gen 1 平滑基线夹爪与 Gen 2 渐缩波浪新月夹爪（未打印）",
-          caption: `CAD 渲染图 · 未打印——Gen 1（${S.organEvolution.gen1ClawMassG} g，SF_XY 1.23 不通过）进化为 Gen 2（${S.organEvolution.gen2ClawMassG} g、${S.organEvolution.gen2PrintMin} 分钟、${S.organEvolution.gen2WrapDeg}° 包角，SF_XY 4.61 / SF_Z 2.05 通过）。`,
+          id: "base",
+          src: "/h1a/a_05_base34.jpg",
+          label: "底盘",
+          title: "四轮全向底盘与腰椎柱",
+          alt: "RWC-H1A 四轮全向底盘渲染图",
+          caption:
+            "四只 Φ100 mm 双排全向轮配合 TPU 95A 柔性侧环梁直杆，已体现加宽后的双 6806-2RS 轮舱（轮心半径 +19 mm）。CAD 渲染图；以工程图 PDF 为准。",
           notes: [
-            "连续 1.15 mm 正弦防滑波纹替代尖锐锯齿，适配 0.4 mm 喷嘴并较旧版节省 13.1 分钟打印时间至 43.8 分钟。",
-            "连续渐缩 3.8 mm 新月脊在 10 N 载荷下达成 XY 4.61× 与 Z 层间 2.05× 安全系数。",
-            "可在上方 3D 实时仿真剧场第 3 标签页一键对比 Gen 2 与 Gen 1 夹爪装配。",
+            "后摆梁可转 ±2° 保持接地，TPU 95A 直杆弯曲吸收形变。",
+            "150 mm 2020 铝型材腰椎芯顶部集成中央腰口 H 型接口。",
+            "底盘小板提供 4 路并联总线口，四只轮舵机各自独立引线。",
+          ],
+        },
+        {
+          id: "head",
+          src: "/h1a/a_10_head34.jpg",
+          label: "头部",
+          title: "二自由度头部与可换前壳",
+          alt: "RWC-H1A 头部特写渲染图",
+          caption: "四种面部前壳共用同一套后壳、内框、屏幕、摄像头与声卡。",
+          notes: [
+            "颈部二自由度：偏航 ±90°、俯仰 ±35°，接核心板 0 号口。",
+            "2.8 英寸 ESP32-S3 屏（逻辑 320×240 横屏），外覆冷弯 0.5 mm 烟色 PC 面罩。",
+            "拧下下巴 2 颗 M3 螺钉即可换面，无需拆动内部电子件。",
           ],
         },
       ],
@@ -1358,10 +1316,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       heading: "可换模块与选配套件",
       intro:
         "同一套开放核心兼容 4 种可换面部前壳、多种磁吸腕部末端与低成本打印附件。所有选配套件均不计入整机 BOM 合计。",
-      facesHeading: "RWC-ORB S1 与 H1A 可换壳体（F0–F3）",
-      facesNote: "RWC-ORB S1 将五自由度臂折叠收纳于 Ø200 mm 球壳内；H1A 工程基线支持 4 种 M3 可换前壳（F0–F3）。",
-      facesCaption: `CAD 渲染图 · 未打印——RWC-ORB S1 完全展开工作态（${S.orbS1.activeReachMm} mm 前伸、${S.orbS1.shoulderTorquePct}% 堵转力矩、抗倾覆 ${S.orbS1.tippingSf}），全部壳体 0.00 g 零支撑打印。`,
-      facesAlt: "RWC-ORB S1 展开工作态渲染图，五自由度臂携顺滑 Gen 2 新月爪抱合玻璃杯（未打印）",
+      facesHeading: "可换面部（F0–F3）",
+      facesNote: "拆装 2 颗 M3 螺钉即可更换，换后执行 rwc face-type 切换屏幕安全区排版。",
+      facesCaption: "从左至右：F3 开放面、F2 隐私面、F1 全屏面、F0 标准面。",
+      facesAlt: "四种 RWC-H1A 可换面部前壳并排展示：从左至右为 F3、F2、F1、F0",
       faces: [
         {
           code: "F0",
@@ -1388,10 +1346,10 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           summary: `无面罩开发用壳体，屏幕与镜头全开放（打印约 ${S.optionKits.f3Hours} h）。`,
         },
       ],
-      handsHeading: "腕部末端与可打印器官原语",
-      handsNote: "H1A 腕口采用 1-Wire DS28E07 磁吸机械锁；Track 1 器官编译器新增纯 3D 打印零磁铁 5 大原语工具套件。",
-      handsCaption: `CAD 渲染图 · 未打印——顺滑雕塑模块化工具套件（hardware/organ-compiler/）：${S.organEvolution.wristDockMassG} g 胶囊腕座、${S.organEvolution.fitCouponMassG} g 试打片与 ${S.organEvolution.primitivesCount} 大顺滑原语（PrusaSlicer 0.00 g 支撑）。`,
-      handsAlt: "顺滑雕塑 CAD 渲染图：SO-101 胶囊快换腕座、圆润试打片与 5 大可 3D 打印机械器官原语全景（未打印）",
+      handsHeading: "可换手与腕部工具",
+      handsNote: "插上磁吸机械锁腕口后，核心板读取 1-Wire DS28E07 芯片自动识别并校验上电。",
+      handsCaption: "从左至右：P1 硬指尖、P1 软指尖、V1 吸盘手、T1 触控笔。",
+      handsAlt: "四种 RWC-H1A 可换手部末端：P1 硬指、P1 软指、V1 吸盘手、T1 触控笔",
       hands: [
         {
           code: "P1",
@@ -1418,9 +1376,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           summary: `无源弹簧导电笔头，行程 6 mm，按压 1–3 N（打印约 ${S.optionKits.t1Hours} h）。`,
         },
       ],
-      comboCaption: `CAD 渲染图 · 未打印——顺滑胶囊爆炸装配图：${S.organEvolution.dovetailAngleDeg}° 燕尾、双 Ø16/Ø12 mm BCD 沉头 M2 螺钉、${S.organEvolution.wristDockMassG} g 腕座、${S.organEvolution.gen2ClawMassG} g Gen 2 新月爪（${S.organEvolution.gen2PrintMin} 分钟、${S.organEvolution.gen2WrapDeg}° 包角）与 ${S.organEvolution.fitCouponMassG} g 试打片。`,
-      comboAlt: "顺滑胶囊爆炸装配 CAD 渲染图：暖钛 STS3215 金属舵盘、4 颗 M2 螺钉、零磁铁胶囊腕座、波浪 Gen 2 新月爪与 2.08 g 试打片（未打印）",
-      comboNote: "全程零松散磁铁（彻底规避 16 CFR Part 1262），8 组 3D 布尔装配干涉严格为 0.000 mm³；由可打印水密 STL 1:1 渲染，尚未实体打印。",
+      comboCaption: "混装示例：F1 全屏面 + 右手 P1 夹爪 + 左手 V1 吸盘手。",
+      comboAlt: "RWC-H1A 混装配置渲染图：F1 全屏面、右手 P1 夹爪、左手 V1 吸盘手",
+      comboNote: "左右腕口完全对称，可自由混装不同末端；插拔校验完成后，agent 可用工具列表会自动同步更新。",
       kitsHeading: "选配打印套件",
       kitsQualifier: "不计入整机 BOM · 尚未打样实测 · 估价",
       kits: [
@@ -1602,32 +1560,35 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       linkModels: "URDF / Menagerie",
       organLoop: {
         title: "AI 物理器官演化闭环",
-        badge: "Rev 1.1 顺滑纯 3D 打印 · 零松散磁铁 · 仅离线验通",
-        lead: `闭环工具演化设计管线：通过 ISO A4 ArUco 标定垫量测目标物体，用 Rev 1.1 顺滑雕塑零松散磁铁器官编译器（${S.organEvolution.dovetailAngleDeg}° 自支撑燕尾 + 齐平 XY 柔性卡扣，彻底规避 16 CFR Part 1262 强磁风险）生成 SO-101 胶囊腕座与 ${S.organEvolution.primitivesCount} 类组合原语，经纯标准库 rwc-print 安全打印机 MCP（强制人工 bed_cleared_confirmed、<= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟 / 0.00 g 支撑门禁）切片审查，对接 rwc-pilot --profile so101 的 rwc.organ_trial.v1 试抓遥测并按 ${S.organEvolution.failureModesCount} 种物理失效模式演化 Gen 1 -> Gen 2。目前仅在虚拟打印机、合成试抓与本地 PrusaSlicer 离线验通，尚未实体打印或实体抓取。`,
-        commandLabel: "离线 Gen 1 -> Gen 2 演化与安全打印门禁演示（零硬件）",
-        gallery: [
+        badge: "纯 3D 打印 · 零松散磁铁 · 仅离线验通",
+        lead: `闭环工具演化设计管线：通过 ISO A4 ArUco 标定垫量测目标物体，用纯 3D 打印零松散磁铁雕塑器官编译器（${S.organEvolution.dovetailAngleDeg}° 自支撑燕尾 + 齐平弧面 XY 柔性卡扣，彻底规避 16 CFR Part 1262 强磁风险）生成 SO-101 胶囊快换腕座与 ${S.organEvolution.primitivesCount} 类组合原语，经纯标准库 rwc-print 安全打印机 MCP（强制人工 bed_cleared_confirmed、<= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟 / 0.00 g 支撑门禁）切片审查，对接 rwc-pilot --profile so101 的 rwc.organ_trial.v1 试抓遥测并按 ${S.organEvolution.failureModesCount} 种物理失效模式演化 Gen 1 -> Gen 2。目前仅在虚拟打印机、合成试抓与本地 PrusaSlicer 离线验通，尚未实体打印或实体抓取。`,
+        renderBadge: "CAD 渲染 · 尚未实体打印",
+        renders: [
           {
             src: "/organ-compiler/organ_hero_mated.jpg",
-            alt: "顺滑雕塑 CAD 渲染图：SO-101 胶囊快换腕座与渐缩波浪 Gen 2 新月爪装配握持 Ø66 mm 圆柱体（未打印）",
-            label: "胶囊快换腕座 + 渐缩波浪 Gen 2",
-            tag: "CAD 渲染图 · 未打印",
-            caption: `1:1 可打印 STL 渲染：${S.organEvolution.wristDockMassG} g 胶囊腕座 + ${S.organEvolution.gen2ClawMassG} g Gen 2 新月爪（${S.organEvolution.gen2PrintMin} 分钟、${S.organEvolution.gen2WrapDeg}° 包角、0.00 g 支撑、${S.organEvolution.glbSizeKb} KB .glb）。`,
-            aspect: "16/10",
+            alt: "哑光火山炭黑 SO-101 胶囊快换腕座与 Gen 2 波浪新月夹爪装配图（CAD 渲染 · 尚未实体打印）",
+            label: "胶囊快换腕座 + Gen 2 新月爪",
+            caption: `${S.organEvolution.wristDockMassG.toFixed(2)} g 胶囊腕座 + ${S.organEvolution.gen2ClawMassG.toFixed(2)} g Gen 2 新月爪（${S.organEvolution.gen2ClawMinutes} 分钟 · 0.00 g 支撑）`,
           },
           {
             src: "/organ-compiler/organ_gen1_vs_gen2.jpg",
-            alt: "顺滑雕塑并排 CAD 渲染对比图：Gen 1 平滑基线夹爪与 Gen 2 渐缩波浪新月夹爪（未打印）",
-            label: "Gen 1 基线 vs Gen 2 波浪演化",
-            tag: "CAD 渲染图 · 未打印",
-            caption: `Gen 1（${S.organEvolution.gen1ClawMassG} g 平滑、10 N 下 SF_XY 1.23 不通过）-> Gen 2（${S.organEvolution.gen2ClawMassG} g、${S.organEvolution.gen2PrintMin} 分钟、1.15 mm 正弦波纹、${S.organEvolution.gen2WrapDeg}° 包角、SF_XY 4.61 / SF_Z 2.05 通过）。`,
-            aspect: "16/9",
+            alt: "Gen 1 平滑基线夹爪与 Gen 2 渐缩波浪新月夹爪对比图（CAD 渲染 · 尚未实体打印）",
+            label: "Gen 1 -> Gen 2 形态演化",
+            caption: `Gen 1（${S.organEvolution.gen1ClawMassG.toFixed(2)} g 平滑）-> Gen 2（${S.organEvolution.gen2ClawMassG.toFixed(2)} g · ${S.organEvolution.gen2WrapDeg}° 正弦波纹包角 · 0.000000 mm³ 干涉）`,
+          },
+          {
+            src: "/organ-compiler/organ_exploded_cmf.jpg",
+            alt: "STS3215 暖钛舵盘、4 颗 M2 螺钉、胶囊腕座、试打片与 Gen 2 夹爪爆炸 CMF 图（CAD 渲染 · 尚未实体打印）",
+            label: "39.8° 燕尾快换与试打片爆炸图",
+            caption: `${S.organEvolution.fitCouponMassG.toFixed(2)} g 试打片（${S.organEvolution.fitCouponMinutes} 分钟）· 4× M2 · 零松散磁铁 · ${S.organEvolution.glbSizeKb} KB .glb`,
           },
         ],
+        commandLabel: "离线 Gen 1 -> Gen 2 演化与安全打印门禁演示（零硬件）",
         stages: [
           {
             step: "01 · 参数化编译",
             title: "hardware/organ-compiler/",
-            detail: `零磁铁 STS3215 胶囊腕座（${S.organEvolution.wristDockMassG} g）、${S.organEvolution.fitCouponMassG} g 试打测试片（${S.organEvolution.fitCouponMinutes} 分钟）、${S.organEvolution.primitivesCount} 类顺滑原语、Gen 1（${S.organEvolution.gen1ClawMassG} g）-> Gen 2（${S.organEvolution.gen2ClawMassG} g / ${S.organEvolution.gen2PrintMin} 分钟、${S.organEvolution.gen2WrapDeg}° 包角）波浪新月爪（0.00 g 支撑、0.000 mm³ 干涉、${S.organEvolution.glbSizeKb} KB .glb）与 A4 标定垫。`,
+            detail: `零磁铁 STS3215 雕塑胶囊腕座（${S.organEvolution.wristDockMassG.toFixed(2)} g）、${S.organEvolution.fitCouponMassG.toFixed(2)} g 试打测试片（${S.organEvolution.fitCouponMinutes} 分钟）、${S.organEvolution.primitivesCount} 类顺滑原语、Gen 1（${S.organEvolution.gen1ClawMassG.toFixed(2)} g）-> Gen 2（${S.organEvolution.gen2ClawMassG.toFixed(2)} g / ${S.organEvolution.gen2ClawMinutes} 分钟，${S.organEvolution.gen2WrapDeg}° 波浪新月）铝罐夹爪（0.00 g 支撑、0.000000 mm³ 干涉、${S.organEvolution.glbSizeKb} KB .glb）与 A4 标定垫。`,
           },
           {
             step: "02 · 安全打印门禁",
@@ -1642,8 +1603,9 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         ],
         linkCompiler: "hardware/organ-compiler",
         linkLoop: "software/organ-loop",
-        linkGlb: `organ_mated_assembly.glb（${S.organEvolution.glbSizeKb} KB）`,
         linkPilot: "software/rust-pilot",
+        linkGlb: `${S.organEvolution.glbSizeKb} KB .glb`,
+        linkCmf: "RWC-ID-CMF-001",
         linkStage0a: "STAGE0A_SHOPPING_AND_TEST_PACK.md",
       },
       ladderHeading: "四级渐进上手阶梯",
@@ -1776,17 +1738,15 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
           showCommand: true,
         },
         {
-          name: "RWC-ORB S1、器官编译器与演化闭环",
-          path: "hardware/{orb-s1,organ-compiler,render-studio}/ · software/organ-loop/",
+          name: "物理器官编译器与演化闭环",
+          path: "hardware/organ-compiler/ · software/organ-loop/",
           license: "CERN-OHL-W-2.0 / Apache-2.0",
-          description: `桌面旗舰 RWC-ORB S1 Ø${S.orbS1.sphereDiamMm} mm 球体折叠硬件（4 件 PrusaSlicer 0.00 g 支撑 STL、16 组 0.000000 mm³ 球内收容、${S.orbS1.shoulderTorquePct}% 力矩、SF_tip ${S.orbS1.tippingSf} 与浏览器展开/切片仿真数据）、Rev 1.1 顺滑曲率 CMF 规范（RWC-ID-CMF-001）与 Blender 工作室（hardware/render-studio/）、纯 3D 打印零松散磁铁 SO-101 胶囊腕座（${S.organEvolution.wristDockMassG} g、${S.organEvolution.dovetailAngleDeg}° 燕尾 + 齐平 XY 卡扣）、${S.organEvolution.fitCouponMassG} g 试打片、${S.organEvolution.primitivesCount} 类顺滑原语、Gen 1（${S.organEvolution.gen1ClawMassG} g）-> Gen 2（${S.organEvolution.gen2ClawMassG} g / ${S.organEvolution.gen2PrintMin} 分钟、${S.organEvolution.glbSizeKb} KB .glb）、A4 标定垫、纯标准库 rwc-print 安全打印机 MCP（不可绕过 bed_cleared_confirmed 与 <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟门禁）与 ${S.organEvolution.failureModesCount} 种失效模式演化引擎（另归档 H1A ID-v2 探索稿）。仅离线验通，尚未实体打印或抓取。`,
-          href: ORB_S1_URL,
+          description: `纯 3D 打印零松散磁铁雕塑 SO-101/STS3215 胶囊快换腕座（${S.organEvolution.wristDockMassG.toFixed(2)} g，${S.organEvolution.dovetailAngleDeg}° 燕尾 + 齐平 XY 卡扣，规避 16 CFR Part 1262 强磁风险）、${S.organEvolution.fitCouponMassG.toFixed(2)} g 试打片、${S.organEvolution.primitivesCount} 类顺滑原语、Gen 1（${S.organEvolution.gen1ClawMassG.toFixed(2)} g）-> Gen 2（${S.organEvolution.gen2ClawMassG.toFixed(2)} g / ${S.organEvolution.gen2ClawMinutes} 分钟，${S.organEvolution.gen2WrapDeg}° 波浪新月）铝罐夹爪（0.00 g 支撑、0.000000 mm³ 干涉、${S.organEvolution.glbSizeKb} KB .glb）、A4 ArUco 标定垫、纯标准库 rwc-print 安全打印机 MCP（不可绕过 bed_cleared_confirmed 与 <= ${S.organEvolution.printMaxMassG} g / <= ${S.organEvolution.printMaxMinutes} 分钟门禁）与 ${S.organEvolution.failureModesCount} 种失效模式演化引擎。仅离线验通，尚未实体打印或抓取。`,
+          href: ORGAN_COMPILER_URL,
           secondaryLinks: [
-            { label: "hardware/organ-compiler", href: ORGAN_COMPILER_URL },
             { label: "software/organ-loop", href: ORGAN_LOOP_URL },
             { label: "RWC-ID-CMF-001", href: ID_CMF_SPEC_URL },
-            { label: "hardware/render-studio", href: RENDER_STUDIO_URL },
-            { label: "归档 id-v2/", href: H1A_ID_V2_URL },
+            { label: `${S.organEvolution.glbSizeKb} KB .glb`, href: ORGAN_COMPILER_GLB_URL },
           ],
         },
         {
@@ -1871,7 +1831,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `已发布 4 平台 ${S.software.rustPilotReleaseTag} 预编译包（${S.software.rustPilotHeadlessMiB}/${S.software.rustPilotGuiMiB} MiB，未启用 --features serial）以及 main 主干全部 3 项审计缺陷闭环（${S.software.rustPilotMainHeadlessSerialMiB}/${S.software.rustPilotMainGuiSerialMiB} MiB 含 --features serial、独立 ${S.software.rustPilotSo101McpTools} 工具 --profile so101 MCP、FeetechLiveController + rwc.organ_trial.v1、${S.software.rustPilotUnitTestsDefault}/${S.software.rustPilotUnitTests} 项单元测试、0 非测试 .unwrap()/panic!()、15 A / 25 A 电流保护），配合 hardware/organ-compiler（零磁铁 SO-101 腕座、${S.organEvolution.primitivesCount} 类原语、Gen 1 -> Gen 2 夹爪、A4 标定垫）、software/organ-loop（安全 rwc-print MCP 与 ${S.organEvolution.failureModesCount} 模式演化）、software/bridges、software/sim-envs/rwc_h1a_env 与纯标准库 Python rwc_h1a。`,
         `${S.software.firmwareSuitesCount} 套主机测通 C++17 参考固件（h-core 含 15 A / 25 A 电流护栏、head-display、hand-v1、guard-board）与实时 Rust × C++ core_host E2E CI。`,
         `${S.printing.drawingPdfCount} 张工程图 PDF、BOM（有效线束 ${formatInt(S.bom.cablesRows)} 种 / ${formatInt(S.bom.cablesPcs)} 根）、JS-001、MuJoCo Menagerie 拆分（rwc_h1a.xml + scene.xml + scene_tabletop.xml）、Stage-0A ¥450 采购与 10 分钟刹车实测包（STAGE0A_SHOPPING_AND_TEST_PACK.md + analyze_drop_test.py）、RWC-H1A-POWER-001（${S.electronics.recommendedBatterySpec} ${S.electronics.recommendedBatteryEnergyWh} Wh）、${S.optionKits.k2Code} 归零夹具（0.00 g 支撑、${S.optionKits.k2RssDeg}° RSS）、bumper-ring/ 与 CONVENTIONS-001。`,
-        `桌面旗舰 RWC-ORB S1（hardware/orb-s1/：4 件 PrusaSlicer 2.9.4 0.00 g 支撑 STL、16 组 0.000000 mm³ 球内收容、23.1% 力矩、SF_tip 2.52 与浏览器展开/切片仿真数据）、预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md）、Rev 1.1 CMF 规范（docs/design/RWC-ID-CMF-001.md）、Blender 工作室（hardware/render-studio/）、SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py、plugins/antigravity/、/llms.txt 与 /llms-full.txt 及 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务（${S.contribute.offlineTasksCount} 项离线 + ${S.contribute.physicalTasksCount} 项实物）。`,
+        `预发布版本 ${S.releaseTag} 中的 STL/DXF 与参数化脚本（MANIFEST.md），以及 SENSE-001、STATUS-001、TRADEOFF-001、BRINGUP-001、单命令差异门禁 scripts/agent_pr_gate.py、plugins/antigravity/、/llms.txt 与 /llms-full.txt 及 AGENT_TASKS.json 中 ${S.contribute.openAgentTasksCount} 项开放任务（${S.contribute.offlineTasksCount} 项离线 + ${S.contribute.physicalTasksCount} 项实物）。`,
         `可换面部（F0–F3）、腕部末端（P1、V1、T1）、6 套选配打印套件（G1、J1、K1、W-SHIM、M1、04-505）、两款 1U 磁吸参考模块——env-sense-1u（${S.modularRef.envSenseCode}，${S.modularRef.envSenseMassG} g、${formatRmb(S.modularRef.envSenseBomRmb)}、KiCad 10 ERC/DRC PoC）与 tof-prox-1u（${S.modularRef.tofProxCode}，VL53L4CD、${S.modularRef.tofProxMassG} g、${formatRmb(S.modularRef.tofProxBomRmb)}、${S.modularRef.tofProxEepromBytes} B IRQ）——及嗅味觉 3D 打印三舱外壳（${S.modularRef.tasteMassG} g PETG、0.00 g 支撑、${S.modularRef.tasteInterferenceMm3} mm³ 干涉）。`,
       ],
       missingHeading: "尚未完成 / 待台架实测风险",
@@ -1881,7 +1841,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         `手臂持续载荷上限（TRADEOFF-001）：基线全姿态可持续上限仅 ${S.bounds.baselineContArmCeilingG} g（持 150 g 在 5/5 姿态均触发 1.5×/5 s 自动收臂），须采纳 A1+A2 升级（0.8 N·m 肩弹簧 + 双肘 STS3250，降至 ≤ ${S.bounds.a1a2MaxLoadRatio}×）或下调持续标称至 ≤ 40 g。`,
         `底盘与散热边界：未实测 ST3215 断电反拖阻尼前，坡度 > ${S.bounds.slopeRollAwayDeg}° 存在自溜风险；最大可越坎 ${S.bounds.maxThresholdMm} mm（< ${S.bounds.thresholdRefMm} mm）；通风半堵自然对流达 ${S.bounds.peakConvectionBlockedLowC}–${S.bounds.peakConvectionBlockedHighC} °C（进入 PETG Tg ${S.bounds.petgTgRangeC}）。`,
         `全部 4 套固件、Python 上位机、桥接层、仿真环境、software/organ-loop 与 Rust Pilot（已发布 ${S.software.rustPilotReleaseTag} 预编译包未启用 --features serial；main 已启用 --features serial、独立 ${S.software.rustPilotSo101McpTools} 工具 SO-101 MCP 与 FeetechLiveController）均仅在主机仿真、虚拟飞特总线、PTY 回环或离线干跑下验证——实体桌面舵机、实体 3D 打印与实体抓取均尚未开展（未传 --mode hardware-armed 时硬件口锁定）。`,
-        `H1A BOM 中 ${S.bom.estimatedPct.toFixed(1)}% 为估价项（不含 NRE、MOQ、运费及尚未查价的急停按钮、4 种感知板、防撞微动与 3 颗 USB 集线器）；另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）待 STEP/实物核对；无安全认证；全部 RWC-ORB S1 与器官编译器配图及浏览器 3D 仿真均为未打印 CAD/G-Code 仿真（以工程图 PDF 与 STL 为准）。`,
+        `BOM 中 ${S.bom.estimatedPct.toFixed(1)}% 为估价项（不含 NRE、MOQ、运费及尚未查价的急停按钮、4 种感知板、防撞微动与 3 颗 USB 集线器）；另有 ${S.bom.hardwarePendingHoleRows} 项紧固件（${S.bom.hardwarePendingHolePcs} 件）待 STEP/实物核对；无安全认证；全部画面为 CAD 渲染图（以工程图 PDF 为准）。`,
       ],
       contribute: {
         heading: "打样实测与开源协作（硬件开发者与 AI Agent）",
@@ -1947,11 +1907,8 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
         stage0: "Stage-0A ¥450 实测包",
         software: "software/humanoid-a",
         rustPilot: "software/rust-pilot",
-        orbS1: "hardware/orb-s1（RWC-ORB S1）",
         organCompiler: "hardware/organ-compiler",
         organLoop: "software/organ-loop",
-        idV2: "hardware/humanoid-a/id-v2（归档）",
-        cmfSpec: "RWC-ID-CMF-001（Rev 1.1 CMF）",
         bridges: "software/bridges（Dora / ROS 2）",
         protocol: "PR-001 协议",
         smellTaste: "1U 模块与嗅味觉",

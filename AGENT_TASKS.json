@@ -591,39 +591,6 @@
         "This task REQUIRES a real 3D printer, real camera, and physical robot/arm bench — AI agents MUST NOT fabricate physical_measured logs.",
         "Never bypass bed_cleared_confirmed or --mode printer-armed gates, and never commit or log printer API keys."
       ]
-    },
-    {
-      "id": "rwc-task-18",
-      "title": "Run first physical desktop print, ballast fit, and clamshell fold/unfold bench test of RWC-ORB S1 (hardware/orb-s1/)",
-      "domain": "hardware-cad",
-      "difficulty": "medium",
-      "requires_physical_hardware": true,
-      "status": "open",
-      "inputs": [
-        "hardware/orb-s1/README.md",
-        "hardware/orb-s1/bom.csv",
-        "hardware/orb-s1/verify_orb_s1.py",
-        "hardware/orb-s1/cad/orb_kinematics.py",
-        "hardware/orb-s1/stl/orb_base_hemisphere.stl",
-        "hardware/orb-s1/stl/orb_shell_petal.stl",
-        "hardware/orb-s1/stl/orb_arm_link1.stl",
-        "hardware/orb-s1/stl/orb_arm_link2.stl"
-      ],
-      "deliverables": [
-        "Print all 4 zero-support RWC-ORB S1 PETG STLs on a <= 220 x 220 x 200 mm desktop FDM printer (base hemisphere 239.28 g, 2x shell petals 175.31 g each, arm link 1 15.48 g, arm link 2 12.66 g) and log actual print masses, times, and support-free surface quality.",
-        "Assemble with 5x Feetech STS3215 servos and the 1,450 g laser-cut annular steel ballast ring (OD 118 x ID 54 x H 21.5 mm), verify real folded sphere clearance inside Ø200.0 mm without internal binding, test smooth 115 deg clamshell petal opening, and measure real worst-case tipping margin at 232-252 mm reach with 150 g payload."
-      ],
-      "verification_commands": [
-        "python3 -B hardware/orb-s1/verify_orb_s1.py"
-      ],
-      "acceptance_criteria": [
-        "Actual printed part weights, caliper seam clearances (target 1.2 mm equator/meridian shadow reveal), fold/unfold cycle video/photos, and tipping force measurements are archived via .github/ISSUE_TEMPLATE/physical-bench-report.yml.",
-        "Any hinge friction, servo cable-routing pinch, or tolerance delta discovered on real parts is logged honestly as [measured] alongside design values."
-      ],
-      "guardrails": [
-        "This task REQUIRES a real 3D printer, real Feetech STS3215 servos, and physical ballast/scales — AI agents MUST NOT fabricate bench measurements.",
-        "Verify shell petal end-stops and current limits before commanding automated unfold/fold motion."
-      ]
     }
   ]
 }
