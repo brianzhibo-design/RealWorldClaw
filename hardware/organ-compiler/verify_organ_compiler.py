@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import collections
 import hashlib
 import json
@@ -40,6 +41,8 @@ ROOT = Path(__file__).resolve().parent
 CAD_DIR = ROOT / "cad"
 STL_DIR = ROOT / "stl"
 CAL_DIR = ROOT / "calibration"
+RENDERS_DIR = ROOT / "renders"
+RENDER_SCRIPT = ROOT / "render_organ_studio.py"
 README_PATH = ROOT / "README.md"
 
 if str(CAD_DIR) not in sys.path:
@@ -75,6 +78,144 @@ EXPECTED_STLS: dict[str, tuple[float, float, float, float]] = {
     "gen1_can_claw_smooth.stl": (5.5, 9.5, 95.0, 16.0),
     "gen2_can_claw_ridged.stl": (8.5, 14.0, 98.0, 16.0),
 }
+
+EXPECTED_RENDERS: dict[str, tuple[int, int]] = {
+    "organ_hero_mated.jpg": (1920, 1200),
+    "organ_gen1_vs_gen2.jpg": (1920, 1080),
+    "organ_exploded_cmf.jpg": (1920, 1200),
+    "organ_primitives_lineup.jpg": (1920, 1080),
+}
+GLB_NAME = "organ_mated_assembly.glb"
+GLB_MAX_BYTES = 600 * 1024  # 600 KB ceiling for interactive web 3D loading
+
+REQUIRED_RENDER_FUNCS = (
+    "render_hero_mated",
+    "render_gen1_vs_gen2",
+    "render_exploded_cmf",
+    "render_primitives_lineup",
+    "export_mated_glb",
+)
+
+
+def parse_jpeg_dimensions(raw: bytes) -> tuple[int, int]:
+    """Pure-stdlib JPEG SOF header width/height parser."""
+    if len(raw) < 4 or raw[0:2] != b"\xff\xd8":
+        raise ValueError("Not a valid JPEG (missing SOI)")
+    idx = 2
+    n = len(raw)
+    while idx + 4 <= n:
+        if raw[idx] != 0xFF:
+            idx += 1
+            continue
+        while idx < n and raw[idx] == 0xFF:
+            idx += 1
+        if idx >= n:
+            break
+        marker = raw[idx]
+        idx += 1
+        if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+            continue
+        if idx + 2 > n:
+            break
+        seg_len = struct.unpack_from(">H", raw, idx)[0]
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+            if idx + 7 > n:
+                raise ValueError("Truncated JPEG SOF segment")
+            h, w = struct.unpack_from(">HH", raw, idx + 3)
+            return (w, h)
+        idx += seg_len
+    raise ValueError("JPEG SOF dimension marker not found")
+
+
+def inspect_glb_stdlib(path: Path) -> dict[str, Any]:
+    """Pure-stdlib glTF 2.0 binary (.glb) header, JSON chunk & byte-size verifier."""
+    raw = path.read_bytes()
+    if len(raw) < 20 or raw[0:4] != b"glTF":
+        raise ValueError(f"{path.name}: invalid glTF magic")
+    version, total_len = struct.unpack_from("<II", raw, 4)
+    if version != 2 or total_len != len(raw):
+        raise ValueError(f"{path.name}: invalid glTF version={version} or length={total_len}!={len(raw)}")
+    chunk_len, chunk_type = struct.unpack_from("<II", raw, 12)
+    if chunk_type != 0x4E4F534A or 20 + chunk_len > len(raw):
+        raise ValueError(f"{path.name}: missing/truncated JSON chunk")
+    gltf_json = json.loads(raw[20 : 20 + chunk_len].decode("utf-8"))
+    meshes = len(gltf_json.get("meshes", []))
+    materials = len(gltf_json.get("materials", []))
+    return {
+        "file": path.name,
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "gltf_version": version,
+        "meshes": meshes,
+        "materials": materials,
+        "size_ok": len(raw) <= GLB_MAX_BYTES and meshes >= 2 and materials >= 2,
+    }
+
+
+def verify_render_studio_assets() -> tuple[dict[str, Any], list[str]]:
+    """Verify render_organ_studio.py AST, 4 Style A JPEGs, and interactive GLB (pure stdlib)."""
+    errs: list[str] = []
+    studio_ast: dict[str, Any] = {"exists": RENDER_SCRIPT.is_file(), "passed": False}
+    if not RENDER_SCRIPT.is_file():
+        errs.append("Missing render_organ_studio.py")
+    else:
+        tree = ast.parse(RENDER_SCRIPT.read_text(encoding="utf-8"))
+        top_imports: list[str] = []
+        for node in tree.body:
+            if isinstance(node, ast.Import):
+                top_imports.extend(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                top_imports.append(node.module.split(".")[0])
+        funcs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+        missing_f = [f for f in REQUIRED_RENDER_FUNCS if f not in funcs]
+        non_stdlib_top = [m for m in top_imports if m not in sys.stdlib_module_names]
+        ast_ok = not missing_f and not non_stdlib_top
+        studio_ast = {
+            "exists": True,
+            "missing_functions": missing_f,
+            "non_stdlib_top_imports": non_stdlib_top,
+            "passed": ast_ok,
+        }
+        if not ast_ok:
+            errs.append(f"render_organ_studio.py AST check failed: {studio_ast}")
+
+    jpegs: dict[str, Any] = {}
+    for fname, (exp_w, exp_h) in sorted(EXPECTED_RENDERS.items()):
+        p = RENDERS_DIR / fname
+        if not p.is_file():
+            errs.append(f"Missing render JPEG: renders/{fname}")
+            continue
+        raw = p.read_bytes()
+        w, h = parse_jpeg_dimensions(raw)
+        ok = (w, h) == (exp_w, exp_h) and len(raw) >= 40_000
+        jpegs[fname] = {
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "resolution": [w, h],
+            "passed": ok,
+        }
+        if not ok:
+            errs.append(f"renders/{fname}: expected {exp_w}x{exp_h} (>=40KB), got {w}x{h} ({len(raw)} B)")
+
+    glb_path = RENDERS_DIR / GLB_NAME
+    glb_info: dict[str, Any]
+    if not glb_path.is_file():
+        glb_info = {"exists": False, "size_ok": False}
+        errs.append(f"Missing interactive GLB: renders/{GLB_NAME}")
+    else:
+        glb_info = inspect_glb_stdlib(glb_path)
+        if not glb_info["size_ok"]:
+            errs.append(f"renders/{GLB_NAME}: failed size/schema check ({glb_info})")
+
+    return (
+        {
+            "studio_script": studio_ast,
+            "jpegs": jpegs,
+            "glb": glb_info,
+            "passed": len(errs) == 0,
+        },
+        errs,
+    )
 
 
 def inspect_binary_stl(path: Path) -> dict[str, Any]:
@@ -321,7 +462,11 @@ def run_verification(regen: bool = False) -> dict[str, Any]:
         if not mat_res["passed"]:
             errors.append(f"A4 calibration mat check failed: {mat_res}")
 
-    # 4. Verify README relative links
+    # 4. Verify Style A Blender studio render suite & interactive GLB (pure stdlib)
+    renders_res, render_errs = verify_render_studio_assets()
+    errors.extend(render_errs)
+
+    # 5. Verify README relative links
     readme_res = verify_readme_links(README_PATH)
     if not readme_res["passed"]:
         errors.append(f"README link check failed: {readme_res['broken']}")
@@ -365,6 +510,7 @@ def run_verification(regen: bool = False) -> dict[str, Any]:
             "gen2_10n_upright_z": m_g2_10n_z,
         },
         "calibration_mat": mat_res,
+        "renders": renders_res,
         "readme_links": readme_res,
         "regen_check": regen_res,
         "errors": errors,
@@ -411,6 +557,13 @@ def main(argv: list[str] | None = None) -> int:
             f"  A4 Mat: {cm.get('width')}x{cm.get('height')} {cm.get('aruco_dict')} | "
             f"ruler_100mm={cm.get('ruler_100mm_ok')} | ruler_50mm_y={cm.get('ruler_50mm_y_ok')} | "
             f"deterministic={cm.get('deterministic_match')}"
+        )
+        rn = report["renders"]
+        glb = rn.get("glb", {})
+        print(
+            f"  Studio Renders: {len(rn.get('jpegs', {}))}/{len(EXPECTED_RENDERS)} JPEGs | "
+            f"GLB={glb.get('bytes', 0)} B (meshes={glb.get('meshes', 0)}, ok={glb.get('size_ok')}) | "
+            f"passed={rn.get('passed')}"
         )
         rl = report["readme_links"]
         print(f"  README links: checked={rl['links_checked']} broken={len(rl['broken'])}")
