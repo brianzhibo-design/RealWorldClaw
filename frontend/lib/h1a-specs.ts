@@ -20,11 +20,6 @@
  *   - hardware/humanoid-a/electronics/passive-id-board/README.md
  *   - hardware/humanoid-a/electronics/port-boards-ab/
  *   - hardware/humanoid-a/README.md
- *   - docs/design/RWC-ID-CMF-001.md
- *   - hardware/orb-s1/README.md
- *   - hardware/orb-s1/bom.csv
- *   - hardware/render-studio/README.md
- *   - hardware/humanoid-a/id-v2/README.md
  *   - hardware/modules/env-sense-1u/README.md
  *   - hardware/modules/tof-prox-1u/README.md
  *   - hardware/organ-compiler/README.md
@@ -190,39 +185,15 @@ export const H1A_SPECS = {
     cliPythonMin: "3.9",
   },
 
-  orbS1: {
-    model: "RWC-ORB S1",
-    sphereDiamMm: 200,
-    seamGapMm: 1.2,
-    footDiamMm: 104.06,
-    shellOpenDeg: 115,
-    maxFoldedRadiusMm: 86.75,
-    packRadiusLimitMm: 92.0,
-    containmentPairs: 16,
-    activeReachMm: 232.5,
-    worstReachMm: 252.0,
-    shoulderTorquePct: 23.1,
-    shoulderTorqueWorstNm: 0.693,
-    tippingSf: 2.52,
-    ballastRingG: 1450,
-    kinMassKg: 2.42,
-    bomMassKg: 2.49,
-    estBomUsd: 206,
-    baseMassG: 239.28,
-    petalMassG: 175.31,
-    link1MassG: 15.48,
-    link2MassG: 12.66,
-  },
-
   organEvolution: {
     primitivesCount: 5,
     failureModesCount: 6,
     fitCouponMassG: 2.08,
-    fitCouponMinutes: 14.4,
+    fitCouponMinutes: 14,
     wristDockMassG: 6.03,
     gen1ClawMassG: 7.32,
     gen2ClawMassG: 9.4,
-    gen2PrintMin: 43.8,
+    gen2ClawMinutes: 43.8,
     gen2WrapDeg: 112,
     glbSizeKb: 212,
     dovetailAngleDeg: 39.8,
@@ -253,9 +224,9 @@ export const H1A_SPECS = {
   },
 
   contribute: {
-    openAgentTasksCount: 18,
+    openAgentTasksCount: 17,
     offlineTasksCount: 12,
-    physicalTasksCount: 6,
+    physicalTasksCount: 5,
   },
 
   optionKits: {

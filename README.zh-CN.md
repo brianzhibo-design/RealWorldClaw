@@ -37,19 +37,9 @@
 
 ---
 
-## 旗舰硬件与极简雕塑器官视觉总览（`CAD Render · Unprinted`）
+## 极简雕塑器官视觉总览（`CAD Render · Unprinted`）
 
-仓库旗舰外观设计遵循 [`RWC-ID-CMF-001`](docs/design/RWC-ID-CMF-001.md)（**Rev 1.1 连续顺滑曲面与去冗余细则**：`R >= 5 mm` 丝绒哑光火山炭黑 `PETG-CF` 壳体、缎面暖钛 `#9B958C` 转轴与舵盘、零方盒装甲与贴纸、仅保留单枚朱砂红 `#D9381E` 基准点）。前往 [**realworldclaw.com**](https://realworldclaw.com) 可在浏览器中实时体验 **3 模态交互仿真**（真实 G-Code 切片打印、运动学快换装配与 `RWC-ORB S1` 球体展开）。
-
-### 旗舰形态 — `RWC-ORB S1` `Ø200 mm` 球体折叠桌面 AI 形态（`CAD Render · Unprinted`）
-
-| 完整闭合球体（`Ø200 mm` · `t = 0.00`） | 半球瓣对称展开（`t = 0.55` · `115°`） | 5-DOF 工作态与 Gen 2 新月爪（`t = 1.00`） |
-|---|---|---|
-| ![RWC-ORB S1 完整球体 — CAD Render Unprinted](hardware/orb-s1/renders/orb_closed_sphere.jpg) | ![RWC-ORB S1 中段展开 — CAD Render Unprinted](hardware/orb-s1/renders/orb_unfolding_mid.jpg) | ![RWC-ORB S1 工作展开态 — CAD Render Unprinted](hardware/orb-s1/renders/orb_open_active.jpg) |
-
-*`CAD Render · Unprinted`：直接由 4 个 `PrusaSlicer 2.9.4` 实切 `0.00 g` 支撑闭流形 PETG STL 1:1 渲染（[`hardware/orb-s1/`](hardware/orb-s1/README.md)：下球壳 `239.28 g`、双侧上球瓣各 `175.31 g`、大臂 `15.48 g`、前臂 `12.66 g`）。已通过几何与力学验算：16 组三维布尔球内收容零干涉（`0.000000 mm³`，`R_max = 86.75 mm <= 92.0 mm`）、最劣肩轴静态力矩占 `STS3215` 堵转 `23.1%`（`0.693 N·m`，`150 g` 负载 @ `252 mm`）、静态抗倾覆 `SF_tip = 2.52 >= 2.20`（`1,450 g` 环形钢配重），配套浏览器仿真数据（[`orb_fold_sim_data.json`](hardware/orb-s1/sim/orb_fold_sim_data.json)、[`orb_gcode_sim_data.json`](hardware/orb-s1/sim/orb_gcode_sim_data.json)）；目前处于未打印设计阶段，尚未实体打印或桌面舵机实测。*
-
-### 赛道 1 — 极简雕塑纯 3D 打印零磁铁物理器官编译器（`CAD Render · Unprinted`）
+机械外观设计遵循 [`RWC-ID-CMF-001`](docs/design/RWC-ID-CMF-001.md)（**Rev 1.1 连续顺滑曲面与去冗余细则**：`R >= 5 mm` 丝绒哑光火山炭黑 `PETG-CF` 壳体、缎面暖钛 `#9B958C` 转轴与舵盘、零方盒装甲与贴纸、仅保留单枚朱砂红 `#D9381E` 基准点）。
 
 | 爆炸 CMF 装配图（`6.03 g` 胶囊腕座 · `2.08 g` 测试片 · `9.40 g` Gen 2 夹爪） | Gen 1（`7.32 g` 光滑基线）→ Gen 2（`9.40 g` / `43.8 分钟`、`112°` 渐缩波浪新月） |
 |---|---|
@@ -109,8 +99,7 @@ rwc-pilot --doctor
 rwc-pilot --sim-demo-pick
 rwc-pilot --profile so101 --sim-so101-bench
 
-# 2) 校验 RWC-ORB S1 与离线 AI 物理器官演化闭环（Gen 1 平滑打滑 -> Gen 2 渐缩新月爪 + MockPrinter 安全门禁）
-python3 -B hardware/orb-s1/verify_orb_s1.py
+# 2) 运行离线 AI 物理器官演化闭环（Gen 1 平滑打滑 -> Gen 2 渐缩新月爪 + MockPrinter 安全门禁）
 python3 -B hardware/organ-compiler/verify_organ_compiler.py
 python3 -B software/organ-loop/test_organ_loop.py
 python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json
@@ -139,16 +128,15 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 ---
 
-## 基于 RealWorldClaw 动手做实物（4 个切入点）
+## 基于 RealWorldClaw 动手做实物（3 个低成本切入点）
 
 仓库目前尚未产出首台实体样机——**非常欢迎外部硬件开发者用桌面设备做出第一批真实测量数据，把子系统从 `Level 2`（设计/仿真）推进到 `Level 3`（台架实测）**：
 
 | 切入路径 | 参考预算与打印耗材 | 你能验证什么 | 指南与实测提交通道 |
 |---|---|---|---|
 | **1. 纯 3D 打印零磁铁 `SO-101` 胶囊腕座与进化夹爪** | **`~¥5–¥15` + `2.08–9.40 g` PETG**<br>（`0.00 g` 支撑、零 PCB、零松散磁铁） | 先打印 [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl)（`2.08 g` / `14 分钟`）验证 `STS3215` 舵盘孔位与 `39.8°` 燕尾间隙，再打印 [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl)（`6.03 g`）与 Gen 1（`7.32 g`）/ Gen 2（`9.40 g` / `43.8 分钟`、`112°` 包角）铝罐夹爪并核验 [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg)。 | [器官编译器](hardware/organ-compiler/README.md) · [演化闭环](software/organ-loop/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **2. 旗舰 `RWC-ORB S1` `Ø200 mm` 球体折叠桌面 AI 形态** | **`~$206` 估 + `618 g` PETG**<br>（4 件 STL 全为 `0.00 g` 支撑，`<= 220 × 220 mm` 热床） | 打印下球壳（`239.28 g`）、双侧上球瓣（各 `175.31 g`）与两段连杆（`15.48 g` + `12.66 g`），装入 `5× STS3215` 与 `1,450 g` 环形钢配重，实测球内收纳间隙、`115°` 开合顺畅度与 `150 g` 负载抗倾覆裕量。 | [RWC-ORB S1](hardware/orb-s1/README.md) · [物料清单](hardware/orb-s1/bom.csv) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. 打样一款 `1U` 磁吸模块（`14+` 成人工程专用）** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑；含 `16 CFR Part 1262` 强磁警示） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，含 KiCad 10 ERC/2L DRC=0 未制板 PoC）或 [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md)（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **4. Stage-0A 单关节刹车台架与公差/归零夹具** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`），并验证 `04-504`/`04-505` 夹具公差。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **2. 打样一款 `1U` 磁吸模块（`14+` 成人工程专用）** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑；含 `16 CFR Part 1262` 强磁警示） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，含 KiCad 10 ERC/2L DRC=0 未制板 PoC）或 [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md)（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **3. Stage-0A 单关节刹车台架与公差/归零夹具** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`），并验证 `04-504`/`04-505` 夹具公差。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -164,7 +152,6 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 |---|---|---|
 | [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`#![forbid(unsafe_code)]`，含 `H1A` + 独立隔离的 `--profile so101` `8` 工具 MCP、`FeetechLiveController` 与 `rwc.organ_trial.v1`、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 已发布 `v0.3.0` 预编译包未启用 `--features serial`；`main` 主干已启用四平台 `--features serial` 并修复全部 3 项审计缺陷——目前仅在虚拟飞特总线与 PTY 回环下验通，实体桌面舵机实测待开展 |
 | [`docs/design/RWC-ID-CMF-001.md`](docs/design/RWC-ID-CMF-001.md) · [`hardware/render-studio/`](hardware/render-studio/README.md) | 统一 **Style A 冷峻炭黑工业硬件** CMF 宪章（Rev 1.1 顺滑曲面与去冗余细则：`R >= 5 mm` 连续壳体、暖钛 `#9B958C`、单枚朱砂红 `#D9381E` 基准点、零方盒装甲与贴纸）、机器可读 `cmf_tokens.json`、可复用 Blender `5.3.1` 渲染工作室引擎（`rwc_studio.py`）与强制诚实渲染标注规范 | 已接入纯标准库 CI 校验（`verify_render_studio.py`） |
-| [`hardware/orb-s1/`](hardware/orb-s1/README.md) | 旗舰 **`RWC-ORB S1`** `Ø200.0 mm` 球体折叠桌面 AI 形态：4 个 `0.00 g` 支撑 PETG STL（`239.28 / 175.31 / 15.48 / 12.66 g`）、16 组 `0.000000 mm³` 球内收容证明（`R_max = 86.75 mm <= 92.0 mm`）、`23.1%` 肩轴力矩占用（`0.693 N·m`）、`SF_tip = 2.52` 抗倾覆（`1,450 g` 配重）、浏览器展开与 G-Code 仿真数据（`sim/*.json`）、3 张工作室渲染图（`CAD Render · Unprinted`）与 `bom.csv` | 设计草案（`<= Level 2`）；已通过 `verify_orb_s1.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机展开测试 |
 | [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | 纯 3D 打印、**零松散磁铁**（规避 `16 CFR Part 1262`）极简雕塑 `SO-101` / `STS3215` 胶囊快换腕座（`6.03 g`）、`2.08 g` 试打测试片、5 类顺滑组合原语、Gen 1（`7.32 g`）→ Gen 2（`9.40 g` / `43.8 分钟`、`112°` 渐缩波浪新月）铝罐进化夹爪（`PrusaSlicer` `0.00 g` 支撑、`0.000 mm³` 干涉）、真实浏览器仿真数据（`sim/*.json`）、4 张渲染图（`CAD Render · Unprinted`）、`212 KB` 交互 `.glb`、FDM XY/Z 应力校验与 A4 标定垫 | 设计草案（`<= Level 2`）；已通过 `verify_organ_compiler.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机抓取 |
 | [`software/organ-loop/`](software/organ-loop/README.md) | 纯标准库安全打印机 MCP（`rwc-print` CLI 与 stdio MCP，对 Mock/Moonraker/OctoPrint/Bambu LAN 干跑构建器强制执行热床清空/解锁/耗材/时长/温度/水密/零支撑硬门禁）、A4 标定契约（`aruco_measure.py`）与确定性 Gen N → Gen N+1 失效演化引擎 | 仅经 `MockPrinter`、合成试抓包（`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`）、本机回环 HTTP 与本机 `PrusaSlicer` CLI 离线验证；尚未实机打印或实机抓取 |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |

@@ -1,6 +1,6 @@
 # RWC-ID-CMF-001 — RealWorldClaw Industrial Design & CMF Constitution (Style A)
 
-> **Document Status:** `RWC-ID-CMF-001` (Rev 1.1, 2026-12-25) · **Style A — Cold Charcoal Industrial Hardware (Smooth-Curvature Refinement)**. Applies across all RealWorldClaw mechanical hardware, the flagship sphere-foldable desktop AI body (`hardware/orb-s1/`), printable physical organs (`hardware/organ-compiler/`), modular enclosures (`hardware/modules/`), and archived exterior studies (`hardware/humanoid-a/id-v2/`). All hardware designs remain in the **design stage** (`<= Level 2`, unprinted and unfabricated unless explicitly tagged with physical bench logs). Every CAD-derived image MUST carry an honest render caption (§5).
+> **Document Status:** `RWC-ID-CMF-001` (Rev 1.1, 2026-12-25) · **Style A — Cold Charcoal Industrial Hardware (Smooth-Curvature Refinement)**. Applies across all RealWorldClaw mechanical hardware, printable physical organs (`hardware/organ-compiler/`), modular enclosures (`hardware/modules/`), and archived exterior studies (`hardware/humanoid-a/id-v2/`). All hardware designs remain in the **design stage** (`<= Level 2`, unprinted and unfabricated unless explicitly tagged with physical bench logs). Every CAD-derived image MUST carry an honest render caption (§5).
 
 ---
 
@@ -58,9 +58,9 @@ Every mechanical CAD part intended for desktop FDM printing (`0.4 mm` nozzle, `0
 
 ### 3.1 Rev 1.1 Smooth-Curvature & Anti-Clutter Addendum (Ergonomic Sculptural Standard)
 
-Rev 1.1 refines Style A from angular industrial armor toward **serene, ergonomic, continuous-curvature desktop robotics** (reference implementations: [`hardware/orb-s1/`](../../hardware/orb-s1/README.md) and redesigned [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)):
+Rev 1.1 refines Style A from angular industrial armor toward **serene, ergonomic, continuous-curvature desktop robotics** (reference implementation: redesigned [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)):
 
-1. **Continuous Generous Outer Radii (`R >= 5 mm`)**: Prefer uninterrupted spherical, capsule, and tapered-crescent shells (`R >= 6.05 mm` on the redesigned capsule wrist dock; unbroken `Ø200.0 mm` exterior on `RWC-ORB S1`) over boxy `45°` faceted armor slabs, stepped flanges, or aggressive angular chamfers. Maintain `<= 43°` internal self-supporting cones and `<= 36°` bottom anti-elephant-foot lead-ins so parts print with **`0.00 g` auto-support**.
+1. **Continuous Generous Outer Radii (`R >= 5 mm`)**: Prefer uninterrupted capsule and tapered-crescent shells (`R >= 6.05 mm` on the redesigned capsule wrist dock) over boxy `45°` faceted armor slabs, stepped flanges, or aggressive angular chamfers. Maintain `<= 43°` internal self-supporting cones and `<= 36°` bottom anti-elephant-foot lead-ins so parts print with **`0.00 g` auto-support**.
 2. **Zero Decorative Clutter, Stickers, or Greebles**: Eliminate purely cosmetic flutes, fake seam lines, bolted trim plates, jagged sawtooth blocks, and graphic decals. Structural stiffness comes from smooth variable-thickness cross-sections (such as the tapered scalloped Gen 2 crescent spine) rather than bolt-on fins.
 3. **Warm Titanium & Single Cinnabar Datum Dot**: Pair deep matte volcanic-charcoal `PETG-CF` (`#1A1C1F` / `#1C1E22`) with **Satin Warm Titanium (`#9B958C`)** hinge caps and servo horns, and restrict high-chroma accent cues on desktop shells to a **single tiny Cinnabar (`#D9381E`) datum dot** (reserving bright `#FF4D00` Signal Orange strictly for high-visibility safety/emergency rings where required).
 4. **Archived Exploratory Study**: [`hardware/humanoid-a/id-v2/`](../../hardware/humanoid-a/id-v2/README.md) (`ID v2 Concept CAD Render · Unbuilt`) is retained as an **archived Rev 1.0 angular exploratory study**; new flagship exterior and front-door visuals follow Rev 1.1 smooth-curvature restraint.
@@ -105,4 +105,3 @@ RealWorldClaw maintains **zero misrepresentation** between digital renders and p
 - Pure-stdlib CI verifier: [`hardware/render-studio/verify_render_studio.py`](../../hardware/render-studio/verify_render_studio.py)
 - Studio usage guide: [`hardware/render-studio/README.md`](../../hardware/render-studio/README.md)
 - Zero-magnet printable organ compiler: [`hardware/organ-compiler/README.md`](../../hardware/organ-compiler/README.md)
-- Flagship sphere-foldable desktop AI body (`RWC-ORB S1`): [`hardware/orb-s1/README.md`](../../hardware/orb-s1/README.md)

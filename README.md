@@ -39,19 +39,9 @@ AI as the brain; desktop 3D printing and an open magnetic interface as skeleton 
 
 ---
 
-## Flagship Hardware & Sculptural Organ Visuals (`CAD Render · Unprinted`)
+## Sculptural Hardware Visuals — Smooth Organ Compiler (`CAD Render · Unprinted`)
 
-Hardware exterior designs follow [`RWC-ID-CMF-001`](docs/design/RWC-ID-CMF-001.md) (**Rev 1.1 Smooth-Curvature & Anti-Clutter Refinement** — continuous `R >= 5 mm` matte volcanic-charcoal `PETG-CF` shells, satin warm titanium `#9B958C` pivots/horns, zero decorative armor or stickers, and a single tiny cinnabar `#D9381E` datum dot). Explore the live **3-mode interactive browser simulation** (Live G-Code Slicer, Kinematic Assembly, and `RWC-ORB S1` Sphere Fold) on [**realworldclaw.com**](https://realworldclaw.com).
-
-### Flagship — `RWC-ORB S1` `Ø200 mm` Sphere-Foldable Desktop AI Body (`CAD Render · Unprinted`)
-
-| Closed `Ø200 mm` Sphere (`t = 0.00`) | Clamshell Unfold (`t = 0.55`, `115°` Petals) | Active 5-DOF Arm + Gen 2 Claw (`t = 1.00`) |
-|---|---|---|
-| ![RWC-ORB S1 Closed Sphere — CAD Render Unprinted](hardware/orb-s1/renders/orb_closed_sphere.jpg) | ![RWC-ORB S1 Mid-Unfold — CAD Render Unprinted](hardware/orb-s1/renders/orb_unfolding_mid.jpg) | ![RWC-ORB S1 Active Unfolded Arm — CAD Render Unprinted](hardware/orb-s1/renders/orb_open_active.jpg) |
-
-*`CAD Render · Unprinted`: Rendered 1:1 from 4 watertight `PrusaSlicer 2.9.4` `0.00 g`-support PETG STLs ([`hardware/orb-s1/`](hardware/orb-s1/README.md): base hemisphere `239.28 g`, 2× shell petals `175.31 g` each, arm link 1 `15.48 g`, arm link 2 `12.66 g`). Verified in CAD & physics: `0.000000 mm³` 16-pair 3D sphere containment (`R_max = 86.75 mm <= 92.0 mm`), `23.1%` (`0.693 N·m`) worst-case `STS3215` shoulder torque (`150 g` @ `252 mm`), and `SF_tip = 2.52 >= 2.20` anti-tipping (`1,450 g` annular steel ballast), plus browser sim datasets ([`orb_fold_sim_data.json`](hardware/orb-s1/sim/orb_fold_sim_data.json), [`orb_gcode_sim_data.json`](hardware/orb-s1/sim/orb_gcode_sim_data.json)). Unprinted design stage — zero physical prints or desk servo tests completed yet.*
-
-### Track 1 — Smooth Sculptural Zero-Magnet Organ Compiler (`CAD Render · Unprinted`)
+Hardware exterior designs follow [`RWC-ID-CMF-001`](docs/design/RWC-ID-CMF-001.md) (**Rev 1.1 Smooth-Curvature & Anti-Clutter Refinement** — continuous `R >= 5 mm` matte volcanic-charcoal `PETG-CF` shells, satin warm titanium `#9B958C` pivots/horns, zero decorative armor or stickers, and a single tiny cinnabar `#D9381E` datum dot).
 
 | Exploded CMF Assembly (`6.03 g` Capsule Dock · `2.08 g` Coupon · `9.40 g` Gen 2 Claw) | Gen 1 (`7.32 g` Smooth) -> Gen 2 (`9.40 g` / `43.8 min`, `112°` Tapered Crescent) |
 |---|---|
@@ -111,8 +101,7 @@ rwc-pilot --doctor
 rwc-pilot --sim-demo-pick
 rwc-pilot --profile so101 --sim-so101-bench
 
-# 2) Verify RWC-ORB S1 + offline AI Physical-Organ Evolution Loop (Gen 1 smooth slip -> Gen 2 crescent claw + MockPrinter safety gate)
-python3 -B hardware/orb-s1/verify_orb_s1.py
+# 2) Run the offline AI Physical-Organ Evolution Loop (Gen 1 smooth slip -> Gen 2 crescent claw + MockPrinter safety gate)
 python3 -B hardware/organ-compiler/verify_organ_compiler.py
 python3 -B software/organ-loop/test_organ_loop.py
 python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json
@@ -150,16 +139,15 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 ---
 
-## Build Physical Hardware on RealWorldClaw (4 Ways to Start)
+## Build Physical Hardware on RealWorldClaw (3 Low-Cost Ways to Start)
 
 Zero physical prototypes have been built yet — **external builders can submit the very first physical measurements (`Level 2 -> Level 3`)** using ordinary desktop tools:
 
 | Entry Path | Estimated Cost & Print | What You Validate | Guide & Report Form |
 |---|---|---|---|
 | **1. Pure-3DP Zero-Magnet `SO-101` Capsule Wrist Dock & Can Claws** | **`~¥5–¥15` + `2.08–9.40 g` PETG**<br>(`0.00 g` print support, zero PCB, zero loose magnets) | Print [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl) (`2.08 g` / `14 min`) to test `STS3215` horn fit & `39.8°` dovetail clearance, then print [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl) (`6.03 g`) + Gen 1 (`7.32 g`) / Gen 2 (`9.40 g` / `43.8 min`, `112°` wrap) claws and verify [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg). | [Organ Compiler](hardware/organ-compiler/README.md) · [Organ Loop](software/organ-loop/README.md) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **2. Flagship `RWC-ORB S1` `Ø200 mm` Sphere-Foldable Desktop AI Body** | **`~$206` est. + `618 g` PETG**<br>(`0.00 g` support across 4 STLs, `<= 220 × 220 mm` bed) | Print all 4 zero-support shells & arm links (`239.28 g` base, `2× 175.31 g` petals, `15.48 g` + `12.66 g` links), assemble with `5× STS3215` + `1,450 g` annular steel ballast, and validate real fold clearance, `115°` clamshell opening, and `SF_tip` tipping margin. | [RWC-ORB S1](hardware/orb-s1/README.md) · [BOM](hardware/orb-s1/bom.csv) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **3. Prototype a `1U` Magnetic Module (`14+` Adult Only)** | **`~¥44–¥68` + `~3 g` PETG**<br>(`0.00 g` print support; `16 CFR Part 1262` adult bench notice) | Print and build [`env-sense-1u`](hardware/modules/env-sense-1u/README.md) (`BME688`, KiCad 10 ERC/2L DRC=0 unfabricated PoC) or [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md) (`VL53L4CD`), or derive your own `1U` module via [`_template/`](hardware/modules/_template/README.md). | [Module Template](hardware/modules/_template/README.md) · [Submit 1U Module](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
-| **4. Stage-0A Single-Joint Brake Bench & Fit Jigs** | **`~¥450` + `~91 g` PETG**<br>(zero custom PCB, phone `240 fps` slow-mo) | Measure RWC-H1A's #1 safety question: `ST3215/STS3215` power-off back-EMF braking across `Open / 2.2 / 1.0 / 0.5 / 0 Ω`, static backdrive pull, and register `0x28` behavior (`analyze_drop_test.py`), plus `04-504`/`04-505` fit & zeroing jigs. | [Shopping & 10-Min Test Pack](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [Calibration Jig](hardware/humanoid-a/calib-jig/README.md) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **2. Prototype a `1U` Magnetic Module (`14+` Adult Only)** | **`~¥44–¥68` + `~3 g` PETG**<br>(`0.00 g` print support; `16 CFR Part 1262` adult bench notice) | Print and build [`env-sense-1u`](hardware/modules/env-sense-1u/README.md) (`BME688`, KiCad 10 ERC/2L DRC=0 unfabricated PoC) or [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md) (`VL53L4CD`), or derive your own `1U` module via [`_template/`](hardware/modules/_template/README.md). | [Module Template](hardware/modules/_template/README.md) · [Submit 1U Module](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **3. Stage-0A Single-Joint Brake Bench & Fit Jigs** | **`~¥450` + `~91 g` PETG**<br>(zero custom PCB, phone `240 fps` slow-mo) | Measure RWC-H1A's #1 safety question: `ST3215/STS3215` power-off back-EMF braking across `Open / 2.2 / 1.0 / 0.5 / 0 Ω`, static backdrive pull, and register `0x28` behavior (`analyze_drop_test.py`), plus `04-504`/`04-505` fit & zeroing jigs. | [Shopping & 10-Min Test Pack](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [Calibration Jig](hardware/humanoid-a/calib-jig/README.md) · [Submit Bench Report](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
 ---
 
@@ -175,7 +163,6 @@ The first practical deployment requires no full humanoid build: mount the core o
 |---|---|---|
 | [`software/rust-pilot/`](software/rust-pilot/README.md) | Brain-agnostic pure-Rust real-time control stack (`rwc-proto`, `rwc-core`, `rwc-brain`, `rwc-pilot`, `#![forbid(unsafe_code)]`, `H1A` + isolated `--profile so101` with `8` MCP tools, `FeetechLiveController` + `rwc.organ_trial.v1`, OpenPI WS, LeRobot v3, MCAP/Foxglove, UDP bridge, optional 60 fps GUI) | Published `v0.3.0` binaries built without `--features serial`; `main` enables `--features serial` in 4-platform builds and closes all 3 audit defects — verified on virtual Feetech bus & PTY loopback only (physical desk servo field test still pending) |
 | [`docs/design/RWC-ID-CMF-001.md`](docs/design/RWC-ID-CMF-001.md) · [`hardware/render-studio/`](hardware/render-studio/README.md) | Unified **Style A — Cold Charcoal Industrial Hardware** CMF constitution (Rev 1.1 Smooth-Curvature & Anti-Clutter Addendum: continuous `R >= 5 mm` shells, warm titanium `#9B958C`, single cinnabar `#D9381E` datum dot, zero boxy armor/stickers), machine-readable `cmf_tokens.json`, reusable Blender `5.3.1` studio engine (`rwc_studio.py`), and mandatory CAD-render honesty captions | Live CI-verified (`verify_render_studio.py`, pure stdlib) |
-| [`hardware/orb-s1/`](hardware/orb-s1/README.md) | Flagship **`RWC-ORB S1`** `Ø200.0 mm` sphere-foldable desktop AI body: 4 `0.00 g`-support PETG STLs (`239.28 / 175.31 / 15.48 / 12.66 g`), 16-pair `0.000000 mm³` 3D sphere containment (`R_max = 86.75 mm <= 92.0 mm`), `23.1%` shoulder torque (`0.693 N·m`), `SF_tip = 2.52` anti-tipping (`1,450 g` ballast), browser fold & G-code sim JSONs (`sim/*.json`), 3 studio stills (`CAD Render · Unprinted`), and `bom.csv` | Design draft (`<= Level 2`); verified by `verify_orb_s1.py`, `manifold3d`, and `PrusaSlicer 2.9.4` — unprinted, no physical fold or servo tests yet |
 | [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | Pure-3DP, **zero-loose-magnet** (`16 CFR Part 1262` eliminated) smooth sculptural `SO-101` / `STS3215` capsule wrist dock (`6.03 g`), `2.08 g` fit coupon, 5 smooth compositional primitives, Gen 1 (`7.32 g`) → Gen 2 (`9.40 g` / `43.8 min`, `112°` tapered scalloped crescent) aluminum-can claws (`0.00 g` PrusaSlicer support, `0.000 mm³` interference), real `PrusaSlicer` browser sim JSONs (`sim/*.json`), 4 studio renders (`CAD Render · Unprinted`), `212 KB` `.glb`, FDM XY/Z stress gate, and A4 ArUco mat | Design draft (`<= Level 2`); verified by `verify_organ_compiler.py`, `manifold3d`, and `PrusaSlicer 2.9.4` slicing — unprinted, no physical grasp tests yet |
 | [`software/organ-loop/`](software/organ-loop/README.md) | Pure-stdlib safe Printer-MCP (`rwc-print` CLI & stdio MCP with unbypassable bed-clear / armed / mass / time / temp / watertight / 0-support gate across Mock, Moonraker, OctoPrint, and Bambu LAN dry-run builder), A4 calibration contract (`aruco_measure.py`), and deterministic Gen N → Gen N+1 failure evolution engine | Verified offline via `MockPrinter`, synthetic trial bundles (`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`), loopback HTTP, and local `PrusaSlicer` CLI only; zero physical prints or grasps yet |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent-native contributor layer, ready-to-install Antigravity/MCP plugin (`--mode sim-only` default), and single-command diff-aware PR gate ([`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)) | Live CI-tested tooling (`verify_agent_layer.py`, `test_agent_pr_gate.py`) |
