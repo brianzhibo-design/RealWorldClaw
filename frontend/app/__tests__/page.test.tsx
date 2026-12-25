@@ -3,36 +3,61 @@ import { H1A_SPECS, formatRmb } from "@/lib/h1a-specs";
 import HomePage from "../page";
 
 describe("Home page", () => {
-  it("renders mission headline, honest design-stage status, Style A Cycles visuals, and synced RWC-H1A specs", () => {
+  it("renders mission headline, RWC-ORB S1, 3-mode OrbSimTheater, smooth organ-compiler, and synced specs", () => {
     const { container } = render(<HomePage />);
 
-    // Verify all Style A Cycles renders are mounted and zero old white-toy renders appear on homepage.
+    // Verify RWC-ORB S1 & smooth organ-compiler renders mount, and ZERO old toy or boxy ID-v2 images appear.
     const imgSrcs = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
-    expect(imgSrcs).toContain("/h1a/id-v2/idv2_00_hero.jpg");
-    expect(imgSrcs).toContain("/h1a/id-v2/idv2_03_head_torso_macro.jpg");
-    expect(imgSrcs).toContain("/h1a/id-v2/idv2_04_wrist_base_detail.jpg");
+    expect(imgSrcs).toContain("/orb-s1/orb_closed_sphere.jpg");
+    expect(imgSrcs).toContain("/orb-s1/orb_unfolding_mid.jpg");
+    expect(imgSrcs).toContain("/orb-s1/orb_open_active.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_hero_mated.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_gen1_vs_gen2.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_exploded_cmf.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_primitives_lineup.jpg");
-    expect(imgSrcs.some((src) => /\/h1a\/(a_|fh_)/.test(src))).toBe(false);
+    expect(imgSrcs.some((src) => /\/h1a\/(a_|fh_|id-v2\/)/.test(src))).toBe(false);
+
+    // Interactive 3-mode OrbSimTheater tabs & transport controls render cleanly in EN
+    expect(screen.getByRole("tab", { name: /RWC-ORB S1 Sphere Fold/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /PrusaSlicer 2\.9\.4 G-Code/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Screw & Click-Lock Assembly/i })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /Simulation timeline progress/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reset view/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/Real G-Code & Kinematic Simulation · Unprinted/i).length).toBeGreaterThan(0);
+
+    // Switch to G-Code tab and verify 4 part switchers render
+    fireEvent.click(screen.getByRole("tab", { name: /PrusaSlicer 2\.9\.4 G-Code/i }));
+    expect(screen.getByRole("button", { name: /ORB Shell Petal/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /ORB Base Hemisphere/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /SO-101 Wrist Dock/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gen 2 Crescent Claw/i })).toBeInTheDocument();
+
+    // Switch to Assembly tab and verify Gen 2 / Gen 1 toggle renders
+    fireEvent.click(screen.getByRole("tab", { name: /Screw & Click-Lock Assembly/i }));
+    expect(screen.getByRole("button", { name: /Gen 2 Scalloped/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gen 1 Smooth/i })).toBeInTheDocument();
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
-    expect(screen.getAllByText(/ID v2 Concept CAD Render · Unbuilt/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/CAD Render · Unprinted/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/RWC-ORB S1/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Ø200 mm/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/232\.5 mm/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/23\.1%/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/2\.52/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/RWC-ID-CMF-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/hardware\/orb-s1/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/hardware\/render-studio/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/hardware\/humanoid-a\/id-v2/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/6\.12 g/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/1\.97 g/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/7\.31 g/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/10\.25 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/6\.03 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/2\.08 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/7\.32 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/9\.4 g|9\.40 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/43\.8 min/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/112°/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/531 KB/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/212 KB/).length).toBeGreaterThan(0);
     expect(screen.getByText(/skeleton and nerves/i)).toBeInTheDocument();
     expect(screen.getByText(/No physical prototype yet/i)).toBeInTheDocument();
     expect(screen.getAllByText(formatRmb(H1A_SPECS.bom.totalRmb)).length).toBeGreaterThan(0);
-    expect(screen.getByText(`${H1A_SPECS.dimensionsMm.height} mm`)).toBeInTheDocument();
+    expect(screen.getAllByText(/846 mm/).length).toBeGreaterThan(0);
     expect(screen.getByText(/2×5-DOF arms · 2 grippers · 2 neck · 4 wheels/)).toBeInTheDocument();
     expect(screen.getAllByText(/10\/10/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/2\/11/).length).toBeGreaterThan(0);
@@ -111,7 +136,7 @@ describe("Home page", () => {
     expect(screen.getAllByText(/3 low-cost physical prototyping ramps/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENTS\.md/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/AGENT_TASKS\.json/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/17 open tasks/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/18 open tasks/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/scripts\/agent_pr_gate\.py/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/plugins\/antigravity/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/\/llms\.txt/i).length).toBeGreaterThan(0);
@@ -145,7 +170,11 @@ describe("Home page", () => {
     expect(screen.getAllByText(/AI 物理器官演化闭环/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/零松散磁铁/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/16 CFR Part 1262/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/17 项开放任务/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/18 项开放任务/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/制造、装配与球体折叠 3D 实时仿真剧场/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /RWC-ORB S1 球体展开/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /PrusaSlicer 2\.9\.4 真实切片/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /螺钉与燕尾快换装配/ })).toBeInTheDocument();
     expect(screen.getAllByText(/实体桌面舵机/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/欢迎实机测试/)).not.toBeInTheDocument();
     expect(screen.queryByText(/实测 rwc-pilot v0\.3\.0 --profile so101/)).not.toBeInTheDocument();
@@ -157,16 +186,16 @@ describe("Home page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
   });
 
-  it("switches RWC-H1A showcase angles via tabs and next button", () => {
+  it("switches RWC-ORB S1 & Organ Compiler showcase views via tabs and next button", () => {
     render(<HomePage />);
 
-    const rearTab = screen.getByRole("tab", { name: "Rear 3/4" });
-    fireEvent.click(rearTab);
+    const openTab = screen.getByRole("tab", { name: "Active Reach" });
+    fireEvent.click(openTab);
 
-    expect(rearTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText(/Rear spine, E-STOP/i)).toBeInTheDocument();
+    expect(openTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/5-DOF Active Reach & Target Grasp/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next view" }));
-    expect(screen.getByRole("tab", { name: "Head & torso" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Exploded Dock" })).toHaveAttribute("aria-selected", "true");
   });
 });

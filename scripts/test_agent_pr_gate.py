@@ -249,6 +249,14 @@ class TestAgentPrGateRouting(unittest.TestCase):
         self.assertIn("h1a_id_v2_verify", ids_v2)
         self.assertTrue("h1a_id_v2_ruff" in ids_v2 or "h1a_id_v2_ruff" in skipped_v2)
 
+    def test_orb_s1_routing(self) -> None:
+        rc, data, _ = _run_gate_json(["--files", "hardware/orb-s1/README.md", "--dry-run"])
+        self.assertEqual(rc, 0)
+        ids = _check_ids(data)
+        skipped_ids = {s["id"] for s in data["skipped_missing_verifiers"]}
+        self.assertIn("orb_s1_verify", ids)
+        self.assertTrue("orb_s1_ruff" in ids or "orb_s1_ruff" in skipped_ids)
+
     def test_future_verifiers_auto_activate_when_present(self) -> None:
         future_scripts = [
             "hardware/humanoid-a/electronics/pcb_placement_check.py",
