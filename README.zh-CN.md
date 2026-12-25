@@ -37,6 +37,28 @@
 
 ---
 
+## 工业硬件视觉总览（Style A · 冷峻炭黑工业硬件）
+
+仓库机械外观与渲染均遵循 [`RWC-ID-CMF-001`](docs/design/RWC-ID-CMF-001.md)（**Style A 冷峻炭黑工业硬件**：`#1C1E22` 哑光 `PETG-CF` 炭黑、`#7C828A` 喷砂钛灰阳极氧化铝、`#090B0E` 深熏黑光学视窗、`#B4BAC2` ISO 4762 M2/M3 不锈钢内六角紧固件，以及仅限人手交互卡扣、急停环与零位基准刻槽使用的 `#FF4D00` 信号橙），并由统一 [`Blender 5.3.1` Cycles 渲染工作室](hardware/render-studio/README.md) 产出。
+
+### 赛道 1 — 纯 3D 打印零磁铁物理器官编译器（`CAD Render · Unprinted`）
+
+| 爆炸 CMF 装配图（`6.12 g` 腕座 · `1.97 g` 测试片 · `10.25 g` Gen 2 夹爪） | Gen 1（`7.31 g` 光滑基线）→ Gen 2（`10.25 g`、`112°` 包角桁架微棱夹爪） |
+|---|---|
+| ![爆炸 CMF 装配图 — CAD Render Unprinted](hardware/organ-compiler/renders/organ_exploded_cmf.jpg) | ![Gen 1 与 Gen 2 进化对比 — CAD Render Unprinted](hardware/organ-compiler/renders/organ_gen1_vs_gen2.jpg) |
+
+*`CAD Render · Unprinted`：直接由 1:1 可打印闭流形 STL 渲染（[`hardware/organ-compiler/`](hardware/organ-compiler/README.md)，`PrusaSlicer 2.9.4` 实测 `0.00 g` 自动支撑、`0.000 mm³` 装配干涉，配套 [`531 KB` 交互式 `.glb`](hardware/organ-compiler/renders/organ_mated_assembly.glb)）；目前尚未实体打印或实机抓取。*
+
+### 赛道 2 — `RWC-H1A ID-v2` 非玩具工业外观与 CMF 概念研究（`ID v2 Concept CAD Render · Unbuilt`）
+
+| `RWC-H1A ID-v2` 整机 3/4 主视图（Style A 工业外观概念） | 一体式深熏黑光学视窗、钛灰双叉云台与编织碳纤 1U 模块舱特写 |
+|---|---|
+| ![RWC-H1A ID-v2 主视图 — ID v2 Concept CAD Render Unbuilt](hardware/humanoid-a/id-v2/renders/idv2_00_hero.jpg) | ![RWC-H1A ID-v2 头胸特写 — ID v2 Concept CAD Render Unbuilt](hardware/humanoid-a/id-v2/renders/idv2_03_head_torso_macro.jpg) |
+
+*`ID v2 Concept CAD Render · Unbuilt`：参数化工业外观与 CMF 概念研究（[`hardware/humanoid-a/id-v2/`](hardware/humanoid-a/id-v2/README.md)）；尚未实物制造，也尚未并入 [`STATUS-001`](hardware/humanoid-a/docs/RWC-H1A-STATUS-001_模块成熟度与待设计清单.md) 机械公差栈、BOM 或可打印 STL 发布套件。*
+
+---
+
 ## 15 秒看懂整体架构
 
 ```mermaid
@@ -122,7 +144,7 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 | 切入路径 | 参考预算与打印耗材 | 你能验证什么 | 指南与实测提交通道 |
 |---|---|---|---|
-| **1. 纯 3D 打印零磁铁 `SO-101` 快换腕座与进化夹爪** | **`~¥5–¥15` + `2–10 g` PETG**<br>（`0.00 g` 支撑、零 PCB、零松散磁铁） | 先打印 [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl)（`~2 g` / `15 分钟`）验证 `STS3215` 舵盘孔位与 `39.8°` 燕尾间隙，再打印 [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl) 与 Gen 1 / Gen 2 铝罐夹爪并核验 [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg)。 | [器官编译器](hardware/organ-compiler/README.md) · [演化闭环](software/organ-loop/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
+| **1. 纯 3D 打印零磁铁 `SO-101` 快换腕座与进化夹爪** | **`~¥5–¥15` + `1.97–10.25 g` PETG**<br>（`0.00 g` 支撑、零 PCB、零松散磁铁） | 先打印 [`so101_fit_coupon.stl`](hardware/organ-compiler/stl/so101_fit_coupon.stl)（`1.97 g` / `14 分钟`）验证 `STS3215` 舵盘孔位与 `39.8°` 燕尾间隙，再打印 [`so101_wrist_dock.stl`](hardware/organ-compiler/stl/so101_wrist_dock.stl)（`6.12 g`）与 Gen 1（`7.31 g`）/ Gen 2（`10.25 g`、`112°` 包角）铝罐夹爪并核验 [`a4_calibration_mat.svg`](hardware/organ-compiler/calibration/a4_calibration_mat.svg)。 | [器官编译器](hardware/organ-compiler/README.md) · [演化闭环](software/organ-loop/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 | **2. 打样一款 `1U` 磁吸模块（`14+` 成人工程专用）** | **`~¥44–¥68` + `~3 g` PETG**<br>（`0.00 g` 打印支撑；含 `16 CFR Part 1262` 强磁警示） | 打印并试制 [`env-sense-1u`](hardware/modules/env-sense-1u/README.md)（`BME688`，含 KiCad 10 ERC/2L DRC=0 未制板 PoC）或 [`tof-prox-1u`](hardware/modules/tof-prox-1u/README.md)（`VL53L4CD`），或基于 [`_template/`](hardware/modules/_template/README.md) 衍生全新 `1U` 模块。 | [模块模板](hardware/modules/_template/README.md) · [提报新 1U 模块](.github/ISSUE_TEMPLATE/new-1u-module.yml) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 | **3. Stage-0A 单关节刹车台架与公差/归零夹具** | **`~¥450` + `~91 g` PETG**<br>（零定制 PCB，手机 `240 fps` 慢动作即可） | 实测 RWC-H1A 首要安全问题：单颗 `ST3215/STS3215` 在 `Open / 2.2 / 1.0 / 0.5 / 0 Ω` 泄放阻值下的断电反电势刹车、静态反拖力与 `0x28` 寄存器语义（配套 `analyze_drop_test.py`），并验证 `04-504`/`04-505` 夹具公差。 | [采购清单与 10 分钟实测包](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) · [归零夹具说明](hardware/humanoid-a/calib-jig/README.md) · [提交实测报告](.github/ISSUE_TEMPLATE/physical-bench-report.yml) |
 
@@ -139,13 +161,14 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 | 路径 | 内容 | 当前状态（未注明实测者均为设计/仿真值） |
 |---|---|---|
 | [`software/rust-pilot/`](software/rust-pilot/README.md) | 模型无关纯 Rust 实时控制栈（`#![forbid(unsafe_code)]`，含 `H1A` + 独立隔离的 `--profile so101` `8` 工具 MCP、`FeetechLiveController` 与 `rwc.organ_trial.v1`、OpenPI WS、LeRobot v3、MCAP/Foxglove、UDP 桥与可选 60 fps 桌面界面） | 已发布 `v0.3.0` 预编译包未启用 `--features serial`；`main` 主干已启用四平台 `--features serial` 并修复全部 3 项审计缺陷——目前仅在虚拟飞特总线与 PTY 回环下验通，实体桌面舵机实测待开展 |
-| [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | 纯 3D 打印、**零松散磁铁**（规避 `16 CFR Part 1262`）`SO-101` / `STS3215` 快换腕座、`~2 g` 试打测试片、5 类组合机械原语、Gen 1 → Gen 2 铝罐进化夹爪（`PrusaSlicer` `0.00 g` 支撑、`0.000 mm³` 干涉）、FDM XY/Z 应力校验与 A4 标定垫 | 设计草案（`<= Level 2`）；已通过 `verify_organ_compiler.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机抓取 |
+| [`docs/design/RWC-ID-CMF-001.md`](docs/design/RWC-ID-CMF-001.md) · [`hardware/render-studio/`](hardware/render-studio/README.md) | 统一 **Style A 冷峻炭黑工业硬件** CMF 宪章（`#1C1E22` 哑光 `PETG-CF`、`#7C828A` 钛灰、`#090B0E` 深熏黑光学视窗、`#FF4D00` 仅限人手交互触点信号橙）、机器可读 `cmf_tokens.json`、可复用 Blender `5.3.1` Cycles PBR 渲染工作室引擎（`rwc_studio.py`）与强制诚实渲染标注规范 | 已接入纯标准库 CI 校验（`verify_render_studio.py`） |
+| [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | 纯 3D 打印、**零松散磁铁**（规避 `16 CFR Part 1262`）Style A `SO-101` / `STS3215` 快换腕座（`6.12 g`）、`1.97 g` 试打测试片、5 类组合机械原语、Gen 1（`7.31 g`）→ Gen 2（`10.25 g`、`112°` 包角桁架微棱）铝罐进化夹爪（`PrusaSlicer` `0.00 g` 支撑、`0.000 mm³` 干涉）、4 张 Cycles 渲染图（`CAD Render · Unprinted`）、`531 KB` 交互 `.glb`、FDM XY/Z 应力校验与 A4 标定垫 | 设计草案（`<= Level 2`）；已通过 `verify_organ_compiler.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机抓取 |
 | [`software/organ-loop/`](software/organ-loop/README.md) | 纯标准库安全打印机 MCP（`rwc-print` CLI 与 stdio MCP，对 Mock/Moonraker/OctoPrint/Bambu LAN 干跑构建器强制执行热床清空/解锁/耗材/时长/温度/水密/零支撑硬门禁）、A4 标定契约（`aruco_measure.py`）与确定性 Gen N → Gen N+1 失效演化引擎 | 仅经 `MockPrinter`、合成试抓包（`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`）、本机回环 HTTP 与本机 `PrusaSlicer` CLI 离线验证；尚未实机打印或实机抓取 |
 | [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | 模块标准 v2（`2.0-draft.3`）：`20 × 20 mm` `1U` 8 触点磁吸接口、电气规范、96 B 1-Wire EEPROM 识别、`16 CFR Part 1262` 强磁安全附注与计算脚本 | 草案；未打板、未实测 |
 | [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/`](hardware/modules/tof-prox-1u/README.md) | v2 磁吸模块脚手架（含 `verify_module.py` 与 `product_id` 分配表）及参考 `1U` 模块（`env-sense-1u` BME688 含 KiCad 10 ERC/2L DRC=0 未制板 PoC；`tof-prox-1u` VL53L4CD 含 `IRQ` 与阶梯光窗壳） | 设计草案（`<= Level 2`）；`14+` 成人工程打样警示；未打印、未打板 |
 | [`hardware/core-board/`](hardware/core-board/README.md) | v2 核心板 Draft A KiCad 10 原理图、ERC 报告与 BOM | 仅原理图（`0e/0w` ERC）；未布线、未打板 |
-| [`hardware/humanoid-a/`](hardware/humanoid-a/README.md) | **RWC-H1A** 轮式人形设计线：工程文档（`STATUS-001`、`SENSE-001`、`TRADEOFF-001`、`POWER-001`、`CONVENTIONS-001`、`BRINGUP-001`）、BOM、物理计算、MuJoCo Menagerie 分文件 [`description/`](hardware/humanoid-a/description/README.md)、[`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md)、[`calib-jig/`](hardware/humanoid-a/calib-jig/README.md)、[`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md) 及 10 个 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) 工程 | 设计草案（`<= Level 2`）；未打印、未装配；原理图全部 `0e/0w` ERC 与 `0/0 TBD-PINOUT`；已布线概念验证板均未打板（零 Gerber/PnP，切勿直接投产或上电） |
+| [`hardware/humanoid-a/`](hardware/humanoid-a/README.md) · [`hardware/humanoid-a/id-v2/`](hardware/humanoid-a/id-v2/README.md) | **RWC-H1A** 轮式人形设计线：工程文档（`STATUS-001`、`SENSE-001`、`TRADEOFF-001`、`POWER-001`、`CONVENTIONS-001`、`BRINGUP-001`）、BOM、物理计算、MuJoCo Menagerie 分文件 [`description/`](hardware/humanoid-a/description/README.md)、[`id-v2/`](hardware/humanoid-a/id-v2/README.md) Style A 工业外观与 CMF 概念研究（`5` 张标注 `ID v2 Concept CAD Render · Unbuilt` 的 Cycles 渲染图与 `verify_id_v2.py`）、[`bench-stage0/`](hardware/humanoid-a/bench-stage0/README.md)、[`calib-jig/`](hardware/humanoid-a/calib-jig/README.md)、[`bumper-ring/`](hardware/humanoid-a/bumper-ring/README.md) 及 10 个 KiCad 10 [`electronics/`](hardware/humanoid-a/electronics/README.md) 工程 | 设计草案（`<= Level 2`）；未打印、未装配；`id-v2/` 属外观与 CMF 概念研究，尚未并入 `STATUS-001` 机械公差栈；原理图全部 `0e/0w` ERC 与 `0/0 TBD-PINOUT`；已布线概念验证板均未打板（零 Gerber/PnP，切勿直接投产或上电） |
 | [`hardware/taste-module/`](hardware/taste-module/README.md) · [`docs/research/robot-smell-and-taste/`](docs/research/robot-smell-and-taste/README.md) | 机器人嗅觉与味觉模块（P1 盐度探头、C1 胶囊、G1 气味头、零支撑三区 FDM 外壳、统一信号层与中英预印本） | 设计与仿真阶段；无实物验证 |
 | [`software/humanoid-a/`](software/humanoid-a/README.md) | Python 标准库 `rwc_h1a` 守护进程/CLI/MCP 桥、4 套 C++17 主机单测固件、7 份清单与 5 份手册 | 仅主机仿真测试；未刷入真实 MCU |
 | [`software/bridges/`](software/bridges/README.md) · [`software/sim-envs/rwc_h1a_env/`](software/sim-envs/rwc_h1a_env/README.md) | 独立 `dora-rs` / ROS 2 UDP 桥接包与 LeRobot / MuJoCo / Genesis `v1.7` 仿真环境适配器 | 主机仿真与回环测试通过 |

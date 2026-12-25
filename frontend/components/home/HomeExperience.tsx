@@ -26,6 +26,7 @@ import {
   H1A_ELECTRONICS_URL,
   H1A_HARDWARE_URL,
   H1A_HARNESS_URL,
+  H1A_ID_V2_URL,
   H1A_MANIFEST_URL,
   H1A_POWER_URL,
   H1A_PROTOCOL_URL,
@@ -34,13 +35,16 @@ import {
   H1A_STAGE0A_PACK_URL,
   H1A_STATUS_URL,
   H1A_TRADEOFF_URL,
+  ID_CMF_SPEC_URL,
   LICENSING_URL,
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   MODULE_STANDARD_V2_URL,
   ORGAN_COMPILER_URL,
+  ORGAN_GLB_URL,
   ORGAN_LOOP_URL,
   RELEASES_URL,
+  RENDER_STUDIO_URL,
   REPO_URL,
   RUST_PILOT_RELEASE_V030_URL,
   RUST_PILOT_RELEASE_WORKFLOW_URL,
@@ -286,26 +290,27 @@ export function HomeExperience() {
               </div>
             </div>
 
-            {/* Hero Studio Plate */}
-            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-7">
-              <div className="relative aspect-[5/4] w-full flex-1 overflow-hidden bg-gradient-to-b from-[#2f2d30] via-[#403e41] to-[#6b696c] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[415px] xl:min-h-[545px]">
+            {/* Hero Studio Plate (Style A Cold Charcoal Obsidian Frame) */}
+            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] shadow-[0_14px_34px_rgba(14,16,20,0.14)] lg:col-span-7">
+              <div className="relative aspect-[3/2] w-full flex-1 overflow-hidden bg-[#0E1014]">
                 <Image
-                  src="/h1a/a_00_hero.jpg"
+                  src="/h1a/id-v2/idv2_00_hero.jpg"
                   alt={copy.hero.heroAlt}
                   fill
                   priority
                   unoptimized
                   sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="rwc-plate-enter object-cover object-[50%_52%]"
+                  className="rwc-plate-enter object-contain object-center"
                 />
               </div>
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--rule)] bg-[var(--paper-raised)] px-3.5 py-2 text-[12px] text-[var(--ink-3)] sm:px-4">
+              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#232730] bg-[#161920] px-3.5 py-2.5 text-[12px] text-[#9ea5b3] sm:px-4">
                 <span className="inline-flex items-center gap-2">
-                  <span className="font-mono font-medium text-[var(--ink)]">{copy.hero.plateLabel}</span>
-                  <span aria-hidden="true">·</span>
+                  <span className="h-3 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                  <span className="font-mono font-medium text-[#eef1f5]">{copy.hero.plateLabel}</span>
+                  <span className="text-[#565d6b]" aria-hidden="true">·</span>
                   <span>{copy.hero.plateNote}</span>
                 </span>
-                <span className="font-mono tabular-nums text-[var(--ink-2)]">{dimsText}</span>
+                <span className="font-mono tabular-nums text-[#cfd5df]">{dimsText}</span>
               </figcaption>
             </figure>
           </div>
@@ -352,9 +357,9 @@ export function HomeExperience() {
                 id={`panel-${activeView.id}`}
                 role="tabpanel"
                 aria-labelledby={`tab-${activeView.id}`}
-                className="overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)]"
+                className="overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014]"
               >
-                <div className="relative aspect-[3/2] w-full bg-gradient-to-b from-[#2f2d30] via-[#403e41] to-[#6b696c]">
+                <div className="relative aspect-[3/2] w-full bg-[#0E1014]">
                   {views.map((view, idx) => (
                     <Image
                       key={view.id}
@@ -366,22 +371,23 @@ export function HomeExperience() {
                       priority={idx === 0}
                       sizes="(min-width: 1024px) 72vw, 100vw"
                       aria-hidden={idx !== activeViewIdx}
-                      className={`rwc-plate-img object-cover object-center ${
+                      className={`rwc-plate-img object-contain object-center ${
                         idx === activeViewIdx ? "opacity-100 scale-100" : "pointer-events-none opacity-0 scale-[1.012]"
                       }`}
                     />
                   ))}
                 </div>
-                <p className="border-t border-[var(--rule)] px-4 py-2.5 text-[13px] leading-[1.5] text-[var(--ink-2)]">
-                  {activeView.caption}
+                <p className="flex items-start gap-2.5 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[13px] leading-[1.5] text-[#d5dae2]">
+                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                  <span>{activeView.caption}</span>
                 </p>
               </div>
 
-              {/* Thumbnail selector strip */}
+              {/* Thumbnail selector strip (Style A Obsidian Rail) */}
               <div
                 role="tablist"
                 aria-label={copy.showcase.tablistAria}
-                className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6 sm:gap-2.5"
+                className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-2.5"
               >
                 {views.map((view, idx) => {
                   const selected = idx === activeViewIdx;
@@ -401,29 +407,29 @@ export function HomeExperience() {
                       onKeyDown={(event) => handleTabKeyDown(event, idx)}
                       className={`group flex flex-col overflow-hidden rounded-[3px] border text-left transition-colors ${
                         selected
-                          ? "border-[var(--rwc-accent)] bg-[var(--paper-raised)]"
-                          : "border-[var(--rule)] bg-[var(--paper-sunk)]/70 hover:border-[#9e9a8e] hover:bg-[var(--paper-raised)]"
+                          ? "border-[#FF4D00] bg-[#161920]"
+                          : "border-[#262b34] bg-[#12151b] hover:border-[#4b5362] hover:bg-[#161920]"
                       }`}
                     >
-                      <div className="relative aspect-[3/2] w-full bg-[#3a383b]">
+                      <div className="relative aspect-[3/2] w-full bg-[#0E1014]">
                         <Image
                           src={view.src}
                           alt=""
                           fill
                           unoptimized
                           loading="eager"
-                          sizes="(min-width: 640px) 160px, 33vw"
-                          className={`object-cover object-center transition-opacity ${
-                            selected ? "opacity-100" : "opacity-80 group-hover:opacity-100"
+                          sizes="(min-width: 640px) 180px, 50vw"
+                          className={`object-contain object-center transition-opacity ${
+                            selected ? "opacity-100" : "opacity-75 group-hover:opacity-100"
                           }`}
                         />
                         {selected && (
-                          <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[var(--accent-bright)]" aria-hidden="true" />
+                          <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FF4D00]" aria-hidden="true" />
                         )}
                       </div>
                       <span
-                        className={`block w-full truncate px-2 py-1.5 text-[12px] font-medium ${
-                          selected ? "text-[var(--rwc-accent)]" : "text-[var(--ink-2)] group-hover:text-[var(--ink)]"
+                        className={`block w-full truncate px-2 py-1.5 font-mono text-[11.5px] font-medium ${
+                          selected ? "text-[#f2f4f8]" : "text-[#9ca3b0] group-hover:text-[#e2e6ed]"
                         }`}
                       >
                         {view.label}
@@ -527,6 +533,33 @@ export function HomeExperience() {
                     <span>{copy.showcase.downloadManifest}</span>
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
+                  <a
+                    href={H1A_ID_V2_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadIdV2}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={ID_CMF_SPEC_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadCmfSpec}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={RENDER_STUDIO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadRenderStudio}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
                 </div>
               </div>
             </aside>
@@ -597,22 +630,23 @@ export function HomeExperience() {
             </p>
           </div>
 
-          {/* Faces */}
+          {/* Head Optics & Swappable Shells (Style A ID-v2 Macro Plate) */}
           <div className="mt-10 grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
-            <figure className="m-0 overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-7">
-              <div className="relative aspect-[3/2] w-full bg-[#3a383b]">
+            <figure className="m-0 overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] lg:col-span-7">
+              <div className="relative aspect-[16/10] w-full bg-[#0E1014]">
                 <Image
-                  src="/h1a/fh_01_faces.jpg"
+                  src="/h1a/id-v2/idv2_03_head_torso_macro.jpg"
                   alt={copy.modules.facesAlt}
                   fill
                   unoptimized
                   loading="eager"
                   sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="object-cover object-center"
+                  className="object-contain object-center"
                 />
               </div>
-              <figcaption className="border-t border-[var(--rule)] px-4 py-2 text-[12.5px] text-[var(--ink-3)]">
-                {copy.modules.facesCaption}
+              <figcaption className="flex items-start gap-2 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[12.5px] leading-[1.48] text-[#c5ccd7]">
+                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                <span>{copy.modules.facesCaption}</span>
               </figcaption>
             </figure>
 
@@ -667,41 +701,45 @@ export function HomeExperience() {
               </ul>
             </div>
 
-            <figure className="order-1 m-0 overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:order-2 lg:col-span-7">
-              <div className="relative aspect-[3/2] w-full bg-[#3a383b]">
+            <figure className="order-1 m-0 overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] lg:order-2 lg:col-span-7">
+              <div className="relative aspect-[16/9] w-full bg-[#0E1014]">
                 <Image
-                  src="/h1a/fh_02_hands.jpg"
+                  src="/organ-compiler/organ_primitives_lineup.jpg"
                   alt={copy.modules.handsAlt}
                   fill
                   unoptimized
                   loading="eager"
                   sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="object-cover object-center"
+                  className="object-contain object-center"
                 />
               </div>
-              <figcaption className="border-t border-[var(--rule)] px-4 py-2 text-[12.5px] text-[var(--ink-3)]">
-                {copy.modules.handsCaption}
+              <figcaption className="flex items-start gap-2 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[12.5px] leading-[1.48] text-[#c5ccd7]">
+                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                <span>{copy.modules.handsCaption}</span>
               </figcaption>
             </figure>
           </div>
 
-          {/* Mixed combo + Optional printable kits (G1, J1 beside combo; K1, W-SHIM, M1 in balanced 3-col row) */}
+          {/* Exploded Organ CMF Plate + Optional printable kits (G1, J1 beside plate; K1, W-SHIM, M1, 04-505 below) */}
           <div className="mt-14 grid items-stretch gap-7 lg:mt-20 lg:grid-cols-12 lg:gap-10">
-            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-6">
-              <div className="relative aspect-[3/2] w-full flex-1 bg-[#3a383b]">
+            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] lg:col-span-6">
+              <div className="relative aspect-[16/10] w-full flex-1 bg-[#0E1014]">
                 <Image
-                  src="/h1a/fh_03_combo.jpg"
+                  src="/organ-compiler/organ_exploded_cmf.jpg"
                   alt={copy.modules.comboAlt}
                   fill
                   unoptimized
                   loading="eager"
                   sizes="(min-width: 1024px) 50vw, 100vw"
-                  className="object-cover object-center"
+                  className="object-contain object-center"
                 />
               </div>
-              <figcaption className="border-t border-[var(--rule)] px-4 py-3">
-                <span className="block text-[13px] font-medium text-[var(--ink)]">{copy.modules.comboCaption}</span>
-                <span className="mt-1 block text-[13px] leading-[1.5] text-[var(--ink-2)]">{copy.modules.comboNote}</span>
+              <figcaption className="border-t border-[#232730] bg-[#161920] px-4 py-3">
+                <span className="flex items-start gap-2 text-[13px] font-medium text-[#eef1f5]">
+                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                  <span>{copy.modules.comboCaption}</span>
+                </span>
+                <span className="mt-1.5 block pl-[11px] text-[12.5px] leading-[1.5] text-[#9ea5b3]">{copy.modules.comboNote}</span>
               </figcaption>
             </figure>
 
@@ -1061,6 +1099,38 @@ export function HomeExperience() {
               {copy.pilot.organLoop.lead}
             </p>
 
+            {/* Track 1 Cycles Studio Plates (Dark Obsidian Leica/DJI Hardware Framing) */}
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              {copy.pilot.organLoop.gallery.map((plate) => (
+                <figure
+                  key={plate.src}
+                  className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014]"
+                >
+                  <div className="relative aspect-[16/10] w-full bg-[#0E1014]">
+                    <Image
+                      src={plate.src}
+                      alt={plate.alt}
+                      fill
+                      unoptimized
+                      loading="eager"
+                      sizes="(min-width: 1024px) 46vw, 100vw"
+                      className="object-contain object-center"
+                    />
+                  </div>
+                  <figcaption className="flex flex-1 flex-col justify-between gap-1 border-t border-[#232730] bg-[#161920] px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-display text-[13px] font-semibold text-[#eef1f5]">
+                        <span className="h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                        <span>{plate.label}</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-medium text-[#ff7a45]">{plate.tag}</span>
+                    </div>
+                    <p className="pl-[11px] text-[12px] leading-[1.48] text-[#9ea5b3]">{plate.caption}</p>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {copy.pilot.organLoop.stages.map((stage) => (
                 <div
@@ -1119,6 +1189,15 @@ export function HomeExperience() {
                 className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
               >
                 <span>{copy.pilot.organLoop.linkLoop}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href={ORGAN_GLB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[var(--rwc-accent)] hover:text-[var(--ink)]"
+              >
+                <span>{copy.pilot.organLoop.linkGlb}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
               <a
@@ -1611,6 +1690,16 @@ export function HomeExperience() {
                 <li>
                   <a href={ORGAN_LOOP_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.organLoop}
+                  </a>
+                </li>
+                <li>
+                  <a href={H1A_ID_V2_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.idV2}
+                  </a>
+                </li>
+                <li>
+                  <a href={ID_CMF_SPEC_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.cmfSpec}
                   </a>
                 </li>
                 <li>

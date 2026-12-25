@@ -91,6 +91,7 @@ BINARY_EXTENSIONS: frozenset[str] = frozenset(
         ".step",
         ".stp",
         ".3mf",
+        ".glb",
         ".woff",
         ".woff2",
         ".ttf",
@@ -618,6 +619,44 @@ def route_checks(
                 domain="calc",
                 command=("python3", "-B", "hardware/humanoid-a/calc/power_budget.py", "--check"),
                 required_script="hardware/humanoid-a/calc/power_budget.py",
+            )
+        )
+
+    # docs/design/** & hardware/render-studio/** (Style A CMF constitution + Cycles studio)
+    if any_prefix("docs/design/") or any_prefix("hardware/render-studio/"):
+        add(
+            PlannedCheck(
+                check_id="render_studio_verify",
+                domain="render-studio",
+                command=("python3", "-B", "hardware/render-studio/verify_render_studio.py"),
+                required_script="hardware/render-studio/verify_render_studio.py",
+            )
+        )
+        add(
+            PlannedCheck(
+                check_id="render_studio_ruff",
+                domain="render-studio",
+                command=("ruff", "check", "--no-cache", "hardware/render-studio"),
+                required_executable="ruff",
+            )
+        )
+
+    # hardware/humanoid-a/id-v2/** (RWC-H1A Style A exterior & CMF concept study)
+    if any_prefix("hardware/humanoid-a/id-v2/"):
+        add(
+            PlannedCheck(
+                check_id="h1a_id_v2_verify",
+                domain="h1a-id-v2",
+                command=("python3", "-B", "hardware/humanoid-a/id-v2/verify_id_v2.py"),
+                required_script="hardware/humanoid-a/id-v2/verify_id_v2.py",
+            )
+        )
+        add(
+            PlannedCheck(
+                check_id="h1a_id_v2_ruff",
+                domain="h1a-id-v2",
+                command=("ruff", "check", "--no-cache", "hardware/humanoid-a/id-v2"),
+                required_executable="ruff",
             )
         )
 

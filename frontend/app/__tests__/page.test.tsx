@@ -3,10 +3,32 @@ import { H1A_SPECS, formatRmb } from "@/lib/h1a-specs";
 import HomePage from "../page";
 
 describe("Home page", () => {
-  it("renders mission headline, honest design-stage status, and synced RWC-H1A specs", () => {
-    render(<HomePage />);
+  it("renders mission headline, honest design-stage status, Style A Cycles visuals, and synced RWC-H1A specs", () => {
+    const { container } = render(<HomePage />);
+
+    // Verify all Style A Cycles renders are mounted and zero old white-toy renders appear on homepage.
+    const imgSrcs = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
+    expect(imgSrcs).toContain("/h1a/id-v2/idv2_00_hero.jpg");
+    expect(imgSrcs).toContain("/h1a/id-v2/idv2_03_head_torso_macro.jpg");
+    expect(imgSrcs).toContain("/h1a/id-v2/idv2_04_wrist_base_detail.jpg");
+    expect(imgSrcs).toContain("/organ-compiler/organ_hero_mated.jpg");
+    expect(imgSrcs).toContain("/organ-compiler/organ_gen1_vs_gen2.jpg");
+    expect(imgSrcs).toContain("/organ-compiler/organ_exploded_cmf.jpg");
+    expect(imgSrcs).toContain("/organ-compiler/organ_primitives_lineup.jpg");
+    expect(imgSrcs.some((src) => /\/h1a\/(a_|fh_)/.test(src))).toBe(false);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
+    expect(screen.getAllByText(/ID v2 Concept CAD Render · Unbuilt/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/CAD Render · Unprinted/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/RWC-ID-CMF-001/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/hardware\/render-studio/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/hardware\/humanoid-a\/id-v2/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/6\.12 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1\.97 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/7\.31 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/10\.25 g/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/112°/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/531 KB/).length).toBeGreaterThan(0);
     expect(screen.getByText(/skeleton and nerves/i)).toBeInTheDocument();
     expect(screen.getByText(/No physical prototype yet/i)).toBeInTheDocument();
     expect(screen.getAllByText(formatRmb(H1A_SPECS.bom.totalRmb)).length).toBeGreaterThan(0);
@@ -145,6 +167,6 @@ describe("Home page", () => {
     expect(screen.getByText(/Rear spine, E-STOP/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next view" }));
-    expect(screen.getByRole("tab", { name: "Upper body" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Head & torso" })).toHaveAttribute("aria-selected", "true");
   });
 });

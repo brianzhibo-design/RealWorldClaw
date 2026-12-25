@@ -55,10 +55,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/h1a/a_00_hero.jpg",
-        width: 1600,
-        height: 1067,
-        alt: "RWC-H1A wheeled humanoid three-quarter CAD render",
+        url: "/h1a/id-v2/idv2_00_hero.jpg",
+        width: 1920,
+        height: 1280,
+        alt: "RWC-H1A ID-v2 Style A Cold Charcoal industrial concept CAD render (unbuilt)",
       },
     ],
   },
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/h1a/a_00_hero.jpg"],
+    images: ["/h1a/id-v2/idv2_00_hero.jpg"],
   },
   manifest: "/manifest.json",
   icons: {

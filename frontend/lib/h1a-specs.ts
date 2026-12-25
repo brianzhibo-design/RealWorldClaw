@@ -20,6 +20,9 @@
  *   - hardware/humanoid-a/electronics/passive-id-board/README.md
  *   - hardware/humanoid-a/electronics/port-boards-ab/
  *   - hardware/humanoid-a/README.md
+ *   - docs/design/RWC-ID-CMF-001.md
+ *   - hardware/render-studio/README.md
+ *   - hardware/humanoid-a/id-v2/README.md
  *   - hardware/modules/env-sense-1u/README.md
  *   - hardware/modules/tof-prox-1u/README.md
  *   - hardware/organ-compiler/README.md
@@ -188,11 +191,13 @@ export const H1A_SPECS = {
   organEvolution: {
     primitivesCount: 5,
     failureModesCount: 6,
-    fitCouponMassG: 1.98,
-    fitCouponMinutes: 15,
-    wristDockMassG: 6.38,
-    gen1ClawMassG: 7.56,
-    gen2ClawMassG: 10.22,
+    fitCouponMassG: 1.97,
+    fitCouponMinutes: 14,
+    wristDockMassG: 6.12,
+    gen1ClawMassG: 7.31,
+    gen2ClawMassG: 10.25,
+    gen2WrapDeg: 112,
+    glbSizeKb: 531,
     dovetailAngleDeg: 39.8,
     printMaxMassG: 35,
     printMaxMinutes: 60,
