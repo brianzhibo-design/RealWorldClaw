@@ -10,9 +10,13 @@ Verifies:
      both XY and upright Z; latch pull-out >= 15 N even at mu=0.18; strain < 2.0%).
   3. A4 calibration mat SVG (`210 x 297 mm`, 4 canonical `DICT_4X4_50` 50.0 mm markers,
      exact 100.0 mm horizontal + 50.0 mm vertical ruler check bars, deterministic match).
-  4. Relative Markdown links in `hardware/organ-compiler/README.md`.
-  5. Optional `--regen` mode: runs `cad/organ_primitives.py --check` (byte-identical STL
-     regeneration + 0.000 mm^3 8-pair 3D boolean interference under manifold3d).
+  4. Serene studio renders (4 JPEGs + interactive GLB <= 500 KB) & `render_organ_studio.py` AST.
+  5. Real browser simulation data (`sim/gcode_sim_data.json` <= 300 KB, `support_blocks == 0`,
+     layers > 20; `sim/assembly_sim_data.json` <= 250 KB, watertight meshes + physical keyframes)
+     & `export_sim_data.py` AST.
+  6. Relative Markdown links in `hardware/organ-compiler/README.md`.
+  7. Optional `--regen` mode: runs `cad/organ_primitives.py --check`,
+     `calibration/generate_mat.py --check`, and `export_sim_data.py --check`.
 
 Usage:
     python3 -B hardware/organ-compiler/verify_organ_compiler.py
@@ -42,7 +46,9 @@ CAD_DIR = ROOT / "cad"
 STL_DIR = ROOT / "stl"
 CAL_DIR = ROOT / "calibration"
 RENDERS_DIR = ROOT / "renders"
+SIM_DIR = ROOT / "sim"
 RENDER_SCRIPT = ROOT / "render_organ_studio.py"
+SIM_SCRIPT = ROOT / "export_sim_data.py"
 README_PATH = ROOT / "README.md"
 
 if str(CAD_DIR) not in sys.path:
@@ -86,7 +92,19 @@ EXPECTED_RENDERS: dict[str, tuple[int, int]] = {
     "organ_primitives_lineup.jpg": (1920, 1080),
 }
 GLB_NAME = "organ_mated_assembly.glb"
-GLB_MAX_BYTES = 600 * 1024  # 600 KB ceiling for interactive web 3D loading
+GLB_MAX_BYTES = 500 * 1024  # 500 KB ceiling for interactive web 3D loading
+
+GCODE_SIM_MAX_BYTES = 300 * 1024
+ASSEMBLY_SIM_MAX_BYTES = 250 * 1024
+REQUIRED_ASSEMBLY_MESHES = (
+    "horn",
+    "m2_screw",
+    "so101_wrist_dock",
+    "so101_wrist_dock_latch",
+    "gen2_can_claw_ridged",
+    "gen1_can_claw_smooth",
+    "target_can",
+)
 
 REQUIRED_RENDER_FUNCS = (
     "render_hero_mated",
@@ -94,6 +112,11 @@ REQUIRED_RENDER_FUNCS = (
     "render_exploded_cmf",
     "render_primitives_lineup",
     "export_mated_glb",
+)
+
+REQUIRED_SIM_FUNCS = (
+    "build_gcode_sim_json",
+    "build_assembly_sim_json",
 )
 
 
@@ -152,32 +175,35 @@ def inspect_glb_stdlib(path: Path) -> dict[str, Any]:
     }
 
 
-def verify_render_studio_assets() -> tuple[dict[str, Any], list[str]]:
-    """Verify render_organ_studio.py AST, 4 Style A JPEGs, and interactive GLB (pure stdlib)."""
+def _check_script_ast(script_path: Path, required_funcs: tuple[str, ...]) -> tuple[dict[str, Any], list[str]]:
     errs: list[str] = []
-    studio_ast: dict[str, Any] = {"exists": RENDER_SCRIPT.is_file(), "passed": False}
-    if not RENDER_SCRIPT.is_file():
-        errs.append("Missing render_organ_studio.py")
-    else:
-        tree = ast.parse(RENDER_SCRIPT.read_text(encoding="utf-8"))
-        top_imports: list[str] = []
-        for node in tree.body:
-            if isinstance(node, ast.Import):
-                top_imports.extend(a.name.split(".")[0] for a in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                top_imports.append(node.module.split(".")[0])
-        funcs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-        missing_f = [f for f in REQUIRED_RENDER_FUNCS if f not in funcs]
-        non_stdlib_top = [m for m in top_imports if m not in sys.stdlib_module_names]
-        ast_ok = not missing_f and not non_stdlib_top
-        studio_ast = {
-            "exists": True,
-            "missing_functions": missing_f,
-            "non_stdlib_top_imports": non_stdlib_top,
-            "passed": ast_ok,
-        }
-        if not ast_ok:
-            errs.append(f"render_organ_studio.py AST check failed: {studio_ast}")
+    if not script_path.is_file():
+        return {"exists": False, "passed": False}, [f"Missing {script_path.name}"]
+    tree = ast.parse(script_path.read_text(encoding="utf-8"))
+    top_imports: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            top_imports.extend(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top_imports.append(node.module.split(".")[0])
+    funcs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+    missing_f = [f for f in required_funcs if f not in funcs]
+    non_stdlib_top = [m for m in top_imports if m not in sys.stdlib_module_names]
+    ast_ok = not missing_f and not non_stdlib_top
+    info = {
+        "exists": True,
+        "missing_functions": missing_f,
+        "non_stdlib_top_imports": non_stdlib_top,
+        "passed": ast_ok,
+    }
+    if not ast_ok:
+        errs.append(f"{script_path.name} AST check failed: {info}")
+    return info, errs
+
+
+def verify_render_studio_assets() -> tuple[dict[str, Any], list[str]]:
+    """Verify render_organ_studio.py AST, 4 serene JPEGs, and interactive GLB (pure stdlib)."""
+    studio_ast, errs = _check_script_ast(RENDER_SCRIPT, REQUIRED_RENDER_FUNCS)
 
     jpegs: dict[str, Any] = {}
     for fname, (exp_w, exp_h) in sorted(EXPECTED_RENDERS.items()):
@@ -212,6 +238,148 @@ def verify_render_studio_assets() -> tuple[dict[str, Any], list[str]]:
             "studio_script": studio_ast,
             "jpegs": jpegs,
             "glb": glb_info,
+            "passed": len(errs) == 0,
+        },
+        errs,
+    )
+
+
+def verify_sim_data_assets(stl_results: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Verify export_sim_data.py AST, sim/gcode_sim_data.json, and sim/assembly_sim_data.json."""
+    sim_ast, errs = _check_script_ast(SIM_SCRIPT, REQUIRED_SIM_FUNCS)
+
+    # 1. sim/gcode_sim_data.json
+    gcode_path = SIM_DIR / "gcode_sim_data.json"
+    gcode_info: dict[str, Any] = {"exists": gcode_path.is_file(), "passed": False}
+    if not gcode_path.is_file():
+        errs.append("Missing sim/gcode_sim_data.json")
+    else:
+        raw = gcode_path.read_bytes()
+        obj = json.loads(raw.decode("utf-8"))
+        parts = obj.get("parts", [])
+        part_summaries: dict[str, Any] = {}
+        gcode_errs: list[str] = []
+        if obj.get("schema") != "rwc.gcode_sim.v1":
+            gcode_errs.append(f"unexpected schema {obj.get('schema')!r}")
+        if len(raw) > GCODE_SIM_MAX_BYTES:
+            gcode_errs.append(f"size {len(raw)} B > {GCODE_SIM_MAX_BYTES} B")
+        if len(parts) != 2:
+            gcode_errs.append(f"expected 2 sliced parts, got {len(parts)}")
+        for p in parts:
+            pid = str(p.get("id", ""))
+            layers = p.get("layers", [])
+            sup = int(p.get("support_blocks", -1))
+            mass = float(p.get("filament_mass_g", 999.0))
+            t_min = float(p.get("print_time_min", 999.0))
+            stl_name = Path(str(p.get("stl_file", ""))).name
+            stl_sha_ok = stl_name in stl_results and stl_results[stl_name]["sha256"] == p.get("stl_sha256")
+            zs = [float(ly.get("z_mm", 0.0)) for ly in layers]
+            z_mono = all(zs[i] < zs[i + 1] for i in range(len(zs) - 1)) and (len(zs) > 0 and zs[0] > 0.0)
+            valid_paths = sum(
+                1
+                for ly in layers
+                for pa in ly.get("paths", [])
+                if pa.get("type") in ("perimeter", "infill") and len(pa.get("pts", [])) >= 2
+            )
+            if sup != 0 or float(p.get("support_mass_g", 1.0)) != 0.0:
+                gcode_errs.append(f"{pid}: non-zero support ({sup})")
+            if len(layers) <= 20:
+                gcode_errs.append(f"{pid}: layers {len(layers)} <= 20")
+            if not z_mono:
+                gcode_errs.append(f"{pid}: layer z_mm not strictly increasing")
+            if valid_paths < 40:
+                gcode_errs.append(f"{pid}: too few extrusion polylines ({valid_paths})")
+            if mass > 35.0 or t_min > 60.0:
+                gcode_errs.append(f"{pid}: exceeds print gate ({mass}g / {t_min}m)")
+            if not stl_sha_ok:
+                gcode_errs.append(f"{pid}: stl_sha256 mismatch vs stl/{stl_name}")
+            part_summaries[pid] = {
+                "layers": len(layers),
+                "layers_total": int(p.get("layer_count_total", 0)),
+                "filament_mass_g": mass,
+                "print_time_min": t_min,
+                "support_blocks": sup,
+                "paths": valid_paths,
+                "stl_sha_ok": stl_sha_ok,
+            }
+        gcode_info = {
+            "exists": True,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "schema": obj.get("schema"),
+            "parts": part_summaries,
+            "passed": len(gcode_errs) == 0,
+        }
+        errs.extend(f"sim/gcode_sim_data.json: {e}" for e in gcode_errs)
+
+    # 2. sim/assembly_sim_data.json
+    asm_path = SIM_DIR / "assembly_sim_data.json"
+    asm_info: dict[str, Any] = {"exists": asm_path.is_file(), "passed": False}
+    if not asm_path.is_file():
+        errs.append("Missing sim/assembly_sim_data.json")
+    else:
+        raw = asm_path.read_bytes()
+        obj = json.loads(raw.decode("utf-8"))
+        asm_errs: list[str] = []
+        if obj.get("schema") != "rwc.assembly_sim.v1":
+            asm_errs.append(f"unexpected schema {obj.get('schema')!r}")
+        if len(raw) > ASSEMBLY_SIM_MAX_BYTES:
+            asm_errs.append(f"size {len(raw)} B > {ASSEMBLY_SIM_MAX_BYTES} B")
+        meshes = obj.get("meshes", {})
+        mesh_summaries: dict[str, Any] = {}
+        for mname in REQUIRED_ASSEMBLY_MESHES:
+            m = meshes.get(mname)
+            if not isinstance(m, dict):
+                asm_errs.append(f"missing mesh {mname!r}")
+                continue
+            vs = m.get("v", [])
+            fs = m.get("f", [])
+            nv = len(vs)
+            nf = len(fs)
+            idx_ok = nv > 0 and nf > 0 and all(
+                len(tri) == 3 and 0 <= tri[0] < nv and 0 <= tri[1] < nv and 0 <= tri[2] < nv
+                for tri in fs
+            )
+            wt = bool(m.get("watertight", False))
+            if not wt or not idx_ok:
+                asm_errs.append(f"mesh {mname!r}: watertight={wt} idx_ok={idx_ok} (v={nv}, f={nf})")
+            mesh_summaries[mname] = {"vertices": nv, "triangles": nf, "watertight": wt}
+
+        steps = obj.get("steps", [])
+        kfs = obj.get("keyframes", [])
+        ts = [float(k.get("t", -1.0)) for k in kfs]
+        t_ok = (
+            len(kfs) >= 8
+            and abs(ts[0] - 0.0) < 1e-6
+            and abs(ts[-1] - 1.0) < 1e-6
+            and all(ts[i] < ts[i + 1] for i in range(len(ts) - 1))
+        )
+        max_defl = max((float(k.get("latch_deflection_mm", 0.0)) for k in kfs), default=0.0)
+        if len(steps) != 4:
+            asm_errs.append(f"expected 4 assembly steps, got {len(steps)}")
+        if not t_ok:
+            asm_errs.append("keyframes t values not monotonic 0.0 -> 1.0")
+        if max_defl < 1.5:
+            asm_errs.append(f"latch peak deflection {max_defl} mm < 1.5 mm")
+
+        asm_info = {
+            "exists": True,
+            "bytes": len(raw),
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "schema": obj.get("schema"),
+            "meshes": mesh_summaries,
+            "steps": len(steps),
+            "keyframes": len(kfs),
+            "max_latch_deflection_mm": max_defl,
+            "passed": len(asm_errs) == 0,
+        }
+        errs.extend(f"sim/assembly_sim_data.json: {e}" for e in asm_errs)
+
+    return (
+        {
+            "sim_script": sim_ast,
+            "gcode_sim": gcode_info,
+            "assembly_sim": asm_info,
             "passed": len(errs) == 0,
         },
         errs,
@@ -268,7 +436,6 @@ def inspect_binary_stl(path: Path) -> dict[str, Any]:
         edges[(v1, v2)] += 1
         edges[(v2, v0)] += 1
 
-        # Signed 6 * tetrahedron volume from origin
         signed_vol6 += (
             x0 * (y1 * z2 - y2 * z1)
             - y0 * (x1 * z2 - x2 * z1)
@@ -462,16 +629,20 @@ def run_verification(regen: bool = False) -> dict[str, Any]:
         if not mat_res["passed"]:
             errors.append(f"A4 calibration mat check failed: {mat_res}")
 
-    # 4. Verify Style A Blender studio render suite & interactive GLB (pure stdlib)
+    # 4. Verify serene studio render suite & interactive GLB (pure stdlib)
     renders_res, render_errs = verify_render_studio_assets()
     errors.extend(render_errs)
 
-    # 5. Verify README relative links
+    # 5. Verify real browser G-code & kinematic assembly simulation datasets (pure stdlib)
+    sim_res, sim_errs = verify_sim_data_assets(stl_results)
+    errors.extend(sim_errs)
+
+    # 6. Verify README relative links
     readme_res = verify_readme_links(README_PATH)
     if not readme_res["passed"]:
         errors.append(f"README link check failed: {readme_res['broken']}")
 
-    # 5. Optional --regen deterministic CAD + 3D interference check
+    # 7. Optional --regen deterministic CAD + 3D interference + sim data check
     regen_res: dict[str, Any] | None = None
     if regen:
         p_cad = subprocess.run(
@@ -486,16 +657,27 @@ def run_verification(regen: bool = False) -> dict[str, Any]:
             text=True,
             check=False,
         )
-        regen_ok = p_cad.returncode == 0 and p_mat.returncode == 0
+        p_sim = subprocess.run(
+            [sys.executable, "-B", str(SIM_SCRIPT), "--check"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        regen_ok = p_cad.returncode == 0 and p_mat.returncode == 0 and p_sim.returncode == 0
         regen_res = {
             "cad_returncode": p_cad.returncode,
             "cad_output_lines": [ln.strip() for ln in p_cad.stdout.splitlines() if ln.strip()],
             "mat_returncode": p_mat.returncode,
             "mat_output_lines": [ln.strip() for ln in p_mat.stdout.splitlines() if ln.strip()],
+            "sim_returncode": p_sim.returncode,
+            "sim_output_lines": [ln.strip() for ln in p_sim.stdout.splitlines() if ln.strip()],
             "passed": regen_ok,
         }
         if not regen_ok:
-            errors.append(f"--regen failed: cad_rc={p_cad.returncode} {p_cad.stderr.strip()} | mat_rc={p_mat.returncode}")
+            errors.append(
+                f"--regen failed: cad_rc={p_cad.returncode} {p_cad.stderr.strip()} | "
+                f"mat_rc={p_mat.returncode} | sim_rc={p_sim.returncode} {p_sim.stderr.strip()}"
+            )
 
     return {
         "schema": "rwc.organ_compiler_verify.v1",
@@ -511,6 +693,7 @@ def run_verification(regen: bool = False) -> dict[str, Any]:
         },
         "calibration_mat": mat_res,
         "renders": renders_res,
+        "sim_data": sim_res,
         "readme_links": readme_res,
         "regen_check": regen_res,
         "errors": errors,
@@ -524,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--regen",
         action="store_true",
-        help="Also run CAD STL regeneration & 3D interference --check (requires manifold3d)",
+        help="Also run CAD STL, A4 mat & sim data deterministic --check (requires manifold3d + PrusaSlicer)",
     )
     args = parser.parse_args(argv)
 
@@ -565,10 +748,18 @@ def main(argv: list[str] | None = None) -> int:
             f"GLB={glb.get('bytes', 0)} B (meshes={glb.get('meshes', 0)}, ok={glb.get('size_ok')}) | "
             f"passed={rn.get('passed')}"
         )
+        sd = report["sim_data"]
+        gs = sd.get("gcode_sim", {})
+        asm = sd.get("assembly_sim", {})
+        print(
+            f"  Sim Data: gcode={gs.get('bytes', 0)} B (ok={gs.get('passed')}) | "
+            f"assembly={asm.get('bytes', 0)} B (meshes={len(asm.get('meshes', {}))}, "
+            f"kfs={asm.get('keyframes', 0)}, ok={asm.get('passed')})"
+        )
         rl = report["readme_links"]
         print(f"  README links: checked={rl['links_checked']} broken={len(rl['broken'])}")
         if report["regen_check"] is not None:
-            print(f"  Regen + 3D interference: passed={report['regen_check']['passed']}")
+            print(f"  Regen + 3D interference + sim check: passed={report['regen_check']['passed']}")
         if report["errors"]:
             print("FAIL:")
             for err in report["errors"]:
