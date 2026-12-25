@@ -1,0 +1,281 @@
+{
+  "schema": "rwc.cmf_tokens.v1",
+  "doc_ref": "docs/design/RWC-ID-CMF-001.md",
+  "style_name": "Style A — Cold Charcoal Industrial Hardware",
+  "benchmark_references": [
+    "Boston Dynamics",
+    "DJI Enterprise",
+    "Leica Mechanical Optics"
+  ],
+  "color_management": {
+    "engine": "CYCLES",
+    "preferred_device": "METAL",
+    "fallback_device": "CPU",
+    "denoiser": "OPENIMAGEDENOISE",
+    "view_transform": "AgX",
+    "look": "AgX - Medium High Contrast",
+    "exposure": 0.0,
+    "gamma": 1.0
+  },
+  "materials": {
+    "PETG_CF_CHARCOAL": {
+      "label": "Matte Carbon-Fiber PETG (PETG-CF)",
+      "srgb_hex": "#1C1E22",
+      "linear_rgb": [0.0116, 0.013, 0.016],
+      "metallic": 0.0,
+      "roughness": 0.56,
+      "specular_ior_level": 0.28,
+      "ior": 1.48,
+      "anisotropic": 0.22,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.35,
+      "bump": {
+        "fdm_layer_height_mm": 0.2,
+        "layer_bump_strength": 0.22,
+        "carbon_flake_scale": 950.0,
+        "carbon_flake_bump_strength": 0.14,
+        "roughness_variation": 0.11
+      },
+      "role": "Primary FDM printed structural shells, wrist dock, and physical organ claws"
+    },
+    "PA12_CF_SLATE": {
+      "label": "Dark Structural Sintered / CF Nylon (PA12-CF)",
+      "srgb_hex": "#282B31",
+      "linear_rgb": [0.0212, 0.0242, 0.0307],
+      "metallic": 0.0,
+      "roughness": 0.58,
+      "specular_ior_level": 0.42,
+      "ior": 1.52,
+      "anisotropic": 0.08,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.4,
+      "bump": {
+        "micro_grain_scale": 2200.0,
+        "micro_grain_strength": 0.09,
+        "roughness_variation": 0.06
+      },
+      "role": "Secondary structural brackets, sleeves, and sintered housings"
+    },
+    "TI_GRAY_ANODIZED": {
+      "label": "Bead-Blasted Titanium-Gray Anodized Aluminum",
+      "srgb_hex": "#7C828A",
+      "linear_rgb": [0.2016, 0.2232, 0.2542],
+      "metallic": 0.92,
+      "roughness": 0.3,
+      "specular_ior_level": 0.5,
+      "ior": 1.5,
+      "anisotropic": 0.25,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.2,
+      "bump": {
+        "micro_blast_scale": 2600.0,
+        "micro_blast_strength": 0.035,
+        "roughness_variation": 0.04
+      },
+      "role": "Machined servo horns, spine rails, gimbal yokes, bumper guard rails"
+    },
+    "STEEL_SOCKET_HARDWARE": {
+      "label": "Brushed Stainless Steel (ISO 4762 M2/M3)",
+      "srgb_hex": "#B4BAC2",
+      "linear_rgb": [0.4564, 0.491, 0.5395],
+      "metallic": 0.96,
+      "roughness": 0.22,
+      "specular_ior_level": 0.5,
+      "ior": 1.5,
+      "anisotropic": 0.35,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.15,
+      "bump": {
+        "micro_brush_scale": 3200.0,
+        "micro_brush_strength": 0.02,
+        "roughness_variation": 0.03
+      },
+      "role": "Exposed stainless ISO 4762 M2/M3 socket-head cap screws and dowel pins"
+    },
+    "STEEL_SOCKET_BLACK_OXIDE": {
+      "label": "Black-Oxide Alloy Steel (ISO 4762 M2/M3)",
+      "srgb_hex": "#2A2D32",
+      "linear_rgb": [0.0232, 0.0262, 0.0319],
+      "metallic": 0.9,
+      "roughness": 0.28,
+      "specular_ior_level": 0.5,
+      "ior": 1.5,
+      "anisotropic": 0.2,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.2,
+      "bump": {
+        "micro_brush_scale": 2800.0,
+        "micro_brush_strength": 0.025,
+        "roughness_variation": 0.03
+      },
+      "role": "Low-glare black-oxide structural socket fasteners"
+    },
+    "SMOKED_OPTICS_VISOR": {
+      "label": "Dark Smoked Optical Polycarbonate Visor",
+      "srgb_hex": "#090B0E",
+      "linear_rgb": [0.0027, 0.0033, 0.0044],
+      "metallic": 0.0,
+      "roughness": 0.06,
+      "specular_ior_level": 0.55,
+      "ior": 1.58,
+      "anisotropic": 0.0,
+      "transmission_weight": 0.28,
+      "coat_weight": 0.5,
+      "coat_roughness": 0.03,
+      "status_hairline_hex": "#FF4D00",
+      "role": "Flush optical sensor visor; strictly zero cartoon eyes"
+    },
+    "SIGNAL_ORANGE_ACCENT": {
+      "label": "Functional Interaction Signal Orange (RAL 2009)",
+      "srgb_hex": "#FF4D00",
+      "linear_rgb": [1.0, 0.0742, 0.0],
+      "metallic": 0.0,
+      "roughness": 0.38,
+      "specular_ior_level": 0.48,
+      "ior": 1.5,
+      "anisotropic": 0.05,
+      "coat_weight": 0.08,
+      "coat_roughness": 0.25,
+      "bump": {
+        "micro_grain_scale": 1600.0,
+        "micro_grain_strength": 0.03,
+        "roughness_variation": 0.04
+      },
+      "role": "STRICTLY reserved for human-touch actuation & datum indices (latch paddles, E-STOP ring, zero-index ticks)"
+    },
+    "BRUSHED_ALUMINUM_CAN": {
+      "label": "Brushed Aluminum Reference Cylinder Prop",
+      "srgb_hex": "#A6ACB4",
+      "linear_rgb": [0.3813, 0.4125, 0.4564],
+      "metallic": 0.94,
+      "roughness": 0.26,
+      "specular_ior_level": 0.5,
+      "ior": 1.5,
+      "anisotropic": 0.45,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.2,
+      "bump": {
+        "micro_brush_scale": 1800.0,
+        "micro_brush_strength": 0.025,
+        "roughness_variation": 0.04
+      },
+      "role": "Studio reference prop for claw evolution renders (Ø66 mm aluminum cylinder)"
+    },
+    "OBSIDIAN_STUDIO_FLOOR": {
+      "label": "Matte Dark Obsidian Studio Cyclorama Floor",
+      "srgb_hex": "#111317",
+      "linear_rgb": [0.0056, 0.0065, 0.0086],
+      "metallic": 0.0,
+      "roughness": 0.58,
+      "specular_ior_level": 0.16,
+      "ior": 1.44,
+      "anisotropic": 0.0,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.4,
+      "bump": {
+        "micro_grain_scale": 900.0,
+        "micro_grain_strength": 0.02,
+        "roughness_variation": 0.05
+      },
+      "role": "Seamless curved obsidian sweep grounded at z=0 with controlled floor reflection"
+    }
+  },
+  "studio_lighting": {
+    "world_void_hex": "#0B0D10",
+    "world_void_linear_rgb": [0.0033, 0.004, 0.0052],
+    "world_strength": 0.06,
+    "key_light": {
+      "color_linear_rgb": [1.0, 0.96, 0.91],
+      "azimuth_deg": -54.0,
+      "elevation_deg": 40.0,
+      "distance_mult": 5.0,
+      "size_mult": 2.4,
+      "spread_deg": 86.0,
+      "energy_at_1m_w": 9.5
+    },
+    "rim_light": {
+      "color_linear_rgb": [0.84, 0.92, 1.0],
+      "azimuth_deg": 116.0,
+      "elevation_deg": 30.0,
+      "distance_mult": 4.8,
+      "size_mult": 1.5,
+      "spread_deg": 66.0,
+      "energy_at_1m_w": 13.5
+    },
+    "fill_light": {
+      "color_linear_rgb": [0.88, 0.93, 1.0],
+      "azimuth_deg": 62.0,
+      "elevation_deg": 22.0,
+      "distance_mult": 5.6,
+      "size_mult": 3.4,
+      "spread_deg": 110.0,
+      "energy_at_1m_w": 2.8
+    },
+    "overhead_strip": {
+      "color_linear_rgb": [0.96, 0.97, 1.0],
+      "azimuth_deg": 175.0,
+      "elevation_deg": 78.0,
+      "distance_mult": 5.2,
+      "size_mult": 2.2,
+      "spread_deg": 78.0,
+      "energy_at_1m_w": 3.2
+    }
+  },
+  "camera_presets": {
+    "hero": {
+      "lens_mm": 65.0,
+      "azimuth_deg": -36.0,
+      "elevation_deg": 24.0,
+      "distance_margin": 1.48,
+      "dof_fstop": 4.0,
+      "resolution": [1600, 1000]
+    },
+    "macro": {
+      "lens_mm": 85.0,
+      "azimuth_deg": -30.0,
+      "elevation_deg": 20.0,
+      "distance_margin": 1.24,
+      "dof_fstop": 3.2,
+      "resolution": [1920, 1200]
+    },
+    "exploded": {
+      "lens_mm": 60.0,
+      "azimuth_deg": -40.0,
+      "elevation_deg": 26.0,
+      "distance_margin": 1.45,
+      "dof_fstop": 5.6,
+      "resolution": [1920, 1200]
+    },
+    "lineup": {
+      "lens_mm": 70.0,
+      "azimuth_deg": -18.0,
+      "elevation_deg": 18.0,
+      "distance_margin": 1.35,
+      "dof_fstop": 5.6,
+      "resolution": [1920, 1080]
+    },
+    "front34": {
+      "lens_mm": 60.0,
+      "azimuth_deg": -32.0,
+      "elevation_deg": 16.0,
+      "distance_margin": 1.36,
+      "dof_fstop": 4.8,
+      "resolution": [1600, 1200]
+    },
+    "rear34": {
+      "lens_mm": 60.0,
+      "azimuth_deg": 144.0,
+      "elevation_deg": 18.0,
+      "distance_margin": 1.36,
+      "dof_fstop": 4.8,
+      "resolution": [1600, 1200]
+    }
+  },
+  "honesty_captions": {
+    "stl_render": "CAD Render · Unprinted",
+    "concept_render": "ID v2 Concept CAD Render · Unbuilt",
+    "badge_bg_rgba": [11, 13, 16, 188],
+    "badge_text_rgb": [214, 219, 226],
+    "badge_accent_hex": "#FF4D00"
+  }
+}
