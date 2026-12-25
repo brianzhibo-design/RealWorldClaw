@@ -104,11 +104,12 @@ jobs:
             exit 1
           fi
           echo "✅ No alert() found"
-      - name: Verify physical-organ compiler, Style A CMF studio, H1A ID-v2, organ-loop, and ruff
+      - name: Verify physical-organ compiler, RWC-ORB S1, Style A CMF studio, H1A ID-v2, organ-loop, and ruff
         run: |
           pip install ruff==0.15.10
-          ruff check --no-cache hardware/organ-compiler hardware/render-studio hardware/humanoid-a/id-v2 software/organ-loop
+          ruff check --no-cache hardware/organ-compiler hardware/orb-s1 hardware/render-studio hardware/humanoid-a/id-v2 software/organ-loop
           python3 -B hardware/organ-compiler/verify_organ_compiler.py
+          python3 -B hardware/orb-s1/verify_orb_s1.py
           python3 -B hardware/render-studio/verify_render_studio.py
           python3 -B hardware/humanoid-a/id-v2/verify_id_v2.py
           python3 -B software/organ-loop/test_organ_loop.py

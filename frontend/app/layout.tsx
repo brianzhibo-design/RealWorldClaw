@@ -55,10 +55,10 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/h1a/id-v2/idv2_00_hero.jpg",
+        url: "/orb-s1/orb_closed_sphere.jpg",
         width: 1920,
-        height: 1280,
-        alt: "RWC-H1A ID-v2 Style A Cold Charcoal industrial concept CAD render (unbuilt)",
+        height: 1200,
+        alt: "RWC-ORB S1 Ø200 mm volcanic-charcoal sphere-foldable desktop AI body — CAD Render · Unprinted",
       },
     ],
   },
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/h1a/id-v2/idv2_00_hero.jpg"],
+    images: ["/orb-s1/orb_closed_sphere.jpg"],
   },
   manifest: "/manifest.json",
   icons: {

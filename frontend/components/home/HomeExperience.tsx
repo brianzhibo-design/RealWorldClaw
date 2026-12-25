@@ -40,6 +40,7 @@ import {
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   MODULE_STANDARD_V2_URL,
+  ORB_S1_URL,
   ORGAN_COMPILER_URL,
   ORGAN_GLB_URL,
   ORGAN_LOOP_URL,
@@ -58,16 +59,20 @@ import {
 } from "@/lib/site-links";
 import { BrandMark } from "./BrandMark";
 import { HOME_COPY, type Locale } from "./home-copy";
+import { OrbSimTheater } from "./OrbSimTheater";
 import { TopologyDiagram } from "./TopologyDiagram";
 
 export function HomeExperience() {
   const [locale, setLocale] = useState<Locale>("en");
+  const [heroStateIdx, setHeroStateIdx] = useState(0);
   const [activeViewIdx, setActiveViewIdx] = useState(0);
   const [copiedKey, setCopiedKey] = useState<"pilot" | "organ" | "python" | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const copy = HOME_COPY[locale];
+  const heroStates = copy.hero.heroStates;
+  const activeHeroState = heroStates[heroStateIdx] ?? heroStates[0];
   const views = copy.showcase.views;
   const activeView = views[activeViewIdx] ?? views[0];
 
@@ -125,8 +130,6 @@ export function HomeExperience() {
     }
   }
 
-  const dimsText = `${H1A_SPECS.dimensionsMm.height} × ${H1A_SPECS.dimensionsMm.width} × ${H1A_SPECS.dimensionsMm.depth} mm`;
-
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] selection:bg-[#cbe5e3] selection:text-[#16171a]">
       <a
@@ -147,7 +150,13 @@ export function HomeExperience() {
             <span>RealWorldClaw</span>
           </Link>
 
-          <nav aria-label={copy.navAria} className="hidden items-center gap-7 md:flex">
+          <nav aria-label={copy.navAria} className="hidden items-center gap-6 md:flex">
+            <a
+              href="#sim-theater"
+              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+            >
+              {copy.nav.sim}
+            </a>
             <a
               href="#rwc-h1a"
               className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
@@ -261,10 +270,10 @@ export function HomeExperience() {
                   </a>
 
                   <a
-                    href="#rwc-h1a"
+                    href="#sim-theater"
                     className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#b9b5a9] bg-[var(--paper-raised)] px-3.5 py-2 text-[13.5px] font-medium text-[var(--ink)] no-underline transition-colors hover:border-[var(--ink)] sm:px-5 sm:py-2.5 sm:text-[14px]"
                   >
-                    <span>{copy.hero.ctaExplore}</span>
+                    <span>{copy.hero.ctaSim}</span>
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </a>
 
@@ -290,27 +299,53 @@ export function HomeExperience() {
               </div>
             </div>
 
-            {/* Hero Studio Plate (Style A Cold Charcoal Obsidian Frame) */}
+            {/* Hero Studio Plate (RWC-ORB S1 3-State Interactive Obsidian Frame) */}
             <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] shadow-[0_14px_34px_rgba(14,16,20,0.14)] lg:col-span-7">
-              <div className="relative aspect-[3/2] w-full flex-1 overflow-hidden bg-[#0E1014]">
-                <Image
-                  src="/h1a/id-v2/idv2_00_hero.jpg"
-                  alt={copy.hero.heroAlt}
-                  fill
-                  priority
-                  unoptimized
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="rwc-plate-enter object-contain object-center"
-                />
+              <div className="relative aspect-[16/10] w-full flex-1 overflow-hidden bg-[#0E1014]">
+                {heroStates.map((st, idx) => (
+                  <Image
+                    key={st.id}
+                    src={st.src}
+                    alt={st.alt}
+                    fill
+                    priority={idx === 0}
+                    loading={idx === 0 ? undefined : "eager"}
+                    unoptimized
+                    sizes="(min-width: 1024px) 58vw, 100vw"
+                    aria-hidden={idx !== heroStateIdx}
+                    className={`rwc-plate-img object-contain object-center ${
+                      idx === heroStateIdx ? "opacity-100 scale-100" : "pointer-events-none opacity-0 scale-[1.01]"
+                    }`}
+                  />
+                ))}
               </div>
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#232730] bg-[#161920] px-3.5 py-2.5 text-[12px] text-[#9ea5b3] sm:px-4">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-3 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
-                  <span className="font-mono font-medium text-[#eef1f5]">{copy.hero.plateLabel}</span>
-                  <span className="text-[#565d6b]" aria-hidden="true">·</span>
-                  <span>{copy.hero.plateNote}</span>
-                </span>
-                <span className="font-mono tabular-nums text-[#cfd5df]">{dimsText}</span>
+              <figcaption className="flex flex-col gap-2 border-t border-[#232730] bg-[#161920] px-3.5 py-2.5 text-[12px] text-[#9ea5b3] sm:px-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
+                    <span className="font-mono font-medium text-[#eef1f5]">{copy.hero.plateLabel}</span>
+                    <span className="text-[#565d6b]" aria-hidden="true">·</span>
+                    <span>{copy.hero.plateNote}</span>
+                  </span>
+                  <div className="inline-flex items-center gap-1 rounded-[3px] border border-[#2a2f3a] bg-[#0f1218] p-[2px]">
+                    {heroStates.map((st, idx) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        aria-pressed={idx === heroStateIdx}
+                        onClick={() => setHeroStateIdx(idx)}
+                        className={`rounded-[2px] px-2 py-0.5 font-mono text-[11px] font-medium transition-colors ${
+                          idx === heroStateIdx
+                            ? "bg-[#242934] text-[#f3f5f8]"
+                            : "text-[#8f97a6] hover:text-[#dfe4ed]"
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-[11.5px] leading-[1.45] text-[#adb4c2]">{activeHeroState.caption}</p>
               </figcaption>
             </figure>
           </div>
@@ -336,6 +371,9 @@ export function HomeExperience() {
           </dl>
         </section>
 
+        {/* Interactive 3-Mode 60 FPS Browser 3D Simulation Theater */}
+        <OrbSimTheater locale={locale} />
+
         {/* RWC-H1A Interactive Showcase & Specs */}
         <section
           id="rwc-h1a"
@@ -359,7 +397,7 @@ export function HomeExperience() {
                 aria-labelledby={`tab-${activeView.id}`}
                 className="overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014]"
               >
-                <div className="relative aspect-[3/2] w-full bg-[#0E1014]">
+                <div className="relative aspect-[16/10] w-full bg-[#0E1014]">
                   {views.map((view, idx) => (
                     <Image
                       key={view.id}
@@ -378,7 +416,7 @@ export function HomeExperience() {
                   ))}
                 </div>
                 <p className="flex items-start gap-2.5 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[13px] leading-[1.5] text-[#d5dae2]">
-                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
                   <span>{activeView.caption}</span>
                 </p>
               </div>
@@ -407,11 +445,11 @@ export function HomeExperience() {
                       onKeyDown={(event) => handleTabKeyDown(event, idx)}
                       className={`group flex flex-col overflow-hidden rounded-[3px] border text-left transition-colors ${
                         selected
-                          ? "border-[#FF4D00] bg-[#161920]"
+                          ? "border-[#D9381E] bg-[#161920]"
                           : "border-[#262b34] bg-[#12151b] hover:border-[#4b5362] hover:bg-[#161920]"
                       }`}
                     >
-                      <div className="relative aspect-[3/2] w-full bg-[#0E1014]">
+                      <div className="relative aspect-[16/10] w-full bg-[#0E1014]">
                         <Image
                           src={view.src}
                           alt=""
@@ -424,7 +462,7 @@ export function HomeExperience() {
                           }`}
                         />
                         {selected && (
-                          <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FF4D00]" aria-hidden="true" />
+                          <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D9381E]" aria-hidden="true" />
                         )}
                       </div>
                       <span
@@ -534,6 +572,15 @@ export function HomeExperience() {
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
                   <a
+                    href={ORB_S1_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start justify-between gap-2 text-[var(--rwc-accent)] underline decoration-[#9cc4c6] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)]"
+                  >
+                    <span>{copy.showcase.downloadOrbS1}</span>
+                    <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                  <a
                     href={H1A_ID_V2_URL}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -630,12 +677,12 @@ export function HomeExperience() {
             </p>
           </div>
 
-          {/* Head Optics & Swappable Shells (Style A ID-v2 Macro Plate) */}
+          {/* RWC-ORB S1 Active Reach & Swappable Shells */}
           <div className="mt-10 grid items-center gap-7 lg:grid-cols-12 lg:gap-10">
             <figure className="m-0 overflow-hidden rounded-[3px] border border-[#242830] bg-[#0E1014] lg:col-span-7">
               <div className="relative aspect-[16/10] w-full bg-[#0E1014]">
                 <Image
-                  src="/h1a/id-v2/idv2_03_head_torso_macro.jpg"
+                  src="/orb-s1/orb_open_active.jpg"
                   alt={copy.modules.facesAlt}
                   fill
                   unoptimized
@@ -645,7 +692,7 @@ export function HomeExperience() {
                 />
               </div>
               <figcaption className="flex items-start gap-2 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[12.5px] leading-[1.48] text-[#c5ccd7]">
-                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
                 <span>{copy.modules.facesCaption}</span>
               </figcaption>
             </figure>
@@ -714,7 +761,7 @@ export function HomeExperience() {
                 />
               </div>
               <figcaption className="flex items-start gap-2 border-t border-[#232730] bg-[#161920] px-4 py-2.5 text-[12.5px] leading-[1.48] text-[#c5ccd7]">
-                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                <span className="mt-[4px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
                 <span>{copy.modules.handsCaption}</span>
               </figcaption>
             </figure>
@@ -736,7 +783,7 @@ export function HomeExperience() {
               </div>
               <figcaption className="border-t border-[#232730] bg-[#161920] px-4 py-3">
                 <span className="flex items-start gap-2 text-[13px] font-medium text-[#eef1f5]">
-                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                  <span className="mt-[5px] h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
                   <span>{copy.modules.comboCaption}</span>
                 </span>
                 <span className="mt-1.5 block pl-[11px] text-[12.5px] leading-[1.5] text-[#9ea5b3]">{copy.modules.comboNote}</span>
@@ -1120,10 +1167,10 @@ export function HomeExperience() {
                   <figcaption className="flex flex-1 flex-col justify-between gap-1 border-t border-[#232730] bg-[#161920] px-3.5 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 font-display text-[13px] font-semibold text-[#eef1f5]">
-                        <span className="h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#FF4D00]" aria-hidden="true" />
+                        <span className="h-2.5 w-[3px] shrink-0 rounded-[1px] bg-[#D9381E]" aria-hidden="true" />
                         <span>{plate.label}</span>
                       </span>
-                      <span className="font-mono text-[11px] font-medium text-[#ff7a45]">{plate.tag}</span>
+                      <span className="font-mono text-[11px] font-medium text-[#e09a4b]">{plate.tag}</span>
                     </div>
                     <p className="pl-[11px] text-[12px] leading-[1.48] text-[#9ea5b3]">{plate.caption}</p>
                   </figcaption>
@@ -1680,6 +1727,11 @@ export function HomeExperience() {
                 <li>
                   <a href={RUST_PILOT_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
                     {copy.footer.links.rustPilot}
+                  </a>
+                </li>
+                <li>
+                  <a href={ORB_S1_URL} target="_blank" rel="noopener noreferrer" className="font-mono text-[12.5px] text-[var(--ink-2)] no-underline hover:text-[var(--ink)] hover:underline">
+                    {copy.footer.links.orbS1}
                   </a>
                 </li>
                 <li>
