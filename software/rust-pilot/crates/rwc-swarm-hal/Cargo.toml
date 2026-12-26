@@ -1,0 +1,13 @@
+[package]
+name = "rwc-swarm-hal"
+description = "L2 embodiment-agnostic swarm HAL, compact wire protocol, L3 safety supervisor, physics benchmark simulator, and MCAP v0 recorder for RealWorldClaw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rwc-proto.workspace = true
+rwc-swarm-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
