@@ -19,7 +19,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/hand-v1-board/lib/RWC_Hand_V1.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/hand-v1-board/lib/README.md`](hardware/humanoid-a/electronics/hand-v1-board/lib/README.md)) |
 | `hardware/humanoid-a/electronics/guard-board/lib/RWC_Guard.kicad_sym` | CC BY-SA 4.0; it contains derived symbols from the KiCad libraries (see [`hardware/humanoid-a/electronics/guard-board/lib/README.md`](hardware/humanoid-a/electronics/guard-board/lib/README.md)) |
 | `docs/specs/` | CC BY 4.0 ([`docs/specs/LICENSE`](docs/specs/LICENSE)) |
-| `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
+| `docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0, as declared in that file |
 | `docs/research/robot-smell-and-taste/` | Text and figures CC BY 4.0; code Apache-2.0 (see [`docs/research/robot-smell-and-taste/README.md`](docs/research/robot-smell-and-taste/README.md)) |
 | `frontend/app/fonts/*.woff2` | SIL OFL 1.1; third-party web fonts (`Archivo`, `IBM Plex Sans`, `IBM Plex Mono`, upstream `@fontsource/*`; see [`frontend/app/fonts/README.md`](frontend/app/fonts/README.md) and [`frontend/app/fonts/OFL-1.1.txt`](frontend/app/fonts/OFL-1.1.txt)) |
 
@@ -46,7 +46,7 @@ Unless stated otherwise, everything in this repository is licensed under the **A
 | `hardware/humanoid-a/electronics/hand-v1-board/lib/RWC_Hand_V1.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/hand-v1-board/lib/README.md`](hardware/humanoid-a/electronics/hand-v1-board/lib/README.md)） |
 | `hardware/humanoid-a/electronics/guard-board/lib/RWC_Guard.kicad_sym` | CC BY-SA 4.0；里面有改自 KiCad 符号库的符号（见 [`hardware/humanoid-a/electronics/guard-board/lib/README.md`](hardware/humanoid-a/electronics/guard-board/lib/README.md)） |
 | `docs/specs/` | CC BY 4.0（[`docs/specs/LICENSE`](docs/specs/LICENSE)） |
-| `docs/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
+| `docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md` | CC BY-SA 4.0（按该文件里的声明） |
 | `docs/research/robot-smell-and-taste/` | 文字和图 CC BY 4.0，代码 Apache-2.0（见 [`docs/research/robot-smell-and-taste/README.zh.md`](docs/research/robot-smell-and-taste/README.zh.md)） |
 | `frontend/app/fonts/*.woff2` | SIL OFL 1.1；第三方字体文件（`Archivo`、`IBM Plex Sans`、`IBM Plex Mono`，上游 `@fontsource/*`，见 [`frontend/app/fonts/README.md`](frontend/app/fonts/README.md) 和 [`frontend/app/fonts/OFL-1.1.txt`](frontend/app/fonts/OFL-1.1.txt)） |
 

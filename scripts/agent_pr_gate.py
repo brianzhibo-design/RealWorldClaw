@@ -59,6 +59,19 @@ HYGIENE_SELF_EXCLUDED_PATHS: frozenset[str] = frozenset(
     }
 )
 
+# Frozen historical archive trees: skip legacy branding wording and ruff linting on archived files,
+# while still strictly blocking local machine paths and AI commit trailers.
+READONLY_ARCHIVE_PREFIXES: tuple[str, ...] = (
+    "docs/archive/",
+    "hardware/_archive/",
+)
+ARCHIVE_HARD_HYGIENE_RULE_IDS: frozenset[str] = frozenset(
+    {
+        "local_users_path",
+        "ai_commit_trailer",
+    }
+)
+
 GENERATED_MANIFESTS_GLOB = "software/humanoid-a/manifests/*.json"
 MANIFESTS_GENERATOR = "software/humanoid-a/manifests/build_manifests.py"
 
@@ -105,6 +118,9 @@ AGENT_LAYER_EXACT: frozenset[str] = frozenset(
     {
         "AGENTS.md",
         "AGENT_TASKS.json",
+        "CLAUDE.md",
+        "CODEX.md",
+        "docs/governance/RWC-GOVERNANCE.md",
         "scripts/verify_agent_layer.py",
     }
 )
@@ -210,6 +226,10 @@ def _is_junk_artifact(rel_path: str) -> str | None:
     return None
 
 
+def _is_readonly_archive(rel_path: str) -> bool:
+    return rel_path.startswith(READONLY_ARCHIVE_PREFIXES)
+
+
 def _is_hygiene_excluded(rel_path: str) -> bool:
     if rel_path in HYGIENE_SELF_EXCLUDED_PATHS:
         return True
@@ -302,9 +322,14 @@ def _scan_text_file_hygiene(
             return []
         lines_to_scan = list(enumerate(text.splitlines(), start=1))
 
+    rules = (
+        tuple(r for r in HYGIENE_LITERAL_RULES if r[0] in ARCHIVE_HARD_HYGIENE_RULE_IDS)
+        if _is_readonly_archive(rel_path)
+        else HYGIENE_LITERAL_RULES
+    )
     hits: list[str] = []
     for line_no, line in lines_to_scan:
-        for rule_id, needle in HYGIENE_LITERAL_RULES:
+        for rule_id, needle in rules:
             if needle in line:
                 hits.append(f"{rel_path}:{line_no}: matched hygiene rule '{rule_id}'")
     return hits
@@ -956,9 +981,11 @@ def route_checks(
                 )
             )
 
-    # Python lint (ruff check --no-cache on touched existing .py files)
+    # Python lint (ruff check --no-cache on touched existing active .py files; skip frozen archives)
     touched_py_files = sorted(
-        p for p in touched_files if p.endswith(".py") and (repo_root / p).is_file()
+        p
+        for p in touched_files
+        if p.endswith(".py") and not _is_readonly_archive(p) and (repo_root / p).is_file()
     )
     if touched_py_files:
         add(

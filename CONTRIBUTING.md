@@ -1,6 +1,6 @@
 # Contributing to RealWorldClaw
 
-> **Status (2026-12): design snapshot, on hold.** This repository is currently paused from active maintenance and development. External pull requests and issues are **not guaranteed** to be reviewed or merged.
+> **Status (Active Development · Design Stage):** RealWorldClaw is under active open development and welcomes external hardware builders, makers, and AI contributors to print, prototype, test, and submit verified pull requests. Everything in this repository remains at the **design stage** (`<= Level 2`; zero physical prototypes built or safety-certified). For role boundaries (internal execution vs read-only third-party review), see [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md) and [`AGENTS.md`](AGENTS.md).
 
 Thank you for your interest in contributing! Whether you're fixing a typo, adding a sensor module, or translating docs — every contribution matters. This guide will help you get started.
 
@@ -23,7 +23,8 @@ Thank you for your interest in contributing! Whether you're fixing a typo, addin
 
 See [`README.md`](README.md) for the current status of each area:
 
-- `docs/specs/` — open module standard and episode format drafts
+- `docs/specs/` — open module standard v2 draft and FDM printing guidelines
+- `docs/governance/` — single governance and role-boundary policy ([`RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md))
 - `hardware/` — hardware designs and generator scripts, including `hardware/core-board/`, `hardware/humanoid-v1/`, and `hardware/humanoid-a/` (RWC-H1A drawings, BOM, calc, renders)
 - `software/humanoid-a/` — RWC-H1A firmware (`h-core`, `head-display`), `rwc-robotd` daemon, protocol, MCP bridge, CLI, skill, and manuals (host/sim tests: `sh software/humanoid-a/tests/run_all.sh`)
 - `platform/`, `frontend/`, `cli/`, `sdk/`, `firmware/`, `docs-site/` — capture-core modules and earlier-direction web/platform/tooling code
@@ -87,7 +88,6 @@ npm link  # makes `rwc` available globally
 make dev        # Start development server
 make test       # Run tests
 make lint       # Run linter
-make validate   # Validate component manifests
 ```
 
 ## Code Standards
@@ -143,8 +143,8 @@ Also check [`help wanted`](https://github.com/brianzhibo-design/RealWorldClaw/la
 ### 🌍 Translation & i18n
 Help translate docs and UI to your language. See `docs-site/zh/` for the Chinese example.
 
-### 🔧 Components
-Create hardware components under `seed-components/` with proper manifests and STL files.
+### 🔧 Modules & Hardware
+Create v2 `1U` magnetic plug-in modules under `hardware/modules/` starting from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md), or contribute verified CAD/electronics/bench reports under the active `hardware/` subdirectories.
 
 ### 📦 Firmware Modules
 Add sensor/actuator modules under `firmware/modules/` — see existing files for the pattern.
@@ -164,10 +164,10 @@ Check open issues for bugs and submit fixes with regression tests.
 
 1. **Fork** the repository and create a feature branch from `main`
 2. **Make your changes** following the code standards above
-3. **Test** your changes: `make lint && make test`
+3. **Test** your changes: `python3 -B scripts/agent_pr_gate.py --base origin/main --run` (and `make lint && make test` if touching `platform/` or `frontend/`)
 4. **Sign off and push** your commits (`git commit -s`) and open a Pull Request against `main`
 5. **Fill out the PR template** completely (see below)
-6. **Wait for review** — reviews are best-effort and are not guaranteed while the repository is paused as a 2026-12 design snapshot
+6. **Wait for review** — maintainers review PRs against CI gates, honesty invariants, and [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md)
 7. **Address feedback** by pushing additional commits to your branch
 8. Once approved, a maintainer will **merge** your PR
 
@@ -225,7 +225,7 @@ This repository uses multiple licenses depending on the directory; see [`LICENSI
 - **Default / software** (everything not listed below, including `software/humanoid-a/`): **Apache-2.0** ([`LICENSE`](LICENSE) and [`NOTICE`](NOTICE))
 - **Hardware** (`hardware/`, the whole directory including the generator scripts inside it): **CERN-OHL-W-2.0** ([`hardware/LICENSE`](hardware/LICENSE))
 - **Specifications** (`docs/specs/`): **CC BY 4.0** ([`docs/specs/LICENSE`](docs/specs/LICENSE))
-- **Specific files under CC BY-SA 4.0**: `hardware/core-board/lib/RWC_Core.kicad_sym` (modified symbols from the KiCad libraries; see [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)) and `docs/specs/rwc-module-standard-v1.md`
+- **Specific files under CC BY-SA 4.0**: `hardware/core-board/lib/RWC_Core.kicad_sym` (modified symbols from the KiCad libraries; see [`hardware/core-board/lib/README.md`](hardware/core-board/lib/README.md)) and archived [`docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md`](docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md)
 - Files and directories with their own license statement follow that statement; third-party files remain under their own licenses
 - Versions released before the license change remain under the **MIT License** they were released under
 

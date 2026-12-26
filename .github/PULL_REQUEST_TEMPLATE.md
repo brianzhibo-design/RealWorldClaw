@@ -24,6 +24,14 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run --markdown
 
 <!-- Paste output of `scripts/agent_pr_gate.py --base origin/main --run --markdown` here -->
 
+## Third-Party Review (Claude / GPT — Optional)
+
+<!-- For internal high-impact changes reviewed under docs/governance/RWC-GOVERNANCE.md; external contributors may leave N/A. -->
+
+- **Reviewer**: <!-- Claude / GPT (Codex) / N/A -->
+- **Verdict**: <!-- PASS / CONDITIONAL / BLOCK / N/A -->
+- **Notes / Blocking Items Resolved**: <!-- Concise summary or N/A -->
+
 ## Honesty & Red-Line Checklist
 
 - [ ] `python3 -B scripts/agent_pr_gate.py --base origin/main --run` passes with `0` guard failures.

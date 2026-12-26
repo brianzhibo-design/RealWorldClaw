@@ -118,7 +118,7 @@ rwc-pilot --doctor
 
 仓库原生面向 AI Agent 协作：每一条工程红线、开放任务与验证命令都已机器可读化。
 
-1. 让你的编程 Agent（Antigravity、Claude Code、Codex、Cursor）阅读 [`AGENTS.md`](AGENTS.md)、[`AGENT_TASKS.json`](AGENT_TASKS.json) 与 [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md)，或直接安装 [`plugins/antigravity/`](plugins/antigravity/README.md) 插件。
+1. 让你的编程 Agent 阅读 [`AGENTS.md`](AGENTS.md)、[`AGENT_TASKS.json`](AGENT_TASKS.json) 与 [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md)，或直接安装 [`plugins/antigravity/`](plugins/antigravity/README.md) 插件。项目内部协作分工（由 Antigravity 担任唯一执行总管，Claude 与 GPT/Codex 仅作只读三方独立审核）见 [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md)、[`CLAUDE.md`](CLAUDE.md) 与 [`CODEX.md`](CODEX.md)。
 2. 复制 [`hardware/modules/_template/`](hardware/modules/_template/README.md)（参考完整 `1U` 样例 [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md)），从分配表挑选未占用的 `product_id`（`0x0103+`）。
 3. 用单条差分门禁命令一次性跑完所有受影响校验（电路、CAD、物理计算、`verify_module.py` 与模块内置 `verify_*.py`、`ruff`、跨模块 ID 唯一性及诚实度红线）：
 
@@ -154,7 +154,7 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 | [`docs/design/RWC-ID-CMF-001.md`](docs/design/RWC-ID-CMF-001.md) · [`hardware/render-studio/`](hardware/render-studio/README.md) | 统一 **Style A 冷峻炭黑工业硬件** CMF 宪章（Rev 1.1 顺滑曲面与去冗余细则：`R >= 5 mm` 连续壳体、暖钛 `#9B958C`、单枚朱砂红 `#D9381E` 基准点、零方盒装甲与贴纸）、机器可读 `cmf_tokens.json`、可复用 Blender `5.3.1` 渲染工作室引擎（`rwc_studio.py`）与强制诚实渲染标注规范 | 已接入纯标准库 CI 校验（`verify_render_studio.py`） |
 | [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | 纯 3D 打印、**零松散磁铁**（规避 `16 CFR Part 1262`）极简雕塑 `SO-101` / `STS3215` 胶囊快换腕座（`6.03 g`）、`2.08 g` 试打测试片、5 类顺滑组合原语、Gen 1（`7.32 g`）→ Gen 2（`9.40 g` / `43.8 分钟`、`112°` 渐缩波浪新月）铝罐进化夹爪（`PrusaSlicer` `0.00 g` 支撑、`0.000 mm³` 干涉）、真实浏览器仿真数据（`sim/*.json`）、4 张渲染图（`CAD Render · Unprinted`）、`212 KB` 交互 `.glb`、FDM XY/Z 应力校验与 A4 标定垫 | 设计草案（`<= Level 2`）；已通过 `verify_organ_compiler.py`、`manifold3d` 与 `PrusaSlicer 2.9.4` 切片校验，尚未实体打印或实机抓取 |
 | [`software/organ-loop/`](software/organ-loop/README.md) | 纯标准库安全打印机 MCP（`rwc-print` CLI 与 stdio MCP，对 Mock/Moonraker/OctoPrint/Bambu LAN 干跑构建器强制执行热床清空/解锁/耗材/时长/温度/水密/零支撑硬门禁）、A4 标定契约（`aruco_measure.py`）与确定性 Gen N → Gen N+1 失效演化引擎 | 仅经 `MockPrinter`、合成试抓包（`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`）、本机回环 HTTP 与本机 `PrusaSlicer` CLI 离线验证；尚未实机打印或实机抓取 |
-| [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |
+| [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md) · [`CLAUDE.md`](CLAUDE.md) · [`CODEX.md`](CODEX.md) · [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | 治理与角色分工总则（Antigravity 执行总管 + Claude/GPT 只读三方审核）、Agent 原生协作层、Antigravity / MCP 插件包（默认 `--mode sim-only` 安全隔离）与单命令差分门禁（[`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)） | 已接入本地与 CI 自动校验 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | 模块标准 v2（`2.0-draft.3`）：`20 × 20 mm` `1U` 8 触点磁吸接口、电气规范、96 B 1-Wire EEPROM 识别、`16 CFR Part 1262` 强磁安全附注与计算脚本 | 草案；未打板、未实测 |
 | [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/`](hardware/modules/tof-prox-1u/README.md) | v2 磁吸模块脚手架（含 `verify_module.py` 与 `product_id` 分配表）及参考 `1U` 模块（`env-sense-1u` BME688 含 KiCad 10 ERC/2L DRC=0 未制板 PoC；`tof-prox-1u` VL53L4CD 含 `IRQ` 与阶梯光窗壳） | 设计草案（`<= Level 2`）；`14+` 成人工程打样警示；未打印、未打板 |
 | [`hardware/core-board/`](hardware/core-board/README.md) | v2 核心板 Draft A KiCad 10 原理图、ERC 报告与 BOM | 仅原理图（`0e/0w` ERC）；未布线、未打板 |
@@ -168,4 +168,4 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 ## 开源协议
 
-仓库内软件采用 [Apache-2.0](LICENSE) 许可，硬件设计（`hardware/`）采用 **CERN-OHL-W-2.0**，规范文档（`docs/specs/`）采用 **CC BY 4.0**（`rwc-module-standard-v1.md` 与派生 KiCad 符号库采用 **CC BY-SA 4.0**）。详见 [LICENSING.md](LICENSING.md)。
+仓库内软件采用 [Apache-2.0](LICENSE) 许可，硬件设计（`hardware/`）采用 **CERN-OHL-W-2.0**，规范文档（`docs/specs/`）采用 **CC BY 4.0**（已归档的 `docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md` 与派生 KiCad 符号库采用 **CC BY-SA 4.0**）。详见 [LICENSING.md](LICENSING.md)。

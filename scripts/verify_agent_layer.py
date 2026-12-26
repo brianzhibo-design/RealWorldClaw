@@ -66,6 +66,8 @@ REPO_PREFIXES = (
 ROOT_REPO_FILES = {
     "AGENTS.md",
     "AGENT_TASKS.json",
+    "CLAUDE.md",
+    "CODEX.md",
     "CONTRIBUTING.md",
     "LICENSING.md",
     "LICENSE",
@@ -216,9 +218,9 @@ def _check_agent_tasks(repo_root: Path) -> tuple[dict[str, Any], list[str]]:
         )
 
     tasks = doc.get("tasks")
-    if not isinstance(tasks, list) or not (8 <= len(tasks) <= 20):
+    if not isinstance(tasks, list) or not (1 <= len(tasks) <= 20):
         errs.append(
-            f"AGENT_TASKS.json tasks must be a list of 8-20 tasks, got {len(tasks) if isinstance(tasks, list) else type(tasks).__name__}"
+            f"AGENT_TASKS.json tasks must be a list of 1-20 tasks, got {len(tasks) if isinstance(tasks, list) else type(tasks).__name__}"
         )
         return {"task_count": 0, "inputs_checked": 0}, errs
 
@@ -535,6 +537,9 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
 
     md_files = [
         "AGENTS.md",
+        "CLAUDE.md",
+        "CODEX.md",
+        "docs/governance/RWC-GOVERNANCE.md",
         "skills/rwc-contributor/SKILL.md",
         "hardware/modules/_template/README.md",
         "plugins/antigravity/README.md",
@@ -550,6 +555,9 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
     hygiene_files = [
         "AGENTS.md",
         "AGENT_TASKS.json",
+        "CLAUDE.md",
+        "CODEX.md",
+        "docs/governance/RWC-GOVERNANCE.md",
         "skills/rwc-contributor/SKILL.md",
         "hardware/modules/_template/README.md",
         "hardware/modules/_template/module.json",

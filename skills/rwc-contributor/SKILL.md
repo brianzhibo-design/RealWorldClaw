@@ -8,7 +8,7 @@ description: End-to-end closed-loop workflow for external AI coding and engineer
 > **RealWorldClaw — Hardware derived by AI. / 由 AI 自主衍生的物理形态**
 > Open modular hardware designed for desktop 3D printing and an 8-contact magnetic interface. Everything in this repository is currently at **design stage (`<= Level 2`)** — zero physical prototypes have been printed, fabricated, or energized.
 
-*(Note: This skill is for **contributing engineering changes** to the repository. For operating a simulated/connected RWC-H1A robot via MCP, see `software/humanoid-a/skill/SKILL.md`; for community onboarding, see `skill/SKILL.md`.)*
+*(Note: This skill is for **contributing engineering changes** to the repository by external open-source contributors or the internal RWC Project Manager. Internal third-party reviewers (`Claude` and `GPT / Codex`) operate strictly read-only per `docs/governance/RWC-GOVERNANCE.md`, `CLAUDE.md`, and `CODEX.md`. For operating a simulated/connected RWC-H1A robot via MCP, see `software/humanoid-a/skill/SKILL.md`.)*
 
 ---
 

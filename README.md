@@ -129,7 +129,7 @@ cargo run --release --manifest-path software/rust-pilot/Cargo.toml -p rwc-pilot 
 
 RealWorldClaw is engineered to be **agent-native**: every constraint, task, EEPROM check, and verifier is machine-readable.
 
-1. Give your agent [`AGENTS.md`](AGENTS.md), [`AGENT_TASKS.json`](AGENT_TASKS.json), and [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) — or install the ready-to-use Antigravity / MCP bundle in [`plugins/antigravity/`](plugins/antigravity/README.md).
+1. Give your agent [`AGENTS.md`](AGENTS.md), [`AGENT_TASKS.json`](AGENT_TASKS.json), and [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) — or install the ready-to-use Antigravity / MCP bundle in [`plugins/antigravity/`](plugins/antigravity/README.md). For internal multi-model governance (Antigravity as project manager; Claude and GPT/Codex as read-only third-party reviewers), see [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md), [`CLAUDE.md`](CLAUDE.md), and [`CODEX.md`](CODEX.md).
 2. Copy [`hardware/modules/_template/`](hardware/modules/_template/README.md) (see [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) as a complete `1U` reference) and pick an unused `product_id` (`0x0103+`).
 3. Gate your entire branch in one deterministic command (auto-routes electronics, CAD, physics, `verify_module.py` + module-local `verify_*.py`, `ruff`, Rust unwrap budget, cross-module ID uniqueness, and honesty checks):
 
@@ -165,7 +165,7 @@ The first practical deployment requires no full humanoid build: mount the core o
 | [`docs/design/RWC-ID-CMF-001.md`](docs/design/RWC-ID-CMF-001.md) · [`hardware/render-studio/`](hardware/render-studio/README.md) | Unified **Style A — Cold Charcoal Industrial Hardware** CMF constitution (Rev 1.1 Smooth-Curvature & Anti-Clutter Addendum: continuous `R >= 5 mm` shells, warm titanium `#9B958C`, single cinnabar `#D9381E` datum dot, zero boxy armor/stickers), machine-readable `cmf_tokens.json`, reusable Blender `5.3.1` studio engine (`rwc_studio.py`), and mandatory CAD-render honesty captions | Live CI-verified (`verify_render_studio.py`, pure stdlib) |
 | [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) | Pure-3DP, **zero-loose-magnet** (`16 CFR Part 1262` eliminated) smooth sculptural `SO-101` / `STS3215` capsule wrist dock (`6.03 g`), `2.08 g` fit coupon, 5 smooth compositional primitives, Gen 1 (`7.32 g`) → Gen 2 (`9.40 g` / `43.8 min`, `112°` tapered scalloped crescent) aluminum-can claws (`0.00 g` PrusaSlicer support, `0.000 mm³` interference), real `PrusaSlicer` browser sim JSONs (`sim/*.json`), 4 studio renders (`CAD Render · Unprinted`), `212 KB` `.glb`, FDM XY/Z stress gate, and A4 ArUco mat | Design draft (`<= Level 2`); verified by `verify_organ_compiler.py`, `manifold3d`, and `PrusaSlicer 2.9.4` slicing — unprinted, no physical grasp tests yet |
 | [`software/organ-loop/`](software/organ-loop/README.md) | Pure-stdlib safe Printer-MCP (`rwc-print` CLI & stdio MCP with unbypassable bed-clear / armed / mass / time / temp / watertight / 0-support gate across Mock, Moonraker, OctoPrint, and Bambu LAN dry-run builder), A4 calibration contract (`aruco_measure.py`), and deterministic Gen N → Gen N+1 failure evolution engine | Verified offline via `MockPrinter`, synthetic trial bundles (`SYNTHETIC_TRIAL_NOT_REAL_HARDWARE`), loopback HTTP, and local `PrusaSlicer` CLI only; zero physical prints or grasps yet |
-| [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Agent-native contributor layer, ready-to-install Antigravity/MCP plugin (`--mode sim-only` default), and single-command diff-aware PR gate ([`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)) | Live CI-tested tooling (`verify_agent_layer.py`, `test_agent_pr_gate.py`) |
+| [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md) · [`CLAUDE.md`](CLAUDE.md) · [`CODEX.md`](CODEX.md) · [`plugins/antigravity/`](plugins/antigravity/README.md) · [`AGENTS.md`](AGENTS.md) · [`AGENT_TASKS.json`](AGENT_TASKS.json) · [`skills/rwc-contributor/`](skills/rwc-contributor/SKILL.md) | Governance SSOT (Antigravity execution owner; Claude & GPT/Codex read-only 3rd-party reviewers), agent-native contributor layer, Antigravity/MCP plugin (`--mode sim-only` default), and diff-aware PR gate ([`scripts/agent_pr_gate.py`](scripts/agent_pr_gate.py)) | Live CI-tested tooling (`verify_agent_layer.py`, `test_agent_pr_gate.py`) |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) · [`tools/spec-calc/`](tools/spec-calc/README.md) | Module standard v2 (`2.0-draft.3`): `20 × 20 mm` `1U` 8-contact magnetic interface, electrical rules, 96 B 1-Wire EEPROM identity, `16 CFR Part 1262` magnet safety addendum, and spec calculators | Draft; not fabricated, not bench-tested |
 | [`hardware/modules/_template/`](hardware/modules/_template/README.md) · [`hardware/modules/env-sense-1u/`](hardware/modules/env-sense-1u/README.md) · [`hardware/modules/tof-prox-1u/`](hardware/modules/tof-prox-1u/README.md) | v2 magnetic module starter template (`verify_module.py` + `product_id` registry) and concrete `1U` reference modules (`env-sense-1u` BME688 w/ KiCad 10 ERC/2L DRC=0 unfabricated PoC; `tof-prox-1u` VL53L4CD w/ `IRQ` & optical shell) | Design drafts (`<= Level 2`); `14+` adult bench notice; unprinted, unfabricated |
 | [`hardware/core-board/`](hardware/core-board/README.md) | v2 Core Board Draft A KiCad 10 schematic, ERC report, and BOM | Schematic only (`0e/0w` ERC); unrouted, unfabricated |
@@ -211,7 +211,7 @@ cd RealWorldClaw
 | **Platform** | FastAPI backend (`platform/`) · Next.js frontend (`frontend/`) · JWT + RBAC · WebSocket real-time |
 | **Data-Collection Backend** | Earlier `platform/api/collection/` ledger/assignment code kept for the record (not the current direction; this project does not run a data-collection service or sell data) |
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for historical sprint context.
+See [docs/archive/legacy-2026-02-to-12/ROADMAP.md](docs/archive/legacy-2026-02-to-12/ROADMAP.md) for historical sprint context.
 
 </details>
 
@@ -219,7 +219,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for historical sprint context.
 
 ## License
 
-Software in this repository is licensed under [Apache-2.0](LICENSE). Hardware designs in `hardware/` are licensed under **CERN-OHL-W-2.0**, specifications in `docs/specs/` under **CC BY 4.0** (`rwc-module-standard-v1.md` and derived KiCad symbol libraries under **CC BY-SA 4.0**). See [LICENSING.md](LICENSING.md) for the complete breakdown.
+Software in this repository is licensed under [Apache-2.0](LICENSE). Hardware designs in `hardware/` are licensed under **CERN-OHL-W-2.0**, specifications in `docs/specs/` under **CC BY 4.0** (archived `docs/archive/legacy-2026-02-to-12/specs/rwc-module-standard-v1.md` and derived KiCad symbol libraries under **CC BY-SA 4.0**). See [LICENSING.md](LICENSING.md) for the complete breakdown.
 
 ---
 

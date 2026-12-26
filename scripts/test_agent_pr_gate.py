@@ -113,6 +113,9 @@ class TestAgentPrGateRouting(unittest.TestCase):
         for path in (
             "AGENTS.md",
             "AGENT_TASKS.json",
+            "CLAUDE.md",
+            "CODEX.md",
+            "docs/governance/RWC-GOVERNANCE.md",
             "skills/rwc-contributor/SKILL.md",
             "scripts/verify_agent_layer.py",
             "plugins/antigravity/plugin.json",
@@ -386,6 +389,38 @@ class TestAgentPrGateGuards(unittest.TestCase):
             rc_fix, fix, _ = _run_gate_json(["--files", "tests/fixtures/sample.md", "--dry-run"], repo_root=root)
             self.assertEqual(rc_fix, 0)
             self.assertTrue(_guard_map(fix)["hygiene_redlines"]["ok"])
+
+    def test_readonly_archive_skips_legacy_wording_and_ruff_but_blocks_local_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "docs" / "archive" / "legacy").mkdir(parents=True)
+            (root / "hardware" / "_archive" / "old").mkdir(parents=True)
+            arch_md = root / "docs" / "archive" / "legacy" / "old.md"
+            arch_md.write_text("legacy slogan: Give every " + "AI a body\n", encoding="utf-8")
+            arch_py = root / "hardware" / "_archive" / "old" / "old_script.py"
+            arch_py.write_text("import os, sys\n", encoding="utf-8")
+
+            rc_ok, ok, _ = _run_gate_json(
+                [
+                    "--files",
+                    "docs/archive/legacy/old.md",
+                    "hardware/_archive/old/old_script.py",
+                    "--dry-run",
+                ],
+                repo_root=root,
+            )
+            self.assertEqual(rc_ok, 0)
+            self.assertTrue(_guard_map(ok)["hygiene_redlines"]["ok"])
+            self.assertNotIn("python_ruff", _check_ids(ok))
+
+            # Local path leaks inside archives remain strictly blocked
+            arch_md.write_text("leak=" + "/Users" + "/alice/proj\n", encoding="utf-8")
+            rc_bad, bad, _ = _run_gate_json(
+                ["--files", "docs/archive/legacy/old.md", "--dry-run"],
+                repo_root=root,
+            )
+            self.assertEqual(rc_bad, 1)
+            self.assertFalse(_guard_map(bad)["hygiene_redlines"]["ok"])
 
 
 class TestAgentPrGateLiveAndGit(unittest.TestCase):

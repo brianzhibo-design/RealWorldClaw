@@ -5,6 +5,16 @@
 
 ---
 
+## 0. Governance & Role Boundaries
+
+Authoritative policy: [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md).
+
+- **Internal execution & orchestration**: owned exclusively by the **RWC Project Manager (Antigravity)**.
+- **Internal third-party reviewers (`Claude` and `GPT / Codex`)**: strictly **read-only independent reviewers** (see [`CLAUDE.md`](CLAUDE.md) and [`CODEX.md`](CODEX.md)) — perform code/CAD/physics review, independent recalculation, falsification, and honesty/safety auditing; **never** directly modify repository files, commit, branch, open PRs, dispatch tasks, or set project direction.
+- **External open-source contributors**: welcome to pick up scoped open tasks from [`AGENT_TASKS.json`](AGENT_TASKS.json), submit physical bench reports, or contribute 1U modules via [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md).
+
+---
+
 ## 1. Non-Negotiable Honesty & Status Invariant
 
 **This repository is a design snapshot (`design stage`).** Before making any edit or claim, internalize these ground truths:
@@ -22,6 +32,7 @@
 
 | Path | Role & Source of Truth | License (`LICENSING.md`) |
 |---|---|---|
+| [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md) · [`CLAUDE.md`](CLAUDE.md) · [`CODEX.md`](CODEX.md) | Single governance SSOT (Antigravity execution owner; Claude & GPT/Codex read-only 3rd-party reviewer boundaries; branch & CI policy) | Apache-2.0 |
 | [`AGENT_TASKS.json`](AGENT_TASKS.json) | Machine-readable open task registry (`rwc.agent_tasks.v1`) with verified repo inputs & commands | Apache-2.0 |
 | [`skills/rwc-contributor/SKILL.md`](skills/rwc-contributor/SKILL.md) · [`plugins/antigravity/README.md`](plugins/antigravity/README.md) | Portable closed-loop contributor skill & ready-to-install Antigravity plugin bundle (`plugin.json` + safe `--mode sim-only` `mcp_config.json`) | Apache-2.0 |
 | [`docs/specs/rwc-module-standard-v2-draft.zh.md`](docs/specs/rwc-module-standard-v2-draft.zh.md) | Open **v2.0-draft.3** 8-contact magnetic interface spec + [`tools/spec-calc/README.md`](tools/spec-calc/README.md) | CC BY 4.0 |

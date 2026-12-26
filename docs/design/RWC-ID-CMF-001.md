@@ -10,8 +10,8 @@
 
 Core tenets:
 1. **Material honesty over disguise**: Desktop 3D-printed parts look like deliberate carbon-fiber-reinforced engineering polymers (`PETG-CF` / `PA12-CF`), never faux-glossy white injection-molded toys.
-2. **Form expresses load path**: Every chamfer, triangular truss cutout, stepped rib, and shadow parting line serves structural stiffness, weight relief, printability (`0.00 g` auto-support), or tool-free serviceability.
-3. **Single functional interaction color**: **Signal Orange `#FF4D00` (RAL 2009)** is strictly reserved for human-touch actuation and safety/datum interfaces (quick-release latch paddles, E-STOP rings, zero-index alignment ticks). Zero decorative stripes.
+2. **Form expresses load path without clutter**: Structural stiffness comes from continuous variable-thickness cross-sections, smooth tapered spines, and printability (`0.00 g` auto-support) rather than decorative armor plates or bolt-on fins.
+3. **Disciplined functional accent hierarchy**: Desktop sculptural shells pair matte charcoal `PETG-CF` with satin warm titanium (`#9B958C`) pivots/horns and a single tiny cinnabar (`#D9381E`) datum dot; **Signal Orange `#FF4D00` (RAL 2009)** is strictly reserved for high-visibility safety/emergency rings and explicit manual-release controls where required. Zero decorative stripes.
 4. **Zero cute anthropomorphism**: Optical sensor heads are low-profile monolithic smoked-glass pods with recessed precision optics and an optional thin optical status hairline — **never** egg heads, cartoon eyes, or smiling expressions.
 
 Machine-readable single source of truth: [`hardware/render-studio/cmf_tokens.json`](../../hardware/render-studio/cmf_tokens.json) (`rwc.cmf_tokens.v1`).
@@ -36,34 +36,26 @@ All Blender Cycles PBR shaders in [`hardware/render-studio/rwc_studio.py`](../..
 
 ---
 
-## 3. Anti-Toy Geometry & Desktop FDM Standards
+## 3. Unified Rev 1.1 Smooth-Curvature & Desktop FDM Standards
 
-Every mechanical CAD part intended for desktop FDM printing (`0.4 mm` nozzle, `0.2 mm` layer height, `<= 220 × 220 mm` bed, `0.00 g` auto-support) MUST follow these geometric rules:
+Rev 1.1 is the **sole active geometric standard** for RealWorldClaw desktop FDM parts (`0.4 mm` nozzle, `0.2 mm` layer height, `<= 220 × 220 mm` bed, `0.00 g` auto-support; reference implementation: [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)). It supersedes the angular faceted Rev 1.0 armor language (retained only in the archived exploratory study [`hardware/humanoid-a/id-v2/`](../../hardware/humanoid-a/id-v2/README.md), labeled `ID v2 Concept CAD Render · Unbuilt`).
 
-1. **Mandatory 45° Primary Chamfers (`0.6–1.5 mm`)**: Never ship raw 90° flat slab extrusions. Bevel all primary exterior edges at `<= 45°` (self-supporting on bed and top edges) so studio rim lighting catches crisp specular highlights along every silhouette edge while remaining `0.00 g` support-free.
-2. **Functional Weight-Relief Trusses & Load-Path Ribs**: Thick structural arms and claws should carry chamfered triangular/slot weight-relief pockets and stepped stiffening ribs aligned with bending moment paths (reducing print mass and time while communicating genuine mechanical structure).
-3. **Shadow Parting Lines (`0.6–1.0 mm` Reveals)**: Frame mating assemblies, sensor bays, and dovetail housings with crisp `0.6–1.0 mm` shadow reveals rather than butt-jointed flat faces.
-4. **Fastener Counterbores & Tactile Knurling**: Seat ISO 4762 M2/M3 socket-head cap screws inside chamfered counterbores (`>= 0.3 mm` radial clearance). Apply tactile serrated knurling ridges to human-touch release paddles and grip surfaces.
-5. **Debossed Part ID & Zero-Datum Marks**: Place subtle debossed Leica-style alignment notches and zero-index ticks on mating datums (`0°` joints, dovetail entry edges).
-6. **FDM Anisotropy & Zero-Magnet Safety (`16 CFR Part 1262`)**:
+Every active mechanical CAD part MUST follow these unified rules:
+
+1. **Continuous Generous Outer Radii (`R >= 5 mm`)**: Use uninterrupted capsule and tapered-crescent outer shells (`R >= 6.05 mm` on the capsule wrist dock) rather than raw 90° flat slab extrusions or boxy `45°` faceted armor slabs. Maintain `<= 43°` internal self-supporting cones and `<= 36°` bottom anti-elephant-foot lead-ins so every part prints with **`0.00 g` auto-support**.
+2. **Zero Decorative Clutter, Fake Parting Lines, or Sawtooth Blocks**: Eliminate purely cosmetic flutes, decorative seam reveals, bolted trim plates, jagged sawtooth ridges, and graphic decals. Achieve structural stiffness through smooth variable-thickness cross-sections (such as the tapered scalloped Gen 2 crescent spine) and subtle continuous ergonomic grip contours.
+3. **Clean Recessed Fasteners & Tactile Alignment**: Seat ISO 4762 M2/M3 socket-head cap screws cleanly inside recessed counterbores (`>= 0.3 mm` radial clearance). Use minimal debossed zero-datum alignment marks instead of busy graphic labels.
+4. **Warm Titanium + Single Cinnabar Datum Dot (Safety Reserve for `#FF4D00`)**: Pair deep matte volcanic-charcoal `PETG-CF` (`#1A1C1F` / `#1C1E22`) with **Satin Warm Titanium (`#9B958C`)** hinge caps and servo horns, limiting high-chroma cues on desktop shells to a **single tiny Cinnabar (`#D9381E`) datum dot**. Reserve bright `#FF4D00` (`SIGNAL_ORANGE_ACCENT`) strictly for high-visibility safety/E-STOP rings or mandatory high-contrast release triggers.
+5. **FDM Anisotropy & Zero-Magnet Safety (`16 CFR Part 1262`)**:
    - Align primary bending moments and compliant snap-latches with continuous **XY-plane perimeters** (`PETG σ_XY = 45 MPa` vs weak `σ_Z = 20 MPa`, minimum safety factor `SF >= 2.0`).
    - Moving end-effectors and consumer-facing docks should avoid loose high-flux NdFeB magnets (`R-X10` `Ø6 × 4 mm` N45 has flux index `~625 kG²·mm² > 12×` the `50 kG²·mm²` US CPSC limit) in favor of pure-3D-printed mechanical latching (see [`hardware/organ-compiler/README.md`](../../hardware/organ-compiler/README.md)).
 
-### Hard Anti-Toy Red-Lines (Automatic Reject)
+### Hard Anti-Toy & Anti-Clutter Red-Lines (Automatic Reject)
 - **No glossy white ABS / Baymax egg shells** or pastel consumer-toy color palettes.
 - **No cartoon eyes, cute faces, or smiling LED displays** on any sensor head.
-- **No unchamfered 2D slab extrusions** in flagship renders or release STLs.
-- **No decorative Signal Orange trim**: `#FF4D00` appears ONLY where a human touches, releases, stops, or aligns hardware.
+- **No unchamfered 2D slab extrusions or boxy faceted armor greebles** in active flagship renders or release STLs.
+- **No decorative `#FF4D00` Signal Orange trim**: `#FF4D00` appears ONLY on explicit safety/emergency or high-contrast release interfaces.
 - **No washed-out flat gray clay renders** and no crushed pure-black silhouettes lost against the background.
-
-### 3.1 Rev 1.1 Smooth-Curvature & Anti-Clutter Addendum (Ergonomic Sculptural Standard)
-
-Rev 1.1 refines Style A from angular industrial armor toward **serene, ergonomic, continuous-curvature desktop robotics** (reference implementation: redesigned [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)):
-
-1. **Continuous Generous Outer Radii (`R >= 5 mm`)**: Prefer uninterrupted capsule and tapered-crescent shells (`R >= 6.05 mm` on the redesigned capsule wrist dock) over boxy `45°` faceted armor slabs, stepped flanges, or aggressive angular chamfers. Maintain `<= 43°` internal self-supporting cones and `<= 36°` bottom anti-elephant-foot lead-ins so parts print with **`0.00 g` auto-support**.
-2. **Zero Decorative Clutter, Stickers, or Greebles**: Eliminate purely cosmetic flutes, fake seam lines, bolted trim plates, jagged sawtooth blocks, and graphic decals. Structural stiffness comes from smooth variable-thickness cross-sections (such as the tapered scalloped Gen 2 crescent spine) rather than bolt-on fins.
-3. **Warm Titanium & Single Cinnabar Datum Dot**: Pair deep matte volcanic-charcoal `PETG-CF` (`#1A1C1F` / `#1C1E22`) with **Satin Warm Titanium (`#9B958C`)** hinge caps and servo horns, and restrict high-chroma accent cues on desktop shells to a **single tiny Cinnabar (`#D9381E`) datum dot** (reserving bright `#FF4D00` Signal Orange strictly for high-visibility safety/emergency rings where required).
-4. **Archived Exploratory Study**: [`hardware/humanoid-a/id-v2/`](../../hardware/humanoid-a/id-v2/README.md) (`ID v2 Concept CAD Render · Unbuilt`) is retained as an **archived Rev 1.0 angular exploratory study**; new flagship exterior and front-door visuals follow Rev 1.1 smooth-curvature restraint.
 
 ---
 

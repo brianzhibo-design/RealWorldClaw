@@ -1,4 +1,4 @@
-.PHONY: dev test lint validate docker-up docker-down
+.PHONY: dev test lint docker-up docker-down
 
 dev:
 	@echo "Starting backend..."
@@ -13,9 +13,6 @@ test:
 lint:
 	cd platform && ruff check .
 	cd frontend && npm run lint
-
-validate:
-	python3 tools/manifest-validator/validate_seed_components.py
 
 deploy-api:
 	cd platform && fly deploy
