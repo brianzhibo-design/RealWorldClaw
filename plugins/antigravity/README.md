@@ -8,7 +8,7 @@ This directory packages a ready-to-install **Antigravity plugin** ([`plugin.json
 
 ## 30-Second Setup
 
-### 1. Install the `rwc-pilot` binary (`v0.3.0`, standalone Rust binary — host sim & virtual bus only)
+### 1. Install the `rwc-pilot` binary (`v0.3.1`, standalone Rust binary with `--features serial`; virtual bus verified, physical desk servo field test pending)
 
 - **macOS / Linux / Raspberry Pi 5** (from [GitHub Releases](https://github.com/brianzhibo-design/RealWorldClaw/releases)):
   ```sh
@@ -65,8 +65,8 @@ Merge [`mcp_config.json`](mcp_config.json) directly into your client's MCP confi
 | Flag | What Is Allowed | Default in This Plugin? |
 |---|---|---|
 | `--mode read-only` | State inspection (`get_state`, `list_ports`) + unconditional `stop_all` | Optional (replace `sim-only` if you want zero simulated motion) |
-| `--sim --mode sim-only` | Full headless kinematic simulation (`H1A` sim or `--profile so101` virtual bus bench; published `v0.3.0` binaries still shared H1A defaults on interactive status/MCP, while **`main` isolates `--profile so101` across status, GUI, and `8` SO-101 MCP tools with zero H1A bleed**), zero physical ports touched | **Yes (default)** |
-| `--mode hardware-armed` | Pre-built `v0.3.0` release binaries omit `--features serial`; **`main` enables `--features serial` in the 4-platform release workflow and adds rate-limited `FeetechLiveController` (`<= 16 deg/s`) + `rwc.organ_trial.v1` trial telemetry** (verified on virtual Feetech bus & PTY loopback; physical desk servo field test still pending) | **Never enabled by default** |
+| `--sim --mode sim-only` | Full headless kinematic simulation (`H1A` sim or `--profile so101` virtual bus bench; `v0.3.1` isolates `--profile so101` across status, GUI, and `8` SO-101 MCP tools with zero H1A bleed; earlier `v0.3.0` binaries shared H1A defaults on interactive status/MCP), zero physical ports touched | **Yes (default)** |
+| `--mode hardware-armed` | `v0.3.1` enables `--features serial` across all 4 release platforms and adds rate-limited `FeetechLiveController` (`<= 16 deg/s`) + `rwc.organ_trial.v1` trial telemetry (verified on virtual Feetech bus & PTY loopback; physical desk servo field test still pending; earlier `v0.3.0` binaries omitted `--features serial`) | **Never enabled by default** |
 
 - **Paid cloud LLM adapters** (`gpt-6.1-terra`, `Gemini Live`) remain strictly blocked unless the operator explicitly passes `--allow-paid-api` and sets the corresponding API key environment variable.
 - For contributing new `1U` magnetic modules or repository PRs, see [`AGENTS.md`](../../AGENTS.md) and [`hardware/modules/_template/README.md`](../../hardware/modules/_template/README.md).

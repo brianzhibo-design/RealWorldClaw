@@ -1,6 +1,6 @@
 # RWC-ID-CMF-001 — RealWorldClaw Industrial Design & CMF Constitution (Style A)
 
-> **Document Status:** `RWC-ID-CMF-001` (Rev 1.1, 2026-12-25) · **Style A — Cold Charcoal Industrial Hardware (Smooth-Curvature Refinement)**. Applies across all RealWorldClaw mechanical hardware, printable physical organs (`hardware/organ-compiler/`), modular enclosures (`hardware/modules/`), and archived exterior studies (`hardware/humanoid-a/id-v2/`). All hardware designs remain in the **design stage** (`<= Level 2`, unprinted and unfabricated unless explicitly tagged with physical bench logs). Every CAD-derived image MUST carry an honest render caption (§5).
+> **Document Status:** `RWC-ID-CMF-001` (Rev 1.1, 2026-12-25) · **Style A — Cold Charcoal Industrial Hardware (Smooth-Curvature Refinement)**. Applies across all RealWorldClaw mechanical hardware, printable physical organs (`hardware/organ-compiler/`), modular enclosures (`hardware/modules/`), and archived exterior studies (`hardware/_archive/legacy-2026-12/humanoid-a-id-v2/`). All hardware designs remain in the **design stage** (`<= Level 2`, unprinted and unfabricated unless explicitly tagged with physical bench logs). Every CAD-derived image MUST carry an honest render caption (§5).
 
 ---
 
@@ -38,7 +38,7 @@ All Blender Cycles PBR shaders in [`hardware/render-studio/rwc_studio.py`](../..
 
 ## 3. Unified Rev 1.1 Smooth-Curvature & Desktop FDM Standards
 
-Rev 1.1 is the **sole active geometric standard** for RealWorldClaw desktop FDM parts (`0.4 mm` nozzle, `0.2 mm` layer height, `<= 220 × 220 mm` bed, `0.00 g` auto-support; reference implementation: [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)). It supersedes the angular faceted Rev 1.0 armor language (retained only in the archived exploratory study [`hardware/humanoid-a/id-v2/`](../../hardware/humanoid-a/id-v2/README.md), labeled `ID v2 Concept CAD Render · Unbuilt`).
+Rev 1.1 is the **sole active geometric standard** for RealWorldClaw desktop FDM parts (`0.4 mm` nozzle, `0.2 mm` layer height, `<= 220 × 220 mm` bed, `0.00 g` auto-support; reference implementation: [`hardware/organ-compiler/`](../../hardware/organ-compiler/README.md)). It supersedes the angular faceted Rev 1.0 armor language (retained only in the archived exploratory study [`hardware/_archive/legacy-2026-12/humanoid-a-id-v2/`](../../hardware/_archive/legacy-2026-12/humanoid-a-id-v2/README.md), labeled `ID v2 Concept CAD Render · Unbuilt`).
 
 Every active mechanical CAD part MUST follow these unified rules:
 
@@ -84,7 +84,7 @@ RealWorldClaw maintains **zero misrepresentation** between digital renders and p
 
 1. **Mandatory unobtrusive footer caption**: Every rendered image committed to the repository or published on `realworldclaw.com` MUST include a clean, legible sans-serif footer pill in the lower-right corner using one of the canonical honesty labels:
    - **`CAD Render · Unprinted`** — for renders generated directly from exact printable engineering STLs (e.g., `hardware/organ-compiler/`).
-   - **`ID v2 Concept CAD Render · Unbuilt`** — for parametric industrial exterior & CMF concept studies not yet integrated into the full mechanical tolerance stack (e.g., `hardware/humanoid-a/id-v2/`).
+   - **`ID v2 Concept CAD Render · Unbuilt`** — for parametric industrial exterior & CMF concept studies not yet integrated into the full mechanical tolerance stack (e.g., `hardware/_archive/legacy-2026-12/humanoid-a-id-v2/`).
 2. **Never claim a photograph**: Never describe, caption, or alt-text a Cycles render as a "photo", "prototype photo", or "bench image" until real physical hardware is printed, assembled, and photographed.
 3. **Keep captions disciplined**: Subtle dark translucent backdrop (`rgba(11, 13, 16, 0.72)`), muted off-white technical sans-serif text (`#D0D5DC`), and a thin `2 px` `#FF4D00` vertical left accent tick — never loud watermarks across the subject.
 

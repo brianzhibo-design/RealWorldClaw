@@ -72,8 +72,6 @@ HEX_RE = re.compile(r"^#[0-9A-F]{6}$")
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 INTERNAL_REVIEW_ID_RE = re.compile(r"\b[ABC]-[0-9]{2}\b")
 BANNED_LITERALS: tuple[str, ...] = (
-    "Give every " + "AI a body",
-    "拥有" + "身体",
     "躯" + "体",
     "底" + "座",
     "赋" + "能",

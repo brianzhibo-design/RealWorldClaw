@@ -8,7 +8,7 @@
 | 状态 | 草案：协议和固件已在电脑上对照测试，未上板验证 |
 | 适用范围 | RWC-H1A 轮式人形机器人（头、双臂、躯干、四轮全向底盘）的核心板固件 `h-core-0.1.0`、面部屏固件 `0.2.0`、上位机软件包 `rwc_h1a`、模块清单 `manifests/*.json`（均为 1.0.0 版）。H 型磁吸接口的电气和识别规则，核心板与上位机的串口协议，面部屏协议，标定与引脚表 |
 | 配套文档 | RWC-H1A-API-001《机器人接口与 agent 工具》；RWC-H1A-NET-001《联网与配对》 |
-| 引用的规范 | 《RWC 模块标准 v2.0 草案》（`docs/specs/rwc-module-standard-v2-draft.zh.md`，以下简称“v2 草案”）；`hardware/humanoid-v1/design-notes.md` 第 3.3 节（H 型接口） |
+| 引用的规范 | 《RWC 模块标准 v2.0 草案》（`docs/specs/rwc-module-standard-v2-draft.zh.md`，以下简称“v2 草案”）；`hardware/_archive/legacy-2026-12/humanoid-v1/design-notes.md` 第 3.3 节（H 型接口） |
 
 ## 前言
 
@@ -39,7 +39,7 @@
 | 核心板和面部屏的引脚表 | 是（第 11 节） |
 | 局域网接口、令牌、配对 | 否，见 RWC-H1A-NET-001 |
 | agent 工具、权限角色、上位机安全监督 | 否，见 RWC-H1A-API-001 |
-| 接口的机械尺寸、磁铁、锁板 | 否，见 `hardware/humanoid-v1/` 的设计说明和图纸 |
+| 接口的机械尺寸、磁铁、锁板 | 否，见 `hardware/_archive/legacy-2026-12/humanoid-v1/` 的设计说明和图纸 |
 
 ### 1.2 术语
 
@@ -164,7 +164,7 @@ v2 草案定义的是小模块用的 8 触点接口。承力、走大电流的�
 
 ## 3. H 型接口触点与电气
 
-本节取自 `hardware/humanoid-v1/design-notes.md` 第 3.3 节。接口是设计值，未打样、未实测；该说明第 5 节列出的没验证项（磁铁吸力、USB 信号经顶针后的质量、A 面口板布线等）本文不重复。
+本节取自 `hardware/_archive/legacy-2026-12/humanoid-v1/design-notes.md` 第 3.3 节。接口是设计值，未打样、未实测；该说明第 5 节列出的没验证项（磁铁吸力、USB 信号经顶针后的质量、A 面口板布线等）本文不重复。
 
 ### 3.1 触点
 
@@ -1418,7 +1418,7 @@ COBS 解码后的一帧（见 `rwc_h1a/proto/frame.py` 的 `HDR`、`firmware/h-c
 | 2 | **已修（2026-12-14）**：六个模块清单的 `disconnected` 都声明了 `data` = `reason`；吸盘手 `overheat` 改为 `source` = core、`data` 为 `property`、`value`、`limit`（只由核心属性监测发出，模块自己不发） | `manifests/build_manifests.py` |
 | 3 | **已修（2026-12-14）**：`grasp_lost` 的清单说明改成和固件一致：握住后夹持力从 0.5 N 以上掉到 0.5 N 及以下 | `manifests/hand-p1.json`；`core.cpp` 的 `drive_gripper` |
 | 4 | **已对齐（2026-12-17）**：臂板 TCA9534 的 P4 已在 `manifests/arm-h1a.json` 与固件统一为**腕口 12 V 使能**（`attach_ready` 写配置 0xEE，`power` 写输出 bit4）；臂板原理图需加 100 kΩ 下拉确保上电复位断电，待原理图定稿核对 | `manifests/arm-h1a.json` 的 `x_h.i2c`；`core.cpp` 的 `power`、`attach_ready` |
-| 5 | USB 上电顺序：设计说明是 5 V、12 V、USB；本板 USB 随 5 V 先通，`usb()` 是空操作。`power` 里 `usb(port, on5 && on12)` 的调用没有作用。USB 早于 12 V 接通是否影响头里 USB 设备上电，未实测 | `hardware/humanoid-v1/design-notes.md` 第 3.3 节；`board/board_h1a.hpp`、`hal_esp32.cpp` |
+| 5 | USB 上电顺序：设计说明是 5 V、12 V、USB；本板 USB 随 5 V 先通，`usb()` 是空操作。`power` 里 `usb(port, on5 && on12)` 的调用没有作用。USB 早于 12 V 接通是否影响头里 USB 设备上电，未实测 | `hardware/_archive/legacy-2026-12/humanoid-v1/design-notes.md` 第 3.3 节；`board/board_h1a.hpp`、`hal_esp32.cpp` |
 | 6 | 智能模块寄存器用法与 v2 草案不同：0x40 读作事件序号（v2 为 LIM_INDEX，事件用 EVT_POP）；固件不弹事件，不写 LIM_*，不读 MAGIC/READY，不设 OUTPUT_EN。`drive_smart` 已补 `smart_last_ev` 去重，在 `STATUS.EVT` 持续置位期间不再每 100 ms 重复上报同序号事件（清零后重新允许上报）；与 v2 草案的寄存器偏移及 V1 MCU 固件仍待后续冻结与补齐 | `core.cpp` 的 `drive_smart`；v2 草案第 5.3 节 |
 | 7 | 固件不检查 12 V 电源预算，也不检查模块之间的舵机号冲突：身份记录里的 12 V 电流和 `servo_mask` 只在上位机解码和出厂写入时用 | `core.cpp` 的 `identify`；第 4.3、6.2 节 |
 | 8 | **已修（2026-12-17）**：底盘上电先读 0x21（运行模式），不为 1 时先写 0x37 = 0 解锁、写 1、再写 0x37 = 1 上锁并读回核对；任一轮失败则口置 `fault` 且不上力（仍待首台实物核对） | `core.cpp` 的 `attach_ready`；`sts.hpp` |

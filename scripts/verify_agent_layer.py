@@ -47,6 +47,7 @@ MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 BACKTICK_RE = re.compile(r"`([^`\n]+)`")
 
 REPO_PREFIXES = (
+    "archive/",
     "hardware/",
     "software/",
     "docs/",
@@ -69,6 +70,7 @@ ROOT_REPO_FILES = {
     "CLAUDE.md",
     "CODEX.md",
     "CONTRIBUTING.md",
+    "DECISIONS.md",
     "LICENSING.md",
     "LICENSE",
     "NOTICE",
@@ -77,9 +79,8 @@ ROOT_REPO_FILES = {
 }
 
 # Constructed dynamically so this script does not trip its own literal scan.
+# Note: Founder mission ("Give every AI a body" / Chinese equivalent) is explicitly permitted per DECISIONS.md.
 BANNED_LITERAL_PHRASES: tuple[str, ...] = (
-    "Give every " + "AI a body",
-    "拥有" + "身体",
     "躯" + "体",
     "底" + "座",
     "赋" + "能",
@@ -539,6 +540,7 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
         "AGENTS.md",
         "CLAUDE.md",
         "CODEX.md",
+        "DECISIONS.md",
         "docs/governance/RWC-GOVERNANCE.md",
         "skills/rwc-contributor/SKILL.md",
         "hardware/modules/_template/README.md",
@@ -557,6 +559,7 @@ def run_all_checks(repo_root: Path) -> dict[str, Any]:
         "AGENT_TASKS.json",
         "CLAUDE.md",
         "CODEX.md",
+        "DECISIONS.md",
         "docs/governance/RWC-GOVERNANCE.md",
         "skills/rwc-contributor/SKILL.md",
         "hardware/modules/_template/README.md",

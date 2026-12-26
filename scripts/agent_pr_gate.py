@@ -39,11 +39,10 @@ SCHEMA_ID = "rwc.agent_pr_gate.v1"
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # Constructed dynamically so this file never trips literal repository hygiene scans.
+# Note: Founder mission ("Give every AI a body" / Chinese equivalent) is explicitly permitted per DECISIONS.md.
 HYGIENE_LITERAL_RULES: tuple[tuple[str, str], ...] = (
     ("local_users_path", "/Users" + "/"),
     ("ai_commit_trailer", "Co-Authored-" + "By:"),
-    ("banned_brand_en", "Give every " + "AI a body"),
-    ("banned_brand_zh_body", "拥有" + "身体"),
     ("banned_word_qu_ti", "躯" + "体"),
     ("banned_word_di_zuo", "底" + "座"),
     ("banned_word_fu_neng", "赋" + "能"),
@@ -62,6 +61,7 @@ HYGIENE_SELF_EXCLUDED_PATHS: frozenset[str] = frozenset(
 # Frozen historical archive trees: skip legacy branding wording and ruff linting on archived files,
 # while still strictly blocking local machine paths and AI commit trailers.
 READONLY_ARCHIVE_PREFIXES: tuple[str, ...] = (
+    "archive/",
     "docs/archive/",
     "hardware/_archive/",
 )
@@ -120,6 +120,7 @@ AGENT_LAYER_EXACT: frozenset[str] = frozenset(
         "AGENT_TASKS.json",
         "CLAUDE.md",
         "CODEX.md",
+        "DECISIONS.md",
         "docs/governance/RWC-GOVERNANCE.md",
         "scripts/verify_agent_layer.py",
     }
@@ -662,25 +663,6 @@ def route_checks(
                 check_id="render_studio_ruff",
                 domain="render-studio",
                 command=("ruff", "check", "--no-cache", "hardware/render-studio"),
-                required_executable="ruff",
-            )
-        )
-
-    # hardware/humanoid-a/id-v2/** (RWC-H1A Style A exterior & CMF concept study)
-    if any_prefix("hardware/humanoid-a/id-v2/"):
-        add(
-            PlannedCheck(
-                check_id="h1a_id_v2_verify",
-                domain="h1a-id-v2",
-                command=("python3", "-B", "hardware/humanoid-a/id-v2/verify_id_v2.py"),
-                required_script="hardware/humanoid-a/id-v2/verify_id_v2.py",
-            )
-        )
-        add(
-            PlannedCheck(
-                check_id="h1a_id_v2_ruff",
-                domain="h1a-id-v2",
-                command=("ruff", "check", "--no-cache", "hardware/humanoid-a/id-v2"),
                 required_executable="ruff",
             )
         )

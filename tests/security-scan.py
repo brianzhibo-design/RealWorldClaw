@@ -119,7 +119,7 @@ def check_pip_audit():
 
 def check_npm_audit():
     print("\n🔍 Checking Node.js dependencies...")
-    for subdir in ["frontend", "landing", "docs-site"]:
+    for subdir in ["frontend"]:
         pkg = ROOT / subdir / "package.json"
         if not pkg.exists():
             continue

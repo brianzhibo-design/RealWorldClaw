@@ -10,8 +10,8 @@
 - [ ] Hardware / CAD / KiCad (`hardware/`)
 - [ ] New or updated v2 `1U` magnetic module (`hardware/modules/`)
 - [ ] Software / Rust / Firmware / Bridges / Sim (`software/`)
-- [ ] Web / Platform (`frontend/`, `platform/`)
-- [ ] Docs / Agent Layer / CI (`docs/`, `AGENTS.md`, `scripts/`, `plugins/`)
+- [ ] Web / MCP (`frontend/`, `mcp/`)
+- [ ] Docs / Governance / Agent Layer / CI (`DECISIONS.md`, `docs/`, `AGENTS.md`, `scripts/`, `plugins/`)
 - [ ] Physical prototype / bench test measurements (`Level 2 -> Level 3`)
 
 ## Verification (Single-Command PR Gate)

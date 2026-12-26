@@ -2,7 +2,7 @@
 
 > **CAD-Render Honesty Notice:** Every image produced by this pipeline is a **Cycles CAD render of unprinted / unbuilt design files**, never a photograph of physical hardware. All renders MUST carry one of the canonical footer labels defined in [`RWC-ID-CMF-001.md`](../../docs/design/RWC-ID-CMF-001.md) (§5): **`CAD Render · Unprinted`** (for exact printable engineering STLs) or **`ID v2 Concept CAD Render · Unbuilt`** (for concept exterior studies).
 
-This directory provides the machine-readable CMF tokens and reusable **Blender `5.3.1` Cycles PBR studio module** implementing **Style A — Cold Charcoal Industrial Hardware** across RealWorldClaw (`hardware/organ-compiler/`, `hardware/humanoid-a/id-v2/`, and future modular hardware).
+This directory provides the machine-readable CMF tokens and reusable **Blender `5.3.1` Cycles PBR studio module** implementing **Style A — Cold Charcoal Industrial Hardware** across RealWorldClaw (`hardware/organ-compiler/`, archived `hardware/_archive/legacy-2026-12/humanoid-a-id-v2/`, and future modular hardware).
 
 ---
 

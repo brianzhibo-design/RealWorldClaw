@@ -8,7 +8,7 @@
 > - **Compiled with `--features serial` in the 4-platform release workflow and verified on virtual Feetech bus / loopback; physical desk servo field test is still pending — hardware ports remain locked without `--mode hardware-armed`.**
 > - **True `--profile so101` isolation**: status ribbon, `--doctor`, desktop GUI title/header, and native MCP server cleanly reflect `RWC-SO101 (6-DOF)` (`0` H1A base/head/left-arm tools exposed in MCP; H1A-only MCP tool calls are deterministically rejected with JSON-RPC `-32602`).
 > - **`FeetechLiveController` + `rwc.organ_trial.v1` trial telemetry**: operates identically over `VirtualFeetechBus` and `SerialFeetechBus` (`--features serial`), enforcing `--mode hardware-armed` for non-sim ports, `ControlLease`, `SafetyRamp` (`ZeroTorque -> DampedHold -> Active`, `0.000 deg` jump), gripper burnout protection (`Max_Torque_Limit = 500`, `Protection_Current = 250`), `<= 16 deg/s` max slew rate on `SYNC_WRITE`, O(1) broadcast E-STOP (`torque=0` on all 6 IDs), `rwc.organ_trial.v1` trial JSON (`--so101-trial-out`), and `6-D` `LeRobot v3.0` capture (`--so101-lerobot-out`).
-> - Note: the previously published `rust-pilot-v0.3.0` pre-release tag predates this PR and was compiled without `--features serial`; future releases built from `rust-pilot-release.yml` include `--features serial` across all 4 platforms (`--features gui,serial` for macOS GUI).
+> - Note: the previously published `rust-pilot-v0.3.0` pre-release tag predates this revision and was compiled without `--features serial`; `v0.3.1+` releases built from `rust-pilot-release.yml` include `--features serial` across all 4 platforms (`--features gui,serial` for macOS GUI).
 >
 > 截至目前 **尚无任何 RWC-H1A 实体样机完成打印、装配或上电测试**。下文全部测试、协议对照与基准数据均在 **主机仿真 / 协议回环** 环境下测得，不构成任何安全认证。按 Apache-2.0 协议按现状（AS IS）提供，切勿未经实机验证直接部署至实体硬件。
 
@@ -217,7 +217,7 @@ irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/softw
 Package locally on macOS/Linux via:
 
 ```bash
-sh scripts/package_release.sh --version v0.3.0 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
+sh scripts/package_release.sh --version v0.3.1 --target-label macos-arm64 --out-dir /tmp/rwc-pkg \
   --bin ./target/release/rwc-pilot
 ```
 

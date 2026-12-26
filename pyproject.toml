@@ -2,7 +2,7 @@
 target-version = "py310"
 line-length = 120
 exclude = [
+    "archive/",
     "docs/",
-    "platform/printer/bambu_test_manual.py",
-    "platform/printer/bambu_test_cli.py",
+    "hardware/_archive/",
 ]

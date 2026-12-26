@@ -3,10 +3,10 @@
 #
 # Usage:
 #   irm https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.ps1 | iex
-#   .\install.ps1 -Version v0.3.0 -DryRun
+#   .\install.ps1 -Version v0.3.1 -DryRun
 
 param(
-    [string]$Version = "v0.3.0",
+    [string]$Version = "v0.3.1",
     [string]$InstallDir = "$env:LOCALAPPDATA\RealWorldClaw\bin",
     [switch]$DryRun
 )

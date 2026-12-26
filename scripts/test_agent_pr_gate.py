@@ -115,6 +115,7 @@ class TestAgentPrGateRouting(unittest.TestCase):
             "AGENT_TASKS.json",
             "CLAUDE.md",
             "CODEX.md",
+            "DECISIONS.md",
             "docs/governance/RWC-GOVERNANCE.md",
             "skills/rwc-contributor/SKILL.md",
             "scripts/verify_agent_layer.py",
@@ -228,7 +229,7 @@ class TestAgentPrGateRouting(unittest.TestCase):
         for ruff_id in ("organ_compiler_ruff", "organ_loop_ruff"):
             self.assertTrue(ruff_id in ids or ruff_id in skipped_ids, msg=ruff_id)
 
-    def test_render_studio_and_h1a_id_v2_routing(self) -> None:
+    def test_render_studio_routing(self) -> None:
         for cmf_path in (
             "docs/design/RWC-ID-CMF-001.md",
             "hardware/render-studio/cmf_tokens.json",
@@ -242,15 +243,6 @@ class TestAgentPrGateRouting(unittest.TestCase):
                 "render_studio_ruff" in ids or "render_studio_ruff" in skipped_ids,
                 msg=cmf_path,
             )
-
-        rc_v2, data_v2, _ = _run_gate_json(
-            ["--files", "hardware/humanoid-a/id-v2/README.md", "--dry-run"]
-        )
-        self.assertEqual(rc_v2, 0)
-        ids_v2 = _check_ids(data_v2)
-        skipped_v2 = {s["id"] for s in data_v2["skipped_missing_verifiers"]}
-        self.assertIn("h1a_id_v2_verify", ids_v2)
-        self.assertTrue("h1a_id_v2_ruff" in ids_v2 or "h1a_id_v2_ruff" in skipped_v2)
 
     def test_future_verifiers_auto_activate_when_present(self) -> None:
         future_scripts = [
@@ -370,11 +362,23 @@ class TestAgentPrGateGuards(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "docs").mkdir()
+            # Founder mission statement is explicitly permitted per DECISIONS.md
+            mission_path = root / "docs" / "mission.md"
+            mission_path.write_text(
+                "Mission: Give every AI a body / 让每个 AI 拥有身体\n",
+                encoding="utf-8",
+            )
+            rc_mission, mission, _ = _run_gate_json(
+                ["--files", "docs/mission.md", "--dry-run"], repo_root=root
+            )
+            self.assertEqual(rc_mission, 0)
+            self.assertTrue(_guard_map(mission)["hygiene_redlines"]["ok"])
+
             bad_path = root / "docs" / "note.md"
             bad_path.write_text(
                 "local=" + "/Users" + "/alice/proj\n"
                 + "Co-Authored-" + "By: Bot <bot@example.com>\n"
-                + "slogan: Give every " + "AI a body\n",
+                + "bad_word: " + "底" + "座\n",
                 encoding="utf-8",
             )
             rc_bad, bad, _ = _run_gate_json(["--files", "docs/note.md", "--dry-run"], repo_root=root)
@@ -395,16 +399,20 @@ class TestAgentPrGateGuards(unittest.TestCase):
             root = Path(td)
             (root / "docs" / "archive" / "legacy").mkdir(parents=True)
             (root / "hardware" / "_archive" / "old").mkdir(parents=True)
+            (root / "archive" / "legacy-platform").mkdir(parents=True)
             arch_md = root / "docs" / "archive" / "legacy" / "old.md"
-            arch_md.write_text("legacy slogan: Give every " + "AI a body\n", encoding="utf-8")
+            arch_md.write_text("legacy word: " + "底" + "座\n", encoding="utf-8")
             arch_py = root / "hardware" / "_archive" / "old" / "old_script.py"
             arch_py.write_text("import os, sys\n", encoding="utf-8")
+            arch_plat_py = root / "archive" / "legacy-platform" / "old_api.py"
+            arch_plat_py.write_text("import os, sys\n", encoding="utf-8")
 
             rc_ok, ok, _ = _run_gate_json(
                 [
                     "--files",
                     "docs/archive/legacy/old.md",
                     "hardware/_archive/old/old_script.py",
+                    "archive/legacy-platform/old_api.py",
                     "--dry-run",
                 ],
                 repo_root=root,

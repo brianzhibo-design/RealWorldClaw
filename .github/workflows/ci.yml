@@ -7,24 +7,6 @@ on:
     branches: [main]
 
 jobs:
-  backend:
-    name: Backend Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install dependencies and run tests
-        env:
-          JWT_SECRET_KEY: ci-test
-          RWC_API_KEY_SECRET: test-ci-api-key-secret
-        run: |
-          cd platform
-          pip install -r requirements.txt
-          pip install pytest-cov
-          pytest tests/ -x -q --cov=api --cov-report=term-missing --cov-report=xml:coverage.xml
-
   frontend:
     name: Frontend Build
     runs-on: ubuntu-latest
@@ -67,21 +49,6 @@ jobs:
       - name: Test
         run: cd frontend && npm test
 
-  backend-lint:
-    name: Backend Lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install and lint
-        run: |
-          cd platform
-          pip install -r requirements.txt
-          pip install ruff==0.15.10
-          ruff check .
-
   quality-gates:
     name: Quality Gates
     runs-on: ubuntu-latest
@@ -104,13 +71,12 @@ jobs:
             exit 1
           fi
           echo "✅ No alert() found"
-      - name: Verify physical-organ compiler, Style A CMF studio, H1A ID-v2, organ-loop, and ruff
+      - name: Verify physical-organ compiler, Style A CMF studio, organ-loop, and ruff
         run: |
           pip install ruff==0.15.10
-          ruff check --no-cache hardware/organ-compiler hardware/render-studio hardware/humanoid-a/id-v2 software/organ-loop
+          ruff check --no-cache hardware/organ-compiler hardware/render-studio software/organ-loop
           python3 -B hardware/organ-compiler/verify_organ_compiler.py
           python3 -B hardware/render-studio/verify_render_studio.py
-          python3 -B hardware/humanoid-a/id-v2/verify_id_v2.py
           python3 -B software/organ-loop/test_organ_loop.py
           python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
       - name: Dependency audit
@@ -138,26 +104,18 @@ jobs:
       - name: Run software and firmware tests
         run: sh software/humanoid-a/tests/run_all.sh
 
-  platform-mcp-and-cli:
-    name: Platform MCP Server and CLI
+  mcp-server:
+    name: MCP Server Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "22"
       - name: MCP server tests
         run: |
           pip install -r mcp/requirements.txt
           python -m pytest mcp/tests -q
-      - name: CLI tests
-        run: |
-          cd cli
-          npm ci
-          npm test
 
   rust-pilot:
     name: Rust Pilot

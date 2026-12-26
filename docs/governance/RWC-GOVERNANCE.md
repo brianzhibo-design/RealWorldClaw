@@ -1,6 +1,8 @@
 # RealWorldClaw Governance & Role Boundaries (`RWC-GOVERNANCE`)
 
-> **Single Source of Governance Truth.** This document supersedes all archived February 2026 governance policies under [`docs/archive/legacy-2026-02-to-12/governance/`](../archive/legacy-2026-02-to-12/governance/).
+> **Single Source of Governance Truth.** This document works alongside [`DECISIONS.md`](../../DECISIONS.md) (strategic thesis & active track lock) and supersedes all archived February 2026 governance policies under [`docs/archive/legacy-2026-02-to-12/governance/`](../archive/legacy-2026-02-to-12/governance/).
+
+> **Strategic Principle — Open-Source Software First (`软件为本、硬件为用`):** RealWorldClaw's mission is **Give every AI a body / 让每个 AI 拥有身体**. The open-source software stack and open interface/protocol layer (`rwc-pilot`, `organ-loop`, MCP/Agent-to-Body runtime) are the permanent core; all hardware form factors (arms, humanoids, `1U` modules, future micro-swarms) are reference embodiments that serve, validate, and grow this open-source software ecosystem.
 
 ---
 
@@ -34,7 +36,7 @@ All changes landing on `main` must satisfy:
 | Direct push / force push to `main` | Disabled (PR required; no force push; no branch deletion) |
 | Commit hygiene | Conventional Commits + DCO sign-off (`git commit -s`); zero secrets, zero machine paths |
 | Local pre-PR gate | `python3 -B scripts/agent_pr_gate.py --base origin/main --run` |
-| Active CI workflows (`.github/workflows/ci.yml`) | `Backend Tests`, `Frontend Build`, `Frontend Lint & Type Check`, `Frontend Tests`, `Backend Lint`, `Quality Gates`, `Humanoid-A Software Tests`, `Platform MCP Server and CLI`, `Rust Pilot`, `Rust-C++ E2E`, `Electronics Verification` |
+| Active CI workflows (`.github/workflows/ci.yml`) | `Frontend Build`, `Frontend Lint & Type Check`, `Frontend Tests`, `Quality Gates`, `Humanoid-A Software Tests`, `MCP Server Tests`, `Rust Pilot`, `Rust-C++ E2E`, `Electronics Verification` |
 
 ---
 

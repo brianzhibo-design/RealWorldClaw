@@ -4,12 +4,12 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/brianzhibo-design/RealWorldClaw/main/software/rust-pilot/scripts/install.sh | sh
-#   sh install.sh --version v0.3.0 --dry-run
+#   sh install.sh --version v0.3.1 --dry-run
 #   sh install.sh --pi5-systemd --profile h1a --dry-run
 set -eu
 
 REPO="brianzhibo-design/RealWorldClaw"
-VERSION="v0.3.0"
+VERSION="v0.3.1"
 INSTALL_DIR="${HOME:-/tmp}/.local/bin"
 DRY_RUN=0
 PI5_SYSTEMD=0
@@ -20,7 +20,7 @@ usage() {
   cat <<'EOF'
 RealWorldClaw rwc-pilot Installer (Design Stage / Host Simulation Default)
 Usage: install.sh [OPTIONS]
-  --version VER         Release version label (default: v0.3.0 -> tag rust-pilot-v0.3.0)
+  --version VER         Release version label (default: v0.3.1 -> tag rust-pilot-v0.3.1)
   --install-dir DIR     Install destination directory (default: $HOME/.local/bin)
   --profile PROF        Default robot profile for systemd unit: h1a | so101 (default: h1a)
   --pi5-systemd         Generate a zero-unsafe RT systemd unit (CPUSchedulingPolicy=fifo, MemoryLock=infinity)

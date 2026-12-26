@@ -1,6 +1,6 @@
 # Contributing to RealWorldClaw
 
-> **Status (Active Development · Design Stage):** RealWorldClaw is under active open development and welcomes external hardware builders, makers, and AI contributors to print, prototype, test, and submit verified pull requests. Everything in this repository remains at the **design stage** (`<= Level 2`; zero physical prototypes built or safety-certified). For role boundaries (internal execution vs read-only third-party review), see [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md) and [`AGENTS.md`](AGENTS.md).
+> **Status (Active Development · Design Stage):** RealWorldClaw is under active open development and welcomes external hardware builders, makers, and AI contributors to print, prototype, test, and submit verified pull requests. Everything in this repository remains at the **design stage** (`<= Level 2`; zero physical prototypes built or safety-certified). For active direction (**Open-Source Software First**, Track 1 active, paused/rejected locks) and role boundaries (internal execution vs read-only third-party review), see [`DECISIONS.md`](DECISIONS.md), [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md), and [`AGENTS.md`](AGENTS.md).
 
 Thank you for your interest in contributing! Whether you're fixing a typo, adding a sensor module, or translating docs — every contribution matters. This guide will help you get started.
 
@@ -21,13 +21,15 @@ Thank you for your interest in contributing! Whether you're fixing a typo, addin
 
 ## Repository Structure
 
-See [`README.md`](README.md) for the current status of each area:
+See [`DECISIONS.md`](DECISIONS.md) and [`README.md`](README.md) for the current status of each area:
 
-- `docs/specs/` — open module standard v2 draft and FDM printing guidelines
-- `docs/governance/` — single governance and role-boundary policy ([`RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md))
-- `hardware/` — hardware designs and generator scripts, including `hardware/core-board/`, `hardware/humanoid-v1/`, and `hardware/humanoid-a/` (RWC-H1A drawings, BOM, calc, renders)
-- `software/humanoid-a/` — RWC-H1A firmware (`h-core`, `head-display`), `rwc-robotd` daemon, protocol, MCP bridge, CLI, skill, and manuals (host/sim tests: `sh software/humanoid-a/tests/run_all.sh`)
-- `platform/`, `frontend/`, `cli/`, `sdk/`, `firmware/`, `docs-site/` — capture-core modules and earlier-direction web/platform/tooling code
+- `DECISIONS.md` & `docs/governance/` — strategic direction (**Open-Source Software First**) and role-boundary policy ([`RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md))
+- `software/rust-pilot/`, `software/organ-loop/`, `software/bridges/`, `software/sim-envs/` — active open-source control stack (`rwc-pilot`), safe `rwc-print` Printer-MCP / evolution loop, UDP bridges, and sim environments
+- `hardware/organ-compiler/` & `hardware/render-studio/` — active Track 1 pure-3DP zero-magnet `SO-101` capsule wrist dock / claws and Style A Blender studio
+- `hardware/humanoid-a/` & `software/humanoid-a/` — `RWC-H1A` reference embodiment (active shared-bench `bench-stage0/` piggyback; full humanoid paused pending Stage-0A data; host/sim tests: `sh software/humanoid-a/tests/run_all.sh`)
+- `docs/specs/`, `hardware/modules/`, `hardware/core-board/`, `hardware/taste-module/` — `v2` `1U` magnetic interface standard (`14+`), reference modules, and paused research designs
+- `frontend/`, `mcp/`, `plugins/antigravity/` — public website (`realworldclaw.com`), MCP server, and Antigravity plugin bundle
+- `archive/legacy-platform-2026-02/`, `docs/archive/legacy-2026-02-to-12/`, `hardware/_archive/` — read-only historical archives (earlier manufacturing platform/CLI/SDK/firmware, `docs-site`, `humanoid-v1`, `id-v2`)
 
 ## Quick Start: Fork → PR
 
@@ -44,9 +46,8 @@ git remote add upstream https://github.com/brianzhibo-design/RealWorldClaw.git
 # 4. Create a feature branch
 git checkout -b feat/my-feature
 
-# 5. Make changes, then lint & test
-make lint
-make test
+# 5. Make changes, then run the diff-aware PR gate
+python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 # 6. Commit using conventional commits with DCO sign-off
 git commit -s -m "feat(components): add temperature sensor module"
@@ -62,32 +63,18 @@ git push origin feat/my-feature
 ### Prerequisites
 
 - Python 3.11+
-- Node.js 18+ (for frontend/CLI tooling)
+- Rust 1.81+ (for `software/rust-pilot/`)
+- Node.js 20+ (for `frontend/`)
 - Git
 
-### Backend (Platform)
+### Single-Command PR Gate & Makefile
 
 ```bash
-cd platform
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
-python -m api.main
-```
-
-### CLI
-
-```bash
-cd cli
-npm install
-npm link  # makes `rwc` available globally
-```
-
-### Using the Makefile
-
-```bash
-make dev        # Start development server
-make test       # Run tests
-make lint       # Run linter
+python3 -B scripts/agent_pr_gate.py --base origin/main --run
+make gate       # Run diff-aware PR gate
+make dev        # Start frontend dev server (realworldclaw.com)
+make test       # Run frontend tests
+make lint       # Run frontend lint
 ```
 
 ## Code Standards
@@ -108,19 +95,18 @@ Key rules:
 
 ### JavaScript/TypeScript
 
-For frontend and CLI code:
+For `frontend/` code:
 
 ```bash
-npx eslint .
-npx tsc --noEmit   # Type checking
+cd frontend && npm run lint && npx tsc --noEmit && npm test
 ```
 
 ### Tests
 
-- **Python tests**: `pytest` in the `tests/` directory
-- **E2E tests**: `tests/e2e/`
-- All PRs that change behavior should include or update tests
-- Run `make test` before submitting
+- **Diff-aware repo gate**: `python3 -B scripts/agent_pr_gate.py --base origin/main --run`
+- **Rust control stack**: `cargo test --manifest-path software/rust-pilot/Cargo.toml --workspace --locked --features rwc-pilot/serial`
+- **Organ loop & compiler**: `python3 -B hardware/organ-compiler/verify_organ_compiler.py && python3 -B software/organ-loop/test_organ_loop.py`
+- **All PRs** that change behavior should include or update tests and pass the PR gate before submitting
 
 ## Good First Issues
 
@@ -140,31 +126,26 @@ Also check [`help wanted`](https://github.com/brianzhibo-design/RealWorldClaw/la
 
 ## Ways to Contribute
 
-### 🌍 Translation & i18n
-Help translate docs and UI to your language. See `docs-site/zh/` for the Chinese example.
+### 🔧 Track 1 Physical Bench Validation & Organ Compiler
+Print [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) (`so101_fit_coupon.stl`, `so101_wrist_dock.stl`, Gen 1/2 claws), run `rwc-pilot --profile so101 --features serial` on a real `STS3215` desk bench (or piggyback the `RWC-H1A` Stage-0A drop-brake test), and submit measurements via the [Physical Bench Report template](.github/ISSUE_TEMPLATE/physical-bench-report.yml).
 
-### 🔧 Modules & Hardware
-Create v2 `1U` magnetic plug-in modules under `hardware/modules/` starting from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md), or contribute verified CAD/electronics/bench reports under the active `hardware/` subdirectories.
+### 🦀 Open-Source Software Stack (`rwc-pilot` & `organ-loop`)
+Contribute safe, zero-`unsafe` Rust improvements in [`software/rust-pilot/`](software/rust-pilot/README.md), printer/evolution-loop tests in [`software/organ-loop/`](software/organ-loop/README.md), or bridge/simulation adapters in [`software/bridges/`](software/bridges/README.md) and [`software/sim-envs/`](software/sim-envs/rwc_h1a_env/README.md).
 
-### 📦 Firmware Modules
-Add sensor/actuator modules under `firmware/modules/` — see existing files for the pattern.
+### 🧩 Future `1U` Magnetic Modules (`14+` Adult Bench)
+Create `v2` `1U` magnetic plug-in modules under `hardware/modules/` starting from [`hardware/modules/_template/README.md`](hardware/modules/_template/README.md), validated with `verify_module.py` and `verify_agent_layer.py`.
 
-- Development guide: [`docs/guides/firmware-modules.md`](docs/guides/firmware-modules.md)
-
-### 📖 Documentation
-Improve guides, fix typos, add examples. Docs live in `docs/` and `docs-site/`.
-
-### 🧪 Tests
-Increase test coverage for `platform/`, `cli/`, or add new e2e scenarios.
+### 📖 Documentation & Translations
+Keep `README.md` (pure English) and `README.zh-CN.md` (Simplified Chinese) accurate and synchronized, and improve guides in `docs/`.
 
 ### 🐛 Bug Fixes
-Check open issues for bugs and submit fixes with regression tests.
+Check [`AGENT_TASKS.json`](AGENT_TASKS.json) and open issues for scoped tasks and submit fixes with regression tests.
 
 ## Pull Request Process
 
 1. **Fork** the repository and create a feature branch from `main`
-2. **Make your changes** following the code standards above
-3. **Test** your changes: `python3 -B scripts/agent_pr_gate.py --base origin/main --run` (and `make lint && make test` if touching `platform/` or `frontend/`)
+2. **Make your changes** following [`DECISIONS.md`](DECISIONS.md) and the code standards above
+3. **Test** your changes: `python3 -B scripts/agent_pr_gate.py --base origin/main --run` (and `make lint && make test` if touching `frontend/`)
 4. **Sign off and push** your commits (`git commit -s`) and open a Pull Request against `main`
 5. **Fill out the PR template** completely (see below)
 6. **Wait for review** — maintainers review PRs against CI gates, honesty invariants, and [`docs/governance/RWC-GOVERNANCE.md`](docs/governance/RWC-GOVERNANCE.md)

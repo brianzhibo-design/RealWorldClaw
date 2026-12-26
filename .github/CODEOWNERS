@@ -1,17 +1,18 @@
 # Default owners for everything
 * @brianzhibo-design
 
-# Platform API
-/platform/ @brianzhibo-design
+# Core software stack & scripts
+/software/ @brianzhibo-design
+/scripts/ @brianzhibo-design
+/mcp/ @brianzhibo-design
 
-# Frontend
+# Frontend (realworldclaw.com)
 /frontend/ @brianzhibo-design
 
-# Hardware & firmware
+# Hardware
 /hardware/ @brianzhibo-design
-/firmware/ @brianzhibo-design
 
-# Documentation
+# Documentation & governance
 /docs/ @brianzhibo-design
 *.md @brianzhibo-design
 

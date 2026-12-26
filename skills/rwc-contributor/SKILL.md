@@ -5,8 +5,8 @@ description: End-to-end closed-loop workflow for external AI coding and engineer
 
 # RealWorldClaw External Agent Contributor Skill
 
-> **RealWorldClaw — Hardware derived by AI. / 由 AI 自主衍生的物理形态**
-> Open modular hardware designed for desktop 3D printing and an 8-contact magnetic interface. Everything in this repository is currently at **design stage (`<= Level 2`)** — zero physical prototypes have been printed, fabricated, or energized.
+> **RealWorldClaw — Give every AI a body. / 让每个 AI 拥有身体**
+> **Open-Source Software First:** open control/evolution software (`rwc-pilot`, `organ-loop`, MCP) with modular desktop 3D-printable hardware serving the software ecosystem. Strategic direction & track locks live in [`DECISIONS.md`](../../DECISIONS.md). Everything in this repository is currently at **design stage (`<= Level 2`)** — zero physical prototypes have been printed, fabricated, or energized.
 
 *(Note: This skill is for **contributing engineering changes** to the repository by external open-source contributors or the internal RWC Project Manager. Internal third-party reviewers (`Claude` and `GPT / Codex`) operate strictly read-only per `docs/governance/RWC-GOVERNANCE.md`, `CLAUDE.md`, and `CODEX.md`. For operating a simulated/connected RWC-H1A robot via MCP, see `software/humanoid-a/skill/SKILL.md`.)*
 
@@ -15,7 +15,7 @@ description: End-to-end closed-loop workflow for external AI coding and engineer
 ## Closed-Loop Workflow (6 Steps)
 
 ### Step 1 — Discover & Filter an Open Task
-1. Read [`AGENTS.md`](../../AGENTS.md) to load repository invariants and red-lines.
+1. Read [`DECISIONS.md`](../../DECISIONS.md) and [`AGENTS.md`](../../AGENTS.md) to load strategic locks, repository invariants, and red-lines.
 2. Read [`AGENT_TASKS.json`](../../AGENT_TASKS.json) (`schema: "rwc.agent_tasks.v1"`).
 3. Filter for `"status": "open"`.
    - If you are a pure software/CAD/EDA agent without physical bench access, **strictly filter `"requires_physical_hardware": false`**.

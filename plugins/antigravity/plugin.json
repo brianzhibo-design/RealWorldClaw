@@ -1,6 +1,6 @@
 {
   "name": "realworldclaw",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "RealWorldClaw open modular hardware & rwc-pilot MCP plugin — host simulation, SO-101/H1A virtual bench diagnostics, and v2 1U magnetic module derivation (design stage, safe sim-only default).",
   "author": {
     "name": "RealWorldClaw Contributors",
