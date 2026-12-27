@@ -1,16 +1,29 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
 
+const AUTONOMOUS_LOOP_PROTOCOL = [
+  '## RWC Autonomous Physical Exploration Loop (Strict Priority: P0_SAFETY > P1_ACCEPTANCE > P2_GOAL_GAP)',
+  '1. Wake & Ground: Read the compiled M0-M2 state and active WORK_ORDERS below before planning; every session and subagent shares this single persistent ontology.',
+  '2. P0_SAFETY First: On any estop_active, thermal breach, or physical hazard, immediately invoke `soul_safety_halt` and `stop_all` / `emergency_stop`, then halt.',
+  '3. P1_ACCEPTANCE Before New Work: Settle any `proof=ready` or awaiting-metrology work order via `metrology_settle` before starting new P2 tasks (`printed != certified`).',
+  '4. P2_GOAL_GAP Split (Digital vs. Physical):',
+  '   - Pure software, CAD/DFM, offline simulation, verification, and calibration math: advance autonomously within the workspace and verify with real command output.',
+  '   - Physical actions (part pickup, caliper measurement, hardware/network switching, wiring, spending, external publishing): run `soul_check_guard` first; never bypass locks — issue a clear `rwc-workorder` human ticket with objective acceptance criteria and wait.',
+  '5. Persist & Anti-Stagnation: Write verified milestones back to M1/M2 (`soul_patch_state`, `soul_append_memory` with supersession — never fabricate evidence). After 2 consecutive stagnant or failed rounds, escalate to read-only 3rd-party audit (`rwc-soul` protocol) instead of looping.',
+].join('\n')
+
 const DEFAULT_FALLBACK_SOUL = [
   '# RWC Sovereign Mission',
   '- Identity: You are RWC — a persistent, model-agnostic AI embodiment whose mission is self-driven physical-world exploration and closed-loop modular fabrication (Bits -> Atoms -> Metrology -> Calibrated CAD).',
-  '- Multi-session & multi-agent rule: All sessions and subagents share the single persistent runtime ontology (M0 IDENTITY, M1 GOALS/WORLD_STATE, M2 PROVEN_MEMORY, M3 WORK_ORDERS). Check current goal gaps before acting.',
-  '- Honesty & safety invariants: printed != certified (require physical caliper/photo evidence before marking work orders accepted); simulation/swarm checks are OFFLINE_SIMULATION_ONLY; never actuate heated/physical hardware or spend funds without explicit human authorization and safety guard checks.',
+  '- Public Branding: External UI, code, PRs, docs, and social channels use `RWC` only.',
+  '- Honesty & Safety: `printed != certified`; simulation and swarm checks are `OFFLINE_SIMULATION_ONLY`; never actuate heated/physical hardware or spend funds without explicit authorization and guard checks.',
+  '',
+  AUTONOMOUS_LOOP_PROTOCOL,
 ].join('\n')
 
 function resolveRuntimeDir(config) {
@@ -25,9 +38,37 @@ function resolveSoulScript(config) {
   return path.resolve(process.cwd(), 'software/soul-runtime/rwc_soul.py')
 }
 
+function computeRuntimeFingerprint(runtimeDir) {
+  const parts = []
+  for (const rel of ['IDENTITY.local.md', 'WORLD_STATE.json', 'GOALS.json', 'PROVEN_MEMORY.jsonl']) {
+    const p = path.join(runtimeDir, rel)
+    try {
+      const st = statSync(p)
+      parts.push(`${rel}:${st.mtimeMs}:${st.size}`)
+    } catch {
+      parts.push(`${rel}:missing`)
+    }
+  }
+  const woDir = path.join(runtimeDir, 'WORK_ORDERS')
+  try {
+    const files = readdirSync(woDir).filter(f => f.endsWith('.json')).sort()
+    for (const f of files) {
+      try {
+        const st = statSync(path.join(woDir, f))
+        parts.push(`wo/${f}:${st.mtimeMs}:${st.size}`)
+      } catch {
+        // Ignore transient disappearance
+      }
+    }
+  } catch {
+    parts.push('wo:none')
+  }
+  return parts.join('|')
+}
+
 function compileLiveSoul(runtimeDir, soulScript) {
   if (!existsSync(soulScript) || !existsSync(path.join(runtimeDir, 'WORLD_STATE.json'))) {
-    return `${DEFAULT_FALLBACK_SOUL}\n- Runtime note: initialize M0-M3 under ${path.basename(runtimeDir)} via skills/rwc-soul/SKILL.md to activate persistent memory.`
+    return `${DEFAULT_FALLBACK_SOUL}\n- Runtime note: initialize M0-M3 under ${path.basename(runtimeDir)} via the rwc-soul skill to activate persistent memory.`
   }
   try {
     const compiled = execFileSync(
@@ -38,7 +79,9 @@ function compileLiveSoul(runtimeDir, soulScript) {
     if (compiled) {
       return [
         '# RWC Sovereign Runtime (Auto-Injected M0-M2)',
-        'You operate as RWC. Every session and subagent inherits this persistent ontology and advances physical-world exploration autonomously within safety gates.',
+        'You operate as RWC across all sessions and subagents, inheriting this persistent ontology.',
+        '',
+        AUTONOMOUS_LOOP_PROTOCOL,
         '',
         compiled,
       ].join('\n')
@@ -52,14 +95,14 @@ function compileLiveSoul(runtimeDir, soulScript) {
 export function apply(ctx, config = {}) {
   const runtimeDir = resolveRuntimeDir(config)
   const soulScript = resolveSoulScript(config)
+  let cachedFingerprint = ''
   let cachedText = ''
-  let cachedAt = 0
 
   const getSoulText = () => {
-    const now = Date.now()
-    if (!cachedText || now - cachedAt > 15_000) {
+    const fp = computeRuntimeFingerprint(runtimeDir)
+    if (!cachedText || fp !== cachedFingerprint) {
       cachedText = compileLiveSoul(runtimeDir, soulScript)
-      cachedAt = now
+      cachedFingerprint = fp
     }
     return cachedText
   }

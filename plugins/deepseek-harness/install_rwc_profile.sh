@@ -148,6 +148,15 @@ else:
 patch_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PYEOF
 
+echo "==> Linking RWC skills (rwc-soul, rwc-workorder, rwc-contributor) into $DSH_HOME_DIR/skills/..."
+mkdir -p "$DSH_HOME_DIR/skills"
+for skill_name in rwc-soul rwc-workorder rwc-contributor; do
+  src_skill="$REPO_ROOT/skills/$skill_name"
+  if [[ -d "$src_skill" ]]; then
+    ln -sfn "$src_skill" "$DSH_HOME_DIR/skills/$skill_name"
+  fi
+done
+
 echo "==> Validating composed profile '$PROFILE_NAME'..."
 dsh --profile "$PROFILE_NAME" --dump-config >/dev/null
 echo "OK: RWC Harness profile '$PROFILE_NAME' installed."
