@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Pure-stdlib JSON-RPC 2.0 stdio MCP server for RealWorldClaw Soul & Metrology.
 
-Plugs into any MCP-capable harness (DeepSeek Harness `dsh`, OpenClaw, Claude Code,
+Plugs into any MCP-capable harness (DeepSeek Harness `dsh`, Claude Code,
 Codex CLI, Cursor, Antigravity) without coupling RWC core invariants to any framework.
 
 Capabilities exposed over MCP:
   - initialize            : returns compiled <3000-char M0-M2 context in server `instructions` when runtime exists
   - soul_compile          : deterministic <3000-char M0-M2 context snapshot
+  - soul_pulse            : read-only zero-LLM-token self-driving wakeup decision
+  - soul_lineage          : read-only deterministic identity continuity fingerprint
   - soul_check_guard      : action/budget/thermal/device/stagnation safety guard
   - soul_safety_halt      : zero-lock, zero-IO emergency halt authorization
   - soul_append_memory    : provenance-gated M2 memory write / atomic supersession
@@ -43,6 +45,16 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "properties": {"event": {"type": "string", "default": "P2_GOAL_GAP: evaluate next step"}},
             "additionalProperties": False,
         },
+    },
+    {
+        "name": "soul_pulse",
+        "description": "Read-only deterministic self-driving wakeup decision (P0_SAFETY > P1_ACCEPTANCE > P2_GOAL_GAP > IDLE_COMPLETE) with zero state mutation.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "soul_lineage",
+        "description": "Read-only deterministic RWC identity continuity fingerprint (instance_id, m0_sha256, lineage_digest, memory/goal/work-order counts, safety flags).",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "soul_safety_halt",
@@ -179,7 +191,7 @@ class SoulMcpServer:
                 "id": req_id,
                 "result": {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "rwc-soul", "version": "0.1.0"},
+                    "serverInfo": {"name": "rwc-soul", "version": "0.2.0"},
                     "capabilities": {"tools": {}},
                     "instructions": self._build_instructions(),
                 },
@@ -219,6 +231,14 @@ class SoulMcpServer:
             if name == "soul_compile":
                 ev = str(args.get("event", "P2_GOAL_GAP: evaluate next step"))
                 return self._ok_result(req_id, soul.compile_context(root, event=ev))
+            if name == "soul_pulse":
+                if args:
+                    raise soul.SoulError("INVALID_ARGS", "soul_pulse accepts no arguments")
+                return self._ok_result(req_id, soul.compute_pulse(root))
+            if name == "soul_lineage":
+                if args:
+                    raise soul.SoulError("INVALID_ARGS", "soul_lineage accepts no arguments")
+                return self._ok_result(req_id, soul.compute_lineage(root))
             if name == "soul_check_guard":
                 res = soul.check_guard(
                     root,

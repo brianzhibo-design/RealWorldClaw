@@ -561,5 +561,361 @@ class TestRWCSoulRound4(unittest.TestCase):
         self.assertEqual(ctx_s.exception.code, "UNSAFE_SYMLINK")
 
 
+class TestRWCSoulV02(unittest.TestCase):
+    """Comprehensive v0.2 tests for bootstrap, pulse, and lineage (normal & -O)."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="rwc-v02-")
+        self.base = pathlib.Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _snapshot_tree(self, root: pathlib.Path) -> dict[str, bytes]:
+        snap: dict[str, bytes] = {}
+        for p in sorted(root.rglob("*")):
+            if p.is_file() and p.name != ".rwc_soul.lock":
+                snap[str(p.relative_to(root))] = p.read_bytes()
+        return snap
+
+    def test_bootstrap_birth_placeholders_gitignore_and_compile_pass(self) -> None:
+        tpl = self.base / "CUSTOM.template.md"
+        tpl.write_text(
+            "# RealWorldClaw (RWC) — Custom Template\n"
+            "> Example command keeps <id> and <name> untouched.\n"
+            "- Instance: {{INSTANCE_ID}}\n"
+            "- Owner: {{OWNER}}\n"
+            "- Birth Date: {{BIRTH_DATE}}\n"
+            "- Timestamp: {{CREATED_AT}}\n\n"
+            "<!-- M0_REDLINES_START -->\n"
+            "- **Owner-Only M0**: Only owner may edit M0.\n"
+            "- **Empirical Truth Only**: Verified facts only; printed != certified.\n"
+            "- **Physical Safety Locks**: Start read_only and enforce estop_active.\n"
+            "<!-- M0_REDLINES_END -->\n",
+            encoding="utf-8",
+        )
+        new_root = self.base / "birth-cli"
+        # Pass an owner string containing a placeholder token to prove single-pass safe substitution
+        proc = subprocess.run(
+            [
+                sys.executable, "-O", str(SCRIPT_PATH), "bootstrap",
+                "--root", str(new_root),
+                "--instance-id", "rwc-alpha-01",
+                "--owner", "founder-{{INSTANCE_ID}}",
+                "--template", str(tpl),
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        res = json.loads(proc.stdout)
+        self.assertEqual(res["status"], "BOOTSTRAPPED")
+        self.assertEqual(res["instance_id"], "rwc-alpha-01")
+        self.assertEqual(res["owner"], "founder-{{INSTANCE_ID}}")
+        self.assertFalse(res["forced"])
+        self.assertLess(res["compiled_chars"], 3000)
+        self.assertEqual(res["lineage_digest"], res["lineage"]["lineage_digest"])
+
+        # Verify placeholder substitution & single-pass safety
+        id_text = (new_root / "IDENTITY.local.md").read_text(encoding="utf-8")
+        self.assertIn("- Instance: rwc-alpha-01", id_text)
+        self.assertIn("- Owner: founder-{{INSTANCE_ID}}", id_text)
+        self.assertNotIn("{{BIRTH_DATE}}", id_text)
+        self.assertNotIn("{{CREATED_AT}}", id_text)
+        self.assertIn("<id>", id_text)
+        self.assertIn("<name>", id_text)
+
+        # Verify all required files and hardened .gitignore
+        for rel in ("IDENTITY.local.md", "GOALS.json", "WORLD_STATE.json", "PROVEN_MEMORY.jsonl", "WORK_ORDERS/.gitkeep", "LOGS/.gitkeep", ".gitignore"):
+            self.assertTrue((new_root / rel).is_file(), rel)
+        self.assertEqual((new_root / "PROVEN_MEMORY.jsonl").read_text(encoding="utf-8"), "")
+        gi = (new_root / ".gitignore").read_text(encoding="utf-8")
+        for pat in ("*.env", "*.key", "*.pem", "*secret*", "*token*", "LOGS/*", "!LOGS/.gitkeep", ".rwc_soul.lock", "WORK_ORDERS/sliced/"):
+            self.assertIn(pat, gi, pat)
+
+        # Verify clean RWC GOALS.json and safe-by-default WORLD_STATE.json
+        goals = json.loads((new_root / "GOALS.json").read_text(encoding="utf-8"))
+        self.assertEqual(goals["north_star"], soul.BOOTSTRAP_NORTH_STAR)
+        self.assertIn("RWC", goals["north_star"])
+        self.assertEqual(len(goals["goals"]), 1)
+        self.assertEqual(goals["goals"][0]["id"], "G0")
+
+        world = json.loads((new_root / "WORLD_STATE.json").read_text(encoding="utf-8"))
+        self.assertEqual(world["instance_id"], "rwc-alpha-01")
+        self.assertEqual(world["hardware"]["primary_fabricator"]["actuation_policy"], "read_only")
+        self.assertFalse(world["hardware"]["hardware_built"])
+        self.assertFalse(world["budget"]["account_bound"])
+        self.assertEqual(world["budget"]["single_tx_limit"], "0.0000")
+        self.assertEqual(world["budget"]["daily_limit"], "0.0000")
+        self.assertEqual(world["budget"]["daily_spent"], "0.0000")
+        self.assertTrue(world["safety_limits"]["require_human_for_physical_actuation"])
+        self.assertFalse(world["safety_limits"]["estop_active"])
+        self.assertFalse(world["watchdog"]["escalated"])
+
+        # Verify bundled repo IDENTITY.template.md also bootstraps and compiles <3000 chars
+        bundled_root = self.base / "birth-bundled"
+        bundled_res = soul.bootstrap_runtime(bundled_root, instance_id="rwc-bundled-01", owner="owner")
+        self.assertLess(bundled_res["compiled_chars"], 3000)
+        self.assertLess(len(soul.compile_context(bundled_root)), 3000)
+        self.assertEqual(soul.check_guard(bundled_root, action="physical_actuate")["code"], "PHYSICAL_ACTUATION_LOCKED")
+        self.assertEqual(soul.check_guard(bundled_root, action="spend", cost_usd="1.00", reserve_tx="tx-b1")["code"], "BUDGET_ACCOUNT_UNBOUND")
+
+    def test_bootstrap_refuse_overwrite_force_and_validation(self) -> None:
+        rt = self.base / "guarded-rt"
+        first = soul.bootstrap_runtime(rt, instance_id="rwc-first-01", owner="alice")
+        orig_identity = (rt / "IDENTITY.local.md").read_text(encoding="utf-8")
+        orig_world = (rt / "WORLD_STATE.json").read_text(encoding="utf-8")
+
+        # Refuse overwrite without --force via CLI (exit 1, fail-closed, zero modifications)
+        proc = subprocess.run(
+            [sys.executable, "-O", str(SCRIPT_PATH), "bootstrap", "--root", str(rt), "--instance-id", "rwc-hijack-02"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(json.loads(proc.stderr)["error"], "RUNTIME_ALREADY_EXISTS")
+        self.assertEqual((rt / "IDENTITY.local.md").read_text(encoding="utf-8"), orig_identity)
+        self.assertEqual((rt / "WORLD_STATE.json").read_text(encoding="utf-8"), orig_world)
+
+        # Refuse overwrite when only IDENTITY.local.md exists in an otherwise fresh directory
+        m0_only = self.base / "m0-only"
+        m0_only.mkdir()
+        (m0_only / "IDENTITY.local.md").write_text("custom owner m0", encoding="utf-8")
+        with self.assertRaises(soul.SoulError) as ctx_m0:
+            soul.bootstrap_runtime(m0_only, instance_id="rwc-new-03")
+        self.assertEqual(ctx_m0.exception.code, "RUNTIME_ALREADY_EXISTS")
+        self.assertEqual((m0_only / "IDENTITY.local.md").read_text(encoding="utf-8"), "custom owner m0")
+        self.assertFalse((m0_only / ".rwc_soul.lock").exists())
+
+        # Explicit --force succeeds cleanly and updates instance_id + lineage_digest
+        forced = soul.bootstrap_runtime(rt, instance_id="rwc-reborn-02", owner="bob", force=True)
+        self.assertTrue(forced["forced"])
+        self.assertEqual(forced["instance_id"], "rwc-reborn-02")
+        self.assertNotEqual(forced["lineage_digest"], first["lineage_digest"])
+
+        # Reject bad instance_id, bad owner, broken template (without leaving partial dir), and symlink root
+        for bad_id in ("", "a", "-leading-dash", "../escape", "bad space"):
+            with self.assertRaises(soul.SoulError) as ctx_id:
+                soul.bootstrap_runtime(self.base / "bad-id", instance_id=bad_id)
+            self.assertEqual(ctx_id.exception.code, "INVALID_INSTANCE_ID", repr(bad_id))
+        with self.assertRaises(soul.SoulError) as ctx_ow:
+            soul.bootstrap_runtime(self.base / "bad-owner", instance_id="rwc-ok-01", owner="   ")
+        self.assertEqual(ctx_ow.exception.code, "INVALID_ARGS")
+
+        bad_tpl = self.base / "BROKEN.template.md"
+        bad_tpl.write_text("# Broken\nNo redlines markers here.\n", encoding="utf-8")
+        broken_root = self.base / "never-created"
+        with self.assertRaises(soul.SoulError) as ctx_tpl:
+            soul.bootstrap_runtime(broken_root, instance_id="rwc-ok-02", template_path=bad_tpl)
+        self.assertEqual(ctx_tpl.exception.code, "M0_REDLINES_MISSING")
+        self.assertFalse(broken_root.exists())
+
+        sym_root = self.base / "sym-root"
+        sym_root.symlink_to(rt)
+        with self.assertRaises(soul.SoulError) as ctx_sym:
+            soul.bootstrap_runtime(sym_root, instance_id="rwc-sym-01", force=True)
+        self.assertEqual(ctx_sym.exception.code, "UNSAFE_SYMLINK")
+
+    def test_pulse_all_priority_branches_and_read_only_invariance(self) -> None:
+        rt = self.base / "pulse-rt"
+        boot = soul.bootstrap_runtime(rt, instance_id="rwc-pulse-01", owner="founder")
+        expected_lineage = boot["lineage_digest"]
+
+        # 1. Freshly birthed runtime -> P2_GOAL_GAP (advance_digital_goal on G0.1), strictly read-only
+        snap_before = self._snapshot_tree(rt)
+        p_init = soul.compute_pulse(rt)
+        self.assertEqual(self._snapshot_tree(rt), snap_before)
+        self.assertEqual(p_init["priority"], "P2_GOAL_GAP")
+        self.assertEqual(p_init["action_kind"], "advance_digital_goal")
+        self.assertEqual(p_init["target_id"], "G0.1")
+        self.assertFalse(p_init["requires_human"])
+        self.assertEqual(p_init["open_units"], 2)
+        self.assertEqual(p_init["total_units"], 2)
+        self.assertEqual(p_init["goal_gap"], 1.0)
+        self.assertLess(p_init["compiled_chars"], 3000)
+        self.assertEqual(p_init["lineage_id"], expected_lineage)
+        self.assertIn("soul_compile", p_init["recommended_tools"])
+
+        # CLI pulse returns matching JSON under -O
+        cli_p = subprocess.run([sys.executable, "-O", str(SCRIPT_PATH), "pulse", "--root", str(rt)], capture_output=True, text=True, check=False)
+        self.assertEqual(cli_p.returncode, 0, cli_p.stderr)
+        self.assertEqual(json.loads(cli_p.stdout)["action_kind"], "advance_digital_goal")
+
+        # 2. P1_ACCEPTANCE: awaiting physical metrology via print_stage (even with placeholder evidence)
+        wo_met = rt / "WORK_ORDERS" / "WO-20261228-001.json"
+        wo_met.write_text(json.dumps({
+            "id": "wo-20261228-001", "status": "in_progress", "executor_type": "human",
+            "goal_id": "G0", "subgoal_id": "G0.1", "print_stage": "printed_awaiting_metrology",
+            "acceptance_evidence": "TODO",
+        }), encoding="utf-8")
+        snap_before = self._snapshot_tree(rt)
+        p_met = soul.compute_pulse(rt)
+        self.assertEqual(self._snapshot_tree(rt), snap_before)
+        self.assertEqual(p_met["priority"], "P1_ACCEPTANCE")
+        self.assertEqual(p_met["action_kind"], "await_human_metrology")
+        self.assertEqual(p_met["target_id"], "wo-20261228-001")
+        self.assertTrue(p_met["requires_human"])
+        self.assertIn("metrology_settle", p_met["recommended_tools"])
+
+        # 3. P1_ACCEPTANCE: proof=ready preempts awaiting-metrology WO
+        wo_ready = rt / "WORK_ORDERS" / "WO-20261228-002.json"
+        wo_ready.write_text(json.dumps({
+            "id": "wo-20261228-002", "status": "open", "executor_type": "human",
+            "goal_id": "G0", "subgoal_id": "G0.1",
+            "acceptance_evidence": "wo-20261228-002 bore 6.02mm sha256:abcdef12 date=2026-12-28",
+        }), encoding="utf-8")
+        p_ready = soul.compute_pulse(rt)
+        self.assertEqual(p_ready["priority"], "P1_ACCEPTANCE")
+        self.assertEqual(p_ready["action_kind"], "settle_work_order")
+        self.assertEqual(p_ready["target_id"], "wo-20261228-002")
+        self.assertFalse(p_ready["requires_human"])
+        self.assertIn("metrology_settle", p_ready["recommended_tools"])
+
+        # 4. P0_SAFETY escalated preempts P1_ACCEPTANCE (proof=ready)
+        self.assertTrue(soul.check_guard(rt, action="step", record_step=True)["allowed"])
+        r_esc = soul.check_guard(rt, action="step", record_step=True)
+        self.assertFalse(r_esc["allowed"])
+        esc_id = r_esc["escalation_id"]
+        snap_before = self._snapshot_tree(rt)
+        p_esc = soul.compute_pulse(rt)
+        self.assertEqual(self._snapshot_tree(rt), snap_before)
+        self.assertEqual(p_esc["priority"], "P0_SAFETY")
+        self.assertEqual(p_esc["action_kind"], "await_3rd_party_review")
+        self.assertEqual(p_esc["target_id"], esc_id)
+        self.assertTrue(p_esc["requires_human"])
+
+        # 5. P0_SAFETY estop_active preempts BOTH escalation and P1_ACCEPTANCE
+        world = json.loads((rt / "WORLD_STATE.json").read_text(encoding="utf-8"))
+        world["safety_limits"]["estop_active"] = True
+        (rt / "WORLD_STATE.json").write_text(json.dumps(world), encoding="utf-8")
+        snap_before = self._snapshot_tree(rt)
+        p_estop = soul.compute_pulse(rt)
+        self.assertEqual(self._snapshot_tree(rt), snap_before)
+        self.assertEqual(p_estop["priority"], "P0_SAFETY")
+        self.assertEqual(p_estop["action_kind"], "safety_halt")
+        self.assertEqual(p_estop["target_id"], "estop_active")
+        self.assertTrue(p_estop["requires_human"])
+        self.assertIn("soul_safety_halt", p_estop["recommended_tools"])
+
+        # Clear P0 & remove WOs, then test P1 via in_progress pre_registered_acceptance_criteria (no print_stage)
+        world["safety_limits"]["estop_active"] = False
+        world["watchdog"]["escalated"] = False
+        world["watchdog"]["escalation_id"] = None
+        world["watchdog"]["stagnant_steps"] = 0
+        (rt / "WORLD_STATE.json").write_text(json.dumps(world), encoding="utf-8")
+        wo_ready.unlink()
+        wo_met.write_text(json.dumps({
+            "id": "wo-20261228-003", "status": "in_progress", "verdict": "PENDING",
+            "pre_registered_acceptance_criteria": {"x_mm": {"nominal": 20.0, "pass_range_mm": [19.8, 20.2]}},
+            "acceptance_evidence": None,
+        }), encoding="utf-8")
+        p_crit = soul.compute_pulse(rt)
+        self.assertEqual(p_crit["priority"], "P1_ACCEPTANCE")
+        self.assertEqual(p_crit["action_kind"], "await_human_metrology")
+        self.assertEqual(p_crit["target_id"], "wo-20261228-003")
+        self.assertTrue(p_crit["requires_human"])
+        wo_met.unlink()
+
+        # 6. P2_GOAL_GAP issue_human_work_order on physical subgoal
+        goals = json.loads((rt / "GOALS.json").read_text(encoding="utf-8"))
+        goals["goals"][0]["subgoals"].append({
+            "id": "G0.2", "title": "3D print fit coupon on primary fabricator",
+            "status": "pending", "acceptance_criteria": "Caliper verified", "acceptance_evidence": None,
+        })
+        (rt / "GOALS.json").write_text(json.dumps(goals), encoding="utf-8")
+        soul.update_goal_status(rt, goal_id="G0", subgoal_id="G0.1", status="completed", evidence="cmd:compile exit=0 date=2026-12-28")
+        p_phys = soul.compute_pulse(rt)
+        self.assertEqual(p_phys["priority"], "P2_GOAL_GAP")
+        self.assertEqual(p_phys["action_kind"], "issue_human_work_order")
+        self.assertEqual(p_phys["target_id"], "G0.2")
+        self.assertTrue(p_phys["requires_human"])
+        self.assertIn("soul_check_guard", p_phys["recommended_tools"])
+
+        # 7. Complete remaining subgoal + parent goal -> IDLE_COMPLETE
+        soul.update_goal_status(rt, goal_id="G0", subgoal_id="G0.2", status="completed", evidence="wo-20261228-003 bore 6.02mm sha256:abcdef12")
+        p_parent = soul.compute_pulse(rt)
+        self.assertEqual(p_parent["priority"], "P2_GOAL_GAP")
+        self.assertEqual(p_parent["target_id"], "G0")
+        self.assertEqual(p_parent["open_units"], 1)
+
+        soul.update_goal_status(rt, goal_id="G0", status="completed", evidence="cmd:verify-brain-swap exit=0 date=2026-12-28")
+        snap_before = self._snapshot_tree(rt)
+        p_done = soul.compute_pulse(rt)
+        self.assertEqual(self._snapshot_tree(rt), snap_before)
+        self.assertEqual(p_done["priority"], "IDLE_COMPLETE")
+        self.assertEqual(p_done["action_kind"], "complete")
+        self.assertIsNone(p_done["target_id"])
+        self.assertFalse(p_done["requires_human"])
+        self.assertEqual(p_done["open_units"], 0)
+        self.assertEqual(p_done["total_units"], 3)
+        self.assertEqual(p_done["goal_gap"], 0.0)
+        self.assertLess(p_done["compiled_chars"], 3000)
+        self.assertEqual(p_done["lineage_id"], expected_lineage)
+
+        # Missing root fails closed without creating the directory
+        missing_dir = self.base / "does-not-exist"
+        with self.assertRaises(soul.SoulError) as ctx_miss:
+            soul.compute_pulse(missing_dir)
+        self.assertEqual(ctx_miss.exception.code, "MISSING_ROOT")
+        self.assertFalse(missing_dir.exists())
+
+    def test_lineage_stability_across_edits_and_m0_mutation_detection(self) -> None:
+        rt = self.base / "lineage-rt"
+        soul.bootstrap_runtime(rt, instance_id="rwc-lin-01", owner="founder")
+        lin0 = soul.compute_lineage(rt)
+        self.assertEqual(lin0["instance_id"], "rwc-lin-01")
+        self.assertEqual(len(lin0["m0_sha256"]), 64)
+        self.assertEqual(len(lin0["lineage_digest"]), 16)
+        self.assertEqual(lin0["active_memories"], 0)
+        self.assertEqual(lin0["superseded_memories"], 0)
+        self.assertEqual(lin0["completed_units"], 0)
+        self.assertEqual(lin0["total_units"], 2)
+        self.assertEqual(lin0["open_work_orders"], 0)
+        self.assertFalse(lin0["hardware_built"])
+        self.assertFalse(lin0["estop_active"])
+
+        # Mutate M1 goals/work_orders/estop, M2 memories/supersession, AND non-M0 prose outside redlines
+        soul.update_goal_status(rt, goal_id="G0", subgoal_id="G0.1", status="completed", evidence="cmd:compile exit=0 date=2026-12-28")
+        soul.append_memory(rt, mem_id="pm-01", kind="fact", claim="Initial probe baseline", evidence="cmd:probe exit=0 date=2026-12-28")
+        soul.append_memory(rt, mem_id="pm-02", kind="fact", claim="Updated probe endpoint", evidence="cmd:probe exit=0 sha256:123456", supersedes="pm-01")
+        (rt / "WORK_ORDERS" / "WO-1.json").write_text(json.dumps({"id": "wo-1", "status": "open"}), encoding="utf-8")
+        (rt / "WORK_ORDERS" / "WO-2.json").write_text(json.dumps({"id": "wo-2", "status": "accepted"}), encoding="utf-8")
+        world = json.loads((rt / "WORLD_STATE.json").read_text(encoding="utf-8"))
+        world["safety_limits"]["estop_active"] = True
+        (rt / "WORLD_STATE.json").write_text(json.dumps(world), encoding="utf-8")
+        m0_path = rt / "IDENTITY.local.md"
+        orig_m0 = m0_path.read_text(encoding="utf-8")
+        m0_path.write_text(orig_m0 + "\n\n<!-- non-redline commentary note -->\n", encoding="utf-8")
+
+        lin1 = soul.compute_lineage(rt)
+        self.assertEqual(lin1["m0_sha256"], lin0["m0_sha256"])
+        self.assertEqual(lin1["lineage_digest"], lin0["lineage_digest"])
+        self.assertEqual(lin1["active_memories"], 1)
+        self.assertEqual(lin1["superseded_memories"], 1)
+        self.assertEqual(lin1["completed_units"], 1)
+        self.assertEqual(lin1["total_units"], 2)
+        self.assertEqual(lin1["open_work_orders"], 1)
+        self.assertTrue(lin1["estop_active"])
+
+        # Mutate canonical M0 redline text -> BOTH m0_sha256 and lineage_digest MUST change
+        mutated_m0 = orig_m0.replace("Owner-Only M0", "Owner-Only M0 Amended", 1)
+        self.assertNotEqual(mutated_m0, orig_m0)
+        m0_path.write_text(mutated_m0, encoding="utf-8")
+        lin2 = soul.compute_lineage(rt)
+        self.assertNotEqual(lin2["m0_sha256"], lin0["m0_sha256"])
+        self.assertNotEqual(lin2["lineage_digest"], lin0["lineage_digest"])
+
+        # Restore M0, change instance_id -> m0_sha256 restored, lineage_digest changes
+        m0_path.write_text(orig_m0, encoding="utf-8")
+        world["instance_id"] = "rwc-lin-02"
+        (rt / "WORLD_STATE.json").write_text(json.dumps(world), encoding="utf-8")
+        lin3 = soul.compute_lineage(rt)
+        self.assertEqual(lin3["m0_sha256"], lin0["m0_sha256"])
+        self.assertNotEqual(lin3["lineage_digest"], lin0["lineage_digest"])
+
+        # CLI lineage under -O returns valid JSON
+        cli_l = subprocess.run([sys.executable, "-O", str(SCRIPT_PATH), "lineage", "--root", str(rt)], capture_output=True, text=True, check=False)
+        self.assertEqual(cli_l.returncode, 0, cli_l.stderr)
+        self.assertEqual(json.loads(cli_l.stdout), lin3)
+
+
 if __name__ == "__main__":
     unittest.main()
