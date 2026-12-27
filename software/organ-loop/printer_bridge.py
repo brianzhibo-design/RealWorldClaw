@@ -26,15 +26,23 @@ zero physical prints or physical arm grasps have been run yet.
 from __future__ import annotations
 
 import argparse
+import ftplib
+import importlib.util
 import json
 import math
 import os
 import re
+import select
 import shutil
+import socket
+import ssl
+import struct
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Protocol, TextIO
@@ -569,88 +577,407 @@ class OctoPrintBackend:
         return {"ok": True, "backend": self.name, "response": resp}
 
 
+class PrusaLinkBackend:
+    """Pure-stdlib urllib REST client for PrusaLink LAN printers (X-Api-Key from RWC_PRUSALINK_API_KEY)."""
+
+    name = "prusalink"
+
+    def __init__(self, base_url: str, *, timeout_s: float = 10.0) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.timeout_s = timeout_s
+
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        headers = {"Accept": "application/json"}
+        api_key = os.environ.get("RWC_PRUSALINK_API_KEY", "").strip()
+        if api_key:
+            headers["X-Api-Key"] = api_key
+        if extra:
+            headers.update(extra)
+        return headers
+
+    def _req(self, method: str, path: str, body: bytes | None = None, headers: dict[str, str] | None = None) -> dict[str, Any]:
+        url = f"{self.base_url}{path}"
+        req = urllib.request.Request(url, data=body, method=method, headers=self._headers(headers))
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                return json.loads(raw) if raw.strip().startswith("{") else {"raw": raw, "http_status": resp.status}
+        except urllib.error.URLError as exc:
+            raise RuntimeError(redact_secrets(f"PrusaLink request {method} {path} failed: {exc}")) from exc
+
+    def status(self) -> dict[str, Any]:
+        info = self._req("GET", "/api/v1/status")
+        return {
+            "backend": self.name,
+            "base_url": self.base_url,
+            "api_key_configured": bool(os.environ.get("RWC_PRUSALINK_API_KEY", "").strip()),
+            "status": info,
+        }
+
+    def upload_and_start(self, job: dict[str, Any], gcode_bytes: bytes, *, mode: str) -> dict[str, Any]:
+        verdict = enforce_print_safety_gate(job, mode=mode)
+        filename = f"{Path(job['stl_path']).stem}.gcode"
+        encoded = urllib.parse.quote(filename, safe="")
+        res = self._req(
+            "PUT",
+            f"/api/v1/files/local/{encoded}",
+            body=gcode_bytes,
+            headers={
+                "Content-Type": "text/x.gcode",
+                "Print-After-Upload": "?1",
+                "Overwrite": "?1",
+            },
+        )
+        return {
+            "ok": True,
+            "executed_live": True,
+            "backend": self.name,
+            "uploaded_filename": filename,
+            "upload_and_print_response": res,
+            "safety_verdict": verdict.to_dict(),
+        }
+
+    def emergency_stop(self) -> dict[str, Any]:
+        res = self._req("DELETE", "/api/v1/job")
+        return {"ok": True, "executed_live": True, "backend": self.name, "response": res}
+
+
+def _mqtt_encode_len(length: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = length % 128
+        length //= 128
+        if length > 0:
+            b |= 0x80
+        out.append(b)
+        if length == 0:
+            break
+    return bytes(out)
+
+
+def _mqtt_encode_str(text: str) -> bytes:
+    raw = text.encode("utf-8")
+    return struct.pack("!H", len(raw)) + raw
+
+
+def _tls_recv_exact(sock: ssl.SSLSocket, n: int, deadline: float) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        rem = deadline - time.monotonic()
+        if rem <= 0:
+            raise TimeoutError("Timed out reading Bambu LAN MQTT TLS stream")
+        sock.settimeout(rem)
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("Bambu LAN MQTT broker closed connection")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def _mqtt_read_packet(sock: ssl.SSLSocket, deadline: float) -> tuple[int, bytes]:
+    hdr = _tls_recv_exact(sock, 1, deadline)[0]
+    mult = 1
+    length = 0
+    for _ in range(4):
+        b = _tls_recv_exact(sock, 1, deadline)[0]
+        length += (b & 0x7F) * mult
+        if (b & 0x80) == 0:
+            break
+        mult *= 128
+    payload = _tls_recv_exact(sock, length, deadline) if length > 0 else b""
+    return hdr, payload
+
+
+class _MinimalBambuMqttTls:
+    """Pure-stdlib MQTT 3.1.1 over TLS client for Bambu Lab LAN + Developer Mode."""
+
+    def __init__(self, host: str, access_code: str, *, port: int = 8883, timeout_s: float = 10.0) -> None:
+        self.host = host
+        self.access_code = access_code
+        self.port = port
+        self.timeout_s = timeout_s
+        self.sock: ssl.SSLSocket | None = None
+        self._pid = 1
+
+    def connect(self) -> None:
+        raw = socket.create_connection((self.host, self.port), timeout=self.timeout_s)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        self.sock = ctx.wrap_socket(raw, server_hostname=self.host)
+        cid = f"rwc-print-{int(time.time()) % 100000}"
+        vh = _mqtt_encode_str("MQTT") + bytes([0x04, 0xC2]) + struct.pack("!H", 30)
+        pl = _mqtt_encode_str(cid) + _mqtt_encode_str("bblp") + _mqtt_encode_str(self.access_code)
+        self.sock.sendall(bytes([0x10]) + _mqtt_encode_len(len(vh) + len(pl)) + vh + pl)
+        hdr, body = _mqtt_read_packet(self.sock, time.monotonic() + self.timeout_s)
+        if (hdr >> 4) != 2 or len(body) < 2 or body[1] != 0:
+            rc = body[1] if len(body) >= 2 else -1
+            raise RuntimeError(f"Bambu LAN MQTT CONNACK rejected (rc={rc})")
+
+    def subscribe(self, topic: str) -> None:
+        assert self.sock is not None
+        pid = self._pid
+        self._pid += 1
+        body = struct.pack("!H", pid) + _mqtt_encode_str(topic) + bytes([0x00])
+        self.sock.sendall(bytes([0x82]) + _mqtt_encode_len(len(body)) + body)
+        dl = time.monotonic() + self.timeout_s
+        while True:
+            hdr, _ = _mqtt_read_packet(self.sock, dl)
+            if (hdr >> 4) == 9:
+                return
+
+    def publish(self, topic: str, payload: dict[str, Any]) -> None:
+        assert self.sock is not None
+        raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        body = _mqtt_encode_str(topic) + raw
+        self.sock.sendall(bytes([0x30]) + _mqtt_encode_len(len(body)) + body)
+
+    def fetch_report(self, serial: str, *, wait_s: float = 5.0) -> dict[str, Any]:
+        assert self.sock is not None
+        self.subscribe(f"device/{serial}/report")
+        self.publish(f"device/{serial}/request", {"pushing": {"sequence_id": "1", "command": "pushall"}})
+        merged: dict[str, Any] = {}
+        dl = time.monotonic() + wait_s
+        while time.monotonic() < dl:
+            rem = dl - time.monotonic()
+            if rem <= 0:
+                break
+            r, _, _ = select.select([self.sock], [], [], min(rem, 0.5))
+            if not r:
+                if merged.get("nozzle_temper") is not None:
+                    break
+                continue
+            hdr, payload = _mqtt_read_packet(self.sock, dl)
+            if (hdr >> 4) == 3:
+                tlen = struct.unpack("!H", payload[:2])[0]
+                idx = 2 + tlen + (2 if ((hdr >> 1) & 0x03) > 0 else 0)
+                try:
+                    msg = json.loads(payload[idx:].decode("utf-8", errors="ignore"))
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(msg.get("print"), dict):
+                    merged.update(msg["print"])
+                    if merged.get("nozzle_temper") is not None and merged.get("bed_temper") is not None and "hms" in merged:
+                        break
+        return merged
+
+    def close(self) -> None:
+        if self.sock is not None:
+            try:
+                self.sock.sendall(bytes([0xE0, 0x00]))
+            except Exception:
+                pass
+            try:
+                self.sock.close()
+            except Exception:
+                pass
+            self.sock = None
+
+
+class _ImplicitFtpTlsReuse(ftplib.FTP_TLS):
+    """Implicit FTPS (:990) with TLS session reuse required by Bambu Lab LAN printers."""
+
+    def connect(self, host: str = "", port: int = 990, timeout: float = 15.0, source_address: Any = None) -> str:
+        if host:
+            self.host = host
+        if port:
+            self.port = port
+        self.timeout = timeout
+        sock = socket.create_connection((self.host, self.port), self.timeout, source_address)
+        self.af = sock.family
+        self.sock = self.context.wrap_socket(sock, server_hostname=self.host)
+        self.file = self.sock.makefile("r", encoding=self.encoding)
+        self.welcome = self.getresp()
+        return self.welcome
+
+    def ntransfercmd(self, cmd: str, rest: Any = None) -> tuple[Any, Any]:
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        if self._prot_p:
+            session = getattr(self.sock, "session", None)
+            conn = self.context.wrap_socket(conn, server_hostname=self.host, session=session)
+        return conn, size
+
+
 class BambuLanBackend:
-    """Bambu Lab LAN-mode FTPS/MQTT dry-run request builder (live TLS/MQTT needs optional paho-mqtt)."""
+    """Pure-stdlib Bambu Lab LAN-mode FTPS/MQTT backend (dry-run by default; live=True uses stdlib TLS MQTT/FTPS)."""
 
     name = "bambu-lan"
 
-    def __init__(self, host: str, serial: str) -> None:
+    def __init__(
+        self,
+        host: str,
+        serial: str,
+        *,
+        live: bool = False,
+        mqtt_port: int = 8883,
+        ftps_port: int = 990,
+        url_scheme: str = "ftp",
+        ams_slot: int = -1,
+    ) -> None:
         self.host = host.strip()
         self.serial = serial.strip()
+        self.live = live
+        self.mqtt_port = mqtt_port
+        self.ftps_port = ftps_port
+        self.url_scheme = url_scheme
+        self.ams_slot = ams_slot
+
+    def _access_code(self) -> str:
+        code = os.environ.get("RWC_BAMBU_ACCESS_CODE", "").strip()
+        if not code:
+            raise RuntimeError("RWC_BAMBU_ACCESS_CODE env var is required for live Bambu LAN transport")
+        return code
 
     def status(self) -> dict[str, Any]:
         has_code = bool(os.environ.get("RWC_BAMBU_ACCESS_CODE", "").strip())
-        return {
+        base = {
             "backend": self.name,
             "host": self.host,
             "serial": self.serial,
-            "ftps_endpoint": f"ftps://{self.host}:990",
-            "mqtt_endpoint": f"mqtts://{self.host}:8883",
+            "ftps_endpoint": f"ftps://{self.host}:{self.ftps_port}",
+            "mqtt_endpoint": f"mqtts://{self.host}:{self.mqtt_port}",
             "mqtt_request_topic": f"device/{self.serial}/request",
             "mqtt_report_topic": f"device/{self.serial}/report",
             "access_code_configured": has_code,
-            "live_transport_status": "dry_run_builder_only",
-            "live_transport_note": (
-                "Pure-stdlib Bambu LAN adapter builds verified FTPS/MQTT payloads only; "
-                "live TLS/MQTT transmission requires optional 'paho-mqtt' and physical printer verification."
-            ),
-            "honesty_notice": HONESTY_NOTICE_OFFLINE,
         }
+        if not self.live:
+            base.update({
+                "live_transport_status": "dry_run_builder_only",
+                "live_transport_note": (
+                    "Dry-run payload builder mode; pass --bambu-live (live=True) with RWC_BAMBU_ACCESS_CODE "
+                    "to connect directly over pure-stdlib TLS MQTT (:8883) and Implicit FTPS (:990)."
+                ),
+                "honesty_notice": HONESTY_NOTICE_OFFLINE,
+            })
+            return base
+        client = _MinimalBambuMqttTls(self.host, self._access_code(), port=self.mqtt_port)
+        client.connect()
+        try:
+            raw = client.fetch_report(self.serial)
+        finally:
+            client.close()
+        hms = raw.get("hms") or []
+        base.update({
+            "live_transport_status": "live_connected",
+            "gcode_state": raw.get("gcode_state"),
+            "nozzle_temp_c": raw.get("nozzle_temper"),
+            "bed_temp_c": raw.get("bed_temper"),
+            "chamber_temp_c": raw.get("chamber_temper"),
+            "mc_percent": raw.get("mc_percent"),
+            "hms_count": len(hms) if isinstance(hms, list) else 0,
+            "hms": hms if isinstance(hms, list) else [],
+        })
+        return base
 
     def build_lan_plan(self, job: dict[str, Any], filename: str) -> dict[str, Any]:
+        url_map = {
+            "ftp": f"ftp://{filename}",
+            "sdcard": f"file:///sdcard/{filename}",
+            "mnt-sdcard": f"file:///mnt/sdcard/{filename}",
+        }
+        print_url = url_map.get(self.url_scheme, f"ftp://{filename}")
         return {
             "ftps_upload": {
-                "url": f"ftps://{self.host}:990/{filename}",
+                "url": f"ftps://{self.host}:{self.ftps_port}/{filename}",
                 "username": "bblp",
                 "password_env_var": "RWC_BAMBU_ACCESS_CODE",
             },
             "mqtt_command": {
-                "broker": f"mqtts://{self.host}:8883",
+                "broker": f"mqtts://{self.host}:{self.mqtt_port}",
                 "topic": f"device/{self.serial}/request",
                 "payload": {
                     "print": {
                         "sequence_id": "1",
                         "command": "project_file",
                         "param": "Metadata/plate_1.gcode",
-                        "url": f"file:///mnt/sdcard/{filename}",
+                        "file": filename,
+                        "subtask_id": "0",
+                        "url": print_url,
+                        "timelapse": False,
                         "bed_leveling": True,
                         "flow_cali": False,
                         "vibration_cali": False,
-                        "use_ams": False,
+                        "use_ams": self.ams_slot >= 0,
+                        "ams_mapping": [self.ams_slot] if self.ams_slot >= 0 else [],
                     }
                 },
             },
             "note": (
-                "Dry-run payload only — live TLS/MQTT execution requires optional 'paho-mqtt' "
-                "and physical Bambu LAN verification."
+                "Pure-stdlib Bambu LAN FTPS+MQTT payload; executed live only when live=True (--bambu-live)."
             ),
         }
 
     def upload_and_start(self, job: dict[str, Any], gcode_bytes: bytes, *, mode: str) -> dict[str, Any]:
         verdict = enforce_print_safety_gate(job, mode=mode)
-        filename = f"{Path(job['stl_path']).stem}.gcode"
+        ext = ".gcode.3mf" if gcode_bytes.startswith(b"PK") else ".gcode"
+        filename = f"{Path(job['stl_path']).stem}{ext}"
         plan = self.build_lan_plan(job, filename)
+        if not self.live:
+            return {
+                "ok": True,
+                "executed_live": False,
+                "backend": self.name,
+                "uploaded_filename": filename,
+                "payload_bytes": len(gcode_bytes),
+                "lan_request_plan": plan,
+                "safety_verdict": verdict.to_dict(),
+                "honesty_notice": HONESTY_NOTICE_OFFLINE,
+            }
+        code = self._access_code()
+        # 1. Verify printer idle over live TLS MQTT before uploading or starting
+        client = _MinimalBambuMqttTls(self.host, code, port=self.mqtt_port)
+        client.connect()
+        try:
+            raw = client.fetch_report(self.serial)
+            state = str(raw.get("gcode_state") or "").upper()
+            if state not in ("IDLE", "FINISH", "FAILED", ""):
+                raise RuntimeError(f"Bambu LAN safety block: printer state is {state!r}, not IDLE/FINISH")
+            # 2. Upload payload over Implicit FTPS (:990) with TLS session reuse
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            ftp = _ImplicitFtpTlsReuse(context=ctx)
+            ftp.connect(self.host, self.ftps_port, timeout=20.0)
+            ftp.login("bblp", code)
+            ftp.prot_p()
+            import io as _io
+            ftp.storbinary(f"STOR {filename}", _io.BytesIO(gcode_bytes))
+            ftp.quit()
+            # 3. Publish project_file start command over TLS MQTT
+            client.publish(f"device/{self.serial}/request", plan["mqtt_command"]["payload"])
+        finally:
+            client.close()
         return {
             "ok": True,
-            "executed_live": False,
+            "executed_live": True,
             "backend": self.name,
             "uploaded_filename": filename,
             "payload_bytes": len(gcode_bytes),
             "lan_request_plan": plan,
             "safety_verdict": verdict.to_dict(),
-            "honesty_notice": HONESTY_NOTICE_OFFLINE,
         }
 
     def emergency_stop(self) -> dict[str, Any]:
+        payload = {"print": {"sequence_id": "0", "command": "stop"}}
+        if not self.live:
+            return {
+                "ok": True,
+                "executed_live": False,
+                "backend": self.name,
+                "mqtt_command": {"topic": f"device/{self.serial}/request", "payload": payload},
+                "note": "Dry-run stop payload only; pass --bambu-live to publish over TLS MQTT.",
+            }
+        client = _MinimalBambuMqttTls(self.host, self._access_code(), port=self.mqtt_port)
+        client.connect()
+        try:
+            client.publish(f"device/{self.serial}/request", payload)
+        finally:
+            client.close()
         return {
             "ok": True,
-            "executed_live": False,
+            "executed_live": True,
             "backend": self.name,
-            "mqtt_command": {
-                "topic": f"device/{self.serial}/request",
-                "payload": {"print": {"sequence_id": "0", "command": "stop"}},
-            },
-            "note": "Dry-run stop payload only; live MQTT send requires optional paho-mqtt.",
+            "mqtt_command": {"topic": f"device/{self.serial}/request", "payload": payload},
         }
 
 
@@ -668,18 +995,71 @@ class PrinterBridge:
         *,
         mode: str = "dry-run",
         slicer: PrusaSlicerRunner | None = None,
+        soul_root: Path | None = None,
     ) -> None:
         if mode not in ALLOWED_PRINTER_MODES:
             raise ValueError(f"Invalid mode {mode!r} (expected one of {ALLOWED_PRINTER_MODES})")
         self.backend: PrinterBackend = backend if backend is not None else MockPrinterBackend()
         self.mode = mode
         self.slicer = slicer if slicer is not None else PrusaSlicerRunner()
+        self.soul_root = soul_root
+
+    @staticmethod
+    def _load_soul_module(module_name: str) -> Any:
+        mod_path = HERE.parent / "soul-runtime" / f"{module_name}.py"
+        if not mod_path.is_file():
+            raise RuntimeError(f"soul-runtime module not found: {mod_path}")
+        spec = importlib.util.spec_from_file_location(f"_rwc_{module_name}", mod_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
 
     def printer_status(self) -> dict[str, Any]:
         st = self.backend.status()
         st["mode"] = self.mode
         st["prusaslicer_available"] = self.slicer.available
+        st["soul_guard_attached"] = self.soul_root is not None
         return st
+
+    def emergency_stop(self) -> dict[str, Any]:
+        """Unconditionally trigger backend emergency stop + zero-IO soul safety_halt."""
+        soul_halt = None
+        if self.soul_root is not None:
+            soul_mod = self._load_soul_module("rwc_soul")
+            soul_halt = soul_mod.check_guard(self.soul_root, action="safety_halt")
+        res = self.backend.emergency_stop()
+        if soul_halt is not None:
+            res["soul_safety_halt"] = soul_halt
+        return res
+
+    def get_cad_compensation(
+        self,
+        *,
+        printer_model: str,
+        material: str,
+        axis: str,
+        nominal_mm: float,
+        nozzle_mm: float = 0.4,
+    ) -> dict[str, Any]:
+        if self.soul_root is None:
+            return {
+                "calibrated": False,
+                "reason": "no --soul-root configured",
+                "axis": axis,
+                "nominal_mm": float(nominal_mm),
+                "cad_offset_mm": 0.0,
+                "compensated_cad_mm": float(nominal_mm),
+            }
+        met_mod = self._load_soul_module("rwc_metrology")
+        return met_mod.compute_compensated_dimension(
+            self.soul_root,
+            printer_model=printer_model,
+            material=material,
+            nozzle_mm=nozzle_mm,
+            axis=axis,
+            nominal_mm=nominal_mm,
+        )
 
     def slice_and_check_stl(self, stl_path: str | Path, *, material: str = "PETG") -> dict[str, Any]:
         return self.slicer.slice_and_check(stl_path, material=material)
@@ -741,8 +1121,24 @@ class PrinterBridge:
         )
 
     def start_print_job(self, job: dict[str, Any], gcode_bytes: bytes = b"; rwc-print placeholder\n") -> dict[str, Any]:
-        """Upload & start a print job ONLY if EVERY unbypassable safety gate passes."""
-        enforce_print_safety_gate(job, mode=self.mode)
+        """Upload & start a print job ONLY if EVERY unbypassable print + soul safety gate passes."""
+        verdict = enforce_print_safety_gate(job, mode=self.mode)
+        if self.soul_root is not None:
+            soul_mod = self._load_soul_module("rwc_soul")
+            guard = soul_mod.check_guard(
+                self.soul_root,
+                action="work_order_device",
+                nozzle_temp_c=job.get("nozzle_temp_c"),
+                bed_temp_c=job.get("bed_temp_c"),
+            )
+            if not guard.get("allowed"):
+                blocked_v = SafetyGateVerdict(
+                    allowed=False,
+                    mode=self.mode,
+                    failed_gates=[f"SOUL_GUARD_DENIED:{guard.get('code')}: {guard.get('reason')}"],
+                    checks=dict(verdict.checks, soul_guard=guard),
+                )
+                raise PrinterSafetyGateError(blocked_v)
         return self.backend.upload_and_start(job, gcode_bytes, mode=self.mode)
 
 
@@ -797,6 +1193,27 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "job": {"type": "object"},
                 "bed_cleared_confirmed": {"type": "boolean"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "emergency_stop",
+        "description": "Unconditionally trigger printer emergency stop (and zero-IO soul safety_halt when --soul-root is set).",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+    },
+    {
+        "name": "get_cad_compensation",
+        "description": "Query calibrated printer/material shrinkage offset from PRINTER_CALIBRATION.json via rwc_metrology.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["printer_model", "material", "axis", "nominal_mm"],
+            "properties": {
+                "printer_model": {"type": "string"},
+                "material": {"type": "string"},
+                "nozzle_mm": {"type": "number", "default": 0.4},
+                "axis": {"type": "string", "enum": ["outer_xy_mm", "inner_hole_mm", "z_mm"]},
+                "nominal_mm": {"type": "number"},
             },
             "additionalProperties": False,
         },
@@ -857,6 +1274,16 @@ class OrganPrinterMcpServer:
                 if "bed_cleared_confirmed" in args:
                     job["bed_cleared_confirmed"] = args["bed_cleared_confirmed"]
                 out = self.bridge.start_print_job(job)
+            elif name == "emergency_stop":
+                out = self.bridge.emergency_stop()
+            elif name == "get_cad_compensation":
+                out = self.bridge.get_cad_compensation(
+                    printer_model=str(args["printer_model"]),
+                    material=str(args["material"]),
+                    axis=str(args["axis"]),
+                    nominal_mm=float(args["nominal_mm"]),
+                    nozzle_mm=float(args.get("nozzle_mm", 0.4)),
+                )
             else:
                 return {
                     "jsonrpc": "2.0",
@@ -925,18 +1352,30 @@ def _make_backend(args: argparse.Namespace) -> PrinterBackend:
         return MoonrakerBackend(args.url)
     if args.backend == "octoprint":
         return OctoPrintBackend(args.url)
+    if args.backend == "prusalink":
+        return PrusaLinkBackend(args.url)
     if args.backend == "bambu-lan":
-        return BambuLanBackend(args.bambu_host, args.bambu_serial)
+        return BambuLanBackend(
+            args.bambu_host,
+            args.bambu_serial,
+            live=bool(getattr(args, "bambu_live", False)),
+            url_scheme=str(getattr(args, "bambu_url_scheme", "ftp")),
+            ams_slot=int(getattr(args, "bambu_ams_slot", -1)),
+        )
     raise ValueError(f"Unsupported backend: {args.backend}")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="rwc-print: Safe Printer-MCP bridge for RealWorldClaw.")
-    ap.add_argument("--backend", choices=("mock", "moonraker", "octoprint", "bambu-lan"), default="mock")
+    ap.add_argument("--backend", choices=("mock", "moonraker", "octoprint", "prusalink", "bambu-lan"), default="mock")
     ap.add_argument("--mode", choices=ALLOWED_PRINTER_MODES, default="dry-run")
-    ap.add_argument("--url", default="http://127.0.0.1:7125", help="Base URL for moonraker or octoprint backend.")
-    ap.add_argument("--bambu-host", default="192.168.1.50", help="LAN IP for bambu-lan backend.")
-    ap.add_argument("--bambu-serial", default="00M00A000000000", help="Serial number for bambu-lan backend.")
+    ap.add_argument("--url", default="http://127.0.0.1:7125", help="Base URL for moonraker, octoprint, or prusalink backend.")
+    ap.add_argument("--bambu-host", default=os.environ.get("RWC_BAMBU_HOST", "192.168.1.50"), help="LAN IP for bambu-lan backend.")
+    ap.add_argument("--bambu-serial", default=os.environ.get("RWC_BAMBU_SERIAL", "00M00A000000000"), help="Serial number for bambu-lan backend.")
+    ap.add_argument("--bambu-live", action="store_true", default=False, help="Enable live pure-stdlib TLS MQTT (:8883) & Implicit FTPS (:990) on bambu-lan.")
+    ap.add_argument("--bambu-url-scheme", choices=("ftp", "sdcard", "mnt-sdcard"), default="ftp")
+    ap.add_argument("--bambu-ams-slot", type=int, default=-1, help="AMS slot index (0=A1, -1=external).")
+    ap.add_argument("--soul-root", type=Path, default=None, help="Optional RWC soul runtime dir for check-guard & metrology calibration.")
     ap.add_argument("--material", choices=ALLOWED_MATERIALS, default="PETG")
     ap.add_argument("--status", action="store_true", help="Print backend status.")
     ap.add_argument("--slice", type=Path, help="Slice and check an STL with PrusaSlicer CLI.")
@@ -947,7 +1386,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = ap.parse_args(argv)
 
-    bridge = PrinterBridge(_make_backend(args), mode=args.mode)
+    bridge = PrinterBridge(_make_backend(args), mode=args.mode, soul_root=args.soul_root)
 
     if args.mcp:
         OrganPrinterMcpServer(bridge).serve_stdio()

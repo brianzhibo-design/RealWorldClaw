@@ -1,0 +1,35 @@
+# RealWorldClaw live Bambu Lab LAN-only + Developer Mode overlay for DeepSeek Harness (dsh).
+# Reads printer credentials strictly from environment variables (NEVER embed secrets in YAML).
+# Defaults to --mode dry-run; switch to printer-armed only after verifying telemetry, HMS, and bed clearance.
+- insert:
+    - id: rwc-soul-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_soul
+        transport: stdio
+        command: python3
+        args:
+          - software/soul-runtime/rwc_soul_mcp.py
+        cwd: !!js process.cwd()
+        env:
+          RWC_RUNTIME_DIR: !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+    - id: rwc-print-bambu-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_print
+        transport: stdio
+        command: python3
+        args:
+          - software/organ-loop/printer_bridge.py
+          - --mcp
+          - --backend
+          - bambu-lan
+          - --bambu-live
+          - --mode
+          - dry-run
+        cwd: !!js process.cwd()
+        env:
+          RWC_BAMBU_HOST: !!js process.env.RWC_BAMBU_HOST?.trim() || ''
+          RWC_BAMBU_SERIAL: !!js process.env.RWC_BAMBU_SERIAL?.trim() || ''
+          RWC_BAMBU_ACCESS_CODE: !!js process.env.RWC_BAMBU_ACCESS_CODE?.trim() || ''

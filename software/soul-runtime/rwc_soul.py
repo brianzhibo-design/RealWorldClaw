@@ -30,7 +30,6 @@ import subprocess
 import sys
 import tempfile
 from typing import Any, Iterator
-import unicodedata
 
 MAX_CONTEXT_CHARS = 2999
 M0_MAX_CHARS = 1200

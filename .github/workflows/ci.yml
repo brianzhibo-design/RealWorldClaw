@@ -78,6 +78,8 @@ jobs:
           python3 -B hardware/organ-compiler/verify_organ_compiler.py
           python3 -B hardware/render-studio/verify_render_studio.py
           python3 -B software/organ-loop/test_organ_loop.py
+          python3 -O -m unittest software/soul-runtime/test_rwc_soul.py software/soul-runtime/test_rwc_metrology.py software/soul-runtime/test_rwc_soul_mcp.py
+          python3 -O software/soul-runtime/rwc_soul.py verify-brain-swap
           python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
       - name: Dependency audit
         run: |

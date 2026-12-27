@@ -105,6 +105,7 @@ ALLOWED_PRINTER_MODES: tuple[str, ...] = ("dry-run", "printer-armed")
 SECRET_ENV_VARS: tuple[str, ...] = (
     "RWC_OCTOPRINT_API_KEY",
     "RWC_MOONRAKER_API_KEY",
+    "RWC_PRUSALINK_API_KEY",
     "RWC_BAMBU_ACCESS_CODE",
 )
 

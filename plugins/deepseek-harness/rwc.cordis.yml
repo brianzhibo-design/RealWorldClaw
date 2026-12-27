@@ -1,0 +1,36 @@
+# RealWorldClaw reference overlay for DeepSeek Harness (@deepseek-ai/dsh).
+# Mounts two pure-stdlib stdio MCP servers without coupling RWC core invariants
+# to Cordis or Node.js internals:
+#   1. mcp__rwc_soul__*  : M0-M2 context instructions, budget/safety guards, metrology calibration
+#   2. mcp__rwc_print__* : Safety-gated multi-printer bridge (mock / moonraker / octoprint / prusalink / bambu-lan)
+#
+# Launch from RealWorldClaw repo root:
+#   dsh web --no-open --patch plugins/deepseek-harness/rwc.cordis.yml
+#   dsh headless --patch plugins/deepseek-harness/rwc.cordis.yml "check rwc status"
+- insert:
+    - id: rwc-soul-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_soul
+        transport: stdio
+        command: python3
+        args:
+          - software/soul-runtime/rwc_soul_mcp.py
+        cwd: !!js process.cwd()
+        env:
+          RWC_RUNTIME_DIR: !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+    - id: rwc-print-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_print
+        transport: stdio
+        command: python3
+        args:
+          - software/organ-loop/printer_bridge.py
+          - --mcp
+          - --backend
+          - mock
+          - --mode
+          - dry-run
+        cwd: !!js process.cwd()
