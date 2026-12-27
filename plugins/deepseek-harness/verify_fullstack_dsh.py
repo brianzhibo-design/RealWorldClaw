@@ -124,6 +124,7 @@ def _seed_ephemeral_runtime(runtime_dir: pathlib.Path, photo_path: pathlib.Path)
                 "id": "wo-smoke-001",
                 "work_order_id": "WO-SMOKE-001",
                 "status": "in_progress",
+                "print_stage": "PRINTED_100PCT_AWAITING_PHYSICAL_METROLOGY",
                 "printer": {
                     "model": "Bambu Lab P2S",
                     "nozzle_mm": 0.4,
@@ -148,6 +149,385 @@ def _seed_ephemeral_runtime(runtime_dir: pathlib.Path, photo_path: pathlib.Path)
     )
     photo_path.write_bytes(b"\xff\xd8\xff\xe0SMOKE_JPEG\xff\xd9")
     return wo_path
+
+
+def _verify_plugin_interactive_http(
+    *,
+    node_bin: str,
+    plugin_index: pathlib.Path,
+    http_runtime: pathlib.Path,
+    uninit_runtime: pathlib.Path,
+    pilot_bin: pathlib.Path,
+) -> dict[str, Any]:
+    """Exercise all interactive host routes over a real loopback HTTP server."""
+    evidence_dir = http_runtime / "WORK_ORDERS" / "evidence"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    ev_photo = evidence_dir / "WO-SMOKE-001_finished.jpg"
+    ev_photo.write_bytes(b"\xff\xd8\xff\xe0EVIDENCE_JPEG\xff\xd9")
+    outside_photo = http_runtime.parent / "outside_secret.jpg"
+    outside_photo.write_bytes(b"\xff\xd8\xff\xe0OUTSIDE_JPEG\xff\xd9")
+    symlink_photo = evidence_dir / "symlink_escape.jpg"
+    symlink_photo.symlink_to(outside_photo)
+
+    # Seed active + superseded M2 entries for GET /rwc/memory testing
+    seed_memories = [
+        {
+            "id": "pm-con-001",
+            "kind": "constraint",
+            "claim": "Bambu Lab P2S nozzle ceiling stays at 260C for PLA/PETG",
+            "evidence": "cmd:check-guard exit=0 date=2026-12-27",
+            "verified_at": "2026-12-27T01:00:00Z",
+            "status": "active",
+            "superseded_by": None,
+            "tags": ["hardware", "thermal", "p2s"],
+        },
+        {
+            "id": "pm-pit-001",
+            "kind": "pitfall",
+            "claim": "PLA inner pilot holes shrink by 0.18mm on 0.4mm nozzle",
+            "evidence": "wo-smoke-000 caliper 6.02mm vs 6.20mm date=2026-12-27",
+            "verified_at": "2026-12-27T02:00:00Z",
+            "status": "active",
+            "superseded_by": None,
+            "tags": ["hardware", "metrology", "pla"],
+        },
+        {
+            "id": "pm-old-001",
+            "kind": "fact",
+            "claim": "Superseded legacy nozzle estimate should stay hidden",
+            "evidence": "cmd:old-check exit=0 date=2026-12-26",
+            "verified_at": "2026-12-26T01:00:00Z",
+            "status": "superseded",
+            "superseded_by": "pm-con-001",
+            "tags": ["hardware", "thermal"],
+        },
+    ]
+    (http_runtime / "PROVEN_MEMORY.jsonl").write_text(
+        "".join(json.dumps(rec, ensure_ascii=False) + "\n" for rec in seed_memories),
+        encoding="utf-8",
+    )
+
+    node_script = r"""
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [pluginPath, runtimeDir, uninitDir, soulScript, metrologyScript, printerBridgeScript, pilotBin] = process.argv.slice(1);
+const mod = await import(pathToFileURL(pluginPath).href);
+
+assert.equal(mod.RWC_STATUS_PATH, '/rwc/status');
+assert.equal(mod.RWC_MEMORY_PATH, '/rwc/memory');
+assert.equal(mod.RWC_ESTOP_PATH, '/rwc/estop');
+assert.equal(mod.RWC_SETTLE_METROLOGY_PATH, '/rwc/settle-metrology');
+assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
+assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
+
+const live = mod.readRwcRuntimeStatus(runtimeDir, { soulScript });
+assert.equal(live.ok, true);
+assert.equal(live.runtime.initialized, true);
+assert.ok(live.soul.m0RedlineCount >= 6);
+assert.equal(live.safety.actuationPolicy, 'read_only');
+assert.equal(live.workOrders.items[0].printedNotCertified, true);
+assert.equal(live.workOrders.items[0].filename, 'WO-SMOKE-001.json');
+assert.ok(Array.isArray(live.workOrders.items[0].criteria) && live.workOrders.items[0].criteria.length >= 5);
+assert.deepEqual(live.workOrders.evidencePhotos.map(p => p.filename), ['WO-SMOKE-001_finished.jpg']);
+assert.ok(live.pulse && typeof live.pulse === 'object', 'live.pulse must be populated');
+assert.ok(['P0_SAFETY', 'P1_ACCEPTANCE', 'P2_GOAL_GAP', 'IDLE_COMPLETE'].includes(live.pulse.priority));
+assert.equal(typeof live.pulse.action_kind, 'string');
+assert.ok(live.pulse.action_kind.length > 0);
+assert.equal(typeof live.pulse.lineage_id, 'string');
+assert.match(live.pulse.lineage_id, /^[0-9a-f]{16}$/);
+assert.ok(Array.isArray(live.pulse.recommended_tools) && live.pulse.recommended_tools.length > 0);
+assert.equal(typeof live.pulse.requires_human, 'boolean');
+assert.equal(typeof live.pulse.reason, 'string');
+assert.ok(live.pulse.reason.length > 0);
+assert.equal(typeof live.pulse.open_units, 'number');
+assert.equal(typeof live.pulse.total_units, 'number');
+assert.equal(typeof live.pulse.goal_gap, 'number');
+
+const uninit = mod.readRwcRuntimeStatus(uninitDir, { soulScript });
+assert.equal(uninit.ok, true);
+assert.equal(uninit.runtime.initialized, false);
+assert.equal(uninit.pulse, null);
+assert.equal(uninit.safety.actuationPolicy, 'read_only');
+
+// Mount the real plugin routes on an ephemeral loopback HTTP server emulating dsh-host-webserver auth
+const routes = new Map();
+const promptSections = [];
+const mockCtx = {
+  systemPrompt: {
+    section(spec) { promptSections.push(spec); },
+  },
+  inject(deps, cb) {
+    if (deps.includes('webServer')) {
+      cb({
+        effect(fn) { fn(); },
+        webServer: {
+          register(route) {
+            assert.equal(route.kind, 'exact', `route ${route.path} must be exact`);
+            assert.equal(route.auth, 'required', `route ${route.path} must require auth`);
+            routes.set(route.path, route);
+            return () => routes.delete(route.path);
+          },
+        },
+      });
+    }
+  },
+};
+
+mod.apply(mockCtx, {
+  runtimeDir,
+  soulScript,
+  metrologyScript,
+  printerBridgeScript,
+  pilotBin,
+});
+
+assert.equal(promptSections.length, 1);
+const compiledPrompt = promptSections[0].text();
+assert.ok(compiledPrompt.includes('RWC'), 'system prompt section must render RWC text');
+
+for (const expectedPath of [
+  '/rwc/status',
+  '/rwc/memory',
+  '/rwc/estop',
+  '/rwc/settle-metrology',
+  '/rwc/assets/emblem.webp',
+  '/rwc/assets/backdrop.webp',
+]) {
+  assert.ok(routes.has(expectedPath), `Missing registered route: ${expectedPath}`);
+}
+
+const server = http.createServer(async (req, res) => {
+  const target = new URL(req.url ?? '/', 'http://127.0.0.1');
+  const route = routes.get(target.pathname);
+  if (!route) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
+  const role = req.headers['x-test-role'];
+  if (!role) {
+    res.writeHead(401, { 'cache-control': 'no-store' });
+    res.end('unauthorized');
+    return;
+  }
+  const peer = { principal: { kind: String(role) } };
+  await route.handler(req, res, peer);
+});
+
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const { port } = server.address();
+const baseUrl = `http://127.0.0.1:${port}`;
+
+async function reqJson(method, routePath, { role = 'owner', body = undefined, rawBody = undefined } = {}) {
+  const headers = { accept: 'application/json' };
+  if (role !== null) headers['x-test-role'] = role;
+  let payload;
+  if (rawBody !== undefined) {
+    headers['content-type'] = 'application/json';
+    payload = rawBody;
+  } else if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const resp = await fetch(`${baseUrl}${routePath}`, { method, headers, body: payload });
+  const text = await resp.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+  return { status: resp.status, headers: resp.headers, text, json };
+}
+
+try {
+  // 1) Auth 401 & non-owner 403 + method 405 on all interactive endpoints
+  for (const [ep, okMethod, badMethod, expectedAllow] of [
+    ['/rwc/memory', 'GET', 'POST', 'GET, HEAD'],
+    ['/rwc/estop', 'POST', 'GET', 'POST'],
+    ['/rwc/settle-metrology', 'POST', 'GET', 'POST'],
+  ]) {
+    const r401 = await reqJson(okMethod, ep, { role: null });
+    assert.equal(r401.status, 401, `${ep} unauthenticated must be 401`);
+    assert.equal(r401.headers.get('cache-control'), 'no-store');
+
+    const r403 = await reqJson(okMethod, ep, { role: 'guest' });
+    assert.equal(r403.status, 403, `${ep} non-owner must be 403`);
+    assert.equal(r403.headers.get('cache-control'), 'no-store');
+    assert.equal(r403.headers.get('x-content-type-options'), 'nosniff');
+
+    const r405 = await reqJson(badMethod, ep, { role: 'owner' });
+    assert.equal(r405.status, 405, `${ep} ${badMethod} must be 405`);
+    assert.equal(r405.headers.get('allow'), expectedAllow);
+    assert.equal(r405.headers.get('cache-control'), 'no-store');
+    assert.equal(r405.headers.get('x-content-type-options'), 'nosniff');
+  }
+
+  // 2) GET /rwc/memory: query, kind, tags, HEAD, validation, superseded exclusion
+  const mAll = await reqJson('GET', '/rwc/memory');
+  assert.equal(mAll.status, 200);
+  assert.equal(mAll.headers.get('cache-control'), 'no-store');
+  assert.equal(mAll.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(mAll.json.ok, true);
+  assert.equal(mAll.json.total_active, 2);
+  assert.equal(mAll.json.matched, 2);
+  assert.ok(!mAll.json.results.some(r => r.id === 'pm-old-001'), 'superseded entry must be excluded');
+
+  const mQuery = await reqJson('GET', '/rwc/memory?q=shrink+0.18mm&kind=pitfall&tags=hardware,metrology&limit=5');
+  assert.equal(mQuery.status, 200);
+  assert.equal(mQuery.json.matched, 1);
+  assert.equal(mQuery.json.results[0].id, 'pm-pit-001');
+
+  const mHead = await reqJson('HEAD', '/rwc/memory?q=nozzle');
+  assert.equal(mHead.status, 200);
+  assert.equal(mHead.text, '');
+
+  const mBadKind = await reqJson('GET', '/rwc/memory?kind=invalid_kind');
+  assert.equal(mBadKind.status, 400);
+  const mBadLimit = await reqJson('GET', '/rwc/memory?limit=999');
+  assert.equal(mBadLimit.status, 400);
+
+  // 3) POST /rwc/estop: 413 body cap, 400 validation, real zero-IO safety_halt + telemetry receipt + immutable M0
+  const m0Path = path.join(runtimeDir, 'IDENTITY.local.md');
+  const m0HashBefore = createHash('sha256').update(readFileSync(m0Path)).digest('hex');
+
+  const eBig = await reqJson('POST', '/rwc/estop', { rawBody: JSON.stringify({ reason: 'x'.repeat(70000) }) });
+  assert.equal(eBig.status, 413);
+  const eBad = await reqJson('POST', '/rwc/estop', { body: { reason: 12345 } });
+  assert.equal(eBad.status, 400);
+
+  const eOk = await reqJson('POST', '/rwc/estop', { body: { reason: 'verify_fullstack_estop' } });
+  assert.equal(eOk.status, 200, eOk.text);
+  assert.equal(eOk.headers.get('cache-control'), 'no-store');
+  assert.equal(eOk.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(eOk.json.ok, true);
+  assert.equal(eOk.json.reason, 'verify_fullstack_estop');
+  assert.equal(eOk.json.receipts.soul_guard.allowed, true);
+  assert.equal(eOk.json.receipts.soul_guard.code, 'SAFETY_HALT_ALLOWED');
+  assert.equal(eOk.json.receipts.soul_guard.zero_io_fastpath, true);
+  assert.equal(eOk.json.receipts.telemetry_log.logged, true);
+  assert.equal(eOk.json.receipts.printer_bridge.ok, true);
+  assert.equal(eOk.json.receipts.pilot.ok, true);
+  assert.ok(!eOk.text.includes('/' + 'Users/'), 'E-STOP response must not leak local home paths');
+
+  const m0HashAfter = createHash('sha256').update(readFileSync(m0Path)).digest('hex');
+  assert.equal(m0HashAfter, m0HashBefore, 'POST /rwc/estop must never mutate IDENTITY.local.md');
+
+  // 4) POST /rwc/settle-metrology: body cap, malformed JSON, traversal/symlink rejections (400), REWORK + PASS settlement
+  const sBig = await reqJson('POST', '/rwc/settle-metrology', { rawBody: JSON.stringify({ pad: 'a'.repeat(70000) }) });
+  assert.equal(sBig.status, 413);
+  const sMalformed = await reqJson('POST', '/rwc/settle-metrology', { rawBody: '{not-json' });
+  assert.equal(sMalformed.status, 400);
+
+  const validMeas = {
+    overall_x_width_mm: 22.35,
+    overall_y_length_mm: 32.15,
+    dovetail_stub_z_height_mm: 5.76,
+    center_pilot_hole_diameter_mm: 6.02,
+    visual_defects: true,
+  };
+
+  for (const badPayload of [
+    { work_order: '../WORLD_STATE.json', measurements: validMeas, photo_paths: ['WO-SMOKE-001_finished.jpg'] },
+    { work_order: 'WORK_ORDERS/WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['WO-SMOKE-001_finished.jpg'] },
+    { work_order: 'WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['../WO-SMOKE-001.json'] },
+    { work_order: 'WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['/etc/passwd'] },
+    { work_order: 'WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['../../outside_secret.jpg'] },
+    { work_order: 'WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['symlink_escape.jpg'] },
+    { work_order: 'WO-SMOKE-001.json', measurements: validMeas, photo_paths: ['missing_photo.jpg'] },
+  ]) {
+    const rBad = await reqJson('POST', '/rwc/settle-metrology', { body: badPayload });
+    assert.equal(rBad.status, 400, `Expected 400 for unsafe payload ${JSON.stringify(badPayload)}, got ${rBad.status}: ${rBad.text}`);
+  }
+
+  // Real REWORK settlement (out-of-range X dimension)
+  const sRework = await reqJson('POST', '/rwc/settle-metrology', {
+    body: {
+      work_order: 'WO-SMOKE-001.json',
+      measurements: { ...validMeas, overall_x_width_mm: 21.50 },
+      photo_paths: ['WO-SMOKE-001_finished.jpg'],
+    },
+  });
+  assert.equal(sRework.status, 200, sRework.text);
+  assert.equal(sRework.json.ok, true);
+  assert.equal(sRework.json.verdict, 'REWORK');
+  assert.ok(Array.isArray(sRework.json.failures) && sRework.json.failures.length > 0);
+  assert.ok(sRework.json.calibration && typeof sRework.json.calibration.profile_key === 'string');
+
+  // Real PASS settlement with M2 memory recording
+  const sPass = await reqJson('POST', '/rwc/settle-metrology', {
+    body: {
+      work_order: 'WO-SMOKE-001.json',
+      measurements: validMeas,
+      photo_paths: ['WO-SMOKE-001_finished.jpg'],
+      actual_time_min: 14.0,
+      actual_mass_g: 2.0,
+      human_minutes: 3.5,
+      record_memory_id: 'pm-http-pass-001',
+    },
+  });
+  assert.equal(sPass.status, 200, sPass.text);
+  assert.equal(sPass.headers.get('cache-control'), 'no-store');
+  assert.equal(sPass.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(sPass.json.ok, true);
+  assert.equal(sPass.json.verdict, 'PASS');
+  assert.equal(sPass.json.memory_recorded, 'pm-http-pass-001');
+  assert.ok(Math.abs(sPass.json.calibration.recommended_cad_offset_mm.inner_hole_mm - 0.18) < 1e-6);
+  assert.ok(!sPass.text.includes('/' + 'Users/'), 'Metrology response must not leak local home paths');
+
+  // Verify live GET /rwc/status & GET /rwc/memory immediately reflect the settled work order
+  const postStatus = await reqJson('GET', '/rwc/status');
+  assert.equal(postStatus.status, 200);
+  assert.equal(postStatus.json.workOrders.items[0].certified, true);
+  assert.equal(postStatus.json.workOrders.items[0].verdict, 'PASS');
+  assert.ok(postStatus.json.calibration.profiles.length >= 1);
+
+  const postMem = await reqJson('GET', '/rwc/memory?q=pm-http-pass-001&kind=acceptance');
+  assert.equal(postMem.status, 200);
+  assert.equal(postMem.json.total_active, 3);
+  assert.equal(postMem.json.matched, 1);
+  assert.equal(postMem.json.results[0].id, 'pm-http-pass-001');
+
+  console.log(JSON.stringify({
+    ok: true,
+    routes_verified: ['/rwc/status', '/rwc/memory', '/rwc/estop', '/rwc/settle-metrology'],
+    auth_guards: ['401', '403', '405', '413'],
+    traversal_rejections: 7,
+    estop_code: eOk.json.receipts.soul_guard.code,
+    metrology_rework_ok: true,
+    metrology_pass_offset_inner_hole_mm: sPass.json.calibration.recommended_cad_offset_mm.inner_hole_mm,
+    memory_active_after_settle: postMem.json.total_active,
+  }));
+} finally {
+  server.close();
+}
+"""
+    proc = subprocess.run(
+        [
+            node_bin,
+            "--input-type=module",
+            "-e",
+            node_script,
+            str(plugin_index),
+            str(http_runtime),
+            str(uninit_runtime),
+            str(REPO_ROOT / "software/soul-runtime/rwc_soul.py"),
+            str(REPO_ROOT / "software/soul-runtime/rwc_metrology.py"),
+            str(REPO_ROOT / "software/organ-loop/printer_bridge.py"),
+            str(pilot_bin),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(
+            f"rwc-harness-plugin interactive HTTP probe failed (rc={proc.returncode}): "
+            f"stderr={proc.stderr.strip()} stdout={proc.stdout.strip()}"
+        )
+    return json.loads(proc.stdout.strip())
 
 
 def _check_dsh_overlays(require_dsh: bool) -> dict[str, Any]:
@@ -285,52 +665,18 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
         photo_path = tmp / "coupon_top.jpg"
         wo_path = _seed_ephemeral_runtime(runtime_dir, photo_path)
 
+        plugin_http_report: dict[str, Any] | None = None
         if node_bin:
-            plugin_probe = subprocess.run(
-                [
-                    node_bin,
-                    "--input-type=module",
-                    "-e",
-                    (
-                        "import assert from 'node:assert/strict';"
-                        "import { pathToFileURL } from 'node:url';"
-                        "const mod = await import(pathToFileURL(process.argv[1]).href);"
-                        "assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');"
-                        "assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');"
-                        "const live = mod.readRwcRuntimeStatus(process.argv[2]);"
-                        "assert.equal(live.ok, true);"
-                        "assert.equal(live.runtime.initialized, true);"
-                        "assert.ok(live.soul.m0RedlineCount >= 6);"
-                        "assert.equal(live.safety.actuationPolicy, 'read_only');"
-                        "assert.equal(live.workOrders.items[0].printedNotCertified, true);"
-                        "assert.ok(live.pulse && typeof live.pulse === 'object', 'live.pulse must be populated');"
-                        "assert.ok(['P0_SAFETY', 'P1_ACCEPTANCE', 'P2_GOAL_GAP', 'IDLE_COMPLETE'].includes(live.pulse.priority));"
-                        "assert.equal(typeof live.pulse.action_kind, 'string');"
-                        "assert.ok(live.pulse.action_kind.length > 0);"
-                        "assert.equal(typeof live.pulse.lineage_id, 'string');"
-                        "assert.match(live.pulse.lineage_id, /^[0-9a-f]{16}$/);"
-                        "assert.ok(Array.isArray(live.pulse.recommended_tools) && live.pulse.recommended_tools.length > 0);"
-                        "assert.equal(typeof live.pulse.requires_human, 'boolean');"
-                        "assert.equal(typeof live.pulse.reason, 'string');"
-                        "assert.ok(live.pulse.reason.length > 0);"
-                        "assert.equal(typeof live.pulse.open_units, 'number');"
-                        "assert.equal(typeof live.pulse.total_units, 'number');"
-                        "assert.equal(typeof live.pulse.goal_gap, 'number');"
-                        "const uninit = mod.readRwcRuntimeStatus(process.argv[3]);"
-                        "assert.equal(uninit.ok, true);"
-                        "assert.equal(uninit.runtime.initialized, false);"
-                        "assert.equal(uninit.pulse, null);"
-                        "assert.equal(uninit.safety.actuationPolicy, 'read_only');"
-                    ),
-                    str(plugin_dir / "lib" / "index.js"),
-                    str(runtime_dir),
-                    str(tmp / "uninitialized-runtime"),
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
+            http_runtime = tmp / "http_runtime"
+            http_runtime.mkdir()
+            _seed_ephemeral_runtime(http_runtime, tmp / "http_unused_photo.jpg")
+            plugin_http_report = _verify_plugin_interactive_http(
+                node_bin=node_bin,
+                plugin_index=plugin_dir / "lib" / "index.js",
+                http_runtime=http_runtime,
+                uninit_runtime=tmp / "uninitialized-runtime",
+                pilot_bin=pilot_bin,
             )
-            assert plugin_probe.returncode == 0, f"rwc-harness-plugin status probe failed: {plugin_probe.stderr}"
 
         # 1) rwc_soul: initialize M0-M2 context + fail-closed device guard + metrology_settle
         soul_resps = _run_mcp_session(
@@ -513,6 +859,7 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
             "ok": True,
             "dsh": dsh_report,
             "plugin_assets": plugin_asset_hashes,
+            "plugin_interactive_http": plugin_http_report,
             "servers": {
                 "rwc_soul": {
                     "tools": len(soul_tools),

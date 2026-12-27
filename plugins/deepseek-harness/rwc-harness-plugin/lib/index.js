@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import {
+  appendFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +18,9 @@ export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
 
 export const RWC_STATUS_PATH = '/rwc/status'
+export const RWC_ESTOP_PATH = '/rwc/estop'
+export const RWC_SETTLE_METROLOGY_PATH = '/rwc/settle-metrology'
+export const RWC_MEMORY_PATH = '/rwc/memory'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 
@@ -16,11 +28,32 @@ const PLUGIN_LIB_DIR = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
 const MAX_RUNTIME_FILE_BYTES = 1024 * 1024
 const MAX_ASSET_BYTES = 2 * 1024 * 1024
+const MAX_JSON_BODY_BYTES = 64 * 1024
+const MAX_EVIDENCE_PHOTO_BYTES = 25 * 1024 * 1024
 const MAX_WORK_ORDERS = 20
+const MAX_EVIDENCE_PHOTOS_LIST = 32
+const MAX_PHOTO_PATHS_PER_SETTLE = 12
 const MAX_RECENT_MEMORIES = 5
+const MAX_MEMORY_QUERY_LIMIT = 50
+const DEFAULT_MEMORY_QUERY_LIMIT = 8
 const PULSE_TIMEOUT_MS = 5000
-const PULSE_MAX_BUFFER_BYTES = 256 * 1024
-const SAFE_JSON_FILENAME_RE = /^[A-Za-z0-9._-]+\.json$/
+const ESTOP_TIMEOUT_MS = 5000
+const SUBHOOK_TIMEOUT_MS = 3000
+const METROLOGY_TIMEOUT_MS = 10000
+const SUBPROCESS_MAX_BUFFER_BYTES = 256 * 1024
+
+const SAFE_JSON_FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/
+const SAFE_IMAGE_FILENAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,160}\.(?:png|jpe?g|webp|heic|bmp|tif|tiff)$/i
+const SAFE_METRIC_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/
+const SAFE_MEMORY_ID_RE = /^[A-Za-z0-9._-]{2,64}$/
+const VALID_MEMORY_KINDS = new Set(['fact', 'constraint', 'pitfall', 'decision', 'acceptance'])
+const MEMORY_KIND_WEIGHTS = Object.freeze({
+  constraint: 5,
+  pitfall: 4,
+  acceptance: 3,
+  decision: 2,
+  fact: 1,
+})
 
 const BUNDLED_ASSETS = Object.freeze({
   [RWC_ASSET_EMBLEM_PATH]: 'emblem.webp',
@@ -42,24 +75,32 @@ const SECRET_PATTERNS = [
 ]
 
 const AUTONOMOUS_LOOP_PROTOCOL = [
-  '## RWC Autonomous Physical Exploration Loop (Strict Priority: P0_SAFETY > P1_ACCEPTANCE > P2_GOAL_GAP)',
-  '1. Wake & Ground: Read the compiled M0-M2 state and active WORK_ORDERS below before planning; every session and subagent shares this single persistent ontology.',
-  '2. P0_SAFETY First: On any estop_active, thermal breach, or physical hazard, immediately invoke `soul_safety_halt` and `stop_all` / `emergency_stop`, then halt.',
-  '3. P1_ACCEPTANCE Before New Work: Settle any `proof=ready` or awaiting-metrology work order via `metrology_settle` before starting new P2 tasks (`printed != certified`).',
-  '4. P2_GOAL_GAP Split (Digital vs. Physical):',
-  '   - Pure software, CAD/DFM, offline simulation, verification, and calibration math: advance autonomously within the workspace and verify with real command output.',
-  '   - Physical actions (part pickup, caliper measurement, hardware/network switching, wiring, spending, external publishing): run `soul_check_guard` first; never bypass locks — issue a clear `rwc-workorder` human ticket with objective acceptance criteria and wait.',
-  '5. Persist & Anti-Stagnation: Write verified milestones back to M1/M2 (`soul_patch_state`, `soul_append_memory` with supersession — never fabricate evidence). After 2 consecutive stagnant or failed rounds, escalate to read-only 3rd-party audit (`rwc-soul` protocol) instead of looping.',
+  '## RWC Autonomous Physical Exploration Loop (Priority: P0_SAFETY > P1_ACCEPTANCE > P2_GOAL_GAP)',
+  '1. Wake & Ground: Load the compiled M0-M2 state and active WORK_ORDERS below before planning; all sessions and subagents share this persistent ontology.',
+  '2. P0_SAFETY First: When estop_active, thermal bounds, or physical safety checks trigger, execute `soul_safety_halt` and `stop_all` / `emergency_stop` immediately.',
+  '3. P1_ACCEPTANCE First: Settle any `proof=ready` or awaiting-metrology work order via `metrology_settle` to close the loop from physical fabrication to calibrated CAD before starting new P2 work.',
+  '4. P2_GOAL_GAP Execution (Digital & Physical):',
+  '   - Software, CAD/DFM, offline simulation, verification, and calibration math: advance autonomously inside the workspace and verify with live command output.',
+  '   - Physical actions (part pickup, caliper metrology, hardware/network setup, wiring, procurement, publishing): validate via `soul_check_guard` and issue a structured `rwc-workorder` with objective acceptance criteria for founder execution.',
+  '5. Persist & Escalate Cleanly: Write verified milestones back into M1/M2 (`soul_patch_state`, `soul_append_memory` with supersession and empirical provenance). After 2 stagnant or failed rounds, trigger an independent read-only audit (`rwc-soul` protocol) to unblock progress.',
 ].join('\n')
 
 const DEFAULT_FALLBACK_SOUL = [
   '# RWC Sovereign Mission',
-  '- Identity: You are RWC — a persistent, model-agnostic AI embodiment whose mission is self-driven physical-world exploration and closed-loop modular fabrication (Bits -> Atoms -> Metrology -> Calibrated CAD).',
-  '- Public Branding: External UI, code, PRs, docs, and social channels use `RWC` only.',
-  '- Honesty & Safety: `printed != certified`; simulation and swarm checks are `OFFLINE_SIMULATION_ONLY`; never actuate heated/physical hardware or spend funds without explicit authorization and guard checks.',
+  '- Identity: You are RWC — a persistent, model-agnostic AI embodiment advancing self-driven physical-world exploration and closed-loop modular fabrication (Bits -> Atoms -> Metrology -> Calibrated CAD).',
+  '- Public Identity: Use `RWC` across external UI, code, docs, and channels.',
+  '- Verification & Safety: Settle physical builds through objective caliper metrology and photo provenance, tag simulation runs clearly as design & sim, and verify physical actuation or spend through `soul_check_guard`.',
   '',
   AUTONOMOUS_LOOP_PROTOCOL,
 ].join('\n')
+
+class HttpRequestError extends Error {
+  constructor(status, code, message) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
 
 function resolveRuntimeDir(config) {
   const raw = (config?.runtimeDir || process.env.RWC_RUNTIME_DIR || '').trim()
@@ -78,6 +119,71 @@ function resolveSoulScript(config) {
   const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/soul-runtime/rwc_soul.py')
   if (existsSync(repoCandidate)) return repoCandidate
   return cwdCandidate
+}
+
+function resolveMetrologyScript(config) {
+  const raw = (config?.metrologyScript || process.env.RWC_METROLOGY_SCRIPT || '').trim()
+  if (raw) return raw
+  const soulScript = resolveSoulScript(config)
+  if (soulScript) {
+    const siblingCandidate = path.resolve(path.dirname(soulScript), 'rwc_metrology.py')
+    if (existsSync(siblingCandidate)) return siblingCandidate
+  }
+  const cwdCandidate = path.resolve(process.cwd(), 'software/soul-runtime/rwc_metrology.py')
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/soul-runtime/rwc_metrology.py')
+  if (existsSync(repoCandidate)) return repoCandidate
+  return cwdCandidate
+}
+
+function resolvePrinterBridgeScript(config) {
+  const raw = (config?.printerBridgeScript || process.env.RWC_PRINTER_BRIDGE_SCRIPT || '').trim()
+  if (raw) return raw
+  const soulScript = resolveSoulScript(config)
+  if (soulScript) {
+    const siblingRepoCandidate = path.resolve(path.dirname(soulScript), '../organ-loop/printer_bridge.py')
+    if (existsSync(siblingRepoCandidate)) return siblingRepoCandidate
+  }
+  const cwdCandidate = path.resolve(process.cwd(), 'software/organ-loop/printer_bridge.py')
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/organ-loop/printer_bridge.py')
+  if (existsSync(repoCandidate)) return repoCandidate
+  return ''
+}
+
+function resolvePilotBin(config) {
+  const raw = (config?.pilotBin || process.env.RWC_PILOT_BIN || '').trim()
+  if (raw) return raw
+  const soulScript = resolveSoulScript(config)
+  if (soulScript) {
+    const siblingRelease = path.resolve(path.dirname(soulScript), '../rust-pilot/target/release/rwc-pilot')
+    if (existsSync(siblingRelease)) return siblingRelease
+  }
+  const cwdRelease = path.resolve(process.cwd(), 'software/rust-pilot/target/release/rwc-pilot')
+  if (existsSync(cwdRelease)) return cwdRelease
+  const repoRelease = path.resolve(PLUGIN_LIB_DIR, '../../../../software/rust-pilot/target/release/rwc-pilot')
+  if (existsSync(repoRelease)) return repoRelease
+  return ''
+}
+
+function isSafeJsonFilename(filename) {
+  return typeof filename === 'string' && SAFE_JSON_FILENAME_RE.test(filename) && !filename.includes('..')
+}
+
+function isSafeImageFilename(filename) {
+  return typeof filename === 'string' && SAFE_IMAGE_FILENAME_RE.test(filename) && !filename.includes('..')
+}
+
+function resolveExistingRuntimeRoot(runtimeDir) {
+  try {
+    if (runtimeDir && existsSync(runtimeDir)) {
+      const st = statSync(runtimeDir)
+      if (st.isDirectory()) return realpathSync(runtimeDir)
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 /**
@@ -121,7 +227,7 @@ function computeRuntimeFingerprint(runtimeDir) {
   }
   const woDir = path.join(runtimeDir, 'WORK_ORDERS')
   try {
-    const files = readdirSync(woDir).filter(f => SAFE_JSON_FILENAME_RE.test(f)).sort()
+    const files = readdirSync(woDir).filter(isSafeJsonFilename).sort()
     for (const f of files) {
       try {
         const st = statSync(path.join(woDir, f))
@@ -138,7 +244,7 @@ function computeRuntimeFingerprint(runtimeDir) {
 
 function compileLiveSoul(runtimeDir, soulScript) {
   if (!existsSync(soulScript) || !existsSync(path.join(runtimeDir, 'WORLD_STATE.json'))) {
-    return `${DEFAULT_FALLBACK_SOUL}\n- Runtime note: initialize M0-M3 under ${path.basename(runtimeDir)} via the rwc-soul skill to activate persistent memory.`
+    return `${DEFAULT_FALLBACK_SOUL}\n- Runtime note: initialize M0-M2 under ${path.basename(runtimeDir)} via the rwc-soul skill to activate persistent state.`
   }
   try {
     const compiled = execFileSync(
@@ -157,7 +263,7 @@ function compileLiveSoul(runtimeDir, soulScript) {
       ].join('\n')
     }
   } catch {
-    // Fail gracefully to static charter so the Harness never fails to boot.
+    // Graceful fallback to static mission charter so the Harness boots cleanly.
   }
   return DEFAULT_FALLBACK_SOUL
 }
@@ -173,6 +279,25 @@ function sanitizeText(value, maxLen = 220) {
     return `${text.slice(0, Math.max(0, maxLen - 3)).trimEnd()}...`
   }
   return text
+}
+
+function sanitizeDeep(value, depth = 0) {
+  if (depth > 8) return null
+  if (value === null || value === undefined) return value
+  if (typeof value === 'string') return sanitizeText(value, 320)
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'boolean') return value
+  if (Array.isArray(value)) return value.slice(0, 100).map(item => sanitizeDeep(item, depth + 1))
+  if (typeof value === 'object') {
+    const out = {}
+    for (const [k, v] of Object.entries(value).slice(0, 100)) {
+      const cleanKey = sanitizeText(String(k), 80)
+      if (!cleanKey) continue
+      out[cleanKey] = sanitizeDeep(v, depth + 1)
+    }
+    return out
+  }
+  return sanitizeText(String(value), 220)
 }
 
 function formatMoneyDisplay(value) {
@@ -376,32 +501,116 @@ function parseSafety(worldDoc) {
   }
 }
 
+function listEvidencePhotos(rootReal) {
+  const woDir = path.join(rootReal, 'WORK_ORDERS')
+  let woStat
+  try {
+    woStat = lstatSync(woDir)
+  } catch {
+    return []
+  }
+  if (!woStat.isDirectory() || woStat.isSymbolicLink()) return []
+  const evDir = path.join(woDir, 'evidence')
+  let evStat
+  try {
+    evStat = lstatSync(evDir)
+  } catch {
+    return []
+  }
+  if (!evStat.isDirectory() || evStat.isSymbolicLink()) return []
+  let evReal
+  try {
+    evReal = realpathSync(evDir)
+  } catch {
+    return []
+  }
+  const expectedEv = path.join(rootReal, 'WORK_ORDERS', 'evidence')
+  if (evReal !== expectedEv) return []
+
+  let entries
+  try {
+    entries = readdirSync(evReal).filter(isSafeImageFilename).sort().reverse()
+  } catch {
+    return []
+  }
+  const photos = []
+  for (const filename of entries) {
+    if (photos.length >= MAX_EVIDENCE_PHOTOS_LIST) break
+    const candidate = path.join(evReal, filename)
+    let st
+    try {
+      st = lstatSync(candidate)
+    } catch {
+      continue
+    }
+    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_EVIDENCE_PHOTO_BYTES) {
+      continue
+    }
+    let resolved
+    try {
+      resolved = realpathSync(candidate)
+    } catch {
+      continue
+    }
+    if (!resolved.startsWith(evReal + path.sep)) continue
+    photos.push({
+      filename,
+      sizeBytes: st.size,
+    })
+  }
+  return photos
+}
+
+function parseCriteriaList(rawCriteria) {
+  if (!rawCriteria || typeof rawCriteria !== 'object' || Array.isArray(rawCriteria)) return []
+  const list = []
+  for (const [metricKey, spec] of Object.entries(rawCriteria).slice(0, 32)) {
+    if (!SAFE_METRIC_KEY_RE.test(metricKey)) continue
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) continue
+    const range = Array.isArray(spec.pass_range_mm) && spec.pass_range_mm.length === 2
+      ? [finiteNumberOrNull(spec.pass_range_mm[0]), finiteNumberOrNull(spec.pass_range_mm[1])]
+      : null
+    const hasValidRange = Boolean(range && range[0] !== null && range[1] !== null)
+    const nominal = finiteNumberOrNull(spec.nominal)
+    list.push({
+      key: metricKey,
+      type: hasValidRange ? 'number' : 'boolean',
+      nominal: hasValidRange ? (nominal ?? Math.round(((range[0] + range[1]) / 2) * 1000) / 1000) : nominal,
+      passRangeMm: hasValidRange ? range : null,
+      criterion: spec.criterion ? sanitizeText(String(spec.criterion), 180) : null,
+    })
+  }
+  return list
+}
+
 function parseWorkOrders(rootReal) {
   const woDir = path.join(rootReal, 'WORK_ORDERS')
   let dirStat
   try {
     dirStat = lstatSync(woDir)
   } catch {
-    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] }
+    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos: [], items: [] }
   }
   if (!dirStat.isDirectory() || dirStat.isSymbolicLink()) {
-    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] }
+    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos: [], items: [] }
   }
   let woReal
   try {
     woReal = realpathSync(woDir)
   } catch {
-    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] }
+    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos: [], items: [] }
   }
   if (woReal !== path.join(rootReal, 'WORK_ORDERS')) {
-    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] }
+    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos: [], items: [] }
   }
+
+  const evidencePhotos = listEvidencePhotos(rootReal)
 
   let files
   try {
-    files = readdirSync(woReal).filter(f => SAFE_JSON_FILENAME_RE.test(f)).sort().reverse().slice(0, MAX_WORK_ORDERS)
+    files = readdirSync(woReal).filter(isSafeJsonFilename).sort().reverse().slice(0, MAX_WORK_ORDERS)
   } catch {
-    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] }
+    return { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos, items: [] }
   }
 
   const items = []
@@ -422,12 +631,11 @@ function parseWorkOrders(rootReal) {
       /printed|metrology/i.test(printStage) || Boolean(wo.finished_at) || status === 'in_progress'
     )
     const printer = wo.printer && typeof wo.printer === 'object' ? wo.printer : {}
-    const criteria = wo.pre_registered_acceptance_criteria && typeof wo.pre_registered_acceptance_criteria === 'object'
-      ? Object.keys(wo.pre_registered_acceptance_criteria).length
-      : 0
+    const criteria = parseCriteriaList(wo.pre_registered_acceptance_criteria)
 
     items.push({
       id,
+      filename,
       goalId: wo.goal_id ? sanitizeText(String(wo.goal_id), 20) : null,
       subgoalId: wo.subgoal_id ? sanitizeText(String(wo.subgoal_id), 20) : null,
       status,
@@ -438,9 +646,11 @@ function parseWorkOrders(rootReal) {
       printedNotCertified,
       printerModel: printer.model ? sanitizeText(String(printer.model), 48) : null,
       material: printer.loaded_filament_material ? sanitizeText(String(printer.loaded_filament_material), 24) : null,
-      criteriaCount: criteria,
+      criteriaCount: criteria.length,
+      criteria,
+      acceptanceEvidence: hasAcceptanceEvidence ? sanitizeText(String(wo.acceptance_evidence), 220) : null,
       observation: wo.camera_completion_observation ? sanitizeText(String(wo.camera_completion_observation), 200) : null,
-      updatedAt: sanitizeText(String(wo.finished_at ?? wo.dispatched_at ?? wo.created_at ?? ''), 40) || null,
+      updatedAt: sanitizeText(String(wo.closed_at ?? wo.finished_at ?? wo.dispatched_at ?? wo.created_at ?? ''), 40) || null,
     })
   }
 
@@ -452,20 +662,48 @@ function parseWorkOrders(rootReal) {
 
   return {
     total: items.length,
-    activeCount: items.filter(item => !item.certified && item.status !== 'completed' && item.status !== 'cancelled').length,
+    activeCount: items.filter(item => !item.certified && item.status !== 'completed' && item.status !== 'accepted' && item.status !== 'cancelled').length,
     awaitingMetrologyCount: items.filter(item => item.awaitingMetrology).length,
+    evidencePhotos,
     items,
   }
 }
 
-function parseProvenMemory(raw) {
+function parseCalibrationSummary(rootReal) {
+  const raw = safeReadContainedFile(rootReal, 'PRINTER_CALIBRATION.json')
+  const doc = safeParseJson(raw)
+  if (!doc || !doc.profiles || typeof doc.profiles !== 'object' || Array.isArray(doc.profiles)) {
+    return { updatedAt: null, profiles: [] }
+  }
+  const profiles = []
+  for (const [key, prof] of Object.entries(doc.profiles).slice(0, 16)) {
+    if (!prof || typeof prof !== 'object' || Array.isArray(prof)) continue
+    const offsets = {}
+    if (prof.recommended_cad_offset_mm && typeof prof.recommended_cad_offset_mm === 'object') {
+      for (const axis of ['outer_xy_mm', 'inner_hole_mm', 'z_mm']) {
+        const val = finiteNumberOrNull(prof.recommended_cad_offset_mm[axis])
+        if (val !== null) offsets[axis] = val
+      }
+    }
+    profiles.push({
+      profileKey: sanitizeText(String(key), 96),
+      sampleCount: finiteNumberOrNull(prof.sample_count) ?? (Array.isArray(prof.samples) ? prof.samples.length : 0),
+      recommendedCadOffsetMm: offsets,
+    })
+  }
+  return {
+    updatedAt: typeof doc.updated_at === 'string' ? sanitizeText(doc.updated_at, 40) : null,
+    profiles,
+  }
+}
+
+function parseProvenMemoryRecords(raw) {
   if (typeof raw !== 'string' || !raw.trim()) {
-    return { total: 0, activeCount: 0, supersededCount: 0, byKind: {}, recentActive: [] }
+    return { total: 0, active: [], supersededCount: 0 }
   }
   const active = []
   let total = 0
   let supersededCount = 0
-  const byKind = {}
 
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim()
@@ -480,25 +718,205 @@ function parseProvenMemory(raw) {
     total += 1
     const isActive = entry.status === 'active' && !entry.superseded_by
     if (isActive) {
-      const kind = sanitizeText(String(entry.kind ?? 'fact'), 24) || 'fact'
-      byKind[kind] = (byKind[kind] || 0) + 1
+      const rawKind = sanitizeText(String(entry.kind ?? 'fact'), 24).toLowerCase()
+      const kind = VALID_MEMORY_KINDS.has(rawKind) ? rawKind : 'fact'
+      const rawTags = Array.isArray(entry.tags)
+        ? entry.tags
+            .filter(t => typeof t === 'string')
+            .map(t => sanitizeText(t, 40))
+            .filter(Boolean)
+            .slice(0, 16)
+        : []
       active.push({
-        id: sanitizeText(String(entry.id ?? ''), 24),
+        id: sanitizeText(String(entry.id ?? ''), 64),
         kind,
-        claim: sanitizeText(String(entry.claim ?? ''), 150),
+        claim: sanitizeText(String(entry.claim ?? ''), 240),
+        evidence: sanitizeText(String(entry.evidence ?? ''), 200),
+        tags: rawTags,
         verifiedAt: typeof entry.verified_at === 'string' ? sanitizeText(entry.verified_at, 40) : null,
       })
     } else {
       supersededCount += 1
     }
   }
+  return { total, active, supersededCount }
+}
 
+function parseProvenMemory(raw) {
+  const { total, active, supersededCount } = parseProvenMemoryRecords(raw)
+  const byKind = {}
+  for (const rec of active) {
+    byKind[rec.kind] = (byKind[rec.kind] || 0) + 1
+  }
   return {
     total,
     activeCount: active.length,
     supersededCount,
     byKind,
-    recentActive: active.slice(-MAX_RECENT_MEMORIES).reverse(),
+    recentActive: active.slice(-MAX_RECENT_MEMORIES).reverse().map(rec => ({
+      id: rec.id,
+      kind: rec.kind,
+      claim: sanitizeText(rec.claim, 150),
+      tags: rec.tags,
+      verifiedAt: rec.verifiedAt,
+    })),
+  }
+}
+
+function tokenizeQuery(text) {
+  if (typeof text !== 'string' || !text.trim()) return []
+  const matches = text.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || []
+  const seen = new Set()
+  const tokens = []
+  for (const tok of matches) {
+    if (!tok || seen.has(tok)) continue
+    seen.add(tok)
+    tokens.push(tok)
+    if (tokens.length >= 24) break
+  }
+  return tokens
+}
+
+/**
+ * Pure JS read-only, symlink-safe M2 memory retrieval matching soul-v03's query-memory
+ * (token + tag overlap + kind weighting + recency).
+ */
+export function queryRwcMemory(runtimeDir, params = {}) {
+  const rawQ = typeof params.q === 'string' ? params.q.trim().slice(0, 256) : ''
+  const rawKind = typeof params.kind === 'string' ? params.kind.trim().toLowerCase() : ''
+  if (rawKind && !VALID_MEMORY_KINDS.has(rawKind)) {
+    throw new HttpRequestError(400, 'invalid-kind', `kind must be one of: ${[...VALID_MEMORY_KINDS].join(', ')}`)
+  }
+
+  const filterTags = []
+  if (typeof params.tags === 'string' && params.tags.trim()) {
+    const seen = new Set()
+    for (const piece of params.tags.split(',')) {
+      const tag = sanitizeText(piece, 40).toLowerCase()
+      if (tag && !seen.has(tag)) {
+        seen.add(tag)
+        filterTags.push(tag)
+        if (filterTags.length >= 16) break
+      }
+    }
+  } else if (Array.isArray(params.tags)) {
+    const seen = new Set()
+    for (const piece of params.tags) {
+      if (typeof piece !== 'string') continue
+      const tag = sanitizeText(piece, 40).toLowerCase()
+      if (tag && !seen.has(tag)) {
+        seen.add(tag)
+        filterTags.push(tag)
+        if (filterTags.length >= 16) break
+      }
+    }
+  }
+
+  let limit = DEFAULT_MEMORY_QUERY_LIMIT
+  if (params.limit !== undefined && params.limit !== null && String(params.limit).trim() !== '') {
+    const rawLimit = String(params.limit).trim()
+    if (!/^\d+$/.test(rawLimit)) {
+      throw new HttpRequestError(400, 'invalid-limit', 'limit must be a positive integer between 1 and 50')
+    }
+    const parsedLimit = Number.parseInt(rawLimit, 10)
+    if (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > MAX_MEMORY_QUERY_LIMIT) {
+      throw new HttpRequestError(400, 'invalid-limit', `limit must be between 1 and ${MAX_MEMORY_QUERY_LIMIT}`)
+    }
+    limit = parsedLimit
+  }
+
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) {
+    return {
+      ok: true,
+      query: sanitizeText(rawQ, 160),
+      kind: rawKind || null,
+      tags: filterTags,
+      total_active: 0,
+      matched: 0,
+      results: [],
+    }
+  }
+
+  const memRaw = safeReadContainedFile(rootReal, 'PROVEN_MEMORY.jsonl')
+  const { active } = parseProvenMemoryRecords(memRaw)
+  const tokens = tokenizeQuery(rawQ)
+  const qLower = rawQ.toLowerCase()
+
+  const timestamps = active
+    .map(r => (r.verifiedAt ? Date.parse(r.verifiedAt) : Number.NaN))
+    .filter(ms => Number.isFinite(ms))
+  const minTs = timestamps.length > 0 ? Math.min(...timestamps) : 0
+  const maxTs = timestamps.length > 0 ? Math.max(...timestamps) : 0
+  const spanTs = maxTs > minTs ? (maxTs - minTs) : 0
+
+  const scored = []
+  for (const rec of active) {
+    if (rawKind && rec.kind !== rawKind) continue
+    const recTagsLower = rec.tags.map(t => t.toLowerCase())
+    const recTagSet = new Set(recTagsLower)
+    if (filterTags.length > 0 && !filterTags.every(t => recTagSet.has(t))) {
+      continue
+    }
+
+    const kindWeight = MEMORY_KIND_WEIGHTS[rec.kind] ?? 1
+    const recMs = rec.verifiedAt ? Date.parse(rec.verifiedAt) : Number.NaN
+    const recencyBonus = Number.isFinite(recMs) && spanTs > 0
+      ? ((recMs - minTs) / spanTs) * 0.5
+      : 0
+
+    let score = 0
+    if (tokens.length > 0) {
+      const idLower = rec.id.toLowerCase()
+      const claimLower = rec.claim.toLowerCase()
+      const evLower = rec.evidence.toLowerCase()
+      let queryScore = 0
+      if (qLower.length >= 2 && claimLower.includes(qLower)) queryScore += 8
+      if (qLower.length >= 2 && evLower.includes(qLower)) queryScore += 3
+      for (const tok of tokens) {
+        if (recTagSet.has(tok)) {
+          queryScore += 5
+        } else if (recTagsLower.some(t => t.includes(tok))) {
+          queryScore += 2.5
+        }
+        if (claimLower.includes(tok)) queryScore += 3
+        if (idLower.includes(tok)) queryScore += 3
+        if (evLower.includes(tok)) queryScore += 1.5
+        if (rec.kind === tok) queryScore += 2
+      }
+      if (queryScore <= 0) continue
+      score = queryScore + kindWeight * 0.5 + recencyBonus
+    } else {
+      score = kindWeight + filterTags.length * 2 + recencyBonus
+    }
+
+    scored.push({
+      id: rec.id,
+      kind: rec.kind,
+      claim: rec.claim,
+      evidence: rec.evidence,
+      tags: rec.tags,
+      verified_at: rec.verifiedAt,
+      score: Math.round(score * 1000) / 1000,
+    })
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    const ta = a.verified_at || ''
+    const tb = b.verified_at || ''
+    if (tb !== ta) return tb.localeCompare(ta)
+    return a.id.localeCompare(b.id)
+  })
+
+  return {
+    ok: true,
+    query: sanitizeText(rawQ, 160),
+    kind: rawKind || null,
+    tags: filterTags,
+    total_active: active.length,
+    matched: scored.length,
+    results: scored.slice(0, limit),
   }
 }
 
@@ -523,7 +941,7 @@ function readSoulPulse(rootReal, soulScript) {
       {
         encoding: 'utf8',
         timeout: PULSE_TIMEOUT_MS,
-        maxBuffer: PULSE_MAX_BUFFER_BYTES,
+        maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     ).trim()
@@ -569,25 +987,403 @@ function readSoulPulse(rootReal, soulScript) {
   }
 }
 
+function appendColdEstopReceipt(rootReal, record) {
+  if (!rootReal) {
+    return { logged: false, reason: 'runtime_uninitialized' }
+  }
+  const logsDir = path.join(rootReal, 'LOGS')
+  try {
+    if (existsSync(logsDir)) {
+      const lst = lstatSync(logsDir)
+      if (lst.isSymbolicLink() || !lst.isDirectory()) {
+        return { logged: false, reason: 'unsafe_logs_dir' }
+      }
+    } else {
+      mkdirSync(logsDir, { recursive: false, mode: 0o700 })
+    }
+    const logsReal = realpathSync(logsDir)
+    if (logsReal !== path.join(rootReal, 'LOGS')) {
+      return { logged: false, reason: 'logs_path_escape' }
+    }
+    const logPath = path.join(logsReal, 'estop_telemetry.jsonl')
+    if (existsSync(logPath)) {
+      const lst = lstatSync(logPath)
+      if (lst.isSymbolicLink() || !lst.isFile()) {
+        return { logged: false, reason: 'unsafe_log_file' }
+      }
+      const resolvedFile = realpathSync(logPath)
+      if (!resolvedFile.startsWith(logsReal + path.sep)) {
+        return { logged: false, reason: 'log_file_escape' }
+      }
+    }
+    appendFileSync(logPath, `${JSON.stringify(record)}\n`, { encoding: 'utf8', mode: 0o600 })
+    return {
+      logged: true,
+      file: 'LOGS/estop_telemetry.jsonl',
+      event_id: record.event_id,
+    }
+  } catch {
+    return { logged: false, reason: 'write_unavailable' }
+  }
+}
+
+function invokeSafeMcpStopHook(command, args, toolName, toolArgs, modeLabel) {
+  const payload = [
+    JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+    JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: toolName, arguments: toolArgs } }),
+  ].join('\n') + '\n'
+  try {
+    const stdout = execFileSync(command, args, {
+      input: payload,
+      encoding: 'utf8',
+      timeout: SUBHOOK_TIMEOUT_MS,
+      maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    const lines = stdout.split(/\r?\n/).map(ln => ln.trim()).filter(Boolean)
+    const callResp = lines
+      .map(safeParseJson)
+      .find(msg => msg && msg.id === 2 && msg.result && Array.isArray(msg.result.content))
+    const textContent = callResp?.result?.content?.[0]?.text
+    const parsedTool = typeof textContent === 'string' ? safeParseJson(textContent) : null
+    if (parsedTool) {
+      return {
+        invoked: true,
+        mode: modeLabel,
+        ok: parsedTool.ok !== false,
+        receipt: sanitizeDeep(parsedTool),
+      }
+    }
+    return { invoked: true, mode: modeLabel, ok: true }
+  } catch {
+    return { invoked: false, mode: modeLabel, status: 'unavailable' }
+  }
+}
+
+/**
+ * Owner-confirmed E-STOP trigger:
+ * 1) Real zero-IO `rwc_soul.py check-guard --action safety_halt`
+ * 2) Symlink-safe cold audit receipt in `LOGS/estop_telemetry.jsonl` (never touches IDENTITY.local.md)
+ * 3) Optional safe mock/read-only stop receipts from printer_bridge.py and rwc-pilot
+ */
+export function triggerRwcEstop(runtimeDir, options = {}) {
+  const timestamp = new Date().toISOString()
+  const rawReason = typeof options.reason === 'string' && options.reason.trim()
+    ? options.reason.trim()
+    : 'owner_console_estop'
+  const reason = sanitizeText(rawReason, 200) || 'owner_console_estop'
+  const eventId = `estop-${randomBytes(6).toString('hex')}`
+  const soulScript = resolveSoulScript(options)
+  const printerBridgeScript = resolvePrinterBridgeScript(options)
+  const pilotBin = resolvePilotBin(options)
+
+  let soulGuardReceipt = { ok: false, allowed: false, code: 'SOUL_SCRIPT_UNAVAILABLE' }
+  if (soulScript && existsSync(soulScript)) {
+    try {
+      const stdout = execFileSync(
+        'python3',
+        ['-B', soulScript, 'check-guard', '--action', 'safety_halt'],
+        {
+          encoding: 'utf8',
+          timeout: ESTOP_TIMEOUT_MS,
+          maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        },
+      ).trim()
+      const parsed = safeParseJson(stdout)
+      if (parsed && parsed.allowed === true) {
+        soulGuardReceipt = {
+          ok: true,
+          ...sanitizeDeep(parsed),
+        }
+      } else {
+        soulGuardReceipt = { ok: false, allowed: false, code: 'UNEXPECTED_GUARD_RESPONSE' }
+      }
+    } catch {
+      soulGuardReceipt = { ok: false, allowed: false, code: 'SOUL_GUARD_EXEC_ERROR' }
+    }
+  }
+
+  let printerReceipt = { invoked: false, mode: 'mock_dry_run', status: 'unavailable' }
+  if (printerBridgeScript && existsSync(printerBridgeScript)) {
+    printerReceipt = invokeSafeMcpStopHook(
+      'python3',
+      ['-B', printerBridgeScript, '--mcp', '--backend', 'mock', '--mode', 'dry-run'],
+      'emergency_stop',
+      {},
+      'mock_dry_run',
+    )
+  }
+
+  let pilotReceipt = { invoked: false, mode: 'sim_read_only', status: 'unavailable' }
+  if (pilotBin && existsSync(pilotBin)) {
+    pilotReceipt = invokeSafeMcpStopHook(
+      pilotBin,
+      ['--headless', '--sim', '--mcp', '--read-only'],
+      'stop_all',
+      {},
+      'sim_read_only',
+    )
+  }
+
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  const telemetryLog = appendColdEstopReceipt(rootReal, {
+    ts: timestamp,
+    event: 'OWNER_ESTOP_CONFIRMED',
+    event_id: eventId,
+    principal: 'owner',
+    reason,
+    soul_guard_code: soulGuardReceipt.code ?? null,
+    zero_io_fastpath: soulGuardReceipt.zero_io_fastpath === true,
+    printer_hook_ok: printerReceipt.ok === true,
+    pilot_hook_ok: pilotReceipt.ok === true,
+  })
+
+  return {
+    ok: soulGuardReceipt.ok === true,
+    timestamp,
+    reason,
+    receipts: {
+      soul_guard: soulGuardReceipt,
+      telemetry_log: telemetryLog,
+      printer_bridge: printerReceipt,
+      pilot: pilotReceipt,
+    },
+  }
+}
+
+function validateContainedWorkOrder(rootReal, workOrder) {
+  if (!isSafeJsonFilename(workOrder)) {
+    throw new HttpRequestError(400, 'invalid-work-order', 'work_order must be a plain .json filename inside WORK_ORDERS/')
+  }
+  const woDir = path.join(rootReal, 'WORK_ORDERS')
+  let woDirStat
+  try {
+    woDirStat = lstatSync(woDir)
+  } catch {
+    throw new HttpRequestError(404, 'work-order-not-found', 'WORK_ORDERS directory not found')
+  }
+  if (!woDirStat.isDirectory() || woDirStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-work-orders-dir', 'WORK_ORDERS must be a non-symlink directory')
+  }
+  const woDirReal = realpathSync(woDir)
+  if (woDirReal !== path.join(rootReal, 'WORK_ORDERS')) {
+    throw new HttpRequestError(400, 'unsafe-work-orders-dir', 'WORK_ORDERS path escapes runtime root')
+  }
+  const target = path.join(woDirReal, workOrder)
+  let targetStat
+  try {
+    targetStat = lstatSync(target)
+  } catch {
+    throw new HttpRequestError(404, 'work-order-not-found', `Work order ${workOrder} not found`)
+  }
+  if (!targetStat.isFile() || targetStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-work-order', 'Work order must be a regular non-symlink file')
+  }
+  const resolved = realpathSync(target)
+  if (!resolved.startsWith(woDirReal + path.sep)) {
+    throw new HttpRequestError(400, 'path-traversal-rejected', 'Work order path escapes WORK_ORDERS/')
+  }
+  return workOrder
+}
+
+function validateContainedEvidencePhoto(rootReal, rawPhotoPath) {
+  if (typeof rawPhotoPath !== 'string' || !rawPhotoPath.trim()) {
+    throw new HttpRequestError(400, 'invalid-photo-path', 'photo_paths entries must be non-empty strings')
+  }
+  const trimmed = rawPhotoPath.trim()
+  if (trimmed.includes('\0') || trimmed.includes('\\') || trimmed.includes('..') || path.isAbsolute(trimmed)) {
+    throw new HttpRequestError(400, 'path-traversal-rejected', 'Evidence photo must reside strictly inside WORK_ORDERS/evidence/')
+  }
+  let filename = trimmed
+  if (trimmed.startsWith('WORK_ORDERS/evidence/')) {
+    filename = trimmed.slice('WORK_ORDERS/evidence/'.length)
+  } else if (trimmed.includes('/')) {
+    throw new HttpRequestError(400, 'path-traversal-rejected', 'Evidence photo must be a filename inside WORK_ORDERS/evidence/')
+  }
+  if (!isSafeImageFilename(filename)) {
+    throw new HttpRequestError(400, 'invalid-photo-path', 'Evidence photo must be a valid image filename (.png/.jpg/.jpeg/.webp/.heic/.bmp/.tif)')
+  }
+
+  const woDir = path.join(rootReal, 'WORK_ORDERS')
+  const evDir = path.join(woDir, 'evidence')
+  let woStat
+  let evStat
+  try {
+    woStat = lstatSync(woDir)
+    evStat = lstatSync(evDir)
+  } catch {
+    throw new HttpRequestError(400, 'missing-evidence-dir', 'WORK_ORDERS/evidence/ directory not found')
+  }
+  if (!woStat.isDirectory() || woStat.isSymbolicLink() || !evStat.isDirectory() || evStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-evidence-dir', 'WORK_ORDERS/evidence/ must be a non-symlink directory')
+  }
+  const evReal = realpathSync(evDir)
+  if (evReal !== path.join(rootReal, 'WORK_ORDERS', 'evidence')) {
+    throw new HttpRequestError(400, 'path-traversal-rejected', 'Evidence directory escapes runtime root')
+  }
+
+  const target = path.join(evReal, filename)
+  let fileStat
+  try {
+    fileStat = lstatSync(target)
+  } catch {
+    throw new HttpRequestError(400, 'missing-photo-evidence', `Evidence photo ${filename} not found inside WORK_ORDERS/evidence/`)
+  }
+  if (!fileStat.isFile() || fileStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-photo-symlink', 'Evidence photo must be a regular non-symlink image file')
+  }
+  if (fileStat.size <= 0 || fileStat.size > MAX_EVIDENCE_PHOTO_BYTES) {
+    throw new HttpRequestError(400, 'invalid-photo-size', 'Evidence photo size out of bounds')
+  }
+  const resolved = realpathSync(target)
+  if (!resolved.startsWith(evReal + path.sep)) {
+    throw new HttpRequestError(400, 'path-traversal-rejected', 'Evidence photo path escapes WORK_ORDERS/evidence/')
+  }
+  return resolved
+}
+
+function parseOptionalMetricNumber(value, fieldName) {
+  if (value === undefined || value === null || value === '') return null
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100000) {
+    throw new HttpRequestError(400, 'invalid-number', `${fieldName} must be a finite non-negative number`)
+  }
+  return value
+}
+
+/**
+ * Validated, shell-free metrology settlement invocation against `rwc_metrology.py settle`.
+ */
+export function settleRwcMetrology(runtimeDir, payload, options = {}) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new HttpRequestError(400, 'invalid-payload', 'Request body must be a JSON object')
+  }
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) {
+    throw new HttpRequestError(400, 'runtime-uninitialized', 'RWC runtime directory is not initialized')
+  }
+
+  const workOrderFilename = validateContainedWorkOrder(rootReal, payload.work_order)
+
+  const rawMeasurements = payload.measurements
+  if (!rawMeasurements || typeof rawMeasurements !== 'object' || Array.isArray(rawMeasurements)) {
+    throw new HttpRequestError(400, 'invalid-measurements', 'measurements must be a non-empty JSON object')
+  }
+  const entries = Object.entries(rawMeasurements)
+  if (entries.length === 0 || entries.length > 64) {
+    throw new HttpRequestError(400, 'invalid-measurements', 'measurements must contain between 1 and 64 fields')
+  }
+  const measurements = {}
+  for (const [k, v] of entries) {
+    if (!SAFE_METRIC_KEY_RE.test(k)) {
+      throw new HttpRequestError(400, 'invalid-measurement-key', `Invalid measurement key: ${sanitizeText(k, 40)}`)
+    }
+    if (typeof v === 'boolean') {
+      measurements[k] = v
+    } else if (typeof v === 'number' && Number.isFinite(v)) {
+      measurements[k] = v
+    } else {
+      throw new HttpRequestError(400, 'invalid-measurement-value', `Measurement '${k}' must be a finite number or boolean`)
+    }
+  }
+
+  if (!Array.isArray(payload.photo_paths) || payload.photo_paths.length === 0 || payload.photo_paths.length > MAX_PHOTO_PATHS_PER_SETTLE) {
+    throw new HttpRequestError(400, 'invalid-photo-paths', `photo_paths must be an array of 1..${MAX_PHOTO_PATHS_PER_SETTLE} evidence image filenames`)
+  }
+  const seenPhotos = new Set()
+  const validatedPhotos = []
+  for (const rawPhoto of payload.photo_paths) {
+    const resolvedPhoto = validateContainedEvidencePhoto(rootReal, rawPhoto)
+    if (!seenPhotos.has(resolvedPhoto)) {
+      seenPhotos.add(resolvedPhoto)
+      validatedPhotos.push(resolvedPhoto)
+    }
+  }
+
+  const actualTimeMin = parseOptionalMetricNumber(payload.actual_time_min, 'actual_time_min')
+  const actualMassG = parseOptionalMetricNumber(payload.actual_mass_g, 'actual_mass_g')
+  const humanMinutes = parseOptionalMetricNumber(payload.human_minutes, 'human_minutes')
+
+  let recordMemoryId = null
+  if (payload.record_memory_id !== undefined && payload.record_memory_id !== null && String(payload.record_memory_id).trim() !== '') {
+    const candidate = String(payload.record_memory_id).trim()
+    if (!SAFE_MEMORY_ID_RE.test(candidate)) {
+      throw new HttpRequestError(400, 'invalid-memory-id', 'record_memory_id must match [A-Za-z0-9._-]{2,64}')
+    }
+    recordMemoryId = candidate
+  }
+
+  const metrologyScript = resolveMetrologyScript(options)
+  if (!metrologyScript || !existsSync(metrologyScript)) {
+    throw new HttpRequestError(500, 'metrology-script-unavailable', 'rwc_metrology.py is unavailable on this host')
+  }
+
+  const args = [
+    '-B',
+    metrologyScript,
+    'settle',
+    '--root',
+    rootReal,
+    '--work-order',
+    workOrderFilename,
+    '--measurements-json',
+    JSON.stringify(measurements),
+  ]
+  for (const photoAbs of validatedPhotos) {
+    args.push('--photo', photoAbs)
+  }
+  if (actualTimeMin !== null) args.push('--actual-time-min', String(actualTimeMin))
+  if (actualMassG !== null) args.push('--actual-mass-g', String(actualMassG))
+  if (humanMinutes !== null) args.push('--human-minutes', String(humanMinutes))
+  if (recordMemoryId) args.push('--record-memory-id', recordMemoryId)
+
+  let rawOut = ''
+  try {
+    rawOut = execFileSync('python3', args, {
+      encoding: 'utf8',
+      timeout: METROLOGY_TIMEOUT_MS,
+      maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+  } catch (err) {
+    // rwc_metrology.py exits 2 when verdict == REWORK, writing the valid JSON receipt to stdout.
+    if (err && err.status === 2 && typeof err.stdout === 'string' && err.stdout.trim()) {
+      rawOut = err.stdout.trim()
+    } else {
+      const stderrText = typeof err?.stderr === 'string' ? err.stderr.trim() : ''
+      const parsedErr = safeParseJson(stderrText)
+      if (parsedErr && typeof parsedErr.error === 'string') {
+        throw new HttpRequestError(
+          400,
+          sanitizeText(parsedErr.error, 64) || 'metrology-error',
+          sanitizeText(String(parsedErr.message || 'Metrology settlement rejected'), 240),
+        )
+      }
+      throw new HttpRequestError(500, 'metrology-exec-failed', 'Metrology settlement command failed')
+    }
+  }
+
+  const parsed = safeParseJson(rawOut)
+  if (!parsed || typeof parsed.verdict !== 'string') {
+    throw new HttpRequestError(500, 'metrology-invalid-output', 'Unable to parse metrology settlement receipt')
+  }
+
+  return {
+    ok: true,
+    ...sanitizeDeep(parsed),
+  }
+}
+
 /**
  * Pure read-only snapshot of RWC runtime state.
- * Never modifies runtime files, never leaks absolute filesystem paths or secrets,
- * and degrades gracefully when runtimeDir is uninitialized.
+ * Never mutates runtime files, scrubs absolute paths and secrets,
+ * and degrades gracefully when runtimeDir is ready for bootstrap.
  */
 export function readRwcRuntimeStatus(runtimeDir, options = {}) {
   const label = path.basename(runtimeDir || 'rwc-runtime') || 'rwc-runtime'
   const generatedAt = new Date().toISOString()
   const soulScript = resolveSoulScript(options)
-
-  let rootReal = null
-  try {
-    if (runtimeDir && existsSync(runtimeDir)) {
-      const st = statSync(runtimeDir)
-      if (st.isDirectory()) rootReal = realpathSync(runtimeDir)
-    }
-  } catch {
-    rootReal = null
-  }
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
 
   if (!rootReal) {
     return {
@@ -600,7 +1396,7 @@ export function readRwcRuntimeStatus(runtimeDir, options = {}) {
         schemaVersion: null,
         updatedAt: null,
         missingFiles: ['IDENTITY.local.md', 'WORLD_STATE.json', 'GOALS.json'],
-        hint: 'Initialize M0-M2 runtime state via the rwc-soul skill or rwc_soul.py bootstrap.',
+        hint: 'Run rwc_soul.py bootstrap (or the rwc-soul skill) to activate M0-M2 live telemetry.',
       },
       soul: {
         m0Present: false,
@@ -613,7 +1409,8 @@ export function readRwcRuntimeStatus(runtimeDir, options = {}) {
       pulse: null,
       goals: { updatedAt: null, total: 0, completed: 0, items: [] },
       safety: parseSafety(null),
-      workOrders: { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] },
+      workOrders: { total: 0, activeCount: 0, awaitingMetrologyCount: 0, evidencePhotos: [], items: [] },
+      calibration: { updatedAt: null, profiles: [] },
       provenMemory: { total: 0, activeCount: 0, supersededCount: 0, byKind: {}, recentActive: [] },
     }
   }
@@ -629,6 +1426,7 @@ export function readRwcRuntimeStatus(runtimeDir, options = {}) {
   const goals = parseGoals(goalsDoc)
   const safety = parseSafety(worldDoc)
   const workOrders = parseWorkOrders(rootReal)
+  const calibration = parseCalibrationSummary(rootReal)
   const provenMemory = parseProvenMemory(memRaw)
 
   const missingFiles = []
@@ -649,7 +1447,7 @@ export function readRwcRuntimeStatus(runtimeDir, options = {}) {
       schemaVersion: worldDoc?.schema_version ? sanitizeText(String(worldDoc.schema_version), 16) : null,
       updatedAt: worldDoc?.updated_at ? sanitizeText(String(worldDoc.updated_at), 40) : null,
       missingFiles,
-      hint: initialized ? null : 'Complete M0-M2 initialization via the rwc-soul skill to activate live state.',
+      hint: initialized ? null : 'Complete M0-M2 bootstrap via rwc_soul.py to activate live runtime telemetry.',
     },
     soul: {
       m0Present: m0.present,
@@ -672,6 +1470,7 @@ export function readRwcRuntimeStatus(runtimeDir, options = {}) {
     },
     safety,
     workOrders,
+    calibration,
     provenMemory,
   }
 }
@@ -688,9 +1487,103 @@ function sendJson(res, status, payload, headOnly = false) {
   res.end(JSON.stringify(payload))
 }
 
+function sendMethodNotAllowed(res, allowHeader) {
+  res.statusCode = 405
+  res.setHeader('allow', allowHeader)
+  res.setHeader('cache-control', 'no-store')
+  res.setHeader('x-content-type-options', 'nosniff')
+  res.end()
+}
+
+function readJsonBody(req, { maxBytes = MAX_JSON_BODY_BYTES, allowEmpty = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const contentLengthHeader = req.headers?.['content-length']
+    if (contentLengthHeader !== undefined) {
+      const parsedLen = Number.parseInt(String(contentLengthHeader), 10)
+      if (Number.isFinite(parsedLen) && parsedLen > maxBytes) {
+        reject(new HttpRequestError(413, 'payload-too-large', `Request body exceeds ${maxBytes} byte limit`))
+        return
+      }
+    }
+    const chunks = []
+    let totalBytes = 0
+    let settled = false
+
+    const finishReject = (err) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(err)
+    }
+    const finishResolve = (val) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(val)
+    }
+
+    const onData = (chunk) => {
+      if (settled) return
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      totalBytes += buf.byteLength
+      if (totalBytes > maxBytes) {
+        req.pause()
+        finishReject(new HttpRequestError(413, 'payload-too-large', `Request body exceeds ${maxBytes} byte limit`))
+        return
+      }
+      chunks.push(buf)
+    }
+    const onEnd = () => {
+      if (settled) return
+      const raw = Buffer.concat(chunks, totalBytes).toString('utf8').trim()
+      if (!raw) {
+        if (allowEmpty) {
+          finishResolve({})
+          return
+        }
+        finishReject(new HttpRequestError(400, 'empty-body', 'JSON object request body is required'))
+        return
+      }
+      let parsed
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        finishReject(new HttpRequestError(400, 'invalid-json', 'Malformed JSON request body'))
+        return
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        finishReject(new HttpRequestError(400, 'invalid-json-object', 'Request body must be a JSON object'))
+        return
+      }
+      finishResolve(parsed)
+    }
+    const onError = () => {
+      finishReject(new HttpRequestError(400, 'body-read-error', 'Unable to read request body'))
+    }
+    const onAborted = () => {
+      finishReject(new HttpRequestError(400, 'request-aborted', 'Request body stream aborted'))
+    }
+
+    const cleanup = () => {
+      req.off('data', onData)
+      req.off('end', onEnd)
+      req.off('error', onError)
+      req.off('aborted', onAborted)
+    }
+
+    req.on('data', onData)
+    req.on('end', onEnd)
+    req.on('error', onError)
+    req.on('aborted', onAborted)
+  })
+}
+
 export function apply(ctx, config = {}) {
   const runtimeDir = resolveRuntimeDir(config)
   const soulScript = resolveSoulScript(config)
+  const metrologyScript = resolveMetrologyScript(config)
+  const printerBridgeScript = resolvePrinterBridgeScript(config)
+  const pilotBin = resolvePilotBin(config)
   let cachedFingerprint = ''
   let cachedText = ''
 
@@ -712,7 +1605,7 @@ export function apply(ctx, config = {}) {
     retirement: 'The RWC runtime overlay has been unloaded.',
   })
 
-  // Optional web carrier: only mounts when dsh-host-webserver is loaded (zero warnings in headless profiles).
+  // Optional web carrier: mounts only when dsh-host-webserver is loaded (zero warnings in headless profiles).
   ctx.inject(['webServer'], (webCtx) => {
     webCtx.effect(
       () =>
@@ -727,11 +1620,7 @@ export function apply(ctx, config = {}) {
               return
             }
             if (req.method !== 'GET' && !isHead) {
-              res.statusCode = 405
-              res.setHeader('allow', 'GET, HEAD')
-              res.setHeader('cache-control', 'no-store')
-              res.setHeader('x-content-type-options', 'nosniff')
-              res.end()
+              sendMethodNotAllowed(res, 'GET, HEAD')
               return
             }
             try {
@@ -743,6 +1632,120 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: GET ${RWC_STATUS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_MEMORY_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_MEMORY_PATH, 'http://localhost')
+              const result = queryRwcMemory(runtimeDir, {
+                q: parsedUrl.searchParams.get('q') ?? '',
+                tags: parsedUrl.searchParams.get('tags') ?? '',
+                kind: parsedUrl.searchParams.get('kind') ?? '',
+                limit: parsedUrl.searchParams.get('limit') ?? undefined,
+              })
+              sendJson(res, 200, result, isHead)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message }, isHead)
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to query proven memory' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_MEMORY_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ESTOP_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: true })
+              if (body.reason !== undefined && typeof body.reason !== 'string') {
+                throw new HttpRequestError(400, 'invalid-reason', 'reason must be a string when provided')
+              }
+              const receipt = triggerRwcEstop(runtimeDir, {
+                reason: body.reason,
+                soulScript,
+                printerBridgeScript,
+                pilotBin,
+              })
+              sendJson(res, receipt.ok ? 200 : 500, receipt)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to process E-STOP request' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_ESTOP_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_SETTLE_METROLOGY_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const receipt = settleRwcMetrology(runtimeDir, body, {
+                soulScript,
+                metrologyScript,
+              })
+              sendJson(res, 200, receipt)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to settle metrology' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_SETTLE_METROLOGY_PATH}`,
     )
 
     for (const [routePath, assetFilename] of Object.entries(BUNDLED_ASSETS)) {
@@ -759,11 +1762,7 @@ export function apply(ctx, config = {}) {
                 return
               }
               if (req.method !== 'GET' && !isHead) {
-                res.statusCode = 405
-                res.setHeader('allow', 'GET, HEAD')
-                res.setHeader('cache-control', 'no-store')
-                res.setHeader('x-content-type-options', 'nosniff')
-                res.end()
+                sendMethodNotAllowed(res, 'GET, HEAD')
                 return
               }
               const bytes = readBundledAssetBuffer(assetFilename)

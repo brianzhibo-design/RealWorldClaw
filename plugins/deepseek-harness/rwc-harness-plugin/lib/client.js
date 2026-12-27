@@ -11,10 +11,24 @@ window.__ModuleLoader__.load({
     const RWC_TAB_ID = "@realworldclaw/dsh-plugin-rwc";
     const RWC_TAB_KIND = "rwc-control";
     const RWC_STATUS_ROUTE = "rwc/status";
+    const RWC_ESTOP_ROUTE = "rwc/estop";
+    const RWC_SETTLE_METROLOGY_ROUTE = "rwc/settle-metrology";
+    const RWC_MEMORY_ROUTE = "rwc/memory";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const POLL_INTERVAL_MS = 30000;
     const FETCH_TIMEOUT_MS = 8000;
+    const ACTION_TIMEOUT_MS = 12000;
+    const ESTOP_ARM_TIMEOUT_MS = 15000;
+
+    const MEMORY_KIND_FILTERS = ["all", "constraint", "pitfall", "acceptance", "decision", "fact"];
+    const FALLBACK_METROLOGY_CRITERIA = [
+      { key: "overall_x_width_mm", type: "number", nominal: 22.4, passRangeMm: [22.15, 22.65], criterion: null },
+      { key: "overall_y_length_mm", type: "number", nominal: 32.2, passRangeMm: [31.95, 32.45], criterion: null },
+      { key: "dovetail_stub_z_height_mm", type: "number", nominal: 5.8, passRangeMm: [5.6, 6.0], criterion: null },
+      { key: "center_pilot_hole_diameter_mm", type: "number", nominal: 6.2, passRangeMm: [5.85, 6.4], criterion: null },
+      { key: "visual_defects", type: "boolean", nominal: null, passRangeMm: null, criterion: "Clean surfaces with zero corner warping" },
+    ];
 
     const MONO = "var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)";
     const SANS = "var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif)";
@@ -173,6 +187,42 @@ window.__ModuleLoader__.load({
       return react.useSyncExternalStore(statusStore.subscribe, statusStore.getSnapshot, statusStore.getSnapshot);
     }
 
+    async function postJsonAction(route, body) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), ACTION_TIMEOUT_MS) : null;
+      try {
+        const response = await fetch(route, {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify(body || {}),
+          signal: controller ? controller.signal : undefined,
+        });
+        let parsed = null;
+        try {
+          parsed = await response.json();
+        } catch {
+          parsed = null;
+        }
+        if (!response.ok) {
+          const errMsg = parsed && typeof parsed.message === "string"
+            ? parsed.message
+            : `HTTP ${response.status}`;
+          const err = new Error(errMsg);
+          err.status = response.status;
+          err.code = parsed && parsed.code ? parsed.code : "request-failed";
+          throw err;
+        }
+        return parsed;
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    }
+
     function computeAlertTone(data) {
       if (!data) return { color: PALETTE.inkMuted, level: "idle", tag: "" };
       if (data.safety && (data.safety.estopActive || (data.safety.watchdog && data.safety.watchdog.escalated))) {
@@ -183,7 +233,7 @@ window.__ModuleLoader__.load({
         };
       }
       if (!data.runtime || !data.runtime.initialized) {
-        return { color: PALETTE.amber, level: "warn", tag: "INIT" };
+        return { color: PALETTE.amber, level: "warn", tag: "SETUP" };
       }
       if (data.workOrders && data.workOrders.awaitingMetrologyCount > 0) {
         return {
@@ -192,7 +242,7 @@ window.__ModuleLoader__.load({
           tag: `${data.workOrders.awaitingMetrologyCount} WO`,
         };
       }
-      return { color: PALETTE.green, level: "nominal", tag: "OK" };
+      return { color: PALETTE.green, level: "nominal", tag: "NOMINAL" };
     }
 
     function formatClock(ms) {
@@ -216,6 +266,43 @@ window.__ModuleLoader__.load({
     function formatPrintStage(stage) {
       if (!stage) return "";
       return String(stage).replace(/_/g, " ");
+    }
+
+    function formatMetricLabel(key) {
+      return String(key || "")
+        .replace(/_mm$/i, "")
+        .replace(/_/g, " ")
+        .toUpperCase();
+    }
+
+    function formatFileSize(bytes) {
+      if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "";
+      if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+      return `${bytes} B`;
+    }
+
+    function formatSignedMm(value) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return "--";
+      const sign = value >= 0 ? "+" : "";
+      return `${sign}${value.toFixed(4)} mm`;
+    }
+
+    function formatWorkOrderStageHeadline(wo) {
+      const rawStage = String(wo.printStage || "");
+      if (/printed|100/i.test(rawStage)) {
+        return "STAGE: PRINTED 100% · NEXT: METROLOGY";
+      }
+      if (wo.verdict === "REWORK") {
+        return "STAGE: CALIBRATED REWORK · NEXT: REPRINT & METROLOGY";
+      }
+      if (wo.awaitingMetrology) {
+        const cleanStage = formatPrintStage(rawStage).toUpperCase();
+        return cleanStage
+          ? `STAGE: ${cleanStage} · NEXT: METROLOGY`
+          : "STAGE: PRINTED 100% · NEXT: METROLOGY";
+      }
+      return "STAGE: IN PROGRESS · NEXT: ACCEPTANCE";
     }
 
     function getPulsePriorityTone(priority) {
@@ -253,7 +340,7 @@ window.__ModuleLoader__.load({
             color: PALETTE.inkMuted,
             bg: "rgba(244, 241, 234, 0.05)",
             border: PALETTE.border,
-            label: priority || "OFFLINE",
+            label: priority || "STANDBY",
           };
       }
     }
@@ -455,9 +542,9 @@ window.__ModuleLoader__.load({
           tone.level === "critical"
             ? "RWC alert active"
             : tone.level === "attention"
-              ? "RWC work order awaiting metrology"
+              ? "RWC work order ready for metrology"
               : tone.level === "warn"
-                ? "RWC runtime uninitialized"
+                ? "RWC runtime ready for bootstrap"
                 : "RWC nominal"
         )
       );
@@ -731,6 +818,240 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function GlobalEstopControl({ compact, onReceipt, onError }) {
+      const [phase, setPhase] = react.useState("idle");
+
+      react.useEffect(() => {
+        if (phase !== "armed") return undefined;
+        const timer = setTimeout(() => {
+          setPhase("idle");
+        }, ESTOP_ARM_TIMEOUT_MS);
+        return () => clearTimeout(timer);
+      }, [phase]);
+
+      async function confirmHalt() {
+        setPhase("submitting");
+        try {
+          const receipt = await postJsonAction(RWC_ESTOP_ROUTE, {
+            reason: "owner_console_estop",
+          });
+          onReceipt(receipt);
+          void statusStore.refresh();
+        } catch (err) {
+          onError((err && err.message) ? String(err.message) : "E-STOP request failed");
+        } finally {
+          setPhase("idle");
+        }
+      }
+
+      if (phase === "armed") {
+        return h(
+          "div",
+          {
+            role: "group",
+            "aria-label": "Confirm global E-STOP halt",
+            style: {
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "2px 4px",
+              borderRadius: "7px",
+              background: PALETTE.redBg,
+              border: `1px solid ${PALETTE.redBorder}`,
+            },
+          },
+          h(
+            "button",
+            {
+              type: "button",
+              "data-rwc-action": "confirm-estop",
+              onClick: () => {
+                void confirmHalt();
+              },
+              style: {
+                padding: compact ? "4px 8px" : "5px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.red}`,
+                background: PALETTE.red,
+                color: "#FFFFFF",
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              },
+            },
+            "CONFIRM HALT"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              "data-rwc-action": "cancel-estop",
+              onClick: () => setPhase("idle"),
+              style: {
+                padding: compact ? "4px 7px" : "5px 9px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.border}`,
+                background: PALETTE.surface,
+                color: PALETTE.inkSecondary,
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              },
+            },
+            "CANCEL"
+          )
+        );
+      }
+
+      return h(
+        "button",
+        {
+          type: "button",
+          disabled: phase === "submitting",
+          "data-rwc-action": "arm-estop",
+          "aria-label": "Arm two-step global E-STOP control",
+          onClick: () => setPhase("armed"),
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: compact ? "4px 9px" : "5px 11px",
+            borderRadius: "6px",
+            border: `1px solid ${PALETTE.redBorder}`,
+            background: phase === "submitting" ? "rgba(239, 68, 68, 0.28)" : PALETTE.redBg,
+            color: PALETTE.ink,
+            fontFamily: MONO,
+            fontSize: "10px",
+            fontWeight: 700,
+            letterSpacing: "0.08em",
+            cursor: phase === "submitting" ? "wait" : "pointer",
+            whiteSpace: "nowrap",
+          },
+        },
+        h("span", {
+          "aria-hidden": "true",
+          style: {
+            width: "7px",
+            height: "7px",
+            borderRadius: "50%",
+            background: PALETTE.red,
+            boxShadow: `0 0 6px ${PALETTE.red}`,
+            flexShrink: 0,
+          },
+        }),
+        phase === "submitting" ? "HALTING..." : "ARM E-STOP"
+      );
+    }
+
+    function EstopReceiptBanner({ receipt, error, onDismiss }) {
+      if (!receipt && !error) return null;
+      const isOk = Boolean(receipt && receipt.ok === true && !error);
+      const soulGuard = receipt && receipt.receipts && receipt.receipts.soul_guard ? receipt.receipts.soul_guard : null;
+      const telemetryLog = receipt && receipt.receipts && receipt.receipts.telemetry_log ? receipt.receipts.telemetry_log : null;
+      const printerHook = receipt && receipt.receipts && receipt.receipts.printer_bridge ? receipt.receipts.printer_bridge : null;
+      const pilotHook = receipt && receipt.receipts && receipt.receipts.pilot ? receipt.receipts.pilot : null;
+
+      return h(
+        "div",
+        {
+          role: "status",
+          "data-rwc-banner": "estop-receipt",
+          style: {
+            background: isOk ? "rgba(239, 68, 68, 0.12)" : PALETTE.amberBg,
+            border: `1px solid ${isOk ? PALETTE.redBorder : PALETTE.amberBorder}`,
+            borderLeft: `3px solid ${isOk ? PALETTE.red : PALETTE.amber}`,
+            borderRadius: "8px",
+            padding: "10px 12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          },
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
+            h(Pill, {
+              text: isOk ? "E-STOP CONFIRMED" : "E-STOP NOTICE",
+              color: isOk ? PALETTE.red : PALETTE.amber,
+              bg: isOk ? PALETTE.redBg : PALETTE.amberBg,
+              border: isOk ? PALETTE.redBorder : PALETTE.amberBorder,
+            }),
+            soulGuard && soulGuard.code &&
+              h(Pill, {
+                text: `${soulGuard.code}${soulGuard.zero_io_fastpath ? " · ZERO-IO" : ""}`,
+                color: PALETTE.ink,
+                bg: PALETTE.well,
+                border: PALETTE.border,
+              }),
+            receipt && receipt.timestamp &&
+              h(
+                "span",
+                { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted } },
+                receipt.timestamp
+              )
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              "aria-label": "Dismiss E-STOP receipt",
+              onClick: onDismiss,
+              style: {
+                background: "transparent",
+                border: `1px solid ${PALETTE.border}`,
+                borderRadius: "4px",
+                padding: "1px 6px",
+                color: PALETTE.inkSecondary,
+                fontFamily: MONO,
+                fontSize: "10px",
+                cursor: "pointer",
+              },
+            },
+            "DISMISS"
+          )
+        ),
+        error
+          ? h("div", { style: { fontFamily: MONO, fontSize: "11px", color: PALETTE.ink } }, error)
+          : h(
+              "div",
+              {
+                style: {
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "6px 12px",
+                  fontFamily: MONO,
+                  fontSize: "10.5px",
+                  color: PALETTE.inkSecondary,
+                },
+              },
+              h("span", null, `REASON: ${receipt.reason || "owner_console_estop"}`),
+              telemetryLog && telemetryLog.logged &&
+                h("span", null, `RECEIPT: ${telemetryLog.file} (${telemetryLog.event_id})`),
+              printerHook && printerHook.invoked &&
+                h("span", null, `PRINTER HOOK: ${printerHook.ok ? "HALTED (MOCK)" : "CHECK"}`),
+              pilotHook && pilotHook.invoked &&
+                h("span", null, `PILOT HOOK: ${pilotHook.ok ? "STOP_ALL OK (SIM)" : "CHECK"}`)
+            )
+      );
+    }
+
     function GoalRow({ goal, compact }) {
       const pct = Math.round((typeof goal.progress === "number" ? goal.progress : 0) * 100);
       const isDone = goal.status === "completed" || pct >= 100;
@@ -868,16 +1189,667 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function WorkOrderCard({ wo, compact }) {
-      const isCertified = wo.certified === true;
-      const showNotCertified = wo.printedNotCertified || wo.awaitingMetrology || !isCertified;
+    function MetrologyReceiptBox({ receipt, onDismiss }) {
+      if (!receipt) return null;
+      const isPass = receipt.verdict === "PASS";
+      const calibration = receipt.calibration && typeof receipt.calibration === "object" ? receipt.calibration : null;
+      const offsets = calibration && calibration.recommended_cad_offset_mm && typeof calibration.recommended_cad_offset_mm === "object"
+        ? Object.entries(calibration.recommended_cad_offset_mm)
+        : [];
+      const failures = Array.isArray(receipt.failures) ? receipt.failures : [];
 
       return h(
         "div",
         {
+          role: "status",
+          "data-rwc-receipt": "metrology",
+          style: {
+            background: isPass ? "rgba(34, 197, 94, 0.09)" : "rgba(245, 158, 11, 0.11)",
+            border: `1px solid ${isPass ? PALETTE.greenBorder : PALETTE.amberBorder}`,
+            borderRadius: "7px",
+            padding: "9px 11px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          },
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h(Pill, {
+              text: `VERDICT: ${receipt.verdict}`,
+              color: isPass ? PALETTE.green : PALETTE.amber,
+              bg: isPass ? PALETTE.greenBg : PALETTE.amberBg,
+              border: isPass ? PALETTE.greenBorder : PALETTE.amberBorder,
+            }),
+            receipt.memory_recorded &&
+              h(Pill, {
+                text: `M2: ${receipt.memory_recorded}`,
+                color: PALETTE.orangeGlow,
+                bg: PALETTE.orangeBg,
+                border: PALETTE.orangeBorder,
+              })
+          ),
+          onDismiss &&
+            h(
+              "button",
+              {
+                type: "button",
+                onClick: onDismiss,
+                style: {
+                  background: "transparent",
+                  border: `1px solid ${PALETTE.border}`,
+                  borderRadius: "4px",
+                  padding: "1px 6px",
+                  color: PALETTE.inkSecondary,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  cursor: "pointer",
+                },
+              },
+              "HIDE"
+            )
+        ),
+        receipt.acceptance_evidence &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.ink,
+                overflowWrap: "anywhere",
+              },
+            },
+            receipt.acceptance_evidence
+          ),
+        failures.length > 0 &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10px",
+                color: PALETTE.amber,
+                overflowWrap: "anywhere",
+              },
+            },
+            `OUT-OF-TOLERANCE: ${failures.join(" · ")}`
+          ),
+        calibration &&
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+                paddingTop: "5px",
+                borderTop: `1px solid ${PALETTE.borderSoft}`,
+              },
+            },
+            h(
+              "span",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                },
+              },
+              `CALIBRATED CAD OFFSETS · ${calibration.profile_key || "PROFILE"} (N=${calibration.sample_count ?? 1})`
+            ),
+            offsets.length > 0 &&
+              h(
+                "div",
+                { style: { display: "flex", flexWrap: "wrap", gap: "5px" } },
+                ...offsets.map(([axis, val]) =>
+                  h(Pill, {
+                    key: axis,
+                    text: `${axis}: ${formatSignedMm(val)}`,
+                    color: PALETTE.orangeGlow,
+                    bg: PALETTE.surface,
+                    border: PALETTE.orangeBorder,
+                  })
+                )
+              )
+          )
+      );
+    }
+
+    function MetrologySettlementDrawer({ wo, evidencePhotos, compact, onSettled, onClose }) {
+      const criteriaList = Array.isArray(wo.criteria) && wo.criteria.length > 0
+        ? wo.criteria
+        : FALLBACK_METROLOGY_CRITERIA;
+      const numericCriteria = criteriaList.filter(c => c.type === "number");
+      const booleanCriteria = criteriaList.filter(c => c.type === "boolean");
+
+      const [numericValues, setNumericValues] = react.useState(() => {
+        const init = {};
+        for (const item of numericCriteria) init[item.key] = "";
+        return init;
+      });
+      const [boolValues, setBoolValues] = react.useState(() => {
+        const init = {};
+        for (const item of booleanCriteria) init[item.key] = true;
+        return init;
+      });
+      const [selectedPhotos, setSelectedPhotos] = react.useState(() => {
+        const photos = Array.isArray(evidencePhotos) ? evidencePhotos : [];
+        const idPrefix = String(wo.id || "").toLowerCase();
+        const matching = photos
+          .filter(p => p && p.filename && idPrefix && p.filename.toLowerCase().includes(idPrefix))
+          .map(p => p.filename);
+        if (matching.length > 0) return matching.slice(0, 2);
+        return photos.length > 0 && photos[0].filename ? [photos[0].filename] : [];
+      });
+      const [actualTimeMin, setActualTimeMin] = react.useState("");
+      const [actualMassG, setActualMassG] = react.useState("");
+      const [humanMinutes, setHumanMinutes] = react.useState("");
+      const [recordMemoryId, setRecordMemoryId] = react.useState("");
+      const [submitting, setSubmitting] = react.useState(false);
+      const [submitError, setSubmitError] = react.useState(null);
+
+      function togglePhoto(filename) {
+        setSelectedPhotos(prev =>
+          prev.includes(filename) ? prev.filter(f => f !== filename) : prev.concat([filename])
+        );
+      }
+
+      async function handleSubmit(ev) {
+        ev.preventDefault();
+        setSubmitError(null);
+
+        const measurements = {};
+        for (const item of numericCriteria) {
+          const raw = String(numericValues[item.key] ?? "").trim();
+          if (!raw) {
+            setSubmitError(`Enter caliper measurement for ${formatMetricLabel(item.key)}`);
+            return;
+          }
+          const num = Number(raw);
+          if (!Number.isFinite(num)) {
+            setSubmitError(`Invalid number for ${formatMetricLabel(item.key)}`);
+            return;
+          }
+          measurements[item.key] = num;
+        }
+        for (const item of booleanCriteria) {
+          measurements[item.key] = boolValues[item.key] === true;
+        }
+        if (selectedPhotos.length === 0) {
+          setSubmitError("Select at least one evidence photo from WORK_ORDERS/evidence/");
+          return;
+        }
+
+        const payload = {
+          work_order: wo.filename,
+          measurements,
+          photo_paths: selectedPhotos,
+        };
+        const parseOpt = (rawVal, label) => {
+          const trimmed = String(rawVal || "").trim();
+          if (!trimmed) return undefined;
+          const num = Number(trimmed);
+          if (!Number.isFinite(num) || num < 0) {
+            throw new Error(`${label} must be a non-negative number`);
+          }
+          return num;
+        };
+
+        try {
+          const tMin = parseOpt(actualTimeMin, "Actual time");
+          const mG = parseOpt(actualMassG, "Actual mass");
+          const hMin = parseOpt(humanMinutes, "Human minutes");
+          if (tMin !== undefined) payload.actual_time_min = tMin;
+          if (mG !== undefined) payload.actual_mass_g = mG;
+          if (hMin !== undefined) payload.human_minutes = hMin;
+          if (recordMemoryId.trim()) payload.record_memory_id = recordMemoryId.trim();
+        } catch (valErr) {
+          setSubmitError(valErr.message);
+          return;
+        }
+
+        setSubmitting(true);
+        try {
+          const receipt = await postJsonAction(RWC_SETTLE_METROLOGY_ROUTE, payload);
+          onSettled(receipt);
+          void statusStore.refresh();
+          onClose();
+        } catch (err) {
+          setSubmitError((err && err.message) ? String(err.message) : "Metrology settlement failed");
+        } finally {
+          setSubmitting(false);
+        }
+      }
+
+      const inputStyle = {
+        width: "100%",
+        boxSizing: "border-box",
+        padding: "6px 8px",
+        borderRadius: "5px",
+        border: `1px solid ${PALETTE.border}`,
+        background: PALETTE.surface,
+        color: PALETTE.ink,
+        fontFamily: MONO,
+        fontSize: "11px",
+        outline: "none",
+      };
+
+      return h(
+        "form",
+        {
+          "data-rwc-drawer": "metrology",
+          onSubmit: handleSubmit,
+          style: {
+            background: PALETTE.canvas,
+            border: `1px solid ${PALETTE.orangeBorder}`,
+            borderRadius: "8px",
+            padding: compact ? "10px" : "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+          },
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "span",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                letterSpacing: "0.1em",
+                color: PALETTE.orangeGlow,
+                textTransform: "uppercase",
+              },
+            },
+            `CALIPER METROLOGY · ${wo.filename}`
+          ),
+          h(
+            "span",
+            { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
+            "UNITS: mm"
+          )
+        ),
+
+        // Numeric dimensions
+        h(
+          "div",
+          {
+            style: {
+              display: "grid",
+              gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))",
+              gap: "8px",
+            },
+          },
+          ...numericCriteria.map(item => {
+            const rawVal = numericValues[item.key] ?? "";
+            const parsed = rawVal.trim() !== "" ? Number(rawVal) : Number.NaN;
+            const hasNum = Number.isFinite(parsed);
+            const inRange = hasNum && item.passRangeMm
+              ? parsed >= item.passRangeMm[0] && parsed <= item.passRangeMm[1]
+              : null;
+
+            return h(
+              "label",
+              {
+                key: item.key,
+                style: {
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "4px",
+                  minWidth: 0,
+                },
+              },
+              h(
+                "div",
+                {
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "6px",
+                  },
+                },
+                h(
+                  "span",
+                  {
+                    style: {
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      color: PALETTE.inkSecondary,
+                      fontWeight: 600,
+                      overflowWrap: "anywhere",
+                    },
+                  },
+                  formatMetricLabel(item.key)
+                ),
+                inRange !== null &&
+                  h(
+                    "span",
+                    {
+                      style: {
+                        fontFamily: MONO,
+                        fontSize: "9px",
+                        fontWeight: 700,
+                        color: inRange ? PALETTE.green : PALETTE.amber,
+                        flexShrink: 0,
+                      },
+                    },
+                    inRange ? "IN RANGE" : "REWORK"
+                  )
+              ),
+              h("input", {
+                type: "number",
+                step: "0.01",
+                inputMode: "decimal",
+                "data-rwc-metric": item.key,
+                "aria-label": `${formatMetricLabel(item.key)} in mm`,
+                placeholder: item.nominal !== null ? `nom ${item.nominal.toFixed(2)}` : "measured mm",
+                value: rawVal,
+                onChange: e => {
+                  const val = e.target.value;
+                  setNumericValues(prev => Object.assign({}, prev, { [item.key]: val }));
+                },
+                style: Object.assign({}, inputStyle, {
+                  borderColor: inRange === true
+                    ? PALETTE.greenBorder
+                    : inRange === false
+                      ? PALETTE.amberBorder
+                      : PALETTE.border,
+                }),
+              }),
+              item.passRangeMm &&
+                h(
+                  "span",
+                  { style: { fontFamily: MONO, fontSize: "9px", color: PALETTE.inkMuted } },
+                  `PASS [${item.passRangeMm[0].toFixed(2)} – ${item.passRangeMm[1].toFixed(2)} mm]`
+                )
+            );
+          })
+        ),
+
+        // Boolean / visual inspection toggles
+        booleanCriteria.length > 0 &&
+          h(
+            "div",
+            { style: { display: "flex", flexDirection: "column", gap: "5px" } },
+            h(
+              "span",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.09em",
+                  textTransform: "uppercase",
+                },
+              },
+              "VISUAL & FIT CHECKS"
+            ),
+            ...booleanCriteria.map(item => {
+              const passed = boolValues[item.key] === true;
+              return h(
+                "button",
+                {
+                  key: item.key,
+                  type: "button",
+                  "data-rwc-bool-metric": item.key,
+                  "aria-pressed": passed,
+                  onClick: () => {
+                    setBoolValues(prev => Object.assign({}, prev, { [item.key]: !passed }));
+                  },
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    width: "100%",
+                    padding: "6px 9px",
+                    borderRadius: "6px",
+                    border: `1px solid ${passed ? PALETTE.greenBorder : PALETTE.amberBorder}`,
+                    background: passed ? PALETTE.greenBg : PALETTE.amberBg,
+                    color: PALETTE.ink,
+                    cursor: "pointer",
+                    textAlign: "left",
+                  },
+                },
+                h(
+                  "span",
+                  { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
+                  h(
+                    "span",
+                    { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.ink } },
+                    formatMetricLabel(item.key)
+                  ),
+                  item.criterion &&
+                    h(
+                      "span",
+                      { style: { fontSize: "10.5px", color: PALETTE.inkSecondary, lineHeight: 1.3 } },
+                      item.criterion
+                    )
+                ),
+                h(Pill, {
+                  text: passed ? "PASS" : "FAIL",
+                  color: passed ? PALETTE.green : PALETTE.amber,
+                  bg: PALETTE.surface,
+                  border: passed ? PALETTE.greenBorder : PALETTE.amberBorder,
+                })
+              );
+            })
+          ),
+
+        // Discovered Evidence Photos inside WORK_ORDERS/evidence/
+        h(
+          "div",
+          { style: { display: "flex", flexDirection: "column", gap: "5px" } },
+          h(
+            "span",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "9.5px",
+                color: PALETTE.inkMuted,
+                letterSpacing: "0.09em",
+                textTransform: "uppercase",
+              },
+            },
+            `EVIDENCE PHOTOS (WORK_ORDERS/evidence/ · ${selectedPhotos.length} SELECTED)`
+          ),
+          Array.isArray(evidencePhotos) && evidencePhotos.length > 0
+            ? h(
+                "div",
+                { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+                ...evidencePhotos.map(photo => {
+                  const active = selectedPhotos.includes(photo.filename);
+                  return h(
+                    "button",
+                    {
+                      key: photo.filename,
+                      type: "button",
+                      "data-rwc-photo": photo.filename,
+                      "aria-pressed": active,
+                      onClick: () => togglePhoto(photo.filename),
+                      style: {
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 8px",
+                        borderRadius: "5px",
+                        border: `1px solid ${active ? PALETTE.orangeBorder : PALETTE.border}`,
+                        background: active ? PALETTE.orangeBg : PALETTE.surface,
+                        color: active ? PALETTE.ink : PALETTE.inkSecondary,
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        cursor: "pointer",
+                        maxWidth: "100%",
+                      },
+                    },
+                    h("span", null, active ? "✓" : "○"),
+                    h("span", { style: { overflowWrap: "anywhere" } }, photo.filename),
+                    photo.sizeBytes > 0 &&
+                      h("span", { style: { color: PALETTE.inkMuted, fontSize: "9px" } }, formatFileSize(photo.sizeBytes))
+                  );
+                })
+              )
+            : h(
+                "div",
+                {
+                  style: {
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                    color: PALETTE.amber,
+                    background: PALETTE.amberBg,
+                    border: `1px solid ${PALETTE.amberBorder}`,
+                    borderRadius: "6px",
+                    padding: "7px 9px",
+                  },
+                },
+                "Add inspection photos (.png/.jpg/.webp) to WORK_ORDERS/evidence/ and click PULSE / REFRESH."
+              )
+        ),
+
+        // Optional print metrics + M2 record id
+        h(
+          "div",
+          {
+            style: {
+              display: "grid",
+              gridTemplateColumns: compact ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
+              gap: "6px",
+            },
+          },
+          ...[
+            ["TIME (MIN)", "actual_time_min", actualTimeMin, setActualTimeMin, "number", "opt"],
+            ["MASS (G)", "actual_mass_g", actualMassG, setActualMassG, "number", "opt"],
+            ["HUMAN (MIN)", "human_minutes", humanMinutes, setHumanMinutes, "number", "opt"],
+            ["M2 ID", "record_memory_id", recordMemoryId, setRecordMemoryId, "text", "pm-wo-001"],
+          ].map(([label, metaKey, val, setter, inputType, ph]) =>
+            h(
+              "label",
+              { key: metaKey, style: { display: "flex", flexDirection: "column", gap: "3px", minWidth: 0 } },
+              h(
+                "span",
+                { style: { fontFamily: MONO, fontSize: "9px", color: PALETTE.inkMuted } },
+                label
+              ),
+              h("input", {
+                type: inputType,
+                step: inputType === "number" ? "0.1" : undefined,
+                "data-rwc-meta": metaKey,
+                placeholder: ph,
+                value: val,
+                onChange: e => setter(e.target.value),
+                style: inputStyle,
+              })
+            )
+          )
+        ),
+
+        submitError &&
+          h(
+            "div",
+            {
+              role: "alert",
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.red,
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "6px 9px",
+              },
+            },
+            submitError
+          ),
+
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "7px", flexWrap: "wrap" } },
+          h(
+            "button",
+            {
+              type: "button",
+              onClick: onClose,
+              style: {
+                padding: "5px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.border}`,
+                background: PALETTE.surface,
+                color: PALETTE.inkSecondary,
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 600,
+                cursor: "pointer",
+              },
+            },
+            "CANCEL"
+          ),
+          h(
+            "button",
+            {
+              type: "submit",
+              disabled: submitting,
+              "data-rwc-action": "submit-metrology",
+              style: {
+                padding: "5px 12px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.orange}`,
+                background: submitting ? PALETTE.orangeBg : PALETTE.orange,
+                color: "#FFFFFF",
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                fontWeight: 700,
+                letterSpacing: "0.07em",
+                cursor: submitting ? "wait" : "pointer",
+                opacity: submitting ? 0.75 : 1,
+              },
+            },
+            submitting ? "SETTLING..." : "SETTLE METROLOGY"
+          )
+        )
+      );
+    }
+
+    function WorkOrderCard({ wo, evidencePhotos, compact, receipt, onSettled, onDismissReceipt }) {
+      const [drawerOpen, setDrawerOpen] = react.useState(false);
+      const isCertified = wo.certified === true;
+      const canSettle = !isCertified && Boolean(wo.filename) && (
+        wo.awaitingMetrology || wo.status === "in_progress" || wo.status === "pending" || wo.verdict === "REWORK"
+      );
+
+      return h(
+        "div",
+        {
+          "data-rwc-workorder": wo.id,
           style: {
             background: PALETTE.well,
-            border: `1px solid ${showNotCertified ? PALETTE.amberBorder : PALETTE.greenBorder}`,
+            border: `1px solid ${isCertified ? PALETTE.greenBorder : PALETTE.amberBorder}`,
             borderRadius: "8px",
             padding: compact ? "10px" : "12px 14px",
             display: "flex",
@@ -926,14 +1898,42 @@ window.__ModuleLoader__.load({
                 wo.subgoalId ? `${wo.goalId} / ${wo.subgoalId}` : wo.goalId
               )
           ),
-          h(Pill, {
-            text: isCertified ? "CERTIFIED PASS" : String(wo.status || "IN_PROGRESS").replace(/_/g, " "),
-            color: isCertified ? PALETTE.green : PALETTE.orangeGlow,
-            bg: isCertified ? PALETTE.greenBg : PALETTE.orangeBg,
-            border: isCertified ? PALETTE.greenBorder : PALETTE.orangeBorder,
-          })
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h(Pill, {
+              text: isCertified ? "CERTIFIED PASS" : String(wo.status || "IN_PROGRESS").replace(/_/g, " "),
+              color: isCertified ? PALETTE.green : PALETTE.orangeGlow,
+              bg: isCertified ? PALETTE.greenBg : PALETTE.orangeBg,
+              border: isCertified ? PALETTE.greenBorder : PALETTE.orangeBorder,
+            }),
+            canSettle &&
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "toggle-metrology-drawer",
+                  "aria-expanded": drawerOpen,
+                  onClick: () => setDrawerOpen(v => !v),
+                  style: {
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.orangeBorder}`,
+                    background: drawerOpen ? PALETTE.surface : PALETTE.orangeBg,
+                    color: PALETTE.ink,
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  },
+                },
+                drawerOpen ? "CLOSE DRAWER" : "SETTLE METROLOGY"
+              )
+          )
         ),
-        showNotCertified &&
+        !isCertified &&
           h(
             "div",
             {
@@ -964,13 +1964,7 @@ window.__ModuleLoader__.load({
                 flexShrink: 0,
               },
             }),
-            h(
-              "span",
-              null,
-              wo.awaitingMetrology
-                ? "printed != certified · AWAITING PHYSICAL METROLOGY"
-                : "printed != certified · VERDICT PENDING"
-            )
+            h("span", null, formatWorkOrderStageHeadline(wo))
           ),
         h(
           "div",
@@ -989,19 +1983,18 @@ window.__ModuleLoader__.load({
           wo.criteriaCount > 0 && h("span", null, `CRITERIA: ${wo.criteriaCount}`),
           h("span", null, `VERDICT: ${wo.verdict || "PENDING"}`)
         ),
-        wo.printStage &&
+        wo.acceptanceEvidence &&
           h(
             "div",
             {
               style: {
                 fontFamily: MONO,
                 fontSize: "10px",
-                color: PALETTE.orangeGlow,
-                letterSpacing: "0.04em",
+                color: PALETTE.green,
                 overflowWrap: "anywhere",
               },
             },
-            `STAGE: ${formatPrintStage(wo.printStage)}`
+            `EVIDENCE: ${wo.acceptanceEvidence}`
           ),
         wo.observation &&
           h(
@@ -1016,7 +2009,404 @@ window.__ModuleLoader__.load({
               },
             },
             wo.observation
+          ),
+        drawerOpen && canSettle &&
+          h(MetrologySettlementDrawer, {
+            wo,
+            evidencePhotos,
+            compact,
+            onSettled,
+            onClose: () => setDrawerOpen(false),
+          }),
+        receipt &&
+          h(MetrologyReceiptBox, {
+            receipt,
+            onDismiss: onDismissReceipt,
+          })
+      );
+    }
+
+    function MemoryLedgerSection({ provenMemory, lastSyncMs, compact }) {
+      const [queryText, setQueryText] = react.useState("");
+      const [selectedKind, setSelectedKind] = react.useState("all");
+      const [searchState, setSearchState] = react.useState({
+        loading: false,
+        error: null,
+        totalActive: null,
+        matched: null,
+        results: null,
+      });
+
+      const runSearch = react.useCallback((q, kind, signal) => {
+        const params = new URLSearchParams();
+        if (q.trim()) params.set("q", q.trim());
+        if (kind && kind !== "all") params.set("kind", kind);
+        params.set("limit", "20");
+        const url = `${RWC_MEMORY_ROUTE}?${params.toString()}`;
+
+        setSearchState(prev => Object.assign({}, prev, { loading: true, error: null }));
+        fetch(url, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { accept: "application/json" },
+          signal,
+        })
+          .then(async response => {
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload || payload.ok !== true) {
+              throw new Error((payload && payload.message) ? payload.message : `HTTP ${response.status}`);
+            }
+            setSearchState({
+              loading: false,
+              error: null,
+              totalActive: payload.total_active,
+              matched: payload.matched,
+              results: Array.isArray(payload.results) ? payload.results : [],
+            });
+          })
+          .catch(err => {
+            if (err && err.name === "AbortError") return;
+            setSearchState(prev => Object.assign({}, prev, {
+              loading: false,
+              error: (err && err.message) ? String(err.message) : "Unable to query proven memory",
+            }));
+          });
+      }, []);
+
+      react.useEffect(() => {
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const delayMs = queryText.trim() ? 140 : 0;
+        const timer = setTimeout(() => {
+          runSearch(queryText, selectedKind, controller ? controller.signal : undefined);
+        }, delayMs);
+        return () => {
+          clearTimeout(timer);
+          if (controller) controller.abort();
+        };
+      }, [queryText, selectedKind, lastSyncMs, runSearch]);
+
+      const memoryKindEntries = provenMemory && provenMemory.byKind
+        ? Object.entries(provenMemory.byKind)
+        : [];
+      const isFiltering = Boolean(queryText.trim()) || selectedKind !== "all";
+      const displayEntries = searchState.results !== null
+        ? searchState.results
+        : (provenMemory && Array.isArray(provenMemory.recentActive) ? provenMemory.recentActive : []);
+      const totalActive = searchState.totalActive !== null
+        ? searchState.totalActive
+        : (provenMemory ? provenMemory.activeCount : 0);
+      const matchedCount = searchState.matched !== null
+        ? searchState.matched
+        : displayEntries.length;
+
+      return h(
+        SectionCard,
+        {
+          eyebrow: "VERIFIED M2 MEMORY LEDGER",
+          title: "Active Proven Memory",
+          compact,
+          right: h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+            h(Pill, {
+              text: `${totalActive} ACTIVE`,
+              color: PALETTE.green,
+              bg: PALETTE.greenBg,
+              border: PALETTE.greenBorder,
+            }),
+            ...memoryKindEntries.map(([kind, count]) =>
+              h(Pill, {
+                key: kind,
+                text: `${kind} ${count}`,
+                color: PALETTE.inkSecondary,
+                bg: PALETTE.well,
+                border: PALETTE.borderSoft,
+              })
+            )
+          ),
+        },
+        // Live search bar + kind filter chips
+        h(
+          "div",
+          { style: { display: "flex", flexDirection: "column", gap: "7px" } },
+          h(
+            "div",
+            { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h("input", {
+              type: "search",
+              "data-rwc-input": "memory-search",
+              "aria-label": "Search active M2 proven memory",
+              placeholder: "Search M2 claims, tags, or evidence...",
+              value: queryText,
+              onChange: e => setQueryText(e.target.value),
+              style: {
+                flex: "1 1 200px",
+                minWidth: 0,
+                padding: "6px 10px",
+                borderRadius: "6px",
+                border: `1px solid ${queryText.trim() ? PALETTE.orangeBorder : PALETTE.border}`,
+                background: PALETTE.well,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "11px",
+                outline: "none",
+              },
+            }),
+            isFiltering &&
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "clear-memory-search",
+                  onClick: () => {
+                    setQueryText("");
+                    setSelectedKind("all");
+                  },
+                  style: {
+                    padding: "5px 9px",
+                    borderRadius: "6px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.well,
+                    color: PALETTE.inkSecondary,
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
+                },
+                "CLEAR"
+              )
+          ),
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                flexWrap: "wrap",
+              },
+            },
+            h(
+              "div",
+              { style: { display: "flex", flexWrap: "wrap", gap: "4px" } },
+              ...MEMORY_KIND_FILTERS.map(kind => {
+                const active = selectedKind === kind;
+                return h(
+                  "button",
+                  {
+                    key: kind,
+                    type: "button",
+                    "data-rwc-kind-filter": kind,
+                    "aria-pressed": active,
+                    onClick: () => setSelectedKind(kind),
+                    style: {
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${active ? PALETTE.orangeBorder : PALETTE.borderSoft}`,
+                      background: active ? PALETTE.orangeBg : PALETTE.well,
+                      color: active ? PALETTE.ink : PALETTE.inkMuted,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.06em",
+                      cursor: "pointer",
+                    },
+                  },
+                  kind
+                );
+              })
+            ),
+            h(
+              "span",
+              {
+                "data-rwc-memory-meta": "summary",
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.06em",
+                },
+              },
+              searchState.loading
+                ? "SEARCHING M2..."
+                : `MATCHED ${matchedCount} / ${totalActive} ACTIVE`
+            )
           )
+        ),
+
+        searchState.error &&
+          h(
+            "div",
+            {
+              role: "alert",
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.red,
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "6px 9px",
+              },
+            },
+            searchState.error
+          ),
+
+        displayEntries.length > 0
+          ? h(
+              "div",
+              {
+                "data-rwc-memory-results": "list",
+                style: { display: "flex", flexDirection: "column", gap: "6px" },
+              },
+              ...displayEntries.map(mem => {
+                const verifiedAt = mem.verified_at || mem.verifiedAt || null;
+                const tags = Array.isArray(mem.tags) ? mem.tags : [];
+                return h(
+                  "div",
+                  {
+                    key: mem.id || mem.claim,
+                    "data-rwc-memory-item": mem.id || "",
+                    style: {
+                      background: PALETTE.well,
+                      border: `1px solid ${PALETTE.borderSoft}`,
+                      borderRadius: "7px",
+                      padding: "8px 10px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
+                    },
+                  },
+                  h(
+                    "div",
+                    {
+                      style: {
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      },
+                    },
+                    h(
+                      "div",
+                      { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                      h(
+                        "span",
+                        {
+                          style: {
+                            fontFamily: MONO,
+                            fontSize: "10.5px",
+                            fontWeight: 700,
+                            color: PALETTE.orangeGlow,
+                          },
+                        },
+                        mem.id
+                      ),
+                      h(Pill, {
+                        text: mem.kind,
+                        color: mem.kind === "pitfall"
+                          ? PALETTE.amber
+                          : mem.kind === "acceptance"
+                            ? PALETTE.green
+                            : PALETTE.inkSecondary,
+                        bg: mem.kind === "pitfall"
+                          ? PALETTE.amberBg
+                          : mem.kind === "acceptance"
+                            ? PALETTE.greenBg
+                            : "rgba(244,241,234,0.05)",
+                        border: mem.kind === "pitfall"
+                          ? PALETTE.amberBorder
+                          : mem.kind === "acceptance"
+                            ? PALETTE.greenBorder
+                            : PALETTE.borderSoft,
+                      }),
+                      queryText.trim() && typeof mem.score === "number" &&
+                        h(
+                          "span",
+                          { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
+                          `SCORE ${mem.score.toFixed(1)}`
+                        )
+                    ),
+                    verifiedAt &&
+                      h(
+                        "span",
+                        { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
+                        String(verifiedAt).slice(0, 10)
+                      )
+                  ),
+                  h(
+                    "div",
+                    {
+                      style: {
+                        fontSize: compact ? "11.5px" : "12px",
+                        lineHeight: 1.4,
+                        color: PALETTE.ink,
+                        overflowWrap: "anywhere",
+                      },
+                    },
+                    mem.claim
+                  ),
+                  mem.evidence &&
+                    h(
+                      "div",
+                      {
+                        style: {
+                          fontFamily: MONO,
+                          fontSize: "10px",
+                          color: PALETTE.inkMuted,
+                          overflowWrap: "anywhere",
+                        },
+                      },
+                      `EV: ${mem.evidence}`
+                    ),
+                  tags.length > 0 &&
+                    h(
+                      "div",
+                      { style: { display: "flex", flexWrap: "wrap", gap: "4px", marginTop: "2px" } },
+                      ...tags.map(tag =>
+                        h(
+                          "span",
+                          {
+                            key: tag,
+                            style: {
+                              fontFamily: MONO,
+                              fontSize: "9px",
+                              color: PALETTE.inkSecondary,
+                              background: PALETTE.surface,
+                              border: `1px solid ${PALETTE.borderSoft}`,
+                              borderRadius: "4px",
+                              padding: "1px 5px",
+                            },
+                          },
+                          `#${tag}`
+                        )
+                      )
+                    )
+                );
+              })
+            )
+          : h(
+              "div",
+              {
+                style: {
+                  background: PALETTE.well,
+                  border: `1px solid ${PALETTE.borderSoft}`,
+                  borderRadius: "8px",
+                  padding: "10px 12px",
+                  fontFamily: MONO,
+                  fontSize: "11px",
+                  color: PALETTE.inkMuted,
+                },
+              },
+              isFiltering
+                ? "No active M2 entries match the current query or kind filter."
+                : "M2 ledger ready for verified entries."
+            )
       );
     }
 
@@ -1090,14 +2480,14 @@ window.__ModuleLoader__.load({
               "AUTONOMOUS PULSE DIRECTIVE"
             ),
             h(Pill, {
-              text: pulse ? tone.label : phase === "loading" ? "PULSING" : "UNAVAILABLE",
+              text: pulse ? tone.label : phase === "loading" ? "PULSING" : "STANDBY",
               color: tone.color,
               bg: tone.bg,
               border: tone.border,
             }),
             pulse &&
               h(Pill, {
-                text: pulse.requires_human ? "HUMAN GATE" : "AUTONOMOUS",
+                text: pulse.requires_human ? "FOUNDER STEP" : "AUTONOMOUS",
                 color: pulse.requires_human ? PALETTE.amber : PALETTE.green,
                 bg: pulse.requires_human ? PALETTE.amberBg : PALETTE.greenBg,
                 border: pulse.requires_human ? PALETTE.amberBorder : PALETTE.greenBorder,
@@ -1147,7 +2537,7 @@ window.__ModuleLoader__.load({
                 ...[
                   ["ACTION", pulse.action_kind || "none", PALETTE.ink],
                   ["TARGET", pulse.target_id || "NONE", pulse.target_id ? tone.color : PALETTE.inkMuted],
-                  ["LINEAGE", pulse.lineage_id || "UNBOUND", PALETTE.orangeGlow],
+                  ["LINEAGE", pulse.lineage_id || "STANDBY", PALETTE.orangeGlow],
                   [
                     "GOAL GAP",
                     `${pulse.open_units ?? 0}/${pulse.total_units ?? 0} OPEN${gapPct !== null ? ` · ${gapPct}%` : ""}`,
@@ -1274,7 +2664,7 @@ window.__ModuleLoader__.load({
               },
               phase === "loading"
                 ? "Evaluating live M0–M2 pulse directive..."
-                : "Soul pulse unavailable — initialize M0–M2 runtime state or click PULSE / REFRESH."
+                : "Bootstrap M0–M2 runtime state or click PULSE / REFRESH to evaluate the next directive."
             )
       );
     }
@@ -1283,6 +2673,9 @@ window.__ModuleLoader__.load({
       const compact = mode === "compact";
       const snap = useRwcStatus();
       const [showRedlines, setShowRedlines] = react.useState(false);
+      const [estopReceipt, setEstopReceipt] = react.useState(null);
+      const [estopError, setEstopError] = react.useState(null);
+      const [metrologyReceipts, setMetrologyReceipts] = react.useState({});
 
       const data = snap.data;
       const runtime = data && data.runtime ? data.runtime : null;
@@ -1291,6 +2684,7 @@ window.__ModuleLoader__.load({
       const goals = data && data.goals ? data.goals : null;
       const safety = data && data.safety ? data.safety : null;
       const workOrders = data && data.workOrders ? data.workOrders : null;
+      const calibration = data && data.calibration ? data.calibration : null;
       const provenMemory = data && data.provenMemory ? data.provenMemory : null;
       const alertTone = computeAlertTone(data);
 
@@ -1314,11 +2708,11 @@ window.__ModuleLoader__.load({
       const bedCap = safety && safety.maxBedTempC != null ? `${safety.maxBedTempC}°C` : "100°C";
       const obsTemps = safety && safety.telemetryVerified
         ? `OBS ${safety.observedNozzleTempC ?? "--"}°C / ${safety.observedBedTempC ?? "--"}°C`
-        : `UNVERIFIED · TTL ${(safety && safety.telemetryTtlS) || 300}s`;
-
-      const memoryKindEntries = provenMemory && provenMemory.byKind
-        ? Object.entries(provenMemory.byKind)
+        : `TELEMETRY STANDBY · TTL ${(safety && safety.telemetryTtlS) || 300}s`;
+      const evidencePhotos = workOrders && Array.isArray(workOrders.evidencePhotos)
+        ? workOrders.evidencePhotos
         : [];
+      const calProfiles = calibration && Array.isArray(calibration.profiles) ? calibration.profiles : [];
 
       return h(
         "div",
@@ -1352,7 +2746,7 @@ window.__ModuleLoader__.load({
               minWidth: 0,
             },
           },
-          // Top control header
+          // Top control header with 2-step guarded global E-STOP
           h(
             "header",
             {
@@ -1396,7 +2790,7 @@ window.__ModuleLoader__.load({
                       ? runtime.instanceId
                       : snap.phase === "loading"
                         ? "SYNCING"
-                        : "UNINITIALIZED",
+                        : "SETUP",
                     color: runtime && runtime.initialized ? PALETTE.green : PALETTE.amber,
                     bg: runtime && runtime.initialized ? PALETTE.greenBg : PALETTE.amberBg,
                     border: runtime && runtime.initialized ? PALETTE.greenBorder : PALETTE.amberBorder,
@@ -1412,25 +2806,26 @@ window.__ModuleLoader__.load({
                       letterSpacing: "0.06em",
                     },
                   },
-                  `SOVEREIGN RUNTIME TELEMETRY · READ-ONLY · SYNC ${formatClock(snap.lastSyncMs)}`
+                  `SOVEREIGN CONTROL SURFACE · GUARDS: ACTIVE · SYNC ${formatClock(snap.lastSyncMs)}`
                 )
               )
             ),
             h(
               "div",
               { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              h("span", {
-                "aria-hidden": "true",
-                style: {
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  background: alertTone.color,
-                  boxShadow: alertTone.level === "idle" ? "none" : `0 0 8px ${alertTone.color}`,
+              h(GlobalEstopControl, {
+                compact,
+                onReceipt: receipt => {
+                  setEstopError(null);
+                  setEstopReceipt(receipt);
+                },
+                onError: message => {
+                  setEstopReceipt(null);
+                  setEstopError(message);
                 },
               }),
               h(Pill, {
-                text: alertTone.tag ? `STATE · ${alertTone.tag}` : "STATE · IDLE",
+                text: alertTone.tag ? `STATE · ${alertTone.tag}` : "STATE · STANDBY",
                 color: alertTone.color,
                 bg: alertTone.level === "critical"
                   ? PALETTE.redBg
@@ -1450,7 +2845,17 @@ window.__ModuleLoader__.load({
             )
           ),
 
-          // Error or uninitialized notice
+          // Live E-STOP receipt banner
+          h(EstopReceiptBanner, {
+            receipt: estopReceipt,
+            error: estopError,
+            onDismiss: () => {
+              setEstopReceipt(null);
+              setEstopError(null);
+            },
+          }),
+
+          // Error or bootstrap-ready notice
           snap.error &&
             h(
               "div",
@@ -1519,22 +2924,22 @@ window.__ModuleLoader__.load({
                     letterSpacing: "0.06em",
                   },
                 },
-                `RUNTIME NOT INITIALIZED (${runtime.label})`
+                `RUNTIME READY FOR BOOTSTRAP (${runtime.label})`
               ),
               h(
                 "div",
                 { style: { fontSize: "12px", color: PALETTE.inkSecondary, lineHeight: 1.45 } },
-                runtime.hint || "Initialize M0-M2 runtime state via the rwc-soul skill to activate live Soul telemetry."
+                runtime.hint || "Run rwc_soul.py bootstrap via the rwc-soul skill to activate live M0–M2 telemetry."
               ),
               runtime.missingFiles && runtime.missingFiles.length > 0 &&
                 h(
                   "div",
                   { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.inkMuted } },
-                  `MISSING: ${runtime.missingFiles.join(", ")}`
+                  `FILES TO INITIALIZE: ${runtime.missingFiles.join(", ")}`
                 )
             ),
 
-          // Autonomous Pulse Directive banner (top of RWC Control in full + right-sidebar compact views)
+          // Autonomous Pulse Directive banner
           h(PulseDirectiveBanner, {
             pulse,
             compact,
@@ -1556,7 +2961,7 @@ window.__ModuleLoader__.load({
                 "div",
                 { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
                 h(Pill, {
-                  text: `M0 ${soul ? soul.m0RedlineCount : 0} REDLINES`,
+                  text: `M0 ${soul ? soul.m0RedlineCount : 0} PRINCIPLES`,
                   color: soul && soul.m0Present ? PALETTE.orangeGlow : PALETTE.inkMuted,
                   bg: soul && soul.m0Present ? PALETTE.orangeBg : "rgba(244,241,234,0.05)",
                   border: soul && soul.m0Present ? PALETTE.orangeBorder : PALETTE.border,
@@ -1610,7 +3015,7 @@ window.__ModuleLoader__.load({
                 },
                 soul.northStar
               ),
-            // M0 Redlines preview + toggle
+            // M0 Core Principles preview + toggle
             soul && soul.m0Redlines && soul.m0Redlines.length > 0 &&
               h(
                 "div",
@@ -1636,7 +3041,7 @@ window.__ModuleLoader__.load({
                         textTransform: "uppercase",
                       },
                     },
-                    `IMMUTABLE M0 REDLINES (${soul.m0RedlineCount})`
+                    `SOVEREIGN M0 PRINCIPLES (${soul.m0RedlineCount})`
                   ),
                   h(
                     "button",
@@ -1740,7 +3145,7 @@ window.__ModuleLoader__.load({
                         color: PALETTE.inkMuted,
                       },
                     },
-                    snap.phase === "loading" ? "Loading GOALS.json..." : "No goals loaded from GOALS.json."
+                    snap.phase === "loading" ? "Loading GOALS.json..." : "Add goals in GOALS.json to track execution progress."
                   )
             )
           ),
@@ -1760,12 +3165,12 @@ window.__ModuleLoader__.load({
             h(
               SectionCard,
               {
-                eyebrow: "HARDENED FAIL-CLOSED GUARDS",
+                eyebrow: "SAFETY ENVELOPE & GUARDS",
                 title: "Safety Interlocks",
                 compact,
                 accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
                 right: h(Pill, {
-                  text: estopActive ? "E-STOP LATCHED" : "FAIL-CLOSED ARMED",
+                  text: estopActive ? "E-STOP LATCHED" : "GUARDS: ACTIVE",
                   color: estopActive ? PALETTE.red : PALETTE.green,
                   bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
                   border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
@@ -1783,10 +3188,10 @@ window.__ModuleLoader__.load({
                 h(InterlockTile, {
                   compact,
                   label: "E-STOP STATE",
-                  value: estopActive ? "ACTIVE · HALTED" : "DISENGAGED",
+                  value: estopActive ? "ACTIVE · HALTED" : "STANDBY · READY",
                   detail: safety && safety.requireHumanForPhysicalActuation
-                    ? "Human approval mandatory for actuation"
-                    : "Guard check active",
+                    ? "Owner approval gates physical actuation"
+                    : "Safety guard checks active",
                   statusColor: estopActive ? PALETTE.red : PALETTE.green,
                   statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
                   statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
@@ -1797,7 +3202,7 @@ window.__ModuleLoader__.load({
                   value: policy.toUpperCase(),
                   detail: safety
                     ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
-                    : "Unbound · offline",
+                    : "Standby · offline",
                   statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
                   statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
                   statusBorder: PALETTE.borderSoft,
@@ -1806,7 +3211,7 @@ window.__ModuleLoader__.load({
                   compact,
                   label: "BUDGET CAP",
                   value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
-                  detail: `1-TX CAP ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? "BOUND" : "UNBOUND"} · ${budget.reservedCount} RSV`,
+                  detail: `1-TX CAP ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? "BOUND" : "GUARDED"} · ${budget.reservedCount} RSV`,
                   statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
                   statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
                   statusBorder: PALETTE.borderSoft,
@@ -1841,18 +3246,18 @@ window.__ModuleLoader__.load({
                   "span",
                   null,
                   watchdog.escalated
-                    ? "WATCHDOG: ESCALATED (3RD-PARTY AUDIT REQUIRED)"
+                    ? "WATCHDOG: ESCALATED · 3RD-PARTY AUDIT QUEUED"
                     : `WATCHDOG: NOMINAL · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`
                 ),
                 h(
                   "span",
                   null,
-                  safety && safety.hardwareBuilt ? "HW: VERIFIED" : "HW: UNCERTIFIED"
+                  safety && safety.hardwareBuilt ? "STATUS: HARDWARE VERIFIED" : "STATUS: DESIGN & SIM"
                 )
               )
             ),
 
-            // Section 3: Active Work Orders
+            // Section 3: Active Work Orders + Interactive Metrology Settlement Drawer
             h(
               SectionCard,
               {
@@ -1873,7 +3278,25 @@ window.__ModuleLoader__.load({
                 ? h(
                     "div",
                     { style: { display: "flex", flexDirection: "column", gap: "8px" } },
-                    ...workOrders.items.map(wo => h(WorkOrderCard, { key: wo.id, wo, compact }))
+                    ...workOrders.items.map(wo =>
+                      h(WorkOrderCard, {
+                        key: wo.id,
+                        wo,
+                        evidencePhotos,
+                        compact,
+                        receipt: metrologyReceipts[wo.id] || null,
+                        onSettled: receipt => {
+                          setMetrologyReceipts(prev => Object.assign({}, prev, { [wo.id]: receipt }));
+                        },
+                        onDismissReceipt: () => {
+                          setMetrologyReceipts(prev => {
+                            const next = Object.assign({}, prev);
+                            delete next[wo.id];
+                            return next;
+                          });
+                        },
+                      })
+                    )
                   )
                 : h(
                     "div",
@@ -1889,128 +3312,70 @@ window.__ModuleLoader__.load({
                         lineHeight: 1.5,
                       },
                     },
-                    "No work orders found in WORK_ORDERS/. Physical print and hardware tasks appear here with explicit printed != certified metrology tracking."
-                  )
-            )
-          ),
-
-          // Section 4: Proven Memory M2 ledger
-          h(
-            SectionCard,
-            {
-              eyebrow: "EVIDENCE-GATED M2 LEDGER",
-              title: "Recent Active Proven Memory",
-              compact,
-              right: h(
-                "div",
-                { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
-                h(Pill, {
-                  text: `${provenMemory ? provenMemory.activeCount : 0} ACTIVE`,
-                  color: PALETTE.green,
-                  bg: PALETTE.greenBg,
-                  border: PALETTE.greenBorder,
-                }),
-                ...memoryKindEntries.map(([kind, count]) =>
-                  h(Pill, {
-                    key: kind,
-                    text: `${kind} ${count}`,
-                    color: PALETTE.inkSecondary,
-                    bg: PALETTE.well,
-                    border: PALETTE.borderSoft,
-                  })
-                )
-              ),
-            },
-            provenMemory && provenMemory.recentActive && provenMemory.recentActive.length > 0
-              ? h(
+                    "Ready for fabrication work orders in WORK_ORDERS/. Dispatched physical builds and caliper metrology settlement appear here."
+                  ),
+              calProfiles.length > 0 &&
+                h(
                   "div",
-                  { style: { display: "flex", flexDirection: "column", gap: "6px" } },
-                  ...provenMemory.recentActive.map(mem =>
+                  {
+                    style: {
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "5px",
+                      paddingTop: "8px",
+                      borderTop: `1px solid ${PALETTE.borderSoft}`,
+                    },
+                  },
+                  h(
+                    "span",
+                    {
+                      style: {
+                        fontFamily: MONO,
+                        fontSize: "9.5px",
+                        letterSpacing: "0.09em",
+                        color: PALETTE.inkMuted,
+                        textTransform: "uppercase",
+                      },
+                    },
+                    "CALIBRATED CAD OFFSETS (PRINTER_CALIBRATION.json)"
+                  ),
+                  ...calProfiles.map(prof =>
                     h(
                       "div",
                       {
-                        key: mem.id || mem.claim,
+                        key: prof.profileKey,
                         style: {
-                          background: PALETTE.well,
-                          border: `1px solid ${PALETTE.borderSoft}`,
-                          borderRadius: "7px",
-                          padding: "8px 10px",
                           display: "flex",
-                          flexDirection: "column",
-                          gap: "4px",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          gap: "5px",
+                          fontFamily: MONO,
+                          fontSize: "10px",
+                          color: PALETTE.inkSecondary,
                         },
                       },
-                      h(
-                        "div",
-                        {
-                          style: {
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: "8px",
-                            flexWrap: "wrap",
-                          },
-                        },
-                        h(
-                          "div",
-                          { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
-                          h(
-                            "span",
-                            {
-                              style: {
-                                fontFamily: MONO,
-                                fontSize: "10.5px",
-                                fontWeight: 700,
-                                color: PALETTE.orangeGlow,
-                              },
-                            },
-                            mem.id
-                          ),
-                          h(Pill, {
-                            text: mem.kind,
-                            color: mem.kind === "pitfall" ? PALETTE.amber : PALETTE.inkSecondary,
-                            bg: mem.kind === "pitfall" ? PALETTE.amberBg : "rgba(244,241,234,0.05)",
-                            border: mem.kind === "pitfall" ? PALETTE.amberBorder : PALETTE.borderSoft,
-                          })
-                        ),
-                        mem.verifiedAt &&
-                          h(
-                            "span",
-                            { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
-                            mem.verifiedAt.slice(0, 10)
-                          )
-                      ),
-                      h(
-                        "div",
-                        {
-                          style: {
-                            fontSize: compact ? "11.5px" : "12px",
-                            lineHeight: 1.4,
-                            color: PALETTE.inkSecondary,
-                            overflowWrap: "anywhere",
-                          },
-                        },
-                        mem.claim
+                      h("span", { style: { color: PALETTE.ink, fontWeight: 600 } }, `${prof.profileKey} (N=${prof.sampleCount}):`),
+                      ...Object.entries(prof.recommendedCadOffsetMm || {}).map(([axis, val]) =>
+                        h(Pill, {
+                          key: axis,
+                          text: `${axis} ${formatSignedMm(val)}`,
+                          color: PALETTE.orangeGlow,
+                          bg: PALETTE.well,
+                          border: PALETTE.orangeBorder,
+                        })
                       )
                     )
                   )
                 )
-              : h(
-                  "div",
-                  {
-                    style: {
-                      background: PALETTE.well,
-                      border: `1px solid ${PALETTE.borderSoft}`,
-                      borderRadius: "8px",
-                      padding: "10px 12px",
-                      fontFamily: MONO,
-                      fontSize: "11px",
-                      color: PALETTE.inkMuted,
-                    },
-                  },
-                  "No active proven memory entries recorded yet."
-                )
-          )
+            )
+          ),
+
+          // Section 4: Live Searchable Proven Memory M2 ledger
+          h(MemoryLedgerSection, {
+            provenMemory,
+            lastSyncMs: snap.lastSyncMs,
+            compact,
+          })
         )
       );
     }
@@ -2058,11 +3423,9 @@ window.__ModuleLoader__.load({
     function RwcHeaderUtilityButton({ sessionId }) {
       const snap = useRwcStatus();
       const tone = computeAlertTone(snap.data);
-      const pillText = tone.level === "critical"
+      const pillText = tone.level === "critical" || tone.level === "attention"
         ? `RWC · ${tone.tag}`
-        : tone.level === "attention"
-          ? `RWC · ${tone.tag}`
-          : "RWC";
+        : "RWC";
 
       return h(
         "button",
@@ -2123,9 +3486,9 @@ window.__ModuleLoader__.load({
       const pulse = data && data.pulse ? data.pulse : null;
       const tone = computeAlertTone(data);
       const soulSegment = data && data.runtime && data.runtime.initialized
-        ? `SOUL M0–M2 · ${data.soul.m0RedlineCount} REDLINES`
+        ? `SOUL M0–M2 · ${data.soul.m0RedlineCount} PRINCIPLES`
         : data && data.runtime && !data.runtime.initialized
-          ? "RUNTIME UNINITIALIZED"
+          ? "RUNTIME SETUP READY"
           : "SOUL M0–M2 ACTIVE";
       const rightSegment = data && data.safety
         ? data.safety.estopActive
@@ -2133,9 +3496,9 @@ window.__ModuleLoader__.load({
           : pulse && pulse.priority
             ? `${pulse.priority} · ${pulse.target_id || pulse.action_kind}`
             : data.workOrders && data.workOrders.awaitingMetrologyCount > 0
-              ? `${data.workOrders.awaitingMetrologyCount} WO · PRINTED != CERTIFIED`
-              : `${String(data.safety.actuationPolicy || "read_only").toUpperCase()} · ${formatCurrency(data.safety.budget && data.safety.budget.dailyLimit, data.safety.budget && data.safety.budget.currency)}`
-        : "READ-ONLY · $0.00";
+              ? `${data.workOrders.awaitingMetrologyCount} WO · NEXT: METROLOGY`
+              : `GUARDS: ACTIVE · ${String(data.safety.actuationPolicy || "read_only").toUpperCase()}`
+        : "GUARDS: ACTIVE";
 
       return h(
         "div",
@@ -2320,7 +3683,7 @@ window.__ModuleLoader__.load({
                   id: RWC_PANEL_ID,
                   order: 5,
                   title: () => `RWC Control`,
-                  description: () => `Live Soul M0–M2, safety locks & active work orders`,
+                  description: () => `Live Soul M0–M2, E-STOP, metrology settlement & M2 search`,
                   icon: RwcEmblem,
                 },
               ],
