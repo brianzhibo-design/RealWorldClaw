@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "brand": "RWC",
+  "aesthetic": "Swiss Precision Robotics Lab (matte carbon #0E1114, satin titanium white, anodized International Safety Orange #FF5416)",
+  "assets": [
+    {
+      "file": "rwc-emblem.webp",
+      "public_path": "/images/rwc/rwc-emblem.webp",
+      "model": "doubao-seedream-5-5",
+      "aspect_ratio": "1:1",
+      "dimensions": {
+        "width": 1024,
+        "height": 1024
+      },
+      "source_dimensions": {
+        "width": 2048,
+        "height": 2048
+      },
+      "format": "webp",
+      "size_bytes": 46838,
+      "sha256": "f67bf9f0bb70d80d7801b64aa15369882be262f30d1278db52a6edec04164ffb",
+      "prompt_summary": "Minimalist Swiss industrial hardware emblem: chamfered matte-obsidian hexagonal mechanical core with precision satin titanium-white facet and recessed anodized safety-orange focal node on solid deep charcoal-black background; zero text or logos."
+    },
+    {
+      "file": "rwc-harness-backdrop.webp",
+      "public_path": "/images/rwc/rwc-harness-backdrop.webp",
+      "model": "doubao-seedream-5-5",
+      "aspect_ratio": "16:9",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "source_dimensions": {
+        "width": 2816,
+        "height": 1584
+      },
+      "format": "webp",
+      "size_bytes": 88882,
+      "sha256": "b5a482c410e8cea1abc9bce12ac0353ddc298c78e84d1685749e406a456b9bf4",
+      "prompt_summary": "Minimalist dark matte carbon optical workbench surface in low-key architectural studio lighting with ultra-faint etched calibration grid lines, generous quiet dark center for UI overlay legibility, and subtle warm safety-orange ambient perimeter glow; zero text or clutter."
+    },
+    {
+      "file": "rwc-hero-workbench.webp",
+      "public_path": "/images/rwc/rwc-hero-workbench.webp",
+      "model": "doubao-seedream-5-5",
+      "aspect_ratio": "16:9",
+      "dimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "source_dimensions": {
+        "width": 2816,
+        "height": 1584
+      },
+      "format": "webp",
+      "size_bytes": 110234,
+      "sha256": "4505d4f789b671f5d9bf2dfeece5de24a38ef5277e8f22072d78f67d2d432e06",
+      "prompt_summary": "Photorealistic editorial Swiss studio product shot of a dark woven-carbon robotics fabrication bench with knolled matte titanium-white 3D-printed modular joints, dark anodized aluminum linkages, unbranded brushed stainless caliper, and a single anodized safety-orange machined alignment dowel pin; zero text or logos."
+    }
+  ]
+}

@@ -37,7 +37,11 @@ class TestSoulMcpServer(unittest.TestCase):
 
         tlist = srv.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         names = {t["name"] for t in tlist["result"]["tools"]}
-        self.assertTrue({"soul_compile", "soul_safety_halt", "soul_check_guard", "metrology_settle", "metrology_compensate"}.issubset(names))
+        self.assertTrue({
+            "soul_compile", "soul_pulse", "soul_lineage", "soul_safety_halt",
+            "soul_check_guard", "metrology_settle", "metrology_compensate",
+        }.issubset(names))
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.0")
 
         # Unconditional zero-IO safety_halt works even with root=None
         no_root_srv = mcp.SoulMcpServer(root=None)
@@ -80,6 +84,101 @@ class TestSoulMcpServer(unittest.TestCase):
         comp = json.loads(resps[1]["result"]["content"][0]["text"])
         self.assertTrue(comp["calibrated"])
         self.assertEqual(comp["compensated_cad_mm"], 6.38)
+
+    def test_soul_pulse_and_soul_lineage_mcp_lifecycle(self) -> None:
+        srv = mcp.SoulMcpServer(root=self.root)
+
+        # Initial state has in_progress WO-20261227-001 with pre-registered criteria -> P1_ACCEPTANCE await_human_metrology
+        lin_resp = srv.handle_message({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "soul_lineage", "arguments": {}}})
+        self.assertIsNotNone(lin_resp)
+        self.assertFalse(lin_resp["result"]["isError"])
+        lin = json.loads(lin_resp["result"]["content"][0]["text"])
+        self.assertEqual(lin["instance_id"], "metrology-test")
+        self.assertEqual(len(lin["m0_sha256"]), 64)
+        self.assertEqual(len(lin["lineage_digest"]), 16)
+        self.assertEqual(lin["open_work_orders"], 1)
+        self.assertFalse(lin["estop_active"])
+
+        pulse_resp = srv.handle_message({"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "soul_pulse", "arguments": {}}})
+        self.assertIsNotNone(pulse_resp)
+        self.assertFalse(pulse_resp["result"]["isError"])
+        p1 = json.loads(pulse_resp["result"]["content"][0]["text"])
+        self.assertEqual(p1["priority"], "P1_ACCEPTANCE")
+        self.assertEqual(p1["action_kind"], "await_human_metrology")
+        self.assertEqual(p1["target_id"], "wo-20261227-001")
+        self.assertTrue(p1["requires_human"])
+        self.assertEqual(p1["lineage_id"], lin["lineage_digest"])
+        self.assertLess(p1["compiled_chars"], 3000)
+
+        # Settle WO via metrology_settle, then re-pulse & re-lineage over stdio
+        req_lines = "\n".join([
+            json.dumps({"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {
+                "name": "metrology_settle",
+                "arguments": {
+                    "work_order": "WO-20261227-001.json",
+                    "measurements": {
+                        "overall_x_width_mm": 22.34,
+                        "overall_y_length_mm": 32.16,
+                        "dovetail_stub_z_height_mm": 5.78,
+                        "center_pilot_hole_diameter_mm": 6.02,
+                        "visual_defects": True,
+                    },
+                    "photo_paths": [str(self.photo)],
+                    "record_memory_id": "pm-mcp-pulse-01",
+                },
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "soul_pulse", "arguments": {}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 14, "method": "tools/call", "params": {"name": "soul_lineage", "arguments": {}}}),
+            json.dumps({"jsonrpc": "2.0", "id": 15, "method": "tools/call", "params": {
+                "name": "soul_patch_state",
+                "arguments": {"goal_id": "G2", "status": "completed", "evidence": "wo-20261227-001 bore 6.02mm sha256:abcdef12"},
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 16, "method": "tools/call", "params": {"name": "soul_pulse", "arguments": {}}}),
+        ]) + "\n"
+        out = io.StringIO()
+        srv.serve_stdio(io.StringIO(req_lines), out)
+        resps = [json.loads(ln) for ln in out.getvalue().splitlines() if ln.strip()]
+        self.assertEqual(len(resps), 5)
+        self.assertFalse(resps[0]["result"]["isError"])
+
+        p2 = json.loads(resps[1]["result"]["content"][0]["text"])
+        self.assertEqual(p2["priority"], "P2_GOAL_GAP")
+        self.assertEqual(p2["action_kind"], "issue_human_work_order")
+        self.assertEqual(p2["target_id"], "G2")
+        self.assertTrue(p2["requires_human"])
+
+        lin2 = json.loads(resps[2]["result"]["content"][0]["text"])
+        self.assertEqual(lin2["lineage_digest"], lin["lineage_digest"])
+        self.assertEqual(lin2["open_work_orders"], 0)
+        self.assertEqual(lin2["active_memories"], 1)
+
+        p_done = json.loads(resps[4]["result"]["content"][0]["text"])
+        self.assertEqual(p_done["priority"], "IDLE_COMPLETE")
+        self.assertEqual(p_done["action_kind"], "complete")
+        self.assertIsNone(p_done["target_id"])
+        self.assertEqual(p_done["open_units"], 0)
+
+        # Toggle estop_active -> P0_SAFETY safety_halt
+        w = json.loads((self.root / "WORLD_STATE.json").read_text(encoding="utf-8"))
+        w["safety_limits"]["estop_active"] = True
+        (self.root / "WORLD_STATE.json").write_text(json.dumps(w), encoding="utf-8")
+        p_stop = srv.handle_message({"jsonrpc": "2.0", "id": 17, "method": "tools/call", "params": {"name": "soul_pulse", "arguments": {}}})
+        self.assertFalse(p_stop["result"]["isError"])
+        p_stop_data = json.loads(p_stop["result"]["content"][0]["text"])
+        self.assertEqual(p_stop_data["priority"], "P0_SAFETY")
+        self.assertEqual(p_stop_data["action_kind"], "safety_halt")
+        self.assertTrue(p_stop_data["requires_human"])
+
+        # Unexpected arguments rejected cleanly
+        bad_arg = srv.handle_message({"jsonrpc": "2.0", "id": 18, "method": "tools/call", "params": {"name": "soul_pulse", "arguments": {"unexpected": 1}}})
+        self.assertTrue(bad_arg["result"]["isError"])
+        self.assertEqual(json.loads(bad_arg["result"]["content"][0]["text"])["error"], "INVALID_ARGS")
+
+        # Missing root returns structured error
+        no_root = mcp.SoulMcpServer(root=None)
+        miss = no_root.handle_message({"jsonrpc": "2.0", "id": 19, "method": "tools/call", "params": {"name": "soul_lineage", "arguments": {}}})
+        self.assertTrue(miss["result"]["isError"])
+        self.assertEqual(json.loads(miss["result"]["content"][0]["text"])["error"], "MISSING_ROOT")
 
 
 if __name__ == "__main__":

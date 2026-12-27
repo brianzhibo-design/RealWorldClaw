@@ -5,11 +5,11 @@ description: Issue, guard, reserve budget for, and settle physical-device or hum
 
 # RWC Physical & Human Work-Order Protocol (`rwc-workorder`)
 
-Use this skill whenever a goal requires physical-world execution (printer mode changes, 3D printing, wiring, mechanical assembly, caliper inspection, or authorized parts procurement).
+Use this skill whenever a goal requires physical-world execution (printer mode changes, 3D printing, wiring, mechanical assembly, caliper inspection, or authorized parts procurement). For the canonical sovereign identity, `pulse`, and M0–M3 runtime specification, see [`docs/RWC_IDENTITY_AND_SOUL_SPEC.md`](../../docs/RWC_IDENTITY_AND_SOUL_SPEC.md).
 
 ## 1. Authoritative Source & Human vs. Device Routing
 
-- **`WORK_ORDERS/*.json` is the single source of truth** for active work orders. `compile` scans `WORK_ORDERS/*.json` directly, prioritizes `proof=ready` (`P1_ACCEPTANCE`, requiring valid provenance-anchored `acceptance_evidence` rather than placeholder strings) ahead of `proof=pending`, and appends `(+N more)` if truncated.
+- **`WORK_ORDERS/*.json` is the single source of truth** for active work orders. Both `compile` and `pulse` scan `WORK_ORDERS/*.json` directly, prioritize `proof=ready` (`P1_ACCEPTANCE`, requiring valid provenance-anchored `acceptance_evidence` rather than placeholder strings) ahead of `proof=pending`, and enforce `printed != certified` until physical metrology settles the verdict. `compile` appends `(+N more)` if truncated.
 - **Routing rule**:
   - When `actuation_policy != "authorized_actuate"` OR `require_human_for_physical_actuation == true` OR `telemetry_verified != true` OR `connection_mode` is not in the strict online whitelist (`lan_dev_mode`, `online`, `connected`), **never use `physical_actuate` or `work_order_device`**. Issue a `"human"` work order (`--action work_order_human`).
   - Device actuation also requires fresh host telemetry (`telemetry_observed_at` within `telemetry_ttl_s`, plus valid observed nozzle and bed temperatures). Only the owner or trusted host telemetry collector may write those protected fields.

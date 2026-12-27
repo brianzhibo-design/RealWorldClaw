@@ -262,6 +262,37 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
         photo_path = tmp / "coupon_top.jpg"
         wo_path = _seed_ephemeral_runtime(runtime_dir, photo_path)
 
+        if node_bin:
+            plugin_probe = subprocess.run(
+                [
+                    node_bin,
+                    "--input-type=module",
+                    "-e",
+                    (
+                        "import assert from 'node:assert/strict';"
+                        "import { pathToFileURL } from 'node:url';"
+                        "const mod = await import(pathToFileURL(process.argv[1]).href);"
+                        "const live = mod.readRwcRuntimeStatus(process.argv[2]);"
+                        "assert.equal(live.ok, true);"
+                        "assert.equal(live.runtime.initialized, true);"
+                        "assert.ok(live.soul.m0RedlineCount >= 6);"
+                        "assert.equal(live.safety.actuationPolicy, 'read_only');"
+                        "assert.equal(live.workOrders.items[0].printedNotCertified, true);"
+                        "const uninit = mod.readRwcRuntimeStatus(process.argv[3]);"
+                        "assert.equal(uninit.ok, true);"
+                        "assert.equal(uninit.runtime.initialized, false);"
+                        "assert.equal(uninit.safety.actuationPolicy, 'read_only');"
+                    ),
+                    str(plugin_dir / "lib" / "index.js"),
+                    str(runtime_dir),
+                    str(tmp / "uninitialized-runtime"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert plugin_probe.returncode == 0, f"rwc-harness-plugin status probe failed: {plugin_probe.stderr}"
+
         # 1) rwc_soul: initialize M0-M2 context + fail-closed device guard + metrology_settle
         soul_resps = _run_mcp_session(
             [sys.executable, "-B", str(REPO_ROOT / "software/soul-runtime/rwc_soul_mcp.py")],

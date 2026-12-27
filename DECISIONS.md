@@ -4,12 +4,12 @@
 
 ---
 
-## 1. Origin, Mission & First-Principle Thesis — `RepRap × OpenClaw`
+## 1. Identity, Mission & First-Principle Thesis — Autonomous Physical Agency (`RWC`)
 
-- **Name & Origin**: **`RealWorldClaw` (`RWC`) pays tribute to `OpenClaw`** — bringing autonomous AI execution, persistence, and tool orchestration into the physical real world. `Claw` is **not** a literal mechanical gripper or single-purpose robot arm accessory.
-- **Mission**: **Give every AI a body / 让每个 AI 拥有身体** — enabling AI agents to autonomously design, dispatch (via local fabricators or transitional human work orders), physically measure, calibrate, and iterate real-world hardware (`RepRap × OpenClaw`).
+- **Brand & Identity**: **`RealWorldClaw` (`RWC`)** is an open-source sovereign digital-life and physical-embodiment platform — bringing autonomous AI execution, persistent identity, and tool orchestration into the physical real world. `Claw` denotes physical-world agency, **not** a literal mechanical gripper or single-purpose robot arm accessory. External public branding is strictly **`RWC` / `RealWorldClaw`** only.
+- **Mission**: **Give every AI a body / 让每个 AI 拥有身体** — enabling sovereign AI instances to autonomously design, dispatch (via local fabricators or transitional human work orders), physically measure, calibrate, and iterate real-world hardware (`Bits → Atoms → Metrology → Calibrated CAD`).
 - **Core Principle (Software & Physical Production Loop First / 软件与物理闭环为本、硬件为用)**:
-  - RealWorldClaw's permanent open-source core is its **model-agnostic software, safety/budget protocol, and physical evidence loop**: [`software/soul-runtime/`](software/soul-runtime/README.md) (thin persistent identity, atomic guards, and physical metrology/CAD calibration), [`skills/rwc-soul/`](skills/rwc-soul/SKILL.md) & [`skills/rwc-workorder/`](skills/rwc-workorder/SKILL.md), [`software/rust-pilot/`](software/rust-pilot/README.md) (deterministic pure-Rust real-time control), and [`software/organ-loop/`](software/organ-loop/README.md).
+  - RealWorldClaw's permanent open-source core is its **model-agnostic software, sovereign identity specification, safety/budget protocol, and physical evidence loop**: [`docs/RWC_IDENTITY_AND_SOUL_SPEC.md`](docs/RWC_IDENTITY_AND_SOUL_SPEC.md), [`software/soul-runtime/`](software/soul-runtime/README.md) (thin persistent identity, atomic guards, and physical metrology/CAD calibration), [`skills/rwc-soul/`](skills/rwc-soul/SKILL.md) & [`skills/rwc-workorder/`](skills/rwc-workorder/SKILL.md), [`software/rust-pilot/`](software/rust-pilot/README.md) (deterministic pure-Rust real-time control), and [`software/organ-loop/`](software/organ-loop/README.md).
   - **Every hardware form factor — desktop arms (`SO-101` compatibility driver), desktop 3D-printed jigs/mechanisms, wheeled humanoids (`RWC-H1A`), `1U` modular sensors (`v2`), and future multi-agent swarms — is a replaceable physical embodiment built to serve and validate this open-source software stack**, never the company's sole identity.
 
 ---

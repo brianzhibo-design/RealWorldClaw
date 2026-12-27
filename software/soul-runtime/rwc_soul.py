@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""RealWorldClaw Soul v0.1 — Thin POSIX stdlib kernel for persistent AI identity.
+"""RealWorldClaw Soul v0.2 — Thin POSIX stdlib kernel for persistent AI identity.
 
 Plugs into existing harnesses (.agents/skills, AGENTS.md, MCP, OS schedulers):
+  bootstrap         : deterministically birth a sovereign RWC runtime (fail-closed)
+  pulse             : zero-LLM-token read-only self-driving wakeup decision engine
+  lineage           : read-only identity continuity fingerprint (M0 + instance_id)
   compile           : <3000-char context (all M0 redlines + M2 constraints unclipped)
   append-memory     : provenance-gated M2 writes & atomic supersession chains
   patch-state       : validated-before-write M1 updates with protected-field locks
@@ -48,6 +51,43 @@ VALID_ACTIONS = frozenset(
 )
 ONLINE_MODES = frozenset({"lan_dev_mode", "online", "connected"})
 REVIEWER_RE = re.compile(r"^(?:claude|codex|gpt|human|owner|founder)(?:-[a-z0-9]+)*$", re.IGNORECASE)
+INSTANCE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+BOOTSTRAP_NORTH_STAR = (
+    "Give every AI a body: persistent sovereign RWC identity, modular 3D-printable embodiment, "
+    "and closed-loop empirical verification."
+)
+BOOTSTRAP_GITIGNORE = (
+    "# RWC Sovereign Runtime hardened .gitignore\n"
+    "*.env\n"
+    ".env*\n"
+    "*.key\n"
+    "*.pem\n"
+    "*secret*\n"
+    "*token*\n"
+    "LOGS/*\n"
+    "!LOGS/.gitkeep\n"
+    ".rwc_soul.lock\n"
+    "WORK_ORDERS/sliced/\n"
+    "*.mcap\n"
+    "*.mp4\n"
+    "tmp/\n"
+    ".DS_Store\n"
+)
+_BOOTSTRAP_SENTINEL_FILES = ("IDENTITY.local.md", "GOALS.json", "WORLD_STATE.json", "PROVEN_MEMORY.jsonl")
+_TEMPLATE_PLACEHOLDER_RE = re.compile(
+    r"(?:\{\{\s*([A-Za-z0-9_-]+)\s*\}\}|<([A-Za-z0-9_-]+)>|\$\{([A-Za-z0-9_-]+)\})"
+)
+_INACTIVE_PRINT_STAGES = frozenset({"", "none", "null", "not_started", "draft", "cancelled", "accepted", "certified"})
+_METROLOGY_READY_STAGE_RE = re.compile(
+    r"(?:metrology|printed|measure|caliper|inspect|await|complete|done|cool)", re.IGNORECASE
+)
+_PHYSICAL_GOAL_RE = re.compile(
+    r"\b(?:3d[\s-]?print(?:ed|ing)?|print\s+(?:part|coupon|dock|jig|module|bracket|frame|test)|"
+    r"fabricat(?:e|ion)|physical\s+(?:assembly|actuat(?:e|ion)|build|print|test|loop|install|wire|wiring|measure|metrology)|"
+    r"human\s+work[\s_-]?order|work[\s_-]?order|caliper|solder(?:ing)?|wire\s+(?:servo|motor|power|harness)|"
+    r"assemble\s+(?:hardware|servo|dock|arm|module)|enable\s+lan|developer\s+mode)\b",
+    re.IGNORECASE,
+)
 PROTECTED_PREFIXES = (
     "budget",
     "safety_limits",
@@ -666,152 +706,675 @@ def update_goal_status(
 # --- Context Compiler (<3000 chars; unclipped M0 redlines & M2 constraints) --
 
 
-def _extract_m0_section(root: pathlib.Path) -> str:
+def _parse_m0_text(text: str, source_name: str) -> tuple[str, str, str]:
+    """Extract (title, display_redlines, canonical_redlines) from an M0 identity markdown document."""
+    starts = list(re.finditer(r"<!--\s*M0_REDLINES_START\s*-->", text))
+    ends = list(re.finditer(r"<!--\s*M0_REDLINES_END\s*-->", text))
+    if len(starts) == 0 or len(ends) == 0:
+        raise SoulError("M0_REDLINES_MISSING", f"{source_name} missing mandatory M0_REDLINES_START/END markers")
+    if len(starts) > 1 or len(ends) > 1 or starts[0].end() >= ends[0].start():
+        raise SoulError("M0_REDLINES_DUPLICATE", f"{source_name} must contain exactly one ordered M0_REDLINES block")
+    redline_lines = [ln.strip() for ln in text[starts[0].end():ends[0].start()].splitlines() if ln.strip()]
+    if len(redline_lines) < 2:
+        raise SoulError("M0_REDLINES_MISSING", f"{source_name} M0_REDLINES block must declare at least 2 redlines")
+    redlines_block = "\n".join(redline_lines)
+    if len(redlines_block) > M0_MAX_CHARS - 60:
+        raise SoulError("M0_REDLINES_TRUNCATED", f"M0 mandatory redlines ({len(redlines_block)} chars) exceed safe budget")
+    canonical_redlines = "\n".join(" ".join(ln.split()) for ln in redline_lines)
+    title = next((_sanitize_inline(ln) for ln in text.splitlines() if ln.strip().startswith("# ")), "# RWC Identity")
+    return title, redlines_block, canonical_redlines
+
+
+def _extract_m0_components(root: pathlib.Path) -> tuple[str, str, str]:
     id_path = root / "IDENTITY.local.md" if (root / "IDENTITY.local.md").exists() else root / "IDENTITY.template.md"
     _assert_safe_path(root, id_path)
     if not id_path.exists():
         raise SoulError("MISSING_IDENTITY", "IDENTITY.local.md or IDENTITY.template.md required")
-    text = id_path.read_text(encoding="utf-8")
-    starts = list(re.finditer(r"<!--\s*M0_REDLINES_START\s*-->", text))
-    ends = list(re.finditer(r"<!--\s*M0_REDLINES_END\s*-->", text))
-    if len(starts) == 0 or len(ends) == 0:
-        raise SoulError("M0_REDLINES_MISSING", f"{id_path.name} missing mandatory M0_REDLINES_START/END markers")
-    if len(starts) > 1 or len(ends) > 1 or starts[0].end() >= ends[0].start():
-        raise SoulError("M0_REDLINES_DUPLICATE", f"{id_path.name} must contain exactly one ordered M0_REDLINES block")
-    redline_lines = [ln.strip() for ln in text[starts[0].end():ends[0].start()].splitlines() if ln.strip()]
-    if len(redline_lines) < 2:
-        raise SoulError("M0_REDLINES_MISSING", f"{id_path.name} M0_REDLINES block must declare at least 2 redlines")
-    redlines_block = "\n".join(redline_lines)
-    if len(redlines_block) > M0_MAX_CHARS - 60:
-        raise SoulError("M0_REDLINES_TRUNCATED", f"M0 mandatory redlines ({len(redlines_block)} chars) exceed safe budget")
-    title = next((_sanitize_inline(ln) for ln in text.splitlines() if ln.strip().startswith("# ")), "# RWC Identity")
+    return _parse_m0_text(id_path.read_text(encoding="utf-8"), id_path.name)
+
+
+def _extract_m0_section(root: pathlib.Path) -> str:
+    title, redlines_block, _ = _extract_m0_components(root)
     return f"{_clip(title, max(20, M0_MAX_CHARS - len(redlines_block) - 2))}\n{redlines_block}"
+
+
+def _scan_open_work_orders(root: pathlib.Path) -> list[dict[str, Any]]:
+    """Scan WORK_ORDERS/*.json safely and return normalized metadata for open/in_progress work orders."""
+    wo_dir = root / "WORK_ORDERS"
+    if not wo_dir.exists():
+        return []
+    if wo_dir.is_symlink():
+        raise SoulError("UNSAFE_SYMLINK", "WORK_ORDERS cannot be a symlink")
+    results: list[dict[str, Any]] = []
+    for p in sorted(wo_dir.glob("*.json")):
+        _assert_safe_path(root, p)
+        rec = _loads_strict(p.read_text(encoding="utf-8"), p.name)
+        if not isinstance(rec, dict) or rec.get("status") not in ("open", "in_progress"):
+            continue
+        ev_valid = False
+        if isinstance(rec.get("acceptance_evidence"), str):
+            try:
+                _validate_evidence(rec["acceptance_evidence"])
+                ev_valid = True
+            except SoulError:
+                ev_valid = False
+        raw_stage = rec.get("print_stage")
+        stage_clean = str(raw_stage).strip() if isinstance(raw_stage, str) and raw_stage.strip() else None
+        stage_lc = stage_clean.lower() if stage_clean is not None else ""
+        active_print_stage = bool(stage_clean is not None and stage_lc not in _INACTIVE_PRINT_STAGES)
+        met_flag = rec.get("awaiting_metrology") is True or (
+            isinstance(rec.get("metrology_status"), str)
+            and rec["metrology_status"].strip().lower() in ("pending", "awaiting", "required")
+        )
+        criteria = rec.get("pre_registered_acceptance_criteria")
+        verdict_val = str(rec.get("verdict") or "PENDING").strip().upper()
+        in_prog_criteria = (
+            rec.get("status") == "in_progress"
+            and isinstance(criteria, dict)
+            and len(criteria) > 0
+            and verdict_val in ("", "PENDING")
+        )
+        awaiting_metrology = (not ev_valid) and (active_print_stage or met_flag or in_prog_criteria)
+        if awaiting_metrology:
+            priority_rank = 0 if (met_flag or (stage_clean is not None and _METROLOGY_READY_STAGE_RE.search(stage_clean))) else 1
+        else:
+            priority_rank = 2
+        wo_id = str(rec.get("id") or rec.get("work_order_id") or p.stem).strip() or p.stem
+        results.append({
+            "filename": p.name,
+            "id": wo_id,
+            "status": str(rec.get("status")),
+            "executor_type": str(rec.get("executor_type") or "?"),
+            "goal_id": rec.get("goal_id"),
+            "subgoal_id": rec.get("subgoal_id"),
+            "proof_ready": ev_valid,
+            "print_stage": stage_clean,
+            "awaiting_metrology": awaiting_metrology,
+            "metrology_priority_rank": priority_rank,
+            "record": rec,
+        })
+    return results
+
+
+def _compile_context_unlocked(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: evaluate next step") -> str:
+    m0 = _extract_m0_section(root)
+    goals, world = _read_json(root, "GOALS.json"), _read_json(root, "WORLD_STATE.json")
+    done, total = compute_goal_counts(goals)
+    gap = compute_goal_gap(goals)
+    open_subs: list[str] = []
+    for g in sorted(goals.get("goals", []), key=lambda x: x.get("priority", 99)):
+        subs = g.get("subgoals") or []
+        if subs:
+            open_in_g = [s for s in subs if not _is_unit_completed(s)]
+            for s in open_in_g:
+                open_subs.append(f"{_clip(_sanitize_inline(s['id']), 16)}[{s.get('status')}]: {_clip(_sanitize_inline(s.get('title', '')), 52)}")
+            if not open_in_g and g.get("status") != "completed":
+                open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
+        elif not _is_unit_completed(g):
+            open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
+
+    fab = world.get("hardware", {}).get("primary_fabricator", {})
+    b, s, wd = world.get("budget", {}), world.get("safety_limits", {}), world.get("watchdog", {})
+    if not all(isinstance(x, dict) for x in (fab, b, s, wd)):
+        raise SoulError("INVALID_STATE", "hardware/budget/safety_limits/watchdog must be JSON objects")
+    eff_spent, active_res, _ = _budget_ledger_today(b)
+    reserved_sum = sum((_parse_money(v["amount"], "reserved") for v in active_res.values()), Decimal("0"))
+    open_wos = _scan_open_work_orders(root)
+    wo_ready: list[str] = []
+    wo_pending: list[str] = []
+    for wo in open_wos:
+        gid = _clip(_sanitize_inline(wo["subgoal_id"] or wo["goal_id"] or "?"), 16)
+        ex = _clip(_sanitize_inline(wo["executor_type"] or "?"), 20)
+        proof = "ready" if wo["proof_ready"] else "pending"
+        entry_s = f"{_clip(_sanitize_inline(wo['id']), 20)}({_clip(_sanitize_inline(wo['status']), 12)}|{ex}|{gid}|proof={proof})"
+        (wo_ready if wo["proof_ready"] else wo_pending).append(entry_s)
+    wo_ordered = wo_ready + wo_pending
+    if not wo_ordered:
+        wo_str = "none"
+    else:
+        shown: list[str] = []
+        wo_budget = 140
+        for idx, item in enumerate(wo_ordered):
+            rem = len(wo_ordered) - idx - 1
+            suffix = f" (+{rem} more)" if rem > 0 else ""
+            cand = ", ".join(shown + [item])
+            if len(cand) + len(suffix) <= wo_budget or not shown:
+                shown.append(item)
+            else:
+                break
+        omitted = len(wo_ordered) - len(shown)
+        wo_str = ", ".join(shown) + (f" (+{omitted} more)" if omitted > 0 else "")
+
+    max_n_val = _validate_temp(s.get("max_nozzle_temp_c", 260.0), "max_nozzle_temp_c")
+    max_b_val = _validate_temp(s.get("max_bed_temp_c", 100.0), "max_bed_temp_c")
+    stag_val = wd.get("stagnant_steps", 0)
+    fails_val = wd.get("consecutive_failures", 0)
+    if isinstance(stag_val, bool) or not isinstance(stag_val, int) or isinstance(fails_val, bool) or not isinstance(fails_val, int):
+        raise SoulError("INVALID_STATE", "watchdog counters must be integers")
+    m1_lines = [
+        f"safety: estop={_require_key_bool(s, 'estop_active', 'estop_active')} human_req={_require_key_bool(s, 'require_human_for_physical_actuation', 'require_human')} policy={_clip(_sanitize_inline(fab.get('actuation_policy', 'read_only')), 24)} max_n={max_n_val:g}C max_b={max_b_val:g}C",
+        f"budget: bound={_require_key_bool(b, 'account_bound', 'account_bound')} tx_cap={_money_str(_parse_money(b.get('single_tx_limit', '0'), 'single_tx_limit'))} day_cap={_money_str(_parse_money(b.get('daily_limit', '0'), 'daily_limit'))} spent_today={_money_str(eff_spent)} reserved={_money_str(reserved_sum)}",
+        f"watchdog: stagnant={stag_val}/{STAGNATION_ROUNDS} fails={fails_val}/{STAGNATION_ROUNDS} escalated={_require_key_bool(wd, 'escalated', 'escalated')} esc_id={_sanitize_inline(wd.get('escalation_id'))}",
+        f"instance={_clip(_sanitize_inline(world.get('instance_id', '')), 36)} open={total - done}/{total} goal_gap={gap:.4f} hw_built={_require_key_bool(world.get('hardware', {}), 'hardware_built', 'hardware_built')}",
+        f"fabricator={_clip(_sanitize_inline(fab.get('model', 'none')), 32)} mode={_clip(_sanitize_inline(fab.get('connection_mode', 'offline')), 28)} work_orders={wo_str}",
+        "open_goals: " + (_clip("; ".join(open_subs[:4]), 260) if open_subs else "ALL_COMPLETED"),
+    ]
+    m1 = "\n".join(m1_lines)
+    if len(m1) > M1_MAX_CHARS:
+        raise SoulError("M1_OVERFLOW", f"M1 safety/state section ({len(m1)} chars) exceeds budget")
+
+    clean_event = _sanitize_inline(event)
+    wo_re = re.compile(r"\b(?:work[\s_-]?order(?:s|_human|_device)?|physical(?:_actuate)?|print|p2s|accept|p1_acceptance)\b", re.IGNORECASE)
+    skill = "rwc-workorder" if wo_re.search(clean_event) else "rwc-soul"
+    ev_sec = _clip(f"event={_clip(clean_event, 130)}\nmatched_skill={skill} | priority=P0_SAFETY>P1_ACCEPTANCE>P2_GOAL_GAP", EVENT_MAX_CHARS)
+
+    prefix = f"[M0 IDENTITY]\n{m0}\n\n[M1 SAFETY & STATE]\n{m1}\n\n[EVENT & SKILL]\n{ev_sec}\n\n[M2 ACTIVE PROVEN MEMORY]\n"
+    m2_budget = MAX_CONTEXT_CHARS - len(prefix)
+    active = active_proven_memory(load_proven_memory(root, require_exists=True))
+    constraints = sorted([r for r in active if r["kind"] == "constraint"], key=lambda r: (r["verified_at"], r["id"]))
+    others = [r for r in active if r["kind"] != "constraint"]
+    rank = {"pitfall": 0, "decision": 1, "acceptance": 2, "fact": 3}
+    others.sort(key=lambda r: (rank.get(r["kind"], 4), r["verified_at"], r["id"]))
+
+    mem_lines: list[str] = []
+    used = 0
+    # Mandatory active M2 constraints MUST appear unclipped; overflow fails loudly
+    for rec in constraints:
+        line = f"- [{rec['id']}|constraint] {_sanitize_inline(rec['claim'])} (ev: {_clip(_sanitize_inline(rec['evidence']), 60)})"
+        sep = 1 if mem_lines else 0
+        if used + sep + len(line) > m2_budget:
+            raise SoulError("M2_CONSTRAINTS_OVERFLOW", f"Mandatory active M2 constraint '{rec['id']}' cannot fit unclipped in remaining {m2_budget - used} chars")
+        mem_lines.append(line)
+        used += sep + len(line)
+
+    for idx, rec in enumerate(others):
+        line = f"- [{rec['id']}|{rec['kind']}] {_clip(_sanitize_inline(rec['claim']), 150)} (ev: {_clip(_sanitize_inline(rec['evidence']), 55)})"
+        sep = 1 if mem_lines else 0
+        rem = len(others) - idx - 1
+        tail_reserve = (1 + len(f"[+{rem} more active]")) if rem > 0 else 0
+        if used + sep + len(line) + tail_reserve <= m2_budget:
+            mem_lines.append(line)
+            used += sep + len(line)
+        else:
+            note = f"[+{len(others) - idx} more active]"
+            if used + sep + len(note) <= m2_budget:
+                mem_lines.append(note)
+            break
+
+    m2 = "\n".join(mem_lines) if mem_lines else "(none)"
+    packet = prefix + m2
+    if len(packet) >= 3000:
+        raise SoulError("CONTEXT_BUDGET_EXCEEDED", f"Compiled context reached {len(packet)} chars")
+    return packet
 
 
 def compile_context(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: evaluate next step") -> str:
     with _runtime_lock(root, exclusive=False):
-        m0 = _extract_m0_section(root)
-        goals, world = _read_json(root, "GOALS.json"), _read_json(root, "WORLD_STATE.json")
-        done, total = compute_goal_counts(goals)
-        gap = compute_goal_gap(goals)
-        open_subs: list[str] = []
-        for g in sorted(goals.get("goals", []), key=lambda x: x.get("priority", 99)):
-            subs = g.get("subgoals") or []
-            if subs:
-                open_in_g = [s for s in subs if not _is_unit_completed(s)]
-                for s in open_in_g:
-                    open_subs.append(f"{_clip(_sanitize_inline(s['id']), 16)}[{s.get('status')}]: {_clip(_sanitize_inline(s.get('title', '')), 52)}")
-                if not open_in_g and g.get("status") != "completed":
-                    open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
-            elif not _is_unit_completed(g):
-                open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
+        return _compile_context_unlocked(root, event=event)
 
-        fab = world.get("hardware", {}).get("primary_fabricator", {})
-        b, s, wd = world.get("budget", {}), world.get("safety_limits", {}), world.get("watchdog", {})
-        if not all(isinstance(x, dict) for x in (fab, b, s, wd)):
-            raise SoulError("INVALID_STATE", "hardware/budget/safety_limits/watchdog must be JSON objects")
-        eff_spent, active_res, _ = _budget_ledger_today(b)
-        reserved_sum = sum((_parse_money(v["amount"], "reserved") for v in active_res.values()), Decimal("0"))
-        wo_dir = root / "WORK_ORDERS"
-        wo_ready: list[str] = []
-        wo_pending: list[str] = []
-        if wo_dir.exists():
-            if wo_dir.is_symlink():
-                raise SoulError("UNSAFE_SYMLINK", "WORK_ORDERS cannot be a symlink")
-            for p in sorted(wo_dir.glob("*.json")):
-                _assert_safe_path(root, p)
-                rec = _loads_strict(p.read_text(encoding="utf-8"), p.name)
-                if isinstance(rec, dict) and rec.get("status") in ("open", "in_progress"):
-                    gid = _clip(_sanitize_inline(rec.get("subgoal_id") or rec.get("goal_id") or "?"), 16)
-                    ex = _clip(_sanitize_inline(rec.get("executor_type") or "?"), 20)
-                    ev_valid = False
-                    if isinstance(rec.get("acceptance_evidence"), str):
-                        try:
-                            _validate_evidence(rec["acceptance_evidence"])
-                            ev_valid = True
-                        except SoulError:
-                            ev_valid = False
-                    proof = "ready" if ev_valid else "pending"
-                    entry_s = f"{_clip(_sanitize_inline(rec.get('id', p.stem)), 20)}({_clip(_sanitize_inline(rec.get('status')), 12)}|{ex}|{gid}|proof={proof})"
-                    (wo_ready if ev_valid else wo_pending).append(entry_s)
-        wo_ordered = wo_ready + wo_pending
-        if not wo_ordered:
-            wo_str = "none"
+
+# --- Sovereign Bootstrap, Continuity Lineage & Deterministic Wakeup Pulse ----
+
+
+def _require_existing_root(root: pathlib.Path) -> None:
+    if root.is_symlink():
+        raise SoulError("UNSAFE_SYMLINK", f"Runtime root cannot be a symlink: {root.name}")
+    if not root.exists() or not root.is_dir():
+        raise SoulError("MISSING_ROOT", f"Runtime directory does not exist: {root}")
+
+
+def _render_identity_template(template_text: str, *, instance_id: str, owner: str, today_s: str, now_s: str) -> str:
+    """Single-pass safe substitution for known identity template placeholders."""
+    mapping = {
+        "instance_id": instance_id,
+        "instance-id": instance_id,
+        "owner": owner,
+        "owner_name": owner,
+        "owner-name": owner,
+        "instance_owner": owner,
+        "date": today_s,
+        "birth_date": today_s,
+        "birth-date": today_s,
+        "created_date": today_s,
+        "yyyy-mm-dd": today_s,
+        "created_at": now_s,
+        "created-at": now_s,
+        "timestamp": now_s,
+        "birth_timestamp": now_s,
+        "created_utc": now_s,
+        "iso8601_utc": now_s,
+    }
+
+    def _replace(match: re.Match[str]) -> str:
+        key = (match.group(1) or match.group(2) or match.group(3) or "").strip().lower()
+        return mapping.get(key, match.group(0))
+
+    return _TEMPLATE_PLACEHOLDER_RE.sub(_replace, template_text)
+
+
+def _existing_runtime_artifacts(root: pathlib.Path) -> list[str]:
+    if not root.exists():
+        return []
+    found = [name for name in _BOOTSTRAP_SENTINEL_FILES if (root / name).exists() or (root / name).is_symlink()]
+    wo_dir = root / "WORK_ORDERS"
+    if wo_dir.exists() and not wo_dir.is_symlink() and wo_dir.is_dir():
+        if any(wo_dir.glob("*.json")):
+            found.append("WORK_ORDERS/*.json")
+    return found
+
+
+def _compute_lineage_unlocked(root: pathlib.Path) -> dict[str, Any]:
+    _, _, canonical_redlines = _extract_m0_components(root)
+    m0_sha256 = hashlib.sha256(canonical_redlines.encode("utf-8")).hexdigest()
+    world = _read_json(root, "WORLD_STATE.json")
+    goals = _read_json(root, "GOALS.json")
+    raw_id = world.get("instance_id")
+    if not isinstance(raw_id, str) or not raw_id.strip():
+        raise SoulError("INVALID_STATE", "WORLD_STATE.json missing non-empty instance_id")
+    instance_id = raw_id.strip()
+    lineage_digest = hashlib.sha256(f"{instance_id}:{m0_sha256}".encode("utf-8")).hexdigest()[:16]
+    records = load_proven_memory(root, require_exists=True)
+    active_cnt = len(active_proven_memory(records))
+    superseded_cnt = sum(1 for r in records if r["status"] == "superseded")
+    done, total = compute_goal_counts(goals)
+    open_wos = _scan_open_work_orders(root)
+    hw = world.get("hardware")
+    safety = world.get("safety_limits")
+    if not isinstance(hw, dict) or not isinstance(safety, dict):
+        raise SoulError("INVALID_STATE", "WORLD_STATE.json missing hardware/safety_limits objects")
+    return {
+        "instance_id": instance_id,
+        "m0_sha256": m0_sha256,
+        "lineage_digest": lineage_digest,
+        "active_memories": active_cnt,
+        "superseded_memories": superseded_cnt,
+        "completed_units": done,
+        "total_units": total,
+        "open_work_orders": len(open_wos),
+        "hardware_built": _require_key_bool(hw, "hardware_built", "hardware.hardware_built"),
+        "estop_active": _require_key_bool(safety, "estop_active", "safety_limits.estop_active"),
+    }
+
+
+def compute_lineage(root: pathlib.Path) -> dict[str, Any]:
+    """Read-only deterministic identity continuity fingerprint for a sovereign RWC runtime."""
+    _require_existing_root(root)
+    with _runtime_lock(root, exclusive=False):
+        return _compute_lineage_unlocked(root)
+
+
+def _goal_priority(goal: dict[str, Any]) -> int:
+    raw = goal.get("priority", 99)
+    return int(raw) if isinstance(raw, int) and not isinstance(raw, bool) else 99
+
+
+def _select_next_open_goal_unit(goals_data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
+    """Select the next open subgoal/goal deterministically (priority order; non-blocked preferred)."""
+    status_rank = {"in_progress": 0, "pending": 1, "blocked": 2}
+    candidates: list[tuple[int, int, int, int, dict[str, Any], dict[str, Any] | None]] = []
+    sorted_goals = sorted(enumerate(goals_data.get("goals", [])), key=lambda pair: (_goal_priority(pair[1]), pair[0]))
+    for g_idx, g in sorted_goals:
+        prio = _goal_priority(g)
+        subs = g.get("subgoals") or []
+        if subs:
+            open_in_g = [(s_idx, s) for s_idx, s in enumerate(subs) if not _is_unit_completed(s)]
+            if open_in_g:
+                for s_idx, s in open_in_g:
+                    st = str(s.get("status", "pending"))
+                    is_blocked = 1 if st == "blocked" else 0
+                    candidates.append((is_blocked, prio, status_rank.get(st, 3), g_idx * 10000 + s_idx, s, g))
+            elif g.get("status") != "completed":
+                st = str(g.get("status", "pending"))
+                is_blocked = 1 if st == "blocked" else 0
+                candidates.append((is_blocked, prio, status_rank.get(st, 3), g_idx * 10000 + 9999, g, None))
+        elif not _is_unit_completed(g):
+            st = str(g.get("status", "pending"))
+            is_blocked = 1 if st == "blocked" else 0
+            candidates.append((is_blocked, prio, status_rank.get(st, 3), g_idx * 10000, g, None))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+    _, _, _, _, unit, parent = candidates[0]
+    return unit, parent
+
+
+def _unit_requires_human_work_order(
+    unit: dict[str, Any],
+    world: dict[str, Any],
+    open_wos: list[dict[str, Any]],
+) -> tuple[bool, str | None]:
+    if unit.get("requires_human") is False:
+        return False, None
+    ex = str(unit.get("executor_type") or "").strip().lower()
+    if ex in ("digital", "agent", "software"):
+        return False, None
+    if unit.get("requires_human") is True or ex == "human":
+        return True, "explicit human requirement on goal unit"
+    uid = str(unit.get("id") or "").strip()
+    if uid:
+        for wo in open_wos:
+            wo_target = str(wo.get("subgoal_id") or wo.get("goal_id") or "").strip()
+            if wo_target == uid and str(wo.get("executor_type") or "").strip().lower() == "human":
+                return True, f"open human work order {wo['id']} linked to {uid}"
+    kind_val = str(unit.get("kind") or unit.get("domain") or "").strip().lower()
+    is_physical = bool(unit.get("physical") is True or kind_val in ("physical", "hardware", "fabrication", "human_work_order"))
+    if not is_physical:
+        text_parts = [str(unit.get("title") or "")]
+        ac = unit.get("acceptance_criteria")
+        if isinstance(ac, str):
+            text_parts.append(ac)
+        elif isinstance(ac, list):
+            text_parts.extend(str(x) for x in ac)
+        if _PHYSICAL_GOAL_RE.search(" ".join(text_parts)):
+            is_physical = True
+    if not is_physical:
+        return False, None
+    fab = (world.get("hardware") or {}).get("primary_fabricator") or {}
+    safety = world.get("safety_limits") or {}
+    policy = str(fab.get("actuation_policy", "read_only"))
+    req_human = _require_key_bool(safety, "require_human_for_physical_actuation", "safety_limits.require_human_for_physical_actuation")
+    telem_ok = _require_key_bool(fab, "telemetry_verified", "hardware.primary_fabricator.telemetry_verified")
+    mode = fab.get("connection_mode")
+    if policy != "authorized_actuate" or req_human or not telem_ok or not isinstance(mode, str) or mode not in ONLINE_MODES:
+        return True, f"physical actuation locked (policy={policy}, require_human={req_human}, mode={mode})"
+    return True, "physical execution requires guarded work-order workflow"
+
+
+def _compute_pulse_unlocked(root: pathlib.Path) -> dict[str, Any]:
+    lineage = _compute_lineage_unlocked(root)
+    world = _read_json(root, "WORLD_STATE.json")
+    goals = _read_json(root, "GOALS.json")
+    safety = world.get("safety_limits")
+    wd = world.get("watchdog")
+    fab = (world.get("hardware") or {}).get("primary_fabricator") if isinstance(world.get("hardware"), dict) else None
+    if not all(isinstance(x, dict) for x in (safety, wd, fab)):
+        raise SoulError("INVALID_STATE", "WORLD_STATE.json missing safety_limits/watchdog/hardware.primary_fabricator objects")
+
+    estop = _require_key_bool(safety, "estop_active", "safety_limits.estop_active")
+    escalated = _require_key_bool(wd, "escalated", "watchdog.escalated")
+    done, total = compute_goal_counts(goals)
+    open_units = total - done
+    gap = compute_goal_gap(goals)
+    open_wos = _scan_open_work_orders(root)
+    ready_wos = [w for w in open_wos if w["proof_ready"]]
+    metrology_wos = sorted(
+        [w for w in open_wos if w["awaiting_metrology"]],
+        key=lambda w: (w["metrology_priority_rank"], w["filename"]),
+    )
+
+    priority: str
+    action_kind: str
+    target_id: str | None
+    requires_human: bool
+    reason: str
+    recommended_tools: list[str]
+
+    if estop:
+        priority = "P0_SAFETY"
+        action_kind = "safety_halt"
+        target_id = "estop_active"
+        requires_human = True
+        reason = "Hardware E-stop is active; halt all physical and work-order actions until the owner clears estop_active."
+        recommended_tools = ["soul_safety_halt", "soul_compile"]
+    elif escalated:
+        esc_id = str(wd.get("escalation_id") or "watchdog_escalated")
+        stag = wd.get("stagnant_steps", 0)
+        fails = wd.get("consecutive_failures", 0)
+        priority = "P0_SAFETY"
+        action_kind = "await_3rd_party_review"
+        target_id = esc_id
+        requires_human = True
+        reason = (
+            f"Watchdog escalated ({esc_id}, stagnant_steps={stag}, consecutive_failures={fails}); "
+            "external read-only 3rd-party review and resolve-review required before resuming."
+        )
+        recommended_tools = ["soul_compile", "soul_append_memory"]
+    elif ready_wos:
+        wo = ready_wos[0]
+        priority = "P1_ACCEPTANCE"
+        action_kind = "settle_work_order"
+        target_id = wo["id"]
+        requires_human = False
+        reason = f"Open work order {wo['id']} has provenance-anchored evidence (proof=ready); settle acceptance before new goal work."
+        recommended_tools = ["metrology_settle", "soul_patch_state", "soul_append_memory"]
+    elif metrology_wos:
+        wo = metrology_wos[0]
+        stage_desc = f"print_stage={wo['print_stage']}" if wo["print_stage"] else f"status={wo['status']}"
+        priority = "P1_ACCEPTANCE"
+        action_kind = "await_human_metrology"
+        target_id = wo["id"]
+        requires_human = True
+        reason = f"Open work order {wo['id']} ({stage_desc}) awaits human physical caliper measurements and evidence photos (printed != certified)."
+        recommended_tools = ["metrology_settle", "soul_compile"]
+    elif open_units > 0:
+        selected = _select_next_open_goal_unit(goals)
+        if selected is None:
+            raise SoulError("CORRUPT_GOAL_STATE", "open_units > 0 but no open goal/subgoal could be selected")
+        unit, _ = selected
+        target_id = str(unit["id"])
+        title_snip = _clip(_sanitize_inline(unit.get("title", "")), 80)
+        needs_human, human_why = _unit_requires_human_work_order(unit, world, open_wos)
+        priority = "P2_GOAL_GAP"
+        if needs_human:
+            action_kind = "issue_human_work_order"
+            requires_human = True
+            reason = f"Next open goal unit {target_id} ({title_snip}) requires a guarded human work order ({human_why})."
+            recommended_tools = ["soul_check_guard", "soul_compile", "metrology_compensate"]
         else:
-            shown: list[str] = []
-            wo_budget = 140
-            for idx, item in enumerate(wo_ordered):
-                rem = len(wo_ordered) - idx - 1
-                suffix = f" (+{rem} more)" if rem > 0 else ""
-                cand = ", ".join(shown + [item])
-                if len(cand) + len(suffix) <= wo_budget or not shown:
-                    shown.append(item)
-                else:
-                    break
-            omitted = len(wo_ordered) - len(shown)
-            wo_str = ", ".join(shown) + (f" (+{omitted} more)" if omitted > 0 else "")
+            action_kind = "advance_digital_goal"
+            requires_human = False
+            reason = f"Next open goal unit {target_id} ({title_snip}) is ready for autonomous digital execution."
+            recommended_tools = ["soul_compile", "soul_check_guard", "soul_patch_state", "soul_append_memory"]
+    else:
+        priority = "IDLE_COMPLETE"
+        action_kind = "complete"
+        target_id = None
+        requires_human = False
+        reason = "All goal units are completed with verified provenance and no safety locks or open acceptance work orders remain."
+        recommended_tools = ["soul_lineage", "soul_compile"]
 
-        max_n_val = _validate_temp(s.get("max_nozzle_temp_c", 260.0), "max_nozzle_temp_c")
-        max_b_val = _validate_temp(s.get("max_bed_temp_c", 100.0), "max_bed_temp_c")
-        stag_val = wd.get("stagnant_steps", 0)
-        fails_val = wd.get("consecutive_failures", 0)
-        if isinstance(stag_val, bool) or not isinstance(stag_val, int) or isinstance(fails_val, bool) or not isinstance(fails_val, int):
-            raise SoulError("INVALID_STATE", "watchdog counters must be integers")
-        m1_lines = [
-            f"safety: estop={_require_key_bool(s, 'estop_active', 'estop_active')} human_req={_require_key_bool(s, 'require_human_for_physical_actuation', 'require_human')} policy={_clip(_sanitize_inline(fab.get('actuation_policy', 'read_only')), 24)} max_n={max_n_val:g}C max_b={max_b_val:g}C",
-            f"budget: bound={_require_key_bool(b, 'account_bound', 'account_bound')} tx_cap={_money_str(_parse_money(b.get('single_tx_limit', '0'), 'single_tx_limit'))} day_cap={_money_str(_parse_money(b.get('daily_limit', '0'), 'daily_limit'))} spent_today={_money_str(eff_spent)} reserved={_money_str(reserved_sum)}",
-            f"watchdog: stagnant={stag_val}/{STAGNATION_ROUNDS} fails={fails_val}/{STAGNATION_ROUNDS} escalated={_require_key_bool(wd, 'escalated', 'escalated')} esc_id={_sanitize_inline(wd.get('escalation_id'))}",
-            f"instance={_clip(_sanitize_inline(world.get('instance_id', '')), 36)} open={total - done}/{total} goal_gap={gap:.4f} hw_built={_require_key_bool(world.get('hardware', {}), 'hardware_built', 'hardware_built')}",
-            f"fabricator={_clip(_sanitize_inline(fab.get('model', 'none')), 32)} mode={_clip(_sanitize_inline(fab.get('connection_mode', 'offline')), 28)} work_orders={wo_str}",
-            "open_goals: " + (_clip("; ".join(open_subs[:4]), 260) if open_subs else "ALL_COMPLETED"),
-        ]
-        m1 = "\n".join(m1_lines)
-        if len(m1) > M1_MAX_CHARS:
-            raise SoulError("M1_OVERFLOW", f"M1 safety/state section ({len(m1)} chars) exceeds budget")
+    ev_label = f"{priority}: {action_kind}" + (f" {target_id}" if target_id else "")
+    compiled = _compile_context_unlocked(root, event=ev_label)
+    return {
+        "priority": priority,
+        "action_kind": action_kind,
+        "target_id": target_id,
+        "requires_human": requires_human,
+        "reason": reason,
+        "recommended_tools": recommended_tools,
+        "open_units": open_units,
+        "total_units": total,
+        "goal_gap": gap,
+        "compiled_chars": len(compiled),
+        "lineage_id": lineage["lineage_digest"],
+    }
 
-        clean_event = _sanitize_inline(event)
-        wo_re = re.compile(r"\b(?:work[\s_-]?order(?:s|_human|_device)?|physical(?:_actuate)?|print|p2s|accept|p1_acceptance)\b", re.IGNORECASE)
-        skill = "rwc-workorder" if wo_re.search(clean_event) else "rwc-soul"
-        ev_sec = _clip(f"event={_clip(clean_event, 130)}\nmatched_skill={skill} | priority=P0_SAFETY>P1_ACCEPTANCE>P2_GOAL_GAP", EVENT_MAX_CHARS)
 
-        prefix = f"[M0 IDENTITY]\n{m0}\n\n[M1 SAFETY & STATE]\n{m1}\n\n[EVENT & SKILL]\n{ev_sec}\n\n[M2 ACTIVE PROVEN MEMORY]\n"
-        m2_budget = MAX_CONTEXT_CHARS - len(prefix)
-        active = active_proven_memory(load_proven_memory(root, require_exists=True))
-        constraints = sorted([r for r in active if r["kind"] == "constraint"], key=lambda r: (r["verified_at"], r["id"]))
-        others = [r for r in active if r["kind"] != "constraint"]
-        rank = {"pitfall": 0, "decision": 1, "acceptance": 2, "fact": 3}
-        others.sort(key=lambda r: (rank.get(r["kind"], 4), r["verified_at"], r["id"]))
+def compute_pulse(root: pathlib.Path) -> dict[str, Any]:
+    """Read-only deterministic zero-LLM-token self-driving wakeup decision snapshot."""
+    _require_existing_root(root)
+    with _runtime_lock(root, exclusive=False):
+        return _compute_pulse_unlocked(root)
 
-        mem_lines: list[str] = []
-        used = 0
-        # Mandatory active M2 constraints MUST appear unclipped; overflow fails loudly
-        for rec in constraints:
-            line = f"- [{rec['id']}|constraint] {_sanitize_inline(rec['claim'])} (ev: {_clip(_sanitize_inline(rec['evidence']), 60)})"
-            sep = 1 if mem_lines else 0
-            if used + sep + len(line) > m2_budget:
-                raise SoulError("M2_CONSTRAINTS_OVERFLOW", f"Mandatory active M2 constraint '{rec['id']}' cannot fit unclipped in remaining {m2_budget - used} chars")
-            mem_lines.append(line)
-            used += sep + len(line)
 
-        for idx, rec in enumerate(others):
-            line = f"- [{rec['id']}|{rec['kind']}] {_clip(_sanitize_inline(rec['claim']), 150)} (ev: {_clip(_sanitize_inline(rec['evidence']), 55)})"
-            sep = 1 if mem_lines else 0
-            rem = len(others) - idx - 1
-            tail_reserve = (1 + len(f"[+{rem} more active]")) if rem > 0 else 0
-            if used + sep + len(line) + tail_reserve <= m2_budget:
-                mem_lines.append(line)
-                used += sep + len(line)
-            else:
-                note = f"[+{len(others) - idx} more active]"
-                if used + sep + len(note) <= m2_budget:
-                    mem_lines.append(note)
-                break
+def bootstrap_runtime(
+    root: pathlib.Path,
+    *,
+    instance_id: str,
+    owner: str = "owner",
+    force: bool = False,
+    template_path: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Deterministically birth a sovereign RWC runtime directory (fail-closed unless --force)."""
+    if not isinstance(instance_id, str) or not INSTANCE_ID_RE.fullmatch(instance_id.strip()):
+        raise SoulError("INVALID_INSTANCE_ID", "instance_id must match ^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$")
+    clean_id = instance_id.strip()
+    if not isinstance(owner, str):
+        raise SoulError("INVALID_ARGS", "owner must be a string")
+    clean_owner = _sanitize_inline(owner)
+    if not clean_owner or len(clean_owner) > 64:
+        raise SoulError("INVALID_ARGS", "owner must be 1..64 non-control characters")
+    if root.is_symlink():
+        raise SoulError("UNSAFE_SYMLINK", f"Runtime root cannot be a symlink: {root.name}")
+    if root.exists() and not root.is_dir():
+        raise SoulError("INVALID_ROOT", f"Runtime root exists and is not a directory: {root}")
 
-        m2 = "\n".join(mem_lines) if mem_lines else "(none)"
-        packet = prefix + m2
-        if len(packet) >= 3000:
-            raise SoulError("CONTEXT_BUDGET_EXCEEDED", f"Compiled context reached {len(packet)} chars")
-        return packet
+    tpl_path = template_path if template_path is not None else (pathlib.Path(__file__).resolve().parent / "IDENTITY.template.md")
+    if tpl_path.is_symlink() or not tpl_path.exists() or not tpl_path.is_file():
+        raise SoulError("MISSING_IDENTITY", f"Identity template not found or unsafe: {tpl_path.name}")
+    raw_template = tpl_path.read_text(encoding="utf-8")
+
+    # Pre-lock fail-closed check avoids creating .rwc_soul.lock on untouched existing runtimes
+    if not force:
+        existing_pre = _existing_runtime_artifacts(root)
+        if existing_pre:
+            raise SoulError(
+                "RUNTIME_ALREADY_EXISTS",
+                f"Refusing to overwrite existing runtime artifacts ({', '.join(existing_pre)}); pass --force to re-bootstrap",
+            )
+
+    now_dt = utc_now_dt()
+    now_s = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    today_s = now_dt.date().isoformat()
+    rendered_identity = _render_identity_template(
+        raw_template, instance_id=clean_id, owner=clean_owner, today_s=today_s, now_s=now_s
+    )
+    # Validate M0 redline block BEFORE touching disk
+    _parse_m0_text(rendered_identity, "IDENTITY.local.md")
+
+    goals_obj: dict[str, Any] = {
+        "schema_version": "0.2",
+        "updated_at": now_s,
+        "north_star": BOOTSTRAP_NORTH_STAR,
+        "goals": [
+            {
+                "id": "G0",
+                "title": "Verify sovereign RWC instance bootstrap",
+                "priority": 0,
+                "status": "in_progress",
+                "progress": 0.0,
+                "acceptance_criteria": [
+                    "Compiled context passes under 3000 chars with M0 redlines intact",
+                    "Deterministic handoff verification (verify-brain-swap) passes",
+                ],
+                "acceptance_evidence": None,
+                "subgoals": [
+                    {
+                        "id": "G0.1",
+                        "title": "Verify compiled M0-M2 context and deterministic handoff",
+                        "status": "pending",
+                        "acceptance_criteria": "rwc_soul.py compile (<3000 chars) and verify-brain-swap exit 0",
+                        "acceptance_evidence": None,
+                    }
+                ],
+            }
+        ],
+    }
+    world_obj: dict[str, Any] = {
+        "schema_version": "0.2",
+        "instance_id": clean_id,
+        "owner": clean_owner,
+        "created_at": now_s,
+        "updated_at": now_s,
+        "hardware": {
+            "primary_fabricator": {
+                "model": "none",
+                "nozzle_mm": 0.4,
+                "connection_mode": "offline",
+                "actuation_policy": "read_only",
+                "telemetry_verified": False,
+                "telemetry_observed_at": None,
+                "observed_nozzle_temp_c": None,
+                "observed_bed_temp_c": None,
+            },
+            "hardware_built": False,
+        },
+        "budget": {
+            "account_bound": False,
+            "currency": "USD",
+            "single_tx_limit": "0.0000",
+            "daily_limit": "0.0000",
+            "daily_spent": "0.0000",
+            "last_spend_date": today_s,
+            "reserved_txs": {},
+            "committed_tx_ids": [],
+        },
+        "safety_limits": {
+            "max_nozzle_temp_c": 260.0,
+            "max_bed_temp_c": 100.0,
+            "telemetry_ttl_s": 300,
+            "require_human_for_physical_actuation": True,
+            "estop_active": False,
+        },
+        "watchdog": {
+            "consecutive_failures": 0,
+            "stagnant_steps": 0,
+            "last_open_units": None,
+            "last_total_units": None,
+            "best_open_units": None,
+            "escalated": False,
+            "escalation_id": None,
+            "escalation_reason": None,
+            "used_review_hashes": [],
+        },
+    }
+
+    with _runtime_lock(root, exclusive=True):
+        if not force:
+            existing_locked = _existing_runtime_artifacts(root)
+            if existing_locked:
+                raise SoulError(
+                    "RUNTIME_ALREADY_EXISTS",
+                    f"Refusing to overwrite existing runtime artifacts ({', '.join(existing_locked)}); pass --force to re-bootstrap",
+                )
+        for sub_name in ("WORK_ORDERS", "LOGS"):
+            sub_dir = root / sub_name
+            if sub_dir.is_symlink():
+                raise SoulError("UNSAFE_SYMLINK", f"{sub_name} directory cannot be a symlink")
+            sub_dir.mkdir(parents=True, exist_ok=True)
+
+        _atomic_write(root, root / "IDENTITY.local.md", rendered_identity)
+        _write_json(root, "GOALS.json", goals_obj)
+        _write_json(root, "WORLD_STATE.json", world_obj)
+        _atomic_write(root, root / "PROVEN_MEMORY.jsonl", "")
+        _atomic_write(root, root / "WORK_ORDERS" / ".gitkeep", "")
+        _atomic_write(root, root / "LOGS" / ".gitkeep", "", allow_logs=True)
+        _atomic_write(root, root / ".gitignore", BOOTSTRAP_GITIGNORE)
+
+        compiled = _compile_context_unlocked(root, event="P2_GOAL_GAP: verify bootstrap")
+        lineage = _compute_lineage_unlocked(root)
+        _append_cold_log(
+            root,
+            "state_audit.jsonl",
+            {
+                "ts": now_s,
+                "phase": "COMMITTED",
+                "event": "BOOTSTRAP",
+                "instance_id": clean_id,
+                "owner": clean_owner,
+                "forced": bool(force),
+                "lineage_digest": lineage["lineage_digest"],
+            },
+        )
+        return {
+            "status": "BOOTSTRAPPED",
+            "instance_id": clean_id,
+            "owner": clean_owner,
+            "created_at": now_s,
+            "forced": bool(force),
+            "files_written": [
+                "IDENTITY.local.md",
+                "GOALS.json",
+                "WORLD_STATE.json",
+                "PROVEN_MEMORY.jsonl",
+                "WORK_ORDERS/.gitkeep",
+                "LOGS/.gitkeep",
+                ".gitignore",
+            ],
+            "compiled_chars": len(compiled),
+            "lineage_digest": lineage["lineage_digest"],
+            "lineage": lineage,
+        }
 
 
 # --- Hard Guard & Dedicated External-Report 3rd-Party Review Unlock ----------
@@ -1376,6 +1939,15 @@ def _build_parser() -> _SoulArgumentParser:
     sub = parser.add_subparsers(dest="cmd", required=True)
     opt_root = (("--root",), {"type": pathlib.Path, "default": None})
     specs: dict[str, list[tuple[tuple[str, ...], dict[str, Any]]]] = {
+        "bootstrap": [
+            opt_root,
+            (("--instance-id",), {"required": True}),
+            (("--owner",), {"default": "owner"}),
+            (("--force",), {"action": "store_true"}),
+            (("--template",), {"type": pathlib.Path, "default": None}),
+        ],
+        "pulse": [opt_root],
+        "lineage": [opt_root],
         "compile": [opt_root, (("--event",), {"default": "P2_GOAL_GAP: evaluate next step"})],
         "append-memory": [opt_root, (("--id",), {"required": True, "dest": "mem_id"}), (("--claim",), {"required": True}), (("--evidence",), {"required": True}), (("--kind",), {"default": "fact"}), (("--tags",), {"default": ""}), (("--supersedes",), {"default": None})],
         "patch-state": [opt_root, (("--path",), {"default": None}), (("--value-json",), {"default": None}), (("--goal",), {"default": None}), (("--subgoal",), {"default": None}), (("--status",), {"default": None}), (("--evidence",), {"default": None})],
@@ -1394,7 +1966,20 @@ def _build_parser() -> _SoulArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     try:
         args = _build_parser().parse_args(argv)
-        if args.cmd == "compile":
+        if args.cmd == "bootstrap":
+            res = bootstrap_runtime(
+                _resolve_root(args.root),
+                instance_id=args.instance_id,
+                owner=args.owner,
+                force=args.force,
+                template_path=args.template,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        elif args.cmd == "pulse":
+            print(json.dumps(compute_pulse(_resolve_root(args.root)), indent=2, ensure_ascii=False))
+        elif args.cmd == "lineage":
+            print(json.dumps(compute_lineage(_resolve_root(args.root)), indent=2, ensure_ascii=False))
+        elif args.cmd == "compile":
             print(compile_context(_resolve_root(args.root), event=args.event))
         elif args.cmd == "append-memory":
             tags = [t.strip() for t in args.tags.split(",") if t.strip()]
