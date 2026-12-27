@@ -7,8 +7,8 @@ Thin, MIT-licensed Cordis integration for running **RWC** directly on top of [De
 ## 1. Recommended: Install Dedicated `rwc` Branded Profile (1 Command)
 
 Installs `@realworldclaw/dsh-plugin-rwc` into `~/.dsh/profiles/rwc`:
-- **UI Brand Takeover**: disables `ui-brand-official` and mounts RWC's emblem, sidebar wordmark, hero mark, document title (`RWC`), and precision status bar via official Cordis UI slots (`sidebar.brand.mark`, `sidebar.brand.name`, `conversation.hero.brand.mark`, `conversation.hero.frame`).
-- **Auto-Injected Persistent Soul (Multi-Session + Multi-Agent)**: registers a live `ctx.systemPrompt.section('rwc:sovereign-soul')` that compiles M0–M2 from `RWC_RUNTIME_DIR` so every new session and every subagent inherits RWC's physical-world mission and current goal gap automatically.
+- **UI Brand Takeover & Slimmed Profile**: disables `ui-brand-official`, upstream DeepSeek cloud account/login/log plugins, plugin-market/recommendation/feedback noise, Office document plugins, upstream OpenTelemetry, and tool-less chat presets — while keeping multi-session, subagents, schedules, `/goal`, CUA desktop control, BYOK multi-model API providers, and mounting RWC's emblem, sidebar/hero `RWC` identity, and precision status bar via official Cordis UI slots.
+- **Auto-Injected Persistent Soul & 5-Step Autonomous Loop (Multi-Session + Multi-Agent)**: registers a live `mtime`-invalidated `ctx.systemPrompt.section('rwc:sovereign-soul')` that compiles M0–M2 from `RWC_RUNTIME_DIR` + links `skills/rwc-{soul,workorder,contributor}` into `~/.dsh/skills/` so every new session and every subagent inherits RWC's physical-world exploration loop and current goal gap automatically.
 - **All 4 RWC MCP Servers Live in Connectors UI**: enables `@deepseek-ai/dsh-client-ui-connectors` and mounts `rwc_soul` (7 tools), `rwc_print` (6 tools), `rwc_pilot` (4 tools), and `rwc_swarm` (6 tools) — **23 tools total** — via `@deepseek-ai/dsh-mcp-manager/server`.
 
 ```bash
