@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Globe, Package, Settings, PlusCircle, LogOut, MessageSquare, LayoutDashboard, Bot, ChevronDown, Compass, Bell, Shield } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
+import { BrandMark } from "@/components/home/BrandMark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -166,16 +167,10 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-950/80 backdrop-blur-md">
       <div className="mx-auto flex h-12 md:h-14 max-w-6xl items-center justify-between px-3 md:px-4">
         {/* Logo */}
-        <Link href="/" aria-label="RealWorldClaw" className="flex items-center gap-1.5 shrink-0">
-          <svg viewBox="9 20 123 96" width="31" height="24" className="h-5 w-auto md:h-6" aria-hidden="true">
-            <g fill="none" stroke="#22d3ee" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 106V30h17a16 16 0 0 1 0 32H19" />
-              <path d="M43 60.5 59 106 79 30l20 76 20-72" />
-            </g>
-            <circle cx="119" cy="34" r="9" fill="#f97316" />
-          </svg>
+        <Link href="/" aria-label="RealWorldClaw" className="flex items-center gap-2 shrink-0">
+          <BrandMark className="h-6 w-6" />
           <span className="font-bold text-xs md:text-sm text-white hidden sm:inline">
-            RealWorld<span className="text-cyan-400">Claw</span>
+            RealWorld<span className="text-[#ff5416]">Claw</span>
           </span>
         </Link>
 

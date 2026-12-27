@@ -8,6 +8,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./assets/*": "./lib/assets/*",
     "./package.json": "./package.json"
   },
   "dsh": {

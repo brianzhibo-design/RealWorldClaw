@@ -55,6 +55,12 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
+        url: "/images/rwc/rwc-hero-workbench.webp",
+        width: 1920,
+        height: 1080,
+        alt: "RealWorldClaw carbon fabrication workbench with modular 3D-printed joints, stainless caliper, and safety-orange alignment pin",
+      },
+      {
         url: "/h1a/a_00_hero.jpg",
         width: 1600,
         height: 1067,
@@ -79,7 +85,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f5f4ef",
+  themeColor: "#0e1114",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

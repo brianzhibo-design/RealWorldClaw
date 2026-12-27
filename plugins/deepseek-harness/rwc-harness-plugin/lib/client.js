@@ -11,6 +11,8 @@ window.__ModuleLoader__.load({
     const RWC_TAB_ID = "@realworldclaw/dsh-plugin-rwc";
     const RWC_TAB_KIND = "rwc-control";
     const RWC_STATUS_ROUTE = "rwc/status";
+    const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
+    const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const POLL_INTERVAL_MS = 30000;
     const FETCH_TIMEOUT_MS = 8000;
 
@@ -216,7 +218,47 @@ window.__ModuleLoader__.load({
       return String(stage).replace(/_/g, " ");
     }
 
-    function RwcEmblem({ size = 24, className }) {
+    function getPulsePriorityTone(priority) {
+      switch (priority) {
+        case "P0_SAFETY":
+          return {
+            color: PALETTE.red,
+            bg: PALETTE.redBg,
+            border: PALETTE.redBorder,
+            label: "P0_SAFETY",
+          };
+        case "P1_ACCEPTANCE":
+          return {
+            color: PALETTE.amber,
+            bg: PALETTE.amberBg,
+            border: PALETTE.amberBorder,
+            label: "P1_ACCEPTANCE",
+          };
+        case "P2_GOAL_GAP":
+          return {
+            color: PALETTE.orangeGlow,
+            bg: PALETTE.orangeBg,
+            border: PALETTE.orangeBorder,
+            label: "P2_GOAL_GAP",
+          };
+        case "IDLE_COMPLETE":
+          return {
+            color: PALETTE.green,
+            bg: PALETTE.greenBg,
+            border: PALETTE.greenBorder,
+            label: "IDLE_COMPLETE",
+          };
+        default:
+          return {
+            color: PALETTE.inkMuted,
+            bg: "rgba(244, 241, 234, 0.05)",
+            border: PALETTE.border,
+            label: priority || "OFFLINE",
+          };
+      }
+    }
+
+    function RwcEmblemSvg({ size = 24, className }) {
       const px = typeof size === "number" ? size : 24;
       return h(
         "svg",
@@ -253,6 +295,70 @@ window.__ModuleLoader__.load({
           strokeLinecap: "round",
         }),
         h("circle", { cx: 18, cy: 18, r: 2.6, fill: "#FF5416" })
+      );
+    }
+
+    function RwcEmblem({ size = 24, className }) {
+      const px = typeof size === "number" ? size : 24;
+      const [imgFailed, setImgFailed] = react.useState(false);
+
+      if (imgFailed) {
+        return h(RwcEmblemSvg, { size: px, className });
+      }
+
+      const borderPx = px >= 32 ? 2 : 1.5;
+      const chamfer = "polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%)";
+
+      return h(
+        "span",
+        {
+          className,
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: `${px}px`,
+            height: `${px}px`,
+            padding: `${borderPx}px`,
+            boxSizing: "border-box",
+            flexShrink: 0,
+            background: "linear-gradient(135deg, #FF5416 0%, rgba(255, 107, 53, 0.72) 48%, rgba(244, 241, 234, 0.28) 100%)",
+            clipPath: chamfer,
+            WebkitClipPath: chamfer,
+          },
+        },
+        h(
+          "span",
+          {
+            style: {
+              width: "100%",
+              height: "100%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              background: PALETTE.canvas,
+              clipPath: chamfer,
+              WebkitClipPath: chamfer,
+            },
+          },
+          h("img", {
+            src: RWC_ASSET_EMBLEM_ROUTE,
+            alt: "RWC",
+            width: px,
+            height: px,
+            draggable: false,
+            "data-rwc-asset": "emblem",
+            onError: () => setImgFailed(true),
+            style: {
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              transform: "scale(1.22)",
+              display: "block",
+            },
+          })
+        )
       );
     }
 
@@ -375,30 +481,73 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function RwcHeroMark({ size = 36 }) {
+    function RwcHeroMark({ size = 44 }) {
+      const px = typeof size === "number" ? Math.max(size, 40) : 44;
       return h(
         "span",
         {
           style: {
             display: "inline-flex",
             alignItems: "center",
-            gap: "10px",
+            gap: "12px",
+            padding: "6px 14px 6px 8px",
+            borderRadius: "10px",
+            background: "rgba(14, 17, 20, 0.72)",
+            border: `1px solid ${PALETTE.orangeBorder}`,
+            boxShadow: "0 8px 28px rgba(0, 0, 0, 0.42)",
+            backdropFilter: "blur(8px)",
           },
         },
-        h(RwcEmblem, { size }),
         h(
           "span",
           {
             style: {
-              fontSize: "13px",
-              fontFamily: MONO,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              color: PALETTE.orangeGlow,
-              fontWeight: 700,
+              display: "inline-flex",
+              filter: "drop-shadow(0 0 12px rgba(255, 84, 22, 0.28))",
             },
           },
-          "RWC"
+          h(RwcEmblem, { size: px })
+        ),
+        h(
+          "span",
+          {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: "1px",
+            },
+          },
+          h(
+            "span",
+            {
+              style: {
+                fontSize: "16px",
+                fontFamily: MONO,
+                letterSpacing: "0.22em",
+                textTransform: "uppercase",
+                color: PALETTE.ink,
+                fontWeight: 700,
+                lineHeight: 1.1,
+              },
+            },
+            "RWC"
+          ),
+          h(
+            "span",
+            {
+              style: {
+                fontSize: "9.5px",
+                fontFamily: MONO,
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                color: PALETTE.orangeGlow,
+                fontWeight: 600,
+                lineHeight: 1.2,
+              },
+            },
+            "SOVEREIGN CONTROL"
+          )
         )
       );
     }
@@ -871,6 +1020,265 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function PulseDirectiveBanner({ pulse, compact, refreshing, phase, onRefresh }) {
+      const tone = getPulsePriorityTone(pulse && pulse.priority);
+      const tools = pulse && Array.isArray(pulse.recommended_tools) ? pulse.recommended_tools : [];
+      const gapPct = pulse && typeof pulse.goal_gap === "number" ? Math.round(pulse.goal_gap * 100) : null;
+
+      return h(
+        "section",
+        {
+          "aria-label": "Autonomous Pulse Directive",
+          style: {
+            background: "linear-gradient(135deg, rgba(18, 21, 24, 0.98) 0%, rgba(23, 27, 32, 0.96) 100%)",
+            border: `1px solid ${pulse ? tone.border : PALETTE.border}`,
+            borderLeft: `3px solid ${pulse ? tone.color : PALETTE.inkMuted}`,
+            borderRadius: "10px",
+            padding: compact ? "11px 12px" : "14px 16px",
+            display: "flex",
+            flexDirection: "column",
+            gap: compact ? "9px" : "11px",
+            minWidth: 0,
+            boxShadow: pulse ? `0 0 24px ${tone.bg}` : "none",
+          },
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                alignItems: "center",
+                gap: "7px",
+                flexWrap: "wrap",
+                minWidth: 0,
+              },
+            },
+            h("span", {
+              "aria-hidden": "true",
+              style: {
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                background: tone.color,
+                boxShadow: pulse ? `0 0 8px ${tone.color}` : "none",
+                flexShrink: 0,
+              },
+            }),
+            h(
+              "span",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  letterSpacing: "0.14em",
+                  textTransform: "uppercase",
+                  color: PALETTE.ink,
+                },
+              },
+              "AUTONOMOUS PULSE DIRECTIVE"
+            ),
+            h(Pill, {
+              text: pulse ? tone.label : phase === "loading" ? "PULSING" : "UNAVAILABLE",
+              color: tone.color,
+              bg: tone.bg,
+              border: tone.border,
+            }),
+            pulse &&
+              h(Pill, {
+                text: pulse.requires_human ? "HUMAN GATE" : "AUTONOMOUS",
+                color: pulse.requires_human ? PALETTE.amber : PALETTE.green,
+                bg: pulse.requires_human ? PALETTE.amberBg : PALETTE.greenBg,
+                border: pulse.requires_human ? PALETTE.amberBorder : PALETTE.greenBorder,
+              })
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              disabled: refreshing,
+              "aria-label": "Run autonomous pulse and refresh RWC status",
+              onClick: onRefresh,
+              style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: compact ? "4px 9px" : "5px 11px",
+                borderRadius: "6px",
+                border: `1px solid ${PALETTE.orangeBorder}`,
+                background: refreshing ? "rgba(255, 84, 22, 0.08)" : PALETTE.orangeBg,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                fontWeight: 700,
+                letterSpacing: "0.07em",
+                cursor: refreshing ? "wait" : "pointer",
+                opacity: refreshing ? 0.7 : 1,
+                whiteSpace: "nowrap",
+              },
+            },
+            refreshing ? "PULSING..." : "PULSE / REFRESH"
+          )
+        ),
+        pulse
+          ? h(
+              react.Fragment,
+              null,
+              h(
+                "div",
+                {
+                  style: {
+                    display: "grid",
+                    gridTemplateColumns: compact ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
+                    gap: "7px",
+                  },
+                },
+                ...[
+                  ["ACTION", pulse.action_kind || "none", PALETTE.ink],
+                  ["TARGET", pulse.target_id || "NONE", pulse.target_id ? tone.color : PALETTE.inkMuted],
+                  ["LINEAGE", pulse.lineage_id || "UNBOUND", PALETTE.orangeGlow],
+                  [
+                    "GOAL GAP",
+                    `${pulse.open_units ?? 0}/${pulse.total_units ?? 0} OPEN${gapPct !== null ? ` · ${gapPct}%` : ""}`,
+                    PALETTE.inkSecondary,
+                  ],
+                ].map(([label, val, valColor]) =>
+                  h(
+                    "div",
+                    {
+                      key: label,
+                      style: {
+                        background: PALETTE.well,
+                        border: `1px solid ${PALETTE.borderSoft}`,
+                        borderRadius: "6px",
+                        padding: "6px 8px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "2px",
+                        minWidth: 0,
+                      },
+                    },
+                    h(
+                      "span",
+                      {
+                        style: {
+                          fontFamily: MONO,
+                          fontSize: "9px",
+                          letterSpacing: "0.1em",
+                          color: PALETTE.inkMuted,
+                          textTransform: "uppercase",
+                        },
+                      },
+                      label
+                    ),
+                    h(
+                      "span",
+                      {
+                        style: {
+                          fontFamily: MONO,
+                          fontSize: compact ? "10.5px" : "11px",
+                          fontWeight: 700,
+                          color: valColor,
+                          overflowWrap: "anywhere",
+                        },
+                      },
+                      val
+                    )
+                  )
+                )
+              ),
+              pulse.reason &&
+                h(
+                  "div",
+                  {
+                    style: {
+                      borderLeft: `2px solid ${tone.color}`,
+                      paddingLeft: "10px",
+                      fontSize: compact ? "11.5px" : "12.5px",
+                      lineHeight: 1.48,
+                      color: PALETTE.inkSecondary,
+                      overflowWrap: "anywhere",
+                    },
+                  },
+                  pulse.reason
+                ),
+              tools.length > 0 &&
+                h(
+                  "div",
+                  {
+                    style: {
+                      display: "flex",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "5px",
+                      paddingTop: "4px",
+                      borderTop: `1px solid ${PALETTE.borderSoft}`,
+                    },
+                  },
+                  h(
+                    "span",
+                    {
+                      style: {
+                        fontFamily: MONO,
+                        fontSize: "9.5px",
+                        letterSpacing: "0.1em",
+                        color: PALETTE.inkMuted,
+                        textTransform: "uppercase",
+                        marginRight: "3px",
+                      },
+                    },
+                    "RECOMMENDED TOOLS"
+                  ),
+                  ...tools.map(toolName =>
+                    h(
+                      "span",
+                      {
+                        key: toolName,
+                        style: {
+                          fontFamily: MONO,
+                          fontSize: "10px",
+                          fontWeight: 600,
+                          color: PALETTE.ink,
+                          background: PALETTE.well,
+                          border: `1px solid ${PALETTE.border}`,
+                          borderRadius: "4px",
+                          padding: "2px 7px",
+                          letterSpacing: "0.03em",
+                        },
+                      },
+                      toolName
+                    )
+                  )
+                )
+            )
+          : h(
+              "div",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "11px",
+                  color: PALETTE.inkMuted,
+                  lineHeight: 1.45,
+                },
+              },
+              phase === "loading"
+                ? "Evaluating live M0–M2 pulse directive..."
+                : "Soul pulse unavailable — initialize M0–M2 runtime state or click PULSE / REFRESH."
+            )
+      );
+    }
+
     function RwcControlSurface({ mode = "full" }) {
       const compact = mode === "compact";
       const snap = useRwcStatus();
@@ -879,6 +1287,7 @@ window.__ModuleLoader__.load({
       const data = snap.data;
       const runtime = data && data.runtime ? data.runtime : null;
       const soul = data && data.soul ? data.soul : null;
+      const pulse = data && data.pulse ? data.pulse : null;
       const goals = data && data.goals ? data.goals : null;
       const safety = data && data.safety ? data.safety : null;
       const workOrders = data && data.workOrders ? data.workOrders : null;
@@ -962,7 +1371,7 @@ window.__ModuleLoader__.load({
             h(
               "div",
               { style: { display: "flex", alignItems: "center", gap: "11px", minWidth: 0 } },
-              h(RwcEmblem, { size: compact ? 28 : 34 }),
+              h(RwcEmblem, { size: compact ? 32 : 40 }),
               h(
                 "div",
                 { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
@@ -1009,7 +1418,7 @@ window.__ModuleLoader__.load({
             ),
             h(
               "div",
-              { style: { display: "inline-flex", alignItems: "center", gap: "8px" } },
+              { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
               h("span", {
                 "aria-hidden": "true",
                 style: {
@@ -1020,34 +1429,24 @@ window.__ModuleLoader__.load({
                   boxShadow: alertTone.level === "idle" ? "none" : `0 0 8px ${alertTone.color}`,
                 },
               }),
-              h(
-                "button",
-                {
-                  type: "button",
-                  disabled: snap.refreshing,
-                  "aria-label": "Refresh RWC runtime status",
-                  onClick: () => {
-                    void statusStore.refresh();
-                  },
-                  style: {
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "6px 11px",
-                    borderRadius: "6px",
-                    border: `1px solid ${PALETTE.orangeBorder}`,
-                    background: snap.refreshing ? "rgba(255, 84, 22, 0.08)" : PALETTE.orangeBg,
-                    color: PALETTE.ink,
-                    fontFamily: MONO,
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    letterSpacing: "0.06em",
-                    cursor: snap.refreshing ? "wait" : "pointer",
-                    opacity: snap.refreshing ? 0.7 : 1,
-                  },
-                },
-                snap.refreshing ? "SYNCING..." : "REFRESH"
-              )
+              h(Pill, {
+                text: alertTone.tag ? `STATE · ${alertTone.tag}` : "STATE · IDLE",
+                color: alertTone.color,
+                bg: alertTone.level === "critical"
+                  ? PALETTE.redBg
+                  : alertTone.level === "attention" || alertTone.level === "warn"
+                    ? PALETTE.amberBg
+                    : alertTone.level === "nominal"
+                      ? PALETTE.greenBg
+                      : "rgba(244,241,234,0.05)",
+                border: alertTone.level === "critical"
+                  ? PALETTE.redBorder
+                  : alertTone.level === "attention" || alertTone.level === "warn"
+                    ? PALETTE.amberBorder
+                    : alertTone.level === "nominal"
+                      ? PALETTE.greenBorder
+                      : PALETTE.border,
+              })
             )
           ),
 
@@ -1134,6 +1533,17 @@ window.__ModuleLoader__.load({
                   `MISSING: ${runtime.missingFiles.join(", ")}`
                 )
             ),
+
+          // Autonomous Pulse Directive banner (top of RWC Control in full + right-sidebar compact views)
+          h(PulseDirectiveBanner, {
+            pulse,
+            compact,
+            refreshing: snap.refreshing,
+            phase: snap.phase,
+            onRefresh: () => {
+              void statusStore.refresh();
+            },
+          }),
 
           // Section 1: Identity & Soul M0-M2 + Goals
           h(
@@ -1702,6 +2112,7 @@ window.__ModuleLoader__.load({
 
     function RwcHeroFrame({ hero, children }) {
       const snap = useRwcStatus();
+      const [backdropFailed, setBackdropFailed] = react.useState(false);
       react.useEffect(() => {
         if (typeof document !== "undefined") {
           document.title = "RWC";
@@ -1709,6 +2120,7 @@ window.__ModuleLoader__.load({
       }, []);
 
       const data = snap.data;
+      const pulse = data && data.pulse ? data.pulse : null;
       const tone = computeAlertTone(data);
       const soulSegment = data && data.runtime && data.runtime.initialized
         ? `SOUL M0–M2 · ${data.soul.m0RedlineCount} REDLINES`
@@ -1718,27 +2130,60 @@ window.__ModuleLoader__.load({
       const rightSegment = data && data.safety
         ? data.safety.estopActive
           ? "E-STOP ACTIVE"
-          : data.workOrders && data.workOrders.awaitingMetrologyCount > 0
-            ? `${data.workOrders.awaitingMetrologyCount} WO · PRINTED != CERTIFIED`
-            : `${String(data.safety.actuationPolicy || "read_only").toUpperCase()} · ${formatCurrency(data.safety.budget && data.safety.budget.dailyLimit, data.safety.budget && data.safety.budget.currency)}`
+          : pulse && pulse.priority
+            ? `${pulse.priority} · ${pulse.target_id || pulse.action_kind}`
+            : data.workOrders && data.workOrders.awaitingMetrologyCount > 0
+              ? `${data.workOrders.awaitingMetrologyCount} WO · PRINTED != CERTIFIED`
+              : `${String(data.safety.actuationPolicy || "read_only").toUpperCase()} · ${formatCurrency(data.safety.budget && data.safety.budget.dailyLimit, data.safety.budget && data.safety.budget.currency)}`
         : "READ-ONLY · $0.00";
 
       return h(
         "div",
         { style: { display: "contents" } },
         hero &&
-          h("div", {
-            "aria-hidden": "true",
-            style: {
-              position: "absolute",
-              inset: 0,
-              zIndex: -1,
-              pointerEvents: "none",
-              backgroundImage:
-                "radial-gradient(circle at 50% 34%, rgba(255, 84, 22, 0.10), transparent 52%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
-              backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+          h(
+            "div",
+            {
+              "aria-hidden": "true",
+              style: {
+                position: "absolute",
+                inset: 0,
+                zIndex: -1,
+                pointerEvents: "none",
+                overflow: "hidden",
+                backgroundColor: PALETTE.canvas,
+                backgroundImage:
+                  "radial-gradient(circle at 50% 34%, rgba(255, 84, 22, 0.14), transparent 52%), linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
+                backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+              },
             },
-          }),
+            !backdropFailed &&
+              h("img", {
+                src: RWC_ASSET_BACKDROP_ROUTE,
+                alt: "",
+                draggable: false,
+                "data-rwc-asset": "backdrop",
+                onError: () => setBackdropFailed(true),
+                style: {
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  objectPosition: "center center",
+                  opacity: 0.9,
+                  display: "block",
+                },
+              }),
+            h("div", {
+              style: {
+                position: "absolute",
+                inset: 0,
+                background:
+                  "radial-gradient(ellipse 68% 58% at 50% 48%, rgba(14, 17, 20, 0.62) 0%, rgba(14, 17, 20, 0.34) 64%, rgba(14, 17, 20, 0.72) 100%)",
+              },
+            })
+          ),
         hero &&
           h(
             "button",
@@ -1761,13 +2206,17 @@ window.__ModuleLoader__.load({
                 padding: "6px 14px",
                 borderRadius: "999px",
                 border: `1px solid ${tone.level === "critical" ? PALETTE.redBorder : PALETTE.orangeBorder}`,
-                background: "rgba(18, 21, 24, 0.82)",
+                background: "rgba(14, 17, 20, 0.86)",
+                boxShadow: "0 6px 20px rgba(0, 0, 0, 0.38)",
                 backdropFilter: "blur(8px)",
                 fontSize: "11px",
                 fontFamily: MONO,
                 letterSpacing: "0.06em",
-                color: "rgba(244, 241, 234, 0.90)",
+                color: "rgba(244, 241, 234, 0.92)",
                 whiteSpace: "nowrap",
+                maxWidth: "calc(100% - 32px)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
                 cursor: "pointer",
               },
             },

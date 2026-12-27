@@ -12,6 +12,7 @@ Validates:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -239,12 +240,34 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
 
     dsh_report = _check_dsh_overlays(require_dsh=require_dsh)
 
-    # Verify @realworldclaw/dsh-plugin-rwc package manifest, JS files, and installer script syntax
+    # Verify @realworldclaw/dsh-plugin-rwc package manifest, bundled assets, JS files, and installer syntax
     plugin_dir = OVERLAY_DIR / "rwc-harness-plugin"
     pkg = json.loads((plugin_dir / "package.json").read_text(encoding="utf-8"))
     assert pkg["name"] == "@realworldclaw/dsh-plugin-rwc"
+    assert pkg.get("exports", {}).get("./assets/*") == "./lib/assets/*"
     assert (plugin_dir / "lib" / "index.js").is_file()
     assert (plugin_dir / "lib" / "client.js").is_file()
+    bundled_asset_pairs = (
+        (
+            plugin_dir / "lib" / "assets" / "emblem.webp",
+            REPO_ROOT / "frontend" / "public" / "images" / "rwc" / "rwc-emblem.webp",
+        ),
+        (
+            plugin_dir / "lib" / "assets" / "backdrop.webp",
+            REPO_ROOT / "frontend" / "public" / "images" / "rwc" / "rwc-harness-backdrop.webp",
+        ),
+    )
+    plugin_asset_hashes: dict[str, str] = {}
+    for bundled_path, canonical_path in bundled_asset_pairs:
+        assert bundled_path.is_file(), f"Missing bundled plugin asset: {bundled_path}"
+        assert canonical_path.is_file(), f"Missing canonical frontend asset: {canonical_path}"
+        bundled_sha = hashlib.sha256(bundled_path.read_bytes()).hexdigest()
+        canonical_sha = hashlib.sha256(canonical_path.read_bytes()).hexdigest()
+        assert bundled_sha == canonical_sha, (
+            f"Bundled asset SHA-256 mismatch for {bundled_path.name}: "
+            f"{bundled_sha} != {canonical_sha}"
+        )
+        plugin_asset_hashes[bundled_path.name] = bundled_sha
     installer = OVERLAY_DIR / "install_rwc_profile.sh"
     assert installer.is_file()
     bash_check = subprocess.run(["bash", "-n", str(installer)], capture_output=True, text=True, check=False)
@@ -272,15 +295,31 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
                         "import assert from 'node:assert/strict';"
                         "import { pathToFileURL } from 'node:url';"
                         "const mod = await import(pathToFileURL(process.argv[1]).href);"
+                        "assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');"
+                        "assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');"
                         "const live = mod.readRwcRuntimeStatus(process.argv[2]);"
                         "assert.equal(live.ok, true);"
                         "assert.equal(live.runtime.initialized, true);"
                         "assert.ok(live.soul.m0RedlineCount >= 6);"
                         "assert.equal(live.safety.actuationPolicy, 'read_only');"
                         "assert.equal(live.workOrders.items[0].printedNotCertified, true);"
+                        "assert.ok(live.pulse && typeof live.pulse === 'object', 'live.pulse must be populated');"
+                        "assert.ok(['P0_SAFETY', 'P1_ACCEPTANCE', 'P2_GOAL_GAP', 'IDLE_COMPLETE'].includes(live.pulse.priority));"
+                        "assert.equal(typeof live.pulse.action_kind, 'string');"
+                        "assert.ok(live.pulse.action_kind.length > 0);"
+                        "assert.equal(typeof live.pulse.lineage_id, 'string');"
+                        "assert.match(live.pulse.lineage_id, /^[0-9a-f]{16}$/);"
+                        "assert.ok(Array.isArray(live.pulse.recommended_tools) && live.pulse.recommended_tools.length > 0);"
+                        "assert.equal(typeof live.pulse.requires_human, 'boolean');"
+                        "assert.equal(typeof live.pulse.reason, 'string');"
+                        "assert.ok(live.pulse.reason.length > 0);"
+                        "assert.equal(typeof live.pulse.open_units, 'number');"
+                        "assert.equal(typeof live.pulse.total_units, 'number');"
+                        "assert.equal(typeof live.pulse.goal_gap, 'number');"
                         "const uninit = mod.readRwcRuntimeStatus(process.argv[3]);"
                         "assert.equal(uninit.ok, true);"
                         "assert.equal(uninit.runtime.initialized, false);"
+                        "assert.equal(uninit.pulse, null);"
                         "assert.equal(uninit.safety.actuationPolicy, 'read_only');"
                     ),
                     str(plugin_dir / "lib" / "index.js"),
@@ -473,6 +512,7 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
         return {
             "ok": True,
             "dsh": dsh_report,
+            "plugin_assets": plugin_asset_hashes,
             "servers": {
                 "rwc_soul": {
                     "tools": len(soul_tools),

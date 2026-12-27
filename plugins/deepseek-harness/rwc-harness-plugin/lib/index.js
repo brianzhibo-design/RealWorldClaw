@@ -3,16 +3,30 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
 
 export const RWC_STATUS_PATH = '/rwc/status'
+export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
+export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 
+const PLUGIN_LIB_DIR = path.dirname(fileURLToPath(import.meta.url))
+const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
 const MAX_RUNTIME_FILE_BYTES = 1024 * 1024
+const MAX_ASSET_BYTES = 2 * 1024 * 1024
 const MAX_WORK_ORDERS = 20
 const MAX_RECENT_MEMORIES = 5
+const PULSE_TIMEOUT_MS = 5000
+const PULSE_MAX_BUFFER_BYTES = 256 * 1024
 const SAFE_JSON_FILENAME_RE = /^[A-Za-z0-9._-]+\.json$/
+
+const BUNDLED_ASSETS = Object.freeze({
+  [RWC_ASSET_EMBLEM_PATH]: 'emblem.webp',
+  [RWC_ASSET_BACKDROP_PATH]: 'backdrop.webp',
+})
+const assetBufferCache = new Map()
 
 // Constructed without embedding a local home-path literal in source.
 const HOME_PATH_RE = new RegExp(`(?:/${'Users'}|/home)/[^\\s"'\`,;)\\]]+`, 'g')
@@ -54,9 +68,44 @@ function resolveRuntimeDir(config) {
 }
 
 function resolveSoulScript(config) {
-  const raw = (config?.soulScript || process.env.RWC_SOUL_SCRIPT || '').trim()
+  const raw = (typeof config === 'string'
+    ? config
+    : (config?.soulScript || process.env.RWC_SOUL_SCRIPT || '')
+  ).trim()
   if (raw) return raw
-  return path.resolve(process.cwd(), 'software/soul-runtime/rwc_soul.py')
+  const cwdCandidate = path.resolve(process.cwd(), 'software/soul-runtime/rwc_soul.py')
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/soul-runtime/rwc_soul.py')
+  if (existsSync(repoCandidate)) return repoCandidate
+  return cwdCandidate
+}
+
+/**
+ * Safely read a bundled static asset strictly contained inside `lib/assets/`.
+ * Rejects symlinks and oversized files, caching verified buffers in memory.
+ */
+function readBundledAssetBuffer(filename) {
+  if (assetBufferCache.has(filename)) {
+    return assetBufferCache.get(filename)
+  }
+  if (typeof filename !== 'string' || !filename || filename.includes('/') || filename.includes('\\') || filename === '.' || filename === '..') {
+    return null
+  }
+  try {
+    const assetsRootReal = realpathSync(PLUGIN_ASSETS_DIR)
+    const target = path.join(assetsRootReal, filename)
+    const st = lstatSync(target)
+    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_ASSET_BYTES) {
+      return null
+    }
+    const resolved = realpathSync(target)
+    if (!resolved.startsWith(assetsRootReal + path.sep)) return null
+    const buf = readFileSync(resolved)
+    assetBufferCache.set(filename, buf)
+    return buf
+  } catch {
+    return null
+  }
 }
 
 function computeRuntimeFingerprint(runtimeDir) {
@@ -454,13 +503,81 @@ function parseProvenMemory(raw) {
 }
 
 /**
+ * Invoke `rwc_soul.py pulse --root <rootReal>` in read-only mode (5s timeout).
+ * Returns a sanitized pulse + lineage directive object, or `null` on any error.
+ */
+function readSoulPulse(rootReal, soulScript) {
+  if (!rootReal || !soulScript || !existsSync(soulScript)) {
+    return null
+  }
+  try {
+    const scriptStat = statSync(soulScript)
+    if (!scriptStat.isFile()) return null
+  } catch {
+    return null
+  }
+  try {
+    const raw = execFileSync(
+      'python3',
+      ['-B', soulScript, 'pulse', '--root', rootReal],
+      {
+        encoding: 'utf8',
+        timeout: PULSE_TIMEOUT_MS,
+        maxBuffer: PULSE_MAX_BUFFER_BYTES,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    ).trim()
+    const parsed = safeParseJson(raw)
+    if (!parsed) return null
+
+    const priority = sanitizeText(String(parsed.priority ?? ''), 32)
+    const actionKind = sanitizeText(String(parsed.action_kind ?? ''), 64)
+    if (!priority || !actionKind) return null
+
+    const targetId = parsed.target_id === null || parsed.target_id === undefined
+      ? null
+      : (sanitizeText(String(parsed.target_id), 64) || null)
+    const reason = sanitizeText(String(parsed.reason ?? ''), 320)
+    const recommendedTools = Array.isArray(parsed.recommended_tools)
+      ? parsed.recommended_tools
+          .filter(item => typeof item === 'string')
+          .map(item => sanitizeText(item, 48))
+          .filter(Boolean)
+          .slice(0, 12)
+      : []
+    const openUnitsRaw = finiteNumberOrNull(parsed.open_units)
+    const totalUnitsRaw = finiteNumberOrNull(parsed.total_units)
+    const goalGapRaw = finiteNumberOrNull(parsed.goal_gap)
+    const lineageId = typeof parsed.lineage_id === 'string' && parsed.lineage_id.trim()
+      ? sanitizeText(parsed.lineage_id, 64)
+      : null
+
+    return {
+      priority,
+      action_kind: actionKind,
+      target_id: targetId,
+      requires_human: parsed.requires_human === true,
+      reason,
+      recommended_tools: recommendedTools,
+      open_units: openUnitsRaw === null ? 0 : Math.max(0, Math.trunc(openUnitsRaw)),
+      total_units: totalUnitsRaw === null ? 0 : Math.max(0, Math.trunc(totalUnitsRaw)),
+      goal_gap: goalGapRaw === null ? 0 : Math.min(1, Math.max(0, Math.round(goalGapRaw * 10000) / 10000)),
+      lineage_id: lineageId,
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
  * Pure read-only snapshot of RWC runtime state.
  * Never modifies runtime files, never leaks absolute filesystem paths or secrets,
  * and degrades gracefully when runtimeDir is uninitialized.
  */
-export function readRwcRuntimeStatus(runtimeDir) {
+export function readRwcRuntimeStatus(runtimeDir, options = {}) {
   const label = path.basename(runtimeDir || 'rwc-runtime') || 'rwc-runtime'
   const generatedAt = new Date().toISOString()
+  const soulScript = resolveSoulScript(options)
 
   let rootReal = null
   try {
@@ -493,6 +610,7 @@ export function readRwcRuntimeStatus(runtimeDir) {
         northStar: '',
         layers: { m0: false, m1: false, m2: false },
       },
+      pulse: null,
       goals: { updatedAt: null, total: 0, completed: 0, items: [] },
       safety: parseSafety(null),
       workOrders: { total: 0, activeCount: 0, awaitingMetrologyCount: 0, items: [] },
@@ -519,6 +637,7 @@ export function readRwcRuntimeStatus(runtimeDir) {
   if (!goalsDoc) missingFiles.push('GOALS.json')
 
   const initialized = m0.present && Boolean(worldDoc) && Boolean(goalsDoc)
+  const pulse = initialized && memRaw !== null ? readSoulPulse(rootReal, soulScript) : null
 
   return {
     ok: true,
@@ -544,6 +663,7 @@ export function readRwcRuntimeStatus(runtimeDir) {
         m2: memRaw !== null,
       },
     },
+    pulse,
     goals: {
       updatedAt: goals.updatedAt,
       total: goals.total,
@@ -601,26 +721,70 @@ export function apply(ctx, config = {}) {
           path: RWC_STATUS_PATH,
           auth: 'required',
           handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
             if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' })
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
               return
             }
-            if (req.method !== 'GET' && req.method !== 'HEAD') {
+            if (req.method !== 'GET' && !isHead) {
               res.statusCode = 405
               res.setHeader('allow', 'GET, HEAD')
               res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-content-type-options', 'nosniff')
               res.end()
               return
             }
             try {
-              const statusPayload = readRwcRuntimeStatus(runtimeDir)
-              sendJson(res, 200, statusPayload, req.method === 'HEAD')
+              const statusPayload = readRwcRuntimeStatus(runtimeDir, { soulScript })
+              sendJson(res, 200, statusPayload, isHead)
             } catch {
-              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to read runtime status' })
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to read runtime status' }, isHead)
             }
           },
         }),
       `rwc: GET ${RWC_STATUS_PATH}`,
     )
+
+    for (const [routePath, assetFilename] of Object.entries(BUNDLED_ASSETS)) {
+      webCtx.effect(
+        () =>
+          webCtx.webServer.register({
+            kind: 'exact',
+            path: routePath,
+            auth: 'required',
+            handler: (req, res, peer) => {
+              const isHead = req.method === 'HEAD'
+              if (peer?.principal?.kind !== 'owner') {
+                sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+                return
+              }
+              if (req.method !== 'GET' && !isHead) {
+                res.statusCode = 405
+                res.setHeader('allow', 'GET, HEAD')
+                res.setHeader('cache-control', 'no-store')
+                res.setHeader('x-content-type-options', 'nosniff')
+                res.end()
+                return
+              }
+              const bytes = readBundledAssetBuffer(assetFilename)
+              if (!bytes) {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'asset unavailable' }, isHead)
+                return
+              }
+              res.statusCode = 200
+              res.setHeader('content-type', 'image/webp')
+              res.setHeader('content-length', String(bytes.byteLength))
+              res.setHeader('cache-control', 'private, max-age=3600')
+              res.setHeader('x-content-type-options', 'nosniff')
+              if (isHead) {
+                res.end()
+                return
+              }
+              res.end(bytes)
+            },
+          }),
+        `rwc: GET ${routePath}`,
+      )
+    }
   })
 }

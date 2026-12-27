@@ -60,12 +60,16 @@ import { TopologyDiagram } from "./TopologyDiagram";
 
 export function HomeExperience() {
   const [locale, setLocale] = useState<Locale>("en");
+  const [activeHeroPlateIdx, setActiveHeroPlateIdx] = useState(0);
   const [activeViewIdx, setActiveViewIdx] = useState(0);
   const [copiedKey, setCopiedKey] = useState<"pilot" | "organ" | "python" | null>(null);
+  const heroTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const copy = HOME_COPY[locale];
+  const heroPlates = copy.hero.plates;
+  const activeHeroPlate = heroPlates[activeHeroPlateIdx] ?? heroPlates[0];
   const views = copy.showcase.views;
   const activeView = views[activeViewIdx] ?? views[0];
 
@@ -80,6 +84,20 @@ export function HomeExperience() {
       }
     };
   }, []);
+
+  function handleHeroPlateKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let target: number | null = null;
+    if (event.key === "ArrowRight") target = (index + 1) % heroPlates.length;
+    else if (event.key === "ArrowLeft") target = (index - 1 + heroPlates.length) % heroPlates.length;
+    else if (event.key === "Home") target = 0;
+    else if (event.key === "End") target = heroPlates.length - 1;
+
+    if (target !== null) {
+      event.preventDefault();
+      setActiveHeroPlateIdx(target);
+      heroTabRefs.current[target]?.focus();
+    }
+  }
 
   function selectView(index: number) {
     const next = (index + views.length) % views.length;
@@ -135,44 +153,47 @@ export function HomeExperience() {
       </a>
 
       {/* Sticky top navigation */}
-      <header className="sticky top-0 z-40 border-b border-[var(--rule)] bg-[#f5f4ef]/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[56px] max-w-[1320px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8 lg:h-[60px] lg:px-12">
+      <header className="sticky top-0 z-40 border-b border-[var(--rwc-carbon-rule)] bg-[#0e1114]/95 text-[var(--rwc-titanium)] backdrop-blur-md">
+        <div className="mx-auto flex h-[58px] max-w-[1320px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8 lg:h-[62px] lg:px-12">
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-2 font-display text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--ink)] no-underline hover:opacity-80 sm:gap-2.5 sm:text-[15.5px]"
+            className="inline-flex shrink-0 items-center gap-2.5 font-display text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--rwc-titanium)] no-underline transition-opacity hover:opacity-90 sm:gap-3 sm:text-[15.5px]"
           >
-            <BrandMark className="h-[20px] w-[20px] sm:h-[22px] sm:w-[22px]" />
+            <BrandMark priority className="h-[26px] w-[26px] sm:h-[28px] sm:w-[28px]" />
             <span>RealWorldClaw</span>
+            <span className="hidden rounded-[2px] border border-[#ff5416]/40 bg-[#ff5416]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-medium tracking-[0.06em] text-[#ff875c] sm:inline-block">
+              RWC
+            </span>
           </Link>
 
           <nav aria-label={copy.navAria} className="hidden items-center gap-7 md:flex">
             <a
               href="#rwc-h1a"
-              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+              className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
             >
               {copy.nav.h1a}
             </a>
             <a
               href="#modules"
-              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+              className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
             >
               {copy.nav.modules}
             </a>
             <a
               href="#pilot"
-              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+              className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
             >
               {copy.nav.pilot}
             </a>
             <a
               href="#stack"
-              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+              className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
             >
               {copy.nav.stack}
             </a>
             <a
               href="#status"
-              className="text-[14px] font-medium text-[var(--ink-2)] no-underline transition-colors hover:text-[var(--ink)]"
+              className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
             >
               {copy.nav.status}
             </a>
@@ -182,7 +203,7 @@ export function HomeExperience() {
             <div
               role="group"
               aria-label={copy.langAria}
-              className="inline-flex items-center rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] p-[2px]"
+              className="inline-flex items-center rounded-[3px] border border-[var(--rwc-carbon-rule)] bg-[var(--rwc-carbon-elevated)] p-[2px]"
             >
               <button
                 type="button"
@@ -190,8 +211,8 @@ export function HomeExperience() {
                 aria-pressed={locale === "en"}
                 className={`rounded-[2px] px-2 py-1 font-mono text-[12px] font-medium leading-none transition-colors ${
                   locale === "en"
-                    ? "bg-[var(--paper-raised)] text-[var(--ink)] shadow-[0_1px_1px_rgba(22,23,26,0.06)]"
-                    : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    ? "bg-[var(--rwc-titanium)] text-[var(--rwc-carbon)] shadow-[0_1px_2px_rgba(0,0,0,0.35)]"
+                    : "text-[var(--rwc-titanium-3)] hover:text-[var(--rwc-titanium)]"
                 }`}
               >
                 EN
@@ -202,8 +223,8 @@ export function HomeExperience() {
                 aria-pressed={locale === "zh"}
                 className={`rounded-[2px] px-2 py-1 text-[12px] font-medium leading-none transition-colors ${
                   locale === "zh"
-                    ? "bg-[var(--paper-raised)] text-[var(--ink)] shadow-[0_1px_1px_rgba(22,23,26,0.06)]"
-                    : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    ? "bg-[var(--rwc-titanium)] text-[var(--rwc-carbon)] shadow-[0_1px_2px_rgba(0,0,0,0.35)]"
+                    : "text-[var(--rwc-titanium-3)] hover:text-[var(--rwc-titanium)]"
                 }`}
               >
                 中文
@@ -214,7 +235,7 @@ export function HomeExperience() {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--ink)] bg-[var(--ink)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--paper-raised)] no-underline transition-colors hover:border-[#2a2c31] hover:bg-[#2a2c31] sm:px-3 sm:text-[13px]"
+              className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--rwc-orange)] bg-[var(--rwc-orange)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--rwc-carbon)] no-underline transition-colors hover:border-[var(--rwc-orange-hover)] hover:bg-[var(--rwc-orange-hover)] sm:px-3 sm:text-[13px]"
             >
               <span>{copy.nav.github}</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -224,113 +245,202 @@ export function HomeExperience() {
       </header>
 
       <main id="main-content">
-        {/* Hero */}
-        <section className="mx-auto max-w-[1320px] px-4 pt-5 pb-6 sm:px-8 lg:px-12 lg:pt-6 lg:pb-8 xl:pt-9 xl:pb-10">
-          <div className="grid items-stretch gap-5 sm:gap-6 lg:grid-cols-12 lg:gap-10">
-            <div className="flex min-w-0 flex-col justify-between lg:col-span-5 lg:py-2 xl:py-3">
-              <div className="rwc-enter">
-                <h1
-                  className={`font-display font-semibold text-[var(--ink)] ${
-                    locale === "zh"
-                      ? "text-[2.15rem] leading-[1.12] tracking-[-0.02em] sm:text-[2.85rem] lg:text-[2.55rem] xl:text-[3.3rem]"
-                      : "text-[2.45rem] leading-[1.0] tracking-[-0.032em] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[4.05rem]"
-                  }`}
-                >
-                  <span className="block">{copy.hero.headlineLines[0]}</span>
-                  <span className="block">{copy.hero.headlineLines[1]}</span>
-                </h1>
+        {/* Hero — Swiss Precision Carbon Stage */}
+        <section className="relative overflow-hidden border-b border-[var(--rwc-carbon-rule)] bg-[var(--rwc-carbon)] text-[var(--rwc-titanium)]">
+          {/* Etched carbon calibration grid + warm safety-orange ambient edge glow */}
+          <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
+            <Image
+              src="/images/rwc/rwc-harness-backdrop.webp"
+              alt=""
+              fill
+              priority
+              unoptimized
+              sizes="100vw"
+              className="object-cover object-center opacity-55"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0e1114]/75 via-[#0e1114]/55 to-[#0e1114]/94" />
+            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#ff5416]/50 to-transparent" />
+          </div>
 
-                <p className="mt-3.5 max-w-[46ch] text-[14.5px] leading-[1.56] text-[var(--ink-2)] text-pretty sm:mt-4 sm:text-[16px] lg:mt-5 lg:text-[16.5px] xl:text-[17px]">
-                  {copy.hero.lead}
-                  {copy.hero.leadTail && (
-                    <span className="mt-0.5 block sm:whitespace-nowrap">{copy.hero.leadTail}</span>
-                  )}
-                </p>
+          <div className="relative mx-auto max-w-[1320px] px-4 pt-6 pb-7 sm:px-8 lg:px-12 lg:pt-8 lg:pb-10 xl:pt-11 xl:pb-12">
+            <div className="grid items-stretch gap-6 sm:gap-7 lg:grid-cols-12 lg:gap-10">
+              <div className="flex min-w-0 flex-col justify-between lg:col-span-5 lg:py-2 xl:py-3">
+                <div className="rwc-enter">
+                  <p className="inline-flex items-center gap-2 rounded-[2px] border border-[var(--rwc-carbon-rule)] bg-[#15191f]/90 px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.04em] text-[var(--rwc-titanium-2)]">
+                    <span className="h-[6px] w-[6px] shrink-0 rounded-[1px] bg-[var(--rwc-orange)]" aria-hidden="true" />
+                    <span>{copy.hero.eyebrow}</span>
+                  </p>
 
-                <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-6 sm:gap-3 lg:mt-8 xl:mt-9">
-                  <a
-                    href={REPO_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2 text-[13.5px] font-medium text-[var(--paper-raised)] no-underline transition-colors hover:border-[#2a2c31] hover:bg-[#2a2c31] sm:px-5 sm:py-2.5 sm:text-[14px]"
+                  <h1
+                    className={`mt-4 font-display font-semibold text-[var(--rwc-titanium)] ${
+                      locale === "zh"
+                        ? "text-[2.15rem] leading-[1.12] tracking-[-0.02em] sm:text-[2.85rem] lg:text-[2.55rem] xl:text-[3.3rem]"
+                        : "text-[2.45rem] leading-[1.0] tracking-[-0.032em] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[4.05rem]"
+                    }`}
                   >
-                    <span>{copy.hero.ctaGithub}</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
+                    <span className="block">{copy.hero.headlineLines[0]}</span>
+                    <span className="block">{copy.hero.headlineLines[1]}</span>
+                  </h1>
 
-                  <a
-                    href="#rwc-h1a"
-                    className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#b9b5a9] bg-[var(--paper-raised)] px-3.5 py-2 text-[13.5px] font-medium text-[var(--ink)] no-underline transition-colors hover:border-[var(--ink)] sm:px-5 sm:py-2.5 sm:text-[14px]"
-                  >
-                    <span>{copy.hero.ctaExplore}</span>
-                    <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                  </a>
+                  <p className="mt-4 max-w-[46ch] text-[14.5px] leading-[1.58] text-[#c7cdd6] text-pretty sm:mt-4 sm:text-[16px] lg:mt-5 lg:text-[16.5px] xl:text-[17px]">
+                    {copy.hero.lead}
+                    {copy.hero.leadTail && (
+                      <span className="mt-0.5 block text-[var(--rwc-titanium)] sm:whitespace-nowrap">
+                        {copy.hero.leadTail}
+                      </span>
+                    )}
+                  </p>
 
-                  <a
-                    href={DISCUSSIONS_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hidden items-center gap-1 px-1.5 py-2 text-[14px] font-medium text-[var(--ink-2)] underline decoration-[var(--rule)] underline-offset-4 transition-colors hover:text-[var(--ink)] hover:decoration-[var(--ink)] xl:inline-flex"
-                  >
-                    <span>{copy.hero.ctaDiscussions}</span>
-                  </a>
+                  <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3 lg:mt-8 xl:mt-9">
+                    <a
+                      href={REPO_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--rwc-orange)] bg-[var(--rwc-orange)] px-3.5 py-2 text-[13.5px] font-semibold text-[var(--rwc-carbon)] no-underline transition-colors hover:border-[var(--rwc-orange-hover)] hover:bg-[var(--rwc-orange-hover)] sm:px-5 sm:py-2.5 sm:text-[14px]"
+                    >
+                      <span>{copy.hero.ctaGithub}</span>
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+
+                    <a
+                      href="#rwc-h1a"
+                      className="inline-flex items-center gap-1.5 rounded-[3px] border border-[#3a4350] bg-[#15191f]/85 px-3.5 py-2 text-[13.5px] font-medium text-[var(--rwc-titanium)] no-underline transition-colors hover:border-[var(--rwc-titanium)] hover:bg-[#1c222b] sm:px-5 sm:py-2.5 sm:text-[14px]"
+                    >
+                      <span>{copy.hero.ctaExplore}</span>
+                      <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                    </a>
+
+                    <a
+                      href={DISCUSSIONS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hidden items-center gap-1 px-1.5 py-2 text-[14px] font-medium text-[var(--rwc-titanium-2)] underline decoration-[#3a4350] underline-offset-4 transition-colors hover:text-[var(--rwc-titanium)] hover:decoration-[var(--rwc-orange)] xl:inline-flex"
+                    >
+                      <span>{copy.hero.ctaDiscussions}</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="rwc-enter rwc-enter-delay mt-5 sm:mt-6 lg:mt-8 xl:mt-10">
+                  <p className="inline-flex items-center gap-2 rounded-[3px] border border-[#ff5416]/35 bg-[#ff5416]/12 px-2.5 py-1.5 text-[11.5px] font-medium leading-[1.35] text-[#ffb99e] sm:px-3 sm:text-[12.5px]">
+                    <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--rwc-orange)]" aria-hidden="true" />
+                    <span>{copy.hero.statusPill}</span>
+                  </p>
+                  <p className="mt-2 hidden text-[12.5px] leading-[1.5] text-[var(--rwc-titanium-3)] sm:block">
+                    {copy.hero.statusNote}
+                  </p>
                 </div>
               </div>
 
-              <div className="rwc-enter rwc-enter-delay mt-4 sm:mt-5 lg:mt-8 xl:mt-10">
-                <p className="inline-flex items-center gap-2 rounded-[3px] border border-[#d4bfa0] bg-[var(--caution-tint)] px-2.5 py-1.5 text-[11.5px] font-medium leading-[1.35] text-[var(--caution)] sm:px-3 sm:text-[12.5px]">
-                  <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-[var(--caution-dot)]" aria-hidden="true" />
-                  <span>{copy.hero.statusPill}</span>
-                </p>
-                <p className="mt-2 hidden text-[12.5px] leading-[1.5] text-[var(--ink-3)] sm:block">
-                  {copy.hero.statusNote}
-                </p>
-              </div>
+              {/* Hero Studio Plate (Seedream 5.5 RWC Workbench + instant toggle to RWC-H1A CAD) */}
+              <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[4px] border border-[#2a313c] bg-[#0e1114] shadow-[0_24px_64px_rgba(0,0,0,0.48)] lg:col-span-7">
+                <div
+                  id={`hero-panel-${activeHeroPlate.id}`}
+                  role="tabpanel"
+                  aria-labelledby={`hero-tab-${activeHeroPlate.id}`}
+                  className="relative aspect-[16/10] w-full flex-1 overflow-hidden bg-[#111419] lg:aspect-auto lg:min-h-[420px] xl:min-h-[520px]"
+                >
+                  {heroPlates.map((plate, idx) => (
+                    <Image
+                      key={plate.id}
+                      src={plate.src}
+                      alt={plate.alt}
+                      fill
+                      priority={idx === 0}
+                      loading={idx === 0 ? undefined : "eager"}
+                      unoptimized
+                      sizes="(min-width: 1024px) 58vw, 100vw"
+                      aria-hidden={idx !== activeHeroPlateIdx}
+                      className={`rwc-plate-img object-cover ${plate.objectPosition ?? "object-center"} ${
+                        idx === activeHeroPlateIdx
+                          ? "rwc-plate-enter opacity-100 scale-100"
+                          : "pointer-events-none opacity-0 scale-[1.012]"
+                      }`}
+                    />
+                  ))}
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#0e1114]/65 to-transparent" aria-hidden="true" />
+                  <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-[#0e1114]/85 px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--rwc-titanium)] backdrop-blur-sm">
+                    <span className="h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--rwc-orange)]" aria-hidden="true" />
+                    <span>{activeHeroPlate.badge}</span>
+                  </span>
+                  {activeHeroPlate.id === "h1a" && (
+                    <span className="absolute top-3 right-3 hidden rounded-[2px] border border-white/15 bg-[#0e1114]/80 px-2 py-1 font-mono text-[11px] tabular-nums text-[var(--rwc-titanium-2)] backdrop-blur-sm sm:inline-block">
+                      {dimsText}
+                    </span>
+                  )}
+                </div>
+
+                <figcaption className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--rwc-carbon-rule)] bg-[#12161c] px-3.5 py-2.5 text-[12px] text-[var(--rwc-titanium-3)] sm:px-4">
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <BrandMark className="h-[20px] w-[20px]" />
+                    <span className="shrink-0 font-mono font-medium text-[var(--rwc-titanium)]">
+                      {activeHeroPlate.label}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate text-[var(--rwc-titanium-2)]">{activeHeroPlate.note}</span>
+                  </span>
+
+                  <div
+                    role="tablist"
+                    aria-label={copy.hero.plateSwitchAria}
+                    className="inline-flex shrink-0 items-center rounded-[3px] border border-[var(--rwc-carbon-rule)] bg-[#0e1114] p-[2px]"
+                  >
+                    {heroPlates.map((plate, idx) => {
+                      const selected = idx === activeHeroPlateIdx;
+                      return (
+                        <button
+                          key={plate.id}
+                          ref={(el) => {
+                            heroTabRefs.current[idx] = el;
+                          }}
+                          id={`hero-tab-${plate.id}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          aria-controls={`hero-panel-${plate.id}`}
+                          tabIndex={selected ? 0 : -1}
+                          onClick={() => setActiveHeroPlateIdx(idx)}
+                          onKeyDown={(event) => handleHeroPlateKeyDown(event, idx)}
+                          className={`rounded-[2px] px-2 py-1 font-mono text-[11px] font-medium leading-none transition-colors ${
+                            selected
+                              ? "bg-[var(--rwc-orange)] text-[var(--rwc-carbon)]"
+                              : "text-[var(--rwc-titanium-3)] hover:text-[var(--rwc-titanium)]"
+                          }`}
+                        >
+                          {plate.tabLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </figcaption>
+              </figure>
             </div>
 
-            {/* Hero Studio Plate */}
-            <figure className="m-0 flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[var(--rule)] bg-[var(--paper-raised)] lg:col-span-7">
-              <div className="relative aspect-[5/4] w-full flex-1 overflow-hidden bg-gradient-to-b from-[#2f2d30] via-[#403e41] to-[#6b696c] sm:aspect-[16/11] lg:aspect-auto lg:min-h-[415px] xl:min-h-[545px]">
-                <Image
-                  src="/h1a/a_00_hero.jpg"
-                  alt={copy.hero.heroAlt}
-                  fill
-                  priority
-                  unoptimized
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="rwc-plate-enter object-cover object-[50%_52%]"
-                />
-              </div>
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--rule)] bg-[var(--paper-raised)] px-3.5 py-2 text-[12px] text-[var(--ink-3)] sm:px-4">
-                <span className="inline-flex items-center gap-2">
-                  <span className="font-mono font-medium text-[var(--ink)]">{copy.hero.plateLabel}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{copy.hero.plateNote}</span>
-                </span>
-                <span className="font-mono tabular-nums text-[var(--ink-2)]">{dimsText}</span>
-              </figcaption>
-            </figure>
+            {/* Hero Bottom Spec Strip */}
+            <dl className="mt-7 grid grid-cols-2 border-t border-[var(--rwc-carbon-rule)] pt-1 lg:mt-8 lg:grid-cols-4">
+              {copy.hero.ledger.map((item, idx) => (
+                <div
+                  key={item.label}
+                  className={`py-3.5 sm:py-4 ${
+                    idx % 2 === 1 ? "border-l border-[var(--rwc-carbon-rule)] pl-4 sm:pl-6" : "pr-4 sm:pr-6"
+                  } ${
+                    idx >= 2
+                      ? "border-t border-[var(--rwc-carbon-rule)] lg:border-t-0 lg:border-l lg:pl-6"
+                      : ""
+                  } ${idx === 1 ? "lg:pr-6" : ""} ${idx === 2 ? "lg:pr-6" : ""} ${idx === 3 ? "lg:pr-0" : ""}`}
+                >
+                  <dt className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--rwc-titanium-3)]">
+                    <span className="h-[4px] w-[4px] shrink-0 rounded-[1px] bg-[var(--rwc-orange)]/80" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </dt>
+                  <dd className="mt-1 font-mono text-[17px] font-medium tracking-[-0.015em] tabular-nums text-[var(--rwc-titanium)] sm:text-[19px]">
+                    {item.value}
+                  </dd>
+                  <dd className="mt-0.5 text-[12px] leading-[1.4] text-[var(--rwc-titanium-2)]">{item.note}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-
-          {/* Hero Bottom Spec Strip */}
-          <dl className="mt-6 grid grid-cols-2 border-y border-[var(--rule)] lg:mt-7 lg:grid-cols-4">
-            {copy.hero.ledger.map((item, idx) => (
-              <div
-                key={item.label}
-                className={`py-3.5 sm:py-4 ${
-                  idx % 2 === 1 ? "border-l border-[var(--rule)] pl-4 sm:pl-6" : "pr-4 sm:pr-6"
-                } ${idx >= 2 ? "border-t border-[var(--rule)] lg:border-t-0 lg:border-l lg:pl-6" : ""} ${
-                  idx === 1 ? "lg:pr-6" : ""
-                } ${idx === 2 ? "lg:pr-6" : ""} ${idx === 3 ? "lg:pr-0" : ""}`}
-              >
-                <dt className="text-[12px] font-medium text-[var(--ink-3)]">{item.label}</dt>
-                <dd className="mt-1 font-mono text-[17px] font-medium tracking-[-0.015em] tabular-nums text-[var(--ink)] sm:text-[19px]">
-                  {item.value}
-                </dd>
-                <dd className="mt-0.5 text-[12px] leading-[1.4] text-[var(--ink-3)]">{item.note}</dd>
-              </div>
-            ))}
-          </dl>
         </section>
 
         {/* RWC-H1A Interactive Showcase & Specs */}
@@ -946,30 +1056,54 @@ export function HomeExperience() {
               ))}
             </dl>
 
-            {/* Copyable 30-second command */}
-            <div className="mt-5">
-              <p className="text-[12px] font-medium text-[var(--ink-3)]">{copy.pilot.commandLabel}</p>
-              <div className="mt-2 flex min-w-0 items-center justify-between gap-2.5 rounded-[3px] border border-[var(--rule)] bg-[var(--paper-sunk)] px-3 py-2.5 sm:gap-3 sm:px-3.5">
-                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11.5px] text-[var(--ink)] sm:text-[12.5px]">
-                  {H1A_SPECS.software.rustPilotSimCommand}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => handleCopyCommand("pilot", H1A_SPECS.software.rustPilotSimCommand)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--rule)] bg-[var(--paper-raised)] px-2.5 py-1 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]"
-                >
-                  {copiedKey === "pilot" ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-[var(--rwc-accent)]" aria-hidden="true" />
-                      <span>{copy.stack.copiedLabel}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-[var(--ink-2)]" aria-hidden="true" />
-                      <span>{copy.stack.copyLabel}</span>
-                    </>
-                  )}
-                </button>
+            {/* Copyable 30-second command — carbon optical deck */}
+            <div className="relative mt-5 overflow-hidden rounded-[4px] border border-[var(--rwc-carbon-rule)] bg-[var(--rwc-carbon)] p-3.5 text-[var(--rwc-titanium)] sm:p-4">
+              <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
+                <Image
+                  src="/images/rwc/rwc-harness-backdrop.webp"
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="(min-width: 1024px) 1200px, 100vw"
+                  className="object-cover object-center opacity-35"
+                />
+                <div className="absolute inset-0 bg-[#0e1114]/70" />
+              </div>
+
+              <div className="relative">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--rwc-titanium-2)]">
+                    <BrandMark className="h-[18px] w-[18px]" />
+                    <span>{copy.pilot.commandLabel}</span>
+                  </p>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#ff875c]">
+                    <span className="h-[5px] w-[5px] rounded-full bg-[var(--rwc-orange)]" aria-hidden="true" />
+                    <span>{copy.pilot.consoleTag}</span>
+                  </span>
+                </div>
+
+                <div className="mt-2.5 flex min-w-0 items-center justify-between gap-2.5 rounded-[3px] border border-[#2a313c] bg-[#0e1114]/90 px-3 py-2.5 sm:gap-3 sm:px-3.5">
+                  <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11.5px] text-[var(--rwc-titanium)] sm:text-[12.5px]">
+                    {H1A_SPECS.software.rustPilotSimCommand}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyCommand("pilot", H1A_SPECS.software.rustPilotSimCommand)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[#3a4350] bg-[#15191f] px-2.5 py-1 text-[12px] font-medium text-[var(--rwc-titanium)] transition-colors hover:border-[var(--rwc-orange)] hover:text-[#ff875c]"
+                  >
+                    {copiedKey === "pilot" ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[var(--rwc-orange)]" aria-hidden="true" />
+                        <span>{copy.stack.copiedLabel}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[var(--rwc-titanium-2)]" aria-hidden="true" />
+                        <span>{copy.stack.copyLabel}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1570,7 +1704,7 @@ export function HomeExperience() {
         <div className="mx-auto grid max-w-[1320px] gap-10 px-4 py-12 sm:px-8 lg:grid-cols-12 lg:px-12 lg:py-14">
           <div className="lg:col-span-5">
             <div className="inline-flex items-center gap-2.5 font-display text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
-              <BrandMark className="h-[22px] w-[22px]" />
+              <BrandMark className="h-[24px] w-[24px]" />
               <span>RealWorldClaw</span>
             </div>
             <p className="mt-3 text-[14px] font-medium text-[var(--ink)]">{copy.footer.mission}</p>
