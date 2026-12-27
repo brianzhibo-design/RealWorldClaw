@@ -224,6 +224,9 @@ assert.equal(mod.RWC_ESTOP_PATH, '/rwc/estop');
 assert.equal(mod.RWC_SETTLE_METROLOGY_PATH, '/rwc/settle-metrology');
 assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
 assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
+assert.equal(mod.RWC_FAVICON_PATH, '/favicon.svg');
+assert.equal(mod.RWC_FAVICON_DARK_PATH, '/favicon-dark.svg');
+assert.equal(mod.RWC_MANIFEST_PATH, '/manifest.webmanifest');
 
 const live = mod.readRwcRuntimeStatus(runtimeDir, { soulScript });
 assert.equal(live.ok, true);
@@ -257,6 +260,7 @@ assert.equal(uninit.safety.actuationPolicy, 'read_only');
 // Mount the real plugin routes on an ephemeral loopback HTTP server emulating dsh-host-webserver auth
 const routes = new Map();
 const promptSections = [];
+const PUBLIC_CHROME_ROUTES = new Set(['/favicon.svg', '/favicon-dark.svg', '/manifest.webmanifest']);
 const mockCtx = {
   systemPrompt: {
     section(spec) { promptSections.push(spec); },
@@ -268,7 +272,11 @@ const mockCtx = {
         webServer: {
           register(route) {
             assert.equal(route.kind, 'exact', `route ${route.path} must be exact`);
-            assert.equal(route.auth, 'required', `route ${route.path} must require auth`);
+            if (PUBLIC_CHROME_ROUTES.has(route.path)) {
+              assert.equal(route.auth, 'anonymous', `chrome route ${route.path} must allow anonymous fetch`);
+            } else {
+              assert.equal(route.auth, 'required', `route ${route.path} must require auth`);
+            }
             routes.set(route.path, route);
             return () => routes.delete(route.path);
           },
@@ -297,6 +305,9 @@ for (const expectedPath of [
   '/rwc/settle-metrology',
   '/rwc/assets/emblem.webp',
   '/rwc/assets/backdrop.webp',
+  '/favicon.svg',
+  '/favicon-dark.svg',
+  '/manifest.webmanifest',
 ]) {
   assert.ok(routes.has(expectedPath), `Missing registered route: ${expectedPath}`);
 }
@@ -307,6 +318,10 @@ const server = http.createServer(async (req, res) => {
   if (!route) {
     res.writeHead(404);
     res.end();
+    return;
+  }
+  if (route.auth === 'anonymous') {
+    await route.handler(req, res, undefined);
     return;
   }
   const role = req.headers['x-test-role'];
@@ -342,6 +357,22 @@ async function reqJson(method, routePath, { role = 'owner', body = undefined, ra
 }
 
 try {
+  // 0) Public browser chrome brand overrides (favicon + manifest)
+  for (const favPath of ['/favicon.svg', '/favicon-dark.svg']) {
+    const favResp = await fetch(`${baseUrl}${favPath}`);
+    assert.equal(favResp.status, 200, `${favPath} must return 200`);
+    assert.match(favResp.headers.get('content-type') || '', /image\/svg\+xml/i);
+    const svgText = await favResp.text();
+    assert.ok(svgText.includes('<title>RWC</title>') && svgText.includes('#FF5416'), `${favPath} must serve RWC SVG`);
+    assert.ok(!/deepseek/i.test(svgText), `${favPath} must not reference DeepSeek`);
+  }
+  const manResp = await fetch(`${baseUrl}/manifest.webmanifest`);
+  assert.equal(manResp.status, 200, '/manifest.webmanifest must return 200');
+  assert.match(manResp.headers.get('content-type') || '', /manifest\+json/i);
+  const manJson = await manResp.json();
+  assert.equal(manJson.name, 'RWC');
+  assert.equal(manJson.short_name, 'RWC');
+
   // 1) Auth 401 & non-owner 403 + method 405 on all interactive endpoints
   for (const [ep, okMethod, badMethod, expectedAllow] of [
     ['/rwc/memory', 'GET', 'POST', 'GET, HEAD'],

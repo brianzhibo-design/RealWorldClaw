@@ -23,6 +23,41 @@ export const RWC_SETTLE_METROLOGY_PATH = '/rwc/settle-metrology'
 export const RWC_MEMORY_PATH = '/rwc/memory'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
+export const RWC_FAVICON_PATH = '/favicon.svg'
+export const RWC_FAVICON_DARK_PATH = '/favicon-dark.svg'
+export const RWC_MANIFEST_PATH = '/manifest.webmanifest'
+
+export const RWC_FAVICON_SVG = [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="RWC">',
+  '<title>RWC</title>',
+  '<polygon points="18,4 46,4 60,18 60,46 46,60 18,60 4,46 4,18" fill="#121518" stroke="#FF5416" stroke-width="4"/>',
+  '<path d="M18 24L32 16L46 24V40L32 48L18 40V24Z" stroke="#F4F1EA" stroke-width="3.2" stroke-linejoin="round"/>',
+  '<path d="M32 16V32M32 32L45 24.5M32 32L19 24.5" stroke="#FF5416" stroke-width="3.2" stroke-linecap="round"/>',
+  '<circle cx="32" cy="32" r="4.6" fill="#FF5416"/>',
+  '</svg>',
+].join('')
+
+export const RWC_WEB_MANIFEST = JSON.stringify(
+  {
+    name: 'RWC',
+    short_name: 'RWC',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#0E1114',
+    theme_color: '#0E1114',
+    icons: [
+      {
+        src: 'favicon.svg',
+        sizes: 'any',
+        type: 'image/svg+xml',
+        purpose: 'any',
+      },
+    ],
+  },
+  null,
+  2,
+)
 
 const PLUGIN_LIB_DIR = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
@@ -1747,6 +1782,41 @@ export function apply(ctx, config = {}) {
         }),
       `rwc: POST ${RWC_SETTLE_METROLOGY_PATH}`,
     )
+
+    // Override browser tab favicon & PWA manifest before static frontend fallback.
+    for (const [chromePath, contentType, bodyText] of [
+      [RWC_FAVICON_PATH, 'image/svg+xml; charset=utf-8', RWC_FAVICON_SVG],
+      [RWC_FAVICON_DARK_PATH, 'image/svg+xml; charset=utf-8', RWC_FAVICON_SVG],
+      [RWC_MANIFEST_PATH, 'application/manifest+json; charset=utf-8', RWC_WEB_MANIFEST],
+    ]) {
+      const bodyBuf = Buffer.from(bodyText, 'utf8')
+      webCtx.effect(
+        () =>
+          webCtx.webServer.register({
+            kind: 'exact',
+            path: chromePath,
+            auth: 'anonymous',
+            handler: (req, res) => {
+              const isHead = req.method === 'HEAD'
+              if (req.method !== 'GET' && !isHead) {
+                sendMethodNotAllowed(res, 'GET, HEAD')
+                return
+              }
+              res.statusCode = 200
+              res.setHeader('content-type', contentType)
+              res.setHeader('content-length', String(bodyBuf.byteLength))
+              res.setHeader('cache-control', 'public, max-age=3600')
+              res.setHeader('x-content-type-options', 'nosniff')
+              if (isHead) {
+                res.end()
+                return
+              }
+              res.end(bodyBuf)
+            },
+          }),
+        `rwc: GET ${chromePath}`,
+      )
+    }
 
     for (const [routePath, assetFilename] of Object.entries(BUNDLED_ASSETS)) {
       webCtx.effect(
