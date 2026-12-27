@@ -1,11 +1,26 @@
-export function BrandMark({ className }: { className?: string }) {
+import Image from "next/image";
+
+interface BrandMarkProps {
+  className?: string;
+  alt?: string;
+  priority?: boolean;
+}
+
+export function BrandMark({ className = "h-[24px] w-[24px]", alt = "", priority = false }: BrandMarkProps) {
   return (
-    <svg viewBox="0 0 136 136" className={className} aria-hidden="true">
-      <g fill="none" stroke="#0891b2" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M19 106V30h17a16 16 0 0 1 0 32H19" />
-        <path d="M43 60.5 59 106 79 30l20 76 20-72" />
-      </g>
-      <circle cx="119" cy="34" r="9" fill="#f97316" />
-    </svg>
+    <span
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-[#2a313b] bg-[#0e1114] ${className}`}
+      aria-hidden={alt === "" ? true : undefined}
+    >
+      <Image
+        src="/images/rwc/rwc-emblem.webp"
+        alt={alt}
+        width={48}
+        height={48}
+        priority={priority}
+        unoptimized
+        className="h-full w-full object-cover"
+      />
+    </span>
   );
 }

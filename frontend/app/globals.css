@@ -48,6 +48,17 @@
     --caution-dot: #b8610e;
     --caution-tint: #f5eadb;
 
+    /* RWC Swiss precision industrial palette (carbon + titanium + safety orange). */
+    --rwc-carbon: #0e1114;
+    --rwc-carbon-elevated: #15191f;
+    --rwc-carbon-rule: #252b34;
+    --rwc-titanium: #f2f1ec;
+    --rwc-titanium-2: #b8bec8;
+    --rwc-titanium-3: #8a929e;
+    --rwc-orange: #ff5416;
+    --rwc-orange-hover: #ff6a33;
+    --rwc-orange-tint: rgba(255, 84, 22, 0.14);
+
     /* Aliases consumed by site.module.css on /privacy, /terms, /docs, 404, and error routes. */
     --site-bg: var(--paper);
     --site-ink: var(--ink);

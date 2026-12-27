@@ -44,6 +44,17 @@ import {
 
 export type Locale = "en" | "zh";
 
+export interface HeroPlate {
+  id: string;
+  src: string;
+  tabLabel: string;
+  badge: string;
+  label: string;
+  note: string;
+  alt: string;
+  objectPosition?: string;
+}
+
 export interface ShowcaseView {
   id: string;
   src: string;
@@ -113,6 +124,7 @@ export interface HomeCopy {
     github: string;
   };
   hero: {
+    eyebrow: string;
     headlineLines: [string, string];
     lead: string;
     leadTail?: string;
@@ -121,6 +133,8 @@ export interface HomeCopy {
     ctaDiscussions: string;
     statusPill: string;
     statusNote: string;
+    plateSwitchAria: string;
+    plates: HeroPlate[];
     plateLabel: string;
     plateNote: string;
     heroAlt: string;
@@ -195,6 +209,7 @@ export interface HomeCopy {
     cardTitle: string;
     cardBadge: string;
     cardLead: string;
+    consoleTag: string;
     commandLabel: string;
     specs: { label: string; value: string }[];
     features: PilotFeature[];
@@ -314,6 +329,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       github: "GitHub",
     },
     hero: {
+      eyebrow: "RWC · Precision Robotics Lab",
       headlineLines: ["Hardware", "derived by AI"],
       lead: "AI as the brain; desktop 3D printing and an open magnetic interface as skeleton and nerves — open modular hardware that evolves with intelligence rather than being frozen in factory molds. First full-form design:\u00A0RWC-H1A.",
       ctaGithub: "View on GitHub",
@@ -321,6 +337,29 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ctaDiscussions: "Discussions",
       statusPill: "Actively developed · Design stage · No physical prototype yet",
       statusNote: "Open hardware design — zero prototypes built yet; physical builders welcome.",
+      plateSwitchAria: "Hero visual plate",
+      plates: [
+        {
+          id: "workbench",
+          src: "/images/rwc/rwc-hero-workbench.webp",
+          tabLabel: "01 Workbench",
+          badge: "Brand visual · Concept workbench",
+          label: "RWC Workbench",
+          note: "Modular joints · concept visual",
+          alt: "RealWorldClaw woven-carbon fabrication workbench with knolled matte titanium-white 3D-printed modular joints, stainless vernier caliper, and anodized safety-orange alignment dowel pin",
+          objectPosition: "object-center",
+        },
+        {
+          id: "h1a",
+          src: "/h1a/a_00_hero.jpg",
+          tabLabel: "02 RWC-H1A CAD",
+          badge: `${S.model} · CAD render`,
+          label: S.model,
+          note: "Wheeled humanoid · CAD render",
+          alt: "RWC-H1A wheeled humanoid three-quarter CAD render on a dark gray studio backdrop",
+          objectPosition: "object-[50%_52%]",
+        },
+      ],
       plateLabel: S.model,
       plateNote: "Wheeled humanoid · CAD render",
       heroAlt: "RWC-H1A wheeled humanoid three-quarter CAD render on a dark gray studio backdrop",
@@ -703,6 +742,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       cardTitle: "Rust Pilot (rwc-pilot)",
       cardBadge: `${S.software.rustPilotReleaseTag} & main · Virtual bus & host sim only · Apache-2.0`,
       cardLead: `Pure-Rust deterministic control stack (#![forbid(unsafe_code)], 0 non-test .unwrap()/panic!(), ${S.software.rustPilotUnitTestsDefault} default / ${S.software.rustPilotUnitTests} serial unit tests; main ${S.software.rustPilotMainHeadlessSerialMiB} MiB headless / ${S.software.rustPilotMainGuiSerialMiB} MiB GUI with --features serial vs published ${S.software.rustPilotReleaseTag} ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB compiled without --features serial). Main closes all 3 v0.3.0 audit defects (isolated ${S.software.rustPilotSo101McpTools}-tool --profile so101 MCP, rate-limited FeetechLiveController + rwc.organ_trial.v1, and 4-platform --features serial builds) — verified on virtual Feetech bus & PTY loopback only; physical desk servo field test is still pending.`,
+      consoleTag: "RWC Control Sandbox",
       commandLabel: "30-second tabletop pick-and-place sandbox",
       specs: [
         { label: "Memory safety (0 unwrap)", value: "#![forbid(unsafe_code)]" },
@@ -1125,6 +1165,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       github: "GitHub",
     },
     hero: {
+      eyebrow: "RWC · 精密开放硬件实验室",
       headlineLines: ["由 AI 自主衍生的", "物理形态"],
       lead: "以 AI 为大脑，以桌面 3D\u00A0打\u2060印与开放磁吸接口为骨骼与神经，让机器人的形态不再被工厂模具写死，而是随智能持续演化。",
       leadTail: "首个整机衍生方案：RWC-H1A 轮式人形。",
@@ -1133,6 +1174,29 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       ctaDiscussions: "参与讨论",
       statusPill: "持续演进中 · 设计阶段 · 尚无实物样机",
       statusNote: "开放硬件设计稿：尚无实物样机与制板，欢迎外部硬件玩家打样实测。",
+      plateSwitchAria: "首屏主视觉切换",
+      plates: [
+        {
+          id: "workbench",
+          src: "/images/rwc/rwc-hero-workbench.webp",
+          tabLabel: "01 精密工作台",
+          badge: "品牌视觉 · 概念工作台",
+          label: "RWC 精密工作台",
+          note: "模块化关节 · 概念视觉",
+          alt: "RealWorldClaw 碳纤维纹理制造工作台概念视觉：排列整齐的哑光白 3D 打印模块关节、拉丝不锈钢游标卡尺与阳极氧化安全橙定位销",
+          objectPosition: "object-center",
+        },
+        {
+          id: "h1a",
+          src: "/h1a/a_00_hero.jpg",
+          tabLabel: "02 RWC-H1A 整机",
+          badge: `${S.model} · CAD 渲染图`,
+          label: S.model,
+          note: "轮式人形 · CAD 渲染图",
+          alt: "RWC-H1A 轮式人形机器人斜前视三维渲染图",
+          objectPosition: "object-[50%_52%]",
+        },
+      ],
       plateLabel: S.model,
       plateNote: "轮式人形 · CAD 渲染图",
       heroAlt: "RWC-H1A 轮式人形机器人斜前视三维渲染图",
@@ -1513,6 +1577,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       cardTitle: "Rust Pilot（rwc-pilot）",
       cardBadge: `${S.software.rustPilotReleaseTag} 与 main · 仅虚拟总线与主机仿真 · Apache-2.0`,
       cardLead: `纯 Rust 确定性控制栈（#![forbid(unsafe_code)]、0 非测试 .unwrap()/panic!()、${S.software.rustPilotUnitTestsDefault} 项默认 / ${S.software.rustPilotUnitTests} 项串口单元测试；main 主干启用 --features serial 后 Apple Silicon 无头 ${S.software.rustPilotMainHeadlessSerialMiB} MiB / GUI ${S.software.rustPilotMainGuiSerialMiB} MiB；已发布 ${S.software.rustPilotReleaseTag} 预编译包为 ${S.software.rustPilotHeadlessMiB} / ${S.software.rustPilotGuiMiB} MiB 且未启用 --features serial）。main 现已闭环修复全部 3 项 v0.3.0 审计缺陷（独立隔离 ${S.software.rustPilotSo101McpTools} 工具 --profile so101 MCP、限速 FeetechLiveController + rwc.organ_trial.v1、4 平台 --features serial 流水线），均在虚拟飞特总线与 PTY 回环下验通，实体桌面舵机实测待开展。`,
+      consoleTag: "RWC 控制沙盒",
       commandLabel: "30 秒桌面抓取物理沙箱（零硬件）",
       specs: [
         { label: "内存安全（0 unwrap）", value: "#![forbid(unsafe_code)]" },

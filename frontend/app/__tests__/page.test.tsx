@@ -6,8 +6,11 @@ describe("Home page", () => {
   it("renders mission headline, honest design-stage status, smooth organ-compiler renders, and synced RWC-H1A specs", () => {
     const { container } = render(<HomePage />);
 
-    // Verify clean H1A renders + PR #156 smooth organ-compiler renders mount, and every image stays within the approved allowlist.
+    // Verify RWC Seedream 5.5 brand visuals + clean H1A renders + PR #156 smooth organ-compiler renders mount, and every image stays within the approved allowlist.
     const imgSrcs = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
+    expect(imgSrcs).toContain("/images/rwc/rwc-hero-workbench.webp");
+    expect(imgSrcs).toContain("/images/rwc/rwc-emblem.webp");
+    expect(imgSrcs).toContain("/images/rwc/rwc-harness-backdrop.webp");
     expect(imgSrcs).toContain("/h1a/a_00_hero.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_hero_mated.jpg");
     expect(imgSrcs).toContain("/organ-compiler/organ_gen1_vs_gen2.jpg");
@@ -15,6 +18,7 @@ describe("Home page", () => {
     expect(
       imgSrcs.every(
         (src) =>
+          /^\/images\/rwc\/rwc-[a-z0-9-]+\.webp$/.test(src) ||
           /^\/h1a\/(a_|fh_)/.test(src) ||
           /^\/organ-compiler\/organ_/.test(src) ||
           src === "/core-board-draft-a.jpg",
@@ -156,6 +160,24 @@ describe("Home page", () => {
 
     fireEvent.click(enBtn);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Hardware\s*derived by AI/i);
+  });
+
+  it("switches hero studio plates between RWC workbench visual and RWC-H1A CAD render", () => {
+    render(<HomePage />);
+
+    const workbenchTab = screen.getByRole("tab", { name: "01 Workbench" });
+    const h1aTab = screen.getByRole("tab", { name: "02 RWC-H1A CAD" });
+
+    expect(workbenchTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/Brand visual · Concept workbench/i)).toBeInTheDocument();
+
+    fireEvent.click(h1aTab);
+    expect(h1aTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/RWC-H1A · CAD render/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "中文" }));
+    expect(screen.getByRole("tab", { name: "02 RWC-H1A 整机" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "01 精密工作台" })).toHaveAttribute("aria-selected", "false");
   });
 
   it("switches RWC-H1A showcase angles via tabs and next button", () => {
