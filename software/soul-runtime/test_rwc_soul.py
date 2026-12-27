@@ -40,7 +40,7 @@ def _seed_runtime(
 ) -> None:
     (root / "IDENTITY.local.md").write_text(TEMPLATE_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     (root / "GOALS.json").write_text(json.dumps({
-        "schema_version": "0.1", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RepRap x OpenClaw",
+        "schema_version": "0.3", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RWC sovereign physical-world embodiment",
         "goals": [{
             "id": "G0", "title": "Test soul loop", "priority": 0, "status": "in_progress",
             "progress": 0.0, "acceptance_criteria": ["S1 and S2 verified"], "acceptance_evidence": None,
@@ -97,7 +97,15 @@ class TestRWCSoulRound4(unittest.TestCase):
     def test_m0_redlines_strict_markers_and_overflow(self) -> None:
         ctx = soul.compile_context(self.root)
         self.assertLess(len(ctx), 3000)
-        for rule in ("Owner-Only M0", "Empirical Truth Only", "No AI Inferences as Human Decisions", "Budget & External Write Locks", "Physical Safety Locks", "3rd-Party Read-Only Escalation"):
+        for rule in (
+            "Owner-Only M0",
+            "Empirical Verification",
+            "Explicit Founder Alignment",
+            "Gated Spend & Write Authority",
+            "Physical Safety Envelope",
+            "Clean RWC Identity",
+            "3rd-Party Read-Only Escalation",
+        ):
             self.assertIn(rule, ctx)
 
         (self.root / "IDENTITY.local.md").write_text("# Custom\n## 4. Redlines\n- One\n- Two\n", encoding="utf-8")
@@ -293,7 +301,7 @@ class TestRWCSoulRound4(unittest.TestCase):
 
         # 200/201 units completed (199 subgoals + U199 = 200 subgoals done, parent G_BIG still open = 1 open unit) -> progress=0.99, gap=0.0050
         big = {
-            "schema_version": "0.1", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RepRap",
+            "schema_version": "0.3", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RWC sovereign physical-world embodiment",
             "goals": [{"id": "G_BIG", "title": "Many", "priority": 0, "status": "in_progress", "progress": 0.0,
                        "acceptance_criteria": ["all"], "acceptance_evidence": None,
                        "subgoals": [{"id": f"U{i}", "title": "t", "status": "completed", "acceptance_criteria": "ok", "acceptance_evidence": "cmd:check exit=0 date=2026-12-27"} for i in range(199)]
@@ -588,9 +596,9 @@ class TestRWCSoulV02(unittest.TestCase):
             "- Birth Date: {{BIRTH_DATE}}\n"
             "- Timestamp: {{CREATED_AT}}\n\n"
             "<!-- M0_REDLINES_START -->\n"
-            "- **Owner-Only M0**: Only owner may edit M0.\n"
-            "- **Empirical Truth Only**: Verified facts only; printed != certified.\n"
-            "- **Physical Safety Locks**: Start read_only and enforce estop_active.\n"
+            "- **Owner-Only M0**: Owner holds sole edit authority over M0.\n"
+            "- **Empirical Verification**: Anchor claims to objective proof; printed != certified.\n"
+            "- **Physical Safety Envelope**: Boot read_only and enforce estop_active.\n"
             "<!-- M0_REDLINES_END -->\n",
             encoding="utf-8",
         )
@@ -915,6 +923,287 @@ class TestRWCSoulV02(unittest.TestCase):
         cli_l = subprocess.run([sys.executable, "-O", str(SCRIPT_PATH), "lineage", "--root", str(rt)], capture_output=True, text=True, check=False)
         self.assertEqual(cli_l.returncode, 0, cli_l.stderr)
         self.assertEqual(json.loads(cli_l.stdout), lin3)
+
+
+class TestRWCSoulV03(unittest.TestCase):
+    """Comprehensive v0.3 tests for positive template hygiene, M2 query-memory, and smart compile."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="rwc-v03-")
+        self.base = pathlib.Path(self._tmp.name)
+        self.root = self.base / "runtime"
+        soul.bootstrap_runtime(self.root, instance_id="rwc-v03-01", owner="founder")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _snapshot_tree(self, root: pathlib.Path) -> dict[str, bytes]:
+        snap: dict[str, bytes] = {}
+        for p in sorted(root.rglob("*")):
+            if p.is_file() and p.name != ".rwc_soul.lock":
+                snap[str(p.relative_to(root))] = p.read_bytes()
+        return snap
+
+    def test_positive_v03_template_lean_compile_and_zero_pink_elephants(self) -> None:
+        tpl_text = TEMPLATE_PATH.read_text(encoding="utf-8")
+        self.assertIn("M0 v0.3", tpl_text)
+        self.assertIn("rwc.identity.v0.3", tpl_text)
+        lc = tpl_text.lower()
+        for banned_frag in (
+            "open" + "claw",
+            "grip" + "per",
+            "tri" + "bute name",
+            "mov" + "ie/ip",
+            "leg" + "acy slo" + "gan",
+            "levi" + "tation",
+        ):
+            self.assertNotIn(banned_frag, lc, banned_frag)
+        ctx = soul.compile_context(self.root)
+        self.assertLess(len(ctx), 3000)
+        self.assertGreaterEqual(len(ctx), 1100)
+        self.assertLessEqual(len(ctx), 1900)
+        self.assertIn("Clean RWC Identity", ctx)
+
+    def test_query_memory_filters_ranking_superseded_bounds_and_cli(self) -> None:
+        # Empty ledger returns clean structured response
+        empty_res = soul.query_memory(self.root)
+        self.assertEqual(empty_res["total_active"], 0)
+        self.assertEqual(empty_res["matched"], 0)
+        self.assertEqual(empty_res["results"], [])
+
+        # Populate diverse records across kinds, tags, timestamps, and supersession
+        soul.append_memory(
+            self.root,
+            mem_id="pm-old-fact",
+            kind="fact",
+            claim="Initial PLA inner hole test measured 5.95mm on P2S",
+            evidence="wo-20261201-001 caliper 5.95mm sha256:111111",
+            tags=["hardware", "metrology"],
+            verified_at="2026-12-01T10:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-acc-hole",
+            kind="acceptance",
+            claim="Bambu P2S PLA inner hole caliper offset calibrated to +0.18mm",
+            evidence="wo-20261227-001 caliper 6.02mm sha256:222222",
+            tags=["hardware", "metrology", "cad"],
+            verified_at="2026-12-27T10:00:00Z",
+            supersedes="pm-old-fact",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-con-thermal",
+            kind="constraint",
+            claim="Keep nozzle temperature within 260C cap and bed within 100C cap",
+            evidence="Policy section 4.2 date=2026-12-20",
+            tags=["safety", "thermal"],
+            verified_at="2026-12-20T10:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-pit-hole",
+            kind="pitfall",
+            claim="Uncompensated PLA hole shrinks below 5.85mm tolerance on first layer",
+            evidence="wo-20261225-002 caliper 5.65mm sha256:333333",
+            tags=["metrology", "pitfall"],
+            verified_at="2026-12-25T10:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-dec-servo",
+            kind="decision",
+            claim="Standardize 12V serial bus servo harness connector polarity",
+            evidence="commit:abcdef12 file:wiring.md date=2026-12-26",
+            tags=["electronics", "servo"],
+            verified_at="2026-12-26T10:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-fact-cjk",
+            kind="fact",
+            claim="热床温度稳定在60C并且首层粘附正常",
+            evidence="cmd:sensor_probe exit=0 date=2026-12-27",
+            tags=["thermal", "bed"],
+            verified_at="2026-12-27T12:00:00Z",
+        )
+
+        # Strictly read-only: tree snapshot unchanged
+        snap_before = self._snapshot_tree(self.root)
+        all_active = soul.query_memory(self.root)
+        self.assertEqual(self._snapshot_tree(self.root), snap_before)
+        self.assertEqual(all_active["total_active"], 5)
+        self.assertEqual(all_active["matched"], 5)
+        # Empty query ranks by kind weight + recency: constraint -> pitfall -> acceptance -> decision -> fact
+        ordered_kinds = [r["kind"] for r in all_active["results"]]
+        self.assertEqual(ordered_kinds, ["constraint", "pitfall", "acceptance", "decision", "fact"])
+
+        # Token relevance ranking: exact multi-token query brings matching record to #1
+        q_hole = soul.query_memory(self.root, query="Bambu P2S inner hole caliper offset")
+        self.assertEqual(q_hole["total_active"], 5)
+        self.assertEqual(q_hole["matched"], 2)
+        self.assertEqual(q_hole["results"][0]["id"], "pm-acc-hole")
+        self.assertIn("hole", q_hole["results"][0]["matched_tokens"])
+        self.assertNotIn("pm-old-fact", [r["id"] for r in q_hole["results"]])
+
+        # Compound work-order ID token query matches exact WO in evidence
+        q_wo = soul.query_memory(self.root, query="wo-20261227-001")
+        self.assertEqual(q_wo["matched"], 1)
+        self.assertEqual(q_wo["results"][0]["id"], "pm-acc-hole")
+
+        # CJK query matches Chinese record cleanly
+        q_cjk = soul.query_memory(self.root, query="热床温度")
+        self.assertEqual(q_cjk["matched"], 1)
+        self.assertEqual(q_cjk["results"][0]["id"], "pm-fact-cjk")
+
+        # Non-matching query returns 0 matched and empty results
+        q_none = soul.query_memory(self.root, query="quantum_flux_capacitor")
+        self.assertEqual(q_none["total_active"], 5)
+        self.assertEqual(q_none["matched"], 0)
+        self.assertEqual(q_none["results"], [])
+
+        # Tag filter (list and CSV) ranks higher tag overlap first
+        q_tags = soul.query_memory(self.root, tags=["metrology", "cad"])
+        self.assertEqual(q_tags["matched"], 2)
+        self.assertEqual(q_tags["results"][0]["id"], "pm-acc-hole")
+        self.assertEqual(set(q_tags["results"][0]["matched_tags"]), {"metrology", "cad"})
+        q_tags_csv = soul.query_memory(self.root, tags="electronics,servo")
+        self.assertEqual([r["id"] for r in q_tags_csv["results"]], ["pm-dec-servo"])
+
+        # Kind filter
+        q_kind = soul.query_memory(self.root, kind="pitfall")
+        self.assertEqual([r["id"] for r in q_kind["results"]], ["pm-pit-hole"])
+        with self.assertRaises(soul.SoulError) as ctx_kind:
+            soul.query_memory(self.root, kind="rumor")
+        self.assertEqual(ctx_kind.exception.code, "INVALID_KIND")
+
+        # Superseded exclusion by default vs explicit inclusion
+        q_sup = soul.query_memory(self.root, query="inner hole", include_superseded=True)
+        self.assertEqual(q_sup["total_active"], 5)
+        sup_ids = [r["id"] for r in q_sup["results"]]
+        self.assertIn("pm-old-fact", sup_ids)
+        self.assertEqual(sup_ids[0], "pm-acc-hole")
+        old_item = next(r for r in q_sup["results"] if r["id"] == "pm-old-fact")
+        self.assertEqual(old_item["status"], "superseded")
+        self.assertEqual(old_item["superseded_by"], "pm-acc-hole")
+
+        # Limit bounds & truncation preserves matched count
+        q_lim = soul.query_memory(self.root, limit=2)
+        self.assertEqual(q_lim["matched"], 5)
+        self.assertEqual(len(q_lim["results"]), 2)
+        for bad_limit in (0, -1, 101, True):
+            with self.assertRaises(soul.SoulError) as ctx_lim:
+                soul.query_memory(self.root, limit=bad_limit)  # type: ignore[arg-type]
+            self.assertEqual(ctx_lim.exception.code, "INVALID_ARGS", repr(bad_limit))
+
+        # CLI query-memory under -O
+        proc = subprocess.run(
+            [
+                sys.executable, "-O", str(SCRIPT_PATH), "query-memory",
+                "--root", str(self.root),
+                "--query", "inner hole",
+                "--tags", "metrology",
+                "--kind", "acceptance",
+                "--limit", "3",
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        cli_data = json.loads(proc.stdout)
+        self.assertEqual(cli_data["total_active"], 5)
+        self.assertEqual(cli_data["matched"], 1)
+        self.assertEqual(cli_data["results"][0]["id"], "pm-acc-hole")
+
+        # CLI invalid limit exits 1 with structured error JSON
+        proc_bad = subprocess.run(
+            [sys.executable, "-O", str(SCRIPT_PATH), "query-memory", "--root", str(self.root), "--limit", "0"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc_bad.returncode, 1)
+        self.assertEqual(json.loads(proc_bad.stderr)["error"], "INVALID_ARGS")
+
+        # Missing root fails closed without creating directory
+        missing = self.base / "missing-query-root"
+        with self.assertRaises(soul.SoulError) as ctx_miss:
+            soul.query_memory(missing, query="test")
+        self.assertEqual(ctx_miss.exception.code, "MISSING_ROOT")
+        self.assertFalse(missing.exists())
+
+        # Symlink PROVEN_MEMORY.jsonl fails closed under query_memory
+        sym_rt = self.base / "sym-query-rt"
+        soul.bootstrap_runtime(sym_rt, instance_id="rwc-sym-q", owner="founder")
+        (sym_rt / "LOGS" / "leak.jsonl").write_text("", encoding="utf-8")
+        (sym_rt / "PROVEN_MEMORY.jsonl").unlink()
+        (sym_rt / "PROVEN_MEMORY.jsonl").symlink_to(sym_rt / "LOGS" / "leak.jsonl")
+        with self.assertRaises(soul.SoulError) as ctx_sym:
+            soul.query_memory(sym_rt, query="test")
+        self.assertEqual(ctx_sym.exception.code, "UNSAFE_SYMLINK")
+
+    def test_compile_context_event_and_goal_relevant_m2_recall_preserves_constraints(self) -> None:
+        # 1 mandatory constraint that must ALWAYS stay unclipped
+        soul.append_memory(
+            self.root,
+            mem_id="pm-c-lock",
+            kind="constraint",
+            claim="MANDATORY_SAFETY_RULE verify thermal limits before energizing heater",
+            evidence="Policy section 5.1 date=2026-12-27",
+            tags=["safety"],
+            verified_at="2026-12-27T01:00:00Z",
+        )
+        # Flood M2 with 10 verbose unrelated pitfalls so total M2 easily exceeds <3000 char budget
+        for i in range(10):
+            soul.append_memory(
+                self.root,
+                mem_id=f"pm-pit-noise-{i:02d}",
+                kind="pitfall",
+                claim=f"Unrelated background network discovery timeout on auxiliary hub channel {i} causing delayed polling retries across idle bench sessions",
+                evidence=f"file:bench_{i:02d}.log exit=0 date=2026-12-27",
+                tags=["network", "telemetry"],
+                verified_at=f"2026-12-27T02:{i:02d}:00Z",
+            )
+        # Add two specialized facts/decisions with distinct topics
+        soul.append_memory(
+            self.root,
+            mem_id="pm-fact-servo",
+            kind="fact",
+            claim="SERVO_TORQUE_CALIBRATION verified at 12.0V 1.8Nm peak on STS3215 actuator",
+            evidence="cmd:servo_bench exit=0 sha256:aaaa1111",
+            tags=["servo", "actuator", "torque"],
+            verified_at="2026-12-27T00:10:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-dec-caliper",
+            kind="decision",
+            claim="CALIPER_HOLE_OFFSET set to +0.18mm for Bambu P2S PLA dovetail coupon",
+            evidence="wo-20261227-001 caliper 6.02mm sha256:bbbb2222",
+            tags=["metrology", "caliper", "dovetail"],
+            verified_at="2026-12-27T00:05:00Z",
+        )
+
+        # Event about servo torque pulls pm-fact-servo ahead of all 10 unrelated pitfalls!
+        ctx_servo = soul.compile_context(self.root, event="P2_GOAL_GAP: tune servo torque actuator calibration")
+        self.assertLess(len(ctx_servo), 3000)
+        self.assertIn("MANDATORY_SAFETY_RULE", ctx_servo)
+        self.assertIn("SERVO_TORQUE_CALIBRATION", ctx_servo)
+        self.assertIn("more active]", ctx_servo)
+
+        # Switching event to caliper metrology dynamically pulls pm-dec-caliper to the top!
+        ctx_caliper = soul.compile_context(self.root, event="P1_ACCEPTANCE: settle caliper metrology for dovetail hole")
+        self.assertLess(len(ctx_caliper), 3000)
+        self.assertIn("MANDATORY_SAFETY_RULE", ctx_caliper)
+        self.assertIn("CALIPER_HOLE_OFFSET", ctx_caliper)
+        self.assertIn("more active]", ctx_caliper)
+
+        # Even with default generic event, open goal title & tags surface matching memory!
+        goals = json.loads((self.root / "GOALS.json").read_text(encoding="utf-8"))
+        goals["goals"][0]["subgoals"][0]["title"] = "Calibrate STS3215 servo torque curve"
+        goals["goals"][0]["subgoals"][0]["tags"] = ["servo", "torque"]
+        (self.root / "GOALS.json").write_text(json.dumps(goals), encoding="utf-8")
+        ctx_goal = soul.compile_context(self.root)
+        self.assertLess(len(ctx_goal), 3000)
+        self.assertIn("MANDATORY_SAFETY_RULE", ctx_goal)
+        self.assertIn("SERVO_TORQUE_CALIBRATION", ctx_goal)
 
 
 if __name__ == "__main__":

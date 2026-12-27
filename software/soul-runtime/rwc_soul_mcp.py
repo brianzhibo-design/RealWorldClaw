@@ -4,11 +4,12 @@
 Plugs into any MCP-capable harness (DeepSeek Harness `dsh`, Claude Code,
 Codex CLI, Cursor, Antigravity) without coupling RWC core invariants to any framework.
 
-Capabilities exposed over MCP:
+Capabilities exposed over MCP (10 tools):
   - initialize            : returns compiled <3000-char M0-M2 context in server `instructions` when runtime exists
-  - soul_compile          : deterministic <3000-char M0-M2 context snapshot
+  - soul_compile          : deterministic <3000-char event-relevant M0-M2 context snapshot
   - soul_pulse            : read-only zero-LLM-token self-driving wakeup decision
   - soul_lineage          : read-only deterministic identity continuity fingerprint
+  - soul_query_memory     : read-only hierarchical M2 search and relevance ranking
   - soul_check_guard      : action/budget/thermal/device/stagnation safety guard
   - soul_safety_halt      : zero-lock, zero-IO emergency halt authorization
   - soul_append_memory    : provenance-gated M2 memory write / atomic supersession
@@ -57,8 +58,23 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
+        "name": "soul_query_memory",
+        "description": "Read-only hierarchical M2 proven-memory search ranked by token overlap, tag overlap, kind weight, and recency.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "default": ""},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "kind": {"type": "string", "enum": ["fact", "constraint", "pitfall", "decision", "acceptance"]},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 8},
+                "include_superseded": {"type": "boolean", "default": False},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "soul_safety_halt",
-        "description": "Zero-lock, zero-IO P0 emergency halt authorization (never blocked by state, root, or disk errors).",
+        "description": "Zero-lock, zero-IO P0 emergency halt authorization (unconditionally available across all runtime states).",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
@@ -191,7 +207,7 @@ class SoulMcpServer:
                 "id": req_id,
                 "result": {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "rwc-soul", "version": "0.2.0"},
+                    "serverInfo": {"name": "rwc-soul", "version": "0.3.0"},
                     "capabilities": {"tools": {}},
                     "instructions": self._build_instructions(),
                 },
@@ -239,6 +255,20 @@ class SoulMcpServer:
                 if args:
                     raise soul.SoulError("INVALID_ARGS", "soul_lineage accepts no arguments")
                 return self._ok_result(req_id, soul.compute_lineage(root))
+            if name == "soul_query_memory":
+                allowed_keys = {"query", "tags", "kind", "limit", "include_superseded"}
+                unknown = sorted(set(args) - allowed_keys)
+                if unknown:
+                    raise soul.SoulError("INVALID_ARGS", f"Unexpected soul_query_memory arguments: {', '.join(unknown)}")
+                res = soul.query_memory(
+                    root,
+                    query=args.get("query", ""),
+                    tags=args.get("tags"),
+                    kind=args.get("kind"),
+                    limit=args.get("limit", soul.DEFAULT_QUERY_LIMIT),
+                    include_superseded=args.get("include_superseded", False),
+                )
+                return self._ok_result(req_id, res)
             if name == "soul_check_guard":
                 res = soul.check_guard(
                     root,

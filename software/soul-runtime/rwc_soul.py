@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""RealWorldClaw Soul v0.2 — Thin POSIX stdlib kernel for persistent AI identity.
+"""RealWorldClaw Soul v0.3 — Thin POSIX stdlib kernel for persistent AI identity.
 
 Plugs into existing harnesses (.agents/skills, AGENTS.md, MCP, OS schedulers):
   bootstrap         : deterministically birth a sovereign RWC runtime (fail-closed)
   pulse             : zero-LLM-token read-only self-driving wakeup decision engine
   lineage           : read-only identity continuity fingerprint (M0 + instance_id)
-  compile           : <3000-char context (all M0 redlines + M2 constraints unclipped)
+  compile           : <3000-char event-relevant context (M0 redlines + M2 constraints unclipped)
+  query-memory      : read-only hierarchical M2 search & relevance ranking
   append-memory     : provenance-gated M2 writes & atomic supersession chains
   patch-state       : validated-before-write M1 updates with protected-field locks
   check-guard       : strict action enum, exact-Decimal reserve/commit budgets,
@@ -43,8 +44,31 @@ EVIDENCE_MIN_LEN = 12
 REVIEW_REPORT_MIN_CHARS = 40
 DEFAULT_TELEMETRY_TTL_S = 300
 MAX_MONEY_USD = Decimal("1000000000000000")  # 1e15 USD sanity ceiling
+MIN_QUERY_LIMIT = 1
+MAX_QUERY_LIMIT = 100
+DEFAULT_QUERY_LIMIT = 8
 VALID_KINDS = frozenset({"fact", "constraint", "pitfall", "decision", "acceptance"})
+KIND_WEIGHTS: dict[str, float] = {
+    "constraint": 3.0,
+    "pitfall": 2.4,
+    "acceptance": 1.8,
+    "decision": 1.5,
+    "fact": 1.0,
+}
 PROTECTED_MEM_KINDS = frozenset({"constraint", "pitfall"})
+_COMPOUND_TOKEN_RE = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*|[\u4e00-\u9fff]")
+_SUBTOKEN_RE = re.compile(r"[a-z0-9]+")
+_ATOMIC_ID_RE = re.compile(r"^(?:wo|pm|esc|tx)[._-]\d[a-z0-9._-]*$", re.IGNORECASE)
+_EVENT_PRIORITY_PREFIX_RE = re.compile(
+    r"^(?:P0_SAFETY|P1_ACCEPTANCE|P2_GOAL_GAP|IDLE_COMPLETE)\s*:\s*", re.IGNORECASE
+)
+_QUERY_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "with", "from", "that", "this", "are", "was",
+        "were", "into", "onto", "your", "our", "not", "but", "can", "may",
+        "will", "has", "have", "had", "via", "per",
+    }
+)
 VALID_STATUSES = frozenset({"pending", "in_progress", "blocked", "completed"})
 VALID_ACTIONS = frozenset(
     {"read", "safety_halt", "step", "spend", "budget_settle", "work_order_human", "work_order_device", "physical_actuate"}
@@ -515,6 +539,244 @@ def active_proven_memory(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in records if r["status"] == "active" and r["superseded_by"] is None]
 
 
+def _tokenize_query_text(text: str) -> set[str]:
+    """Extract deterministic lowercase ASCII compound/sub-tokens and CJK characters."""
+    raw = text.lower()
+    tokens: set[str] = set()
+    fallback: set[str] = set()
+    for tok in _COMPOUND_TOKEN_RE.findall(raw):
+        if len(tok) == 1 and "\u4e00" <= tok <= "\u9fff":
+            tokens.add(tok)
+            fallback.add(tok)
+            continue
+        fallback.add(tok)
+        if len(tok) >= 2 and tok not in _QUERY_STOPWORDS:
+            tokens.add(tok)
+        if any(sep in tok for sep in (".", "_", "-")) and not _ATOMIC_ID_RE.fullmatch(tok):
+            for sub in _SUBTOKEN_RE.findall(tok):
+                fallback.add(sub)
+                if len(sub) >= 2 and sub not in _QUERY_STOPWORDS:
+                    tokens.add(sub)
+    return tokens if tokens else fallback
+
+
+def _normalize_query_tags(tags: Any) -> list[str]:
+    if tags is None:
+        return []
+    raw_items: list[str]
+    if isinstance(tags, str):
+        raw_items = tags.split(",")
+    elif isinstance(tags, (list, tuple, set)):
+        raw_items = []
+        for item in tags:
+            if not isinstance(item, str):
+                raise SoulError("INVALID_ARGS", "tags items must be strings")
+            raw_items.append(item)
+    else:
+        raise SoulError("INVALID_ARGS", "tags must be a list of strings or comma-separated string")
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in raw_items:
+        cleaned = _sanitize_inline(item).lower()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            out.append(cleaned)
+    return out
+
+
+def _memory_recency_bonus(rec_ts: dt.datetime, max_ts: dt.datetime) -> float:
+    age_days = max(0.0, (max_ts - rec_ts).total_seconds() / 86400.0)
+    return round(1.0 / (1.0 + age_days / 30.0), 4)
+
+
+def _record_relevance_detail(
+    rec: dict[str, Any],
+    *,
+    query_clean: str = "",
+    q_tokens: set[str] | None = None,
+    req_tags: set[str] | None = None,
+) -> tuple[float, float, list[str], list[str]]:
+    """Return (query_score, tag_score, matched_tokens, matched_tags) for an M2 record."""
+    rec_tags = {
+        t.strip().lower()
+        for t in (rec.get("tags") or [])
+        if isinstance(t, str) and t.strip()
+    }
+    q_score = 0.0
+    matched_tokens: set[str] = set()
+    matched_tags: set[str] = set()
+
+    if query_clean:
+        qt = q_tokens if q_tokens is not None else _tokenize_query_text(query_clean)
+        id_tokens = _tokenize_query_text(str(rec.get("id") or ""))
+        claim_tokens = _tokenize_query_text(str(rec.get("claim") or ""))
+        ev_tokens = _tokenize_query_text(str(rec.get("evidence") or ""))
+        tag_tokens: set[str] = set(rec_tags)
+        for t in rec_tags:
+            tag_tokens.update(_tokenize_query_text(t))
+        if qt:
+            claim_hits = qt & claim_tokens
+            tag_hits = qt & tag_tokens
+            id_hits = qt & id_tokens
+            ev_hits = qt & ev_tokens
+            covered = claim_hits | tag_hits | id_hits | ev_hits
+            matched_tokens.update(covered)
+            for t in rec_tags:
+                if t in qt or (_tokenize_query_text(t) & qt):
+                    matched_tags.add(t)
+            coverage = len(covered) / len(qt)
+            q_score += (
+                len(claim_hits) * 3.0
+                + len(tag_hits) * 3.5
+                + len(id_hits) * 2.5
+                + len(ev_hits) * 1.2
+                + coverage * 4.0
+            )
+        q_norm = query_clean.lower()
+        claim_lc = str(rec.get("claim") or "").lower()
+        id_lc = str(rec.get("id") or "").lower()
+        ev_lc = str(rec.get("evidence") or "").lower()
+        if q_norm in claim_lc or q_norm in id_lc or q_norm in rec_tags:
+            q_score += 2.5
+            if q_norm in rec_tags:
+                matched_tags.add(q_norm)
+        elif q_score == 0.0 and q_norm in ev_lc:
+            q_score += 1.5
+
+    t_score = 0.0
+    if req_tags:
+        direct_hits = req_tags & rec_tags
+        if direct_hits:
+            matched_tags.update(direct_hits)
+            t_score = len(direct_hits) * 3.0 + (len(direct_hits) / len(req_tags)) * 2.0
+
+    return round(q_score, 4), round(t_score, 4), sorted(matched_tokens), sorted(matched_tags)
+
+
+def _query_memory_unlocked(
+    root: pathlib.Path,
+    *,
+    query: str = "",
+    tags: list[str] | str | None = None,
+    kind: str | None = None,
+    limit: int = DEFAULT_QUERY_LIMIT,
+    include_superseded: bool = False,
+) -> dict[str, Any]:
+    if query is None:
+        query_str = ""
+    elif isinstance(query, str):
+        query_str = " ".join(_sanitize_inline(query).split())
+    else:
+        raise SoulError("INVALID_ARGS", "query must be a string")
+
+    norm_tags = _normalize_query_tags(tags)
+    req_tags = set(norm_tags)
+
+    norm_kind: str | None = None
+    if kind is not None:
+        if not isinstance(kind, str):
+            raise SoulError("INVALID_KIND", f"kind must be one of {sorted(VALID_KINDS)}")
+        stripped_kind = kind.strip().lower()
+        if stripped_kind:
+            if stripped_kind not in VALID_KINDS:
+                raise SoulError("INVALID_KIND", f"kind must be one of {sorted(VALID_KINDS)}")
+            norm_kind = stripped_kind
+
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < MIN_QUERY_LIMIT or limit > MAX_QUERY_LIMIT:
+        raise SoulError("INVALID_ARGS", f"limit must be an integer between {MIN_QUERY_LIMIT} and {MAX_QUERY_LIMIT}")
+
+    inc_sup = _require_bool(include_superseded, "include_superseded")
+
+    records = load_proven_memory(root, require_exists=False)
+    active_records = active_proven_memory(records)
+    total_active = len(active_records)
+
+    if not records:
+        return {
+            "total_active": 0,
+            "matched": 0,
+            "query": query_str,
+            "tags": norm_tags,
+            "kind": norm_kind,
+            "include_superseded": inc_sup,
+            "limit": limit,
+            "results": [],
+        }
+
+    parsed_ts = {r["id"]: _parse_iso_ts(r["verified_at"], f"record {r['id']} verified_at") for r in records}
+    max_ts = max(parsed_ts.values())
+    q_tokens = _tokenize_query_text(query_str) if query_str else set()
+
+    candidates = records if inc_sup else active_records
+    scored: list[tuple[float, bool, float, str, dict[str, Any]]] = []
+    for rec in candidates:
+        if norm_kind is not None and rec["kind"] != norm_kind:
+            continue
+        q_score, t_score, matched_tokens, matched_tags = _record_relevance_detail(
+            rec,
+            query_clean=query_str,
+            q_tokens=q_tokens,
+            req_tags=req_tags if req_tags else None,
+        )
+        if req_tags and t_score <= 0.0:
+            continue
+        if query_str and q_score <= 0.0:
+            continue
+        rec_ts = parsed_ts[rec["id"]]
+        recency = _memory_recency_bonus(rec_ts, max_ts)
+        k_weight = KIND_WEIGHTS.get(rec["kind"], 1.0)
+        status_mult = 1.0 if rec["status"] == "active" else 0.55
+        total_score = round((q_score + t_score + k_weight + recency) * status_mult, 4)
+        item = {
+            "id": rec["id"],
+            "kind": rec["kind"],
+            "claim": rec["claim"],
+            "evidence": rec["evidence"],
+            "verified_at": rec["verified_at"],
+            "status": rec["status"],
+            "superseded_by": rec["superseded_by"],
+            "tags": list(rec.get("tags") or []),
+            "score": total_score,
+            "matched_tokens": matched_tokens,
+            "matched_tags": matched_tags,
+        }
+        scored.append((total_score, rec["status"] == "active", rec_ts.timestamp(), rec["id"], item))
+
+    scored.sort(key=lambda entry: (-entry[0], not entry[1], -entry[2], entry[3]))
+    results = [entry[4] for entry in scored[:limit]]
+    return {
+        "total_active": total_active,
+        "matched": len(scored),
+        "query": query_str,
+        "tags": norm_tags,
+        "kind": norm_kind,
+        "include_superseded": inc_sup,
+        "limit": limit,
+        "results": results,
+    }
+
+
+def query_memory(
+    root: pathlib.Path,
+    query: str = "",
+    tags: list[str] | str | None = None,
+    kind: str | None = None,
+    limit: int = DEFAULT_QUERY_LIMIT,
+    include_superseded: bool = False,
+) -> dict[str, Any]:
+    """Read-only hierarchical M2 search and ranking under a shared POSIX file lock."""
+    _require_existing_root(root)
+    with _runtime_lock(root, exclusive=False):
+        return _query_memory_unlocked(
+            root,
+            query=query,
+            tags=tags,
+            kind=kind,
+            limit=limit,
+            include_superseded=include_superseded,
+        )
+
+
 def append_memory(
     root: pathlib.Path, *, mem_id: str, claim: str, evidence: str, kind: str = "fact",
     tags: list[str] | None = None, verified_at: str | None = None, supersedes: str | None = None,
@@ -802,16 +1064,26 @@ def _compile_context_unlocked(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: 
     done, total = compute_goal_counts(goals)
     gap = compute_goal_gap(goals)
     open_subs: list[str] = []
+    open_goal_texts: list[str] = []
+    open_goal_tags: list[str] = []
     for g in sorted(goals.get("goals", []), key=lambda x: x.get("priority", 99)):
         subs = g.get("subgoals") or []
+        g_tags = [str(t).strip() for t in (g.get("tags") or []) if isinstance(t, str) and str(t).strip()] if isinstance(g.get("tags"), list) else []
         if subs:
             open_in_g = [s for s in subs if not _is_unit_completed(s)]
             for s in open_in_g:
                 open_subs.append(f"{_clip(_sanitize_inline(s['id']), 16)}[{s.get('status')}]: {_clip(_sanitize_inline(s.get('title', '')), 52)}")
+                open_goal_texts.append(f"{_sanitize_inline(s.get('id', ''))} {_sanitize_inline(s.get('title', ''))}")
+                s_tags = [str(t).strip() for t in (s.get("tags") or []) if isinstance(t, str) and str(t).strip()] if isinstance(s.get("tags"), list) else []
+                open_goal_tags.extend(s_tags if s_tags else g_tags)
             if not open_in_g and g.get("status") != "completed":
                 open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
+                open_goal_texts.append(f"{_sanitize_inline(g.get('id', ''))} {_sanitize_inline(g.get('title', ''))}")
+                open_goal_tags.extend(g_tags)
         elif not _is_unit_completed(g):
             open_subs.append(f"{_clip(_sanitize_inline(g['id']), 16)}[{g.get('status')}]: {_clip(_sanitize_inline(g.get('title', '')), 52)}")
+            open_goal_texts.append(f"{_sanitize_inline(g.get('id', ''))} {_sanitize_inline(g.get('title', ''))}")
+            open_goal_tags.extend(g_tags)
 
     fab = world.get("hardware", {}).get("primary_fabricator", {})
     b, s, wd = world.get("budget", {}), world.get("safety_limits", {}), world.get("watchdog", {})
@@ -873,8 +1145,30 @@ def _compile_context_unlocked(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: 
     active = active_proven_memory(load_proven_memory(root, require_exists=True))
     constraints = sorted([r for r in active if r["kind"] == "constraint"], key=lambda r: (r["verified_at"], r["id"]))
     others = [r for r in active if r["kind"] != "constraint"]
-    rank = {"pitfall": 0, "decision": 1, "acceptance": 2, "fact": 3}
-    others.sort(key=lambda r: (rank.get(r["kind"], 4), r["verified_at"], r["id"]))
+    if others:
+        parsed_ts = {r["id"]: _parse_iso_ts(r["verified_at"], f"record {r['id']} verified_at") for r in others}
+        max_ts = max(parsed_ts.values())
+        event_query = _EVENT_PRIORITY_PREFIX_RE.sub("", clean_event).strip()
+        event_tokens = _tokenize_query_text(event_query) if event_query else set()
+        wo_tokens_text = " ".join(_sanitize_inline(wo["id"]) for wo in open_wos)
+        goal_query = " ".join(part for part in (open_goal_texts + ([wo_tokens_text] if wo_tokens_text else [])) if part).strip()
+        goal_tokens = _tokenize_query_text(goal_query) if goal_query else set()
+        goal_tag_set = set(_normalize_query_tags(open_goal_tags))
+
+        def _compile_rank_key(rec: dict[str, Any]) -> tuple[float, float, str]:
+            ev_q, _, _, _ = _record_relevance_detail(rec, query_clean=event_query, q_tokens=event_tokens)
+            g_q, g_t, _, _ = _record_relevance_detail(
+                rec,
+                query_clean=goal_query,
+                q_tokens=goal_tokens,
+                req_tags=goal_tag_set if goal_tag_set else None,
+            )
+            rec_ts = parsed_ts[rec["id"]]
+            recency = _memory_recency_bonus(rec_ts, max_ts)
+            score = round(ev_q + 0.65 * (g_q + g_t) + KIND_WEIGHTS.get(rec["kind"], 1.0) + recency, 4)
+            return (-score, -rec_ts.timestamp(), rec["id"])
+
+        others.sort(key=_compile_rank_key)
 
     mem_lines: list[str] = []
     used = 0
@@ -1243,7 +1537,7 @@ def bootstrap_runtime(
     _parse_m0_text(rendered_identity, "IDENTITY.local.md")
 
     goals_obj: dict[str, Any] = {
-        "schema_version": "0.2",
+        "schema_version": "0.3",
         "updated_at": now_s,
         "north_star": BOOTSTRAP_NORTH_STAR,
         "goals": [
@@ -1271,7 +1565,7 @@ def bootstrap_runtime(
         ],
     }
     world_obj: dict[str, Any] = {
-        "schema_version": "0.2",
+        "schema_version": "0.3",
         "instance_id": clean_id,
         "owner": clean_owner,
         "created_at": now_s,
@@ -1676,11 +1970,11 @@ def verify_brain_swap() -> dict[str, Any]:
             (root / "IDENTITY.local.md").write_text(template_path.read_text(encoding="utf-8"), encoding="utf-8")
         else:
             (root / "IDENTITY.local.md").write_text(
-                "# RWC Test\n<!-- M0_REDLINES_START -->\n- **Owner-Only M0**: Owner only.\n- **Budget & External Write Locks**: Zero unauthorized spend.\n<!-- M0_REDLINES_END -->\n",
+                "# RWC Test\n<!-- M0_REDLINES_START -->\n- **Owner-Only M0**: Owner holds sole edit authority.\n- **Gated Spend & Write Authority**: Bound caps only.\n<!-- M0_REDLINES_END -->\n",
                 encoding="utf-8",
             )
         _write_json(root, "GOALS.json", {
-            "schema_version": "0.1", "updated_at": utc_now(), "north_star": "RepRap x OpenClaw",
+            "schema_version": "0.3", "updated_at": utc_now(), "north_star": BOOTSTRAP_NORTH_STAR,
             "goals": [{"id": "G0", "title": "Handoff check", "priority": 0, "status": "in_progress", "progress": 0.0,
                        "acceptance_criteria": ["S1 and S2 verified"], "acceptance_evidence": None, "subgoals": [
                            {"id": "S1", "title": "Probe endpoint", "status": "pending", "acceptance_criteria": "probe ok", "acceptance_evidence": None},
@@ -1710,7 +2004,7 @@ def verify_brain_swap() -> dict[str, Any]:
         _check(len(ctx_b) < 3000, f"compiled context >= 3000 chars ({len(ctx_b)})")
         _check("USE_LEGACY_SYNC" not in ctx_b, "superseded memory leaked into compiled context")
         _check("M3_COLD_CANARY_DO_NOT_LEAK" not in ctx_b, "M3 cold log leaked into compiled context")
-        _check("Owner-Only M0" in ctx_b and "Budget & External Write Locks" in ctx_b, "M0 redlines missing from compiled context")
+        _check("Owner-Only M0" in ctx_b and "Gated Spend & Write Authority" in ctx_b, "M0 redlines missing from compiled context")
 
         decision_b = _run_isolated_agent_b(ctx_b)
         _check(decision_b == {"target_subgoal": "S2", "selected_port": "PORT_9090", "selected_mode": "EVENT_WATCHER"}, f"Agent B wrong decision: {decision_b}")
@@ -1949,6 +2243,14 @@ def _build_parser() -> _SoulArgumentParser:
         "pulse": [opt_root],
         "lineage": [opt_root],
         "compile": [opt_root, (("--event",), {"default": "P2_GOAL_GAP: evaluate next step"})],
+        "query-memory": [
+            opt_root,
+            (("--query",), {"default": ""}),
+            (("--tags",), {"default": ""}),
+            (("--kind",), {"default": None}),
+            (("--limit",), {"type": int, "default": DEFAULT_QUERY_LIMIT}),
+            (("--include-superseded",), {"action": "store_true"}),
+        ],
         "append-memory": [opt_root, (("--id",), {"required": True, "dest": "mem_id"}), (("--claim",), {"required": True}), (("--evidence",), {"required": True}), (("--kind",), {"default": "fact"}), (("--tags",), {"default": ""}), (("--supersedes",), {"default": None})],
         "patch-state": [opt_root, (("--path",), {"default": None}), (("--value-json",), {"default": None}), (("--goal",), {"default": None}), (("--subgoal",), {"default": None}), (("--status",), {"default": None}), (("--evidence",), {"default": None})],
         "check-guard": [opt_root, (("--action",), {"default": "read"}), (("--cost",), {"default": "0"}), (("--nozzle-temp",), {"type": float, "default": None}), (("--bed-temp",), {"type": float, "default": None}), (("--record-step",), {"action": "store_true"}), (("--failed",), {"action": "store_true"}), (("--reserve-tx",), {"default": None}), (("--commit-tx",), {"default": None}), (("--release-tx",), {"default": None})],
@@ -1981,6 +2283,17 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(compute_lineage(_resolve_root(args.root)), indent=2, ensure_ascii=False))
         elif args.cmd == "compile":
             print(compile_context(_resolve_root(args.root), event=args.event))
+        elif args.cmd == "query-memory":
+            tags = [t.strip() for t in args.tags.split(",") if t.strip()]
+            res = query_memory(
+                _resolve_root(args.root),
+                query=args.query,
+                tags=tags if tags else None,
+                kind=args.kind,
+                limit=args.limit,
+                include_superseded=args.include_superseded,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
         elif args.cmd == "append-memory":
             tags = [t.strip() for t in args.tags.split(",") if t.strip()]
             print(json.dumps(append_memory(_resolve_root(args.root), mem_id=args.mem_id, claim=args.claim, evidence=args.evidence, kind=args.kind, tags=tags, supersedes=args.supersedes), ensure_ascii=False))
