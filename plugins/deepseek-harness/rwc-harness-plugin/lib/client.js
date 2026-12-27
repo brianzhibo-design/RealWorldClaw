@@ -3477,9 +3477,7 @@ window.__ModuleLoader__.load({
       const snap = useRwcStatus();
       const [backdropFailed, setBackdropFailed] = react.useState(false);
       react.useEffect(() => {
-        if (typeof document !== "undefined") {
-          document.title = "RWC";
-        }
+        installRwcChromeMetadata();
       }, []);
 
       const data = snap.data;
@@ -3615,12 +3613,145 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function installRwcChromeMetadata() {
+      if (typeof document === "undefined") return;
+      document.title = "RWC";
+      const head = document.head;
+      if (!head) return;
+      const faviconHref = "/favicon.svg?v=rwc";
+      const iconLinks = head.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]');
+      if (iconLinks.length > 0) {
+        for (const el of iconLinks) {
+          el.setAttribute("href", faviconHref);
+          if (el.getAttribute("rel") !== "apple-touch-icon") {
+            el.setAttribute("type", "image/svg+xml");
+          }
+          el.removeAttribute("media");
+        }
+      } else {
+        const link = document.createElement("link");
+        link.setAttribute("rel", "icon");
+        link.setAttribute("type", "image/svg+xml");
+        link.setAttribute("href", faviconHref);
+        head.appendChild(link);
+      }
+      const appTitleMeta = head.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (appTitleMeta) {
+        appTitleMeta.setAttribute("content", "RWC");
+      }
+    }
+
+    function rewriteRwcBrandCopy(ns, lang, dict) {
+      if (!dict || typeof dict !== "object") return dict;
+      let changed = false;
+      const next = Object.assign({}, dict);
+      const isZh = String(lang || "").toLowerCase().startsWith("zh");
+      const isEn = String(lang || "").toLowerCase().startsWith("en");
+
+      if (ns === "conversation") {
+        if (typeof next["hero.headline"] === "string") {
+          next["hero.headline"] = isZh ? "物理世界构建" : "Build Physical Systems";
+          changed = true;
+        }
+        if (typeof next["hero.preview"] === "string") {
+          next["hero.preview"] = "RWC";
+          changed = true;
+        }
+      }
+
+      for (const key of Object.keys(next)) {
+        const val = next[key];
+        if (typeof val !== "string") continue;
+        // Preserve explicit BYOK provider option labels (e.g. DeepSeek API / DeepSeek Account).
+        if (key.startsWith("provider.") || key.includes("deepseekOfficial") || key.includes("deepseekAccount")) {
+          continue;
+        }
+        let updated = val
+          .replace(/DeepSeek Harness/gi, "RWC")
+          .replace(/powered by dsh/gi, "powered by RWC")
+          .replace(/\bDSH\b/g, "RWC")
+          .replace(/探索未至之境/g, isZh ? "物理世界构建" : "Build Physical Systems");
+        if (isEn && key === "hero.preview") {
+          updated = "RWC";
+        }
+        if (updated !== val) {
+          next[key] = updated;
+          changed = true;
+        }
+      }
+      return changed ? next : dict;
+    }
+
     const inject = [`slots`];
 
     function apply(ctx) {
-      if (typeof document !== "undefined") {
-        document.title = "RWC";
-      }
+      installRwcChromeMetadata();
+
+      // Rebrand upstream locale dictionaries cleanly through Cordis's locale service.
+      ctx.inject([`locale`], localeCtx => {
+        localeCtx.effect(() => {
+          const locale = localeCtx.locale;
+          if (!locale || !(locale.dicts instanceof Map)) return;
+          const originals = [];
+
+          const patchAllLoaded = () => {
+            let anyPatched = false;
+            for (const [ns, langMap] of locale.dicts.entries()) {
+              if (!(langMap instanceof Map)) continue;
+              for (const [lang, dict] of langMap.entries()) {
+                const patched = rewriteRwcBrandCopy(ns, lang, dict);
+                if (patched !== dict) {
+                  originals.push([langMap, lang, dict]);
+                  langMap.set(lang, patched);
+                  anyPatched = true;
+                }
+              }
+            }
+            if (anyPatched && typeof locale.publish === "function" && locale.snapshot) {
+              try {
+                locale.publish(locale.snapshot.active, false);
+              } catch {
+                // Ignore refresh failures during early mount
+              }
+            }
+          };
+
+          patchAllLoaded();
+
+          const origRegister = typeof locale.register === "function" ? locale.register.bind(locale) : null;
+          if (origRegister) {
+            locale.register = (ns, localeOrDicts, dict) => {
+              if (typeof localeOrDicts === "string") {
+                return origRegister(ns, localeOrDicts, rewriteRwcBrandCopy(ns, localeOrDicts, dict));
+              }
+              if (localeOrDicts && typeof localeOrDicts === "object") {
+                const wrapped = {};
+                for (const [lang, entries] of Object.entries(localeOrDicts)) {
+                  wrapped[lang] = rewriteRwcBrandCopy(ns, lang, entries);
+                }
+                return origRegister(ns, wrapped);
+              }
+              return origRegister(ns, localeOrDicts, dict);
+            };
+          }
+
+          return () => {
+            if (origRegister) {
+              locale.register = origRegister;
+            }
+            for (const [langMap, lang, prevDict] of originals) {
+              langMap.set(lang, prevDict);
+            }
+            if (typeof locale.publish === "function" && locale.snapshot) {
+              try {
+                locale.publish(locale.snapshot.active, false);
+              } catch {
+                // Ignore teardown failures
+              }
+            }
+          };
+        }, `rwc: locale brand takeover`);
+      });
 
       // Brand & Hero takeover slots
       ctx.slots.inject(`conversation.hero.frame`, () =>
@@ -3736,4 +3867,30 @@ window.__ModuleLoader__.load({
     exports.inject = inject;
     return module.exports;
   },
+  meta: () => ({
+    stylesheets: {
+      "rwc-brand-overrides.css": {
+        text: () => `
+:root,
+body,
+body[data-ds-dark-theme],
+body[data-ds-light-theme],
+[data-theme="dark"],
+[data-theme="light"] {
+  --dsw-static-deepseek-400: #FF6B35 !important;
+  --dsw-static-deepseek-450: #FF5416 !important;
+  --dsw-static-deepseek-500: #E5480F !important;
+  --dsw-static-deepseek-550: #CC3D0A !important;
+  --dsw-alias-brand-primary-new-colorprimary-new-color: #FF5416 !important;
+  --dsw-alias-button-info-fill: #FF5416 !important;
+  --dsw-alias-button-info-hover: #FF6B35 !important;
+  --dsw-alias-state-business-primary: #FF5416 !important;
+  --dsw-alias-state-business-tertiary: rgba(255, 84, 22, 0.16) !important;
+  --dsw-alias-label-primary-bluish: #FF6B35 !important;
+  --dsw-alias-link: #FF6B35 !important;
+}
+`,
+      },
+    },
+  }),
 });
