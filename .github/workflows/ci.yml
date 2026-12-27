@@ -76,6 +76,7 @@ jobs:
           pip install ruff==0.15.10
           ruff check --no-cache hardware/organ-compiler hardware/render-studio software/organ-loop
           python3 -B hardware/organ-compiler/verify_organ_compiler.py
+          python3 -O -m unittest hardware/organ-compiler/test_cad_calibration.py
           python3 -B hardware/render-studio/verify_render_studio.py
           python3 -B software/organ-loop/test_organ_loop.py
           python3 -O -m unittest software/soul-runtime/test_rwc_soul.py software/soul-runtime/test_rwc_metrology.py software/soul-runtime/test_rwc_soul_mcp.py

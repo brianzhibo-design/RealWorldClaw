@@ -1,0 +1,18 @@
+# RealWorldClaw Robot Arm / Actuator MCP overlay for DeepSeek Harness (@deepseek-ai/dsh).
+# Mounts the deterministic Rust `rwc-pilot` stdio MCP server (defaults safely to --sim --read-only).
+# Build first: cargo build --release --manifest-path software/rust-pilot/Cargo.toml
+# Or override binary path via RWC_PILOT_BIN env var.
+- insert:
+    - id: rwc-pilot-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_pilot
+        transport: stdio
+        command: !!js >-
+          process.env.RWC_PILOT_BIN?.trim() || process.getBuiltinModule('node:path').join(process.cwd(), 'software/rust-pilot/target/release/rwc-pilot')
+        args:
+          - --headless
+          - --sim
+          - --mcp
+          - --read-only
+        cwd: !!js process.cwd()
