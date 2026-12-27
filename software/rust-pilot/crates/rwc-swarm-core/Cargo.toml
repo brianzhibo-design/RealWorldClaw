@@ -1,0 +1,14 @@
+[package]
+name = "rwc-swarm-core"
+description = "L1 no_std deterministic point/line/surface swarm scheduling kernel, cross-resource deadlock detector, and latency-aware avoidance filter for RealWorldClaw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["serde"]
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }

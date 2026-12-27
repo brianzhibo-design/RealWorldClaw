@@ -1,6 +1,6 @@
-# Optional Future Swarm Scheduler MCP overlay for DeepSeek Harness (@deepseek-ai/dsh).
-# Connects to `rwc-pilot swarm mcp` (point/line/surface scheduler + HAL for MAVLink/PX4/Crazyflie/ROS 2).
-# Requires an `rwc-pilot` binary built with the `swarm` subcommand (staged on feat/rwc-swarm-s01 / planned v0.4+).
+# Multi-Agent Swarm Scheduler MCP overlay for DeepSeek Harness (@deepseek-ai/dsh).
+# Connects to `rwc-pilot swarm mcp` (offline point/line/surface scheduler + HAL for MAVLink/PX4/Crazyflie/ROS 2).
+# Defaults to `--permission sim-only` (offline simulation only; change to `read-only` to disable scheduling writes).
 - insert:
     - id: rwc-swarm-mcp
       name: '@deepseek-ai/dsh-mcp-client'
@@ -12,4 +12,6 @@
         args:
           - swarm
           - mcp
+          - --permission
+          - sim-only
         cwd: !!js process.cwd()

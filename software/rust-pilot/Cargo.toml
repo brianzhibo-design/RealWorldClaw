@@ -5,6 +5,9 @@ members = [
     "crates/rwc-core",
     "crates/rwc-brain",
     "crates/rwc-pilot",
+    "crates/rwc-swarm-core",
+    "crates/rwc-swarm-hal",
+    "crates/rwc-swarm-mcp",
 ]
 
 [workspace.package]
@@ -17,6 +20,9 @@ rust-version = "1.81"
 rwc-proto = { path = "crates/rwc-proto" }
 rwc-core = { path = "crates/rwc-core" }
 rwc-brain = { path = "crates/rwc-brain" }
+rwc-swarm-core = { path = "crates/rwc-swarm-core" }
+rwc-swarm-hal = { path = "crates/rwc-swarm-hal" }
+rwc-swarm-mcp = { path = "crates/rwc-swarm-mcp" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 clap = { version = "4", features = ["derive"] }

@@ -1,0 +1,15 @@
+[package]
+name = "rwc-swarm-mcp"
+description = "L0 declarative point/line/surface swarm scheduling MCP server for RealWorldClaw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rwc-core.workspace = true
+rwc-brain.workspace = true
+rwc-swarm-core.workspace = true
+rwc-swarm-hal.workspace = true
+serde.workspace = true
+serde_json.workspace = true

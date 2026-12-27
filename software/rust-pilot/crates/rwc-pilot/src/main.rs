@@ -8,6 +8,7 @@
 mod doctor;
 #[cfg(feature = "gui")]
 mod gui;
+mod swarm;
 
 use std::io;
 use std::net::SocketAddr;
@@ -15,7 +16,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use clap::{Parser, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum};
 use rwc_brain::{
     export_lerobot_dataset, redact_secrets, run_brain_loopback_smoke, run_bridge_loopback_smoke,
     run_openpi_loopback_smoke, run_policy_loopback_smoke, run_sim_mcap_check,
@@ -132,6 +133,12 @@ impl From<BrainArg> for BrainKind {
     }
 }
 
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Offline swarm scheduling benchmarks and L0 point/line/surface MCP server (isolated from H1A/SO-101).
+    Swarm(swarm::SwarmCli),
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "rwc-pilot",
@@ -139,6 +146,10 @@ impl From<BrainArg> for BrainKind {
     about = "Brain-agnostic real-time Rust control stack for RealWorldClaw RWC-H1A (host sim / protocol loopback; no physical hardware tested)."
 )]
 struct Cli {
+    /// Independent subcommands (e.g. `rwc-pilot swarm bench|mcp`).
+    #[command(subcommand)]
+    command: Option<Commands>,
+
     /// Run without a GUI window (always active when compiled without `--features gui`).
     #[arg(long)]
     headless: bool,
@@ -986,6 +997,9 @@ fn format_lerobot_report(r: &LeRobotExportReport) -> String {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let perm_mode = effective_permission_mode(&cli);
+    if let Some(Commands::Swarm(swarm_cli)) = cli.command {
+        return swarm::run_swarm_cli(swarm_cli, perm_mode, cli.json, cli.audit_log.as_ref());
+    }
     let robot_profile: RobotProfile = cli.profile.into();
 
     if cli.doctor {
@@ -2391,5 +2405,88 @@ mod tests {
             [10.0, -12.0, 14.0, -6.0, 4.0, 25.0]
         );
         assert!(parse_so101_deg6_arg("1,2,3").is_err());
+
+        let sw_bench = Cli::try_parse_from([
+            "rwc-pilot",
+            "swarm",
+            "bench",
+            "--all",
+            "--mcap",
+            "smoke.mcap",
+            "--json",
+        ])
+        .unwrap();
+        assert!(matches!(sw_bench.command, Some(Commands::Swarm(_))));
+
+        let sw_mcp = Cli::try_parse_from([
+            "rwc-pilot",
+            "swarm",
+            "mcp",
+            "--permission",
+            "read-only",
+            "--audit-log",
+            "swarm_audit.jsonl",
+        ])
+        .unwrap();
+        let sw_mcp_global = effective_permission_mode(&sw_mcp);
+        match sw_mcp.command {
+            Some(Commands::Swarm(sc)) => match sc.action {
+                swarm::SwarmSubcommand::Mcp(m) => {
+                    assert_eq!(
+                        swarm::resolve_swarm_mcp_permission(sw_mcp_global, m.permission).unwrap(),
+                        PermissionMode::ReadOnly
+                    );
+                }
+                swarm::SwarmSubcommand::Bench(_) => panic!("expected swarm mcp"),
+            },
+            None => panic!("expected swarm subcommand"),
+        }
+
+        // B01 regressions: top-level `--read-only` / `--mode read-only` must apply to `swarm mcp`,
+        // and conflicting `--read-only swarm mcp --permission sim-only` must fail closed.
+        for argv in [
+            vec!["rwc-pilot", "--read-only", "swarm", "mcp"],
+            vec!["rwc-pilot", "--mode", "read-only", "swarm", "mcp"],
+        ] {
+            let parsed = Cli::try_parse_from(&argv).unwrap();
+            let g = effective_permission_mode(&parsed);
+            assert_eq!(g, PermissionMode::ReadOnly);
+            match parsed.command {
+                Some(Commands::Swarm(sc)) => match sc.action {
+                    swarm::SwarmSubcommand::Mcp(m) => {
+                        assert_eq!(
+                            swarm::resolve_swarm_mcp_permission(g, m.permission).unwrap(),
+                            PermissionMode::ReadOnly,
+                            "argv {argv:?} must resolve to ReadOnly"
+                        );
+                    }
+                    swarm::SwarmSubcommand::Bench(_) => panic!("expected swarm mcp"),
+                },
+                None => panic!("expected swarm subcommand"),
+            }
+        }
+
+        let conflict = Cli::try_parse_from([
+            "rwc-pilot",
+            "--read-only",
+            "swarm",
+            "mcp",
+            "--permission",
+            "sim-only",
+        ])
+        .unwrap();
+        let conflict_g = effective_permission_mode(&conflict);
+        match conflict.command {
+            Some(Commands::Swarm(sc)) => match sc.action {
+                swarm::SwarmSubcommand::Mcp(m) => {
+                    assert!(
+                        swarm::resolve_swarm_mcp_permission(conflict_g, m.permission).is_err(),
+                        "expected conflict error for --read-only + --permission sim-only"
+                    );
+                }
+                swarm::SwarmSubcommand::Bench(_) => panic!("expected swarm mcp"),
+            },
+            None => panic!("expected swarm subcommand"),
+        }
     }
 }

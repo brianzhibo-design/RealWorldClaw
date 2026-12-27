@@ -2828,6 +2828,8 @@ dependencies = [
  "rwc-brain",
  "rwc-core",
  "rwc-proto",
+ "rwc-swarm-hal",
+ "rwc-swarm-mcp",
  "serde",
  "serde_json",
 ]
@@ -2835,6 +2837,35 @@ dependencies = [
 [[package]]
 name = "rwc-proto"
 version = "0.3.1"
+
+[[package]]
+name = "rwc-swarm-core"
+version = "0.3.1"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "rwc-swarm-hal"
+version = "0.3.1"
+dependencies = [
+ "rwc-proto",
+ "rwc-swarm-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rwc-swarm-mcp"
+version = "0.3.1"
+dependencies = [
+ "rwc-brain",
+ "rwc-core",
+ "rwc-swarm-core",
+ "rwc-swarm-hal",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "scoped-tls"

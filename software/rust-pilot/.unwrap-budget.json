@@ -29,6 +29,27 @@
       "panic": 0,
       "todo": 0,
       "unimplemented": 0
+    },
+    "rwc-swarm-core": {
+      "unwrap": 0,
+      "expect": 0,
+      "panic": 0,
+      "todo": 0,
+      "unimplemented": 0
+    },
+    "rwc-swarm-hal": {
+      "unwrap": 0,
+      "expect": 0,
+      "panic": 0,
+      "todo": 0,
+      "unimplemented": 0
+    },
+    "rwc-swarm-mcp": {
+      "unwrap": 0,
+      "expect": 0,
+      "panic": 0,
+      "todo": 0,
+      "unimplemented": 0
     }
   }
 }

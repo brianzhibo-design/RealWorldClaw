@@ -74,7 +74,7 @@ jobs:
       - name: Verify physical-organ compiler, Style A CMF studio, organ-loop, and ruff
         run: |
           pip install ruff==0.15.10
-          ruff check --no-cache hardware/organ-compiler hardware/render-studio software/organ-loop
+          ruff check --no-cache hardware/organ-compiler hardware/render-studio software/organ-loop software/soul-runtime plugins/deepseek-harness
           python3 -B hardware/organ-compiler/verify_organ_compiler.py
           python3 -O -m unittest hardware/organ-compiler/test_cad_calibration.py
           python3 -B hardware/render-studio/verify_render_studio.py
@@ -230,6 +230,8 @@ jobs:
           "$PILOT" --export-lerobot /tmp/ci-lerobot --episodes 2 --with-frames --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_episodes_succeeded"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2 and d["total_jpeg_frames"]==d["total_frames"]>0, d'
           python3 -B software/rust-pilot/scripts/lerobot_to_parquet.py --check /tmp/ci-lerobot | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["valid"] is True and d["codebase_version"]=="v3.0" and d["total_episodes"]==2, d'
           python3 -B software/bridges/tests/test_bridges.py --with-pilot-bin "$PILOT" --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); l=d["live_pilot_e2e"]; assert d["ok"] is True and l["ok"] is True and l["urdf_joints_verified"]==16 and l["estop_verified"] is True, d'
+          "$PILOT" swarm bench --all --json | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["all_passed"] is True and d["provenance"]=="OFFLINE_SIMULATION_ONLY", d'
+          python3 -B plugins/deepseek-harness/verify_fullstack_dsh.py --pilot-bin "$PILOT" | python3 -B -c 'import json,sys; d=json.load(sys.stdin); assert d["ok"] is True and d["servers"]["rwc_print"]["cross_mcp_inner_hole_compensated_mm"]==6.38, d'
           rm -rf /tmp/ci-lerobot /tmp/core-host-build
 
   electronics-verify:
