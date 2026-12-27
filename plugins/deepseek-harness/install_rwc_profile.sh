@@ -75,7 +75,7 @@ lines = [
     "  name: '@deepseek-ai/dsh-system-prompt'",
     "  config:",
     "    includeHarnessIdentity: false",
-    f"    personaPrefix: {q('You are RealWorldClaw (powered by the {{model}} model), a sovereign AI embodiment pursuing autonomous physical-world exploration and self-replicating modular fabrication (RepRap x OpenClaw).')}",
+    f"    personaPrefix: {q('You are RWC (powered by the {{model}} model), a sovereign AI embodiment pursuing autonomous physical-world exploration and self-replicating modular fabrication.')}",
     "- insert:",
     "    - id: rwc-harness-plugin",
     "      name: '@realworldclaw/dsh-plugin-rwc'",
@@ -150,6 +150,6 @@ PYEOF
 
 echo "==> Validating composed profile '$PROFILE_NAME'..."
 dsh --profile "$PROFILE_NAME" --dump-config >/dev/null
-echo "OK: RealWorldClaw Harness profile '$PROFILE_NAME' installed."
+echo "OK: RWC Harness profile '$PROFILE_NAME' installed."
 echo "Launch with:"
 echo "  RWC_RUNTIME_DIR=\"$RUNTIME_DIR\" dsh --profile $PROFILE_NAME --host 127.0.0.1 --port 8765"

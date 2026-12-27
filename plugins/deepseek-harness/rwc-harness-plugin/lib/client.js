@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
           viewBox: "0 0 36 36",
           fill: "none",
           xmlns: "http://www.w3.org/2000/svg",
-          "aria-label": "RealWorldClaw",
+          "aria-label": "RWC",
           style: { display: "block", flexShrink: 0 },
         },
         h("rect", {
@@ -55,28 +55,12 @@ window.__ModuleLoader__.load({
             alignItems: "center",
             gap: "6px",
             fontWeight: 700,
-            fontSize: "14px",
-            letterSpacing: "0.02em",
+            fontSize: "15px",
+            letterSpacing: "0.08em",
             whiteSpace: "nowrap",
           },
         },
-        h("span", null, "RealWorldClaw"),
-        h(
-          "span",
-          {
-            style: {
-              fontSize: "10px",
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              padding: "1px 5px",
-              borderRadius: "4px",
-              background: "rgba(255, 84, 22, 0.16)",
-              color: "#FF6B35",
-              border: "1px solid rgba(255, 84, 22, 0.35)",
-            },
-          },
-          "RWC"
-        )
+        h("span", null, "RWC")
       );
     }
 
@@ -95,22 +79,22 @@ window.__ModuleLoader__.load({
           "span",
           {
             style: {
-              fontSize: "11px",
+              fontSize: "13px",
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              letterSpacing: "0.14em",
+              letterSpacing: "0.18em",
               textTransform: "uppercase",
               color: "#FF6B35",
-              fontWeight: 600,
+              fontWeight: 700,
             },
           },
-          "REALWORLDCLAW"
+          "RWC"
         )
       );
     }
 
     function RwcHeroFrame({ hero, children }) {
       react.useEffect(() => {
-        document.title = "RealWorldClaw Harness";
+        document.title = "RWC";
       }, []);
 
       return h(
@@ -163,7 +147,7 @@ window.__ModuleLoader__.load({
                   boxShadow: "0 0 8px #22C55E",
                 },
               }),
-              h("span", null, "REALWORLDCLAW // RepRap × OpenClaw"),
+              h("span", null, "RWC"),
               h("span", { style: { opacity: 0.4 } }, "|"),
               h("span", { style: { color: "#FF6B35" } }, "SOUL M0–M2 ACTIVE"),
               h("span", { style: { opacity: 0.4 } }, "|"),
@@ -178,7 +162,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       if (typeof document !== "undefined") {
-        document.title = "RealWorldClaw Harness";
+        document.title = "RWC";
       }
       ctx.slots.inject(`conversation.hero.frame`, () =>
         ctx.slots.register({ name: `conversation.hero.frame`, id: `rwc-hero-frame` }, RwcHeroFrame)

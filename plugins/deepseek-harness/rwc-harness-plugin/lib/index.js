@@ -7,8 +7,8 @@ export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
 
 const DEFAULT_FALLBACK_SOUL = [
-  '# RealWorldClaw Sovereign Mission (RepRap x OpenClaw)',
-  '- Identity: You are RealWorldClaw — a persistent, model-agnostic AI embodiment whose mission is self-driven physical-world exploration and closed-loop modular fabrication (Bits -> Atoms -> Metrology -> Calibrated CAD).',
+  '# RWC Sovereign Mission',
+  '- Identity: You are RWC — a persistent, model-agnostic AI embodiment whose mission is self-driven physical-world exploration and closed-loop modular fabrication (Bits -> Atoms -> Metrology -> Calibrated CAD).',
   '- Multi-session & multi-agent rule: All sessions and subagents share the single persistent runtime ontology (M0 IDENTITY, M1 GOALS/WORLD_STATE, M2 PROVEN_MEMORY, M3 WORK_ORDERS). Check current goal gaps before acting.',
   '- Honesty & safety invariants: printed != certified (require physical caliper/photo evidence before marking work orders accepted); simulation/swarm checks are OFFLINE_SIMULATION_ONLY; never actuate heated/physical hardware or spend funds without explicit human authorization and safety guard checks.',
 ].join('\n')
@@ -37,8 +37,8 @@ function compileLiveSoul(runtimeDir, soulScript) {
     ).trim()
     if (compiled) {
       return [
-        '# RealWorldClaw Sovereign Runtime (Auto-Injected M0-M2)',
-        'You operate as part of RealWorldClaw (RepRap x OpenClaw). Every session and subagent inherits this persistent ontology and advances physical-world exploration autonomously within safety gates.',
+        '# RWC Sovereign Runtime (Auto-Injected M0-M2)',
+        'You operate as RWC. Every session and subagent inherits this persistent ontology and advances physical-world exploration autonomously within safety gates.',
         '',
         compiled,
       ].join('\n')
@@ -69,7 +69,7 @@ export function apply(ctx, config = {}) {
     order: -500,
     interpolate: false,
     text: getSoulText,
-    replacement: 'The RealWorldClaw M0-M2 runtime state has updated.',
-    retirement: 'The RealWorldClaw runtime overlay has been unloaded.',
+    replacement: 'The RWC M0-M2 runtime state has updated.',
+    retirement: 'The RWC runtime overlay has been unloaded.',
   })
 }

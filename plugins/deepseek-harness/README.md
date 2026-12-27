@@ -1,14 +1,14 @@
-# RealWorldClaw × DeepSeek Harness (`dsh`) Sovereign Adapter & Branded Profile
+# RWC × DeepSeek Harness (`dsh`) Sovereign Adapter & Branded Profile
 
-Thin, MIT-licensed Cordis integration for building **RealWorldClaw Harness** directly on top of [DeepSeek Harness (`@deepseek-ai/dsh`, MIT)](https://github.com/deepseek-ai/deepseek-harness).
+Thin, MIT-licensed Cordis integration for running **RWC** directly on top of [DeepSeek Harness (`@deepseek-ai/dsh`, MIT)](https://github.com/deepseek-ai/deepseek-harness).
 
-> **Design Principle ("Borrow the Engine, Own the Soul & Brand")**: DeepSeek Harness provides the multi-session runtime, subagents, agent teams, scheduled autonomous heartbeats (`dsh-schedule`), `/goal` mode, multi-model switcher, and sandboxed shell. All RealWorldClaw invariants (M0–M3 persistent Soul memory, exact-Decimal budget reservation, thermal/device locks, physical metrology calibration, deterministic Rust actuator control, and offline point/line/surface swarm scheduling) live inside harness-agnostic pure-stdlib Python (`software/soul-runtime/`, `software/organ-loop/`) and Rust (`software/rust-pilot/`), exposed over standard **MCP** (`stdio`) and **`SKILL.md`**.
+> **Design Principle ("Borrow the Engine, Own the Soul & Brand")**: DeepSeek Harness provides the multi-session runtime, subagents, agent teams, scheduled autonomous heartbeats (`dsh-schedule`), `/goal` mode, multi-model switcher, and sandboxed shell. All RWC invariants (M0–M3 persistent Soul memory, exact-Decimal budget reservation, thermal/device locks, physical metrology calibration, deterministic Rust actuator control, and offline point/line/surface swarm scheduling) live inside harness-agnostic pure-stdlib Python (`software/soul-runtime/`, `software/organ-loop/`) and Rust (`software/rust-pilot/`), exposed over standard **MCP** (`stdio`) and **`SKILL.md`**.
 
 ## 1. Recommended: Install Dedicated `rwc` Branded Profile (1 Command)
 
 Installs `@realworldclaw/dsh-plugin-rwc` into `~/.dsh/profiles/rwc`:
-- **UI Brand Takeover**: disables `ui-brand-official` and mounts RealWorldClaw's emblem, sidebar wordmark, hero mark, document title, and precision status bar via official Cordis UI slots (`sidebar.brand.mark`, `sidebar.brand.name`, `conversation.hero.brand.mark`, `conversation.hero.frame`).
-- **Auto-Injected Persistent Soul (Multi-Session + Multi-Agent)**: registers a live `ctx.systemPrompt.section('rwc:sovereign-soul')` that compiles M0–M2 from `RWC_RUNTIME_DIR` so every new session and every subagent inherits RealWorldClaw's physical-world mission and current goal gap automatically.
+- **UI Brand Takeover**: disables `ui-brand-official` and mounts RWC's emblem, sidebar wordmark, hero mark, document title (`RWC`), and precision status bar via official Cordis UI slots (`sidebar.brand.mark`, `sidebar.brand.name`, `conversation.hero.brand.mark`, `conversation.hero.frame`).
+- **Auto-Injected Persistent Soul (Multi-Session + Multi-Agent)**: registers a live `ctx.systemPrompt.section('rwc:sovereign-soul')` that compiles M0–M2 from `RWC_RUNTIME_DIR` so every new session and every subagent inherits RWC's physical-world mission and current goal gap automatically.
 - **All 4 RWC MCP Servers Live in Connectors UI**: enables `@deepseek-ai/dsh-client-ui-connectors` and mounts `rwc_soul` (7 tools), `rwc_print` (6 tools), `rwc_pilot` (4 tools), and `rwc_swarm` (6 tools) — **23 tools total** — via `@deepseek-ai/dsh-mcp-manager/server`.
 
 ```bash
@@ -18,10 +18,10 @@ npm install -g @deepseek-ai/dsh@0.3.0-rc.5
 # 2) Build rwc-pilot once if using the arm + swarm MCP servers
 cargo build --release --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
 
-# 3) Install the dedicated RealWorldClaw (`rwc`) profile
+# 3) Install the dedicated RWC (`rwc`) profile
 RWC_RUNTIME_DIR=~/rwc-runtime plugins/deepseek-harness/install_rwc_profile.sh
 
-# 4) Launch RealWorldClaw Harness Web UI (multi-model BYOK: DeepSeek, OpenAI, Gemini, Anthropic, OpenRouter)
+# 4) Launch RWC Web UI (multi-model BYOK: DeepSeek, OpenAI, Gemini, Anthropic, OpenRouter)
 RWC_RUNTIME_DIR=~/rwc-runtime dsh --profile rwc --host 127.0.0.1 --port 8765
 ```
 

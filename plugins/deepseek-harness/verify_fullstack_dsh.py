@@ -44,7 +44,7 @@ def _seed_ephemeral_runtime(runtime_dir: pathlib.Path, photo_path: pathlib.Path)
             {
                 "schema_version": "0.1",
                 "updated_at": "2026-12-27T00:00:00Z",
-                "north_star": "RepRap x OpenClaw",
+                "north_star": "RWC autonomous physical-world embodiment",
                 "goals": [
                     {
                         "id": "G2",
