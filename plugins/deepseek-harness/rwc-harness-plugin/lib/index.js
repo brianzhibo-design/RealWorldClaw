@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   appendFileSync,
   existsSync,
@@ -8,7 +8,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   statSync,
+  writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -21,6 +23,9 @@ export const RWC_STATUS_PATH = '/rwc/status'
 export const RWC_ESTOP_PATH = '/rwc/estop'
 export const RWC_SETTLE_METROLOGY_PATH = '/rwc/settle-metrology'
 export const RWC_MEMORY_PATH = '/rwc/memory'
+export const RWC_WO_ISSUE_LINK_PATH = '/rwc/wo/issue-link'
+export const RWC_WO_PAGE_PATH = '/rwc/wo'
+export const RWC_WO_SUBMIT_PATH = '/rwc/wo/submit'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 export const RWC_FAVICON_PATH = '/favicon.svg'
@@ -64,6 +69,9 @@ const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
 const MAX_RUNTIME_FILE_BYTES = 1024 * 1024
 const MAX_ASSET_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BODY_BYTES = 64 * 1024
+const MAX_MOBILE_SUBMIT_BODY_BYTES = 12 * 1024 * 1024
+const MAX_MOBILE_PHOTOS = 4
+const SAFE_WO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/
 const MAX_EVIDENCE_PHOTO_BYTES = 25 * 1024 * 1024
 const MAX_WORK_ORDERS = 20
 const MAX_EVIDENCE_PHOTOS_LIST = 32
@@ -1613,6 +1621,457 @@ function readJsonBody(req, { maxBytes = MAX_JSON_BODY_BYTES, allowEmpty = false 
   })
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function atomicWriteTextFile(filePath, text, mode = 0o644) {
+  const tmp = `${filePath}.tmp.${process.pid}.${randomBytes(4).toString('hex')}`
+  writeFileSync(tmp, text, { encoding: 'utf8', mode })
+  renameSync(tmp, filePath)
+}
+
+function sha256Hex(input) {
+  return createHash('sha256').update(input).digest('hex')
+}
+
+function resolveContainedWorkOrdersDir(rootReal) {
+  const woDir = path.join(rootReal, 'WORK_ORDERS')
+  if (!existsSync(woDir)) {
+    mkdirSync(woDir, { recursive: false, mode: 0o755 })
+  }
+  const st = lstatSync(woDir)
+  if (!st.isDirectory() || st.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-work-orders-dir', 'WORK_ORDERS must be a non-symlink directory')
+  }
+  const woReal = realpathSync(woDir)
+  if (woReal !== path.join(rootReal, 'WORK_ORDERS')) {
+    throw new HttpRequestError(400, 'unsafe-work-orders-dir', 'WORK_ORDERS escapes runtime root')
+  }
+  return woReal
+}
+
+function loadWoTokenStore(woReal) {
+  const tokenPath = path.join(woReal, '.wo_tokens.json')
+  if (!existsSync(tokenPath)) {
+    return { schema: 'rwc.wo_tokens.v1', tokens: {} }
+  }
+  const st = lstatSync(tokenPath)
+  if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_RUNTIME_FILE_BYTES) {
+    throw new HttpRequestError(500, 'unsafe-token-store', 'Work order token store is invalid')
+  }
+  const parsed = safeParseJson(readFileSync(realpathSync(tokenPath), 'utf8'))
+  if (parsed && parsed.tokens && typeof parsed.tokens === 'object' && !Array.isArray(parsed.tokens)) {
+    return parsed
+  }
+  return { schema: 'rwc.wo_tokens.v1', tokens: {} }
+}
+
+function saveWoTokenStore(woReal, store) {
+  const tokenPath = path.join(woReal, '.wo_tokens.json')
+  atomicWriteTextFile(tokenPath, `${JSON.stringify(store, null, 2)}\n`, 0o600)
+}
+
+function normalizeWorkOrderId(rawId) {
+  const cleaned = String(rawId ?? '').trim().replace(/\.json$/i, '')
+  if (!SAFE_WO_ID_RE.test(cleaned) || cleaned.includes('..')) {
+    throw new HttpRequestError(400, 'invalid-work-order-id', 'work_order_id must be a safe alphanumeric identifier')
+  }
+  return cleaned
+}
+
+export function issueWorkOrderMagicLink(runtimeDir, rawWorkOrderId, options = {}) {
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) {
+    throw new HttpRequestError(404, 'runtime-uninitialized', 'RWC runtime directory is not initialized')
+  }
+  const woId = normalizeWorkOrderId(rawWorkOrderId)
+  const woReal = resolveContainedWorkOrdersDir(rootReal)
+  const woPath = path.join(woReal, `${woId}.json`)
+  if (!existsSync(woPath)) {
+    throw new HttpRequestError(404, 'work-order-not-found', `Work order ${woId}.json not found`)
+  }
+  const woStat = lstatSync(woPath)
+  if (!woStat.isFile() || woStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-work-order', 'Work order must be a regular non-symlink file')
+  }
+  const woDoc = safeParseJson(readFileSync(realpathSync(woPath), 'utf8'))
+  if (!woDoc) {
+    throw new HttpRequestError(500, 'corrupt-work-order', 'Unable to parse work order JSON')
+  }
+
+  let nonce = typeof woDoc?.verification_challenge?.nonce === 'string'
+    ? woDoc.verification_challenge.nonce.trim()
+    : ''
+  if (!nonce) {
+    nonce = `${woId}/${randomBytes(3).toString('hex').toUpperCase()}`
+    woDoc.verification_challenge = {
+      nonce,
+      required_evidence: Array.isArray(woDoc?.verification_challenge?.required_evidence)
+        ? woDoc.verification_challenge.required_evidence
+        : ['photo_with_handwritten_nonce'],
+    }
+    atomicWriteTextFile(woPath, `${JSON.stringify(woDoc, null, 2)}\n`, 0o644)
+  }
+
+  const rawToken = randomBytes(24).toString('base64url')
+  const tokenHash = sha256Hex(Buffer.from(rawToken, 'utf8'))
+  const nowMs = Date.now()
+  const ttlSec = Math.max(300, Math.min(Number(options.ttlSeconds) || 86400, 7 * 86400))
+  const issuedAt = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const expiresAt = new Date(nowMs + ttlSec * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+  const store = loadWoTokenStore(woReal)
+  store.tokens[woId] = {
+    token_hash: tokenHash,
+    nonce,
+    issued_at: issuedAt,
+    expires_at: expiresAt,
+    used_at: null,
+  }
+  saveWoTokenStore(woReal, store)
+
+  const baseUrl = String(options.baseUrl || 'http://127.0.0.1:8765').replace(/\/+$/, '')
+  const magicUrl = `${baseUrl}${RWC_WO_PAGE_PATH}?id=${encodeURIComponent(woId)}&token=${encodeURIComponent(rawToken)}`
+  return {
+    ok: true,
+    work_order_id: woId,
+    challenge_nonce: nonce,
+    issued_at: issuedAt,
+    expires_at: expiresAt,
+    magic_url: magicUrl,
+  }
+}
+
+export function verifyWorkOrderMagicToken(runtimeDir, rawWorkOrderId, rawToken) {
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) return { valid: false, code: 'runtime-uninitialized' }
+  let woId
+  try {
+    woId = normalizeWorkOrderId(rawWorkOrderId)
+  } catch {
+    return { valid: false, code: 'invalid-work-order-id' }
+  }
+  const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+  if (!token) return { valid: false, code: 'missing-token' }
+
+  let woReal
+  try {
+    woReal = resolveContainedWorkOrdersDir(rootReal)
+  } catch {
+    return { valid: false, code: 'unsafe-work-orders-dir' }
+  }
+  const store = loadWoTokenStore(woReal)
+  const rec = store.tokens?.[woId]
+  if (!rec || typeof rec !== 'object') return { valid: false, code: 'token-not-found' }
+  if (rec.used_at) return { valid: false, code: 'token-already-used' }
+
+  const expectedHex = typeof rec.token_hash === 'string' ? rec.token_hash : ''
+  const providedHex = sha256Hex(Buffer.from(token, 'utf8'))
+  if (!expectedHex || expectedHex.length !== providedHex.length) {
+    return { valid: false, code: 'token-mismatch' }
+  }
+  if (!timingSafeEqual(Buffer.from(expectedHex, 'utf8'), Buffer.from(providedHex, 'utf8'))) {
+    return { valid: false, code: 'token-mismatch' }
+  }
+
+  const expMs = Date.parse(String(rec.expires_at ?? ''))
+  if (!Number.isFinite(expMs) || Date.now() > expMs) {
+    return { valid: false, code: 'token-expired' }
+  }
+
+  const woPath = path.join(woReal, `${woId}.json`)
+  if (!existsSync(woPath)) return { valid: false, code: 'work-order-not-found' }
+  const woDoc = safeParseJson(readFileSync(realpathSync(woPath), 'utf8'))
+  if (!woDoc) return { valid: false, code: 'corrupt-work-order' }
+
+  return {
+    valid: true,
+    woId,
+    woReal,
+    woPath,
+    woDoc,
+    nonce: String(rec.nonce || woDoc?.verification_challenge?.nonce || '').trim(),
+    expiresAt: String(rec.expires_at),
+  }
+}
+
+function detectImageExtension(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg'
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png'
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp'
+  return null
+}
+
+function renderMobileWorkOrderHtml({ woId, woDoc, token, nonce, expiresAt }) {
+  const title = sanitizeText(String(woDoc.title || woId), 140)
+  const tier = sanitizeText(String(woDoc.executor_tier || 'H0_owner'), 32)
+  const instructions = sanitizeText(
+    String(
+      woDoc.instructions
+      || woDoc.camera_completion_observation
+      || 'Inspect the physical part, write the Challenge Nonce on paper beside the part, enter measurements if listed, and attach clear verification photos.',
+    ),
+    600,
+  )
+  const criteriaObj = woDoc.pre_registered_acceptance_criteria && typeof woDoc.pre_registered_acceptance_criteria === 'object'
+    ? woDoc.pre_registered_acceptance_criteria
+    : {}
+  const criteriaEntries = Object.entries(criteriaObj)
+  const metricInputsHtml = criteriaEntries.map(([key, spec]) => {
+    const isNum = spec && typeof spec === 'object' && Array.isArray(spec.pass_range_mm)
+    const safeKey = escapeHtml(key)
+    const label = escapeHtml(key.replace(/_/g, ' '))
+    if (isNum) {
+      const lo = Number(spec.pass_range_mm[0]).toFixed(2)
+      const hi = Number(spec.pass_range_mm[1]).toFixed(2)
+      const nom = typeof spec.nominal === 'number' ? Number(spec.nominal).toFixed(2) : ''
+      return `<label class="field"><span>${label} (mm) <em>[${lo}–${hi}]</em></span><input type="number" step="0.01" inputmode="decimal" data-metric-num="${safeKey}" placeholder="${nom ? `nominal ${nom}` : 'measured mm'}" required /></label>`
+    }
+    const crit = spec && typeof spec === 'object' && spec.criterion ? escapeHtml(String(spec.criterion)) : 'Pass visual inspection'
+    return `<label class="check"><input type="checkbox" data-metric-bool="${safeKey}" checked /><span><strong>${label}</strong>: ${crit}</span></label>`
+  }).join('\n')
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>RWC Work Order · ${escapeHtml(woId)}</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0E1114; color: #F4F1EA; padding: 16px; }
+  .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #121518; border: 1px solid rgba(244,241,234,0.1); border-radius: 12px; padding: 16px; }
+  .eyebrow { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; color: #FF6B35; text-transform: uppercase; font-weight: 700; }
+  h1 { margin: 6px 0 4px; font-size: 19px; line-height: 1.3; }
+  .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #9BA3AE; }
+  .nonce-box { background: rgba(255,84,22,0.12); border: 1.5px solid #FF5416; border-radius: 10px; padding: 14px; text-align: center; }
+  .nonce-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 22px; font-weight: 800; letter-spacing: 0.08em; color: #FF6B35; margin: 6px 0; word-break: break-all; }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .field span { font-size: 12px; color: #CFD5DC; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .field em { color: #FF6B35; font-style: normal; }
+  input[type="number"], input[type="text"], textarea { width: 100%; background: #171B20; border: 1px solid rgba(244,241,234,0.14); border-radius: 8px; padding: 11px 12px; color: #F4F1EA; font-size: 15px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .check { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; font-size: 13px; color: #CFD5DC; }
+  .check input { width: 18px; height: 18px; accent-color: #FF5416; margin-top: 2px; }
+  button[type="submit"] { width: 100%; padding: 14px; border: none; border-radius: 10px; background: #FF5416; color: #FFF; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; cursor: pointer; }
+  button[disabled] { opacity: 0.55; cursor: wait; }
+  .status { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 12px; border-radius: 8px; display: none; white-space: pre-wrap; word-break: break-word; }
+  .status.ok { display: block; background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); color: #86EFAC; }
+  .status.err { display: block; background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.48); color: #FCA5A5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="eyebrow">RWC · HUMAN WORK ORDER (${escapeHtml(tier)})</div>
+    <h1>${escapeHtml(title)}</h1>
+    <div class="meta">ID: ${escapeHtml(woId)} · EXPIRES: ${escapeHtml(expiresAt)}</div>
+    <p style="font-size:14px;line-height:1.5;color:#CFD5DC;margin:12px 0 0;">${escapeHtml(instructions)}</p>
+  </div>
+
+  <div class="nonce-box">
+    <div class="eyebrow">STEP 1 · WRITE THIS CHALLENGE NONCE ON PAPER NEXT TO PART</div>
+    <div class="nonce-code">${escapeHtml(nonce)}</div>
+    <div class="meta">Every submitted photo must show this code beside the physical part or caliper display.</div>
+  </div>
+
+  <form id="woForm" class="card">
+    <div class="eyebrow" style="margin-bottom:12px;">STEP 2 · PROOF &amp; MEASUREMENTS</div>
+    <label class="field">
+      <span>Confirm Challenge Nonce</span>
+      <input type="text" id="nonceInput" value="${escapeHtml(nonce)}" required />
+    </label>
+    ${metricInputsHtml}
+    <label class="field">
+      <span>Evidence Photos (JPEG / PNG / WebP, max 4)</span>
+      <input type="file" id="photoInput" accept="image/*" capture="environment" multiple required />
+    </label>
+    <label class="field">
+      <span>Operator Notes (optional)</span>
+      <textarea id="notesInput" rows="2" placeholder="Observed finish, caliper zero check, order ref..."></textarea>
+    </label>
+    <button type="submit" id="submitBtn">SUBMIT PROOF &amp; SETTLE</button>
+    <div id="statusBox" class="status" style="margin-top:12px;"></div>
+  </form>
+</div>
+<script>
+const WO_ID = ${JSON.stringify(woId)};
+const TOKEN = ${JSON.stringify(token)};
+const form = document.getElementById('woForm');
+const btn = document.getElementById('submitBtn');
+const statusBox = document.getElementById('statusBox');
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const idx = res.indexOf(',');
+      resolve({ filename: file.name || 'photo.jpg', data_base64: idx >= 0 ? res.slice(idx + 1) : res });
+    };
+    reader.onerror = () => reject(new Error('Failed to read photo file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+form.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  statusBox.className = 'status';
+  statusBox.textContent = '';
+  const files = Array.from(document.getElementById('photoInput').files || []).slice(0, 4);
+  if (files.length === 0) {
+    statusBox.className = 'status err';
+    statusBox.textContent = 'Attach at least 1 photo showing the Challenge Nonce.';
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'UPLOADING & VERIFYING...';
+  try {
+    const photos = await Promise.all(files.map(readFileAsBase64));
+    const measurements = {};
+    for (const el of form.querySelectorAll('[data-metric-num]')) {
+      measurements[el.getAttribute('data-metric-num')] = Number(el.value);
+    }
+    for (const el of form.querySelectorAll('[data-metric-bool]')) {
+      measurements[el.getAttribute('data-metric-bool')] = Boolean(el.checked);
+    }
+    const resp = await fetch('/rwc/wo/submit?id=' + encodeURIComponent(WO_ID) + '&token=' + encodeURIComponent(TOKEN), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        challenge_nonce: document.getElementById('nonceInput').value.trim(),
+        measurements: Object.keys(measurements).length ? measurements : undefined,
+        notes: document.getElementById('notesInput').value.trim(),
+        photos,
+      }),
+    });
+    const data = await resp.json().catch(() => ({ ok: false, message: 'HTTP ' + resp.status }));
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.message || data.code || ('HTTP ' + resp.status));
+    }
+    statusBox.className = 'status ok';
+    statusBox.textContent = 'VERIFIED & RECORDED · VERDICT: ' + (data.verdict || data.lifecycle_state || 'SUBMITTED') + ' (' + (data.saved_photos ? data.saved_photos.length : 0) + ' photo(s) archived)';
+    btn.textContent = 'SUBMITTED';
+  } catch (err) {
+    statusBox.className = 'status err';
+    statusBox.textContent = 'ERROR: ' + (err && err.message ? err.message : String(err));
+    btn.disabled = false;
+    btn.textContent = 'SUBMIT PROOF & SETTLE';
+  }
+});
+</script>
+</body>
+</html>`
+}
+
+export function submitMobileWorkOrderProof(runtimeDir, rawWorkOrderId, rawToken, body, options = {}) {
+  const check = verifyWorkOrderMagicToken(runtimeDir, rawWorkOrderId, rawToken)
+  if (!check.valid) {
+    throw new HttpRequestError(401, check.code || 'unauthorized', 'Invalid, expired, or already-used work order link')
+  }
+  const providedNonce = typeof body?.challenge_nonce === 'string' ? body.challenge_nonce.trim() : ''
+  if (!providedNonce || providedNonce.toUpperCase() !== check.nonce.toUpperCase()) {
+    throw new HttpRequestError(400, 'challenge-nonce-mismatch', 'Challenge Nonce must match the issued work order code')
+  }
+  const rawPhotos = Array.isArray(body?.photos) ? body.photos : []
+  if (rawPhotos.length < 1 || rawPhotos.length > MAX_MOBILE_PHOTOS) {
+    throw new HttpRequestError(400, 'invalid-photos', `Submit between 1 and ${MAX_MOBILE_PHOTOS} evidence photos`)
+  }
+
+  const evidenceDir = path.join(check.woReal, 'evidence')
+  if (!existsSync(evidenceDir)) {
+    mkdirSync(evidenceDir, { recursive: false, mode: 0o755 })
+  }
+  const evStat = lstatSync(evidenceDir)
+  if (!evStat.isDirectory() || evStat.isSymbolicLink()) {
+    throw new HttpRequestError(400, 'unsafe-evidence-dir', 'WORK_ORDERS/evidence must be a non-symlink directory')
+  }
+  const evReal = realpathSync(evidenceDir)
+  if (evReal !== path.join(check.woReal, 'evidence')) {
+    throw new HttpRequestError(400, 'unsafe-evidence-dir', 'Evidence directory escapes WORK_ORDERS')
+  }
+
+  const savedPhotos = []
+  const savedHashes = []
+  for (let i = 0; i < rawPhotos.length; i += 1) {
+    const entry = rawPhotos[i]
+    const b64 = typeof entry?.data_base64 === 'string' ? entry.data_base64.trim() : ''
+    if (!b64) {
+      throw new HttpRequestError(400, 'invalid-photo-payload', `Photo #${i + 1} missing data_base64`)
+    }
+    const buf = Buffer.from(b64, 'base64')
+    const ext = detectImageExtension(buf)
+    if (!ext) {
+      throw new HttpRequestError(400, 'unsupported-image-format', `Photo #${i + 1} must be valid JPEG, PNG, or WebP`)
+    }
+    const fname = `${check.woId}_mobile_${i + 1}_${randomBytes(3).toString('hex')}.${ext}`
+    const destPath = path.join(evReal, fname)
+    writeFileSync(destPath, buf, { mode: 0o644 })
+    savedPhotos.push(`WORK_ORDERS/evidence/${fname}`)
+    savedHashes.push({ file: `WORK_ORDERS/evidence/${fname}`, sha256: sha256Hex(buf), bytes: buf.byteLength })
+  }
+
+  const hasCriteria = check.woDoc.pre_registered_acceptance_criteria
+    && typeof check.woDoc.pre_registered_acceptance_criteria === 'object'
+    && Object.keys(check.woDoc.pre_registered_acceptance_criteria).length > 0
+  const hasMeasurements = body?.measurements && typeof body.measurements === 'object' && !Array.isArray(body.measurements)
+    && Object.keys(body.measurements).length > 0
+
+  let settlementReceipt = null
+  let verdict = 'SUBMITTED'
+  if (hasCriteria && hasMeasurements) {
+    settlementReceipt = settleRwcMetrology(
+      runtimeDir,
+      {
+        work_order: `${check.woId}.json`,
+        measurements: body.measurements,
+        photo_paths: savedPhotos,
+      },
+      options,
+    )
+    verdict = String(settlementReceipt?.verdict || 'SUBMITTED')
+  } else {
+    const updatedDoc = safeParseJson(readFileSync(realpathSync(check.woPath), 'utf8')) || check.woDoc
+    const submittedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+    updatedDoc.lifecycle_state = 'SUBMITTED'
+    updatedDoc.submitted_at = submittedAt
+    updatedDoc.acceptance_evidence = {
+      channel: 'mobile_magic_link',
+      challenge_nonce_verified: check.nonce,
+      submitted_at: submittedAt,
+      notes: sanitizeText(String(body?.notes || ''), 400),
+      photos: savedHashes,
+    }
+    atomicWriteTextFile(check.woPath, `${JSON.stringify(updatedDoc, null, 2)}\n`, 0o644)
+  }
+
+  // Invalidate single-use token upon successful submission.
+  const store = loadWoTokenStore(check.woReal)
+  if (store.tokens?.[check.woId]) {
+    store.tokens[check.woId].used_at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+    saveWoTokenStore(check.woReal, store)
+  }
+
+  return {
+    ok: true,
+    work_order_id: check.woId,
+    challenge_nonce: check.nonce,
+    lifecycle_state: settlementReceipt ? (verdict === 'PASS' ? 'VERIFIED' : 'SUBMITTED') : 'SUBMITTED',
+    verdict,
+    saved_photos: savedPhotos,
+    settlement: settlementReceipt,
+  }
+}
+
 export function apply(ctx, config = {}) {
   const runtimeDir = resolveRuntimeDir(config)
   const soulScript = resolveSoulScript(config)
@@ -1781,6 +2240,128 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_SETTLE_METROLOGY_PATH}`,
+    )
+
+    // Owner-only: issue a scoped single-use mobile Magic Link + Challenge Nonce for any Work Order.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_WO_ISSUE_LINK_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const rawId = body.work_order_id ?? body.work_order
+              const reqHost = typeof req.headers?.host === 'string' && req.headers.host.trim()
+                ? `http://${req.headers.host.trim()}`
+                : 'http://127.0.0.1:8765'
+              const issued = issueWorkOrderMagicLink(runtimeDir, rawId, {
+                baseUrl: typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : reqHost,
+                ttlSeconds: body.ttl_seconds,
+              })
+              sendJson(res, 200, issued)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to issue work order link' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_WO_ISSUE_LINK_PATH}`,
+    )
+
+    // Token-scoped H0/H1 Mobile Work-Order Acceptance Page (gated internally by constant-time Magic Token).
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_WO_PAGE_PATH,
+          auth: 'anonymous',
+          handler: (req, res) => {
+            const isHead = req.method === 'HEAD'
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const parsedUrl = new URL(req.url ?? RWC_WO_PAGE_PATH, 'http://localhost')
+            const woId = parsedUrl.searchParams.get('id') ?? ''
+            const token = parsedUrl.searchParams.get('token') ?? ''
+            const check = verifyWorkOrderMagicToken(runtimeDir, woId, token)
+            if (!check.valid) {
+              const errHtml = '<!doctype html><html><body style="background:#0E1114;color:#FCA5A5;font-family:monospace;padding:32px;"><h2>RWC · 401 UNAUTHORIZED</h2><p>Work order link is invalid, expired, or already used.</p></body></html>'
+              const buf = Buffer.from(errHtml, 'utf8')
+              res.statusCode = 401
+              res.setHeader('content-type', 'text/html; charset=utf-8')
+              res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-content-type-options', 'nosniff')
+              res.setHeader('content-length', String(buf.byteLength))
+              res.end(isHead ? undefined : buf)
+              return
+            }
+            const html = renderMobileWorkOrderHtml({
+              woId: check.woId,
+              woDoc: check.woDoc,
+              token: token.trim(),
+              nonce: check.nonce,
+              expiresAt: check.expiresAt,
+            })
+            const buf = Buffer.from(html, 'utf8')
+            res.statusCode = 200
+            res.setHeader('content-type', 'text/html; charset=utf-8')
+            res.setHeader('cache-control', 'no-store')
+            res.setHeader('x-content-type-options', 'nosniff')
+            res.setHeader('content-length', String(buf.byteLength))
+            res.end(isHead ? undefined : buf)
+          },
+        }),
+      `rwc: GET ${RWC_WO_PAGE_PATH}`,
+    )
+
+    // Token-scoped H0/H1 Mobile Work-Order Proof Submission (constant-time Magic Token + Challenge Nonce).
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_WO_SUBMIT_PATH,
+          auth: 'anonymous',
+          handler: async (req, res) => {
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_WO_SUBMIT_PATH, 'http://localhost')
+              const woId = parsedUrl.searchParams.get('id') ?? ''
+              const token = parsedUrl.searchParams.get('token') ?? ''
+              const body = await readJsonBody(req, { maxBytes: MAX_MOBILE_SUBMIT_BODY_BYTES, allowEmpty: false })
+              const receipt = submitMobileWorkOrderProof(runtimeDir, woId, token, body, {
+                soulScript,
+                metrologyScript,
+              })
+              sendJson(res, 200, receipt)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to submit work order proof' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_WO_SUBMIT_PATH}`,
     )
 
     // Override browser tab favicon & PWA manifest before static frontend fallback.

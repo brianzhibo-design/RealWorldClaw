@@ -20,6 +20,18 @@
         env:
           RWC_RUNTIME_DIR: !!js >-
             process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+    - id: rwc-fab-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_fab
+        transport: stdio
+        command: python3
+        args:
+          - software/fab-api/rwc_fab_mcp.py
+        cwd: !!js process.cwd()
+        env:
+          RWC_RUNTIME_DIR: !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
     - id: rwc-print-mcp
       name: '@deepseek-ai/dsh-mcp-client'
       config:
