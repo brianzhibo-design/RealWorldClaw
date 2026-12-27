@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
     const RWC_ESTOP_ROUTE = "rwc/estop";
     const RWC_SETTLE_METROLOGY_ROUTE = "rwc/settle-metrology";
     const RWC_MEMORY_ROUTE = "rwc/memory";
+    const RWC_WO_ISSUE_LINK_ROUTE = "rwc/wo/issue-link";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const POLL_INTERVAL_MS = 30000;
@@ -1838,10 +1839,33 @@ window.__ModuleLoader__.load({
 
     function WorkOrderCard({ wo, evidencePhotos, compact, receipt, onSettled, onDismissReceipt }) {
       const [drawerOpen, setDrawerOpen] = react.useState(false);
+      const [magicLink, setMagicLink] = react.useState(null);
+      const [magicBusy, setMagicBusy] = react.useState(false);
+      const [magicCopied, setMagicCopied] = react.useState(false);
+      const [magicErr, setMagicErr] = react.useState(null);
       const isCertified = wo.certified === true;
       const canSettle = !isCertified && Boolean(wo.filename) && (
         wo.awaitingMetrology || wo.status === "in_progress" || wo.status === "pending" || wo.verdict === "REWORK"
       );
+
+      async function handleIssueMagicLink() {
+        if (!wo.filename || magicBusy) return;
+        setMagicBusy(true);
+        setMagicErr(null);
+        setMagicCopied(false);
+        try {
+          const origin = typeof window !== "undefined" && window.location ? window.location.origin : "http://127.0.0.1:8765";
+          const res = await postJsonAction(RWC_WO_ISSUE_LINK_ROUTE, {
+            work_order: wo.filename,
+            base_url: origin,
+          });
+          setMagicLink(res);
+        } catch (err) {
+          setMagicErr(err && err.message ? String(err.message) : "Unable to issue mobile link");
+        } finally {
+          setMagicBusy(false);
+        }
+      }
 
       return h(
         "div",
@@ -1907,6 +1931,30 @@ window.__ModuleLoader__.load({
               bg: isCertified ? PALETTE.greenBg : PALETTE.orangeBg,
               border: isCertified ? PALETTE.greenBorder : PALETTE.orangeBorder,
             }),
+            canSettle &&
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "issue-mobile-link",
+                  disabled: magicBusy,
+                  onClick: handleIssueMagicLink,
+                  style: {
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.surface,
+                    color: PALETTE.inkSecondary,
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    cursor: magicBusy ? "wait" : "pointer",
+                    whiteSpace: "nowrap",
+                  },
+                },
+                magicBusy ? "ISSUING..." : "MOBILE LINK"
+              ),
             canSettle &&
               h(
                 "button",
@@ -2009,6 +2057,99 @@ window.__ModuleLoader__.load({
               },
             },
             wo.observation
+          ),
+        magicErr &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10px",
+                color: PALETTE.red,
+                padding: "5px 8px",
+                borderRadius: "5px",
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+              },
+            },
+            `MOBILE LINK ERROR: ${magicErr}`
+          ),
+        magicLink &&
+          h(
+            "div",
+            {
+              "data-rwc-magic-link": wo.id,
+              style: {
+                background: PALETTE.canvas,
+                border: `1px solid ${PALETTE.orangeBorder}`,
+                borderRadius: "7px",
+                padding: "8px 10px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+              },
+            },
+            h(
+              "div",
+              { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" } },
+              h(
+                "span",
+                { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.orangeGlow } },
+                `NONCE: ${magicLink.challenge_nonce}`
+              ),
+              h(
+                "div",
+                { style: { display: "inline-flex", gap: "6px" } },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(magicLink.magic_url).then(() => setMagicCopied(true)).catch(() => {});
+                      }
+                    },
+                    style: {
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.surface,
+                      color: magicCopied ? PALETTE.green : PALETTE.ink,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    },
+                  },
+                  magicCopied ? "COPIED" : "COPY URL"
+                ),
+                h(
+                  "a",
+                  {
+                    href: magicLink.magic_url,
+                    target: "_blank",
+                    rel: "noreferrer",
+                    style: {
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.orangeBorder}`,
+                      background: PALETTE.orangeBg,
+                      color: PALETTE.ink,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      fontWeight: 700,
+                      textDecoration: "none",
+                    },
+                  },
+                  "OPEN"
+                )
+              )
+            ),
+            h(
+              "div",
+              { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted, overflowWrap: "anywhere" } },
+              magicLink.magic_url
+            )
           ),
         drawerOpen && canSettle &&
           h(MetrologySettlementDrawer, {

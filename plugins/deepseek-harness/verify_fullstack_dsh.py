@@ -30,7 +30,7 @@ OVERLAY_EXPECTATIONS: dict[str, tuple[str, ...]] = {
     "rwc-bambu-lan.cordis.yml": ("rwc_soul", "rwc_print"),
     "rwc-pilot-arm.cordis.yml": ("rwc_pilot",),
     "rwc-swarm-sim.cordis.yml": ("rwc_swarm",),
-    "rwc-full-stack.cordis.yml": ("rwc_soul", "rwc_print", "rwc_pilot", "rwc_swarm"),
+    "rwc-full-stack.cordis.yml": ("rwc_soul", "rwc_fab", "rwc_print", "rwc_pilot", "rwc_swarm"),
 }
 
 
@@ -222,6 +222,9 @@ assert.equal(mod.RWC_STATUS_PATH, '/rwc/status');
 assert.equal(mod.RWC_MEMORY_PATH, '/rwc/memory');
 assert.equal(mod.RWC_ESTOP_PATH, '/rwc/estop');
 assert.equal(mod.RWC_SETTLE_METROLOGY_PATH, '/rwc/settle-metrology');
+assert.equal(mod.RWC_WO_ISSUE_LINK_PATH, '/rwc/wo/issue-link');
+assert.equal(mod.RWC_WO_PAGE_PATH, '/rwc/wo');
+assert.equal(mod.RWC_WO_SUBMIT_PATH, '/rwc/wo/submit');
 assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
 assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
 assert.equal(mod.RWC_FAVICON_PATH, '/favicon.svg');
@@ -260,7 +263,13 @@ assert.equal(uninit.safety.actuationPolicy, 'read_only');
 // Mount the real plugin routes on an ephemeral loopback HTTP server emulating dsh-host-webserver auth
 const routes = new Map();
 const promptSections = [];
-const PUBLIC_CHROME_ROUTES = new Set(['/favicon.svg', '/favicon-dark.svg', '/manifest.webmanifest']);
+const PUBLIC_OR_TOKEN_ROUTES = new Set([
+  '/favicon.svg',
+  '/favicon-dark.svg',
+  '/manifest.webmanifest',
+  '/rwc/wo',
+  '/rwc/wo/submit',
+]);
 const mockCtx = {
   systemPrompt: {
     section(spec) { promptSections.push(spec); },
@@ -272,8 +281,8 @@ const mockCtx = {
         webServer: {
           register(route) {
             assert.equal(route.kind, 'exact', `route ${route.path} must be exact`);
-            if (PUBLIC_CHROME_ROUTES.has(route.path)) {
-              assert.equal(route.auth, 'anonymous', `chrome route ${route.path} must allow anonymous fetch`);
+            if (PUBLIC_OR_TOKEN_ROUTES.has(route.path)) {
+              assert.equal(route.auth, 'anonymous', `route ${route.path} must allow anonymous/token fetch`);
             } else {
               assert.equal(route.auth, 'required', `route ${route.path} must require auth`);
             }
@@ -303,6 +312,9 @@ for (const expectedPath of [
   '/rwc/memory',
   '/rwc/estop',
   '/rwc/settle-metrology',
+  '/rwc/wo/issue-link',
+  '/rwc/wo',
+  '/rwc/wo/submit',
   '/rwc/assets/emblem.webp',
   '/rwc/assets/backdrop.webp',
   '/favicon.svg',
@@ -520,15 +532,73 @@ try {
   assert.equal(postMem.json.matched, 1);
   assert.equal(postMem.json.results[0].id, 'pm-http-pass-001');
 
+  // 7) Mobile Magic-Link Work-Order flow: owner issue -> 401 bad token -> 200 HTML -> 400 wrong nonce -> 200 submit -> 401 replay
+  const woNoAuth = await reqJson('POST', '/rwc/wo/issue-link', { role: null, body: { work_order_id: 'WO-SMOKE-001' } });
+  assert.equal(woNoAuth.status, 401);
+  const woGuest = await reqJson('POST', '/rwc/wo/issue-link', { role: 'guest', body: { work_order_id: 'WO-SMOKE-001' } });
+  assert.equal(woGuest.status, 403);
+  const woIssued = await reqJson('POST', '/rwc/wo/issue-link', {
+    role: 'owner',
+    body: { work_order_id: 'WO-SMOKE-001', base_url: baseUrl },
+  });
+  assert.equal(woIssued.status, 200, woIssued.text);
+  assert.equal(woIssued.json.ok, true);
+  assert.ok(woIssued.json.challenge_nonce.startsWith('WO-SMOKE-001/'));
+  const magicUrlObj = new URL(woIssued.json.magic_url);
+  const magicToken = magicUrlObj.searchParams.get('token');
+  assert.ok(magicToken && magicToken.length >= 16);
+
+  const badPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=invalid`);
+  assert.equal(badPage.status, 401);
+  const okPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`);
+  assert.equal(okPage.status, 200);
+  const okHtml = await okPage.text();
+  assert.ok(okHtml.includes(woIssued.json.challenge_nonce) && okHtml.includes('WO-SMOKE-001'));
+
+  const validJpegB64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]).toString('base64');
+  const badNonceSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ challenge_nonce: 'WRONG/0000', photos: [{ filename: 'p.jpg', data_base64: validJpegB64 }] }),
+  });
+  assert.equal(badNonceSubmit.status, 400);
+
+  const okSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      challenge_nonce: woIssued.json.challenge_nonce,
+      notes: 'Mobile camera proof test',
+      photos: [{ filename: 'proof.jpg', data_base64: validJpegB64 }],
+    }),
+  });
+  assert.equal(okSubmit.status, 200);
+  const okSubmitJson = await okSubmit.json();
+  assert.equal(okSubmitJson.ok, true);
+  assert.equal(okSubmitJson.saved_photos.length, 1);
+
+  // Token must be single-use (replay blocked with 401)
+  const replayPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`);
+  assert.equal(replayPage.status, 401);
+
   console.log(JSON.stringify({
     ok: true,
-    routes_verified: ['/rwc/status', '/rwc/memory', '/rwc/estop', '/rwc/settle-metrology'],
+    routes_verified: [
+      '/rwc/status',
+      '/rwc/memory',
+      '/rwc/estop',
+      '/rwc/settle-metrology',
+      '/rwc/wo/issue-link',
+      '/rwc/wo',
+      '/rwc/wo/submit',
+    ],
     auth_guards: ['401', '403', '405', '413'],
     traversal_rejections: 7,
     estop_code: eOk.json.receipts.soul_guard.code,
     metrology_rework_ok: true,
     metrology_pass_offset_inner_hole_mm: sPass.json.calibration.recommended_cad_offset_mm.inner_hole_mm,
     memory_active_after_settle: postMem.json.total_active,
+    mobile_magic_link_single_use_ok: true,
   }));
 } finally {
   server.close();
@@ -886,6 +956,43 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
             and swarm_estop["ai_can_reset"] is False
         ), swarm_estop
 
+        # 5) rwc_fab: unified 5-mode execution & China-to-Global consolidation MCP
+        fab_resps = _run_mcp_session(
+            [sys.executable, "-B", str(REPO_ROOT / "software/fab-api/rwc_fab_mcp.py"), "--root", str(runtime_dir)],
+            [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "fab_list_adapters", "arguments": {}},
+                },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "fab_plan_consolidation",
+                        "arguments": {
+                            "destination_country": "US",
+                            "sub_orders": [
+                                {"name": "JLC PCB", "supplier": "jlc_ecosystem", "mass_g": 80, "hs_code": "8534.00"},
+                                {"name": "BLDC Servo", "supplier": "1688", "mass_g": 200, "has_magnet": True, "hs_code": "8501.10"},
+                            ],
+                        },
+                    },
+                },
+            ],
+            env={"RWC_RUNTIME_DIR": str(runtime_dir)},
+        )
+        fab_tools = sorted(t["name"] for t in fab_resps[1]["result"]["tools"])
+        assert len(fab_tools) == 8, fab_tools
+        fab_adapters = _decode_tool_json(fab_resps[2])
+        assert len(fab_adapters["adapters"]) == 5, fab_adapters
+        fab_plan = _decode_tool_json(fab_resps[3])
+        assert fab_plan["ok"] is True and len(fab_plan["parcel_splits"]) == 2, fab_plan
+
         return {
             "ok": True,
             "dsh": dsh_report,
@@ -897,6 +1004,11 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
                     "instructions_chars": len(soul_instr),
                     "fail_closed_device_guard": True,
                     "metrology_settle_verdict": settle_data["verdict"],
+                },
+                "rwc_fab": {
+                    "tools": len(fab_tools),
+                    "adapters": len(fab_adapters["adapters"]),
+                    "consolidation_lanes": len(fab_plan["parcel_splits"]),
                 },
                 "rwc_print": {
                     "tools": len(print_tools),
