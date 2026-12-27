@@ -1,0 +1,15 @@
+# Optional Future Swarm Scheduler MCP overlay for DeepSeek Harness (@deepseek-ai/dsh).
+# Connects to `rwc-pilot swarm mcp` (point/line/surface scheduler + HAL for MAVLink/PX4/Crazyflie/ROS 2).
+# Requires an `rwc-pilot` binary built with the `swarm` subcommand (staged on feat/rwc-swarm-s01 / planned v0.4+).
+- insert:
+    - id: rwc-swarm-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_swarm
+        transport: stdio
+        command: !!js >-
+          process.env.RWC_PILOT_BIN?.trim() || process.getBuiltinModule('node:path').join(process.cwd(), 'software/rust-pilot/target/release/rwc-pilot')
+        args:
+          - swarm
+          - mcp
+        cwd: !!js process.cwd()

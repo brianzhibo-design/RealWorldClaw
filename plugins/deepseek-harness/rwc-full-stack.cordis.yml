@@ -1,0 +1,48 @@
+# RealWorldClaw Full-Stack Reference Overlay for DeepSeek Harness (@deepseek-ai/dsh).
+# Composes Soul + Metrology + Multi-Platform 3D Printer Bridge (soul-guarded) + Rust Arm Pilot (sim read-only).
+# Launch from RealWorldClaw repo root:
+#   export RWC_RUNTIME_DIR=~/rwc-runtime
+#   dsh web --no-open --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml
+- insert:
+    - id: rwc-soul-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_soul
+        transport: stdio
+        command: python3
+        args:
+          - software/soul-runtime/rwc_soul_mcp.py
+        cwd: !!js process.cwd()
+        env:
+          RWC_RUNTIME_DIR: !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+    - id: rwc-print-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_print
+        transport: stdio
+        command: python3
+        args:
+          - software/organ-loop/printer_bridge.py
+          - --mcp
+          - --backend
+          - mock
+          - --mode
+          - dry-run
+          - --soul-root
+          - !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+        cwd: !!js process.cwd()
+    - id: rwc-pilot-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_pilot
+        transport: stdio
+        command: !!js >-
+          process.env.RWC_PILOT_BIN?.trim() || process.getBuiltinModule('node:path').join(process.cwd(), 'software/rust-pilot/target/release/rwc-pilot')
+        args:
+          - --headless
+          - --sim
+          - --mcp
+          - --read-only
+        cwd: !!js process.cwd()

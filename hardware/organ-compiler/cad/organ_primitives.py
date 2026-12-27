@@ -30,7 +30,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
+import json
 import math
 import struct
 from pathlib import Path
@@ -111,6 +113,83 @@ DOCK_CFG: dict[str, Any] = {
     "neck_w": 11.40,
     "cyl_segs": 64,
 }
+
+
+MAX_CAL_OFFSET_MM = 0.60
+
+
+def load_calibration_offsets(
+    cal_file: Path,
+    *,
+    printer: str,
+    material: str = "PLA",
+    nozzle_mm: float = 0.4,
+) -> dict[str, Any]:
+    """Load measured CAD compensation offsets from rwc_metrology PRINTER_CALIBRATION.json."""
+    data = json.loads(cal_file.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("profiles"), dict):
+        raise ValueError(f"Invalid PRINTER_CALIBRATION.json format: {cal_file}")
+    key = f"{printer.strip()} | {material.strip()} | {nozzle_mm:g}mm"
+    prof = data["profiles"].get(key)
+    if not isinstance(prof, dict):
+        return {"calibrated": False, "profile_key": key, "sample_count": 0, "offsets_mm": {}}
+    raw_off = prof.get("recommended_cad_offset_mm") or {}
+    if not isinstance(raw_off, dict):
+        raise ValueError(f"Invalid recommended_cad_offset_mm for {key}")
+    offsets: dict[str, float] = {}
+    for axis in ("outer_xy_mm", "inner_hole_mm", "z_mm"):
+        if axis in raw_off:
+            val = float(raw_off[axis])
+            if math.isnan(val) or math.isinf(val) or abs(val) > MAX_CAL_OFFSET_MM:
+                raise ValueError(
+                    f"Calibration offset {axis}={val}mm exceeds safety bound +/-{MAX_CAL_OFFSET_MM}mm"
+                )
+            offsets[axis] = round(val, 4)
+    return {
+        "calibrated": bool(offsets),
+        "profile_key": key,
+        "sample_count": int(prof.get("sample_count", 0)),
+        "offsets_mm": offsets,
+    }
+
+
+def apply_dock_calibration(
+    base_cfg: dict[str, Any],
+    offsets_mm: dict[str, float],
+) -> tuple[dict[str, Any], dict[str, dict[str, float]]]:
+    """Apply measured per-axis printer shrinkage offsets to DOCK_CFG with physical safety clamps."""
+    cfg = copy.deepcopy(base_cfg)
+    diff: dict[str, dict[str, float]] = {}
+
+    def _set(key: str, new_val: float) -> None:
+        old_val = float(cfg[key])
+        rounded = round(new_val, 4)
+        if abs(rounded - old_val) > 1e-6:
+            cfg[key] = rounded
+            diff[key] = {"nominal_mm": old_val, "calibrated_mm": rounded, "delta_mm": round(rounded - old_val, 4)}
+
+    inner = float(offsets_mm.get("inner_hole_mm", 0.0))
+    outer = float(offsets_mm.get("outer_xy_mm", 0.0))
+    z_off = float(offsets_mm.get("z_mm", 0.0))
+    for name, val in (("inner_hole_mm", inner), ("outer_xy_mm", outer), ("z_mm", z_off)):
+        if math.isnan(val) or math.isinf(val) or abs(val) > MAX_CAL_OFFSET_MM:
+            raise ValueError(f"Calibration offset {name}={val}mm exceeds +/-{MAX_CAL_OFFSET_MM}mm")
+
+    if abs(inner) > 1e-6:
+        _set("horn_center_d", max(5.60, min(6.90, float(cfg["horn_center_d"]) + inner)))
+        _set("horn_m2_d", max(1.90, min(2.90, float(cfg["horn_m2_d"]) + inner)))
+        _set("horn_cbore_16_d", max(3.80, min(4.60, float(cfg["horn_cbore_16_d"]) + inner)))
+        _set("horn_cbore_12_d", max(3.60, min(4.30, float(cfg["horn_cbore_12_d"]) + inner)))
+
+    if abs(outer) > 1e-6:
+        # Negative outer offset means printed walls over-extrude/expand -> add slip clearance; positive -> tighten slightly
+        _set("dove_clr_perp", max(0.15, min(0.55, float(cfg["dove_clr_perp"]) - outer * 0.5)))
+
+    if abs(z_off) > 1e-6:
+        _set("root_h", max(5.40, min(6.20, float(cfg["root_h"]) + z_off)))
+        _set("rail_z_top", max(9.80, min(10.60, float(cfg["rail_z_top"]) + z_off)))
+
+    return cfg, diff
 
 # Canonical Gen 1 vs Gen 2 Can-Claw Specifications (Phi 66.0 mm aluminum beverage can)
 GEN1_CAN_CLAW_PARAMS: dict[str, Any] = {
@@ -267,11 +346,11 @@ def _box(m3d, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float):
 
 
 def _cyl(m3d, x: float, y: float, r: float, z0: float, z1: float, segs: int = 64):
-    return m3d.Manifold.cylinder(z1 - z0, r, r, circular_segments=segs).translate([x, y, z0])
+    return m3d.Manifold.cylinder(z1 - z0, r, r, segs).translate([x, y, z0])
 
 
 def _cone(m3d, x: float, y: float, r_bot: float, r_top: float, z0: float, z1: float, segs: int = 64):
-    return m3d.Manifold.cylinder(z1 - z0, r_bot, r_top, circular_segments=segs).translate([x, y, z0])
+    return m3d.Manifold.cylinder(z1 - z0, r_bot, r_top, segs).translate([x, y, z0])
 
 
 def _ensure_ccw(pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -497,7 +576,7 @@ def _rounded_cyl(
     for inset, z in prof_z:
         prof.append((max(0.05, r - inset), z))
     prof.append((0.0, h))
-    return m3d.CrossSection([prof]).revolve(circular_segments=segs).translate([x, y, z0])
+    return m3d.CrossSection([prof]).revolve(segs).translate([x, y, z0])
 
 
 def _smooth_swept_ribbon_z(
@@ -1571,7 +1650,57 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Verify existing STLs match deterministic generation and 0.000 mm^3 8-pair interference",
     )
+    parser.add_argument(
+        "--calibration-file",
+        type=Path,
+        default=None,
+        help="Optional PRINTER_CALIBRATION.json from rwc_metrology.py to auto-compensate CAD dimensions",
+    )
+    parser.add_argument("--printer", default="Bambu Lab P2S", help="Printer model key in PRINTER_CALIBRATION.json")
+    parser.add_argument("--material", default="PLA", help="Filament material key in PRINTER_CALIBRATION.json")
+    parser.add_argument("--nozzle-mm", type=float, default=0.4, help="Nozzle diameter key in PRINTER_CALIBRATION.json")
+    parser.add_argument(
+        "--dry-run-calibration",
+        action="store_true",
+        help="Print compensated DOCK_CFG JSON without requiring manifold3d/trimesh and exit",
+    )
+    parser.add_argument(
+        "--emit-work-order",
+        type=Path,
+        default=None,
+        help="Optional path to write a pre-registered calibrated WORK_ORDERS JSON manifest",
+    )
     args = parser.parse_args(argv)
+
+    cal_report: dict[str, Any] | None = None
+    cal_diff: dict[str, dict[str, float]] = {}
+    orig_dock_cfg = copy.deepcopy(DOCK_CFG)
+    if args.calibration_file is not None:
+        cal_report = load_calibration_offsets(
+            args.calibration_file,
+            printer=args.printer,
+            material=args.material,
+            nozzle_mm=args.nozzle_mm,
+        )
+        new_cfg, cal_diff = apply_dock_calibration(orig_dock_cfg, cal_report["offsets_mm"])
+        DOCK_CFG.clear()
+        DOCK_CFG.update(new_cfg)
+        if args.dry_run_calibration:
+            out_obj = {
+                "calibration": cal_report,
+                "dock_cfg_changes": cal_diff,
+                "compensated_dock_cfg": {
+                    k: DOCK_CFG[k]
+                    for k in ("horn_center_d", "horn_m2_d", "horn_cbore_16_d", "horn_cbore_12_d", "dove_clr_perp", "root_h", "rail_z_top")
+                },
+            }
+            if args.emit_work_order is not None:
+                args.emit_work_order.parent.mkdir(parents=True, exist_ok=True)
+                args.emit_work_order.write_text(json.dumps(out_obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(json.dumps(out_obj, indent=2, ensure_ascii=False))
+            DOCK_CFG.clear()
+            DOCK_CFG.update(orig_dock_cfg)
+            return 0
 
     inter = run_3d_interference_check()
     max_inter = max(inter.values())
@@ -1654,6 +1783,25 @@ def main(argv: list[str] | None = None) -> int:
         f"Gen2 @10N (upright Z): SF_Z={m2_10_z['sf_z']:.2f} (passed={m2_10_z['passed']})"
     )
     print(f"3D interference max={max_inter:.6f} mm^3 across {len(inter)} pairs")
+    if args.emit_work_order is not None:
+        coupon_path = args.out_dir / "so101_fit_coupon.stl"
+        manifest = {
+            "schema_version": "0.1",
+            "status": "open",
+            "executor_type": "human",
+            "printer": {"model": args.printer, "nozzle_mm": args.nozzle_mm, "loaded_filament_material": args.material},
+            "calibration_applied": cal_report,
+            "dock_cfg_changes": cal_diff,
+            "artifact": {
+                "stl_path": str(coupon_path),
+                "stl_sha256": hashlib.sha256(coupon_path.read_bytes()).hexdigest() if coupon_path.exists() else None,
+            },
+        }
+        args.emit_work_order.parent.mkdir(parents=True, exist_ok=True)
+        args.emit_work_order.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if args.calibration_file is not None:
+        DOCK_CFG.clear()
+        DOCK_CFG.update(orig_dock_cfg)
     return 0
 
 
