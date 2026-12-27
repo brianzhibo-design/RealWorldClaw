@@ -44,7 +44,7 @@ def _seed_ephemeral_runtime(runtime_dir: pathlib.Path, photo_path: pathlib.Path)
             {
                 "schema_version": "0.1",
                 "updated_at": "2026-12-27T00:00:00Z",
-                "north_star": "RepRap x OpenClaw",
+                "north_star": "RWC autonomous physical-world embodiment",
                 "goals": [
                     {
                         "id": "G2",
@@ -238,6 +238,22 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
         )
 
     dsh_report = _check_dsh_overlays(require_dsh=require_dsh)
+
+    # Verify @realworldclaw/dsh-plugin-rwc package manifest, JS files, and installer script syntax
+    plugin_dir = OVERLAY_DIR / "rwc-harness-plugin"
+    pkg = json.loads((plugin_dir / "package.json").read_text(encoding="utf-8"))
+    assert pkg["name"] == "@realworldclaw/dsh-plugin-rwc"
+    assert (plugin_dir / "lib" / "index.js").is_file()
+    assert (plugin_dir / "lib" / "client.js").is_file()
+    installer = OVERLAY_DIR / "install_rwc_profile.sh"
+    assert installer.is_file()
+    bash_check = subprocess.run(["bash", "-n", str(installer)], capture_output=True, text=True, check=False)
+    assert bash_check.returncode == 0, bash_check.stderr
+    node_bin = shutil.which("node")
+    if node_bin:
+        for rel in ("lib/index.js", "lib/client.js"):
+            nc = subprocess.run([node_bin, "--check", str(plugin_dir / rel)], capture_output=True, text=True, check=False)
+            assert nc.returncode == 0, f"node --check failed for {rel}: {nc.stderr}"
 
     with tempfile.TemporaryDirectory(prefix="rwc-dsh-fullstack-") as td:
         tmp = pathlib.Path(td)

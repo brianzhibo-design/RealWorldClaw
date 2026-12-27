@@ -4,9 +4,9 @@
 #   2) rwc_print — multi-platform 3D printer bridge (soul-guarded, mock dry-run default)
 #   3) rwc_pilot — deterministic Rust arm/actuator controller (--headless --sim --read-only)
 #   4) rwc_swarm — offline point/line/surface swarm scheduler (--permission sim-only)
-# Launch from RealWorldClaw repo root:
+# Launch from RealWorldClaw repo root (launcher `--patch` comes before web app flags):
 #   export RWC_RUNTIME_DIR=~/rwc-runtime
-#   dsh web --no-open --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml
+#   dsh --profile web --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml --no-open
 - insert:
     - id: rwc-soul-mcp
       name: '@deepseek-ai/dsh-mcp-client'

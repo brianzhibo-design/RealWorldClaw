@@ -1,6 +1,6 @@
 ---
 name: rwc-soul
-description: Bootstrap and operate a sovereign RealWorldClaw (RWC) persistent agent soul across existing harnesses (.agents/skills, Codex, Claude Code, Antigravity, OpenClaw). Covers M0-M3 memory, overwriting truth, structured provenance-gated supersession, <3000-char context compilation, exact-decimal reservation budgets, safety guards, and 2-round stagnation escalation to read-only 3rd-party review.
+description: Bootstrap and operate a sovereign RWC persistent agent soul across existing harnesses (.agents/skills, Codex, Claude Code, Antigravity, DeepSeek Harness). Covers M0-M3 memory, overwriting truth, structured provenance-gated supersession, <3000-char context compilation, exact-decimal reservation budgets, safety guards, and 2-round stagnation escalation to read-only 3rd-party review.
 ---
 
 # RWC Soul Protocol (`rwc-soul`)
@@ -28,7 +28,7 @@ Store all private state in one directory (`$RWC_RUNTIME_DIR` or explicit `--root
    {
      "schema_version": "0.1",
      "updated_at": "2026-12-27T00:00:00Z",
-     "north_star": "RepRap x OpenClaw",
+     "north_star": "RWC: persistent sovereign AI soul with modular, self-replicating physical embodiment",
      "goals": [
        {
          "id": "G0", "title": "Verify sovereign instance bootstrap", "priority": 0,
