@@ -77,7 +77,7 @@ MCP tool equivalent: **`soul_query_memory`** (via [`software/soul-runtime/rwc_so
    - **Token & phrase relevance**: Compound + sub-token matching across `claim`, `tags`, `id`, and `evidence` (ASCII alphanumeric + CJK support), coverage ratio, and exact phrase boost.
    - **Tag overlap**: Strong boost for direct tag matches against `--tags` or query tokens.
    - **Kind weighting**: `constraint (3.0) > pitfall (2.4) > acceptance (1.8) > decision (1.5) > fact (1.0)`.
-   - **Deterministic relative recency**: Smooth decay (`1 / (1 + age_days / 30)`) anchored to the latest `verified_at` timestamp in the ledger, plus an active-status tie-breaker (`+0.5`), ensuring identical inputs always produce identical ordering.
+   - **Deterministic relative recency & status weighting**: Smooth decay (`1 / (1 + age_days / 30)`) anchored to the latest `verified_at` timestamp in the ledger, with a `0.55x` score multiplier on `superseded` records (`1.0x` for `active`) plus an active-first sort tie-breaker, ensuring identical inputs always produce identical ordering with active truth prioritized over historical records.
 3. **Result Schema**:
    Returns JSON `{total_active, matched, query, tags, kind, include_superseded, limit, results}` where each item in `results` includes `id`, `kind`, `claim`, `evidence`, `verified_at`, `status`, `superseded_by`, `tags`, `score`, `matched_tokens`, and `matched_tags`. `limit` is strictly bounded to `[1, 100]` (default `8`).
 
