@@ -387,7 +387,7 @@ class TestPrinterMcpStdio(unittest.TestCase):
         self.assertEqual(len(dry_resps), 5)
         self.assertEqual(dry_resps[0]["result"]["serverInfo"]["name"], "rwc-print")
         tool_names = [t["name"] for t in dry_resps[1]["result"]["tools"]]
-        self.assertEqual(tool_names, ["printer_status", "slice_and_check_stl", "plan_print_job", "start_print_job"])
+        self.assertEqual(tool_names, ["printer_status", "slice_and_check_stl", "plan_print_job", "start_print_job", "emergency_stop", "get_cad_compensation"])
         self.assertFalse(dry_resps[2]["result"]["isError"])
         self.assertFalse(dry_resps[3]["result"]["isError"])
         self.assertTrue(dry_resps[4]["result"]["isError"])
@@ -710,6 +710,177 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  PrusaSlicer smoke : {ps['status']} {ps}")
         print(f"  Honesty notice    : {report['honesty_notice']}")
     return rc
+
+
+
+
+class TestPrusaLinkLiveBambuAndSoulIntegration(unittest.TestCase):
+    def test_prusalink_loopback_http_and_safety_gate(self) -> None:
+        recorded: list[tuple[str, str, str | None]] = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802
+                recorded.append(("GET", self.path, self.headers.get("X-Api-Key")))
+                self._ok({"printer": {"state": "IDLE"}})
+
+            def do_PUT(self) -> None:  # noqa: N802
+                n = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(n)
+                recorded.append(("PUT", self.path, self.headers.get("X-Api-Key")))
+                self._ok({"ok": True})
+
+            def do_DELETE(self) -> None:  # noqa: N802
+                recorded.append(("DELETE", self.path, self.headers.get("X-Api-Key")))
+                self._ok({"cancelled": True})
+
+            def _ok(self, payload: dict[str, Any]) -> None:
+                raw = json.dumps(payload).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                return
+
+        bad_job = printer_bridge.build_print_job(**_valid_job_kwargs(bed_cleared=False), mode="dry-run")
+        good_job = printer_bridge.build_print_job(**_valid_job_kwargs(bed_cleared=True), mode="printer-armed")
+
+        with self.assertRaises(schemas.PrinterSafetyGateError):
+            printer_bridge.PrusaLinkBackend("http://127.0.0.1:1").upload_and_start(bad_job, b"; g\n", mode="printer-armed")
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            with mock.patch.dict(os.environ, {"RWC_PRUSALINK_API_KEY": "PRUSA_TEST_SECRET_99"}):
+                prusa = printer_bridge.PrusaLinkBackend(f"http://127.0.0.1:{port}")
+                st = prusa.status()
+                self.assertTrue(st["api_key_configured"])
+                self.assertNotIn("PRUSA_TEST_SECRET_99", json.dumps(st))
+                res = prusa.upload_and_start(good_job, b"; gcode\n", mode="printer-armed")
+                self.assertTrue(res["ok"] and res["executed_live"])
+                self.assertTrue(prusa.emergency_stop()["ok"])
+                self.assertNotIn("PRUSA_TEST_SECRET_99", schemas.redact_secrets("err PRUSA_TEST_SECRET_99"))
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=2.0)
+
+        methods_paths = [(m, p) for m, p, _ in recorded]
+        self.assertIn(("GET", "/api/v1/status"), methods_paths)
+        self.assertIn(("DELETE", "/api/v1/job"), methods_paths)
+        self.assertTrue(any(m == "PUT" and p.startswith("/api/v1/files/local/") for m, p in methods_paths))
+
+    def test_bambu_lan_live_stdlib_tls_mqtt_loopback(self) -> None:
+        import socket as _sock
+        import ssl as _ssl
+        import struct as _struct
+        import subprocess as _sub
+        import time as _time
+
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            cert, key = tdp / "c.pem", tdp / "k.pem"
+            _sub.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-keyout", str(key),
+                 "-out", str(cert), "-days", "1", "-nodes", "-subj", "/CN=127.0.0.1"],
+                check=True, capture_output=True,
+            )
+            ctx = _ssl.SSLContext(_ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(str(cert), str(key))
+            srv = _sock.socket()
+            srv.bind(("127.0.0.1", 0))
+            port = srv.getsockname()[1]
+            srv.listen(2)
+            published: list[tuple[str, dict[str, Any]]] = []
+
+            def broker() -> None:
+                for _ in range(2):
+                    conn, _ = srv.accept()
+                    with ctx.wrap_socket(conn, server_side=True) as tls:
+                        dl = _time.monotonic() + 10.0
+                        hdr, _ = printer_bridge._mqtt_read_packet(tls, dl)
+                        assert (hdr >> 4) == 1
+                        tls.sendall(bytes([0x20, 0x02, 0x00, 0x00]))
+                        while True:
+                            try:
+                                h2, p2 = printer_bridge._mqtt_read_packet(tls, dl)
+                            except Exception:
+                                break
+                            pt = h2 >> 4
+                            if pt == 8:
+                                pid = _struct.unpack("!H", p2[:2])[0]
+                                tls.sendall(bytes([0x90, 0x03]) + _struct.pack("!H", pid) + bytes([0x00]))
+                            elif pt == 3:
+                                tlen = _struct.unpack("!H", p2[:2])[0]
+                                topic = p2[2:2 + tlen].decode()
+                                msg = json.loads(p2[2 + tlen:].decode())
+                                published.append((topic, msg))
+                                if "pushing" in msg:
+                                    rep = {"print": {"gcode_state": "IDLE", "nozzle_temper": 26.0, "bed_temper": 22.0, "hms": [{"attr": 1, "code": 2}]}}
+                                    rt = b"device/SNTEST01/report"
+                                    body = _struct.pack("!H", len(rt)) + rt + json.dumps(rep).encode()
+                                    tls.sendall(bytes([0x30]) + printer_bridge._mqtt_encode_len(len(body)) + body)
+                            elif pt == 14:
+                                break
+                srv.close()
+
+            th = threading.Thread(target=broker, daemon=True)
+            th.start()
+            with mock.patch.dict(os.environ, {"RWC_BAMBU_ACCESS_CODE": "12345678"}):
+                b = printer_bridge.BambuLanBackend("127.0.0.1", "SNTEST01", live=True, mqtt_port=port)
+                st = b.status()
+                self.assertEqual(st["live_transport_status"], "live_connected")
+                self.assertEqual(st["gcode_state"], "IDLE")
+                self.assertEqual(st["nozzle_temp_c"], 26.0)
+                self.assertEqual(st["hms_count"], 1)
+                stop_res = b.emergency_stop()
+                self.assertTrue(stop_res["ok"] and stop_res["executed_live"])
+            th.join(timeout=5.0)
+            self.assertTrue(any(m.get("print", {}).get("command") == "stop" for _, m in published))
+
+    def test_soul_root_guard_blocks_armed_print_and_mcp_estop_plus_calibration(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            soul_dir = HERE.parent / "soul-runtime"
+            (root / "IDENTITY.local.md").write_text((soul_dir / "IDENTITY.template.md").read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "GOALS.json").write_text(json.dumps({"schema_version": "0.1", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RepRap", "goals": []}), encoding="utf-8")
+            (root / "WORLD_STATE.json").write_text(json.dumps({
+                "schema_version": "0.1", "instance_id": "bridge-soul-test", "updated_at": "2026-12-27T00:00:00Z",
+                "hardware": {"primary_fabricator": {"model": "Bambu Lab P2S", "connection_mode": "offline", "actuation_policy": "read_only", "telemetry_verified": False, "telemetry_observed_at": None, "observed_nozzle_temp_c": None, "observed_bed_temp_c": None}, "hardware_built": False},
+                "budget": {"account_bound": False, "currency": "USD", "single_tx_limit": "0.0000", "daily_limit": "0.0000", "daily_spent": "0.0000", "last_spend_date": "2026-12-27", "reserved_txs": {}, "committed_tx_ids": []},
+                "safety_limits": {"max_nozzle_temp_c": 260.0, "max_bed_temp_c": 100.0, "telemetry_ttl_s": 300, "require_human_for_physical_actuation": True, "estop_active": False},
+                "watchdog": {"consecutive_failures": 0, "stagnant_steps": 0, "last_open_units": None, "last_total_units": None, "best_open_units": None, "escalated": False, "escalation_id": None, "escalation_reason": None, "used_review_hashes": []},
+            }), encoding="utf-8")
+            (root / "PROVEN_MEMORY.jsonl").write_text("", encoding="utf-8")
+            (root / "PRINTER_CALIBRATION.json").write_text(json.dumps({
+                "schema_version": "0.1", "updated_at": "2026-12-27T00:00:00Z",
+                "profiles": {"Bambu Lab P2S | PLA | 0.4mm": {"sample_count": 1, "samples": [], "recommended_cad_offset_mm": {"inner_hole_mm": 0.18}}},
+            }), encoding="utf-8")
+
+            bridge = printer_bridge.PrinterBridge(printer_bridge.MockPrinterBackend(), mode="printer-armed", soul_root=root)
+            server = printer_bridge.OrganPrinterMcpServer(bridge)
+            good_job = printer_bridge.build_print_job(**_valid_job_kwargs(bed_cleared=True), mode="printer-armed")
+
+            resp_start = server.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "start_print_job", "arguments": {"job": good_job, "bed_cleared_confirmed": True}}})
+            assert resp_start is not None
+            self.assertTrue(resp_start["result"]["isError"])
+            self.assertIn("SOUL_GUARD_DENIED:PHYSICAL_ACTUATION_LOCKED", resp_start["result"]["content"][0]["text"])
+
+            resp_stop = server.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "emergency_stop", "arguments": {}}})
+            assert resp_stop is not None
+            stop_payload = json.loads(resp_stop["result"]["content"][0]["text"])
+            self.assertTrue(stop_payload["ok"])
+            self.assertEqual(stop_payload["soul_safety_halt"]["code"], "SAFETY_HALT_ALLOWED")
+
+            resp_cal = server.handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_cad_compensation", "arguments": {"printer_model": "Bambu Lab P2S", "material": "PLA", "axis": "inner_hole_mm", "nominal_mm": 6.20}}})
+            assert resp_cal is not None
+            cal_payload = json.loads(resp_cal["result"]["content"][0]["text"])
+            self.assertTrue(cal_payload["calibrated"])
+            self.assertEqual(cal_payload["compensated_cad_mm"], 6.38)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,6 @@ Zero external dependencies; never fabricates measurements or overrides pre-regis
 """
 from __future__ import annotations
 
-import argparse
 import copy
 import hashlib
 import json
