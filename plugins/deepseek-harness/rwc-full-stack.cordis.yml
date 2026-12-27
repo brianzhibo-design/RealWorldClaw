@@ -1,5 +1,9 @@
 # RealWorldClaw Full-Stack Reference Overlay for DeepSeek Harness (@deepseek-ai/dsh).
-# Composes Soul + Metrology + Multi-Platform 3D Printer Bridge (soul-guarded) + Rust Arm Pilot (sim read-only).
+# Composes all 4 live RWC MCP servers in one declarative harness session:
+#   1) rwc_soul  — M0-M3 soul memory, Decimal budget guard, physical metrology settlement
+#   2) rwc_print — multi-platform 3D printer bridge (soul-guarded, mock dry-run default)
+#   3) rwc_pilot — deterministic Rust arm/actuator controller (--headless --sim --read-only)
+#   4) rwc_swarm — offline point/line/surface swarm scheduler (--permission sim-only)
 # Launch from RealWorldClaw repo root:
 #   export RWC_RUNTIME_DIR=~/rwc-runtime
 #   dsh web --no-open --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml
@@ -45,4 +49,17 @@
           - --sim
           - --mcp
           - --read-only
+        cwd: !!js process.cwd()
+    - id: rwc-swarm-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_swarm
+        transport: stdio
+        command: !!js >-
+          process.env.RWC_PILOT_BIN?.trim() || process.getBuiltinModule('node:path').join(process.cwd(), 'software/rust-pilot/target/release/rwc-pilot')
+        args:
+          - swarm
+          - mcp
+          - --permission
+          - sim-only
         cwd: !!js process.cwd()
