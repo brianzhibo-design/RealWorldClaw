@@ -37,11 +37,13 @@ class TestSoulMcpServer(unittest.TestCase):
 
         tlist = srv.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         names = {t["name"] for t in tlist["result"]["tools"]}
-        self.assertTrue({
-            "soul_compile", "soul_pulse", "soul_lineage", "soul_safety_halt",
-            "soul_check_guard", "metrology_settle", "metrology_compensate",
-        }.issubset(names))
-        self.assertEqual(init["result"]["serverInfo"]["version"], "0.2.0")
+        self.assertEqual(len(tlist["result"]["tools"]), 10)
+        self.assertEqual(names, {
+            "soul_compile", "soul_pulse", "soul_lineage", "soul_query_memory", "soul_safety_halt",
+            "soul_check_guard", "soul_append_memory", "soul_patch_state",
+            "metrology_settle", "metrology_compensate",
+        })
+        self.assertEqual(init["result"]["serverInfo"]["version"], "0.3.0")
 
         # Unconditional zero-IO safety_halt works even with root=None
         no_root_srv = mcp.SoulMcpServer(root=None)
@@ -177,6 +179,101 @@ class TestSoulMcpServer(unittest.TestCase):
         # Missing root returns structured error
         no_root = mcp.SoulMcpServer(root=None)
         miss = no_root.handle_message({"jsonrpc": "2.0", "id": 19, "method": "tools/call", "params": {"name": "soul_lineage", "arguments": {}}})
+        self.assertTrue(miss["result"]["isError"])
+        self.assertEqual(json.loads(miss["result"]["content"][0]["text"])["error"], "MISSING_ROOT")
+
+    def test_soul_query_memory_mcp_tool(self) -> None:
+        srv = mcp.SoulMcpServer(root=self.root)
+        # Seed records via MCP soul_append_memory (including supersession) and query over stdio
+        req_lines = "\n".join([
+            json.dumps({"jsonrpc": "2.0", "id": 30, "method": "tools/call", "params": {
+                "name": "soul_append_memory",
+                "arguments": {
+                    "id": "pm-q-1",
+                    "kind": "fact",
+                    "claim": "Baseline bore diameter 5.90mm on P2S",
+                    "evidence": "wo-20261227-001 bore 5.90mm sha256:111111",
+                    "tags": ["metrology", "bore"],
+                },
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 31, "method": "tools/call", "params": {
+                "name": "soul_append_memory",
+                "arguments": {
+                    "id": "pm-q-2",
+                    "kind": "acceptance",
+                    "claim": "Calibrated bore diameter 6.02mm with +0.18mm CAD offset",
+                    "evidence": "wo-20261227-001 bore 6.02mm sha256:222222",
+                    "tags": ["metrology", "cad"],
+                    "supersedes": "pm-q-1",
+                },
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 32, "method": "tools/call", "params": {
+                "name": "soul_append_memory",
+                "arguments": {
+                    "id": "pm-q-3",
+                    "kind": "constraint",
+                    "claim": "Thermal envelope stays below 260C nozzle and 100C bed",
+                    "evidence": "Policy section 5.1 date=2026-12-27",
+                    "tags": ["safety", "thermal"],
+                },
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 33, "method": "tools/call", "params": {
+                "name": "soul_query_memory",
+                "arguments": {"query": "bore offset", "tags": ["metrology"], "limit": 5},
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 34, "method": "tools/call", "params": {
+                "name": "soul_query_memory",
+                "arguments": {"query": "bore", "include_superseded": True, "limit": 5},
+            }}),
+            json.dumps({"jsonrpc": "2.0", "id": 35, "method": "tools/call", "params": {
+                "name": "soul_query_memory",
+                "arguments": {"kind": "constraint", "limit": 1},
+            }}),
+        ]) + "\n"
+        out = io.StringIO()
+        srv.serve_stdio(io.StringIO(req_lines), out)
+        resps = [json.loads(ln) for ln in out.getvalue().splitlines() if ln.strip()]
+        self.assertEqual(len(resps), 6)
+        for r in resps:
+            self.assertFalse(r["result"]["isError"], r)
+
+        q1 = json.loads(resps[3]["result"]["content"][0]["text"])
+        self.assertEqual(q1["total_active"], 2)
+        self.assertEqual(q1["matched"], 1)
+        self.assertEqual(q1["results"][0]["id"], "pm-q-2")
+
+        q2 = json.loads(resps[4]["result"]["content"][0]["text"])
+        self.assertEqual(q2["total_active"], 2)
+        self.assertEqual(q2["matched"], 2)
+        self.assertEqual([r["id"] for r in q2["results"]], ["pm-q-2", "pm-q-1"])
+
+        q3 = json.loads(resps[5]["result"]["content"][0]["text"])
+        self.assertEqual(q3["matched"], 1)
+        self.assertEqual(q3["results"][0]["id"], "pm-q-3")
+
+        # Validation error handling: out-of-bounds limit, invalid kind, unexpected arg, missing root
+        bad_limit = srv.handle_message({"jsonrpc": "2.0", "id": 36, "method": "tools/call", "params": {
+            "name": "soul_query_memory", "arguments": {"limit": 0},
+        }})
+        self.assertTrue(bad_limit["result"]["isError"])
+        self.assertEqual(json.loads(bad_limit["result"]["content"][0]["text"])["error"], "INVALID_ARGS")
+
+        bad_kind = srv.handle_message({"jsonrpc": "2.0", "id": 37, "method": "tools/call", "params": {
+            "name": "soul_query_memory", "arguments": {"kind": "bogus"},
+        }})
+        self.assertTrue(bad_kind["result"]["isError"])
+        self.assertEqual(json.loads(bad_kind["result"]["content"][0]["text"])["error"], "INVALID_KIND")
+
+        bad_arg = srv.handle_message({"jsonrpc": "2.0", "id": 38, "method": "tools/call", "params": {
+            "name": "soul_query_memory", "arguments": {"extra": 1},
+        }})
+        self.assertTrue(bad_arg["result"]["isError"])
+        self.assertEqual(json.loads(bad_arg["result"]["content"][0]["text"])["error"], "INVALID_ARGS")
+
+        no_root = mcp.SoulMcpServer(root=None)
+        miss = no_root.handle_message({"jsonrpc": "2.0", "id": 39, "method": "tools/call", "params": {
+            "name": "soul_query_memory", "arguments": {"query": "bore"},
+        }})
         self.assertTrue(miss["result"]["isError"])
         self.assertEqual(json.loads(miss["result"]["content"][0]["text"])["error"], "MISSING_ROOT")
 

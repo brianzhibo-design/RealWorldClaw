@@ -17,7 +17,7 @@ import rwc_soul as soul  # noqa: E402
 def _seed_wo_runtime(root: pathlib.Path) -> pathlib.Path:
     (root / "IDENTITY.local.md").write_text((RUNTIME_DIR / "IDENTITY.template.md").read_text(encoding="utf-8"), encoding="utf-8")
     (root / "GOALS.json").write_text(json.dumps({
-        "schema_version": "0.1", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RepRap x OpenClaw",
+        "schema_version": "0.3", "updated_at": "2026-12-27T00:00:00Z", "north_star": "RWC sovereign physical-world embodiment",
         "goals": [{"id": "G2", "title": "First physical loop", "priority": 0, "status": "in_progress", "progress": 0.0,
                    "acceptance_criteria": ["verified"], "acceptance_evidence": None, "subgoals": []}],
     }), encoding="utf-8")
