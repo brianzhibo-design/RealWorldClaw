@@ -1,10 +1,33 @@
-# RealWorldClaw × DeepSeek Harness (`dsh`) Reference Host Adapter
+# RealWorldClaw × DeepSeek Harness (`dsh`) Sovereign Adapter & Branded Profile
 
-Thin, harness-decoupled integration for running **RealWorldClaw** inside [DeepSeek Harness (`@deepseek-ai/dsh`, MIT)](https://github.com/deepseek-ai/deepseek-harness).
+Thin, MIT-licensed Cordis integration for building **RealWorldClaw Harness** directly on top of [DeepSeek Harness (`@deepseek-ai/dsh`, MIT)](https://github.com/deepseek-ai/deepseek-harness).
 
-> **Design Principle**: DeepSeek Harness is in active developer preview. All RealWorldClaw invariants (M0–M3 memory, exact-Decimal budget reservation, thermal/device locks, physical metrology calibration, deterministic Rust actuator control, and offline point/line/surface swarm scheduling) live inside harness-agnostic pure-stdlib Python (`software/soul-runtime/`, `software/organ-loop/`) and Rust (`software/rust-pilot/`), exposed over standard **MCP** (`stdio`) and **`SKILL.md`**. This directory adds only declarative Cordis `--patch` overlays — zero fragile Node/Cordis internal coupling.
+> **Design Principle ("Borrow the Engine, Own the Soul & Brand")**: DeepSeek Harness provides the multi-session runtime, subagents, agent teams, scheduled autonomous heartbeats (`dsh-schedule`), `/goal` mode, multi-model switcher, and sandboxed shell. All RealWorldClaw invariants (M0–M3 persistent Soul memory, exact-Decimal budget reservation, thermal/device locks, physical metrology calibration, deterministic Rust actuator control, and offline point/line/surface swarm scheduling) live inside harness-agnostic pure-stdlib Python (`software/soul-runtime/`, `software/organ-loop/`) and Rust (`software/rust-pilot/`), exposed over standard **MCP** (`stdio`) and **`SKILL.md`**.
 
-## Available Overlays
+## 1. Recommended: Install Dedicated `rwc` Branded Profile (1 Command)
+
+Installs `@realworldclaw/dsh-plugin-rwc` into `~/.dsh/profiles/rwc`:
+- **UI Brand Takeover**: disables `ui-brand-official` and mounts RealWorldClaw's emblem, sidebar wordmark, hero mark, document title, and precision status bar via official Cordis UI slots (`sidebar.brand.mark`, `sidebar.brand.name`, `conversation.hero.brand.mark`, `conversation.hero.frame`).
+- **Auto-Injected Persistent Soul (Multi-Session + Multi-Agent)**: registers a live `ctx.systemPrompt.section('rwc:sovereign-soul')` that compiles M0–M2 from `RWC_RUNTIME_DIR` so every new session and every subagent inherits RealWorldClaw's physical-world mission and current goal gap automatically.
+- **All 4 RWC MCP Servers Live in Connectors UI**: enables `@deepseek-ai/dsh-client-ui-connectors` and mounts `rwc_soul` (7 tools), `rwc_print` (6 tools), `rwc_pilot` (4 tools), and `rwc_swarm` (6 tools) — **23 tools total** — via `@deepseek-ai/dsh-mcp-manager/server`.
+
+```bash
+# 1) Install DeepSeek Harness once (Node.js >= 24.22 recommended; tested on @deepseek-ai/dsh@0.3.0-rc.5)
+npm install -g @deepseek-ai/dsh@0.3.0-rc.5
+
+# 2) Build rwc-pilot once if using the arm + swarm MCP servers
+cargo build --release --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
+
+# 3) Install the dedicated RealWorldClaw (`rwc`) profile
+RWC_RUNTIME_DIR=~/rwc-runtime plugins/deepseek-harness/install_rwc_profile.sh
+
+# 4) Launch RealWorldClaw Harness Web UI (multi-model BYOK: DeepSeek, OpenAI, Gemini, Anthropic, OpenRouter)
+RWC_RUNTIME_DIR=~/rwc-runtime dsh --profile rwc --host 127.0.0.1 --port 8765
+```
+
+## 2. Standalone Declarative Overlays (`--patch`)
+
+When running headless/CLI sessions without creating a dedicated profile, pass `--patch` **before** app-specific flags (`--no-open`, `--port`, etc.):
 
 | Overlay File | Mounted MCP Namespaces | Purpose |
 |---|---|---|
@@ -14,22 +37,16 @@ Thin, harness-decoupled integration for running **RealWorldClaw** inside [DeepSe
 | `rwc-swarm-sim.cordis.yml` | `mcp__rwc_swarm__*` | Offline point/line/surface swarm scheduler MCP (`rwc-pilot swarm mcp --permission sim-only`) |
 | `rwc-full-stack.cordis.yml` | `mcp__rwc_soul__*`, `mcp__rwc_print__*`, `mcp__rwc_pilot__*`, `mcp__rwc_swarm__*` | Full 4-server stack: Soul + Soul-Guarded Printer Bridge + Arm Pilot + Swarm Scheduler |
 
-## Quickstart & Offline Full-Stack Verification
+Example:
+```bash
+export RWC_RUNTIME_DIR=~/rwc-runtime
+dsh --profile web --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml --no-open
+```
 
-1. Install DeepSeek Harness (`Node.js` >= 24.22 recommended; tested on `@deepseek-ai/dsh@0.3.0-rc.5`):
-   ```bash
-   npm install -g @deepseek-ai/dsh@0.3.0-rc.5
-   ```
-2. Build `rwc-pilot` once if using the arm, swarm, or full-stack overlay:
-   ```bash
-   cargo build --release --manifest-path software/rust-pilot/Cargo.toml --locked -p rwc-pilot
-   ```
-3. Run the zero-token offline full-stack smoke test (validates all 5 overlays via `dsh --dump-config` when installed, spawns all 4 real stdio MCP servers, settles a synthetic metrology coupon via `rwc_soul`, reads the live shrinkage offset back through `rwc_print`, and exercises `rwc_pilot` + `rwc_swarm` including E-STOP):
-   ```bash
-   python3 -B plugins/deepseek-harness/verify_fullstack_dsh.py --require-dsh
-   ```
-4. Launch Web UI (local or over SSH tunnel) or headless CLI with your preferred model provider (DeepSeek, Gemini, Anthropic, OpenAI, OpenRouter):
-   ```bash
-   export RWC_RUNTIME_DIR=~/rwc-runtime
-   dsh web --no-open --patch plugins/deepseek-harness/rwc-full-stack.cordis.yml
-   ```
+## 3. Zero-Token Offline Full-Stack Verification
+
+Validates all 5 declarative overlays via `dsh --dump-config` (when installed), checks the `@realworldclaw/dsh-plugin-rwc` Cordis plugin manifest & ESM syntax, spawns all 4 real stdio MCP servers, settles a synthetic metrology coupon via `rwc_soul`, reads the live shrinkage offset back through `rwc_print`, and exercises `rwc_pilot` + `rwc_swarm` including lock-free E-STOP:
+
+```bash
+python3 -B plugins/deepseek-harness/verify_fullstack_dsh.py --require-dsh
+```

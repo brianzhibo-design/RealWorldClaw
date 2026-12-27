@@ -239,6 +239,22 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
 
     dsh_report = _check_dsh_overlays(require_dsh=require_dsh)
 
+    # Verify @realworldclaw/dsh-plugin-rwc package manifest, JS files, and installer script syntax
+    plugin_dir = OVERLAY_DIR / "rwc-harness-plugin"
+    pkg = json.loads((plugin_dir / "package.json").read_text(encoding="utf-8"))
+    assert pkg["name"] == "@realworldclaw/dsh-plugin-rwc"
+    assert (plugin_dir / "lib" / "index.js").is_file()
+    assert (plugin_dir / "lib" / "client.js").is_file()
+    installer = OVERLAY_DIR / "install_rwc_profile.sh"
+    assert installer.is_file()
+    bash_check = subprocess.run(["bash", "-n", str(installer)], capture_output=True, text=True, check=False)
+    assert bash_check.returncode == 0, bash_check.stderr
+    node_bin = shutil.which("node")
+    if node_bin:
+        for rel in ("lib/index.js", "lib/client.js"):
+            nc = subprocess.run([node_bin, "--check", str(plugin_dir / rel)], capture_output=True, text=True, check=False)
+            assert nc.returncode == 0, f"node --check failed for {rel}: {nc.stderr}"
+
     with tempfile.TemporaryDirectory(prefix="rwc-dsh-fullstack-") as td:
         tmp = pathlib.Path(td)
         runtime_dir = tmp / "runtime"
