@@ -1,23 +1,24 @@
 # RealWorldClaw Architectural & Direction Decisions (`DECISIONS.md`)
 
-> **Single Source of Strategic Truth (Effective 2026-12-27).** All hardware and software tracks in this repository follow this decision record. Everything remains in **design / host-simulation stage (`<= Level 2`, zero physical prototypes fabricated or certified yet)** until bench-verified logs are merged.
+> **Single Source of Strategic Truth (Updated 2026-12-27).** All hardware and software tracks in this repository follow this decision record. Hardware status is reported strictly by empirical evidence: first physical calibration coupon (`WO-20261227-001`, `1.92 g` white PLA) was sliced and printed to `100%` (`29/29` layers) on a `Bambu Lab P2S` on `2026-12-27`, and **remains uncertified until physical caliper metrology closes the pass/rework verdict (`printed != certified`)**.
 
 ---
 
-## 1. Mission & First-Principle Thesis — Open-Source Software First
+## 1. Origin, Mission & First-Principle Thesis — `RepRap × OpenClaw`
 
-- **Mission**: **Give every AI a body / 让每个 AI 拥有身体** — through open-source control/evolution software, open interfaces & protocols, and accessible desktop 3D-printable modular hardware.
-- **Core Principle (Software First, Hardware in Service of Software / 软件为本、硬件为用)**:
-  - RealWorldClaw's permanent core is its **open-source software stack and open interface/protocol layer**: [`software/rust-pilot/`](software/rust-pilot/README.md) (deterministic pure-Rust real-time control & safety runtime), [`software/organ-loop/`](software/organ-loop/README.md) (safety-gated physical self-evolution loop), MCP / Agent-to-Body runtime, and open hardware abstraction standards.
-  - **Every hardware form factor — desktop arms (`SO-101` + `organ-compiler`), wheeled humanoids (`RWC-H1A`), `1U` modular sensors (`v2`), and future micro-swarms / flying swarms — is a reference physical embodiment built to serve, validate, and grow this open-source software ecosystem**, not a fragmented standalone hardware product line.
+- **Name & Origin**: **`RealWorldClaw` (`RWC`) pays tribute to `OpenClaw`** — bringing autonomous AI execution, persistence, and tool orchestration into the physical real world. `Claw` is **not** a literal mechanical gripper or single-purpose robot arm accessory.
+- **Mission**: **Give every AI a body / 让每个 AI 拥有身体** — enabling AI agents to autonomously design, dispatch (via local fabricators or transitional human work orders), physically measure, calibrate, and iterate real-world hardware (`RepRap × OpenClaw`).
+- **Core Principle (Software & Physical Production Loop First / 软件与物理闭环为本、硬件为用)**:
+  - RealWorldClaw's permanent open-source core is its **model-agnostic software, safety/budget protocol, and physical evidence loop**: [`software/soul-runtime/`](software/soul-runtime/README.md) (thin persistent identity, atomic guards, and physical metrology/CAD calibration), [`skills/rwc-soul/`](skills/rwc-soul/SKILL.md) & [`skills/rwc-workorder/`](skills/rwc-workorder/SKILL.md), [`software/rust-pilot/`](software/rust-pilot/README.md) (deterministic pure-Rust real-time control), and [`software/organ-loop/`](software/organ-loop/README.md).
+  - **Every hardware form factor — desktop arms (`SO-101` compatibility driver), desktop 3D-printed jigs/mechanisms, wheeled humanoids (`RWC-H1A`), `1U` modular sensors (`v2`), and future multi-agent swarms — is a replaceable physical embodiment built to serve and validate this open-source software stack**, never the company's sole identity.
 
 ---
 
-## 2. Active 30-Day Physical Embodiment Track (Sole Active Track)
+## 2. Active 30-Day Physical Production Track (Sole Active Track)
 
 | Track | Status | Scope & Rationale |
 |---|---|---|
-| **Track 1 — `SO-101` Pure-3DP `organ-compiler` + `organ-loop` + `rwc-pilot` (with Shared-Bench Stage-0A Piggyback)** | **ACTIVE (Sole 30-Day Track)** | Lowest-cost, fastest first physical embodiment to close the open-source software stack's real-world loop (not narrowing RealWorldClaw into a single wrist accessory). Step 1: print [`hardware/organ-compiler/`](hardware/organ-compiler/README.md) (`so101_fit_coupon`, `so101_wrist_dock`, Gen 1/2 claws, A4 mat; `~¥5–¥15` filament on existing desktop 3D printer). Step 2: use one shared `~¥450` `ST3215/STS3215` + USB-TTL + 12 V bench to simultaneously validate `rwc-pilot --profile so101 --features serial` AND run the piggyback [`RWC-H1A` Stage-0A](hardware/humanoid-a/bench-stage0/STAGE0A_SHOPPING_AND_TEST_PACK.md) single-joint power-off brake measurement. Step 3: close the first full physical Gen 1 fail → diagnose → Gen 2 grasp loop on an `SO-101` arm. |
+| **Track 1 — Closed-Loop Physical Production (`Bits → Atoms → Metrology → Calibrated CAD`)** | **ACTIVE (Sole 30-Day Track)** | Prove the complete AI-to-physical production loop at minimum cost before scaling embodiments. Step 1 (`PRINTED, AWAITING METROLOGY`): pre-register tolerances (`WO-20261227-001`), verify printer HMS & camera bed clearance, slice and print a `1.92 g` PLA calibration coupon (`hardware/organ-compiler/stl/so101_fit_coupon.stl`) on a desktop `Bambu Lab P2S`. Step 2 (`NEXT`): run physical caliper metrology via [`software/soul-runtime/rwc_metrology.py`](software/soul-runtime/rwc_metrology.py) to compute real shrinkage offsets (`PRINTER_CALIBRATION.json`) and log honest `PASS`/`REWORK` evidence into `PROVEN_MEMORY.jsonl`. Step 3: fabricate `WO-002` using calibrated CAD offsets and connect optional community actuators (such as an `SO-101` / `ST3215` bench + `RWC-H1A` Stage-0A piggyback test) once the calibration loop closes. |
 
 ---
 
