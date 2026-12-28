@@ -387,7 +387,7 @@ class TestPrinterMcpStdio(unittest.TestCase):
         self.assertEqual(len(dry_resps), 5)
         self.assertEqual(dry_resps[0]["result"]["serverInfo"]["name"], "rwc-print")
         tool_names = [t["name"] for t in dry_resps[1]["result"]["tools"]]
-        self.assertEqual(tool_names, ["printer_status", "slice_and_check_stl", "plan_print_job", "start_print_job", "emergency_stop", "get_cad_compensation"])
+        self.assertEqual(tool_names, ["printer_status", "slice_and_check_stl", "plan_print_job", "start_print_job", "emergency_stop", "printer_command", "get_cad_compensation"])
         self.assertFalse(dry_resps[2]["result"]["isError"])
         self.assertFalse(dry_resps[3]["result"]["isError"])
         self.assertTrue(dry_resps[4]["result"]["isError"])
@@ -881,6 +881,194 @@ class TestPrusaLinkLiveBambuAndSoulIntegration(unittest.TestCase):
             cal_payload = json.loads(resp_cal["result"]["content"][0]["text"])
             self.assertTrue(cal_payload["calibrated"])
             self.assertEqual(cal_payload["compensated_cad_mm"], 6.38)
+
+            # Native printer_command works while E-STOP is standby
+            resp_led = server.handle_message({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "printer_command", "arguments": {"action": "chamber_light_toggle"}}})
+            assert resp_led is not None
+            self.assertFalse(resp_led["result"]["isError"])
+            led_payload = json.loads(resp_led["result"]["content"][0]["text"])
+            self.assertEqual(led_payload["chamber_light_before"], "off")
+            self.assertEqual(led_payload["chamber_light_after"], "on")
+
+            # E-STOP active blocks chamber_light_on while still allowing stop
+            ws_path = root / "WORLD_STATE.json"
+            ws = json.loads(ws_path.read_text(encoding="utf-8"))
+            ws["safety_limits"]["estop_active"] = True
+            ws_path.write_text(json.dumps(ws), encoding="utf-8")
+            resp_blocked = server.handle_message({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "printer_command", "arguments": {"action": "chamber_light_on"}}})
+            assert resp_blocked is not None
+            self.assertTrue(resp_blocked["result"]["isError"])
+            self.assertIn("ESTOP_ACTIVE", resp_blocked["result"]["content"][0]["text"])
+            resp_stop2 = server.handle_message({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "printer_command", "arguments": {"action": "stop"}}})
+            assert resp_stop2 is not None
+            self.assertFalse(resp_stop2["result"]["isError"])
+
+    def test_bambu_cloud_native_tls_mqtt_and_env_file_security(self) -> None:
+        import shutil as _shutil
+        import socket as _socket
+        import ssl as _ssl
+        import struct as _struct
+        import subprocess as _sub
+        import threading
+        import time as _time
+
+        # 1) Secure env file rejects open permissions and symlinks
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            open_env = tdp / "open.env"
+            open_env.write_text("RWC_BAMBU_CLOUD_TOKEN=secret\n", encoding="utf-8")
+            os.chmod(open_env, 0o644)
+            with self.assertRaises(RuntimeError):
+                printer_bridge.load_secure_env_file(open_env)
+
+            os.chmod(open_env, 0o600)
+            loaded = printer_bridge.load_secure_env_file(open_env)
+            self.assertEqual(loaded["RWC_BAMBU_CLOUD_TOKEN"], "secret")
+
+            link_env = tdp / "link.env"
+            link_env.symlink_to(open_env)
+            with self.assertRaises(RuntimeError):
+                printer_bridge.load_secure_env_file(link_env)
+
+            # 2) Secret redaction masks RWC_BAMBU_CLOUD_TOKEN
+            with mock.patch.dict(os.environ, {"RWC_BAMBU_CLOUD_TOKEN": "tok-super-secret-xyz"}):
+                self.assertNotIn("tok-super-secret-xyz", schemas.redact_secrets("err: tok-super-secret-xyz"))
+
+            # 3) Bambu CLI G-code parser parses Bambu Studio header cleanly
+            gcode_sample = (
+                "; printer_model = Bambu Lab P2S\n"
+                "; filament_type = PLA\n"
+                "; nozzle_temperature = 220\n"
+                "; textured_plate_temp = 55\n"
+                "; enable_support = 0\n"
+                "; total layer number: 29\n"
+                "; total estimated time: 8m 6s\n"
+                "; total filament weight [g] : 2.19\n"
+            )
+            parsed_g = printer_bridge.BambuCliSlicerRunner.parse_bambu_gcode_summary(gcode_sample)
+            self.assertEqual(parsed_g["total_layers"], 29)
+            self.assertEqual(parsed_g["filament_mass_g"], 2.19)
+            self.assertEqual(parsed_g["print_time_min"], 8.1)
+            self.assertEqual(parsed_g["support_blocks"], 0)
+
+            # 4) Dry-run BambuCloudBackend status + send_command + upload_and_start refusal
+            dry_cloud = printer_bridge.BambuCloudBackend(region="cn", uid="4043060695", serial="SNCLOUD01", live=False, env_file=tdp / "absent.env")
+            dry_st = dry_cloud.status()
+            self.assertEqual(dry_st["mqtt_endpoint"], "mqtts://cn.mqtt.bambulab.com:8883")
+            self.assertTrue(dry_st["tls_verified"])
+            dry_cmd = dry_cloud.send_command("chamber_light_toggle")
+            self.assertTrue(dry_cmd["ok"] and not dry_cmd["executed_live"])
+            with self.assertRaises(RuntimeError):
+                dry_cloud.upload_and_start(
+                    printer_bridge.build_print_job(**_valid_job_kwargs(bed_cleared=True), mode="printer-armed"),
+                    b"G28\n",
+                    mode="printer-armed",
+                )
+
+            # 5) Live loopback TLS MQTT round-trip for BambuCloudBackend (status + ledctrl toggle + ACK)
+            if not _shutil.which("openssl"):
+                return
+            cert = tdp / "c.pem"
+            key = tdp / "k.pem"
+            _sub.run(
+                [
+                    "openssl", "req", "-x509", "-newkey", "rsa:2048",
+                    "-keyout", str(key), "-out", str(cert),
+                    "-days", "1", "-nodes", "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+                ],
+                check=True,
+                capture_output=True,
+            )
+            srv = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+            srv.setsockopt(_socket.SOL_SOCKET, _socket.SO_REUSEADDR, 1)
+            srv.bind(("127.0.0.1", 0))
+            port = srv.getsockname()[1]
+            srv.listen(4)
+            sctx = _ssl.SSLContext(_ssl.PROTOCOL_TLS_SERVER)
+            sctx.load_cert_chain(str(cert), str(key))
+            seen_commands: list[dict[str, Any]] = []
+            light_state = {"mode": "off"}
+
+            def cloud_broker() -> None:
+                for _ in range(2):
+                    conn, _ = srv.accept()
+                    with sctx.wrap_socket(conn, server_side=True) as tls:
+                        dl = _time.monotonic() + 8.0
+                        printer_bridge._mqtt_read_packet(tls, dl)  # CONNECT
+                        tls.sendall(bytes([0x20, 0x02, 0x00, 0x00]))  # CONNACK
+                        while True:
+                            try:
+                                h2, p2 = printer_bridge._mqtt_read_packet(tls, dl)
+                            except Exception:
+                                break
+                            pt = h2 >> 4
+                            if pt == 8:  # SUBSCRIBE
+                                tls.sendall(bytes([0x90, 0x03, p2[0], p2[1], 0x00]))
+                            elif pt == 3:  # PUBLISH
+                                tlen = _struct.unpack("!H", p2[:2])[0]
+                                msg = json.loads(p2[2 + tlen:].decode())
+                                seen_commands.append(msg)
+                                rt = b"device/SNCLOUD01/report"
+                                if "pushing" in msg:
+                                    rep = {
+                                        "print": {
+                                            "gcode_state": "FINISH",
+                                            "nozzle_temper": 28.0,
+                                            "nozzle_target_temper": 0.0,
+                                            "bed_temper": 23.0,
+                                            "bed_target_temper": 0.0,
+                                            "chamber_temper": 27.0,
+                                            "mc_percent": 100,
+                                            "lights_report": [{"node": "chamber_light", "mode": light_state["mode"]}],
+                                            "ams": {"ams": [{"humidity_raw": "39", "tray": [{"id": "0", "tray_type": "PLA", "tray_color": "FFFFFFFF", "remain": 80}]}]},
+                                            "hms": [],
+                                        }
+                                    }
+                                    body = _struct.pack("!H", len(rt)) + rt + json.dumps(rep).encode()
+                                    tls.sendall(bytes([0x30]) + printer_bridge._mqtt_encode_len(len(body)) + body)
+                                elif isinstance(msg.get("system"), dict) and msg["system"].get("command") == "ledctrl":
+                                    light_state["mode"] = msg["system"]["led_mode"]
+                                    rep = {
+                                        "system": {"command": "ledctrl", "result": "SUCCESS"},
+                                        "print": {"lights_report": [{"node": "chamber_light", "mode": light_state["mode"]}]},
+                                    }
+                                    body = _struct.pack("!H", len(rt)) + rt + json.dumps(rep).encode()
+                                    tls.sendall(bytes([0x30]) + printer_bridge._mqtt_encode_len(len(body)) + body)
+                            elif pt == 14:
+                                break
+                srv.close()
+
+            th = threading.Thread(target=cloud_broker, daemon=True)
+            th.start()
+            cloud_env = tdp / "cloud.env"
+            cloud_env.write_text(
+                "RWC_BAMBU_REGION=cn\nRWC_BAMBU_CLOUD_UID=4043060695\nRWC_BAMBU_CLOUD_TOKEN=loopback-tok\nRWC_BAMBU_SERIAL=SNCLOUD01\nRWC_BAMBU_PRINTER_NAME=REALWORLDCLAW\n",
+                encoding="utf-8",
+            )
+            os.chmod(cloud_env, 0o600)
+            live_cloud = printer_bridge.BambuCloudBackend(
+                live=True,
+                mqtt_host="127.0.0.1",
+                mqtt_port=port,
+                verify_tls=True,
+                cafile=str(cert),
+                env_file=cloud_env,
+            )
+            st = live_cloud.status()
+            self.assertEqual(st["live_transport_status"], "live_connected")
+            self.assertEqual(st["printer_name"], "REALWORLDCLAW")
+            self.assertEqual(st["chamber_light_mode"], "off")
+            self.assertEqual(len(st["ams_slots"]), 1)
+            self.assertEqual(st["ams_slots"][0]["material"], "PLA")
+
+            led_res = live_cloud.send_command("chamber_light_toggle")
+            self.assertTrue(led_res["ok"] and led_res["executed_live"])
+            self.assertEqual(led_res["chamber_light_before"], "off")
+            self.assertEqual(led_res["chamber_light_after"], "on")
+            self.assertFalse(led_res["firmware_rejected"])
+            th.join(timeout=5.0)
+            self.assertTrue(any(m.get("system", {}).get("command") == "ledctrl" for m in seen_commands))
 
 
 if __name__ == "__main__":

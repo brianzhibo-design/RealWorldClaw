@@ -37,6 +37,9 @@ export const RWC_WO_ARUCO_MEASURE_PATH = '/rwc/wo/aruco-measure'
 export const RWC_ARUCO_MAT_PATH = '/rwc/aruco-mat.svg'
 export const RWC_FAB_ADAPTERS_PATH = '/rwc/fab/adapters'
 export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
+export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
+export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
+export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 export const RWC_FAVICON_PATH = '/favicon.svg'
@@ -270,6 +273,115 @@ function getArucoMatSvg(arucoBridgeScript) {
   }
   cachedArucoMatFailedAt = Date.now()
   return null
+}
+
+const ALLOWED_PRINTER_COMMANDS = new Set([
+  'chamber_light_on',
+  'chamber_light_off',
+  'chamber_light_toggle',
+  'pause',
+  'resume',
+  'stop',
+])
+const ALLOWED_SLICE_MATERIALS = new Set(['PLA', 'PETG'])
+
+function resolvePrinterBackendSpec(config = {}) {
+  const explicit = String(config?.printerBackend || process.env.RWC_PRINTER_BACKEND || 'auto').trim().toLowerCase()
+  if (explicit === 'mock') return { backend: 'mock', live: false }
+  if (explicit === 'bambu-lan') return { backend: 'bambu-lan', live: true }
+  if (explicit === 'bambu-cloud') return { backend: 'bambu-cloud', live: true }
+  const homeDir = os.homedir()
+  const lanEnv = path.join(homeDir, '.rwc-printer.env')
+  const cloudEnv = path.join(homeDir, '.rwc-bambu-cloud.env')
+  if ((process.env.RWC_BAMBU_HOST && process.env.RWC_BAMBU_ACCESS_CODE) || existsSync(lanEnv)) {
+    return { backend: 'bambu-lan', live: true }
+  }
+  if ((process.env.RWC_BAMBU_CLOUD_TOKEN && process.env.RWC_BAMBU_CLOUD_UID) || existsSync(cloudEnv)) {
+    return { backend: 'bambu-cloud', live: true }
+  }
+  return { backend: 'mock', live: false }
+}
+
+function resolveFitCouponStl(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../../hardware/organ-compiler/stl/so101_fit_coupon.stl'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'hardware/organ-compiler/stl/so101_fit_coupon.stl'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../hardware/organ-compiler/stl/so101_fit_coupon.stl'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
+function invokeMcpToolAsync(command, args, toolName, toolArgs, { timeoutMs = 20000 } = {}) {
+  return new Promise((resolve) => {
+    const payload = [
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: toolName, arguments: toolArgs } }),
+    ].join('\n') + '\n'
+    const child = execFile(
+      command,
+      args,
+      {
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+      },
+      (error, stdout) => {
+        const lines = String(stdout ?? '').split(/\r?\n/).map(ln => ln.trim()).filter(Boolean)
+        const callResp = lines
+          .map(safeParseJson)
+          .find(msg => msg && msg.id === 2)
+        if (callResp?.error) {
+          resolve({
+            ok: false,
+            rpcError: sanitizeText(String(callResp.error.message || 'MCP error'), 240),
+          })
+          return
+        }
+        const textContent = callResp?.result?.content?.[0]?.text
+        const parsedTool = typeof textContent === 'string' ? safeParseJson(textContent) : null
+        if (parsedTool) {
+          resolve({
+            ok: !callResp?.result?.isError && parsedTool.ok !== false,
+            isError: Boolean(callResp?.result?.isError),
+            receipt: sanitizeDeep(parsedTool),
+          })
+          return
+        }
+        resolve({
+          ok: false,
+          rpcError: error ? 'Printer MCP execution failed' : 'Unable to parse printer MCP response',
+        })
+      },
+    )
+    if (child.stdin) {
+      child.stdin.end(payload)
+    }
+  })
+}
+
+async function invokePrinterMcpTool(printerBridgeScript, runtimeDir, config, toolName, toolArgs = {}, timeoutMs = 20000) {
+  if (!printerBridgeScript || !existsSync(printerBridgeScript)) {
+    throw new HttpRequestError(503, 'printer-bridge-unavailable', 'printer_bridge.py is unavailable')
+  }
+  const spec = resolvePrinterBackendSpec(config)
+  const args = ['-B', printerBridgeScript, '--mcp', '--backend', spec.backend, '--mode', 'dry-run']
+  if (spec.live) args.push('--bambu-live')
+  if (runtimeDir && existsSync(runtimeDir)) {
+    args.push('--soul-root', runtimeDir)
+  }
+  const res = await invokeMcpToolAsync('python3', args, toolName, toolArgs, { timeoutMs })
+  if (res.receipt) {
+    return {
+      statusCode: res.isError ? 409 : (res.receipt.ok === false ? 400 : 200),
+      payload: res.receipt,
+    }
+  }
+  throw new HttpRequestError(502, 'printer-mcp-failed', res.rpcError || `Failed to execute ${toolName}`)
 }
 
 function invokeFabMcpTool(fabMcpScript, runtimeDir, toolName, toolArgs = {}) {
@@ -3121,6 +3233,147 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_WO_ARUCO_MEASURE_PATH}`,
+    )
+
+    // Owner-only: native printer telemetry via rwc_print MCP (bambu-lan / bambu-cloud / mock).
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_STATUS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            try {
+              const { statusCode, payload } = await invokePrinterMcpTool(
+                printerBridgeScript,
+                runtimeDir,
+                config,
+                'printer_status',
+                {},
+                18000,
+              )
+              sendJson(res, statusCode, { ok: statusCode < 400, ...payload }, isHead)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message }, isHead)
+                return
+              }
+              sendJson(res, 502, { ok: false, code: 'printer-status-failed', message: 'unable to query native printer status' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_PRINTER_STATUS_PATH}`,
+    )
+
+    // Owner-only: native zero-heat printer command (chamber_light_on/off/toggle, pause, resume, stop) via rwc_print MCP.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_COMMAND_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const action = typeof body.action === 'string' ? body.action.trim().toLowerCase() : ''
+              if (!ALLOWED_PRINTER_COMMANDS.has(action)) {
+                throw new HttpRequestError(
+                  400,
+                  'invalid-printer-action',
+                  `action must be one of: ${[...ALLOWED_PRINTER_COMMANDS].join(', ')}`,
+                )
+              }
+              const { statusCode, payload } = await invokePrinterMcpTool(
+                printerBridgeScript,
+                runtimeDir,
+                config,
+                'printer_command',
+                { action },
+                20000,
+              )
+              sendJson(res, statusCode, payload)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 502, { ok: false, code: 'printer-command-failed', message: 'unable to execute native printer command' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_PRINTER_COMMAND_PATH}`,
+    )
+
+    // Owner-only: headless CLI slicing preflight for allowlisted repo reference STLs (zero GUI).
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_SLICE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const preset = typeof body.preset === 'string' ? body.preset.trim() : 'so101_fit_coupon'
+              const material = typeof body.material === 'string' ? body.material.trim().toUpperCase() : 'PLA'
+              if (!ALLOWED_SLICE_MATERIALS.has(material)) {
+                throw new HttpRequestError(400, 'invalid-material', 'material must be PLA or PETG')
+              }
+              if (preset !== 'so101_fit_coupon') {
+                throw new HttpRequestError(400, 'invalid-preset', 'preset must be so101_fit_coupon')
+              }
+              const stlPath = resolveFitCouponStl(config)
+              if (!stlPath) {
+                throw new HttpRequestError(404, 'stl-not-found', 'Reference STL file not found in workspace')
+              }
+              const { statusCode, payload } = await invokePrinterMcpTool(
+                printerBridgeScript,
+                runtimeDir,
+                config,
+                'slice_and_check_stl',
+                { stl_path: stlPath, material },
+                60000,
+              )
+              sendJson(res, statusCode, { ok: statusCode < 400, preset, ...payload })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 502, { ok: false, code: 'printer-slice-failed', message: 'unable to run headless slicer preflight' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_PRINTER_SLICE_PATH}`,
     )
 
     // Owner-only: 5-mode World-Factory adapter catalog for RWC Control workbench.

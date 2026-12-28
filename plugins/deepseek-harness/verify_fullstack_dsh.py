@@ -28,6 +28,7 @@ OVERLAY_DIR = pathlib.Path(__file__).resolve().parent
 OVERLAY_EXPECTATIONS: dict[str, tuple[str, ...]] = {
     "rwc.cordis.yml": ("rwc_soul", "rwc_print"),
     "rwc-bambu-lan.cordis.yml": ("rwc_soul", "rwc_print"),
+    "rwc-bambu-cloud.cordis.yml": ("rwc_soul", "rwc_print"),
     "rwc-pilot-arm.cordis.yml": ("rwc_pilot",),
     "rwc-swarm-sim.cordis.yml": ("rwc_swarm",),
     "rwc-full-stack.cordis.yml": ("rwc_soul", "rwc_fab", "rwc_print", "rwc_pilot", "rwc_swarm"),
@@ -230,6 +231,9 @@ assert.equal(mod.RWC_WO_ARUCO_MEASURE_PATH, '/rwc/wo/aruco-measure');
 assert.equal(mod.RWC_ARUCO_MAT_PATH, '/rwc/aruco-mat.svg');
 assert.equal(mod.RWC_FAB_ADAPTERS_PATH, '/rwc/fab/adapters');
 assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
+assert.equal(mod.RWC_PRINTER_STATUS_PATH, '/rwc/printer/status');
+assert.equal(mod.RWC_PRINTER_COMMAND_PATH, '/rwc/printer/command');
+assert.equal(mod.RWC_PRINTER_SLICE_PATH, '/rwc/printer/slice');
 assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
 assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
 assert.equal(mod.RWC_FAVICON_PATH, '/favicon.svg');
@@ -308,6 +312,7 @@ mod.apply(mockCtx, {
   metrologyScript,
   printerBridgeScript,
   pilotBin,
+  printerBackend: 'mock',
 });
 
 assert.equal(promptSections.length, 1);
@@ -327,6 +332,9 @@ for (const expectedPath of [
   '/rwc/aruco-mat.svg',
   '/rwc/fab/adapters',
   '/rwc/fab/quote',
+  '/rwc/printer/status',
+  '/rwc/printer/command',
+  '/rwc/printer/slice',
   '/rwc/assets/emblem.webp',
   '/rwc/assets/backdrop.webp',
   '/favicon.svg',
@@ -672,6 +680,27 @@ try {
   assert.equal(fabQuoteOk.status, 200, fabQuoteOk.text);
   assert.equal(fabQuoteOk.json.dfm_passed, true);
 
+  // 10) Native rwc_print endpoints (/rwc/printer/status, /rwc/printer/command, /rwc/printer/slice)
+  const prStatusNoAuth = await reqJson('GET', '/rwc/printer/status', { role: null });
+  assert.equal(prStatusNoAuth.status, 401);
+  const prStatusGuest = await reqJson('GET', '/rwc/printer/status', { role: 'guest' });
+  assert.equal(prStatusGuest.status, 403);
+  const prStatusOk = await reqJson('GET', '/rwc/printer/status', { role: 'owner' });
+  assert.equal(prStatusOk.status, 200, prStatusOk.text);
+  assert.equal(prStatusOk.json.ok, true);
+  assert.equal(prStatusOk.json.backend, 'mock');
+
+  const prCmdBad = await reqJson('POST', '/rwc/printer/command', { role: 'owner', body: { action: 'heat_nozzle_999' } });
+  assert.equal(prCmdBad.status, 400);
+  const prCmdOk = await reqJson('POST', '/rwc/printer/command', { role: 'owner', body: { action: 'chamber_light_toggle' } });
+  assert.equal(prCmdOk.status, 200, prCmdOk.text);
+  assert.equal(prCmdOk.json.ok, true);
+  assert.equal(prCmdOk.json.chamber_light_before, 'off');
+  assert.equal(prCmdOk.json.chamber_light_after, 'on');
+
+  const prSliceBad = await reqJson('POST', '/rwc/printer/slice', { role: 'owner', body: { preset: '../escape', material: 'PLA' } });
+  assert.equal(prSliceBad.status, 400);
+
   console.log(JSON.stringify({
     ok: true,
     routes_verified: [
@@ -687,6 +716,9 @@ try {
       '/rwc/aruco-mat.svg',
       '/rwc/fab/adapters',
       '/rwc/fab/quote',
+      '/rwc/printer/status',
+      '/rwc/printer/command',
+      '/rwc/printer/slice',
     ],
     auth_guards: ['401', '403', '405', '413'],
     traversal_rejections: 7,
@@ -968,7 +1000,8 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
             ],
         )
         print_tools = sorted(t["name"] for t in print_resps[1]["result"]["tools"])
-        assert "get_cad_compensation" in print_tools and "emergency_stop" in print_tools
+        assert "get_cad_compensation" in print_tools and "emergency_stop" in print_tools and "printer_command" in print_tools
+        assert len(print_tools) == 7, print_tools
         print_status = _decode_tool_json(print_resps[2])
         assert print_status["backend"] == "mock" and print_status["state"] == "idle", print_status
         comp = _decode_tool_json(print_resps[3])

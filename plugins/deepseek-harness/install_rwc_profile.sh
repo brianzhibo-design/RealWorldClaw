@@ -56,6 +56,13 @@ runtime_dir = sys.argv[3]
 pilot_bin = sys.argv[4]
 python_bin = sys.argv[5]
 has_pilot = Path(pilot_bin).is_file()
+home_dir = Path.home()
+if (home_dir / ".rwc-printer.env").is_file():
+    print_backend_args = ["          - '--backend'", "          - 'bambu-lan'", "          - '--bambu-live'"]
+elif (home_dir / ".rwc-bambu-cloud.env").is_file():
+    print_backend_args = ["          - '--backend'", "          - 'bambu-cloud'", "          - '--bambu-live'"]
+else:
+    print_backend_args = ["          - '--backend'", "          - 'mock'"]
 
 
 def q(s: str) -> str:
@@ -171,8 +178,7 @@ lines = [
     "          - '-B'",
     f"          - {q(str(Path(repo_root) / 'software/organ-loop/printer_bridge.py'))}",
     "          - '--mcp'",
-    "          - '--backend'",
-    "          - 'mock'",
+    *print_backend_args,
     "          - '--mode'",
     "          - 'dry-run'",
     "          - '--soul-root'",
