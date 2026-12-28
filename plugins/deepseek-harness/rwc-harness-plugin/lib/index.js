@@ -302,6 +302,20 @@ function resolvePrinterBackendSpec(config = {}) {
   return { backend: 'mock', live: false }
 }
 
+function resolveNode0CompilerScript(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../../hardware/node-0/compile_node0_enclosure.py'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'hardware/node-0/compile_node0_enclosure.py'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../hardware/node-0/compile_node0_enclosure.py'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
 function resolveFitCouponStl(config) {
   const soulScript = resolveSoulScript(config)
   const candidates = []
@@ -3347,22 +3361,57 @@ export function apply(ctx, config = {}) {
               if (!ALLOWED_SLICE_MATERIALS.has(material)) {
                 throw new HttpRequestError(400, 'invalid-material', 'material must be PLA or PETG')
               }
-              if (preset !== 'so101_fit_coupon') {
-                throw new HttpRequestError(400, 'invalid-preset', 'preset must be so101_fit_coupon')
+              if (preset !== 'so101_fit_coupon' && preset !== 'node0_enclosure') {
+                throw new HttpRequestError(400, 'invalid-preset', 'preset must be so101_fit_coupon or node0_enclosure')
               }
-              const stlPath = resolveFitCouponStl(config)
-              if (!stlPath) {
-                throw new HttpRequestError(404, 'stl-not-found', 'Reference STL file not found in workspace')
+              let stlPath = ''
+              let tmpNodeDir = ''
+              try {
+                if (preset === 'node0_enclosure') {
+                  const compiler = resolveNode0CompilerScript(config)
+                  if (!compiler) {
+                    throw new HttpRequestError(404, 'node0-compiler-not-found', 'Node-0 CAD compiler script not found in workspace')
+                  }
+                  tmpNodeDir = path.join(os.tmpdir(), `rwc-node0-slice-${process.pid}-${randomBytes(6).toString('hex')}`)
+                  mkdirSync(tmpNodeDir, { recursive: false, mode: 0o700 })
+                  const compileArgs = ['-B', compiler, '--out-dir', tmpNodeDir, '--material', material]
+                  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+                  if (rootReal) {
+                    const calPath = path.join(rootReal, 'PRINTER_CALIBRATION.json')
+                    if (existsSync(calPath) && !lstatSync(calPath).isSymbolicLink()) {
+                      compileArgs.push('--calibration-file', calPath)
+                    }
+                  }
+                  const compRes = await execFileAsync('python3', compileArgs, {
+                    encoding: 'utf8',
+                    timeout: 20000,
+                    maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                  })
+                  const compiledStl = path.join(tmpNodeDir, 'rwc_node0_enclosure.stl')
+                  if (compRes.error || !existsSync(compiledStl)) {
+                    throw new HttpRequestError(500, 'node0-compile-failed', 'Unable to compile RWC Node-0 STL for slicing')
+                  }
+                  stlPath = compiledStl
+                } else {
+                  stlPath = resolveFitCouponStl(config)
+                  if (!stlPath) {
+                    throw new HttpRequestError(404, 'stl-not-found', 'Reference STL file not found in workspace')
+                  }
+                }
+                const { statusCode, payload } = await invokePrinterMcpTool(
+                  printerBridgeScript,
+                  runtimeDir,
+                  config,
+                  'slice_and_check_stl',
+                  { stl_path: stlPath, material },
+                  60000,
+                )
+                sendJson(res, statusCode, { ok: statusCode < 400, preset, ...payload })
+              } finally {
+                if (tmpNodeDir) {
+                  try { rmSync(tmpNodeDir, { recursive: true, force: true }) } catch {}
+                }
               }
-              const { statusCode, payload } = await invokePrinterMcpTool(
-                printerBridgeScript,
-                runtimeDir,
-                config,
-                'slice_and_check_stl',
-                { stl_path: stlPath, material },
-                60000,
-              )
-              sendJson(res, statusCode, { ok: statusCode < 400, preset, ...payload })
             } catch (err) {
               if (err instanceof HttpRequestError) {
                 if (err.status === 413) res.setHeader('connection', 'close')

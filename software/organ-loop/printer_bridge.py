@@ -379,8 +379,8 @@ class BambuCliSlicerRunner:
             m = re.search(r"(\d+(?:\.\d+)?)", raw)
             return float(m.group(1)) if m else None
 
-        est_time = _find(r"^;\s*total estimated time:\s*(.+)$")
-        est_weight = _find(r"^;\s*total filament weight \[g\]\s*:\s*(.+)$")
+        est_time = _find(r"^;[^\n]*\btotal estimated time:\s*([^;\n]+)")
+        est_weight = _find(r"^;[^\n]*\btotal filament weight \[g\]\s*:\s*([^;\n]+)")
         layers = _find(r"^;\s*total layer number:\s*(\d+)")
         support_flag = _find(r"^;\s*enable_support\s*=\s*(.+)$")
         nozzle_temp = _first_float(_find(r"^;\s*nozzle_temperature\s*=\s*(.+)$"))
@@ -1811,11 +1811,19 @@ class PrinterBridge:
 
     def slice_and_check_stl(self, stl_path: str | Path, *, material: str = "PETG") -> dict[str, Any]:
         if self.backend.name in ("bambu-lan", "bambu-cloud") and self.bambu_slicer.available:
-            return self.bambu_slicer.slice_and_check(stl_path, material=material)
+            try:
+                return self.bambu_slicer.slice_and_check(stl_path, material=material, timeout_s=25.0)
+            except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
+                if self.slicer.available:
+                    res = self.slicer.slice_and_check(stl_path, material=material)
+                    res["fallback_from"] = "BambuStudio-CLI"
+                    res["fallback_reason"] = redact_secrets(str(exc))[:200]
+                    return res
+                raise
         if self.slicer.available:
             return self.slicer.slice_and_check(stl_path, material=material)
         if self.bambu_slicer.available:
-            return self.bambu_slicer.slice_and_check(stl_path, material=material)
+            return self.bambu_slicer.slice_and_check(stl_path, material=material, timeout_s=25.0)
         return self.slicer.slice_and_check(stl_path, material=material)
 
     def plan_print_job(

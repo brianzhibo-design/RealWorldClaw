@@ -76,10 +76,12 @@ lines = [
     "# --- 1) Upstream brand takeover ---",
     "- id: ui-brand-official",
     "  disabled: true",
-    "# --- 2) Strip DeepSeek cloud account/login/log/proprietary-search (keeps deepseek-auth for API-key provider, BYOK models, & generic web fetch) ---",
+    "# --- 2) Strip DeepSeek cloud account/login/log/proprietary-search & official DeepSeek onboarding ---",
     "- id: deepseek-account",
     "  disabled: true",
     "- id: cli-account",
+    "  disabled: true",
+    "- id: llm-deepseek",
     "  disabled: true",
     "- id: llm-deepseek-account",
     "  disabled: true",
@@ -128,11 +130,25 @@ lines = [
     "  disabled: true",
     "- id: preset-minimal",
     "  disabled: true",
-    "# --- 6) RWC Sovereign System Prompt & General Settings ---",
+    "# --- 6) RWC Sovereign System Prompt, OpenAI Codex OAuth Provider & General Settings ---",
     "- id: ui-settings-general",
     "  name: '@deepseek-ai/dsh-client-ui-settings-general'",
     "  config:",
     "    welcomeNoticeVersion: 2026-09-28.1",
+    "- id: ui-settings-models",
+    "  name: '@deepseek-ai/dsh-client-ui-settings-models'",
+    "  config:",
+    "    credentialOnboarding: false",
+    "- id: llm-pi-ai",
+    "  name: '@deepseek-ai/dsh-llm-pi-ai'",
+    "  config:",
+    "    providers:",
+    "      openai-codex: {}",
+    "- id: agent-default-model",
+    "  name: '@deepseek-ai/dsh-agent-default-model'",
+    "  config:",
+    "    provider: openai-codex",
+    "    model: gpt-6.3-astra",
     "- id: system-prompt",
     "  name: '@deepseek-ai/dsh-system-prompt'",
     "  config:",
@@ -229,6 +245,11 @@ for skill_name in rwc-soul rwc-workorder rwc-contributor; do
     ln -sfn "$src_skill" "$DSH_HOME_DIR/skills/$skill_name"
   fi
 done
+
+if [[ -f "$HOME/.codex/auth.json" && -f "$SCRIPT_DIR/sync_codex_oauth.mjs" ]]; then
+  echo "==> Syncing local OpenAI Codex OAuth grant into $DSH_HOME_DIR/.credentials.yaml (mode 0600)..."
+  DSH_HOME="$DSH_HOME_DIR" node "$SCRIPT_DIR/sync_codex_oauth.mjs" --quiet || true
+fi
 
 echo "==> Validating composed profile '$PROFILE_NAME'..."
 dsh --profile "$PROFILE_NAME" --dump-config >/dev/null

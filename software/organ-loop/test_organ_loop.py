@@ -1070,6 +1070,28 @@ class TestPrusaLinkLiveBambuAndSoulIntegration(unittest.TestCase):
             th.join(timeout=5.0)
             self.assertTrue(any(m.get("system", {}).get("command") == "ledctrl" for m in seen_commands))
 
+    def test_bambu_gcode_summary_parses_combined_header_line(self) -> None:
+        sample = "\n".join(
+            [
+                "; HEADER_BLOCK_START",
+                "; BambuStudio 02.09.02.65",
+                "; model printing time: 29m 23s; total estimated time: 29m 43s",
+                "; total layer number: 140",
+                "; total filament weight [g] : 24.73",
+                "; enable_support = 0",
+                "; nozzle_temperature = 220",
+                "; textured_plate_temp = 55",
+                "; printer_model = Bambu Lab P2S",
+                "; filament_type = PLA",
+            ]
+        )
+        summary = printer_bridge.BambuCliSlicerRunner.parse_bambu_gcode_summary(sample)
+        self.assertEqual(summary["total_layers"], 140)
+        self.assertEqual(summary["estimated_time_str"], "29m 43s")
+        self.assertAlmostEqual(summary["filament_mass_g"], 24.73, places=2)
+        self.assertAlmostEqual(summary["print_time_min"], 29.72, places=2)
+        self.assertEqual(summary["support_blocks"], 0)
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

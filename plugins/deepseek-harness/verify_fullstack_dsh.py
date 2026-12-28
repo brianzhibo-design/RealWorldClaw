@@ -881,8 +881,16 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
     assert installer.is_file()
     bash_check = subprocess.run(["bash", "-n", str(installer)], capture_output=True, text=True, check=False)
     assert bash_check.returncode == 0, bash_check.stderr
+    mac_builder = OVERLAY_DIR / "macos-app" / "build_rwc_app.sh"
+    assert mac_builder.is_file() and (OVERLAY_DIR / "macos-app" / "RWCApp.swift").is_file()
+    mac_bash = subprocess.run(["bash", "-n", str(mac_builder)], capture_output=True, text=True, check=False)
+    assert mac_bash.returncode == 0, mac_bash.stderr
+    codex_sync = OVERLAY_DIR / "sync_codex_oauth.mjs"
+    assert codex_sync.is_file()
     node_bin = shutil.which("node")
     if node_bin:
+        codex_check = subprocess.run([node_bin, "--check", str(codex_sync)], capture_output=True, text=True, check=False)
+        assert codex_check.returncode == 0, codex_check.stderr
         for rel in ("lib/index.js", "lib/client.js"):
             nc = subprocess.run([node_bin, "--check", str(plugin_dir / rel)], capture_output=True, text=True, check=False)
             assert nc.returncode == 0, f"node --check failed for {rel}: {nc.stderr}"
