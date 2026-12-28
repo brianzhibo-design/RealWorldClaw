@@ -68,6 +68,66 @@ window.__ModuleLoader__.load({
       redBorder: "rgba(239, 68, 68, 0.48)",
     };
 
+    function detectInitialLocale() {
+      if (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) {
+        return String(document.documentElement.lang).toLowerCase();
+      }
+      if (typeof navigator !== "undefined" && navigator.language) {
+        return String(navigator.language).toLowerCase();
+      }
+      return "zh";
+    }
+
+    function createLocaleStore() {
+      let current = detectInitialLocale();
+      const listeners = new Set();
+
+      function emit() {
+        for (const fn of listeners) {
+          try { fn(); } catch {}
+        }
+      }
+
+      return {
+        get() {
+          return current;
+        },
+        isZh() {
+          return String(current || "").toLowerCase().startsWith("zh");
+        },
+        set(nextLocale) {
+          const normalized = String(nextLocale || "").trim().toLowerCase();
+          if (!normalized || normalized === current) return;
+          current = normalized;
+          emit();
+        },
+        subscribe(fn) {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+      };
+    }
+
+    const rwcLocaleStore = createLocaleStore();
+
+    function rwcT(zhText, enText) {
+      return rwcLocaleStore.isZh() ? zhText : enText;
+    }
+
+    function useRwcI18n() {
+      const [lang, setLang] = react.useState(() => rwcLocaleStore.get());
+      react.useEffect(() => {
+        setLang(rwcLocaleStore.get());
+        return rwcLocaleStore.subscribe(() => setLang(rwcLocaleStore.get()));
+      }, []);
+      const isZh = String(lang || "").toLowerCase().startsWith("zh");
+      return {
+        lang,
+        isZh,
+        t: (zhText, enText) => (isZh ? zhText : enText),
+      };
+    }
+
     function createStatusStore() {
       let state = {
         phase: "idle",
@@ -830,6 +890,7 @@ window.__ModuleLoader__.load({
     }
 
     function GlobalEstopControl({ compact, onReceipt, onError }) {
+      const { t } = useRwcI18n();
       const [phase, setPhase] = react.useState("idle");
 
       react.useEffect(() => {
@@ -893,7 +954,7 @@ window.__ModuleLoader__.load({
                 whiteSpace: "nowrap",
               },
             },
-            "CONFIRM HALT"
+            t("确认急停", "CONFIRM HALT")
           ),
           h(
             "button",
@@ -915,7 +976,7 @@ window.__ModuleLoader__.load({
                 whiteSpace: "nowrap",
               },
             },
-            "CANCEL"
+            t("取消", "CANCEL")
           )
         );
       }
@@ -926,7 +987,7 @@ window.__ModuleLoader__.load({
           type: "button",
           disabled: phase === "submitting",
           "data-rwc-action": "arm-estop",
-          "aria-label": "Arm two-step global E-STOP control",
+          "aria-label": t("预备两步全局急停", "Arm two-step global E-STOP control"),
           onClick: () => setPhase("armed"),
           style: {
             display: "inline-flex",
@@ -956,7 +1017,7 @@ window.__ModuleLoader__.load({
             flexShrink: 0,
           },
         }),
-        phase === "submitting" ? "HALTING..." : "ARM E-STOP"
+        phase === "submitting" ? t("急停中...", "HALTING...") : t("预备急停", "ARM E-STOP")
       );
     }
 
@@ -1848,6 +1909,7 @@ window.__ModuleLoader__.load({
     }
 
     function WorkOrderCard({ wo, evidencePhotos, compact, receipt, onSettled, onDismissReceipt }) {
+      const { t } = useRwcI18n();
       const [drawerOpen, setDrawerOpen] = react.useState(false);
       const [magicLink, setMagicLink] = react.useState(null);
       const [magicBusy, setMagicBusy] = react.useState(false);
@@ -1936,7 +1998,11 @@ window.__ModuleLoader__.load({
             "div",
             { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
             h(Pill, {
-              text: isCertified ? "CERTIFIED PASS" : String(wo.status || "IN_PROGRESS").replace(/_/g, " "),
+              text: isCertified
+                ? t("已认证通过", "CERTIFIED PASS")
+                : (wo.status === "in_progress"
+                  ? t("进行中", "IN PROGRESS")
+                  : String(wo.status || "IN_PROGRESS").replace(/_/g, " ")),
               color: isCertified ? PALETTE.green : PALETTE.orangeGlow,
               bg: isCertified ? PALETTE.greenBg : PALETTE.orangeBg,
               border: isCertified ? PALETTE.greenBorder : PALETTE.orangeBorder,
@@ -1963,7 +2029,7 @@ window.__ModuleLoader__.load({
                     whiteSpace: "nowrap",
                   },
                 },
-                magicBusy ? "ISSUING..." : "MOBILE LINK"
+                magicBusy ? t("生成中...", "ISSUING...") : t("手机核验链接", "MOBILE LINK")
               ),
             canSettle &&
               h(
@@ -1987,7 +2053,7 @@ window.__ModuleLoader__.load({
                     whiteSpace: "nowrap",
                   },
                 },
-                drawerOpen ? "CLOSE DRAWER" : "SETTLE METROLOGY"
+                drawerOpen ? t("收起表单", "CLOSE DRAWER") : t("录入实测结算", "SETTLE METROLOGY")
               )
           )
         ),
@@ -2178,6 +2244,7 @@ window.__ModuleLoader__.load({
     }
 
     function MemoryLedgerSection({ provenMemory, lastSyncMs, compact }) {
+      const { t } = useRwcI18n();
       const [queryText, setQueryText] = react.useState("");
       const [selectedKind, setSelectedKind] = react.useState("all");
       const [searchState, setSearchState] = react.useState({
@@ -2254,14 +2321,14 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: "VERIFIED M2 MEMORY LEDGER",
-          title: "Active Proven Memory",
+          eyebrow: t("已验证 M2 记忆账本", "VERIFIED M2 MEMORY LEDGER"),
+          title: t("生效中的实证记忆", "Active Proven Memory"),
           compact,
           right: h(
             "div",
             { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
             h(Pill, {
-              text: `${totalActive} ACTIVE`,
+              text: t(`${totalActive} 条生效`, `${totalActive} ACTIVE`),
               color: PALETTE.green,
               bg: PALETTE.greenBg,
               border: PALETTE.greenBorder,
@@ -2287,8 +2354,8 @@ window.__ModuleLoader__.load({
             h("input", {
               type: "search",
               "data-rwc-input": "memory-search",
-              "aria-label": "Search active M2 proven memory",
-              placeholder: "Search M2 claims, tags, or evidence...",
+              "aria-label": t("搜索生效中的 M2 实证记忆", "Search active M2 proven memory"),
+              placeholder: t("搜索 M2 实证条目、标签或证据...", "Search M2 claims, tags, or evidence..."),
               value: queryText,
               onChange: e => setQueryText(e.target.value),
               style: {
@@ -2326,7 +2393,7 @@ window.__ModuleLoader__.load({
                     cursor: "pointer",
                   },
                 },
-                "CLEAR"
+                t("清除", "CLEAR")
               )
           ),
           h(
@@ -2562,6 +2629,7 @@ window.__ModuleLoader__.load({
     }
 
     function PulseDirectiveBanner({ pulse, compact, refreshing, phase, onRefresh }) {
+      const { t } = useRwcI18n();
       const tone = getPulsePriorityTone(pulse && pulse.priority);
       const tools = pulse && Array.isArray(pulse.recommended_tools) ? pulse.recommended_tools : [];
       const gapPct = pulse && typeof pulse.goal_gap === "number" ? Math.round(pulse.goal_gap * 100) : null;
@@ -2628,17 +2696,17 @@ window.__ModuleLoader__.load({
                   color: PALETTE.ink,
                 },
               },
-              "AUTONOMOUS PULSE DIRECTIVE"
+              t("自驱脉冲指令", "AUTONOMOUS PULSE DIRECTIVE")
             ),
             h(Pill, {
-              text: pulse ? tone.label : phase === "loading" ? "PULSING" : "STANDBY",
+              text: pulse ? tone.label : phase === "loading" ? t("脉冲中", "PULSING") : t("待命", "STANDBY"),
               color: tone.color,
               bg: tone.bg,
               border: tone.border,
             }),
             pulse &&
               h(Pill, {
-                text: pulse.requires_human ? "FOUNDER STEP" : "AUTONOMOUS",
+                text: pulse.requires_human ? t("需创始人确认", "FOUNDER STEP") : t("自主推进", "AUTONOMOUS"),
                 color: pulse.requires_human ? PALETTE.amber : PALETTE.green,
                 bg: pulse.requires_human ? PALETTE.amberBg : PALETTE.greenBg,
                 border: pulse.requires_human ? PALETTE.amberBorder : PALETTE.greenBorder,
@@ -2649,7 +2717,7 @@ window.__ModuleLoader__.load({
             {
               type: "button",
               disabled: refreshing,
-              "aria-label": "Run autonomous pulse and refresh RWC status",
+              "aria-label": t("运行自驱脉冲并刷新 RWC 状态", "Run autonomous pulse and refresh RWC status"),
               onClick: onRefresh,
               style: {
                 display: "inline-flex",
@@ -2669,7 +2737,7 @@ window.__ModuleLoader__.load({
                 whiteSpace: "nowrap",
               },
             },
-            refreshing ? "PULSING..." : "PULSE / REFRESH"
+            refreshing ? t("刷新中...", "PULSING...") : t("刷新脉冲", "PULSE / REFRESH")
           )
         ),
         pulse
@@ -2686,12 +2754,15 @@ window.__ModuleLoader__.load({
                   },
                 },
                 ...[
-                  ["ACTION", pulse.action_kind || "none", PALETTE.ink],
-                  ["TARGET", pulse.target_id || "NONE", pulse.target_id ? tone.color : PALETTE.inkMuted],
-                  ["LINEAGE", pulse.lineage_id || "STANDBY", PALETTE.orangeGlow],
+                  [t("当前动作", "ACTION"), pulse.action_kind || "none", PALETTE.ink],
+                  [t("目标对象", "TARGET"), pulse.target_id || t("无", "NONE"), pulse.target_id ? tone.color : PALETTE.inkMuted],
+                  [t("灵魂谱系", "LINEAGE"), pulse.lineage_id || t("待命", "STANDBY"), PALETTE.orangeGlow],
                   [
-                    "GOAL GAP",
-                    `${pulse.open_units ?? 0}/${pulse.total_units ?? 0} OPEN${gapPct !== null ? ` · ${gapPct}%` : ""}`,
+                    t("目标缺口", "GOAL GAP"),
+                    t(
+                      `${pulse.open_units ?? 0}/${pulse.total_units ?? 0} 未完成${gapPct !== null ? ` · ${gapPct}%` : ""}`,
+                      `${pulse.open_units ?? 0}/${pulse.total_units ?? 0} OPEN${gapPct !== null ? ` · ${gapPct}%` : ""}`
+                    ),
                     PALETTE.inkSecondary,
                   ],
                 ].map(([label, val, valColor]) =>
@@ -2779,7 +2850,7 @@ window.__ModuleLoader__.load({
                         marginRight: "3px",
                       },
                     },
-                    "RECOMMENDED TOOLS"
+                    t("建议工具", "RECOMMENDED TOOLS")
                   ),
                   ...tools.map(toolName =>
                     h(
@@ -2828,6 +2899,7 @@ window.__ModuleLoader__.load({
     }
 
     function ThermalSparkline({ samples }) {
+      const { t } = useRwcI18n();
       if (!Array.isArray(samples) || samples.length === 0) return null;
       const W = 320;
       const H = 64;
@@ -2882,12 +2954,12 @@ window.__ModuleLoader__.load({
               fontSize: "9.5px",
             },
           },
-          h("span", { style: { color: PALETTE.inkMuted, letterSpacing: "0.08em" } }, `THERMAL TELEMETRY (${samples.length} SAMPLE${samples.length === 1 ? "" : "S"})`),
+          h("span", { style: { color: PALETTE.inkMuted, letterSpacing: "0.08em" } }, t(`实时温控曲线（${samples.length} 次采样）`, `THERMAL TELEMETRY (${samples.length} SAMPLE${samples.length === 1 ? "" : "S"})`)),
           h(
             "div",
             { style: { display: "inline-flex", alignItems: "center", gap: "10px" } },
-            h("span", { style: { color: PALETTE.orangeGlow } }, `● NOZ ${latest.noz != null ? `${latest.noz}°C` : "--"}`),
-            h("span", { style: { color: "#38BDF8" } }, `● BED ${latest.bed != null ? `${latest.bed}°C` : "--"}`),
+            h("span", { style: { color: PALETTE.orangeGlow } }, `● ${t("喷头", "NOZ")} ${latest.noz != null ? `${latest.noz}°C` : "--"}`),
+            h("span", { style: { color: "#38BDF8" } }, `● ${t("热床", "BED")} ${latest.bed != null ? `${latest.bed}°C` : "--"}`),
             h("span", { style: { color: PALETTE.inkMuted } }, `[${minV}–${maxV}°C]`)
           )
         ),
@@ -2937,6 +3009,7 @@ window.__ModuleLoader__.load({
     }
 
     function NativePrinterControlSection({ compact }) {
+      const { t } = useRwcI18n();
       const [statusState, setStatusState] = react.useState({ loading: false, data: null, error: null });
       const [thermalHistory, setThermalHistory] = react.useState([]);
       const [autoPoll, setAutoPoll] = react.useState(false);
@@ -3127,15 +3200,15 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: "NATIVE PROTOCOL TRANSPORT (ZERO GUI)",
-          title: "Native Bambu Fabricator (rwc_print)",
+          eyebrow: t("原生协议直连（零外部 GUI）", "NATIVE PROTOCOL TRANSPORT (ZERO GUI)"),
+          title: t("原生拓竹制造端 (rwc_print)", "Native Bambu Fabricator (rwc_print)"),
           compact,
           accentBorder: liveConnected ? PALETTE.greenBorder : PALETTE.border,
           right: h(
             "div",
             { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
             h(Pill, {
-              text: liveConnected ? `${backendLabel} · LIVE MQTT` : `${backendLabel} · STANDBY`,
+              text: liveConnected ? `${backendLabel} · ${t("在线 MQTT", "LIVE MQTT")}` : `${backendLabel} · ${t("待命", "STANDBY")}`,
               color: liveConnected ? PALETTE.green : PALETTE.amber,
               bg: liveConnected ? PALETTE.greenBg : PALETTE.amberBg,
               border: liveConnected ? PALETTE.greenBorder : PALETTE.amberBorder,
@@ -3157,7 +3230,7 @@ window.__ModuleLoader__.load({
                   cursor: "pointer",
                 },
               },
-              autoPoll ? "AUTO 15s ON" : "AUTO 15s"
+              autoPoll ? t("15秒轮询开", "AUTO 15s ON") : t("15秒自动轮询", "AUTO 15s")
             ),
             h(
               "button",
@@ -3177,7 +3250,7 @@ window.__ModuleLoader__.load({
                   cursor: statusState.loading ? "wait" : "pointer",
                 },
               },
-              statusState.loading ? "POLLING..." : "POLL MQTT"
+              statusState.loading ? t("轮询中...", "POLLING...") : t("轮询 MQTT", "POLL MQTT")
             )
           ),
         },
@@ -3192,7 +3265,7 @@ window.__ModuleLoader__.load({
           },
           h(InterlockTile, {
             compact,
-            label: "PRINTER & STATE",
+            label: t("打印机与状态", "PRINTER & STATE"),
             value: d && d.printer_name ? `${d.printer_name} · ${gcodeState}` : gcodeState,
             detail: d && d.mqtt_endpoint ? d.mqtt_endpoint : (d && d.live_transport_status) || "Native rwc_print MCP",
             statusColor: liveConnected ? PALETTE.green : PALETTE.inkSecondary,
@@ -3201,27 +3274,27 @@ window.__ModuleLoader__.load({
           }),
           h(InterlockTile, {
             compact,
-            label: "THERMALS (LIVE)",
-            value: `N ${nozText} · B ${bedText}`,
-            detail: `CHAMBER ${chbText} · PROGRESS ${d && d.mc_percent != null ? `${d.mc_percent}%` : (d && d.progress_pct != null ? `${d.progress_pct}%` : "--")}`,
+            label: t("实时温度", "THERMALS (LIVE)"),
+            value: `${t("喷头", "N")} ${nozText} · ${t("热床", "B")} ${bedText}`,
+            detail: `${t("腔温", "CHAMBER")} ${chbText} · ${t("进度", "PROGRESS")} ${d && d.mc_percent != null ? `${d.mc_percent}%` : (d && d.progress_pct != null ? `${d.progress_pct}%` : "--")}`,
             statusColor: PALETTE.ink,
             statusBg: PALETTE.well,
             statusBorder: PALETTE.borderSoft,
           }),
           h(InterlockTile, {
             compact,
-            label: "CHAMBER LED & AMS",
-            value: `LED ${lightText}`,
-            detail: `AMS SLOTS: ${amsSlots.length}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
+            label: t("机箱灯光与 AMS", "CHAMBER LED & AMS"),
+            value: `${t("机箱灯", "LED")} ${lightText === "ON" ? t("开", "ON") : lightText === "OFF" ? t("关", "OFF") : lightText}`,
+            detail: `${t("AMS 槽位", "AMS SLOTS")}: ${amsSlots.length}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
             statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
             statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
             statusBorder: PALETTE.borderSoft,
           }),
           h(InterlockTile, {
             compact,
-            label: "CLI SLICER ENGINE",
-            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? "HEADLESS READY" : "STANDBY",
-            detail: `BambuCLI: ${d && d.bambu_cli_slicer_available ? "YES" : "NO"} · Prusa: ${d && d.prusaslicer_available ? "YES" : "NO"}`,
+            label: t("无头切片引擎", "CLI SLICER ENGINE"),
+            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? t("无头就绪", "HEADLESS READY") : t("待命", "STANDBY"),
+            detail: `BambuCLI: ${d && d.bambu_cli_slicer_available ? t("可用", "YES") : t("无", "NO")} · Prusa: ${d && d.prusaslicer_available ? t("可用", "YES") : t("无", "NO")}`,
             statusColor: PALETTE.green,
             statusBg: PALETTE.well,
             statusBorder: PALETTE.borderSoft,
@@ -3256,13 +3329,13 @@ window.__ModuleLoader__.load({
                   boxShadow: camLive ? `0 0 8px ${PALETTE.green}` : "none",
                 },
               }),
-              h("span", { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.ink, letterSpacing: "0.08em" } }, "CHAMBER VISION · P2S RTSPS :322"),
+              h("span", { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.ink, letterSpacing: "0.08em" } }, t("腔内实时画面 · P2S RTSPS :322", "CHAMBER VISION · P2S RTSPS :322")),
               h("span", { style: { fontFamily: MONO, fontSize: "9.5px", color: camLive ? PALETTE.green : PALETTE.inkMuted } },
                 camLive
-                  ? `LIVE STREAM · ${camCfg.data?.target_display || "RTSPS :322"}`
+                  ? `${t("直播中", "LIVE STREAM")} · ${camCfg.data?.target_display || "RTSPS :322"}`
                   : (camCfg.data && camCfg.data.configured
-                    ? `READY · ${camCfg.data.target_display || "CONFIGURED"}`
-                    : "UNCONFIGURED · NEED P2S LAN IP + ACCESS CODE"))
+                    ? `${t("已就绪", "READY")} · ${camCfg.data.target_display || t("已配置", "CONFIGURED")}`
+                    : t("未配置 · 需填入 P2S 局域网 IP 与访问码", "UNCONFIGURED · NEED P2S LAN IP + ACCESS CODE")))
             ),
             h(
               "div",
@@ -3286,7 +3359,7 @@ window.__ModuleLoader__.load({
                     opacity: (camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available) ? 1 : 0.45,
                   },
                 },
-                camLive ? "STOP LIVE VIEW" : "START LIVE VIEW"
+                camLive ? t("停止画面", "STOP LIVE VIEW") : t("开启实时画面", "START LIVE VIEW")
               ),
               h(
                 "button",
@@ -3307,7 +3380,7 @@ window.__ModuleLoader__.load({
                     opacity: (camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available) ? 1 : 0.45,
                   },
                 },
-                camSnapBusy ? "SNAPPING..." : "SNAP FOR AI"
+                camSnapBusy ? t("抓拍中...", "SNAPPING...") : t("抓帧给 AI", "SNAP FOR AI")
               ),
               h(
                 "button",
@@ -3326,7 +3399,7 @@ window.__ModuleLoader__.load({
                     cursor: "pointer",
                   },
                 },
-                camSetupOpen ? "HIDE SETUP" : "SETUP CAMERA"
+                camSetupOpen ? t("收起配置", "HIDE SETUP") : t("配置摄像头", "SETUP CAMERA")
               )
             )
           ),
@@ -3571,8 +3644,8 @@ window.__ModuleLoader__.load({
                   letterSpacing: "0.08em",
                 },
               },
-              h("span", null, `AMS FILAMENT SLOTS (${amsSlots.length})`),
-              amsHumidity && h("span", { style: { color: "#38BDF8" } }, `DRY BOX RH ${amsHumidity}`)
+              h("span", null, t(`AMS 耗材槽位 (${amsSlots.length})`, `AMS FILAMENT SLOTS (${amsSlots.length})`)),
+              amsHumidity && h("span", { style: { color: "#38BDF8" } }, `${t("干燥箱湿度", "DRY BOX RH")} ${amsHumidity}`)
             ),
             h(
               "div",
@@ -3672,12 +3745,12 @@ window.__ModuleLoader__.load({
                 cursor: busyAction ? "wait" : "pointer",
               },
             },
-            busyAction === "chamber_light_toggle" ? "SENDING MQTT..." : "TOGGLE CHAMBER LED (0-HEAT)"
+            busyAction === "chamber_light_toggle" ? t("发送 MQTT 中...", "SENDING MQTT...") : t("开关机箱灯（零加热）", "TOGGLE CHAMBER LED (0-HEAT)")
           ),
           h(
             "select",
             {
-              "aria-label": "Headless slice preset",
+              "aria-label": t("无头切片预设件", "Headless slice preset"),
               value: slicePreset,
               onChange: ev => setSlicePreset(ev.target.value),
               style: {
@@ -3690,13 +3763,13 @@ window.__ModuleLoader__.load({
                 fontSize: "10px",
               },
             },
-            h("option", { value: "node0_enclosure" }, "RWC Node-0 Enclosure"),
-            h("option", { value: "so101_fit_coupon" }, "SO-101 Fit Coupon")
+            h("option", { value: "node0_enclosure" }, t("RWC Node-0 外壳", "RWC Node-0 Enclosure")),
+            h("option", { value: "so101_fit_coupon" }, t("SO-101 配合测试件", "SO-101 Fit Coupon"))
           ),
           h(
             "select",
             {
-              "aria-label": "Headless slice material",
+              "aria-label": t("无头切片耗材", "Headless slice material"),
               value: sliceMaterial,
               onChange: ev => setSliceMaterial(ev.target.value),
               style: {
@@ -3731,7 +3804,7 @@ window.__ModuleLoader__.load({
                 cursor: busyAction ? "wait" : "pointer",
               },
             },
-            busyAction === "slice" ? "SLICING..." : "SLICE PREFLIGHT (CLI)"
+            busyAction === "slice" ? t("切片中...", "SLICING...") : t("无头预切片校验", "SLICE PREFLIGHT (CLI)")
           ),
           h(
             "button",
@@ -3752,7 +3825,7 @@ window.__ModuleLoader__.load({
                 cursor: busyAction ? "wait" : "pointer",
               },
             },
-            busyAction === "stop" ? "STOPPING..." : "PRINTER STOP"
+            busyAction === "stop" ? t("急停中...", "STOPPING...") : t("打印机急停", "PRINTER STOP")
           )
         ),
         !liveConnected &&
@@ -3895,6 +3968,7 @@ window.__ModuleLoader__.load({
     ];
 
     function EdgeAndFabWorkbenchSection({ compact }) {
+      const { t } = useRwcI18n();
       const [edgeState, setEdgeState] = react.useState({ loading: false, data: null, error: null });
       const [adapters, setAdapters] = react.useState([]);
       const [quoteBusy, setQuoteBusy] = react.useState(null);
@@ -3939,8 +4013,8 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: "CROSS-LAN TELEMETRY & WORLD-FACTORY API",
-          title: "Edge UNS Relay & 5-Mode Fab Workbench",
+          eyebrow: t("跨网遥测与世界工厂 API", "CROSS-LAN TELEMETRY & WORLD-FACTORY API"),
+          title: t("边缘中继与五模制造工作台", "Edge UNS Relay & 5-Mode Fab Workbench"),
           compact,
           right: h(
             "div",
@@ -3964,7 +4038,7 @@ window.__ModuleLoader__.load({
                   textDecoration: "none",
                 },
               },
-              "PRINT A4 MAT"
+              t("打印 A4 标定垫", "PRINT A4 MAT")
             ),
             h(
               "button",
@@ -3983,7 +4057,7 @@ window.__ModuleLoader__.load({
                   cursor: "pointer",
                 },
               },
-              edgeState.loading ? "SYNCING..." : "REFRESH"
+              edgeState.loading ? t("同步中...", "SYNCING...") : t("刷新", "REFRESH")
             )
           ),
         },
@@ -4010,7 +4084,7 @@ window.__ModuleLoader__.load({
             h(
               "span",
               { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted, letterSpacing: "0.09em" } },
-              "RWC-EDGE UNS RELAY"
+              t("RWC-EDGE 边缘中继", "RWC-EDGE UNS RELAY")
             ),
             h(
               "span",
@@ -4018,12 +4092,12 @@ window.__ModuleLoader__.load({
               edgeSnap
                 ? `${edgeSnap.prefix} · ${edgeSnap.topic_count} TOPICS · DEVICES: ${(edgeSnap.devices || []).join(", ") || "NONE"}`
                 : edgeState.error
-                  ? `EDGE ERROR: ${edgeState.error}`
-                  : "STANDBY · SET RWC_EDGE_URL + RWC_EDGE_TOKEN FOR CROSS-LAN PRINTER TELEMETRY"
+                  ? `${t("边缘节点异常", "EDGE ERROR")}: ${edgeState.error}`
+                  : t("待命 · 配置 RWC_EDGE_URL + RWC_EDGE_TOKEN 可开启跨网遥测中继", "STANDBY · SET RWC_EDGE_URL + RWC_EDGE_TOKEN FOR CROSS-LAN PRINTER TELEMETRY")
             )
           ),
           h(Pill, {
-            text: edgeSnap ? (edgeSnap.any_stale ? "STALE TTL" : "LIVE UNS") : "LOCAL / STANDBY",
+            text: edgeSnap ? (edgeSnap.any_stale ? t("遥测超时", "STALE TTL") : t("在线 UNS", "LIVE UNS")) : t("本地 / 待命", "LOCAL / STANDBY"),
             color: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amber : PALETTE.green) : PALETTE.inkSecondary,
             bg: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBg : PALETTE.greenBg) : PALETTE.surface,
             border: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.border,
@@ -4182,6 +4256,7 @@ window.__ModuleLoader__.load({
     }
 
     function RwcControlSurface({ mode = "full" }) {
+      const { t } = useRwcI18n();
       const compact = mode === "compact";
       const snap = useRwcStatus();
       const [showRedlines, setShowRedlines] = react.useState(false);
@@ -4295,14 +4370,14 @@ window.__ModuleLoader__.load({
                         color: PALETTE.ink,
                       },
                     },
-                    "RWC CONTROL"
+                    t("RWC 控制台", "RWC CONTROL")
                   ),
                   h(Pill, {
                     text: runtime && runtime.instanceId
                       ? runtime.instanceId
                       : snap.phase === "loading"
-                        ? "SYNCING"
-                        : "SETUP",
+                        ? t("同步中", "SYNCING")
+                        : t("待初始化", "SETUP"),
                     color: runtime && runtime.initialized ? PALETTE.green : PALETTE.amber,
                     bg: runtime && runtime.initialized ? PALETTE.greenBg : PALETTE.amberBg,
                     border: runtime && runtime.initialized ? PALETTE.greenBorder : PALETTE.amberBorder,
@@ -4318,7 +4393,10 @@ window.__ModuleLoader__.load({
                       letterSpacing: "0.06em",
                     },
                   },
-                  `SOVEREIGN CONTROL SURFACE · GUARDS: ACTIVE · SYNC ${formatClock(snap.lastSyncMs)}`
+                  t(
+                    `主权控制面板 · 安全护栏：已启用 · 同步 ${formatClock(snap.lastSyncMs)}`,
+                    `SOVEREIGN CONTROL SURFACE · GUARDS: ACTIVE · SYNC ${formatClock(snap.lastSyncMs)}`
+                  )
                 )
               )
             ),
@@ -4337,7 +4415,7 @@ window.__ModuleLoader__.load({
                 },
               }),
               h(Pill, {
-                text: alertTone.tag ? `STATE · ${alertTone.tag}` : "STATE · STANDBY",
+                text: alertTone.tag ? `${t("状态", "STATE")} · ${alertTone.tag}` : t("状态 · 待命", "STATE · STANDBY"),
                 color: alertTone.color,
                 bg: alertTone.level === "critical"
                   ? PALETTE.redBg
@@ -4466,14 +4544,14 @@ window.__ModuleLoader__.load({
           h(
             SectionCard,
             {
-              eyebrow: "IDENTITY & PERSISTENT ONTOLOGY",
-              title: "Soul M0–M2 Digest & Active Goals",
+              eyebrow: t("身份与持久本体", "IDENTITY & PERSISTENT ONTOLOGY"),
+              title: t("灵魂 M0–M2 摘要与当前目标", "Soul M0–M2 Digest & Active Goals"),
               compact,
               right: h(
                 "div",
                 { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
                 h(Pill, {
-                  text: `M0 ${soul ? soul.m0RedlineCount : 0} PRINCIPLES`,
+                  text: t(`M0 ${soul ? soul.m0RedlineCount : 0} 条原则`, `M0 ${soul ? soul.m0RedlineCount : 0} PRINCIPLES`),
                   color: soul && soul.m0Present ? PALETTE.orangeGlow : PALETTE.inkMuted,
                   bg: soul && soul.m0Present ? PALETTE.orangeBg : "rgba(244,241,234,0.05)",
                   border: soul && soul.m0Present ? PALETTE.orangeBorder : PALETTE.border,
@@ -4492,9 +4570,9 @@ window.__ModuleLoader__.load({
               "div",
               { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
               ...[
-                ["M0 CONSTITUTION", Boolean(soul && soul.layers && soul.layers.m0)],
-                ["M1 WORLD & GOALS", Boolean(soul && soul.layers && soul.layers.m1)],
-                ["M2 PROVEN MEMORY", Boolean(soul && soul.layers && soul.layers.m2)],
+                [t("M0 宪章", "M0 CONSTITUTION"), Boolean(soul && soul.layers && soul.layers.m0)],
+                [t("M1 世界与目标", "M1 WORLD & GOALS"), Boolean(soul && soul.layers && soul.layers.m1)],
+                [t("M2 实证记忆", "M2 PROVEN MEMORY"), Boolean(soul && soul.layers && soul.layers.m2)],
               ].map(([label, ok]) =>
                 h(Pill, {
                   key: label,
@@ -4506,7 +4584,10 @@ window.__ModuleLoader__.load({
               ),
               provenMemory &&
                 h(Pill, {
-                  text: `${provenMemory.activeCount} ACTIVE / ${provenMemory.supersededCount} SUPERSEDED`,
+                  text: t(
+                    `${provenMemory.activeCount} 条生效 / ${provenMemory.supersededCount} 条已替代`,
+                    `${provenMemory.activeCount} ACTIVE / ${provenMemory.supersededCount} SUPERSEDED`
+                  ),
                   color: PALETTE.inkSecondary,
                   bg: PALETTE.well,
                   border: PALETTE.border,
@@ -4553,7 +4634,7 @@ window.__ModuleLoader__.load({
                         textTransform: "uppercase",
                       },
                     },
-                    `SOVEREIGN M0 PRINCIPLES (${soul.m0RedlineCount})`
+                    t(`主权 M0 核心原则 (${soul.m0RedlineCount})`, `SOVEREIGN M0 PRINCIPLES (${soul.m0RedlineCount})`)
                   ),
                   h(
                     "button",
@@ -4571,7 +4652,7 @@ window.__ModuleLoader__.load({
                         cursor: "pointer",
                       },
                     },
-                    showRedlines ? "COLLAPSE" : "INSPECT"
+                    showRedlines ? t("收起", "COLLAPSE") : t("查看详情", "INSPECT")
                   )
                 ),
                 !showRedlines
@@ -4639,8 +4720,8 @@ window.__ModuleLoader__.load({
                     textTransform: "uppercase",
                   },
                 },
-                h("span", null, "GOAL PROGRESS"),
-                h("span", null, goals ? `${goals.completed}/${goals.total} COMPLETED` : "0/0")
+                h("span", null, t("目标进度", "GOAL PROGRESS")),
+                h("span", null, goals ? t(`${goals.completed}/${goals.total} 已完成`, `${goals.completed}/${goals.total} COMPLETED`) : "0/0")
               ),
               goals && goals.items && goals.items.length > 0
                 ? goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
@@ -4657,7 +4738,7 @@ window.__ModuleLoader__.load({
                         color: PALETTE.inkMuted,
                       },
                     },
-                    snap.phase === "loading" ? "Loading GOALS.json..." : "Add goals in GOALS.json to track execution progress."
+                    snap.phase === "loading" ? t("正在读取 GOALS.json...", "Loading GOALS.json...") : t("在 GOALS.json 中添加目标以追踪执行进度。", "Add goals in GOALS.json to track execution progress.")
                   )
             )
           ),
@@ -4677,12 +4758,12 @@ window.__ModuleLoader__.load({
             h(
               SectionCard,
               {
-                eyebrow: "SAFETY ENVELOPE & GUARDS",
-                title: "Safety Interlocks",
+                eyebrow: t("安全包络与护栏", "SAFETY ENVELOPE & GUARDS"),
+                title: t("硬件安全联锁", "Safety Interlocks"),
                 compact,
                 accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
                 right: h(Pill, {
-                  text: estopActive ? "E-STOP LATCHED" : "GUARDS: ACTIVE",
+                  text: estopActive ? t("急停已锁定", "E-STOP LATCHED") : t("护栏运行中", "GUARDS: ACTIVE"),
                   color: estopActive ? PALETTE.red : PALETTE.green,
                   bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
                   border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
@@ -4699,39 +4780,39 @@ window.__ModuleLoader__.load({
                 },
                 h(InterlockTile, {
                   compact,
-                  label: "E-STOP STATE",
-                  value: estopActive ? "ACTIVE · HALTED" : "STANDBY · READY",
+                  label: t("急停状态", "E-STOP STATE"),
+                  value: estopActive ? t("已激活 · 停机", "ACTIVE · HALTED") : t("待命 · 就绪", "STANDBY · READY"),
                   detail: safety && safety.requireHumanForPhysicalActuation
-                    ? "Owner approval gates physical actuation"
-                    : "Safety guard checks active",
+                    ? t("物理执行前必须经创始人确认", "Owner approval gates physical actuation")
+                    : t("安全护栏校验运行中", "Safety guard checks active"),
                   statusColor: estopActive ? PALETTE.red : PALETTE.green,
                   statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
                   statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
                 }),
                 h(InterlockTile, {
                   compact,
-                  label: "ACTUATION POLICY",
-                  value: policy.toUpperCase(),
+                  label: t("执行策略", "ACTUATION POLICY"),
+                  value: policy === "read_only" ? t("只读 (READ_ONLY)", "READ_ONLY") : policy.toUpperCase(),
                   detail: safety
                     ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
-                    : "Standby · offline",
+                    : t("待命 · 离线", "Standby · offline"),
                   statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
                   statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
                   statusBorder: PALETTE.borderSoft,
                 }),
                 h(InterlockTile, {
                   compact,
-                  label: "BUDGET CAP",
+                  label: t("预算上限", "BUDGET CAP"),
                   value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
-                  detail: `1-TX CAP ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? "BOUND" : "GUARDED"} · ${budget.reservedCount} RSV`,
+                  detail: `${t("单笔上限", "1-TX CAP")} ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? t("已绑账户", "BOUND") : t("受保护", "GUARDED")} · ${budget.reservedCount} RSV`,
                   statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
                   statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
                   statusBorder: PALETTE.borderSoft,
                 }),
                 h(InterlockTile, {
                   compact,
-                  label: "THERMAL CAPS",
-                  value: `NOZ ≤${nozzleCap} · BED ≤${bedCap}`,
+                  label: t("温度上限", "THERMAL CAPS"),
+                  value: `${t("喷头", "NOZ")} ≤${nozzleCap} · ${t("热床", "BED")} ≤${bedCap}`,
                   detail: obsTemps,
                   statusColor: safety && safety.telemetryVerified ? PALETTE.green : PALETTE.inkSecondary,
                   statusBg: safety && safety.telemetryVerified ? PALETTE.greenBg : "rgba(244,241,234,0.05)",
@@ -4758,13 +4839,13 @@ window.__ModuleLoader__.load({
                   "span",
                   null,
                   watchdog.escalated
-                    ? "WATCHDOG: ESCALATED · 3RD-PARTY AUDIT QUEUED"
-                    : `WATCHDOG: NOMINAL · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`
+                    ? t("看门狗：已升级 · 已排入第三方审计", "WATCHDOG: ESCALATED · 3RD-PARTY AUDIT QUEUED")
+                    : t(`看门狗：正常 · 失败 ${watchdog.consecutiveFailures} · 停滞 ${watchdog.stagnantSteps}`, `WATCHDOG: NOMINAL · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`)
                 ),
                 h(
                   "span",
                   null,
-                  safety && safety.hardwareBuilt ? "STATUS: HARDWARE VERIFIED" : "STATUS: DESIGN & SIM"
+                  safety && safety.hardwareBuilt ? t("状态：硬件已验证", "STATUS: HARDWARE VERIFIED") : t("状态：设计与仿真", "STATUS: DESIGN & SIM")
                 )
               )
             ),
@@ -4773,14 +4854,14 @@ window.__ModuleLoader__.load({
             h(
               SectionCard,
               {
-                eyebrow: "BITS -> ATOMS -> METROLOGY",
-                title: "Active Work Orders",
+                eyebrow: t("比特 → 原子 → 计量验收", "BITS -> ATOMS -> METROLOGY"),
+                title: t("进行中的物理工单", "Active Work Orders"),
                 compact,
                 accentBorder: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBorder : undefined,
                 right: h(Pill, {
                   text: workOrders
-                    ? `${workOrders.activeCount} ACTIVE / ${workOrders.total} TOTAL`
-                    : "0 ACTIVE",
+                    ? t(`${workOrders.activeCount} 进行中 / 共 ${workOrders.total}`, `${workOrders.activeCount} ACTIVE / ${workOrders.total} TOTAL`)
+                    : t("0 进行中", "0 ACTIVE"),
                   color: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amber : PALETTE.inkSecondary,
                   bg: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBg : PALETTE.well,
                   border: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBorder : PALETTE.border,
@@ -4899,11 +4980,12 @@ window.__ModuleLoader__.load({
     }
 
     function RwcControlMainPage() {
+      const { t } = useRwcI18n();
       react.useEffect(() => {
         if (typeof document !== "undefined") {
-          document.title = "RWC — Control";
+          document.title = t("RWC — 控制台", "RWC — Control");
         }
-      }, []);
+      }, [t]);
       return h(RwcControlSurface, { mode: "full" });
     }
 
@@ -4924,8 +5006,9 @@ window.__ModuleLoader__.load({
     }
 
     function RwcTabTitle({ useTabInfo }) {
+      const { t } = useRwcI18n();
       const info = typeof useTabInfo === "function" ? useTabInfo() : null;
-      const label = (info && info.tab && info.tab.title) || "RWC Control";
+      const label = (info && info.tab && info.tab.title) || t("RWC 控制台", "RWC Control");
 
       return h(
         react.Fragment,
@@ -4939,6 +5022,7 @@ window.__ModuleLoader__.load({
     let openRightTabForSession = null;
 
     function RwcHeaderUtilityButton({ sessionId }) {
+      const { t } = useRwcI18n();
       const snap = useRwcStatus();
       const tone = computeAlertTone(snap.data);
       const pillText = tone.level === "critical" || tone.level === "attention"
@@ -4949,8 +5033,8 @@ window.__ModuleLoader__.load({
         "button",
         {
           type: "button",
-          "aria-label": "Open RWC Control panel in right sidebar",
-          title: "Open RWC Control panel",
+          "aria-label": t("在右侧栏打开 RWC 控制台", "Open RWC Control panel in right sidebar"),
+          title: t("打开 RWC 控制台", "Open RWC Control panel"),
           onClick: () => {
             if (openRightTabForSession) {
               openRightTabForSession(sessionId);
@@ -4992,6 +5076,7 @@ window.__ModuleLoader__.load({
     }
 
     function RwcHeroFrame({ hero, children }) {
+      const { t } = useRwcI18n();
       const snap = useRwcStatus();
       const [backdropFailed, setBackdropFailed] = react.useState(false);
       react.useEffect(() => {
@@ -5002,19 +5087,19 @@ window.__ModuleLoader__.load({
       const pulse = data && data.pulse ? data.pulse : null;
       const tone = computeAlertTone(data);
       const soulSegment = data && data.runtime && data.runtime.initialized
-        ? `SOUL M0–M2 · ${data.soul.m0RedlineCount} PRINCIPLES`
+        ? t(`灵魂 M0–M2 · ${data.soul.m0RedlineCount} 条原则`, `SOUL M0–M2 · ${data.soul.m0RedlineCount} PRINCIPLES`)
         : data && data.runtime && !data.runtime.initialized
-          ? "RUNTIME SETUP READY"
-          : "SOUL M0–M2 ACTIVE";
+          ? t("运行时就绪", "RUNTIME SETUP READY")
+          : t("灵魂 M0–M2 运行中", "SOUL M0–M2 ACTIVE");
       const rightSegment = data && data.safety
         ? data.safety.estopActive
-          ? "E-STOP ACTIVE"
+          ? t("急停已激活", "E-STOP ACTIVE")
           : pulse && pulse.priority
             ? `${pulse.priority} · ${pulse.target_id || pulse.action_kind}`
             : data.workOrders && data.workOrders.awaitingMetrologyCount > 0
-              ? `${data.workOrders.awaitingMetrologyCount} WO · NEXT: METROLOGY`
-              : `GUARDS: ACTIVE · ${String(data.safety.actuationPolicy || "read_only").toUpperCase()}`
-        : "GUARDS: ACTIVE";
+              ? t(`${data.workOrders.awaitingMetrologyCount} 工单 · 待计量验收`, `${data.workOrders.awaitingMetrologyCount} WO · NEXT: METROLOGY`)
+              : `${t("护栏运行中", "GUARDS: ACTIVE")} · ${String(data.safety.actuationPolicy || "read_only").toUpperCase()}`
+        : t("护栏运行中", "GUARDS: ACTIVE");
 
       return h(
         "div",
@@ -5205,8 +5290,43 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       installRwcChromeMetadata();
 
-      // Rebrand upstream locale dictionaries cleanly through Cordis's locale service.
+      // Rebrand upstream locale dictionaries cleanly and bind RWC Control i18n reactively to Harness active language.
       ctx.inject([`locale`], localeCtx => {
+        localeCtx.effect(() => {
+          const locale = localeCtx.locale;
+          const syncActive = () => {
+            try {
+              const snap = locale && typeof locale.getLocale === "function" ? locale.getLocale() : null;
+              if (snap && snap.active) {
+                rwcLocaleStore.set(snap.active);
+              } else if (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) {
+                rwcLocaleStore.set(document.documentElement.lang);
+              }
+            } catch {}
+          };
+          syncActive();
+          const offEvent = typeof localeCtx.on === "function"
+            ? localeCtx.on("locale/change", snap => {
+                if (snap && snap.active) rwcLocaleStore.set(snap.active);
+              })
+            : null;
+          const offSub = locale && typeof locale.subscribe === "function"
+            ? locale.subscribe(syncActive)
+            : null;
+          let mo = null;
+          if (typeof MutationObserver === "function" && typeof document !== "undefined" && document.documentElement) {
+            mo = new MutationObserver(() => {
+              if (document.documentElement.lang) rwcLocaleStore.set(document.documentElement.lang);
+            });
+            mo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+          }
+          return () => {
+            if (typeof offEvent === "function") offEvent();
+            if (typeof offSub === "function") offSub();
+            if (mo) mo.disconnect();
+          };
+        }, `rwc: reactive locale sync`);
+
         localeCtx.effect(() => {
           const locale = localeCtx.locale;
           if (!locale || !(locale.dicts instanceof Map)) return;
@@ -5291,7 +5411,7 @@ window.__ModuleLoader__.load({
       );
       ctx.slots.inject(`sidebar.panellist`, () =>
         ctx.slots.register(
-          { name: `sidebar.panellist`, id: RWC_PANEL_ID, order: -10, label: `RWC Control` },
+          { name: `sidebar.panellist`, id: RWC_PANEL_ID, order: -10, label: () => rwcT(`RWC 控制台`, `RWC Control`) },
           RwcNavIcon
         )
       );
@@ -5326,13 +5446,13 @@ window.__ModuleLoader__.load({
               id: RWC_TAB_ID,
               kind: RWC_TAB_KIND,
               priority: `extension`,
-              title: () => `RWC Control`,
+              title: () => rwcT(`RWC 控制台`, `RWC Control`),
               guide: [
                 {
                   id: RWC_PANEL_ID,
                   order: 5,
-                  title: () => `RWC Control`,
-                  description: () => `Live Soul M0–M2, E-STOP, metrology settlement & M2 search`,
+                  title: () => rwcT(`RWC 控制台`, `RWC Control`),
+                  description: () => rwcT(`实时灵魂 M0–M2、全局急停、物理计量验收与 M2 记忆检索`, `Live Soul M0–M2, E-STOP, metrology settlement & M2 search`),
                   icon: RwcEmblem,
                 },
               ],
