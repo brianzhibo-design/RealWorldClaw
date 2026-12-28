@@ -21,6 +21,9 @@ window.__ModuleLoader__.load({
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
     const RWC_PRINTER_COMMAND_ROUTE = "rwc/printer/command";
     const RWC_PRINTER_SLICE_ROUTE = "rwc/printer/slice";
+    const RWC_PRINTER_CAMERA_CONFIG_ROUTE = "rwc/printer/camera/config";
+    const RWC_PRINTER_CAMERA_STREAM_ROUTE = "rwc/printer/camera/stream";
+    const RWC_PRINTER_CAMERA_SNAPSHOT_ROUTE = "rwc/printer/camera/snapshot";
     const RWC_ARUCO_MAT_ROUTE = "/rwc/aruco-mat.svg";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
@@ -2944,6 +2947,108 @@ window.__ModuleLoader__.load({
       const [cmdError, setCmdError] = react.useState(null);
       const [sliceReceipt, setSliceReceipt] = react.useState(null);
 
+      // Chamber Vision (Built-in P2S RTSPS :322 + Custom RTSP/HTTP + AI Snapshot)
+      const [camCfg, setCamCfg] = react.useState({ loading: false, data: null, error: null });
+      const [camLive, setCamLive] = react.useState(false);
+      const [camStreamNonce, setCamStreamNonce] = react.useState(0);
+      const [camStreamErr, setCamStreamErr] = react.useState(null);
+      const [camSnap, setCamSnap] = react.useState(null);
+      const [camSnapBusy, setCamSnapBusy] = react.useState(false);
+      const [camSetupOpen, setCamSetupOpen] = react.useState(false);
+      const [camMode, setCamMode] = react.useState("bambu_rtsps_322");
+      const [camHostInput, setCamHostInput] = react.useState("");
+      const [camCodeInput, setCamCodeInput] = react.useState("");
+      const [camUrlInput, setCamUrlInput] = react.useState("");
+      const [camSaveBusy, setCamSaveBusy] = react.useState(false);
+      const [camSaveNotice, setCamSaveNotice] = react.useState(null);
+
+      const loadCameraConfig = react.useCallback(() => {
+        setCamCfg(prev => Object.assign({}, prev, { loading: true, error: null }));
+        fetch(RWC_PRINTER_CAMERA_CONFIG_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(async r => {
+            const payload = await r.json().catch(() => ({ ok: false, message: `HTTP ${r.status}` }));
+            if (!r.ok) throw new Error(payload.message || payload.code || `HTTP ${r.status}`);
+            return payload;
+          })
+          .then(data => {
+            setCamCfg({ loading: false, data, error: null });
+            if (data && data.host && !camHostInput) setCamHostInput(String(data.host));
+            if (data && data.mode === "custom_rtsp") setCamMode("custom_rtsp");
+          })
+          .catch(err => setCamCfg({ loading: false, data: null, error: (err && err.message) ? String(err.message) : "Camera config unavailable" }));
+      }, []);
+
+      react.useEffect(() => {
+        loadCameraConfig();
+      }, [loadCameraConfig]);
+
+      async function saveCameraConfig(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        setCamSaveBusy(true);
+        setCamSaveNotice(null);
+        setCamStreamErr(null);
+        try {
+          const payload = camMode === "custom_rtsp"
+            ? { mode: "custom_rtsp", camera_url: camUrlInput.trim() }
+            : { mode: "bambu_rtsps_322", host: camHostInput.trim(), access_code: camCodeInput.trim() };
+          const res = await postJsonAction(RWC_PRINTER_CAMERA_CONFIG_ROUTE, payload);
+          setCamCodeInput("");
+          setCamSaveNotice(`Saved (${res.target_display || "configured"}) to ~/.rwc-camera.env (0600)`);
+          setCamSetupOpen(false);
+          loadCameraConfig();
+        } catch (err) {
+          setCamStreamErr(err && err.message ? String(err.message) : "Unable to save camera settings");
+        } finally {
+          setCamSaveBusy(false);
+        }
+      }
+
+      async function clearCameraConfig() {
+        setCamSaveBusy(true);
+        setCamLive(false);
+        setCamSnap(null);
+        setCamStreamErr(null);
+        setCamSaveNotice(null);
+        try {
+          await postJsonAction(RWC_PRINTER_CAMERA_CONFIG_ROUTE, { action: "clear" });
+          setCamHostInput("");
+          setCamCodeInput("");
+          setCamUrlInput("");
+          setCamSaveNotice("Camera config cleared");
+          loadCameraConfig();
+        } catch (err) {
+          setCamStreamErr(err && err.message ? String(err.message) : "Unable to clear camera settings");
+        } finally {
+          setCamSaveBusy(false);
+        }
+      }
+
+      function toggleLiveCamera() {
+        setCamStreamErr(null);
+        if (camLive) {
+          setCamLive(false);
+          return;
+        }
+        setCamSnap(null);
+        setCamStreamNonce(Date.now());
+        setCamLive(true);
+      }
+
+      async function captureAiSnapshot() {
+        setCamSnapBusy(true);
+        setCamStreamErr(null);
+        try {
+          const res = await postJsonAction(`${RWC_PRINTER_CAMERA_SNAPSHOT_ROUTE}?format=json`, {});
+          setCamLive(false);
+          setCamSnap(res);
+          loadCameraConfig();
+        } catch (err) {
+          setCamStreamErr(err && err.message ? String(err.message) : "Snapshot capture failed");
+        } finally {
+          setCamSnapBusy(false);
+        }
+      }
+
       const pollPrinter = react.useCallback(() => {
         setStatusState(prev => Object.assign({}, prev, { loading: true, error: null }));
         fetch(RWC_PRINTER_STATUS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
@@ -3121,6 +3226,322 @@ window.__ModuleLoader__.load({
             statusBg: PALETTE.well,
             statusBorder: PALETTE.borderSoft,
           })
+        ),
+        // Built-In Chamber Vision Panel (P2S RTSPS :322 / Custom RTSP + AI Snapshot)
+        h(
+          "div",
+          {
+            style: {
+              background: PALETTE.well,
+              border: `1px solid ${camLive ? PALETTE.greenBorder : PALETTE.borderSoft}`,
+              borderRadius: "6px",
+              padding: "9px 10px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+            },
+          },
+          h(
+            "div",
+            { style: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+            h(
+              "div",
+              { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h("span", {
+                style: {
+                  width: "7px",
+                  height: "7px",
+                  borderRadius: "999px",
+                  background: camLive ? PALETTE.green : (camCfg.data && camCfg.data.configured ? PALETTE.orange : PALETTE.inkMuted),
+                  boxShadow: camLive ? `0 0 8px ${PALETTE.green}` : "none",
+                },
+              }),
+              h("span", { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.ink, letterSpacing: "0.08em" } }, "CHAMBER VISION · P2S RTSPS :322"),
+              h("span", { style: { fontFamily: MONO, fontSize: "9.5px", color: camLive ? PALETTE.green : PALETTE.inkMuted } },
+                camLive
+                  ? `LIVE STREAM · ${camCfg.data?.target_display || "RTSPS :322"}`
+                  : (camCfg.data && camCfg.data.configured
+                    ? `READY · ${camCfg.data.target_display || "CONFIGURED"}`
+                    : "UNCONFIGURED · NEED P2S LAN IP + ACCESS CODE"))
+            ),
+            h(
+              "div",
+              { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+              h(
+                "button",
+                {
+                  type: "button",
+                  disabled: !(camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available),
+                  onClick: toggleLiveCamera,
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "4px",
+                    border: `1px solid ${camLive ? PALETTE.redBorder : PALETTE.orangeBorder}`,
+                    background: camLive ? PALETTE.redBg : PALETTE.orangeBg,
+                    color: camLive ? PALETTE.red : PALETTE.orangeGlow,
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    cursor: (camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available) ? "pointer" : "not-allowed",
+                    opacity: (camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available) ? 1 : 0.45,
+                  },
+                },
+                camLive ? "STOP LIVE VIEW" : "START LIVE VIEW"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  disabled: camSnapBusy || !(camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available),
+                  onClick: captureAiSnapshot,
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.surface,
+                    color: PALETTE.inkSecondary,
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    cursor: (camSnapBusy || !(camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available)) ? "not-allowed" : "pointer",
+                    opacity: (camCfg.data && camCfg.data.configured && camCfg.data.ffmpeg_available) ? 1 : 0.45,
+                  },
+                },
+                camSnapBusy ? "SNAPPING..." : "SNAP FOR AI"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setCamSetupOpen(v => !v),
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "4px",
+                    border: `1px solid ${camSetupOpen ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: camSetupOpen ? PALETTE.orangeBg : PALETTE.surface,
+                    color: camSetupOpen ? PALETTE.orangeGlow : PALETTE.inkSecondary,
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                camSetupOpen ? "HIDE SETUP" : "SETUP CAMERA"
+              )
+            )
+          ),
+          // 16:9 Live MJPEG Stream or Captured AI Snapshot Viewport
+          (camLive || (camSnap && camSnap.data_url)) &&
+            h(
+              "div",
+              {
+                style: {
+                  position: "relative",
+                  width: "100%",
+                  aspectRatio: "16 / 9",
+                  maxHeight: "360px",
+                  background: "#07090C",
+                  border: `1px solid ${PALETTE.border}`,
+                  borderRadius: "5px",
+                  overflow: "hidden",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                },
+              },
+              h("img", {
+                src: camLive ? `${RWC_PRINTER_CAMERA_STREAM_ROUTE}?t=${camStreamNonce}` : camSnap.data_url,
+                alt: "Bambu P2S Built-In Chamber Camera",
+                onError: () => {
+                  if (camLive) {
+                    setCamLive(false);
+                    setCamStreamErr("Stream unreachable. Confirm P2S 'LAN Only Liveview' is ON and Printer IP is reachable via same Wi-Fi or Tailscale subnet route.");
+                  }
+                },
+                style: {
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                  display: "block",
+                },
+              }),
+              h(
+                "div",
+                {
+                  style: {
+                    position: "absolute",
+                    top: "8px",
+                    left: "8px",
+                    padding: "3px 7px",
+                    borderRadius: "4px",
+                    background: "rgba(10,13,17,0.82)",
+                    border: `1px solid ${camLive ? PALETTE.greenBorder : PALETTE.border}`,
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    color: camLive ? PALETTE.green : PALETTE.ink,
+                  },
+                },
+                camLive
+                  ? "● LIVE · BUILT-IN CHAMBER"
+                  : `AI SNAPSHOT · ${Math.round((camSnap?.bytes || 0) / 1024)} KB · ${camSnap?.artifact_relpath || "captured"}`
+              )
+            ),
+          // Inline Setup Form (writes chmod 0600 ~/.rwc-printer.env on host; credentials never echoed back)
+          camSetupOpen &&
+            h(
+              "form",
+              {
+                onSubmit: saveCameraConfig,
+                style: {
+                  background: PALETTE.surface,
+                  border: `1px solid ${PALETTE.border}`,
+                  borderRadius: "5px",
+                  padding: "9px 10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "8px",
+                },
+              },
+              h(
+                "div",
+                { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" } },
+                h(
+                  "select",
+                  {
+                    value: camMode,
+                    onChange: e => setCamMode(e.target.value),
+                    style: {
+                      padding: "5px 8px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.well,
+                      color: PALETTE.ink,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                    },
+                  },
+                  h("option", { value: "bambu_rtsps_322" }, "Bambu P2S / X1 Built-In (RTSPS :322)"),
+                  h("option", { value: "custom_rtsp" }, "Custom RTSP / HTTP Camera URL")
+                ),
+                camMode === "bambu_rtsps_322"
+                  ? [
+                      h("input", {
+                        key: "cam-host",
+                        type: "text",
+                        placeholder: "Printer LAN IP (e.g. 192.168.1.42)",
+                        value: camHostInput,
+                        onChange: e => setCamHostInput(e.target.value),
+                        style: {
+                          flex: "1 1 180px",
+                          padding: "5px 8px",
+                          borderRadius: "4px",
+                          border: `1px solid ${PALETTE.border}`,
+                          background: PALETTE.well,
+                          color: PALETTE.ink,
+                          fontFamily: MONO,
+                          fontSize: "10.5px",
+                        },
+                      }),
+                      h("input", {
+                        key: "cam-code",
+                        type: "password",
+                        placeholder: "8-Digit LAN Access Code",
+                        value: camCodeInput,
+                        onChange: e => setCamCodeInput(e.target.value),
+                        style: {
+                          flex: "1 1 160px",
+                          padding: "5px 8px",
+                          borderRadius: "4px",
+                          border: `1px solid ${PALETTE.border}`,
+                          background: PALETTE.well,
+                          color: PALETTE.ink,
+                          fontFamily: MONO,
+                          fontSize: "10.5px",
+                        },
+                      }),
+                    ]
+                  : h("input", {
+                      type: "text",
+                      placeholder: "rtsp://... or http://.../stream",
+                      value: camUrlInput,
+                      onChange: e => setCamUrlInput(e.target.value),
+                      style: {
+                        flex: "1 1 300px",
+                        padding: "5px 8px",
+                        borderRadius: "4px",
+                        border: `1px solid ${PALETTE.border}`,
+                        background: PALETTE.well,
+                        color: PALETTE.ink,
+                        fontFamily: MONO,
+                        fontSize: "10.5px",
+                      },
+                    }),
+                h(
+                  "button",
+                  {
+                    type: "submit",
+                    disabled: camSaveBusy,
+                    style: {
+                      padding: "5px 10px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.greenBorder}`,
+                      background: PALETTE.greenBg,
+                      color: PALETTE.green,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      cursor: camSaveBusy ? "wait" : "pointer",
+                    },
+                  },
+                  camSaveBusy ? "SAVING..." : "SAVE (0600)"
+                ),
+                camCfg.data && camCfg.data.configured &&
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      disabled: camSaveBusy,
+                      onClick: clearCameraConfig,
+                      style: {
+                        padding: "5px 9px",
+                        borderRadius: "4px",
+                        border: `1px solid ${PALETTE.redBorder}`,
+                        background: PALETTE.redBg,
+                        color: PALETTE.red,
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      },
+                    },
+                    "CLEAR"
+                  )
+              ),
+              h(
+                "div",
+                { style: { fontFamily: SANS, fontSize: "11px", color: PALETTE.inkMuted, lineHeight: 1.45 } },
+                "P2S 屏幕操作：设置 → 局域网模式 → 打开「局域网实时画面 / LAN Only Liveview」（无需关闭云端），抄下 IP 和 8 位访问码填入上方。若 Mac 与打印机不在同一局域网，需在打印机局域网放置任意支持 Tailscale 的节点（如 GL.iNet 便携路由 / 树莓派 Zero 2W）开启子网路由。"
+              )
+            ),
+          camSaveNotice &&
+            h("div", { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.green } }, `✓ ${camSaveNotice}`),
+          camStreamErr &&
+            h(
+              "div",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "10px",
+                  color: PALETTE.red,
+                  background: PALETTE.redBg,
+                  border: `1px solid ${PALETTE.redBorder}`,
+                  borderRadius: "4px",
+                  padding: "6px 8px",
+                },
+              },
+              `CAMERA NOTICE: ${camStreamErr}`
+            )
         ),
         // Live AMS 4-Slot Filament Swatch Strip
         amsSlots.length > 0 &&
