@@ -3011,8 +3011,8 @@ window.__ModuleLoader__.load({
               "data-rwc-fab-adapters": "true",
               style: {
                 display: "grid",
-                gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(175px, 1fr))",
-                gap: "7px",
+                gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "8px",
               },
             },
             ...adapters.map(ad =>
@@ -3024,16 +3024,17 @@ window.__ModuleLoader__.load({
                     background: PALETTE.well,
                     border: `1px solid ${PALETTE.borderSoft}`,
                     borderRadius: "7px",
-                    padding: "8px 9px",
+                    padding: "8px 10px",
                     display: "flex",
                     flexDirection: "column",
-                    gap: "4px",
+                    gap: "5px",
                     minWidth: 0,
+                    overflow: "hidden",
                   },
                 },
                 h(
                   "div",
-                  { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" } },
+                  { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", flexWrap: "wrap" } },
                   h(
                     "span",
                     { style: { fontFamily: MONO, fontSize: "11px", fontWeight: 700, color: PALETTE.ink } },
