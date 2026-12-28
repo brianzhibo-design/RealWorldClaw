@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     const RWC_WO_ISSUE_LINK_ROUTE = "rwc/wo/issue-link";
     const RWC_FAB_ADAPTERS_ROUTE = "rwc/fab/adapters";
     const RWC_FAB_QUOTE_ROUTE = "rwc/fab/quote";
+    const RWC_FAB_CREDENTIALS_ROUTE = "rwc/fab/credentials";
     const RWC_FAB_ORDER_PACK_ROUTE = "rwc/fab/order-pack";
     const RWC_FAB_ORDER_PACK_FILE_ROUTE = "rwc/fab/order-pack/file";
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
@@ -3994,6 +3995,20 @@ window.__ModuleLoader__.load({
         },
       },
       {
+        id: "node0_parts_live",
+        labelZh: "实时查价：Node-0 芯片 (Mouser/DigiKey)",
+        labelEn: "Live Parts: Node-0 ICs (Mouser/DigiKey)",
+        payload: {
+          adapter: "digikey_mouser",
+          provider: "auto",
+          parts: [
+            { mpn: "ESP32-S3-WROOM-1-N16R8", quantity: 2, has_rf: true, hs_code: "8542.31" },
+            { mpn: "INA219AIDCNR", quantity: 2, hs_code: "8542.39" },
+            { mpn: "AS5600-ASOM", quantity: 2, hs_code: "8542.39" },
+          ],
+        },
+      },
+      {
         id: "china_us_kit",
         labelZh: "规划：中国→海外集运",
         labelEn: "Plan: CN→Global Hub",
@@ -4024,6 +4039,13 @@ window.__ModuleLoader__.load({
       const [camErr, setCamErr] = react.useState(null);
       const [camSide, setCamSide] = react.useState("top");
       const [camNonce, setCamNonce] = react.useState(0);
+      const [credState, setCredState] = react.useState({ mouser_configured: false, digikey_configured: false, live_ready: false });
+      const [credOpen, setCredOpen] = react.useState(false);
+      const [mouserKeyInput, setMouserKeyInput] = react.useState("");
+      const [dkIdInput, setDkIdInput] = react.useState("");
+      const [dkSecInput, setDkSecInput] = react.useState("");
+      const [credBusy, setCredBusy] = react.useState(false);
+      const [credMsg, setCredMsg] = react.useState(null);
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -4038,7 +4060,51 @@ window.__ModuleLoader__.load({
             if (data && Array.isArray(data.adapters)) setAdapters(data.adapters);
           })
           .catch(() => {});
+
+        fetch(RWC_FAB_CREDENTIALS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.ok) setCredState(data);
+          })
+          .catch(() => {});
       }, []);
+
+      async function saveFabCredentials(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        setCredBusy(true);
+        setCredMsg(null);
+        try {
+          const payload = {};
+          if (mouserKeyInput.trim()) payload.mouser_api_key = mouserKeyInput.trim();
+          if (dkIdInput.trim()) payload.digikey_client_id = dkIdInput.trim();
+          if (dkSecInput.trim()) payload.digikey_client_secret = dkSecInput.trim();
+          const res = await postJsonAction(RWC_FAB_CREDENTIALS_ROUTE, payload);
+          setCredState(res);
+          setMouserKeyInput("");
+          setDkIdInput("");
+          setDkSecInput("");
+          setCredMsg(t("已加密写入 ~/.rwc-fab.env (0600)，现在可直接点「实时查价」", "Saved to ~/.rwc-fab.env (0600). Live pricing is ready."));
+          setCredOpen(false);
+        } catch (err) {
+          setCredMsg(err && err.message ? String(err.message) : "Save failed");
+        } finally {
+          setCredBusy(false);
+        }
+      }
+
+      async function clearFabCredentials() {
+        setCredBusy(true);
+        setCredMsg(null);
+        try {
+          const res = await postJsonAction(RWC_FAB_CREDENTIALS_ROUTE, { action: "clear" });
+          setCredState(res);
+          setCredMsg(t("已清除本地元器件 API Key", "Cleared local parts API keys."));
+        } catch (err) {
+          setCredMsg(err && err.message ? String(err.message) : "Clear failed");
+        } finally {
+          setCredBusy(false);
+        }
+      }
 
       react.useEffect(() => {
         loadEdgeAndAdapters();
@@ -4269,8 +4335,111 @@ window.__ModuleLoader__.load({
               },
               quoteBusy === preset.id ? t("计算中...", "Running...") : t(preset.labelZh, preset.labelEn)
             )
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              "data-rwc-action": "toggle-fab-credentials",
+              onClick: () => setCredOpen(v => !v),
+              style: {
+                padding: "5px 9px",
+                borderRadius: "5px",
+                border: `1px solid ${credState.live_ready ? PALETTE.greenBorder : PALETTE.border}`,
+                background: credState.live_ready ? PALETTE.greenBg : PALETTE.well,
+                color: PALETTE.ink,
+                fontFamily: SANS,
+                fontSize: "11px",
+                fontWeight: 600,
+                cursor: "pointer",
+              },
+            },
+            credState.live_ready
+              ? t("元器件查价 Key：已就绪", "Parts API Key: Ready")
+              : t("配置 Mouser/DigiKey Key", "Set Mouser/DigiKey Key")
           )
         ),
+
+        credMsg &&
+          h(
+            "div",
+            { style: { fontSize: "11px", color: PALETTE.green, padding: "4px 2px" } },
+            credMsg
+          ),
+
+        credOpen &&
+          h(
+            "form",
+            {
+              onSubmit: saveFabCredentials,
+              style: {
+                background: PALETTE.well,
+                border: `1px solid ${PALETTE.border}`,
+                borderRadius: "8px",
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              },
+            },
+            h(
+              "div",
+              { style: { fontSize: "11.5px", color: PALETTE.inkSecondary, lineHeight: 1.5 } },
+              t(
+                "填入免费自助申请的 Mouser Search API Key（推荐，mouser.com/api-hub）或 DigiKey OAuth2 凭据，仅存本机 ~/.rwc-fab.env（0600），绝不回显或上传。",
+                "Enter your free self-serve Mouser Search API Key (mouser.com/api-hub) or DigiKey OAuth2 keys. Saved locally in ~/.rwc-fab.env (0600) only."
+              )
+            ),
+            h("input", {
+              type: "password",
+              placeholder: credState.mouser_configured ? t("MOUSER_API_KEY（已保存，输入新值可覆盖）", "MOUSER_API_KEY (saved; enter to replace)") : "MOUSER_API_KEY",
+              value: mouserKeyInput,
+              onChange: e => setMouserKeyInput(e.target.value),
+              style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
+            }),
+            h(
+              "div",
+              { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" } },
+              h("input", {
+                type: "password",
+                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_ID (saved)" : "DIGIKEY_CLIENT_ID (optional)",
+                value: dkIdInput,
+                onChange: e => setDkIdInput(e.target.value),
+                style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
+              }),
+              h("input", {
+                type: "password",
+                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_SECRET (saved)" : "DIGIKEY_CLIENT_SECRET (optional)",
+                value: dkSecInput,
+                onChange: e => setDkSecInput(e.target.value),
+                style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
+              })
+            ),
+            h(
+              "div",
+              { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+              h(
+                "button",
+                {
+                  type: "submit",
+                  disabled: credBusy,
+                  style: { padding: "5px 11px", borderRadius: "5px", border: `1px solid ${PALETTE.orangeBorder}`, background: PALETTE.orangeBg, color: PALETTE.ink, fontFamily: SANS, fontSize: "11px", fontWeight: 600, cursor: "pointer" },
+                },
+                credBusy ? t("保存中...", "Saving...") : t("保存至本地 0600", "Save Locally")
+              ),
+              credState.live_ready &&
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    disabled: credBusy,
+                    onClick: () => { void clearFabCredentials(); },
+                    style: { padding: "5px 10px", borderRadius: "5px", border: `1px solid ${PALETTE.redBorder}`, background: PALETTE.redBg, color: PALETTE.ink, fontFamily: SANS, fontSize: "11px", cursor: "pointer" },
+                  },
+                  t("清除 Key", "Clear")
+                )
+            )
+          ),
 
         camErr &&
           h(
@@ -4311,8 +4480,8 @@ window.__ModuleLoader__.load({
                 "span",
                 { style: { fontFamily: SANS, fontSize: "12px", fontWeight: 700, color: PALETTE.green } },
                 t(
-                  `✓ Node-0 嘉立创制造包就绪（${camPack.report.dfm.component_count} 器件 · ${camPack.report.dfm.gerber_layers.length} 层 Gerber/钻孔 · 0 短路交叉）`,
-                  `✓ Node-0 JLC CAM Ready (${camPack.report.dfm.component_count} parts · ${camPack.report.dfm.gerber_layers.length} layers · 0 crossings)`
+                  `✓ Node-0 嘉立创制造包就绪（${camPack.report.dfm.component_count} 器件 · ${camPack.report.dfm.gerber_layers.length} 层 · ${camPack.report.dfm.jlc_economic_pcba_eligible ? "单面经济贴片就绪" : "双面贴片"}）`,
+                  `✓ Node-0 JLC CAM Ready (${camPack.report.dfm.component_count} parts · ${camPack.report.dfm.gerber_layers.length} layers · ${camPack.report.dfm.jlc_economic_pcba_eligible ? "Economic Top-Only PCBA" : "2-Sided PCBA"})`
                 )
               ),
               h(
@@ -4457,6 +4626,26 @@ window.__ModuleLoader__.load({
                 "div",
                 { style: { color: quoteRes.data.dfm_passed ? PALETTE.green : PALETTE.amber, fontSize: "10px" } },
                 `MODE: ${quoteRes.data.mode} · DFM: ${quoteRes.data.dfm_passed ? "PASS" : "ISSUES"} · ${quoteRes.data.portal_url || quoteRes.data.printer_model || ""}`
+              ),
+            quoteRes.data.adapter === "digikey_mouser" &&
+              h(
+                "div",
+                { style: { display: "flex", flexDirection: "column", gap: "4px", fontSize: "10.5px" } },
+                h(
+                  "div",
+                  { style: { color: quoteRes.data.live_queried ? PALETTE.green : PALETTE.amber } },
+                  quoteRes.data.live_queried
+                    ? t(`实时接口：${quoteRes.data.provider}（真实库存与单价）`, `LIVE API: ${quoteRes.data.provider} (real-time stock & pricing)`)
+                    : t("当前为离线 BOM 校验（点击「配置 Mouser/DigiKey Key」后立刻切换真实实时查价）", "Offline BOM check only — click 'Set Mouser/DigiKey Key' for real-time pricing & stock.")
+                ),
+                Array.isArray(quoteRes.data.results) &&
+                  quoteRes.data.results.map(item =>
+                    h(
+                      "div",
+                      { key: item.mpn, style: { color: PALETTE.inkSecondary } },
+                      `${item.mpn} ×${item.quantity} · ${item.matched ? `SKU ${item.vendor_sku || "--"} · ${t("库存", "Stock")} ${item.in_stock} · $${item.unit_price_usd || "--"}/ea` : t("未匹配", "No match")}`
+                    )
+                  )
               )
           )
       );

@@ -38,6 +38,7 @@ export const RWC_WO_ARUCO_MEASURE_PATH = '/rwc/wo/aruco-measure'
 export const RWC_ARUCO_MAT_PATH = '/rwc/aruco-mat.svg'
 export const RWC_FAB_ADAPTERS_PATH = '/rwc/fab/adapters'
 export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
+export const RWC_FAB_CREDENTIALS_PATH = '/rwc/fab/credentials'
 export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
 export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
@@ -4301,8 +4302,7 @@ export function apply(ctx, config = {}) {
             }
             try {
               const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
-              const safeBody = body.adapter === 'digikey_mouser' ? { ...body, offline: true } : body
-              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', safeBody)
+              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', body)
               sendJson(res, payload?.ok === false ? 400 : 200, payload)
             } catch (err) {
               if (err instanceof HttpRequestError) {
@@ -4315,6 +4315,85 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_FAB_QUOTE_PATH}`,
+    )
+
+    // Owner-only: manage local chmod-0600 ~/.rwc-fab.env credentials for Mouser & DigiKey live pricing (never echoes secrets).
+    const fabEnvPath = (typeof config?.fabEnvPath === 'string' && config.fabEnvPath.trim())
+      ? config.fabEnvPath.trim()
+      : (process.env.RWC_FAB_ENV_PATH || path.join(os.homedir(), '.rwc-fab.env'))
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_CREDENTIALS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            const readFabCredState = () => {
+              const fileVals = readEnvFileSafe(fabEnvPath)
+              const mouser = Boolean((process.env.MOUSER_API_KEY || fileVals.MOUSER_API_KEY || '').trim())
+              const dkId = Boolean((process.env.DIGIKEY_CLIENT_ID || fileVals.DIGIKEY_CLIENT_ID || '').trim())
+              const dkSec = Boolean((process.env.DIGIKEY_CLIENT_SECRET || fileVals.DIGIKEY_CLIENT_SECRET || '').trim())
+              return {
+                ok: true,
+                mouser_configured: mouser,
+                digikey_configured: dkId && dkSec,
+                live_ready: mouser || (dkId && dkSec),
+              }
+            }
+            if (req.method === 'GET' || isHead) {
+              sendJson(res, 200, readFabCredState(), isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              if (body.action === 'clear') {
+                writeEnvFileAtomic(fabEnvPath, {
+                  MOUSER_API_KEY: null,
+                  DIGIKEY_CLIENT_ID: null,
+                  DIGIKEY_CLIENT_SECRET: null,
+                })
+                sendJson(res, 200, readFabCredState())
+                return
+              }
+              const patch = {}
+              for (const [field, envKey] of [
+                ['mouser_api_key', 'MOUSER_API_KEY'],
+                ['digikey_client_id', 'DIGIKEY_CLIENT_ID'],
+                ['digikey_client_secret', 'DIGIKEY_CLIENT_SECRET'],
+              ]) {
+                if (typeof body[field] === 'string' && body[field].trim()) {
+                  const val = body[field].trim()
+                  if (/[\r\n\0\s]/.test(val) || val.length > 256) {
+                    throw new HttpRequestError(400, 'invalid-credential', `${field} must be a single-line token (<= 256 chars)`)
+                  }
+                  patch[envKey] = val
+                }
+              }
+              if (Object.keys(patch).length === 0) {
+                throw new HttpRequestError(400, 'missing-credentials', 'Provide mouser_api_key or digikey_client_id + digikey_client_secret')
+              }
+              writeEnvFileAtomic(fabEnvPath, patch)
+              sendJson(res, 200, readFabCredState())
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'credentials-save-failed', message: 'unable to save parts API credentials' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_FAB_CREDENTIALS_PATH}`,
     )
 
     // Owner-only: compile deterministic Node-0 JLCPCB Gerber/Drill/BOM/CPL/KiCad pack (zero spend).

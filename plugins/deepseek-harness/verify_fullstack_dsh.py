@@ -231,6 +231,7 @@ assert.equal(mod.RWC_WO_ARUCO_MEASURE_PATH, '/rwc/wo/aruco-measure');
 assert.equal(mod.RWC_ARUCO_MAT_PATH, '/rwc/aruco-mat.svg');
 assert.equal(mod.RWC_FAB_ADAPTERS_PATH, '/rwc/fab/adapters');
 assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
+assert.equal(mod.RWC_FAB_CREDENTIALS_PATH, '/rwc/fab/credentials');
 assert.equal(mod.RWC_FAB_ORDER_PACK_PATH, '/rwc/fab/order-pack');
 assert.equal(mod.RWC_FAB_ORDER_PACK_FILE_PATH, '/rwc/fab/order-pack/file');
 assert.equal(mod.RWC_PRINTER_STATUS_PATH, '/rwc/printer/status');
@@ -313,6 +314,7 @@ const mockCtx = {
 
 const testCameraEnvPath = path.join(path.dirname(runtimeDir), 'test_camera.env');
 const testPrinterEnvPath = path.join(path.dirname(runtimeDir), 'test_printer_absent.env');
+const testFabEnvPath = path.join(path.dirname(runtimeDir), 'test_fab.env');
 
 mod.apply(mockCtx, {
   runtimeDir,
@@ -323,6 +325,7 @@ mod.apply(mockCtx, {
   printerBackend: 'mock',
   cameraEnvPath: testCameraEnvPath,
   printerEnvPath: testPrinterEnvPath,
+  fabEnvPath: testFabEnvPath,
 });
 
 assert.equal(promptSections.length, 1);
@@ -342,6 +345,7 @@ for (const expectedPath of [
   '/rwc/aruco-mat.svg',
   '/rwc/fab/adapters',
   '/rwc/fab/quote',
+  '/rwc/fab/credentials',
   '/rwc/fab/order-pack',
   '/rwc/fab/order-pack/file',
   '/rwc/printer/status',
@@ -705,6 +709,22 @@ try {
   assert.equal(camBuild.json.report.dfm.passed, true);
   assert.equal(camBuild.json.report.dfm.same_layer_trace_crossings, 0);
   assert.equal(camBuild.json.report.dfm.component_count, 29);
+  assert.equal(camBuild.json.report.dfm.jlc_economic_pcba_eligible, true);
+
+  // 9c) Owner-only Mouser/DigiKey credentials endpoint (0600 file, never echoes secrets)
+  assert.equal((await reqJson('GET', '/rwc/fab/credentials', { role: null })).status, 401);
+  assert.equal((await reqJson('GET', '/rwc/fab/credentials', { role: 'operator' })).status, 403);
+  const credSave = await reqJson('POST', '/rwc/fab/credentials', {
+    role: 'owner',
+    body: { mouser_api_key: 'test-mouser-secret-token-xyz' },
+  });
+  assert.equal(credSave.status, 200, credSave.text);
+  assert.equal(credSave.json.mouser_configured, true);
+  assert.ok(!credSave.text.includes('test-mouser-secret-token-xyz'), 'API key must never be echoed');
+  assert.equal(fs.statSync(testFabEnvPath).mode & 0o777, 0o600);
+  const credClear = await reqJson('POST', '/rwc/fab/credentials', { role: 'owner', body: { action: 'clear' } });
+  assert.equal(credClear.status, 200);
+  assert.equal(credClear.json.mouser_configured, false);
 
   assert.equal((await reqJson('GET', '/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=../WORLD_STATE.json', { role: 'owner' })).status, 400);
   assert.equal((await reqJson('GET', '/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=gerbers_jlc.zip', { role: 'operator' })).status, 403);

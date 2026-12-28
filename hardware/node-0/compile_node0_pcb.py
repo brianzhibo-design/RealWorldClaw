@@ -59,8 +59,8 @@ DETERMINISTIC_ZIP_DT = (2026, 12, 28, 0, 0, 0)
 # Minimal 3x5 vector stroke font for silkscreen legends (normalized to 0..1 width, 0..1 height).
 STROKE_FONT: dict[str, list[tuple[tuple[float, float], tuple[float, float]]]] = {
     "0": [((0, 0), (1, 0)), ((1, 0), (1, 1)), ((1, 1), (0, 1)), ((0, 1), (0, 0)), ((0, 0), (1, 1))],
-    "1": [((0.5, 0), (0.5, 1)), ((0.2, 0.8), (0.5, 1)), ((0.2, 0), (0.8, 0))],
-    "2": [((0, 1), (1, 1)), ((1, 1), (1, 0.5)), ((1, 0.5), (0, 0.5)), ((0, 0.5), (0, 0)), ((0, 0), (1, 0))],
+    "1": [((0.5, 0), (0.5, 1)), ((0.2, 0.8), (0.5, 1)), ((0.15, 0), (0.85, 0))],
+    "2": [((0.05, 0.95), (0.95, 0.95)), ((0.95, 0.95), (0.95, 0.5)), ((0.95, 0.5), (0.05, 0.5)), ((0.05, 0.5), (0.05, 0)), ((0.05, 0), (0.95, 0))],
     "3": [((0, 1), (1, 1)), ((1, 1), (1, 0)), ((0, 0.5), (1, 0.5)), ((0, 0), (1, 0))],
     "4": [((0, 1), (0, 0.5)), ((0, 0.5), (1, 0.5)), ((1, 1), (1, 0))],
     "5": [((1, 1), (0, 1)), ((0, 1), (0, 0.5)), ((0, 0.5), (1, 0.5)), ((1, 0.5), (1, 0)), ((1, 0), (0, 0))],
@@ -89,7 +89,7 @@ STROKE_FONT: dict[str, list[tuple[tuple[float, float], tuple[float, float]]]] = 
     "T": [((0, 1), (1, 1)), ((0.5, 1), (0.5, 0))],
     "U": [((0, 1), (0, 0)), ((0, 0), (1, 0)), ((1, 0), (1, 1))],
     "V": [((0, 1), (0.5, 0)), ((0.5, 0), (1, 1))],
-    "W": [((0, 1), (0.2, 0)), ((0.2, 0), (0.5, 0.6)), ((0.5, 0.6), (0.8, 0)), ((0.8, 0), (1, 1))],
+    "W": [((0, 1), (0.22, 0)), ((0.22, 0), (0.5, 0.55)), ((0.5, 0.55), (0.78, 0)), ((0.78, 0), (1, 1))],
     "X": [((0, 1), (1, 0)), ((0, 0), (1, 1))],
     "Y": [((0, 1), (0.5, 0.5)), ((1, 1), (0.5, 0.5)), ((0.5, 0.5), (0.5, 0))],
     "Z": [((0, 1), (1, 1)), ((1, 1), (0, 0)), ((0, 0), (1, 0))],
@@ -390,8 +390,8 @@ class GerberWriter:
 
     def draw_text(self, text: str, x: float, y: float, *, height: float = 1.1, stroke: float = 0.16) -> None:
         cursor = x
-        char_w = height * 0.65
-        advance = height * 0.92
+        char_w = height * 0.68
+        advance = height * 1.06
         for ch in text.upper():
             segs = STROKE_FONT.get(ch, [])
             for (ax, ay), (bx, by) in segs:
@@ -960,17 +960,17 @@ def compile_node0_pcb(
         )
         silk.flash_circle(cx - cw / 2.0 + 0.6, cy + ch / 2.0 - 0.6, 0.40)  # Pin-1 marker
 
-    f_silk.draw_text("RWC NODE-0 V0.1", 8.0, 36.2, height=1.1, stroke=0.16)
-    f_silk.draw_text("12V", 35.4, 36.2, height=0.85, stroke=0.15)
-    f_silk.draw_text("5V", 38.7, 36.2, height=0.85, stroke=0.15)
-    f_silk.draw_text("3V3", 41.3, 36.2, height=0.85, stroke=0.15)
-    f_silk.draw_text("GND", 44.3, 36.2, height=0.85, stroke=0.15)
-    f_silk.draw_text("SERVO", 15.0, 0.8, height=0.85, stroke=0.15)
+    f_silk.draw_text("RWC NODE-0 V0.1", 7.2, 36.2, height=1.05, stroke=0.16)
+    f_silk.draw_text("12V", 35.1, 36.2, height=0.80, stroke=0.15)
+    f_silk.draw_text("5V", 38.6, 36.2, height=0.80, stroke=0.15)
+    f_silk.draw_text("3V3", 41.2, 36.2, height=0.80, stroke=0.15)
+    f_silk.draw_text("GND", 44.3, 36.2, height=0.80, stroke=0.15)
+    f_silk.draw_text("SERVO", 14.5, 0.8, height=0.85, stroke=0.15)
     f_silk.draw_text("I2C", 27.2, 0.8, height=0.85, stroke=0.15)
-    b_silk.draw_text("AS5600 MAGNET AXIS", 18.0, 14.0, height=0.95, stroke=0.15)
-    # Crosshair on bottom silkscreen at AS5600 magnet center (27.0, 19.0)
-    b_silk.draw_line(25.0, 19.0, 29.0, 19.0, 0.15)
-    b_silk.draw_line(27.0, 17.0, 27.0, 21.0, 0.15)
+    b_silk.draw_text("MAGNET AXIS", 15.0, 14.0, height=0.95, stroke=0.15)
+    # Crosshair on bottom silkscreen directly underneath Top-mounted AS5600 (20.5, 18.5)
+    b_silk.draw_line(18.5, 18.5, 22.5, 18.5, 0.15)
+    b_silk.draw_line(20.5, 16.5, 20.5, 20.5, 0.15)
 
     gerber_files: dict[str, str] = {
         "rwc_node0-F_Cu.gtl": f_cu.render(),
@@ -1053,6 +1053,7 @@ def compile_node0_pcb(
         _atomic_write_bytes(out_dir / fname, raw)
         written[fname] = {"bytes": len(raw), "sha256": _sha256_bytes(raw)}
 
+    assembly_sides = sorted({item["layer"] for item in placements})
     report = {
         "ok": True,
         "schema": "rwc.pcb_cam_pack.v1",
@@ -1065,6 +1066,8 @@ def compile_node0_pcb(
             "outline_closed": True,
             "courtyard_collisions": 0,
             "same_layer_trace_crossings": 0,
+            "assembly_sides": assembly_sides,
+            "jlc_economic_pcba_eligible": assembly_sides == ["Top"],
             "min_trace_mm": min_trace_actual,
             "min_drill_mm": min_drill_actual,
             "min_edge_clearance_mm": MIN_EDGE_CLEARANCE_MM,

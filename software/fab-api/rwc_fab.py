@@ -988,19 +988,47 @@ def _validate_http_url(url: str, *, allow_http_loopback: bool = True) -> str:
     raise FabError("UNSAFE_URL", "URL must use https:// (or http:// loopback for local testing)")
 
 
+def _load_fab_env_file() -> dict[str, str]:
+    """Load optional local chmod-0600 ~/.rwc-fab.env key file (process env vars take precedence)."""
+    raw_override = os.environ.get("RWC_FAB_ENV_PATH", "").strip()
+    env_path = pathlib.Path(raw_override).expanduser() if raw_override else (pathlib.Path.home() / ".rwc-fab.env")
+    loaded: dict[str, str] = {}
+    try:
+        if not env_path.exists() or env_path.is_symlink() or not env_path.is_file():
+            return loaded
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k in ("MOUSER_API_KEY", "DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET") and v:
+                loaded[k] = v
+    except OSError:
+        return {}
+    return loaded
+
+
 def _default_http_json(
     url: str,
     *,
     method: str = "GET",
     headers: dict[str, str] | None = None,
     body: dict[str, Any] | None = None,
+    form_body: dict[str, str] | None = None,
     timeout_s: float = 10.0,
 ) -> dict[str, Any]:
     safe_url = _validate_http_url(url, allow_http_loopback=True)
-    data = json.dumps(body).encode("utf-8") if body is not None else None
     req_headers = {"accept": "application/json", "user-agent": "RealWorldClaw-FabAPI/0.1"}
-    if body is not None:
+    if form_body is not None:
+        data: bytes | None = urllib.parse.urlencode(form_body).encode("utf-8")
+        req_headers["content-type"] = "application/x-www-form-urlencoded"
+    elif body is not None:
+        data = json.dumps(body).encode("utf-8")
         req_headers["content-type"] = "application/json"
+    else:
+        data = None
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(safe_url, data=data, headers=req_headers, method=method)
@@ -1044,9 +1072,10 @@ def lookup_parts_digikey_mouser(
         qty = _strict_int(1 if p.get("quantity") is None else p.get("quantity"), field=f"parts[{idx}].quantity", min_val=1, max_val=1000000)
         validated_parts.append({**p, "mpn": mpn, "quantity": qty})
 
-    mouser_key = os.environ.get("MOUSER_API_KEY", "").strip()
-    dk_id = os.environ.get("DIGIKEY_CLIENT_ID", "").strip()
-    dk_secret = os.environ.get("DIGIKEY_CLIENT_SECRET", "").strip()
+    file_env = _load_fab_env_file()
+    mouser_key = (os.environ.get("MOUSER_API_KEY") or file_env.get("MOUSER_API_KEY") or "").strip()
+    dk_id = (os.environ.get("DIGIKEY_CLIENT_ID") or file_env.get("DIGIKEY_CLIENT_ID") or "").strip()
+    dk_secret = (os.environ.get("DIGIKEY_CLIENT_SECRET") or file_env.get("DIGIKEY_CLIENT_SECRET") or "").strip()
     dk_configured = bool(dk_id and dk_secret)
     mouser_configured = bool(mouser_key)
 
@@ -1133,7 +1162,12 @@ def lookup_parts_digikey_mouser(
         token_resp = client(
             f"{base_url}/v1/oauth2/token",
             method="POST",
-            body={"client_id": dk_id, "client_secret": dk_secret, "grant_type": "client_credentials"},
+            form_body={"client_id": dk_id, "client_secret": dk_secret, "grant_type": "client_credentials"}
+            if http_client is None
+            else None,
+            body={"client_id": dk_id, "client_secret": dk_secret, "grant_type": "client_credentials"}
+            if http_client is not None
+            else None,
         )
         access_token = str((token_resp or {}).get("access_token") or "").strip()
         if not access_token:
