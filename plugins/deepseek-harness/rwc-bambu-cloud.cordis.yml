@@ -1,0 +1,39 @@
+# RealWorldClaw native Bambu Lab Cloud MQTT overlay for DeepSeek Harness (dsh).
+# Connects over CA-verified TLS MQTT (`cn.mqtt.bambulab.com:8883` or `us.mqtt.bambulab.com:8883`)
+# with zero GUI dependency. Reads credentials strictly from env vars or chmod 600 ~/.rwc-bambu-cloud.env.
+- insert:
+    - id: rwc-soul-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_soul
+        transport: stdio
+        command: python3
+        args:
+          - software/soul-runtime/rwc_soul_mcp.py
+        cwd: !!js process.cwd()
+        env:
+          RWC_RUNTIME_DIR: !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+    - id: rwc-print-bambu-cloud-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: rwc_print
+        transport: stdio
+        command: python3
+        args:
+          - software/organ-loop/printer_bridge.py
+          - --mcp
+          - --backend
+          - bambu-cloud
+          - --bambu-live
+          - --mode
+          - dry-run
+          - --soul-root
+          - !!js >-
+            process.env.RWC_RUNTIME_DIR?.trim() || process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), 'rwc-runtime')
+        cwd: !!js process.cwd()
+        env:
+          RWC_BAMBU_REGION: !!js process.env.RWC_BAMBU_REGION?.trim() || 'cn'
+          RWC_BAMBU_CLOUD_UID: !!js process.env.RWC_BAMBU_CLOUD_UID?.trim() || ''
+          RWC_BAMBU_CLOUD_TOKEN: !!js process.env.RWC_BAMBU_CLOUD_TOKEN?.trim() || ''
+          RWC_BAMBU_SERIAL: !!js process.env.RWC_BAMBU_SERIAL?.trim() || ''

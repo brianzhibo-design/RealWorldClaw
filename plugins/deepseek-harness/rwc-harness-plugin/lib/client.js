@@ -18,6 +18,9 @@ window.__ModuleLoader__.load({
     const RWC_WO_ISSUE_LINK_ROUTE = "rwc/wo/issue-link";
     const RWC_FAB_ADAPTERS_ROUTE = "rwc/fab/adapters";
     const RWC_FAB_QUOTE_ROUTE = "rwc/fab/quote";
+    const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
+    const RWC_PRINTER_COMMAND_ROUTE = "rwc/printer/command";
+    const RWC_PRINTER_SLICE_ROUTE = "rwc/printer/slice";
     const RWC_ARUCO_MAT_ROUTE = "/rwc/aruco-mat.svg";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
@@ -2814,6 +2817,303 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function NativePrinterControlSection({ compact }) {
+      const [statusState, setStatusState] = react.useState({ loading: false, data: null, error: null });
+      const [busyAction, setBusyAction] = react.useState(null);
+      const [cmdReceipt, setCmdReceipt] = react.useState(null);
+      const [cmdError, setCmdError] = react.useState(null);
+      const [sliceReceipt, setSliceReceipt] = react.useState(null);
+
+      const pollPrinter = react.useCallback(() => {
+        setStatusState(prev => Object.assign({}, prev, { loading: true, error: null }));
+        fetch(RWC_PRINTER_STATUS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(async r => {
+            const payload = await r.json().catch(() => ({ ok: false, message: `HTTP ${r.status}` }));
+            if (!r.ok) throw new Error(payload.message || payload.code || `HTTP ${r.status}`);
+            return payload;
+          })
+          .then(data => setStatusState({ loading: false, data, error: null }))
+          .catch(err => setStatusState({ loading: false, data: null, error: (err && err.message) ? String(err.message) : "Printer poll failed" }));
+      }, []);
+
+      react.useEffect(() => {
+        pollPrinter();
+      }, [pollPrinter]);
+
+      async function runCommand(action) {
+        setBusyAction(action);
+        setCmdError(null);
+        try {
+          const res = await postJsonAction(RWC_PRINTER_COMMAND_ROUTE, { action });
+          setCmdReceipt(res);
+          pollPrinter();
+        } catch (err) {
+          setCmdError(err && err.message ? String(err.message) : `Command ${action} failed`);
+        } finally {
+          setBusyAction(null);
+        }
+      }
+
+      async function runSlicePreflight() {
+        setBusyAction("slice");
+        setCmdError(null);
+        try {
+          const res = await postJsonAction(RWC_PRINTER_SLICE_ROUTE, { preset: "so101_fit_coupon", material: "PLA" });
+          setSliceReceipt(res);
+        } catch (err) {
+          setCmdError(err && err.message ? String(err.message) : "Headless slice failed");
+        } finally {
+          setBusyAction(null);
+        }
+      }
+
+      const d = statusState.data;
+      const liveConnected = Boolean(d && d.physical_printer_connected === true);
+      const backendLabel = d && d.backend ? String(d.backend).toUpperCase() : "CONNECTING";
+      const gcodeState = d && d.gcode_state ? String(d.gcode_state).toUpperCase() : "STANDBY";
+      const nozText = d && d.nozzle_temp_c != null ? `${d.nozzle_temp_c}/${d.nozzle_target_c ?? 0}°C` : "--";
+      const bedText = d && d.bed_temp_c != null ? `${d.bed_temp_c}/${d.bed_target_c ?? 0}°C` : "--";
+      const chbText = d && d.chamber_temp_c != null ? `${d.chamber_temp_c}°C` : "--";
+      const lightText = d && d.chamber_light_mode ? String(d.chamber_light_mode).toUpperCase() : "UNKNOWN";
+      const amsCount = d && Array.isArray(d.ams_slots) ? d.ams_slots.length : 0;
+
+      return h(
+        SectionCard,
+        {
+          eyebrow: "NATIVE PROTOCOL TRANSPORT (ZERO GUI)",
+          title: "Native Bambu Fabricator (rwc_print)",
+          compact,
+          accentBorder: liveConnected ? PALETTE.greenBorder : PALETTE.border,
+          right: h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h(Pill, {
+              text: liveConnected ? `${backendLabel} · LIVE MQTT` : `${backendLabel} · STANDBY`,
+              color: liveConnected ? PALETTE.green : PALETTE.amber,
+              bg: liveConnected ? PALETTE.greenBg : PALETTE.amberBg,
+              border: liveConnected ? PALETTE.greenBorder : PALETTE.amberBorder,
+            }),
+            h(
+              "button",
+              {
+                type: "button",
+                disabled: statusState.loading,
+                onClick: pollPrinter,
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.border}`,
+                  background: PALETTE.well,
+                  color: PALETTE.inkSecondary,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  cursor: statusState.loading ? "wait" : "pointer",
+                },
+              },
+              statusState.loading ? "POLLING..." : "POLL MQTT"
+            )
+          ),
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "grid",
+              gridTemplateColumns: compact ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
+              gap: "8px",
+            },
+          },
+          h(InterlockTile, {
+            compact,
+            label: "PRINTER & STATE",
+            value: d && d.printer_name ? `${d.printer_name} · ${gcodeState}` : gcodeState,
+            detail: d && d.mqtt_endpoint ? d.mqtt_endpoint : (d && d.live_transport_status) || "Native rwc_print MCP",
+            statusColor: liveConnected ? PALETTE.green : PALETTE.inkSecondary,
+            statusBg: liveConnected ? PALETTE.greenBg : PALETTE.well,
+            statusBorder: PALETTE.borderSoft,
+          }),
+          h(InterlockTile, {
+            compact,
+            label: "THERMALS (LIVE)",
+            value: `N ${nozText} · B ${bedText}`,
+            detail: `CHAMBER ${chbText} · PROGRESS ${d && d.mc_percent != null ? `${d.mc_percent}%` : (d && d.progress_pct != null ? `${d.progress_pct}%` : "--")}`,
+            statusColor: PALETTE.ink,
+            statusBg: PALETTE.well,
+            statusBorder: PALETTE.borderSoft,
+          }),
+          h(InterlockTile, {
+            compact,
+            label: "CHAMBER LED & AMS",
+            value: `LED ${lightText}`,
+            detail: `AMS SLOTS: ${amsCount} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
+            statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
+            statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
+            statusBorder: PALETTE.borderSoft,
+          }),
+          h(InterlockTile, {
+            compact,
+            label: "CLI SLICER ENGINE",
+            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? "HEADLESS READY" : "STANDBY",
+            detail: `BambuCLI: ${d && d.bambu_cli_slicer_available ? "YES" : "NO"} · Prusa: ${d && d.prusaslicer_available ? "YES" : "NO"}`,
+            statusColor: PALETTE.green,
+            statusBg: PALETTE.well,
+            statusBorder: PALETTE.borderSoft,
+          })
+        ),
+        h(
+          "div",
+          { style: { display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "2px" } },
+          h(
+            "button",
+            {
+              type: "button",
+              disabled: busyAction !== null,
+              onClick: () => runCommand("chamber_light_toggle"),
+              "data-rwc-action": "printer-led-toggle",
+              style: {
+                padding: "6px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.orangeBorder}`,
+                background: PALETTE.orangeBg,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                cursor: busyAction ? "wait" : "pointer",
+              },
+            },
+            busyAction === "chamber_light_toggle" ? "SENDING MQTT..." : "TOGGLE CHAMBER LED (0-HEAT)"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              disabled: busyAction !== null,
+              onClick: runSlicePreflight,
+              "data-rwc-action": "printer-slice-preflight",
+              style: {
+                padding: "6px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.border}`,
+                background: PALETTE.well,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                cursor: busyAction ? "wait" : "pointer",
+              },
+            },
+            busyAction === "slice" ? "SLICING..." : "SLICE FIT COUPON (HEADLESS CLI)"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              disabled: busyAction !== null,
+              onClick: () => runCommand("stop"),
+              "data-rwc-action": "printer-stop",
+              style: {
+                padding: "6px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.redBorder}`,
+                background: PALETTE.redBg,
+                color: "#FCA5A5",
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                cursor: busyAction ? "wait" : "pointer",
+              },
+            },
+            busyAction === "stop" ? "STOPPING..." : "PRINTER STOP"
+          )
+        ),
+        !liveConnected &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10px",
+                color: PALETTE.inkMuted,
+                background: PALETTE.well,
+                border: `1px solid ${PALETTE.borderSoft}`,
+                borderRadius: "6px",
+                padding: "7px 10px",
+                lineHeight: 1.5,
+              },
+            },
+            "Native setup: run `python3 software/organ-loop/bambu_cloud_login.py --region cn` for cross-LAN Bambu Cloud TLS MQTT, or configure `~/.rwc-printer.env` for LAN+Dev Mode."
+          ),
+        statusState.error &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: "#FCA5A5",
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "7px 10px",
+              },
+            },
+            `PRINTER POLL ERROR: ${statusState.error}`
+          ),
+        cmdError &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: "#FCA5A5",
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "7px 10px",
+              },
+            },
+            `COMMAND ERROR: ${cmdError}`
+          ),
+        cmdReceipt &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: cmdReceipt.ok ? "#86EFAC" : "#FDE68A",
+                background: cmdReceipt.ok ? PALETTE.greenBg : PALETTE.amberBg,
+                border: `1px solid ${cmdReceipt.ok ? PALETTE.greenBorder : PALETTE.amberBorder}`,
+                borderRadius: "6px",
+                padding: "8px 10px",
+                lineHeight: 1.45,
+              },
+            },
+            `${cmdReceipt.ok ? "✓" : "!"} ${String(cmdReceipt.action || "command").toUpperCase()} · ${cmdReceipt.executed_live ? "LIVE MQTT" : "DRY-RUN"} · LED ${String(cmdReceipt.chamber_light_before || "--").toUpperCase()} -> ${String(cmdReceipt.chamber_light_after || "--").toUpperCase()}${cmdReceipt.firmware_rejected ? ` · FIRMWARE REJECTED (err_code=${cmdReceipt.err_code})` : ""}`
+          ),
+        sliceReceipt &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: "#86EFAC",
+                background: PALETTE.greenBg,
+                border: `1px solid ${PALETTE.greenBorder}`,
+                borderRadius: "6px",
+                padding: "8px 10px",
+                lineHeight: 1.45,
+              },
+            },
+            `✓ SLICED ${sliceReceipt.preset} (${sliceReceipt.slicer}) · ${sliceReceipt.filament_mass_g}g · ${sliceReceipt.print_time_min} min · SUPPORTS=${sliceReceipt.support_blocks} · WATERTIGHT=${sliceReceipt.stl && sliceReceipt.stl.is_watertight ? "YES" : "NO"}`
+          )
+      );
+    }
+
     const FAB_WORKBENCH_PRESETS = [
       {
         id: "node0_pcb",
@@ -3855,6 +4155,9 @@ window.__ModuleLoader__.load({
             )
           ),
 
+          // Section 3a: Native Bambu Fabricator (Zero-GUI TLS MQTT + Headless CLI Slicer)
+          h(NativePrinterControlSection, { compact }),
+
           // Section 3b: Cross-LAN rwc-edge UNS Relay & 5-Mode World-Factory Workbench
           h(EdgeAndFabWorkbenchSection, { compact }),
 
@@ -3988,7 +4291,7 @@ window.__ModuleLoader__.load({
 
       return h(
         "div",
-        { style: { display: "contents" } },
+        { "data-rwc-hero": hero ? "true" : undefined, style: { display: "contents" } },
         hero &&
           h(
             "div",
@@ -4376,6 +4679,15 @@ body[data-ds-light-theme],
   --dsw-alias-state-business-tertiary: rgba(255, 84, 22, 0.16) !important;
   --dsw-alias-label-primary-bluish: #FF6B35 !important;
   --dsw-alias-link: #FF6B35 !important;
+}
+[data-rwc-hero="true"] h1,
+[data-rwc-hero="true"] h2,
+[data-rwc-hero="true"] [class*="headline"],
+[data-rwc-hero="true"] [class*="Headline"],
+[data-rwc-hero="true"] [class*="hero"] {
+  --dsw-alias-label-primary: #F4F1EA !important;
+  --dsw-alias-label-secondary: #B8BEC8 !important;
+  color: #F4F1EA !important;
 }
 `,
       },
