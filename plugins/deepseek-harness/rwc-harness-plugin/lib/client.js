@@ -11,10 +11,14 @@ window.__ModuleLoader__.load({
     const RWC_TAB_ID = "@realworldclaw/dsh-plugin-rwc";
     const RWC_TAB_KIND = "rwc-control";
     const RWC_STATUS_ROUTE = "rwc/status";
+    const RWC_EDGE_ROUTE = "rwc/edge";
     const RWC_ESTOP_ROUTE = "rwc/estop";
     const RWC_SETTLE_METROLOGY_ROUTE = "rwc/settle-metrology";
     const RWC_MEMORY_ROUTE = "rwc/memory";
     const RWC_WO_ISSUE_LINK_ROUTE = "rwc/wo/issue-link";
+    const RWC_FAB_ADAPTERS_ROUTE = "rwc/fab/adapters";
+    const RWC_FAB_QUOTE_ROUTE = "rwc/fab/quote";
+    const RWC_ARUCO_MAT_ROUTE = "/rwc/aruco-mat.svg";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const POLL_INTERVAL_MS = 30000;
@@ -2810,6 +2814,345 @@ window.__ModuleLoader__.load({
       );
     }
 
+    const FAB_WORKBENCH_PRESETS = [
+      {
+        id: "node0_pcb",
+        label: "QUOTE NODE-0 PCB (JLC)",
+        payload: {
+          adapter: "jlc_ecosystem",
+          process: "pcb_smt",
+          layers: 2,
+          width_mm: 54,
+          height_mm: 38,
+          min_trace_mm: 0.15,
+          min_drill_mm: 0.3,
+          quantity: 5,
+          bom: [
+            { designator: "U1", comment: "ESP32-S3", lcsc_part: "C2913202" },
+            { designator: "U2", comment: "INA219", lcsc_part: "C87469" },
+            { designator: "U3", comment: "AS5600", lcsc_part: "C131797" },
+            { designator: "U4", comment: "CH224K", lcsc_part: "C970725" },
+            { designator: "U5", comment: "MP1584EN", lcsc_part: "C14259" },
+            { designator: "U6", comment: "SN74LVC1G125", lcsc_part: "C7828" },
+          ],
+        },
+      },
+      {
+        id: "node0_shell",
+        label: "QUOTE NODE-0 SHELL (P2S)",
+        payload: {
+          adapter: "bambu_local",
+          printer_model: "Bambu Lab P2S",
+          material: "PLA",
+          dimensions_mm: [64, 46, 28],
+          estimated_mass_g: 24.5,
+          quantity: 1,
+        },
+      },
+      {
+        id: "china_us_kit",
+        label: "PLAN CHINA->US KIT (HUB)",
+        payload: {
+          adapter: "consolidation_hub",
+          hub_provider: "xelectbuy_cn_hub",
+          destination_country: "US",
+          sub_orders: [
+            { name: "Node-0 PCB+SMT (5pcs)", supplier: "jlc_ecosystem", mass_g: 95, has_rf: true, hs_code: "8534.00" },
+            { name: "Node-0 SLA Shell", supplier: "jlc_ecosystem", mass_g: 45, hs_code: "3926.90" },
+            { name: "STS3215 Bus Servo", supplier: "1688_fa", mass_g: 78, has_magnet: true, hs_code: "8501.10" },
+            { name: "M2.5 Inserts + 608 Bearing", supplier: "jlcfa", mass_g: 65, hs_code: "7318.15" },
+            { name: "2S Bench LiPo", supplier: "1688_battery", mass_g: 55, has_battery: true, hs_code: "8507.60" },
+          ],
+        },
+      },
+    ];
+
+    function EdgeAndFabWorkbenchSection({ compact }) {
+      const [edgeState, setEdgeState] = react.useState({ loading: false, data: null, error: null });
+      const [adapters, setAdapters] = react.useState([]);
+      const [quoteBusy, setQuoteBusy] = react.useState(null);
+      const [quoteRes, setQuoteRes] = react.useState(null);
+      const [quoteErr, setQuoteErr] = react.useState(null);
+
+      const loadEdgeAndAdapters = react.useCallback(() => {
+        setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
+        fetch(RWC_EDGE_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => setEdgeState({ loading: false, data, error: null }))
+          .catch(err => setEdgeState({ loading: false, data: null, error: (err && err.message) ? String(err.message) : "Edge check failed" }));
+
+        fetch(RWC_FAB_ADAPTERS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => {
+            if (data && Array.isArray(data.adapters)) setAdapters(data.adapters);
+          })
+          .catch(() => {});
+      }, []);
+
+      react.useEffect(() => {
+        loadEdgeAndAdapters();
+      }, [loadEdgeAndAdapters]);
+
+      async function runPreset(preset) {
+        setQuoteBusy(preset.id);
+        setQuoteErr(null);
+        try {
+          const res = await postJsonAction(RWC_FAB_QUOTE_ROUTE, preset.payload);
+          setQuoteRes({ preset: preset.label, data: res });
+        } catch (err) {
+          setQuoteErr(err && err.message ? String(err.message) : "Quote failed");
+        } finally {
+          setQuoteBusy(null);
+        }
+      }
+
+      const edgeConfigured = Boolean(edgeState.data && edgeState.data.configured);
+      const edgeSnap = edgeConfigured && edgeState.data.edge ? edgeState.data.edge : null;
+
+      return h(
+        SectionCard,
+        {
+          eyebrow: "CROSS-LAN TELEMETRY & WORLD-FACTORY API",
+          title: "Edge UNS Relay & 5-Mode Fab Workbench",
+          compact,
+          right: h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h(
+              "a",
+              {
+                href: RWC_ARUCO_MAT_ROUTE,
+                target: "_blank",
+                rel: "noreferrer",
+                "data-rwc-action": "print-aruco-mat",
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.orangeBorder}`,
+                  background: PALETTE.orangeBg,
+                  color: PALETTE.ink,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  textDecoration: "none",
+                },
+              },
+              "PRINT A4 MAT"
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                onClick: loadEdgeAndAdapters,
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.border}`,
+                  background: PALETTE.well,
+                  color: PALETTE.inkSecondary,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                },
+              },
+              edgeState.loading ? "SYNCING..." : "REFRESH"
+            )
+          ),
+        },
+        // Cross-LAN rwc-edge UNS strip
+        h(
+          "div",
+          {
+            "data-rwc-edge-strip": "true",
+            style: {
+              background: PALETTE.well,
+              border: `1px solid ${edgeConfigured ? (edgeSnap && edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.borderSoft}`,
+              borderRadius: "8px",
+              padding: "9px 11px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "div",
+            { style: { display: "flex", flexDirection: "column", gap: "3px", minWidth: 0 } },
+            h(
+              "span",
+              { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted, letterSpacing: "0.09em" } },
+              "RWC-EDGE UNS RELAY"
+            ),
+            h(
+              "span",
+              { style: { fontFamily: MONO, fontSize: "11px", color: PALETTE.ink, fontWeight: 600, overflowWrap: "anywhere" } },
+              edgeSnap
+                ? `${edgeSnap.prefix} · ${edgeSnap.topic_count} TOPICS · DEVICES: ${(edgeSnap.devices || []).join(", ") || "NONE"}`
+                : edgeState.error
+                  ? `EDGE ERROR: ${edgeState.error}`
+                  : "STANDBY · SET RWC_EDGE_URL + RWC_EDGE_TOKEN FOR CROSS-LAN PRINTER TELEMETRY"
+            )
+          ),
+          h(Pill, {
+            text: edgeSnap ? (edgeSnap.any_stale ? "STALE TTL" : "LIVE UNS") : "LOCAL / STANDBY",
+            color: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amber : PALETTE.green) : PALETTE.inkSecondary,
+            bg: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBg : PALETTE.greenBg) : PALETTE.surface,
+            border: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.border,
+          })
+        ),
+
+        // 5-mode execution adapters grid
+        adapters.length > 0 &&
+          h(
+            "div",
+            {
+              "data-rwc-fab-adapters": "true",
+              style: {
+                display: "grid",
+                gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(175px, 1fr))",
+                gap: "7px",
+              },
+            },
+            ...adapters.map(ad =>
+              h(
+                "div",
+                {
+                  key: ad.id,
+                  style: {
+                    background: PALETTE.well,
+                    border: `1px solid ${PALETTE.borderSoft}`,
+                    borderRadius: "7px",
+                    padding: "8px 9px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                    minWidth: 0,
+                  },
+                },
+                h(
+                  "div",
+                  { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" } },
+                  h(
+                    "span",
+                    { style: { fontFamily: MONO, fontSize: "11px", fontWeight: 700, color: PALETTE.ink } },
+                    ad.id
+                  ),
+                  h(Pill, {
+                    text: ad.mode,
+                    color: ad.mode === "LOCAL_EDGE" ? PALETTE.green : PALETTE.orangeGlow,
+                    bg: ad.mode === "LOCAL_EDGE" ? PALETTE.greenBg : PALETTE.orangeBg,
+                    border: ad.mode === "LOCAL_EDGE" ? PALETTE.greenBorder : PALETTE.orangeBorder,
+                  })
+                ),
+                h(
+                  "span",
+                  { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
+                  `${ad.executor_tier} · ${Array.isArray(ad.capabilities) ? ad.capabilities.length : 0} CAPS`
+                )
+              )
+            )
+          ),
+
+        // Interactive zero-spend quote preset bar
+        h(
+          "div",
+          { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
+          ...FAB_WORKBENCH_PRESETS.map(preset =>
+            h(
+              "button",
+              {
+                key: preset.id,
+                type: "button",
+                disabled: quoteBusy !== null,
+                "data-rwc-fab-preset": preset.id,
+                onClick: () => { void runPreset(preset); },
+                style: {
+                  padding: "5px 9px",
+                  borderRadius: "5px",
+                  border: `1px solid ${PALETTE.orangeBorder}`,
+                  background: quoteBusy === preset.id ? PALETTE.orange : PALETTE.orangeBg,
+                  color: PALETTE.ink,
+                  fontFamily: MONO,
+                  fontSize: "10px",
+                  fontWeight: 700,
+                  letterSpacing: "0.04em",
+                  cursor: quoteBusy !== null ? "wait" : "pointer",
+                },
+              },
+              quoteBusy === preset.id ? "RUNNING..." : preset.label
+            )
+          )
+        ),
+
+        quoteErr &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.red,
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "7px 9px",
+              },
+            },
+            `QUOTE ERROR: ${quoteErr}`
+          ),
+
+        quoteRes &&
+          h(
+            "div",
+            {
+              "data-rwc-fab-quote-result": "true",
+              style: {
+                background: PALETTE.canvas,
+                border: `1px solid ${PALETTE.greenBorder}`,
+                borderRadius: "8px",
+                padding: "9px 11px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "5px",
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.inkSecondary,
+              },
+            },
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h("span", { style: { color: PALETTE.green, fontWeight: 700 } }, `✓ ${quoteRes.preset}`),
+              h(
+                "span",
+                { style: { color: PALETTE.orangeGlow, fontWeight: 700 } },
+                quoteRes.data.estimated_total_usd
+                  ? `EST $${quoteRes.data.estimated_total_usd} USD`
+                  : quoteRes.data.estimated_cost_usd
+                    ? `MAT $${quoteRes.data.estimated_cost_usd} USD (EXTERNAL $0.00)`
+                    : quoteRes.data.cost_summary_usd
+                      ? `TOTAL $${quoteRes.data.cost_summary_usd.total_consolidated} · SAVES $${quoteRes.data.cost_summary_usd.estimated_savings}`
+                      : "OK"
+              )
+            ),
+            quoteRes.data.parcel_splits &&
+              h(
+                "div",
+                { style: { color: PALETTE.inkMuted, fontSize: "10px" } },
+                `HAZMAT LANES (${quoteRes.data.parcel_splits.length}): ${quoteRes.data.parcel_splits.map(p => p.shipping_channel).join(" · ")}`
+              ),
+            typeof quoteRes.data.dfm_passed === "boolean" &&
+              h(
+                "div",
+                { style: { color: quoteRes.data.dfm_passed ? PALETTE.green : PALETTE.amber, fontSize: "10px" } },
+                `MODE: ${quoteRes.data.mode} · DFM: ${quoteRes.data.dfm_passed ? "PASS" : "ISSUES"} · ${quoteRes.data.portal_url || quoteRes.data.printer_model || ""}`
+              )
+          )
+      );
+    }
+
     function RwcControlSurface({ mode = "full" }) {
       const compact = mode === "compact";
       const snap = useRwcStatus();
@@ -3510,6 +3853,9 @@ window.__ModuleLoader__.load({
                 )
             )
           ),
+
+          // Section 3b: Cross-LAN rwc-edge UNS Relay & 5-Mode World-Factory Workbench
+          h(EdgeAndFabWorkbenchSection, { compact }),
 
           // Section 4: Live Searchable Proven Memory M2 ledger
           h(MemoryLedgerSection, {

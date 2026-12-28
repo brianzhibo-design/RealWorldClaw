@@ -23,10 +23,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 FAB_DIR = REPO_ROOT / "software" / "fab-api"
 SOUL_DIR = REPO_ROOT / "software" / "soul-runtime"
-for _p in (FAB_DIR, SOUL_DIR):
+for _p in (HERE, FAB_DIR, SOUL_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+import compile_node0_enclosure as node0_cad  # noqa: E402
 import rwc_fab as fab  # noqa: E402
 import rwc_metrology as metrology  # noqa: E402
 
@@ -114,6 +115,18 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
     )
     assert comp["calibrated"] is True and abs(comp["compensated_cad_mm"] - 6.38) < 1e-6, comp
 
+    # 1b) Compile real watertight binary STL + 3MF enclosure using live PRINTER_CALIBRATION.json
+    cad_report = node0_cad.compile_node0_enclosure(
+        root / "CAD_OUT",
+        calibration_file=root / "PRINTER_CALIBRATION.json",
+        printer_model=enc["printer_model"],
+        material=enc["material"],
+    )
+    assert cad_report["ok"] is True and cad_report["mesh"]["watertight"] is True, cad_report
+    assert cad_report["calibration"]["calibrated"] is True, cad_report
+    assert (root / "CAD_OUT" / "rwc_node0_enclosure.stl").is_file()
+    assert (root / "CAD_OUT" / "rwc_node0_enclosure.3mf").is_file()
+
     # 2) ORDER_PACK: JLC PCB/SMT DFM + BOM/CPL CSV + SHA-256 manifest + linked H0 checkout WO
     pcb = spec["controller_pcb"]
     jlc_pack = fab.create_jlc_order_pack(pcb, root, order_id=pcb["order_id"], emit_checkout_wo=True)
@@ -180,6 +193,9 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
             "dfm_passed": bambu_q["dfm_passed"],
             "estimated_cost_usd": bambu_q["estimated_cost_usd"],
             "compensated_pilot_hole_mm": comp["compensated_cad_mm"],
+            "watertight_mesh_triangles": cad_report["mesh"]["triangle_count"],
+            "stl_bytes": cad_report["artifacts"]["stl"]["bytes"],
+            "3mf_bytes": cad_report["artifacts"]["3mf"]["bytes"],
         },
         "jlc_order_pack": {
             "order_id": jlc_pack["order_id"],

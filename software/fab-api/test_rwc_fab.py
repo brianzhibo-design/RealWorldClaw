@@ -20,6 +20,7 @@ for _p in (HERE, SOUL_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+import rwc_aruco_bridge as aruco_bridge  # noqa: E402
 import rwc_fab as fab  # noqa: E402
 import rwc_soul as soul  # noqa: E402
 
@@ -328,6 +329,28 @@ class TestRwcFabApi(unittest.TestCase):
             self.assertIsNotNone(plan["hub_qc_work_order"])
             self.assertEqual(plan["hub_qc_work_order"]["executor_tier"], "H1_trusted")
 
+    def test_aruco_mat_svg_and_bridge(self) -> None:
+        svg = aruco_bridge.generate_a4_mat_svg()
+        self.assertIn('width="210mm" height="297mm"', svg)
+        for mid in range(4):
+            self.assertIn(f'data-marker-id="{mid}"', svg)
+        cmp_res = aruco_bridge.evaluate_cv_against_criteria(
+            [22.38, 32.18, 5.8],
+            {
+                "overall_x_width_mm": {"pass_range_mm": [22.15, 22.65]},
+                "overall_y_length_mm": {"pass_range_mm": [31.95, 32.45]},
+            },
+        )
+        self.assertTrue(cmp_res["all_matched_in_range"])
+        self.assertEqual(len(cmp_res["matched_fields"]), 2)
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "mat.jpg"
+            p.write_bytes(b"\xff\xd8\xff\xe0TEST\xff\xd9")
+            with self.assertRaises(ValueError):
+                aruco_bridge.measure_work_order_photo(p, ruler_verified_mm=95.0)
+            res = aruco_bridge.measure_work_order_photo(p, ruler_verified_mm=100.0)
+            self.assertTrue(res["ok"])
+
     def test_mcp_stdio_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
@@ -372,7 +395,7 @@ class TestRwcFabApi(unittest.TestCase):
             responses = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip()]
             self.assertEqual(len(responses), 6)
             self.assertEqual(responses[0]["result"]["serverInfo"]["name"], "rwc-fab")
-            self.assertEqual(len(responses[1]["result"]["tools"]), 8)
+            self.assertEqual(len(responses[1]["result"]["tools"]), 9)
             adapters_payload = json.loads(responses[2]["result"]["content"][0]["text"])
             self.assertEqual(len(adapters_payload["adapters"]), 5)
             dfm_payload = json.loads(responses[3]["result"]["content"][0]["text"])

@@ -10,6 +10,7 @@ import {
   realpathSync,
   renameSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -27,6 +28,10 @@ export const RWC_MEMORY_PATH = '/rwc/memory'
 export const RWC_WO_ISSUE_LINK_PATH = '/rwc/wo/issue-link'
 export const RWC_WO_PAGE_PATH = '/rwc/wo'
 export const RWC_WO_SUBMIT_PATH = '/rwc/wo/submit'
+export const RWC_WO_ARUCO_MEASURE_PATH = '/rwc/wo/aruco-measure'
+export const RWC_ARUCO_MAT_PATH = '/rwc/aruco-mat.svg'
+export const RWC_FAB_ADAPTERS_PATH = '/rwc/fab/adapters'
+export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 export const RWC_FAVICON_PATH = '/favicon.svg'
@@ -193,6 +198,75 @@ function resolvePrinterBridgeScript(config) {
   const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/organ-loop/printer_bridge.py')
   if (existsSync(repoCandidate)) return repoCandidate
   return ''
+}
+
+function resolveFabMcpScript(config) {
+  const raw = (config?.fabMcpScript || process.env.RWC_FAB_MCP_SCRIPT || '').trim()
+  if (raw) return raw
+  const soulScript = resolveSoulScript(config)
+  if (soulScript) {
+    const siblingRepoCandidate = path.resolve(path.dirname(soulScript), '../fab-api/rwc_fab_mcp.py')
+    if (existsSync(siblingRepoCandidate)) return siblingRepoCandidate
+  }
+  const cwdCandidate = path.resolve(process.cwd(), 'software/fab-api/rwc_fab_mcp.py')
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/fab-api/rwc_fab_mcp.py')
+  if (existsSync(repoCandidate)) return repoCandidate
+  return ''
+}
+
+function resolveArucoBridgeScript(config) {
+  const raw = (config?.arucoBridgeScript || process.env.RWC_ARUCO_BRIDGE_SCRIPT || '').trim()
+  if (raw) return raw
+  const fabMcp = resolveFabMcpScript(config)
+  if (fabMcp) {
+    const sibling = path.resolve(path.dirname(fabMcp), 'rwc_aruco_bridge.py')
+    if (existsSync(sibling)) return sibling
+  }
+  const cwdCandidate = path.resolve(process.cwd(), 'software/fab-api/rwc_aruco_bridge.py')
+  if (existsSync(cwdCandidate)) return cwdCandidate
+  const repoCandidate = path.resolve(PLUGIN_LIB_DIR, '../../../../software/fab-api/rwc_aruco_bridge.py')
+  if (existsSync(repoCandidate)) return repoCandidate
+  return ''
+}
+
+let cachedArucoMatSvg = null
+
+function getArucoMatSvg(arucoBridgeScript) {
+  if (cachedArucoMatSvg) return cachedArucoMatSvg
+  if (!arucoBridgeScript || !existsSync(arucoBridgeScript)) {
+    return null
+  }
+  try {
+    const out = execFileSync('python3', ['-B', arucoBridgeScript], {
+      encoding: 'utf8',
+      timeout: 5000,
+      maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+    if (out.includes('<svg') && out.includes('210mm')) {
+      cachedArucoMatSvg = out
+      return out
+    }
+  } catch {
+    // Graceful null fallback
+  }
+  return null
+}
+
+function invokeFabMcpTool(fabMcpScript, runtimeDir, toolName, toolArgs = {}) {
+  if (!fabMcpScript || !existsSync(fabMcpScript)) {
+    throw new HttpRequestError(503, 'fab-mcp-unavailable', 'rwc_fab_mcp.py is unavailable')
+  }
+  const args = ['-B', fabMcpScript]
+  if (runtimeDir && existsSync(runtimeDir)) {
+    args.push('--root', runtimeDir)
+  }
+  const res = invokeSafeMcpStopHook('python3', args, toolName, toolArgs, 'fab_mcp')
+  if (!res.invoked || !res.receipt) {
+    throw new HttpRequestError(502, 'fab-mcp-failed', `Failed to execute ${toolName}`)
+  }
+  return res.receipt
 }
 
 function resolvePilotBin(config) {
@@ -1883,6 +1957,9 @@ function renderMobileWorkOrderHtml({ woId, woDoc, token, nonce, expiresAt }) {
     <div class="eyebrow">STEP 1 · WRITE THIS CHALLENGE NONCE ON PAPER NEXT TO PART</div>
     <div class="nonce-code">${escapeHtml(nonce)}</div>
     <div class="meta">Every submitted photo must show this code beside the physical part or caliper display.</div>
+    <div style="margin-top:10px;">
+      <a href="/rwc/aruco-mat.svg" target="_blank" rel="noreferrer" style="display:inline-block;padding:6px 12px;border-radius:6px;border:1px solid rgba(255,84,22,0.5);background:#171B20;color:#FF6B35;font-family:monospace;font-size:11px;font-weight:700;text-decoration:none;">PRINT A4 ARUCO MAT (210x297mm)</a>
+    </div>
   </div>
 
   <form id="woForm" class="card">
@@ -1891,6 +1968,14 @@ function renderMobileWorkOrderHtml({ woId, woDoc, token, nonce, expiresAt }) {
       <span>Confirm Challenge Nonce</span>
       <input type="text" id="nonceInput" value="${escapeHtml(nonce)}" required />
     </label>
+    <div style="background:#171B20;border:1px solid rgba(244,241,234,0.12);border-radius:8px;padding:10px;margin-bottom:12px;">
+      <div class="eyebrow" style="margin-bottom:6px;">OPTIONAL · A4 ARUCO VISUAL AUTO-MEASURE</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input type="number" id="rulerMmInput" step="0.1" value="100.0" style="width:96px;padding:6px 8px;font-size:12px;" aria-label="Measured 100mm ruler bar" />
+        <button type="button" id="arucoBtn" style="flex:1;padding:8px 10px;border-radius:6px;border:1px solid rgba(255,84,22,0.45);background:rgba(255,84,22,0.14);color:#F4F1EA;font-family:monospace;font-size:11px;font-weight:700;cursor:pointer;">AUTO-MEASURE FROM 1ST PHOTO</button>
+      </div>
+      <div id="arucoHint" class="meta" style="margin-top:6px;">Attach an overhead photo on the printed A4 mat, then tap Auto-Measure to prefill X/Y dimensions.</div>
+    </div>
     ${metricInputsHtml}
     <label class="field">
       <span>Evidence Photos (JPEG / PNG / WebP, max 4)</span>
@@ -1910,6 +1995,8 @@ const TOKEN = ${JSON.stringify(token)};
 const form = document.getElementById('woForm');
 const btn = document.getElementById('submitBtn');
 const statusBox = document.getElementById('statusBox');
+const arucoBtn = document.getElementById('arucoBtn');
+const arucoHint = document.getElementById('arucoHint');
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
@@ -1921,6 +2008,45 @@ function readFileAsBase64(file) {
     };
     reader.onerror = () => reject(new Error('Failed to read photo file'));
     reader.readAsDataURL(file);
+  });
+}
+
+if (arucoBtn) {
+  arucoBtn.addEventListener('click', async () => {
+    const files = Array.from(document.getElementById('photoInput').files || []);
+    if (!files.length) {
+      arucoHint.textContent = 'Select an A4 mat photo first using the Evidence Photos picker below.';
+      return;
+    }
+    arucoBtn.disabled = true;
+    arucoBtn.textContent = 'MEASURING...';
+    try {
+      const photo = await readFileAsBase64(files[0]);
+      const rulerMm = Number(document.getElementById('rulerMmInput').value || '100.0');
+      const resp = await fetch('/rwc/wo/aruco-measure?id=' + encodeURIComponent(WO_ID) + '&token=' + encodeURIComponent(TOKEN), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ ruler_verified_mm: rulerMm, photo }),
+      });
+      const data = await resp.json().catch(() => ({ ok: false, message: 'HTTP ' + resp.status }));
+      if (!resp.ok) throw new Error(data.message || ('HTTP ' + resp.status));
+      if (!data.cv_available) {
+        arucoHint.textContent = 'Host OpenCV unavailable — enter digital caliper values below (A4 mat scale checked: ' + rulerMm + 'mm).';
+      } else if (data.suggested_measurements && Object.keys(data.suggested_measurements).length) {
+        for (const [k, v] of Object.entries(data.suggested_measurements)) {
+          const inp = form.querySelector('[data-metric-num="' + k + '"]');
+          if (inp) inp.value = String(v);
+        }
+        arucoHint.textContent = 'Prefilled ' + Object.keys(data.suggested_measurements).length + ' field(s) from A4 ArUco markers — verify with calipers.';
+      } else {
+        arucoHint.textContent = data.message || 'Photo analyzed; confirm dimensions manually below.';
+      }
+    } catch (err) {
+      arucoHint.textContent = 'A4 Measure error: ' + (err && err.message ? err.message : String(err));
+    } finally {
+      arucoBtn.disabled = false;
+      arucoBtn.textContent = 'AUTO-MEASURE FROM 1ST PHOTO';
+    }
   });
 }
 
@@ -2078,6 +2204,8 @@ export function apply(ctx, config = {}) {
   const soulScript = resolveSoulScript(config)
   const metrologyScript = resolveMetrologyScript(config)
   const printerBridgeScript = resolvePrinterBridgeScript(config)
+  const fabMcpScript = resolveFabMcpScript(config)
+  const arucoBridgeScript = resolveArucoBridgeScript(config)
   const pilotBin = resolvePilotBin(config)
   let cachedFingerprint = ''
   let cachedText = ''
@@ -2423,6 +2551,185 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_WO_SUBMIT_PATH}`,
+    )
+
+    // Public printable 210x297mm A4 ArUco DICT_4X4_50 calibration mat SVG.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ARUCO_MAT_PATH,
+          auth: 'anonymous',
+          handler: (req, res) => {
+            const isHead = req.method === 'HEAD'
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const svg = getArucoMatSvg(arucoBridgeScript)
+            if (!svg) {
+              sendJson(res, 503, { ok: false, code: 'aruco-mat-unavailable', message: 'A4 ArUco mat generator unavailable' }, isHead)
+              return
+            }
+            const buf = Buffer.from(svg, 'utf8')
+            res.statusCode = 200
+            res.setHeader('content-type', 'image/svg+xml; charset=utf-8')
+            res.setHeader('content-length', String(buf.byteLength))
+            res.setHeader('cache-control', 'public, max-age=3600')
+            res.setHeader('x-content-type-options', 'nosniff')
+            res.end(isHead ? undefined : buf)
+          },
+        }),
+      `rwc: GET ${RWC_ARUCO_MAT_PATH}`,
+    )
+
+    // Token-scoped A4 ArUco visual auto-measurement helper for mobile Work-Order pages.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_WO_ARUCO_MEASURE_PATH,
+          auth: 'anonymous',
+          handler: async (req, res) => {
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_WO_ARUCO_MEASURE_PATH, 'http://localhost')
+              const woId = parsedUrl.searchParams.get('id') ?? ''
+              const token = parsedUrl.searchParams.get('token') ?? ''
+              const check = verifyWorkOrderMagicToken(runtimeDir, woId, token)
+              if (!check.valid) {
+                sendJson(res, 401, { ok: false, code: check.code || 'unauthorized', message: 'Invalid or expired work order link' })
+                return
+              }
+              if (!arucoBridgeScript || !existsSync(arucoBridgeScript)) {
+                sendJson(res, 503, { ok: false, code: 'aruco-bridge-unavailable', message: 'ArUco metrology bridge unavailable' })
+                return
+              }
+              const body = await readJsonBody(req, { maxBytes: MAX_MOBILE_SUBMIT_BODY_BYTES, allowEmpty: false })
+              const b64 = typeof body?.photo?.data_base64 === 'string' ? body.photo.data_base64.trim() : ''
+              if (!b64) {
+                throw new HttpRequestError(400, 'invalid-photo', 'photo.data_base64 is required')
+              }
+              const buf = Buffer.from(b64, 'base64')
+              const ext = detectImageExtension(buf)
+              if (!ext) {
+                throw new HttpRequestError(400, 'unsupported-image-format', 'Photo must be valid JPEG, PNG, or WebP')
+              }
+              const rulerMm = Number(body?.ruler_verified_mm ?? 100.0)
+              if (!Number.isFinite(rulerMm) || Math.abs(rulerMm - 100.0) > 1.0) {
+                throw new HttpRequestError(400, 'invalid-ruler-scale', 'ruler_verified_mm must be between 99.0 and 101.0 mm')
+              }
+              const tmpPath = path.join(os.tmpdir(), `rwc-aruco-${randomBytes(8).toString('hex')}.${ext}`)
+              writeFileSync(tmpPath, buf, { mode: 0o600 })
+              try {
+                const stdout = execFileSync(
+                  'python3',
+                  [
+                    '-B',
+                    arucoBridgeScript,
+                    '--photo',
+                    tmpPath,
+                    '--ruler-mm',
+                    String(rulerMm),
+                    '--work-order',
+                    check.woPath,
+                  ],
+                  {
+                    encoding: 'utf8',
+                    timeout: 10000,
+                    maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                  },
+                ).trim()
+                const parsed = safeParseJson(stdout)
+                sendJson(res, 200, sanitizeDeep(parsed || { ok: false, code: 'parse-error' }))
+              } finally {
+                try {
+                  unlinkSync(tmpPath)
+                } catch {
+                  // Ignore cleanup race
+                }
+              }
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to measure A4 ArUco photo' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_WO_ARUCO_MEASURE_PATH}`,
+    )
+
+    // Owner-only: 5-mode World-Factory adapter catalog for RWC Control workbench.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_ADAPTERS_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            try {
+              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_list_adapters', {})
+              sendJson(res, 200, payload, isHead)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message }, isHead)
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to list fab adapters' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_FAB_ADAPTERS_PATH}`,
+    )
+
+    // Owner-only: zero-spend read-only unified RFQ / DFM / Consolidation quote runner.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_QUOTE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', body)
+              sendJson(res, payload?.ok === false ? 400 : 200, payload)
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to run fab quote' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_FAB_QUOTE_PATH}`,
     )
 
     // Override browser tab favicon & PWA manifest before static frontend fallback.
