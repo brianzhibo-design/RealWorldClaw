@@ -1,7 +1,8 @@
-import { execFile, execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -40,6 +41,9 @@ export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
 export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
 export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
+export const RWC_PRINTER_CAMERA_CONFIG_PATH = '/rwc/printer/camera/config'
+export const RWC_PRINTER_CAMERA_STREAM_PATH = '/rwc/printer/camera/stream'
+export const RWC_PRINTER_CAMERA_SNAPSHOT_PATH = '/rwc/printer/camera/snapshot'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 export const RWC_FAVICON_PATH = '/favicon.svg'
@@ -328,6 +332,256 @@ function resolveFitCouponStl(config) {
     if (existsSync(c)) return c
   }
   return ''
+}
+
+const ALLOWED_CAMERA_PROTOCOLS = new Set(['rtsp:', 'rtsps:', 'http:', 'https:'])
+const MAX_CAMERA_ENV_BYTES = 32 * 1024
+const MAX_CAMERA_SNAPSHOT_BYTES = 8 * 1024 * 1024
+const CAMERA_STREAM_HANDSHAKE_MS = 10_000
+const CAMERA_STREAM_MAX_DURATION_MS = 30 * 60 * 1000
+const CAMERA_SNAPSHOT_TIMEOUT_MS = 12_000
+
+function resolveCameraEnvPath(config) {
+  if (typeof config?.cameraEnvPath === 'string' && config.cameraEnvPath.trim()) {
+    return path.resolve(config.cameraEnvPath.trim())
+  }
+  if (typeof process.env.RWC_CAMERA_ENV === 'string' && process.env.RWC_CAMERA_ENV.trim()) {
+    return path.resolve(process.env.RWC_CAMERA_ENV.trim())
+  }
+  return path.join(os.homedir(), '.rwc-camera.env')
+}
+
+function resolvePrinterEnvPath(config) {
+  if (typeof config?.printerEnvPath === 'string' && config.printerEnvPath.trim()) {
+    return path.resolve(config.printerEnvPath.trim())
+  }
+  if (typeof process.env.RWC_PRINTER_ENV === 'string' && process.env.RWC_PRINTER_ENV.trim()) {
+    return path.resolve(process.env.RWC_PRINTER_ENV.trim())
+  }
+  return path.join(os.homedir(), '.rwc-printer.env')
+}
+
+function readEnvFileSafe(envPath) {
+  const out = {}
+  if (!envPath || !existsSync(envPath)) return out
+  let lst
+  try {
+    lst = lstatSync(envPath)
+  } catch {
+    return out
+  }
+  if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_CAMERA_ENV_BYTES) {
+    return out
+  }
+  let raw = ''
+  try {
+    raw = readFileSync(envPath, 'utf8')
+  } catch {
+    return out
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+    const eq = trimmed.indexOf('=')
+    if (eq <= 0) continue
+    const k = trimmed.slice(0, eq).trim()
+    let v = trimmed.slice(eq + 1).trim()
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+      v = v.slice(1, -1)
+    }
+    if (/^[A-Z0-9_]+$/.test(k)) out[k] = v
+  }
+  return out
+}
+
+function writeEnvFileAtomic(envPath, updates) {
+  if (existsSync(envPath)) {
+    const lst = lstatSync(envPath)
+    if (lst.isSymbolicLink() || !lst.isFile()) {
+      throw new HttpRequestError(400, 'invalid-env-target', 'printer env path must be a regular non-symlink file')
+    }
+  }
+  const existing = readEnvFileSafe(envPath)
+  for (const [k, v] of Object.entries(updates)) {
+    if (!/^[A-Z0-9_]+$/.test(k)) continue
+    if (v === null || v === undefined || v === '') {
+      delete existing[k]
+    } else {
+      const clean = String(v).replace(/[\r\n\0]/g, '').trim()
+      existing[k] = clean
+    }
+  }
+  mkdirSync(path.dirname(envPath), { recursive: true, mode: 0o700 })
+  const lines = [
+    '# RealWorldClaw local printer LAN & chamber camera config (mode 0600, never commit)',
+    ...Object.keys(existing).sort().map(k => `${k}=${existing[k]}`),
+    '',
+  ]
+  const tmpPath = `${envPath}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
+  writeFileSync(tmpPath, lines.join('\n'), { encoding: 'utf8', mode: 0o600 })
+  chmodSync(tmpPath, 0o600)
+  renameSync(tmpPath, envPath)
+  chmodSync(envPath, 0o600)
+}
+
+function validateCameraHost(rawHost) {
+  if (typeof rawHost !== 'string') return null
+  const host = rawHost.trim()
+  if (!host || host.length > 128 || host.startsWith('-')) return null
+  if (/[\s\r\n\0@/?#\\]/.test(host)) return null
+  // IPv4, bracketed IPv6, or RFC-1123 hostname
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+    const octets = host.split('.').map(Number)
+    if (octets.some(o => !Number.isInteger(o) || o < 0 || o > 255)) return null
+    return host
+  }
+  if (/^\[[0-9a-fA-F:]+\]$/.test(host)) return host
+  if (/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/.test(host)) {
+    return host
+  }
+  return null
+}
+
+function validateCameraAccessCode(rawCode) {
+  if (typeof rawCode !== 'string') return null
+  const code = rawCode.trim()
+  if (code.length < 4 || code.length > 32) return null
+  if (/[\s\r\n\0]/.test(code)) return null
+  return code
+}
+
+function validateCameraUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return null
+  const cleaned = rawUrl.trim()
+  if (!cleaned || cleaned.length > 512 || cleaned.startsWith('-')) return null
+  if (/[\s\r\n\0]/.test(cleaned)) return null
+  let parsed
+  try {
+    parsed = new URL(cleaned)
+  } catch {
+    return null
+  }
+  if (!ALLOWED_CAMERA_PROTOCOLS.has(parsed.protocol)) return null
+  if (!parsed.hostname) return null
+  return parsed.toString()
+}
+
+function maskCameraUrlDisplay(urlStr) {
+  try {
+    const u = new URL(urlStr)
+    const portPart = u.port ? `:${u.port}` : ''
+    return `${u.protocol}//${u.hostname}${portPart}${u.pathname || ''}`
+  } catch {
+    return 'configured'
+  }
+}
+
+function redactCameraError(raw, secretHints = []) {
+  let msg = String(raw || '').replace(/([a-z][a-z0-9+.-]*:\/\/)[^@\s/]+@/gi, '$1***@')
+  for (const s of secretHints) {
+    if (typeof s === 'string' && s.length >= 4) {
+      msg = msg.split(s).join('[REDACTED]')
+    }
+  }
+  return sanitizeText(msg.replace(/\s+/g, ' ').trim(), 220) || 'Unable to connect to printer camera stream'
+}
+
+function resolveFfmpegBin() {
+  const candidates = [
+    process.env.RWC_FFMPEG_BIN || '',
+    '/opt/homebrew/bin/ffmpeg',
+    '/usr/local/bin/ffmpeg',
+    '/usr/bin/ffmpeg',
+  ].filter(Boolean)
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  try {
+    const found = execFileSync('which', ['ffmpeg'], { encoding: 'utf8', timeout: 2000 }).trim()
+    if (found && existsSync(found)) return found
+  } catch {}
+  return ''
+}
+
+function resolveCameraSource(config) {
+  const camEnvPath = resolveCameraEnvPath(config)
+  const printerEnvPath = resolvePrinterEnvPath(config)
+  // Camera-specific ~/.rwc-camera.env takes precedence; falls back to ~/.rwc-printer.env LAN creds if present.
+  const fileEnv = { ...readEnvFileSafe(printerEnvPath), ...readEnvFileSafe(camEnvPath) }
+  const customUrlRaw = fileEnv.RWC_CAMERA_URL || process.env.RWC_CAMERA_URL || ''
+  if (customUrlRaw) {
+    const validated = validateCameraUrl(customUrlRaw)
+    if (validated) {
+      return {
+        configured: true,
+        mode: 'custom_rtsp',
+        url: validated,
+        targetDisplay: maskCameraUrlDisplay(validated),
+        host: null,
+        secretHints: [validated],
+        envPath: camEnvPath,
+      }
+    }
+  }
+  const hostRaw = fileEnv.RWC_BAMBU_HOST || process.env.RWC_BAMBU_HOST || ''
+  const codeRaw = fileEnv.RWC_BAMBU_ACCESS_CODE || process.env.RWC_BAMBU_ACCESS_CODE || ''
+  const host = validateCameraHost(hostRaw)
+  const code = validateCameraAccessCode(codeRaw)
+  if (host && code) {
+    const url = `rtsps://bblp:${encodeURIComponent(code)}@${host}:322/streaming/live/1`
+    return {
+      configured: true,
+      mode: 'bambu_rtsps_322',
+      url,
+      targetDisplay: `rtsps://${host}:322/streaming/live/1`,
+      host,
+      secretHints: [code, encodeURIComponent(code)],
+      envPath: camEnvPath,
+    }
+  }
+  return {
+    configured: false,
+    mode: 'unconfigured',
+    url: '',
+    targetDisplay: null,
+    host: host || null,
+    secretHints: [],
+    envPath: camEnvPath,
+  }
+}
+
+function buildFfmpegInputArgs(sourceUrl) {
+  const args = ['-hide_banner', '-loglevel', 'error']
+  if (sourceUrl.startsWith('rtsp://') || sourceUrl.startsWith('rtsps://')) {
+    args.push('-rtsp_transport', 'tcp', '-timeout', '8000000')
+    if (sourceUrl.startsWith('rtsps://')) {
+      args.push('-tls_verify', '0')
+    }
+  } else {
+    args.push('-timeout', '8000000')
+  }
+  args.push('-i', sourceUrl)
+  return args
+}
+
+function saveLatestChamberSnapshot(runtimeDir, jpegBuf) {
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) return null
+  const artifactsDir = path.join(rootReal, 'ARTIFACTS')
+  try {
+    if (existsSync(artifactsDir) && lstatSync(artifactsDir).isSymbolicLink()) return null
+    mkdirSync(artifactsDir, { recursive: true, mode: 0o700 })
+    const target = path.join(artifactsDir, 'latest_chamber_snap.jpg')
+    if (existsSync(target) && lstatSync(target).isSymbolicLink()) return null
+    const tmpPath = `${target}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
+    writeFileSync(tmpPath, jpegBuf, { mode: 0o600 })
+    chmodSync(tmpPath, 0o600)
+    renameSync(tmpPath, target)
+    chmodSync(target, 0o600)
+    return 'ARTIFACTS/latest_chamber_snap.jpg'
+  } catch {
+    return null
+  }
 }
 
 function invokeMcpToolAsync(command, args, toolName, toolArgs, { timeoutMs = 20000 } = {}) {
@@ -3423,6 +3677,418 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_PRINTER_SLICE_PATH}`,
+    )
+
+    // Owner-only: Built-in P2S RTSPS :322 & custom RTSP/HTTP chamber camera config, live MJPEG relay, and AI snapshot.
+    let activeCameraProc = null
+    let activeCameraMaxTimer = null
+
+    function stopActiveCameraProc() {
+      if (activeCameraMaxTimer) {
+        clearTimeout(activeCameraMaxTimer)
+        activeCameraMaxTimer = null
+      }
+      const proc = activeCameraProc
+      activeCameraProc = null
+      if (!proc) return
+      try {
+        if (!proc.killed) proc.kill('SIGTERM')
+      } catch {}
+      setTimeout(() => {
+        try {
+          if (proc.exitCode === null && !proc.killed) proc.kill('SIGKILL')
+        } catch {}
+      }, 800).unref?.()
+    }
+
+    webCtx.effect(() => () => stopActiveCameraProc(), 'rwc: camera process cleanup')
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_CAMERA_CONFIG_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method === 'GET' || isHead) {
+              const source = resolveCameraSource(config)
+              const ffmpegBin = resolveFfmpegBin()
+              const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+              const snapExists = Boolean(rootReal && existsSync(path.join(rootReal, 'ARTIFACTS', 'latest_chamber_snap.jpg')))
+              sendJson(
+                res,
+                200,
+                {
+                  ok: true,
+                  configured: source.configured,
+                  mode: source.mode,
+                  target_display: source.targetDisplay,
+                  host: source.host,
+                  ffmpeg_available: Boolean(ffmpegBin),
+                  stream_active: Boolean(activeCameraProc && activeCameraProc.exitCode === null),
+                  latest_snapshot_present: snapExists,
+                  latest_snapshot_relpath: snapExists ? 'ARTIFACTS/latest_chamber_snap.jpg' : null,
+                },
+                isHead,
+              )
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const envPath = resolveCameraEnvPath(config)
+              if (body.action === 'clear') {
+                stopActiveCameraProc()
+                writeEnvFileAtomic(envPath, {
+                  RWC_CAMERA_URL: null,
+                  RWC_BAMBU_HOST: null,
+                  RWC_BAMBU_ACCESS_CODE: null,
+                })
+                sendJson(res, 200, { ok: true, configured: false, mode: 'unconfigured', target_display: null })
+                return
+              }
+              const mode = typeof body.mode === 'string' ? body.mode.trim() : 'bambu_rtsps_322'
+              if (mode === 'custom_rtsp') {
+                const validatedUrl = validateCameraUrl(body.camera_url)
+                if (!validatedUrl) {
+                  throw new HttpRequestError(400, 'invalid-camera-url', 'camera_url must be a valid rtsp://, rtsps://, http://, or https:// URL')
+                }
+                stopActiveCameraProc()
+                writeEnvFileAtomic(envPath, { RWC_CAMERA_URL: validatedUrl })
+                sendJson(res, 200, {
+                  ok: true,
+                  configured: true,
+                  mode: 'custom_rtsp',
+                  target_display: maskCameraUrlDisplay(validatedUrl),
+                })
+                return
+              }
+              if (mode !== 'bambu_rtsps_322') {
+                throw new HttpRequestError(400, 'invalid-camera-mode', 'mode must be bambu_rtsps_322 or custom_rtsp')
+              }
+              const host = validateCameraHost(body.host)
+              if (!host) {
+                throw new HttpRequestError(400, 'invalid-printer-host', 'host must be a valid LAN IP address or hostname (e.g. 192.168.1.42)')
+              }
+              const code = validateCameraAccessCode(body.access_code)
+              if (!code) {
+                throw new HttpRequestError(400, 'invalid-access-code', 'access_code must be 4-32 non-whitespace characters from the printer screen')
+              }
+              stopActiveCameraProc()
+              writeEnvFileAtomic(envPath, {
+                RWC_BAMBU_HOST: host,
+                RWC_BAMBU_ACCESS_CODE: code,
+                RWC_CAMERA_URL: null,
+              })
+              sendJson(res, 200, {
+                ok: true,
+                configured: true,
+                mode: 'bambu_rtsps_322',
+                host,
+                target_display: `rtsps://${host}:322/streaming/live/1`,
+              })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'camera-config-failed', message: 'unable to save printer camera configuration' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_PRINTER_CAMERA_CONFIG_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_CAMERA_STREAM_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET') {
+              sendMethodNotAllowed(res, 'GET')
+              return
+            }
+            const source = resolveCameraSource(config)
+            if (!source.configured) {
+              sendJson(res, 503, {
+                ok: false,
+                code: 'camera-not-configured',
+                message: 'Printer camera is not configured. Enter Printer LAN IP + Access Code (with P2S LAN Only Liveview ON) or a custom RTSP URL.',
+              })
+              return
+            }
+            const ffmpegBin = resolveFfmpegBin()
+            if (!ffmpegBin) {
+              sendJson(res, 503, { ok: false, code: 'ffmpeg-not-found', message: 'ffmpeg binary not installed on host' })
+              return
+            }
+
+            stopActiveCameraProc()
+            const args = [
+              ...buildFfmpegInputArgs(source.url),
+              '-an',
+              '-vf',
+              "scale='min(1280,iw)':-2",
+              '-r',
+              '8',
+              '-q:v',
+              '6',
+              '-f',
+              'mpjpeg',
+              '-boundary_tag',
+              'ffmpeg',
+              'pipe:1',
+            ]
+            const proc = spawn(ffmpegBin, args, {
+              stdio: ['ignore', 'pipe', 'pipe'],
+              shell: false,
+            })
+            activeCameraProc = proc
+
+            let headersSent = false
+            let settled = false
+            let stderrBuf = ''
+            const preChunks = []
+            let preBytes = 0
+
+            const cleanup = () => {
+              if (handshakeTimer) clearTimeout(handshakeTimer)
+              if (activeCameraProc === proc) {
+                stopActiveCameraProc()
+              } else {
+                try {
+                  if (!proc.killed) proc.kill('SIGTERM')
+                } catch {}
+              }
+            }
+
+            const failBeforeHeaders = (status, code, msg) => {
+              if (settled || headersSent) return
+              settled = true
+              cleanup()
+              if (!res.writableEnded) {
+                sendJson(res, status, { ok: false, code, message: msg })
+              }
+            }
+
+            const handshakeTimer = setTimeout(() => {
+              failBeforeHeaders(
+                502,
+                'camera-stream-timeout',
+                `Camera stream handshake timed out (${source.targetDisplay}). Confirm P2S LAN Only Liveview is ON and reachable over LAN or Tailscale.`,
+              )
+            }, CAMERA_STREAM_HANDSHAKE_MS)
+            handshakeTimer.unref?.()
+
+            activeCameraMaxTimer = setTimeout(() => {
+              cleanup()
+              if (!res.writableEnded) {
+                try { res.end() } catch {}
+              }
+            }, CAMERA_STREAM_MAX_DURATION_MS)
+            activeCameraMaxTimer.unref?.()
+
+            proc.stderr.on('data', (chunk) => {
+              if (stderrBuf.length < 1024) stderrBuf += chunk.toString('utf8')
+            })
+
+            proc.on('error', (err) => {
+              failBeforeHeaders(502, 'camera-spawn-failed', redactCameraError(err.message, source.secretHints))
+            })
+
+            proc.stdout.on('data', (chunk) => {
+              if (settled && !headersSent) return
+              if (!headersSent) {
+                preChunks.push(chunk)
+                preBytes += chunk.length
+                const combined = Buffer.concat(preChunks, preBytes)
+                const hasJpegSoi = combined.indexOf(Buffer.from([0xff, 0xd8])) !== -1
+                if (!hasJpegSoi && preBytes < 65536) return
+                clearTimeout(handshakeTimer)
+                headersSent = true
+                settled = true
+                res.statusCode = 200
+                res.setHeader('content-type', 'multipart/x-mixed-replace; boundary=ffmpeg')
+                res.setHeader('cache-control', 'no-store, no-cache, must-revalidate')
+                res.setHeader('pragma', 'no-cache')
+                res.setHeader('x-content-type-options', 'nosniff')
+                res.write(combined)
+                return
+              }
+              if (!res.writableEnded) {
+                res.write(chunk)
+              }
+            })
+
+            proc.on('close', (code) => {
+              if (!headersSent) {
+                const detail = stderrBuf.trim()
+                  ? redactCameraError(stderrBuf, source.secretHints)
+                  : `Camera stream exited (code=${code ?? 'signal'}) before first frame`
+                failBeforeHeaders(502, 'camera-stream-failed', detail)
+                return
+              }
+              if (activeCameraProc === proc) stopActiveCameraProc()
+              if (!res.writableEnded) {
+                try { res.end() } catch {}
+              }
+            })
+
+            req.on('close', cleanup)
+            res.on('close', cleanup)
+          },
+        }),
+      `rwc: GET ${RWC_PRINTER_CAMERA_STREAM_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PRINTER_CAMERA_SNAPSHOT_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, POST')
+              return
+            }
+            const source = resolveCameraSource(config)
+            if (!source.configured) {
+              sendJson(res, 503, {
+                ok: false,
+                code: 'camera-not-configured',
+                message: 'Printer camera is not configured. Save Printer LAN IP + Access Code first.',
+              })
+              return
+            }
+            const ffmpegBin = resolveFfmpegBin()
+            if (!ffmpegBin) {
+              sendJson(res, 503, { ok: false, code: 'ffmpeg-not-found', message: 'ffmpeg binary not installed on host' })
+              return
+            }
+
+            const args = [
+              ...buildFfmpegInputArgs(source.url),
+              '-an',
+              '-frames:v',
+              '1',
+              '-vf',
+              "scale='min(1280,iw)':-2",
+              '-q:v',
+              '3',
+              '-f',
+              'image2',
+              '-vcodec',
+              'mjpeg',
+              'pipe:1',
+            ]
+
+            try {
+              const jpegBuf = await new Promise((resolve, reject) => {
+                const proc = spawn(ffmpegBin, args, {
+                  stdio: ['ignore', 'pipe', 'pipe'],
+                  shell: false,
+                })
+                const chunks = []
+                let total = 0
+                let stderr = ''
+                let done = false
+
+                const finishErr = (msg) => {
+                  if (done) return
+                  done = true
+                  clearTimeout(timer)
+                  try { if (!proc.killed) proc.kill('SIGKILL') } catch {}
+                  reject(new Error(msg))
+                }
+
+                const timer = setTimeout(() => {
+                  finishErr(`Snapshot timed out (${source.targetDisplay}). Confirm P2S LAN Only Liveview is ON and reachable.`)
+                }, CAMERA_SNAPSHOT_TIMEOUT_MS)
+                timer.unref?.()
+
+                proc.stderr.on('data', (c) => {
+                  if (stderr.length < 1024) stderr += c.toString('utf8')
+                })
+                proc.stdout.on('data', (c) => {
+                  total += c.length
+                  if (total > MAX_CAMERA_SNAPSHOT_BYTES) {
+                    finishErr('Snapshot exceeded 8 MB safety cap')
+                    return
+                  }
+                  chunks.push(c)
+                })
+                proc.on('error', (err) => finishErr(redactCameraError(err.message, source.secretHints)))
+                proc.on('close', (code) => {
+                  if (done) return
+                  done = true
+                  clearTimeout(timer)
+                  const buf = Buffer.concat(chunks, total)
+                  if (code !== 0 || buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) {
+                    reject(new Error(stderr.trim() ? redactCameraError(stderr, source.secretHints) : `Snapshot capture failed (rc=${code})`))
+                    return
+                  }
+                  resolve(buf)
+                })
+              })
+
+              const artifactRel = saveLatestChamberSnapshot(runtimeDir, jpegBuf)
+              const sha256 = createHash('sha256').update(jpegBuf).digest('hex')
+              const capturedAt = new Date().toISOString()
+              const urlObj = new URL(req.url || RWC_PRINTER_CAMERA_SNAPSHOT_PATH, 'http://127.0.0.1')
+              const wantJson = req.method === 'POST'
+                || urlObj.searchParams.get('format') === 'json'
+                || String(req.headers.accept || '').includes('application/json')
+
+              if (wantJson) {
+                sendJson(res, 200, {
+                  ok: true,
+                  bytes: jpegBuf.length,
+                  sha256,
+                  captured_at: capturedAt,
+                  target_display: source.targetDisplay,
+                  artifact_relpath: artifactRel,
+                  data_url: `data:image/jpeg;base64,${jpegBuf.toString('base64')}`,
+                })
+                return
+              }
+              res.statusCode = 200
+              res.setHeader('content-type', 'image/jpeg')
+              res.setHeader('content-length', String(jpegBuf.length))
+              res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-content-type-options', 'nosniff')
+              res.end(jpegBuf)
+            } catch (err) {
+              sendJson(res, 502, {
+                ok: false,
+                code: 'camera-snapshot-failed',
+                message: err instanceof Error ? err.message : 'unable to capture chamber snapshot',
+              })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_PRINTER_CAMERA_SNAPSHOT_PATH}`,
     )
 
     // Owner-only: 5-mode World-Factory adapter catalog for RWC Control workbench.

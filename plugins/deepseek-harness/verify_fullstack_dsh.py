@@ -234,6 +234,9 @@ assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
 assert.equal(mod.RWC_PRINTER_STATUS_PATH, '/rwc/printer/status');
 assert.equal(mod.RWC_PRINTER_COMMAND_PATH, '/rwc/printer/command');
 assert.equal(mod.RWC_PRINTER_SLICE_PATH, '/rwc/printer/slice');
+assert.equal(mod.RWC_PRINTER_CAMERA_CONFIG_PATH, '/rwc/printer/camera/config');
+assert.equal(mod.RWC_PRINTER_CAMERA_STREAM_PATH, '/rwc/printer/camera/stream');
+assert.equal(mod.RWC_PRINTER_CAMERA_SNAPSHOT_PATH, '/rwc/printer/camera/snapshot');
 assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
 assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
 assert.equal(mod.RWC_FAVICON_PATH, '/favicon.svg');
@@ -306,6 +309,9 @@ const mockCtx = {
   },
 };
 
+const testCameraEnvPath = path.join(path.dirname(runtimeDir), 'test_camera.env');
+const testPrinterEnvPath = path.join(path.dirname(runtimeDir), 'test_printer_absent.env');
+
 mod.apply(mockCtx, {
   runtimeDir,
   soulScript,
@@ -313,6 +319,8 @@ mod.apply(mockCtx, {
   printerBridgeScript,
   pilotBin,
   printerBackend: 'mock',
+  cameraEnvPath: testCameraEnvPath,
+  printerEnvPath: testPrinterEnvPath,
 });
 
 assert.equal(promptSections.length, 1);
@@ -335,6 +343,9 @@ for (const expectedPath of [
   '/rwc/printer/status',
   '/rwc/printer/command',
   '/rwc/printer/slice',
+  '/rwc/printer/camera/config',
+  '/rwc/printer/camera/stream',
+  '/rwc/printer/camera/snapshot',
   '/rwc/assets/emblem.webp',
   '/rwc/assets/backdrop.webp',
   '/favicon.svg',
@@ -701,6 +712,50 @@ try {
   const prSliceBad = await reqJson('POST', '/rwc/printer/slice', { role: 'owner', body: { preset: '../escape', material: 'PLA' } });
   assert.equal(prSliceBad.status, 400);
 
+  // 11) Built-in P2S RTSPS :322 & custom chamber camera routes (/rwc/printer/camera/*)
+  const camNoAuth = await reqJson('GET', '/rwc/printer/camera/config', { role: null });
+  assert.equal(camNoAuth.status, 401);
+  const camGuest = await reqJson('GET', '/rwc/printer/camera/config', { role: 'guest' });
+  assert.equal(camGuest.status, 403);
+  const camUnconf = await reqJson('GET', '/rwc/printer/camera/config', { role: 'owner' });
+  assert.equal(camUnconf.status, 200, camUnconf.text);
+  assert.equal(camUnconf.json.configured, false);
+  assert.equal(camUnconf.json.mode, 'unconfigured');
+
+  const camStreamUnconf = await reqJson('GET', '/rwc/printer/camera/stream', { role: 'owner' });
+  assert.equal(camStreamUnconf.status, 503);
+  const camSnapUnconf = await reqJson('POST', '/rwc/printer/camera/snapshot?format=json', { role: 'owner', body: {} });
+  assert.equal(camSnapUnconf.status, 503);
+
+  // Reject unsafe host / scheme injections
+  const camBadHost = await reqJson('POST', '/rwc/printer/camera/config', {
+    role: 'owner',
+    body: { mode: 'bambu_rtsps_322', host: '-o /tmp/pwn', access_code: '12345678' },
+  });
+  assert.equal(camBadHost.status, 400);
+  const camBadProto = await reqJson('POST', '/rwc/printer/camera/config', {
+    role: 'owner',
+    body: { mode: 'custom_rtsp', camera_url: 'file:///etc/passwd' },
+  });
+  assert.equal(camBadProto.status, 400);
+
+  // Save valid Bambu P2S RTSPS :322 config -> 0600 file, never echoes access_code
+  const camSaveOk = await reqJson('POST', '/rwc/printer/camera/config', {
+    role: 'owner',
+    body: { mode: 'bambu_rtsps_322', host: '192.168.1.42', access_code: '87654321' },
+  });
+  assert.equal(camSaveOk.status, 200, camSaveOk.text);
+  assert.equal(camSaveOk.json.configured, true);
+  assert.equal(camSaveOk.json.mode, 'bambu_rtsps_322');
+  assert.equal(camSaveOk.json.target_display, 'rtsps://192.168.1.42:322/streaming/live/1');
+  assert.ok(!camSaveOk.text.includes('87654321'), 'access_code must never be echoed in response');
+  assert.equal(fs.statSync(testCameraEnvPath).mode & 0o777, 0o600);
+
+  // Clear config cleanly
+  const camClearOk = await reqJson('POST', '/rwc/printer/camera/config', { role: 'owner', body: { action: 'clear' } });
+  assert.equal(camClearOk.status, 200, camClearOk.text);
+  assert.equal(camClearOk.json.configured, false);
+
   console.log(JSON.stringify({
     ok: true,
     routes_verified: [
@@ -719,6 +774,9 @@ try {
       '/rwc/printer/status',
       '/rwc/printer/command',
       '/rwc/printer/slice',
+      '/rwc/printer/camera/config',
+      '/rwc/printer/camera/stream',
+      '/rwc/printer/camera/snapshot',
     ],
     auth_guards: ['401', '403', '405', '413'],
     traversal_rejections: 7,
