@@ -1428,6 +1428,14 @@ class BambuLanBackend:
             expected_key = "system" if resolved_action.startswith("chamber_light_") else "print"
             reply = client.send_command_and_wait(self.serial, payload, expected_key=expected_key, wait_s=4.0)
             after_light = parse_bambu_report(reply["print_delta"])["chamber_light_mode"] if reply["print_delta"] else "unknown"
+            if resolved_action.startswith("chamber_light_"):
+                expected_light = "on" if resolved_action == "chamber_light_on" else "off"
+                if after_light != expected_light:
+                    time.sleep(0.5)
+                    follow_raw = client.fetch_report(self.serial, wait_s=3.0)
+                    settled_light = parse_bambu_report(follow_raw)["chamber_light_mode"]
+                    if settled_light != "unknown":
+                        after_light = settled_light
         finally:
             client.close()
         ack = reply.get("ack")
@@ -1626,9 +1634,14 @@ class BambuCloudBackend:
             expected_key = "system" if resolved_action.startswith("chamber_light_") else "print"
             reply = client.send_command_and_wait(serial, payload, expected_key=expected_key, wait_s=4.5)
             after_light = parse_bambu_report(reply["print_delta"])["chamber_light_mode"] if reply["print_delta"] else "unknown"
-            if resolved_action.startswith("chamber_light_") and after_light == "unknown":
-                follow_raw = client.fetch_report(serial, wait_s=3.0)
-                after_light = parse_bambu_report(follow_raw)["chamber_light_mode"]
+            if resolved_action.startswith("chamber_light_"):
+                expected_light = "on" if resolved_action == "chamber_light_on" else "off"
+                if after_light != expected_light:
+                    time.sleep(0.5)
+                    follow_raw = client.fetch_report(serial, wait_s=3.0)
+                    settled_light = parse_bambu_report(follow_raw)["chamber_light_mode"]
+                    if settled_light != "unknown":
+                        after_light = settled_light
         finally:
             client.close()
 
