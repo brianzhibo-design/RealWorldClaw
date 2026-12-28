@@ -2817,8 +2817,128 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function parseAmsSwatchHex(rawColor) {
+      const hex = String(rawColor || "").replace(/^#/, "").trim();
+      if (/^[0-9a-fA-F]{8}$/.test(hex)) return `#${hex.slice(0, 6)}`;
+      if (/^[0-9a-fA-F]{6}$/.test(hex)) return `#${hex}`;
+      return "#6B7280";
+    }
+
+    function ThermalSparkline({ samples }) {
+      if (!Array.isArray(samples) || samples.length === 0) return null;
+      const W = 320;
+      const H = 64;
+      const PAD_X = 6;
+      const PAD_Y = 8;
+      const vals = [];
+      for (const s of samples) {
+        if (typeof s.noz === "number" && Number.isFinite(s.noz)) vals.push(s.noz);
+        if (typeof s.bed === "number" && Number.isFinite(s.bed)) vals.push(s.bed);
+      }
+      if (vals.length === 0) return null;
+      const minV = Math.max(0, Math.floor(Math.min(...vals) - 4));
+      const maxV = Math.max(minV + 10, Math.ceil(Math.max(...vals) + 6));
+      const span = Math.max(1, maxV - minV);
+      const xAt = idx =>
+        samples.length <= 1
+          ? W / 2
+          : PAD_X + (idx / (samples.length - 1)) * (W - PAD_X * 2);
+      const yAt = v => PAD_Y + (1 - (v - minV) / span) * (H - PAD_Y * 2);
+
+      const nozPts = samples
+        .map((s, i) => (typeof s.noz === "number" ? `${xAt(i).toFixed(1)},${yAt(s.noz).toFixed(1)}` : null))
+        .filter(Boolean);
+      const bedPts = samples
+        .map((s, i) => (typeof s.bed === "number" ? `${xAt(i).toFixed(1)},${yAt(s.bed).toFixed(1)}` : null))
+        .filter(Boolean);
+      const latest = samples[samples.length - 1];
+
+      return h(
+        "div",
+        {
+          style: {
+            background: PALETTE.well,
+            border: `1px solid ${PALETTE.borderSoft}`,
+            borderRadius: "6px",
+            padding: "8px 10px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          },
+        },
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+              fontFamily: MONO,
+              fontSize: "9.5px",
+            },
+          },
+          h("span", { style: { color: PALETTE.inkMuted, letterSpacing: "0.08em" } }, `THERMAL TELEMETRY (${samples.length} SAMPLE${samples.length === 1 ? "" : "S"})`),
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "10px" } },
+            h("span", { style: { color: PALETTE.orangeGlow } }, `● NOZ ${latest.noz != null ? `${latest.noz}°C` : "--"}`),
+            h("span", { style: { color: "#38BDF8" } }, `● BED ${latest.bed != null ? `${latest.bed}°C` : "--"}`),
+            h("span", { style: { color: PALETTE.inkMuted } }, `[${minV}–${maxV}°C]`)
+          )
+        ),
+        h(
+          "svg",
+          {
+            viewBox: `0 0 ${W} ${H}`,
+            width: "100%",
+            height: "64",
+            role: "img",
+            "aria-label": "Live nozzle and bed temperature sparkline",
+            style: { display: "block", overflow: "visible" },
+          },
+          h("line", { x1: PAD_X, y1: PAD_Y, x2: W - PAD_X, y2: PAD_Y, stroke: "rgba(244,241,234,0.08)", strokeWidth: 1 }),
+          h("line", { x1: PAD_X, y1: H / 2, x2: W - PAD_X, y2: H / 2, stroke: "rgba(244,241,234,0.06)", strokeWidth: 1, strokeDasharray: "3 3" }),
+          h("line", { x1: PAD_X, y1: H - PAD_Y, x2: W - PAD_X, y2: H - PAD_Y, stroke: "rgba(244,241,234,0.08)", strokeWidth: 1 }),
+          bedPts.length >= 2 &&
+            h("polyline", {
+              fill: "none",
+              stroke: "#38BDF8",
+              strokeWidth: 2,
+              strokeLinejoin: "round",
+              strokeLinecap: "round",
+              points: bedPts.join(" "),
+            }),
+          nozPts.length >= 2 &&
+            h("polyline", {
+              fill: "none",
+              stroke: PALETTE.orange,
+              strokeWidth: 2.2,
+              strokeLinejoin: "round",
+              strokeLinecap: "round",
+              points: nozPts.join(" "),
+            }),
+          ...samples.map((s, i) =>
+            h(
+              react.Fragment,
+              { key: `${s.ts}-${i}` },
+              typeof s.bed === "number" &&
+                h("circle", { cx: xAt(i), cy: yAt(s.bed), r: i === samples.length - 1 ? 3.2 : 2, fill: "#38BDF8" }),
+              typeof s.noz === "number" &&
+                h("circle", { cx: xAt(i), cy: yAt(s.noz), r: i === samples.length - 1 ? 3.4 : 2, fill: PALETTE.orange })
+            )
+          )
+        )
+      );
+    }
+
     function NativePrinterControlSection({ compact }) {
       const [statusState, setStatusState] = react.useState({ loading: false, data: null, error: null });
+      const [thermalHistory, setThermalHistory] = react.useState([]);
+      const [autoPoll, setAutoPoll] = react.useState(false);
+      const [slicePreset, setSlicePreset] = react.useState("node0_enclosure");
+      const [sliceMaterial, setSliceMaterial] = react.useState("PLA");
       const [busyAction, setBusyAction] = react.useState(null);
       const [cmdReceipt, setCmdReceipt] = react.useState(null);
       const [cmdError, setCmdError] = react.useState(null);
@@ -2832,13 +2952,34 @@ window.__ModuleLoader__.load({
             if (!r.ok) throw new Error(payload.message || payload.code || `HTTP ${r.status}`);
             return payload;
           })
-          .then(data => setStatusState({ loading: false, data, error: null }))
+          .then(data => {
+            setStatusState({ loading: false, data, error: null });
+            if (data && (typeof data.nozzle_temp_c === "number" || typeof data.bed_temp_c === "number")) {
+              setThermalHistory(prev => [
+                ...prev.slice(-23),
+                {
+                  ts: Date.now(),
+                  noz: typeof data.nozzle_temp_c === "number" ? data.nozzle_temp_c : null,
+                  bed: typeof data.bed_temp_c === "number" ? data.bed_temp_c : null,
+                },
+              ]);
+            }
+          })
           .catch(err => setStatusState({ loading: false, data: null, error: (err && err.message) ? String(err.message) : "Printer poll failed" }));
       }, []);
 
       react.useEffect(() => {
         pollPrinter();
       }, [pollPrinter]);
+
+      react.useEffect(() => {
+        if (!autoPoll || typeof setInterval !== "function") return;
+        const timer = setInterval(() => {
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+          pollPrinter();
+        }, 15000);
+        return () => clearInterval(timer);
+      }, [autoPoll, pollPrinter]);
 
       async function runCommand(action) {
         setBusyAction(action);
@@ -2858,7 +2999,7 @@ window.__ModuleLoader__.load({
         setBusyAction("slice");
         setCmdError(null);
         try {
-          const res = await postJsonAction(RWC_PRINTER_SLICE_ROUTE, { preset: "so101_fit_coupon", material: "PLA" });
+          const res = await postJsonAction(RWC_PRINTER_SLICE_ROUTE, { preset: slicePreset, material: sliceMaterial });
           setSliceReceipt(res);
         } catch (err) {
           setCmdError(err && err.message ? String(err.message) : "Headless slice failed");
@@ -2875,7 +3016,8 @@ window.__ModuleLoader__.load({
       const bedText = d && d.bed_temp_c != null ? `${d.bed_temp_c}/${d.bed_target_c ?? 0}°C` : "--";
       const chbText = d && d.chamber_temp_c != null ? `${d.chamber_temp_c}°C` : "--";
       const lightText = d && d.chamber_light_mode ? String(d.chamber_light_mode).toUpperCase() : "UNKNOWN";
-      const amsCount = d && Array.isArray(d.ams_slots) ? d.ams_slots.length : 0;
+      const amsSlots = d && Array.isArray(d.ams_slots) ? d.ams_slots : [];
+      const amsHumidity = d && d.ams_humidity_raw != null ? `${d.ams_humidity_raw}%` : null;
 
       return h(
         SectionCard,
@@ -2893,6 +3035,25 @@ window.__ModuleLoader__.load({
               bg: liveConnected ? PALETTE.greenBg : PALETTE.amberBg,
               border: liveConnected ? PALETTE.greenBorder : PALETTE.amberBorder,
             }),
+            h(
+              "button",
+              {
+                type: "button",
+                onClick: () => setAutoPoll(v => !v),
+                style: {
+                  padding: "3px 7px",
+                  borderRadius: "4px",
+                  border: `1px solid ${autoPoll ? PALETTE.greenBorder : PALETTE.border}`,
+                  background: autoPoll ? PALETTE.greenBg : PALETTE.well,
+                  color: autoPoll ? PALETTE.green : PALETTE.inkMuted,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                },
+              },
+              autoPoll ? "AUTO 15s ON" : "AUTO 15s"
+            ),
             h(
               "button",
               {
@@ -2946,7 +3107,7 @@ window.__ModuleLoader__.load({
             compact,
             label: "CHAMBER LED & AMS",
             value: `LED ${lightText}`,
-            detail: `AMS SLOTS: ${amsCount} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
+            detail: `AMS SLOTS: ${amsSlots.length}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
             statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
             statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
             statusBorder: PALETTE.borderSoft,
@@ -2961,9 +3122,116 @@ window.__ModuleLoader__.load({
             statusBorder: PALETTE.borderSoft,
           })
         ),
+        // Live AMS 4-Slot Filament Swatch Strip
+        amsSlots.length > 0 &&
+          h(
+            "div",
+            {
+              style: {
+                background: PALETTE.well,
+                border: `1px solid ${PALETTE.borderSoft}`,
+                borderRadius: "6px",
+                padding: "8px 10px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "7px",
+              },
+            },
+            h(
+              "div",
+              {
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  color: PALETTE.inkMuted,
+                  letterSpacing: "0.08em",
+                },
+              },
+              h("span", null, `AMS FILAMENT SLOTS (${amsSlots.length})`),
+              amsHumidity && h("span", { style: { color: "#38BDF8" } }, `DRY BOX RH ${amsHumidity}`)
+            ),
+            h(
+              "div",
+              {
+                style: {
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                  gap: "6px",
+                },
+              },
+              ...amsSlots.map((slot, idx) => {
+                const swatch = parseAmsSwatchHex(slot.color);
+                const remain = typeof slot.remain_pct === "number" && Number.isFinite(slot.remain_pct)
+                  ? Math.max(0, Math.min(100, slot.remain_pct))
+                  : null;
+                return h(
+                  "div",
+                  {
+                    key: `ams-${slot.id ?? idx}`,
+                    style: {
+                      background: PALETTE.surface,
+                      border: `1px solid ${PALETTE.border}`,
+                      borderRadius: "5px",
+                      padding: "6px 8px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "5px",
+                    },
+                  },
+                  h(
+                    "div",
+                    { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" } },
+                    h(
+                      "span",
+                      { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, color: PALETTE.ink } },
+                      h("span", {
+                        "aria-hidden": "true",
+                        style: {
+                          width: "11px",
+                          height: "11px",
+                          borderRadius: "3px",
+                          background: swatch,
+                          border: "1px solid rgba(255,255,255,0.28)",
+                          flexShrink: 0,
+                        },
+                      }),
+                      `A${idx + 1} · ${slot.material || "PLA"}`
+                    ),
+                    h("span", { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkSecondary } }, remain != null ? `${remain}%` : "--")
+                  ),
+                  h(
+                    "div",
+                    {
+                      style: {
+                        width: "100%",
+                        height: "4px",
+                        borderRadius: "2px",
+                        background: "rgba(244,241,234,0.08)",
+                        overflow: "hidden",
+                      },
+                    },
+                    h("div", {
+                      style: {
+                        width: `${remain != null ? remain : 0}%`,
+                        height: "100%",
+                        background: swatch,
+                        borderRadius: "2px",
+                      },
+                    })
+                  )
+                );
+              })
+            )
+          ),
+        // Rolling Thermal Sparkline (SVG)
+        thermalHistory.length > 0 && h(ThermalSparkline, { samples: thermalHistory }),
+        // Action Controls & Headless CLI Slicer Bar
         h(
           "div",
-          { style: { display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "2px" } },
+          { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", marginTop: "2px" } },
           h(
             "button",
             {
@@ -2986,6 +3254,44 @@ window.__ModuleLoader__.load({
             busyAction === "chamber_light_toggle" ? "SENDING MQTT..." : "TOGGLE CHAMBER LED (0-HEAT)"
           ),
           h(
+            "select",
+            {
+              "aria-label": "Headless slice preset",
+              value: slicePreset,
+              onChange: ev => setSlicePreset(ev.target.value),
+              style: {
+                padding: "5px 8px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.border}`,
+                background: PALETTE.well,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "10px",
+              },
+            },
+            h("option", { value: "node0_enclosure" }, "RWC Node-0 Enclosure"),
+            h("option", { value: "so101_fit_coupon" }, "SO-101 Fit Coupon")
+          ),
+          h(
+            "select",
+            {
+              "aria-label": "Headless slice material",
+              value: sliceMaterial,
+              onChange: ev => setSliceMaterial(ev.target.value),
+              style: {
+                padding: "5px 8px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.border}`,
+                background: PALETTE.well,
+                color: PALETTE.ink,
+                fontFamily: MONO,
+                fontSize: "10px",
+              },
+            },
+            h("option", { value: "PLA" }, "PLA"),
+            h("option", { value: "PETG" }, "PETG")
+          ),
+          h(
             "button",
             {
               type: "button",
@@ -3004,7 +3310,7 @@ window.__ModuleLoader__.load({
                 cursor: busyAction ? "wait" : "pointer",
               },
             },
-            busyAction === "slice" ? "SLICING..." : "SLICE FIT COUPON (HEADLESS CLI)"
+            busyAction === "slice" ? "SLICING..." : "SLICE PREFLIGHT (CLI)"
           ),
           h(
             "button",
@@ -3106,10 +3412,10 @@ window.__ModuleLoader__.load({
                 border: `1px solid ${PALETTE.greenBorder}`,
                 borderRadius: "6px",
                 padding: "8px 10px",
-                lineHeight: 1.45,
+                lineHeight: 1.5,
               },
             },
-            `✓ SLICED ${sliceReceipt.preset} (${sliceReceipt.slicer}) · ${sliceReceipt.filament_mass_g}g · ${sliceReceipt.print_time_min} min · SUPPORTS=${sliceReceipt.support_blocks} · WATERTIGHT=${sliceReceipt.stl && sliceReceipt.stl.is_watertight ? "YES" : "NO"}`
+            `✓ SLICED ${sliceReceipt.preset} (${sliceReceipt.slicer} · ${sliceReceipt.material || sliceMaterial}) · ${sliceReceipt.filament_mass_g}g · ${sliceReceipt.print_time_min} min${sliceReceipt.total_layers ? ` · ${sliceReceipt.total_layers} LAYERS` : ""} · NOZ ${sliceReceipt.nozzle_temp_c}°C / BED ${sliceReceipt.bed_temp_c}°C · SUPPORTS=${sliceReceipt.support_blocks} · WATERTIGHT=${sliceReceipt.stl && sliceReceipt.stl.is_watertight ? "YES" : "NO"}`
           )
       );
     }
