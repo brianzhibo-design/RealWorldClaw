@@ -226,6 +226,10 @@ assert.equal(mod.RWC_SETTLE_METROLOGY_PATH, '/rwc/settle-metrology');
 assert.equal(mod.RWC_WO_ISSUE_LINK_PATH, '/rwc/wo/issue-link');
 assert.equal(mod.RWC_WO_PAGE_PATH, '/rwc/wo');
 assert.equal(mod.RWC_WO_SUBMIT_PATH, '/rwc/wo/submit');
+assert.equal(mod.RWC_WO_ARUCO_MEASURE_PATH, '/rwc/wo/aruco-measure');
+assert.equal(mod.RWC_ARUCO_MAT_PATH, '/rwc/aruco-mat.svg');
+assert.equal(mod.RWC_FAB_ADAPTERS_PATH, '/rwc/fab/adapters');
+assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
 assert.equal(mod.RWC_ASSET_EMBLEM_PATH, '/rwc/assets/emblem.webp');
 assert.equal(mod.RWC_ASSET_BACKDROP_PATH, '/rwc/assets/backdrop.webp');
 assert.equal(mod.RWC_FAVICON_PATH, '/favicon.svg');
@@ -268,8 +272,10 @@ const PUBLIC_OR_TOKEN_ROUTES = new Set([
   '/favicon.svg',
   '/favicon-dark.svg',
   '/manifest.webmanifest',
+  '/rwc/aruco-mat.svg',
   '/rwc/wo',
   '/rwc/wo/submit',
+  '/rwc/wo/aruco-measure',
 ]);
 const mockCtx = {
   systemPrompt: {
@@ -317,6 +323,10 @@ for (const expectedPath of [
   '/rwc/wo/issue-link',
   '/rwc/wo',
   '/rwc/wo/submit',
+  '/rwc/wo/aruco-measure',
+  '/rwc/aruco-mat.svg',
+  '/rwc/fab/adapters',
+  '/rwc/fab/quote',
   '/rwc/assets/emblem.webp',
   '/rwc/assets/backdrop.webp',
   '/favicon.svg',
@@ -593,6 +603,32 @@ try {
   assert.equal(edgeUnconfigured.json.ok, true);
   assert.equal(edgeUnconfigured.json.configured, false);
 
+  // 9) Printable A4 ArUco Mat SVG, token-gated ArUco measure, and owner-only Fab Workbench API
+  const matResp = await fetch(`${baseUrl}/rwc/aruco-mat.svg`);
+  assert.equal(matResp.status, 200);
+  const matSvg = await matResp.text();
+  assert.ok(matSvg.includes('210mm') && matSvg.includes('DICT_4X4_50'));
+
+  const arucoBadTok = await fetch(`${baseUrl}/rwc/wo/aruco-measure?id=WO-SMOKE-001&token=bad`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ruler_verified_mm: 100.0, photo: { data_base64: validJpegB64 } }),
+  });
+  assert.equal(arucoBadTok.status, 401);
+
+  const fabAdaptersNoAuth = await reqJson('GET', '/rwc/fab/adapters', { role: null });
+  assert.equal(fabAdaptersNoAuth.status, 401);
+  const fabAdaptersOk = await reqJson('GET', '/rwc/fab/adapters', { role: 'owner' });
+  assert.equal(fabAdaptersOk.status, 200, fabAdaptersOk.text);
+  assert.equal(fabAdaptersOk.json.adapters.length, 5);
+
+  const fabQuoteOk = await reqJson('POST', '/rwc/fab/quote', {
+    role: 'owner',
+    body: { adapter: 'jlc_ecosystem', process: 'pcb_smt', layers: 2, width_mm: 54, height_mm: 38, quantity: 5 },
+  });
+  assert.equal(fabQuoteOk.status, 200, fabQuoteOk.text);
+  assert.equal(fabQuoteOk.json.dfm_passed, true);
+
   console.log(JSON.stringify({
     ok: true,
     routes_verified: [
@@ -604,6 +640,10 @@ try {
       '/rwc/wo/issue-link',
       '/rwc/wo',
       '/rwc/wo/submit',
+      '/rwc/wo/aruco-measure',
+      '/rwc/aruco-mat.svg',
+      '/rwc/fab/adapters',
+      '/rwc/fab/quote',
     ],
     auth_guards: ['401', '403', '405', '413'],
     traversal_rejections: 7,
@@ -1000,7 +1040,7 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
             env={"RWC_RUNTIME_DIR": str(runtime_dir)},
         )
         fab_tools = sorted(t["name"] for t in fab_resps[1]["result"]["tools"])
-        assert len(fab_tools) == 8, fab_tools
+        assert len(fab_tools) == 9, fab_tools
         fab_adapters = _decode_tool_json(fab_resps[2])
         assert len(fab_adapters["adapters"]) == 5, fab_adapters
         fab_plan = _decode_tool_json(fab_resps[3])

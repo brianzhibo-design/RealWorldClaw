@@ -28,6 +28,7 @@ for _p in (HERE, SOUL_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+import rwc_aruco_bridge as aruco_bridge  # noqa: E402
 import rwc_fab as fab  # noqa: E402
 import rwc_soul as soul  # noqa: E402
 
@@ -179,6 +180,20 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "fab_aruco_measure",
+        "description": "Generate the printable 210x297mm A4 ArUco calibration mat SVG or run visual metrology on a contained WORK_ORDERS/evidence/ photo.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["generate_mat", "measure_photo"], "default": "measure_photo"},
+                "photo_filename": {"type": "string"},
+                "work_order_id": {"type": "string"},
+                "ruler_verified_mm": {"type": "number", "default": 100.0},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -315,6 +330,53 @@ class FabMcpServer:
                     root,
                     work_order_id=args.get("work_order_id"),
                     requeue_expired=bool(args.get("requeue_expired", False)),
+                )
+                return self._ok_result(req_id, res)
+
+            if name == "fab_aruco_measure":
+                action = str(args.get("action") or "measure_photo").strip().lower()
+                if action == "generate_mat":
+                    svg = aruco_bridge.generate_a4_mat_svg()
+                    root = self._resolve_root()
+                    saved_rel = None
+                    if root is not None and root.is_dir():
+                        out_dir = root / "CALIBRATION"
+                        out_dir.mkdir(parents=True, exist_ok=True)
+                        (out_dir / "rwc_a4_aruco_mat.svg").write_text(svg, encoding="utf-8")
+                        saved_rel = "CALIBRATION/rwc_a4_aruco_mat.svg"
+                    return self._ok_result(
+                        req_id,
+                        {
+                            "ok": True,
+                            "action": "generate_mat",
+                            "format": "A4_210x297mm_SVG",
+                            "markers": [0, 1, 2, 3],
+                            "svg_bytes": len(svg.encode("utf-8")),
+                            "saved_relative_path": saved_rel,
+                        },
+                    )
+                root = self._require_root()
+                fname = str(args.get("photo_filename") or "").strip()
+                if not fname or "/" in fname or "\\" in fname or ".." in fname:
+                    raise fab.FabError("INVALID_PHOTO_FILENAME", "photo_filename must be a plain filename inside WORK_ORDERS/evidence/")
+                ev_dir = (root / "WORK_ORDERS" / "evidence").resolve()
+                photo_path = (ev_dir / fname).resolve()
+                if not str(photo_path).startswith(str(ev_dir) + os.sep):
+                    raise fab.FabError("PATH_TRAVERSAL_REJECTED", "Photo escapes WORK_ORDERS/evidence/")
+                criteria = None
+                wo_id = str(args.get("work_order_id") or "").strip()
+                if wo_id:
+                    wo_clean = fab._validate_safe_id(wo_id, field="work_order_id")
+                    wo_file = root / "WORK_ORDERS" / f"{wo_clean}.json"
+                    if wo_file.is_file() and not wo_file.is_symlink():
+                        wo_doc = json.loads(wo_file.read_text(encoding="utf-8"))
+                        if isinstance(wo_doc, dict):
+                            criteria = wo_doc.get("pre_registered_acceptance_criteria")
+                res = aruco_bridge.measure_work_order_photo(
+                    photo_path,
+                    object_name=wo_id or "work_order_part",
+                    ruler_verified_mm=float(args.get("ruler_verified_mm", 100.0)),
+                    criteria=criteria,
                 )
                 return self._ok_result(req_id, res)
 
