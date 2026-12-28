@@ -4224,7 +4224,7 @@ export function apply(ctx, config = {}) {
       `rwc: GET/POST ${RWC_PRINTER_CAMERA_SNAPSHOT_PATH}`,
     )
 
-    // Owner-only: 5-mode World-Factory adapter catalog for RWC Control workbench.
+    // Owner-only: 5-mode Fab Mesh adapter catalog for RWC Control workbench.
     webCtx.effect(
       () =>
         webCtx.webServer.register({

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RealWorldClaw Unified Physical Execution & World-Factory API (v0.1).
+"""RealWorldClaw Fab Mesh & Unified Physical Execution API (v0.1).
 
 Pure-stdlib implementation of `docs/RWC_EXECUTION_AND_HUMAN_DISPATCH_SPEC.md`:
   - Five standard execution modes:

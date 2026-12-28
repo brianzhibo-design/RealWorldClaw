@@ -4053,8 +4053,8 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: t("跨网遥测与世界工厂 API", "CROSS-LAN TELEMETRY & WORLD-FACTORY API"),
-          title: t("边缘中继与五模制造工作台", "Edge UNS Relay & 5-Mode Fab Workbench"),
+          eyebrow: t("跨网遥测与制造路由", "CROSS-LAN TELEMETRY & RWC FAB MESH"),
+          title: t("边缘中继与制造路由工作台", "Edge UNS Relay & Fab Router Workbench"),
           compact,
           right: h(
             "div",

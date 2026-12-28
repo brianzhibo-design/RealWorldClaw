@@ -233,7 +233,7 @@ class FabMcpServer:
                     "serverInfo": {"name": "rwc-fab", "version": "0.1.0"},
                     "capabilities": {"tools": {}},
                     "instructions": (
-                        "RealWorldClaw Unified Physical Execution & World-Factory API (v0.1). "
+                        "RealWorldClaw Fab Mesh & Unified Physical Execution API (v0.1). "
                         "Supports LOCAL_EDGE, DIRECT_API, ORDER_PACK, HUMAN_WO, and CONSOLIDATION_HUB "
                         "with deterministic safety/hazmat gates and Soul two-phase budget locks."
                     ),

@@ -1,1 +1,1 @@
-"""RealWorldClaw Unified Physical Execution & World-Factory API (v0.1)."""
+"""RealWorldClaw Unified Physical Execution & Fab Mesh API (v0.1)."""
