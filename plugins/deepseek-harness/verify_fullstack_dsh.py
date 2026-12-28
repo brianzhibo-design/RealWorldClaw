@@ -219,6 +219,7 @@ const [pluginPath, runtimeDir, uninitDir, soulScript, metrologyScript, printerBr
 const mod = await import(pathToFileURL(pluginPath).href);
 
 assert.equal(mod.RWC_STATUS_PATH, '/rwc/status');
+assert.equal(mod.RWC_EDGE_PATH, '/rwc/edge');
 assert.equal(mod.RWC_MEMORY_PATH, '/rwc/memory');
 assert.equal(mod.RWC_ESTOP_PATH, '/rwc/estop');
 assert.equal(mod.RWC_SETTLE_METROLOGY_PATH, '/rwc/settle-metrology');
@@ -309,6 +310,7 @@ assert.ok(compiledPrompt.includes('RWC'), 'system prompt section must render RWC
 
 for (const expectedPath of [
   '/rwc/status',
+  '/rwc/edge',
   '/rwc/memory',
   '/rwc/estop',
   '/rwc/settle-metrology',
@@ -581,10 +583,21 @@ try {
   const replayPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`);
   assert.equal(replayPage.status, 401);
 
+  // 8) Cross-LAN rwc-edge relay route (owner-only, degrades cleanly when RWC_EDGE_URL unset)
+  const edgeNoAuth = await reqJson('GET', '/rwc/edge', { role: null });
+  assert.equal(edgeNoAuth.status, 401);
+  const edgeGuest = await reqJson('GET', '/rwc/edge', { role: 'guest' });
+  assert.equal(edgeGuest.status, 403);
+  const edgeUnconfigured = await reqJson('GET', '/rwc/edge', { role: 'owner' });
+  assert.equal(edgeUnconfigured.status, 200);
+  assert.equal(edgeUnconfigured.json.ok, true);
+  assert.equal(edgeUnconfigured.json.configured, false);
+
   console.log(JSON.stringify({
     ok: true,
     routes_verified: [
       '/rwc/status',
+      '/rwc/edge',
       '/rwc/memory',
       '/rwc/estop',
       '/rwc/settle-metrology',
