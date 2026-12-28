@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
     const RWC_WO_ISSUE_LINK_ROUTE = "rwc/wo/issue-link";
     const RWC_FAB_ADAPTERS_ROUTE = "rwc/fab/adapters";
     const RWC_FAB_QUOTE_ROUTE = "rwc/fab/quote";
+    const RWC_FAB_ORDER_PACK_ROUTE = "rwc/fab/order-pack";
+    const RWC_FAB_ORDER_PACK_FILE_ROUTE = "rwc/fab/order-pack/file";
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
     const RWC_PRINTER_COMMAND_ROUTE = "rwc/printer/command";
     const RWC_PRINTER_SLICE_ROUTE = "rwc/printer/slice";
@@ -2475,8 +2477,8 @@ window.__ModuleLoader__.load({
                 },
               },
               searchState.loading
-                ? "SEARCHING M2..."
-                : `MATCHED ${matchedCount} / ${totalActive} ACTIVE`
+                ? t("检索中...", "SEARCHING M2...")
+                : t(`匹配 ${matchedCount} / ${totalActive} 条生效`, `MATCHED ${matchedCount} / ${totalActive} ACTIVE`)
             )
           )
         ),
@@ -3957,7 +3959,8 @@ window.__ModuleLoader__.load({
     const FAB_WORKBENCH_PRESETS = [
       {
         id: "node0_pcb",
-        label: "QUOTE NODE-0 PCB (JLC)",
+        labelZh: "报价：Node-0 主板 (嘉立创)",
+        labelEn: "Quote: Node-0 PCB (JLC)",
         payload: {
           adapter: "jlc_ecosystem",
           process: "pcb_smt",
@@ -3979,7 +3982,8 @@ window.__ModuleLoader__.load({
       },
       {
         id: "node0_shell",
-        label: "QUOTE NODE-0 SHELL (P2S)",
+        labelZh: "报价：Node-0 外壳 (P2S)",
+        labelEn: "Quote: Node-0 Shell (P2S)",
         payload: {
           adapter: "bambu_local",
           printer_model: "Bambu Lab P2S",
@@ -3991,7 +3995,8 @@ window.__ModuleLoader__.load({
       },
       {
         id: "china_us_kit",
-        label: "PLAN CHINA->US KIT (HUB)",
+        labelZh: "规划：中国→海外集运",
+        labelEn: "Plan: CN→Global Hub",
         payload: {
           adapter: "consolidation_hub",
           hub_provider: "cn_consolidation_hub",
@@ -4014,6 +4019,11 @@ window.__ModuleLoader__.load({
       const [quoteBusy, setQuoteBusy] = react.useState(null);
       const [quoteRes, setQuoteRes] = react.useState(null);
       const [quoteErr, setQuoteErr] = react.useState(null);
+      const [camBusy, setCamBusy] = react.useState(false);
+      const [camPack, setCamPack] = react.useState(null);
+      const [camErr, setCamErr] = react.useState(null);
+      const [camSide, setCamSide] = react.useState("top");
+      const [camNonce, setCamNonce] = react.useState(0);
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -4039,11 +4049,25 @@ window.__ModuleLoader__.load({
         setQuoteErr(null);
         try {
           const res = await postJsonAction(RWC_FAB_QUOTE_ROUTE, preset.payload);
-          setQuoteRes({ preset: preset.label, data: res });
+          setQuoteRes({ preset: t(preset.labelZh, preset.labelEn), data: res });
         } catch (err) {
           setQuoteErr(err && err.message ? String(err.message) : "Quote failed");
         } finally {
           setQuoteBusy(null);
+        }
+      }
+
+      async function buildNode0CamPack() {
+        setCamBusy(true);
+        setCamErr(null);
+        try {
+          const res = await postJsonAction(RWC_FAB_ORDER_PACK_ROUTE, { preset: "node0_pcb" });
+          setCamPack(res);
+          setCamNonce(Date.now());
+        } catch (err) {
+          setCamErr(err && err.message ? String(err.message) : "CAM compile failed");
+        } finally {
+          setCamBusy(false);
         }
       }
 
@@ -4191,16 +4215,37 @@ window.__ModuleLoader__.load({
                 h(
                   "span",
                   { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
-                  `${ad.executor_tier} · ${Array.isArray(ad.capabilities) ? ad.capabilities.length : 0} CAPS`
+                  `${ad.executor_tier} · ${Array.isArray(ad.capabilities) ? ad.capabilities.length : 0} ${t("项能力", "CAPS")}`
                 )
               )
             )
           ),
 
-        // Interactive zero-spend quote preset bar
+        // Interactive zero-spend quote & Node-0 CAM pack bar
         h(
           "div",
           { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
+          h(
+            "button",
+            {
+              type: "button",
+              disabled: camBusy,
+              "data-rwc-action": "build-node0-cam-pack",
+              onClick: () => { void buildNode0CamPack(); },
+              style: {
+                padding: "5px 10px",
+                borderRadius: "5px",
+                border: `1px solid ${PALETTE.greenBorder}`,
+                background: camBusy ? PALETTE.green : PALETTE.greenBg,
+                color: PALETTE.ink,
+                fontFamily: SANS,
+                fontSize: "11px",
+                fontWeight: 650,
+                cursor: camBusy ? "wait" : "pointer",
+              },
+            },
+            camBusy ? t("编译 Gerber 中...", "Compiling Gerbers...") : t("生成 Node-0 嘉立创制造包", "Build Node-0 JLC CAM Pack")
+          ),
           ...FAB_WORKBENCH_PRESETS.map(preset =>
             h(
               "button",
@@ -4216,17 +4261,139 @@ window.__ModuleLoader__.load({
                   border: `1px solid ${PALETTE.orangeBorder}`,
                   background: quoteBusy === preset.id ? PALETTE.orange : PALETTE.orangeBg,
                   color: PALETTE.ink,
-                  fontFamily: MONO,
-                  fontSize: "10px",
-                  fontWeight: 700,
-                  letterSpacing: "0.04em",
+                  fontFamily: SANS,
+                  fontSize: "11px",
+                  fontWeight: 600,
                   cursor: quoteBusy !== null ? "wait" : "pointer",
                 },
               },
-              quoteBusy === preset.id ? "RUNNING..." : preset.label
+              quoteBusy === preset.id ? t("计算中...", "Running...") : t(preset.labelZh, preset.labelEn)
             )
           )
         ),
+
+        camErr &&
+          h(
+            "div",
+            {
+              style: {
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.red,
+                background: PALETTE.redBg,
+                border: `1px solid ${PALETTE.redBorder}`,
+                borderRadius: "6px",
+                padding: "7px 9px",
+              },
+            },
+            `${t("制造包编译失败", "CAM COMPILE ERROR")}: ${camErr}`
+          ),
+
+        camPack && camPack.report &&
+          h(
+            "div",
+            {
+              "data-rwc-cam-pack": camPack.order_id,
+              style: {
+                background: PALETTE.canvas,
+                border: `1px solid ${PALETTE.greenBorder}`,
+                borderRadius: "8px",
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              },
+            },
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h(
+                "span",
+                { style: { fontFamily: SANS, fontSize: "12px", fontWeight: 700, color: PALETTE.green } },
+                t(
+                  `✓ Node-0 嘉立创制造包就绪（${camPack.report.dfm.component_count} 器件 · ${camPack.report.dfm.gerber_layers.length} 层 Gerber/钻孔 · 0 短路交叉）`,
+                  `✓ Node-0 JLC CAM Ready (${camPack.report.dfm.component_count} parts · ${camPack.report.dfm.gerber_layers.length} layers · 0 crossings)`
+                )
+              ),
+              h(
+                "div",
+                { style: { display: "inline-flex", gap: "5px" } },
+                ...[["top", t("顶层 F.Cu", "Top F.Cu")], ["bottom", t("底层 B.Cu", "Bottom B.Cu")]].map(([sideKey, label]) =>
+                  h(
+                    "button",
+                    {
+                      key: sideKey,
+                      type: "button",
+                      onClick: () => setCamSide(sideKey),
+                      style: {
+                        padding: "2px 8px",
+                        borderRadius: "4px",
+                        border: `1px solid ${camSide === sideKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                        background: camSide === sideKey ? PALETTE.orangeBg : PALETTE.well,
+                        color: PALETTE.ink,
+                        fontFamily: SANS,
+                        fontSize: "10.5px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      },
+                    },
+                    label
+                  )
+                )
+              )
+            ),
+            h(
+              "div",
+              { style: { fontSize: "11px", color: PALETTE.amber } },
+              t(
+                "状态：实验原型包（BENCH_PROTOTYPE_ERC_REVIEW_REQUIRED）—— 正式付费打样前请先用 KiCad 复核原理图电气连接。",
+                "Status: BENCH_PROTOTYPE_ERC_REVIEW_REQUIRED — review schematic ERC in KiCad before paid production."
+              )
+            ),
+            h("img", {
+              src: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(camPack.order_id)}&file=${camSide === "top" ? "preview_top.svg" : "preview_bottom.svg"}&t=${camNonce}`,
+              alt: `Node-0 PCB ${camSide}`,
+              style: {
+                width: "100%",
+                maxHeight: "340px",
+                objectFit: "contain",
+                borderRadius: "6px",
+                border: `1px solid ${PALETTE.border}`,
+                background: "#0E1114",
+              },
+            }),
+            h(
+              "div",
+              { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+              ...[
+                ["gerbers_jlc.zip", t("下载 gerbers_jlc.zip", "Download gerbers_jlc.zip")],
+                ["bom_jlc.csv", t("下载 bom_jlc.csv", "Download bom_jlc.csv")],
+                ["cpl_jlc.csv", t("下载 cpl_jlc.csv", "Download cpl_jlc.csv")],
+                ["rwc_node0.kicad_pcb", t("下载 KiCad PCB", "Download .kicad_pcb")],
+              ].map(([fname, lbl]) =>
+                h(
+                  "a",
+                  {
+                    key: fname,
+                    href: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(camPack.order_id)}&file=${encodeURIComponent(fname)}`,
+                    download: fname,
+                    style: {
+                      padding: "4px 9px",
+                      borderRadius: "5px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.well,
+                      color: PALETTE.ink,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 600,
+                      textDecoration: "none",
+                    },
+                  },
+                  lbl
+                )
+              )
+            )
+          ),
 
         quoteErr &&
           h(

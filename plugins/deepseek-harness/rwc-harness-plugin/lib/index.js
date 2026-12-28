@@ -38,6 +38,8 @@ export const RWC_WO_ARUCO_MEASURE_PATH = '/rwc/wo/aruco-measure'
 export const RWC_ARUCO_MAT_PATH = '/rwc/aruco-mat.svg'
 export const RWC_FAB_ADAPTERS_PATH = '/rwc/fab/adapters'
 export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
+export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
+export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
 export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
 export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
@@ -319,6 +321,30 @@ function resolveNode0CompilerScript(config) {
   }
   return ''
 }
+
+function resolveNode0PcbCompilerScript(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../../hardware/node-0/compile_node0_pcb.py'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'hardware/node-0/compile_node0_pcb.py'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../hardware/node-0/compile_node0_pcb.py'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
+const ALLOWED_ORDER_PACK_FILES = Object.freeze({
+  'gerbers_jlc.zip': { contentType: 'application/zip', attachment: true },
+  'bom_jlc.csv': { contentType: 'text/csv; charset=utf-8', attachment: true },
+  'cpl_jlc.csv': { contentType: 'text/csv; charset=utf-8', attachment: true },
+  'rwc_node0.kicad_pcb': { contentType: 'text/plain; charset=utf-8', attachment: true },
+  'preview_top.svg': { contentType: 'image/svg+xml; charset=utf-8', attachment: false, svgSandbox: true },
+  'preview_bottom.svg': { contentType: 'image/svg+xml; charset=utf-8', attachment: false, svgSandbox: true },
+  'pcb_cam_report.json': { contentType: 'application/json; charset=utf-8', attachment: false },
+})
 
 function resolveFitCouponStl(config) {
   const soulScript = resolveSoulScript(config)
@@ -4289,6 +4315,155 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_FAB_QUOTE_PATH}`,
+    )
+
+    // Owner-only: compile deterministic Node-0 JLCPCB Gerber/Drill/BOM/CPL/KiCad pack (zero spend).
+    const node0PcbCompilerScript = resolveNode0PcbCompilerScript(config)
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_ORDER_PACK_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: true })
+              const preset = typeof body.preset === 'string' && body.preset.trim() ? body.preset.trim() : 'node0_pcb'
+              if (preset !== 'node0_pcb') {
+                throw new HttpRequestError(400, 'invalid-preset', 'preset must be node0_pcb')
+              }
+              if (!node0PcbCompilerScript || !existsSync(node0PcbCompilerScript)) {
+                throw new HttpRequestError(503, 'compiler-unavailable', 'compile_node0_pcb.py not available on host')
+              }
+              const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+              if (!rootReal) {
+                throw new HttpRequestError(400, 'runtime-uninitialized', 'RWC runtime directory is not initialized')
+              }
+              const orderId = 'JLC-NODE0-V01'
+              const packsRoot = path.join(rootReal, 'FAB_PACKS')
+              mkdirSync(packsRoot, { recursive: true })
+              const packDir = path.join(packsRoot, orderId)
+              const out = execFileSync('python3', ['-B', node0PcbCompilerScript, '--out-dir', packDir], {
+                encoding: 'utf8',
+                timeout: 15000,
+                maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim()
+              const report = safeParseJson(out)
+              if (!report || report.ok !== true) {
+                throw new HttpRequestError(500, 'compile-failed', 'PCB CAM compiler returned invalid report')
+              }
+              sendJson(res, 200, {
+                ok: true,
+                preset,
+                order_id: orderId,
+                pack_relative_dir: `FAB_PACKS/${orderId}`,
+                report: sanitizeDeep(report),
+                files: Object.keys(ALLOWED_ORDER_PACK_FILES),
+              })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'order-pack-failed', message: 'unable to compile Node-0 PCB CAM pack' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_FAB_ORDER_PACK_PATH}`,
+    )
+
+    // Owner-only: download/preview path-contained artifacts from FAB_PACKS/<order_id>/<file>.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_ORDER_PACK_FILE_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_FAB_ORDER_PACK_FILE_PATH, 'http://localhost')
+              const orderId = (parsedUrl.searchParams.get('order_id') ?? '').trim()
+              const filename = (parsedUrl.searchParams.get('file') ?? '').trim()
+              if (!SAFE_WO_ID_RE.test(orderId)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-order-id', message: 'invalid order_id' }, isHead)
+                return
+              }
+              if (!Object.prototype.hasOwnProperty.call(ALLOWED_ORDER_PACK_FILES, filename)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-filename', message: 'unsupported order-pack artifact filename' }, isHead)
+                return
+              }
+              const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+              if (!rootReal) {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'runtime unavailable' }, isHead)
+                return
+              }
+              const packDir = path.join(rootReal, 'FAB_PACKS', orderId)
+              if (!existsSync(packDir)) {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'order pack not yet generated' }, isHead)
+                return
+              }
+              const packDirReal = realpathSync(packDir)
+              if (!packDirReal.startsWith(path.join(rootReal, 'FAB_PACKS') + path.sep)) {
+                sendJson(res, 400, { ok: false, code: 'path-traversal-rejected', message: 'invalid pack directory' }, isHead)
+                return
+              }
+              const target = path.join(packDirReal, filename)
+              let st
+              try {
+                st = lstatSync(target)
+              } catch {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'artifact not found' }, isHead)
+                return
+              }
+              if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_ASSET_BYTES) {
+                sendJson(res, 400, { ok: false, code: 'unsafe-artifact', message: 'invalid artifact file' }, isHead)
+                return
+              }
+              const resolved = realpathSync(target)
+              if (!resolved.startsWith(packDirReal + path.sep)) {
+                sendJson(res, 400, { ok: false, code: 'path-traversal-rejected', message: 'artifact escapes pack dir' }, isHead)
+                return
+              }
+              const meta = ALLOWED_ORDER_PACK_FILES[filename]
+              const bytes = readFileSync(resolved)
+              res.statusCode = 200
+              res.setHeader('content-type', meta.contentType)
+              res.setHeader('content-length', String(bytes.byteLength))
+              res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-content-type-options', 'nosniff')
+              if (meta.svgSandbox) {
+                res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+              }
+              if (meta.attachment) {
+                res.setHeader('content-disposition', `attachment; filename="${filename}"`)
+              }
+              res.end(isHead ? undefined : bytes)
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to read order-pack artifact' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_FAB_ORDER_PACK_FILE_PATH}`,
     )
 
     // Override browser tab favicon & PWA manifest before static frontend fallback.
