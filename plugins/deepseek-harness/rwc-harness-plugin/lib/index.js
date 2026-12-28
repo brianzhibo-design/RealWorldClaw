@@ -20,6 +20,7 @@ export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
 
 export const RWC_STATUS_PATH = '/rwc/status'
+export const RWC_EDGE_PATH = '/rwc/edge'
 export const RWC_ESTOP_PATH = '/rwc/estop'
 export const RWC_SETTLE_METROLOGY_PATH = '/rwc/settle-metrology'
 export const RWC_MEMORY_PATH = '/rwc/memory'
@@ -2240,6 +2241,66 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_SETTLE_METROLOGY_PATH}`,
+    )
+
+    // Owner-only: proxy live cross-LAN rwc-edge UNS telemetry snapshot when RWC_EDGE_URL is configured.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_EDGE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const edgeUrl = String(config?.edgeUrl || process.env.RWC_EDGE_URL || '').trim().replace(/\/+$/, '')
+            const edgeToken = String(config?.edgeToken || process.env.RWC_EDGE_TOKEN || '').trim()
+            if (!edgeUrl) {
+              sendJson(
+                res,
+                200,
+                {
+                  ok: true,
+                  configured: false,
+                  hint: 'Set RWC_EDGE_URL and RWC_EDGE_TOKEN to connect a remote-LAN rwc-edge UNS daemon.',
+                },
+                isHead,
+              )
+              return
+            }
+            try {
+              const controller = new AbortController()
+              const timer = setTimeout(() => controller.abort(), 4000)
+              try {
+                const headers = { accept: 'application/json' }
+                if (edgeToken) headers.authorization = `Bearer ${edgeToken}`
+                const resp = await fetch(`${edgeUrl}/uns/snapshot`, {
+                  method: 'GET',
+                  headers,
+                  signal: controller.signal,
+                })
+                if (!resp.ok) {
+                  sendJson(res, 502, { ok: false, configured: true, code: 'edge-upstream-error', status: resp.status }, isHead)
+                  return
+                }
+                const payload = await resp.json()
+                sendJson(res, 200, { ok: true, configured: true, edge: sanitizeDeep(payload) }, isHead)
+              } finally {
+                clearTimeout(timer)
+              }
+            } catch {
+              sendJson(res, 502, { ok: false, configured: true, code: 'edge-unreachable', message: 'Unable to reach rwc-edge daemon' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_EDGE_PATH}`,
     )
 
     // Owner-only: issue a scoped single-use mobile Magic Link + Challenge Nonce for any Work Order.

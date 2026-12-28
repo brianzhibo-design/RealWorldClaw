@@ -1,0 +1,105 @@
+{
+  "schema": "rwc.hardware_node_spec.v1",
+  "node_id": "RWC-NODE-0",
+  "version": "0.1.0",
+  "title": "RWC Node-0 Minimal 1-DOF Smart Bus-Servo & Telemetry Actuator Module",
+  "operating_voltage_v": 12.0,
+  "enclosure": {
+    "adapter": "bambu_local",
+    "printer_model": "Bambu Lab P2S",
+    "material": "PLA",
+    "dimensions_mm": [64.0, 46.0, 28.0],
+    "estimated_mass_g": 24.5,
+    "quantity": 1,
+    "critical_pilot_hole_nominal_mm": 6.2
+  },
+  "controller_pcb": {
+    "adapter": "jlc_ecosystem",
+    "order_id": "JLC-NODE0-V01",
+    "title": "RWC Node-0 Controller & Bus-Servo Driver PCB v0.1",
+    "process": "pcb_smt",
+    "layers": 2,
+    "width_mm": 54.0,
+    "height_mm": 38.0,
+    "min_trace_mm": 0.15,
+    "min_drill_mm": 0.3,
+    "quantity": 5,
+    "voltage_v": 12.0,
+    "bom": [
+      {
+        "comment": "ESP32-S3-WROOM-1-N16R8",
+        "designator": "U1",
+        "footprint": "ESP32-S3-WROOM-1",
+        "lcsc_part": "C2913202",
+        "has_rf": true,
+        "hs_code": "8542.31"
+      },
+      {
+        "comment": "INA219AIDCNR",
+        "designator": "U2",
+        "footprint": "SOT-23-8",
+        "lcsc_part": "C87469",
+        "hs_code": "8542.39"
+      },
+      {
+        "comment": "AS5600-ASOM",
+        "designator": "U3",
+        "footprint": "SOIC-8",
+        "lcsc_part": "C131797",
+        "hs_code": "8542.39"
+      },
+      {
+        "comment": "CH224K",
+        "designator": "U4",
+        "footprint": "ESSOP-10",
+        "lcsc_part": "C970725",
+        "hs_code": "8542.39"
+      },
+      {
+        "comment": "MP1584EN-LF-Z",
+        "designator": "U5",
+        "footprint": "SOIC-8-EP",
+        "lcsc_part": "C14259",
+        "hs_code": "8542.39"
+      },
+      {
+        "comment": "SN74LVC1G125DBVR",
+        "designator": "U6",
+        "footprint": "SOT-23-5",
+        "lcsc_part": "C7828",
+        "hs_code": "8542.39"
+      }
+    ],
+    "cpl": [
+      { "designator": "U1", "mid_x_mm": 16.0, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "U2", "mid_x_mm": 35.5, "mid_y_mm": 27.0, "layer": "Top", "rotation_deg": 90 },
+      { "designator": "U3", "mid_x_mm": 27.0, "mid_y_mm": 19.0, "layer": "Bottom", "rotation_deg": 0 },
+      { "designator": "U4", "mid_x_mm": 45.0, "mid_y_mm": 12.0, "layer": "Top", "rotation_deg": 180 },
+      { "designator": "U5", "mid_x_mm": 42.0, "mid_y_mm": 26.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "U6", "mid_x_mm": 32.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 270 }
+    ]
+  },
+  "moq1_electronic_parts": [
+    { "mpn": "ESP32-S3-WROOM-1-N16R8", "quantity": 2, "has_rf": true, "hs_code": "8542.31" },
+    { "mpn": "INA219AIDCNR", "quantity": 2, "hs_code": "8542.39" },
+    { "mpn": "AS5600-ASOM", "quantity": 2, "hs_code": "8542.39" }
+  ],
+  "consolidation_batch": {
+    "hub_provider": "xelectbuy_cn_hub",
+    "destination_country": "US",
+    "sub_orders": [
+      { "name": "Node-0 PCB+SMT (5pcs)", "supplier": "jlc_ecosystem", "mass_g": 95, "has_rf": true, "hs_code": "8534.00" },
+      { "name": "Node-0 SLA Reserve Housing", "supplier": "jlc_ecosystem", "mass_g": 45, "hs_code": "3926.90" },
+      { "name": "STS3215 12V Serial Bus Servo + Diametric Magnet", "supplier": "1688_fa", "mass_g": 78, "has_magnet": true, "hs_code": "8501.10" },
+      { "name": "M2.5 Brass Inserts + 608-2RS Bearing Pack", "supplier": "jlcfa", "mass_g": 65, "hs_code": "7318.15" },
+      { "name": "2S 7.4V 1000mAh Test Bench LiPo (Optional)", "supplier": "1688_battery", "mass_g": 55, "has_battery": true, "hs_code": "8507.60" }
+    ]
+  },
+  "assembly_acceptance_criteria": {
+    "enclosure_outer_x_mm": { "nominal": 64.0, "pass_range_mm": [63.65, 64.35] },
+    "enclosure_outer_y_mm": { "nominal": 46.0, "pass_range_mm": [45.65, 46.35] },
+    "servo_pocket_width_mm": { "nominal": 24.8, "pass_range_mm": [24.55, 25.1] },
+    "usb_pd_12v_rail_ok": { "criterion": "Multimeter confirms 11.8V-12.2V on 12V rail before servo plug-in" },
+    "servo_id_scan_ok": { "criterion": "ESP32-S3 enumerates STS3215 servo ID and reads AS5600 angle cleanly" }
+  }
+}
