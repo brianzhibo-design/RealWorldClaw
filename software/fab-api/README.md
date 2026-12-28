@@ -1,4 +1,4 @@
-# RWC Unified Physical Execution & World-Factory API (`rwc-fab-api` v0.1)
+# RWC Fab Mesh & Unified Physical Execution API (`rwc-fab-api` v0.1)
 
 Pure-stdlib implementation of [`docs/RWC_EXECUTION_AND_HUMAN_DISPATCH_SPEC.md`](../../docs/RWC_EXECUTION_AND_HUMAN_DISPATCH_SPEC.md).
 

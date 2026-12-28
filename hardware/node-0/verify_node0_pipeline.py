@@ -28,6 +28,7 @@ for _p in (HERE, FAB_DIR, SOUL_DIR):
         sys.path.insert(0, str(_p))
 
 import compile_node0_enclosure as node0_cad  # noqa: E402
+import compile_node0_pcb as node0_pcb  # noqa: E402
 import rwc_fab as fab  # noqa: E402
 import rwc_metrology as metrology  # noqa: E402
 
@@ -143,11 +144,35 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
     assert (root / "CAD_OUT" / "rwc_node0_enclosure.stl").is_file()
     assert (root / "CAD_OUT" / "rwc_node0_enclosure.3mf").is_file()
 
-    # 2) ORDER_PACK: JLC PCB/SMT DFM + BOM/CPL CSV + SHA-256 manifest + linked H0 checkout WO
+    # 2) ORDER_PACK: Compile real RS-274X Gerbers + Excellon Drill + KiCad PCB + JLC BOM/CPL + SHA-256 manifest
     pcb = spec["controller_pcb"]
-    jlc_pack = fab.create_jlc_order_pack(pcb, root, order_id=pcb["order_id"], emit_checkout_wo=True)
+    pcb_cam_dir = root / "PCB_CAM_OUT"
+    pcb_report = node0_pcb.compile_node0_pcb(pcb_cam_dir, spec_path=HERE / "node0_spec.json")
+    assert pcb_report["ok"] is True and pcb_report["dfm"]["passed"] is True, pcb_report
+    assert pcb_report["dfm"]["courtyard_collisions"] == 0, pcb_report
+    assert len(pcb_report["dfm"]["gerber_layers"]) == 8, pcb_report
+    assert pcb_report["dfm"]["component_count"] >= 20, pcb_report
+
+    # Verify deterministic reproducible Gerber ZIP hash
+    pcb_cam_dir_2 = root / "PCB_CAM_OUT_VERIFY"
+    pcb_report_2 = node0_pcb.compile_node0_pcb(pcb_cam_dir_2, spec_path=HERE / "node0_spec.json")
+    assert pcb_report["artifacts"]["gerbers_jlc.zip"]["sha256"] == pcb_report_2["artifacts"]["gerbers_jlc.zip"]["sha256"]
+
+    jlc_pack = fab.create_jlc_order_pack(
+        pcb,
+        root,
+        order_id=pcb["order_id"],
+        emit_checkout_wo=True,
+        extra_files={
+            "gerbers_jlc.zip": (pcb_cam_dir / "gerbers_jlc.zip").read_bytes(),
+            "rwc_node0.kicad_pcb": (pcb_cam_dir / "rwc_node0.kicad_pcb").read_bytes(),
+            "pcb_cam_report.json": (pcb_cam_dir / "pcb_cam_report.json").read_bytes(),
+        },
+    )
     assert jlc_pack["ok"] is True, jlc_pack
     pack_dir = root / "FAB_PACKS" / pcb["order_id"]
+    assert (pack_dir / "gerbers_jlc.zip").is_file()
+    assert (pack_dir / "rwc_node0.kicad_pcb").is_file()
     assert (pack_dir / "bom_jlc.csv").is_file()
     assert (pack_dir / "cpl_jlc.csv").is_file()
     assert (pack_dir / "dfm_report.json").is_file()
@@ -217,6 +242,10 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
             "order_id": jlc_pack["order_id"],
             "estimated_total_usd": jlc_pack["manifest"]["estimated_total_usd"],
             "artifacts": len(jlc_pack["manifest"]["artifacts"]),
+            "gerber_layers": len(pcb_report["dfm"]["gerber_layers"]),
+            "pcb_components": pcb_report["dfm"]["component_count"],
+            "gerber_zip_sha256": pcb_report["artifacts"]["gerbers_jlc.zip"]["sha256"],
+            "engineering_status": pcb_report["engineering_status"],
         },
         "digikey_mouser_parts_validated": len(parts_check["parts_validated"]),
         "consolidation_hub": {

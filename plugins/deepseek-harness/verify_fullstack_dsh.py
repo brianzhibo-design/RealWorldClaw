@@ -1009,9 +1009,11 @@ def verify_fullstack(*, pilot_bin: pathlib.Path, require_dsh: bool) -> dict[str,
     bash_check = subprocess.run(["bash", "-n", str(installer)], capture_output=True, text=True, check=False)
     assert bash_check.returncode == 0, bash_check.stderr
     mac_builder = OVERLAY_DIR / "macos-app" / "build_rwc_app.sh"
-    assert mac_builder.is_file() and (OVERLAY_DIR / "macos-app" / "RWCApp.swift").is_file()
-    mac_bash = subprocess.run(["bash", "-n", str(mac_builder)], capture_output=True, text=True, check=False)
-    assert mac_bash.returncode == 0, mac_bash.stderr
+    mac_dmg_builder = OVERLAY_DIR / "macos-app" / "build_rwc_dmg.sh"
+    assert mac_builder.is_file() and mac_dmg_builder.is_file() and (OVERLAY_DIR / "macos-app" / "RWCApp.swift").is_file()
+    for script_path in (mac_builder, mac_dmg_builder):
+        mac_bash = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
+        assert mac_bash.returncode == 0, mac_bash.stderr
     codex_sync = OVERLAY_DIR / "sync_codex_oauth.mjs"
     assert codex_sync.is_file()
     node_bin = shutil.which("node")
