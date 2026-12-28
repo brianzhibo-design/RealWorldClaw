@@ -1643,11 +1643,14 @@ export function triggerRwcEstop(runtimeDir, options = {}) {
   }
 
   const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  const principalRole = typeof options.principal === 'string' && options.principal.trim()
+    ? options.principal.trim().toLowerCase()
+    : 'owner'
   const telemetryLog = appendColdEstopReceipt(rootReal, {
     ts: timestamp,
     event: 'OWNER_ESTOP_CONFIRMED',
     event_id: eventId,
-    principal: 'owner',
+    principal: principalRole,
     reason,
     soul_guard_code: soulGuardReceipt.code ?? null,
     zero_io_fastpath: soulGuardReceipt.zero_io_fastpath === true,
@@ -2985,6 +2988,123 @@ function execFileAsync(command, args, options = {}) {
 
 const MOBILE_WO_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+export const RWC_ROLE_SCOPES = Object.freeze({
+  owner: Object.freeze([
+    'public_status',
+    'operations',
+    'printer_control',
+    'camera',
+    'work_orders',
+    'estop',
+    'kernel_audit',
+    'soul_read',
+    'memory_read',
+    'budget_read',
+    'fab_api',
+  ]),
+  operator: Object.freeze([
+    'public_status',
+    'operations',
+    'printer_control',
+    'camera',
+    'work_orders',
+    'estop',
+  ]),
+  viewer: Object.freeze([
+    'public_status',
+  ]),
+})
+
+export function resolveRwcRole(peer) {
+  const kind = typeof peer?.principal?.kind === 'string' ? peer.principal.kind.trim().toLowerCase() : ''
+  if (kind === 'owner' || kind === 'operator' || kind === 'viewer') return kind
+  return null
+}
+
+export function hasRwcScope(role, scope) {
+  if (!role || !Object.prototype.hasOwnProperty.call(RWC_ROLE_SCOPES, role)) return false
+  return RWC_ROLE_SCOPES[role].includes(scope)
+}
+
+export function projectStatusForRole(fullStatus, rawRole, viewAsParam = '') {
+  const role = resolveRwcRole({ principal: { kind: rawRole } }) || 'viewer'
+  const requested = typeof viewAsParam === 'string' ? viewAsParam.trim().toLowerCase() : ''
+  // Owner may explicitly downgrade their own preview; privilege escalation is impossible.
+  const effectiveRole = (role === 'owner' && (requested === 'operator' || requested === 'viewer'))
+    ? requested
+    : role
+  const scopes = [...(RWC_ROLE_SCOPES[effectiveRole] || RWC_ROLE_SCOPES.viewer)]
+  const access = { role, effective_role: effectiveRole, scopes }
+
+  if (effectiveRole === 'owner') {
+    return { ...fullStatus, access }
+  }
+
+  if (effectiveRole === 'operator') {
+    const safeSafety = fullStatus.safety
+      ? {
+          estopActive: Boolean(fullStatus.safety.estopActive),
+          actuationPolicy: fullStatus.safety.actuationPolicy,
+          fabricatorModel: fullStatus.safety.fabricatorModel,
+          nozzleMm: fullStatus.safety.nozzleMm,
+          connectionMode: fullStatus.safety.connectionMode,
+          nozzleCapC: fullStatus.safety.nozzleCapC,
+          bedCapC: fullStatus.safety.bedCapC,
+          maxNozzleTempC: fullStatus.safety.maxNozzleTempC,
+          maxBedTempC: fullStatus.safety.maxBedTempC,
+          telemetryVerified: Boolean(fullStatus.safety.telemetryVerified),
+          requireHumanForPhysicalActuation: Boolean(fullStatus.safety.requireHumanForPhysicalActuation),
+          hardwareBuilt: Boolean(fullStatus.safety.hardwareBuilt),
+        }
+      : null
+    return {
+      ok: fullStatus.ok,
+      access,
+      generatedAt: fullStatus.generatedAt,
+      runtime: fullStatus.runtime
+        ? { initialized: Boolean(fullStatus.runtime.initialized), label: fullStatus.runtime.label || 'RWC' }
+        : null,
+      goals: fullStatus.goals || null,
+      workOrders: fullStatus.workOrders || null,
+      calibration: fullStatus.calibration || null,
+      safety: safeSafety,
+      evidencePhotos: fullStatus.evidencePhotos || [],
+    }
+  }
+
+  // Tier 1 Viewer: strict read-only sanitized overview (zero camera, printer control, work-order details, soul, memory, budget, or pulse).
+  const goals = fullStatus.goals || { total: 0, completed: 0, items: [] }
+  const wo = fullStatus.workOrders || { total: 0, activeCount: 0, awaitingMetrologyCount: 0 }
+  return {
+    ok: fullStatus.ok,
+    access,
+    generatedAt: fullStatus.generatedAt,
+    runtime: {
+      initialized: Boolean(fullStatus.runtime?.initialized),
+    },
+    goals: {
+      total: goals.total ?? 0,
+      completed: goals.completed ?? 0,
+      items: (Array.isArray(goals.items) ? goals.items : []).map(g => ({
+        id: g.id,
+        title: g.title,
+        status: g.status,
+        progress: g.progress,
+      })),
+    },
+    workOrders: {
+      total: wo.total ?? 0,
+      activeCount: wo.activeCount ?? 0,
+      awaitingMetrologyCount: wo.awaitingMetrologyCount ?? 0,
+      items: [],
+    },
+    safety: {
+      estopActive: Boolean(fullStatus.safety?.estopActive),
+      guardsActive: true,
+    },
+  }
+}
+
 export function apply(ctx, config = {}) {
   const runtimeDir = resolveRuntimeDir(config)
   const soulScript = resolveSoulScript(config)
@@ -3024,8 +3144,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'public_status')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'authorized role required' }, isHead)
               return
             }
             if (req.method !== 'GET' && !isHead) {
@@ -3033,8 +3154,10 @@ export function apply(ctx, config = {}) {
               return
             }
             try {
+              const parsedUrl = new URL(req.url ?? RWC_STATUS_PATH, 'http://localhost')
+              const viewAs = parsedUrl.searchParams.get('view_as') ?? ''
               const statusPayload = readRwcRuntimeStatus(runtimeDir, { soulScript })
-              sendJson(res, 200, statusPayload, isHead)
+              sendJson(res, 200, projectStatusForRole(statusPayload, role, viewAs), isHead)
             } catch {
               sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to read runtime status' }, isHead)
             }
@@ -3088,8 +3211,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'estop')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'POST') {
@@ -3103,6 +3227,7 @@ export function apply(ctx, config = {}) {
               }
               const receipt = triggerRwcEstop(runtimeDir, {
                 reason: body.reason,
+                principal: role,
                 soulScript,
                 printerBridgeScript,
                 pilotBin,
@@ -3129,8 +3254,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'work_orders')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'POST') {
@@ -3245,8 +3371,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'work_orders')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'POST') {
@@ -3512,8 +3639,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'printer_control')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'GET' && !isHead) {
@@ -3551,8 +3679,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'printer_control')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'POST') {
@@ -3600,8 +3729,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'printer_control')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'POST') {
@@ -3711,8 +3841,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'camera')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method === 'GET' || isHead) {
@@ -3816,8 +3947,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'camera')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'GET') {
@@ -3965,8 +4097,9 @@ export function apply(ctx, config = {}) {
           auth: 'required',
           handler: async (req, res, peer) => {
             const isHead = req.method === 'HEAD'
-            if (peer?.principal?.kind !== 'owner') {
-              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'camera')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
               return
             }
             if (req.method !== 'GET' && req.method !== 'POST') {
@@ -4206,8 +4339,9 @@ export function apply(ctx, config = {}) {
             auth: 'required',
             handler: (req, res, peer) => {
               const isHead = req.method === 'HEAD'
-              if (peer?.principal?.kind !== 'owner') {
-                sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              const role = resolveRwcRole(peer)
+              if (!hasRwcScope(role, 'public_status')) {
+                sendJson(res, 403, { ok: false, code: 'forbidden', message: 'authorized role required' }, isHead)
                 return
               }
               if (req.method !== 'GET' && !isHead) {

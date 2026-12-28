@@ -135,6 +135,7 @@ window.__ModuleLoader__.load({
         error: null,
         refreshing: false,
         lastSyncMs: null,
+        viewAs: "",
       };
       const listeners = new Set();
       let inflight = null;
@@ -157,7 +158,9 @@ window.__ModuleLoader__.load({
 
       async function fetchStatus(options) {
         const silent = Boolean(options && options.silent);
-        if (inflight) return inflight;
+        const force = Boolean(options && options.force);
+        if (inflight && !force) return inflight;
+        const requestedViewAs = state.viewAs;
         if (!silent) {
           setState({
             phase: state.data ? state.phase : "loading",
@@ -170,10 +173,13 @@ window.__ModuleLoader__.load({
 
         const controller = typeof AbortController === "function" ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+        const url = requestedViewAs
+          ? `${RWC_STATUS_ROUTE}?view_as=${encodeURIComponent(requestedViewAs)}`
+          : RWC_STATUS_ROUTE;
 
-        inflight = (async () => {
+        const run = (async () => {
           try {
-            const response = await fetch(RWC_STATUS_ROUTE, {
+            const response = await fetch(url, {
               method: "GET",
               credentials: "same-origin",
               cache: "no-store",
@@ -187,6 +193,8 @@ window.__ModuleLoader__.load({
             if (!payload || typeof payload !== "object" || payload.ok !== true) {
               throw new Error("Invalid status payload");
             }
+            // Discard stale responses if viewAs changed mid-flight.
+            if (requestedViewAs !== state.viewAs) return;
             setState({
               phase: "ready",
               data: payload,
@@ -195,6 +203,7 @@ window.__ModuleLoader__.load({
               lastSyncMs: Date.now(),
             });
           } catch (err) {
+            if (requestedViewAs !== state.viewAs) return;
             const message = err && err.name === "AbortError"
               ? "Status request timed out"
               : (err && err.message) ? String(err.message) : "Unable to reach host status endpoint";
@@ -205,10 +214,11 @@ window.__ModuleLoader__.load({
             });
           } finally {
             if (timer !== null) clearTimeout(timer);
-            inflight = null;
+            if (inflight === run) inflight = null;
           }
         })();
-        return inflight;
+        inflight = run;
+        return run;
       }
 
       function startPolling() {
@@ -247,7 +257,13 @@ window.__ModuleLoader__.load({
           };
         },
         refresh() {
-          return fetchStatus({ silent: false });
+          return fetchStatus({ silent: false, force: true });
+        },
+        setViewAs(nextRole) {
+          const normalized = (nextRole === "operator" || nextRole === "viewer") ? nextRole : "";
+          if (normalized === state.viewAs) return Promise.resolve();
+          setState({ viewAs: normalized });
+          return fetchStatus({ silent: false, force: true });
         },
       };
     }
@@ -359,21 +375,20 @@ window.__ModuleLoader__.load({
       return `${sign}${value.toFixed(4)} mm`;
     }
 
-    function formatWorkOrderStageHeadline(wo) {
+    function formatWorkOrderStageHeadline(wo, t) {
+      const tr = typeof t === "function" ? t : rwcT;
       const rawStage = String(wo.printStage || "");
-      if (/printed|100/i.test(rawStage)) {
-        return "STAGE: PRINTED 100% · NEXT: METROLOGY";
-      }
       if (wo.verdict === "REWORK") {
-        return "STAGE: CALIBRATED REWORK · NEXT: REPRINT & METROLOGY";
+        return tr("需返工重打 · 请按校准补偿重新切片", "Rework needed · Re-slice with calibrated offsets");
       }
-      if (wo.awaitingMetrology) {
-        const cleanStage = formatPrintStage(rawStage).toUpperCase();
-        return cleanStage
-          ? `STAGE: ${cleanStage} · NEXT: METROLOGY`
-          : "STAGE: PRINTED 100% · NEXT: METROLOGY";
+      if (/printed|100/i.test(rawStage) || wo.awaitingMetrology) {
+        return tr("已打印完成 · 等待卡尺测量与拍照验收", "Printed 100% · Ready for caliper metrology & photo check");
       }
-      return "STAGE: IN PROGRESS · NEXT: ACCEPTANCE";
+      return tr("进行中 · 等待物理验收", "In progress · Awaiting physical acceptance");
+    }
+
+    function isInternalAuditPrinciple(title) {
+      return /clean\s+rwc\s+identity|3rd-party\s+read-only|owner-only\s+m0/i.test(String(title || ""));
     }
 
     function getPulsePriorityTone(priority) {
@@ -640,6 +655,7 @@ window.__ModuleLoader__.load({
     }
 
     function RwcHeroMark({ size = 44 }) {
+      const { t } = useRwcI18n();
       const px = typeof size === "number" ? Math.max(size, 40) : 44;
       return h(
         "span",
@@ -704,7 +720,7 @@ window.__ModuleLoader__.load({
                 lineHeight: 1.2,
               },
             },
-            "SOVEREIGN CONTROL"
+            t("物理具身控制", "REALWORLDCLAW")
           )
         )
       );
@@ -2029,7 +2045,7 @@ window.__ModuleLoader__.load({
                     whiteSpace: "nowrap",
                   },
                 },
-                magicBusy ? t("生成中...", "ISSUING...") : t("手机核验链接", "MOBILE LINK")
+                magicBusy ? t("生成中...", "ISSUING...") : t("手机扫码验收", "MOBILE CHECK")
               ),
             canSettle &&
               h(
@@ -2053,7 +2069,7 @@ window.__ModuleLoader__.load({
                     whiteSpace: "nowrap",
                   },
                 },
-                drawerOpen ? t("收起表单", "CLOSE DRAWER") : t("录入实测结算", "SETTLE METROLOGY")
+                drawerOpen ? t("收起表单", "CLOSE") : t("录入实测", "LOG METROLOGY")
               )
           )
         ),
@@ -2070,11 +2086,10 @@ window.__ModuleLoader__.load({
                 borderRadius: "6px",
                 background: PALETTE.amberBg,
                 border: `1px solid ${PALETTE.amberBorder}`,
-                fontFamily: MONO,
-                fontSize: "10.5px",
-                fontWeight: 700,
+                fontFamily: SANS,
+                fontSize: "11px",
+                fontWeight: 600,
                 color: PALETTE.amber,
-                letterSpacing: "0.04em",
               },
             },
             h("span", {
@@ -2088,7 +2103,7 @@ window.__ModuleLoader__.load({
                 flexShrink: 0,
               },
             }),
-            h("span", null, formatWorkOrderStageHeadline(wo))
+            h("span", null, formatWorkOrderStageHeadline(wo, t))
           ),
         h(
           "div",
@@ -2102,10 +2117,20 @@ window.__ModuleLoader__.load({
               color: PALETTE.inkSecondary,
             },
           },
-          wo.printerModel && h("span", null, `FAB: ${wo.printerModel}`),
-          wo.material && h("span", null, `MAT: ${wo.material}`),
-          wo.criteriaCount > 0 && h("span", null, `CRITERIA: ${wo.criteriaCount}`),
-          h("span", null, `VERDICT: ${wo.verdict || "PENDING"}`)
+          wo.printerModel && h("span", null, `${t("设备", "Device")}: ${wo.printerModel}`),
+          wo.material && h("span", null, `${t("耗材", "Material")}: ${wo.material}`),
+          wo.criteriaCount > 0 && h("span", null, `${t("验收项", "Checks")}: ${wo.criteriaCount}`),
+          h(
+            "span",
+            null,
+            `${t("结论", "Result")}: ${
+              wo.verdict === "PASS"
+                ? t("已通过", "PASS")
+                : wo.verdict === "REWORK"
+                  ? t("需返工", "REWORK")
+                  : t("待验收", "PENDING")
+            }`
+          )
         ),
         wo.acceptanceEvidence &&
           h(
@@ -2118,7 +2143,7 @@ window.__ModuleLoader__.load({
                 overflowWrap: "anywhere",
               },
             },
-            `EVIDENCE: ${wo.acceptanceEvidence}`
+            `${t("证据", "Evidence")}: ${wo.acceptanceEvidence}`
           ),
         wo.observation &&
           h(
@@ -3189,7 +3214,20 @@ window.__ModuleLoader__.load({
       const d = statusState.data;
       const liveConnected = Boolean(d && d.physical_printer_connected === true);
       const backendLabel = d && d.backend ? String(d.backend).toUpperCase() : "CONNECTING";
-      const gcodeState = d && d.gcode_state ? String(d.gcode_state).toUpperCase() : "STANDBY";
+      const gcodeStateRaw = d && d.gcode_state ? String(d.gcode_state).toUpperCase() : "STANDBY";
+      const gcodeStateMap = {
+        FINISH: t("已完成", "FINISH"),
+        IDLE: t("待机", "IDLE"),
+        RUNNING: t("打印中", "RUNNING"),
+        PAUSE: t("已暂停", "PAUSED"),
+        FAILED: t("异常", "FAILED"),
+        PREPARE: t("准备中", "PREPARING"),
+        STANDBY: t("待命", "STANDBY"),
+      };
+      const gcodeState = gcodeStateMap[gcodeStateRaw] || gcodeStateRaw;
+      const cleanEndpoint = d && d.mqtt_endpoint
+        ? String(d.mqtt_endpoint).replace(/^mqtts?:\/\//i, "").replace(/:8883$/, "")
+        : (d && d.live_transport_status) || t("原生 MQTT 连接", "Native MQTT");
       const nozText = d && d.nozzle_temp_c != null ? `${d.nozzle_temp_c}/${d.nozzle_target_c ?? 0}°C` : "--";
       const bedText = d && d.bed_temp_c != null ? `${d.bed_temp_c}/${d.bed_target_c ?? 0}°C` : "--";
       const chbText = d && d.chamber_temp_c != null ? `${d.chamber_temp_c}°C` : "--";
@@ -3200,8 +3238,10 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: t("原生协议直连（零外部 GUI）", "NATIVE PROTOCOL TRANSPORT (ZERO GUI)"),
-          title: t("原生拓竹制造端 (rwc_print)", "Native Bambu Fabricator (rwc_print)"),
+          eyebrow: t("物理设备", "FABRICATOR"),
+          title: d && d.printer_name
+            ? `${t("拓竹 3D 打印机", "Bambu Fabricator")} · ${d.printer_name}`
+            : t("拓竹 3D 打印机", "Bambu Fabricator"),
           compact,
           accentBorder: liveConnected ? PALETTE.greenBorder : PALETTE.border,
           right: h(
@@ -3267,7 +3307,7 @@ window.__ModuleLoader__.load({
             compact,
             label: t("打印机与状态", "PRINTER & STATE"),
             value: d && d.printer_name ? `${d.printer_name} · ${gcodeState}` : gcodeState,
-            detail: d && d.mqtt_endpoint ? d.mqtt_endpoint : (d && d.live_transport_status) || "Native rwc_print MCP",
+            detail: cleanEndpoint,
             statusColor: liveConnected ? PALETTE.green : PALETTE.inkSecondary,
             statusBg: liveConnected ? PALETTE.greenBg : PALETTE.well,
             statusBorder: PALETTE.borderSoft,
@@ -3285,7 +3325,7 @@ window.__ModuleLoader__.load({
             compact,
             label: t("机箱灯光与 AMS", "CHAMBER LED & AMS"),
             value: `${t("机箱灯", "LED")} ${lightText === "ON" ? t("开", "ON") : lightText === "OFF" ? t("关", "OFF") : lightText}`,
-            detail: `${t("AMS 槽位", "AMS SLOTS")}: ${amsSlots.length}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS: ${d && d.hms_count != null ? d.hms_count : 0}`,
+            detail: `${amsSlots.length} ${t("槽", "slots")}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS ${d && d.hms_count != null ? d.hms_count : 0}`,
             statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
             statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
             statusBorder: PALETTE.borderSoft,
@@ -3293,8 +3333,8 @@ window.__ModuleLoader__.load({
           h(InterlockTile, {
             compact,
             label: t("无头切片引擎", "CLI SLICER ENGINE"),
-            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? t("无头就绪", "HEADLESS READY") : t("待命", "STANDBY"),
-            detail: `BambuCLI: ${d && d.bambu_cli_slicer_available ? t("可用", "YES") : t("无", "NO")} · Prusa: ${d && d.prusaslicer_available ? t("可用", "YES") : t("无", "NO")}`,
+            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? t("切片就绪", "READY") : t("待命", "STANDBY"),
+            detail: `BambuCLI ${d && d.bambu_cli_slicer_available ? "✓" : "—"} · Prusa ${d && d.prusaslicer_available ? "✓" : "—"}`,
             statusColor: PALETTE.green,
             statusBg: PALETTE.well,
             statusBorder: PALETTE.borderSoft,
@@ -4259,12 +4299,34 @@ window.__ModuleLoader__.load({
       const { t } = useRwcI18n();
       const compact = mode === "compact";
       const snap = useRwcStatus();
-      const [showRedlines, setShowRedlines] = react.useState(false);
+      const [activeTab, setActiveTab] = react.useState("ops");
+      const [showConstitution, setShowConstitution] = react.useState(false);
       const [estopReceipt, setEstopReceipt] = react.useState(null);
       const [estopError, setEstopError] = react.useState(null);
       const [metrologyReceipts, setMetrologyReceipts] = react.useState({});
 
       const data = snap.data;
+      const access = data && data.access
+        ? data.access
+        : {
+            role: "owner",
+            effective_role: "owner",
+            scopes: ["public_status", "operations", "printer_control", "camera", "work_orders", "estop", "kernel_audit"],
+          };
+      const scopes = Array.isArray(access.scopes) ? access.scopes : [];
+      const realRole = access.role || "owner";
+      const effectiveRole = access.effective_role || realRole;
+      const isPreviewingRole = realRole === "owner" && effectiveRole !== "owner";
+      const canOperate = scopes.includes("operations");
+      const canEstop = scopes.includes("estop");
+      const canKernelAudit = scopes.includes("kernel_audit");
+
+      react.useEffect(() => {
+        if (!canKernelAudit && activeTab === "kernel") {
+          setActiveTab("ops");
+        }
+      }, [canKernelAudit, activeTab]);
+
       const runtime = data && data.runtime ? data.runtime : null;
       const soul = data && data.soul ? data.soul : null;
       const pulse = data && data.pulse ? data.pulse : null;
@@ -4294,16 +4356,169 @@ window.__ModuleLoader__.load({
       const nozzleCap = safety && safety.maxNozzleTempC != null ? `${safety.maxNozzleTempC}°C` : "260°C";
       const bedCap = safety && safety.maxBedTempC != null ? `${safety.maxBedTempC}°C` : "100°C";
       const obsTemps = safety && safety.telemetryVerified
-        ? `OBS ${safety.observedNozzleTempC ?? "--"}°C / ${safety.observedBedTempC ?? "--"}°C`
-        : `TELEMETRY STANDBY · TTL ${(safety && safety.telemetryTtlS) || 300}s`;
+        ? `${t("实测", "OBS")} ${safety.observedNozzleTempC ?? "--"}°C / ${safety.observedBedTempC ?? "--"}°C`
+        : `${t("遥测待命", "TELEMETRY STANDBY")} · TTL ${(safety && safety.telemetryTtlS) || 300}s`;
       const evidencePhotos = workOrders && Array.isArray(workOrders.evidencePhotos)
         ? workOrders.evidencePhotos
         : [];
       const calProfiles = calibration && Array.isArray(calibration.profiles) ? calibration.profiles : [];
+      const awaitingCount = workOrders ? Number(workOrders.awaitingMetrologyCount || 0) : 0;
+      const publicRedlines = soul && Array.isArray(soul.m0Redlines)
+        ? soul.m0Redlines.filter(r => !isInternalAuditPrinciple(r && r.title))
+        : [];
+
+      const roleLabelMap = {
+        owner: t("所有者", "OWNER"),
+        operator: t("操作员", "OPERATOR"),
+        viewer: t("只读访客", "VIEWER"),
+      };
+      const effectiveRoleLabel = roleLabelMap[effectiveRole] || effectiveRole.toUpperCase();
+
+      const statusBadgeText = estopActive
+        ? t("急停中", "E-STOP")
+        : awaitingCount > 0
+          ? t(`${awaitingCount} 项待验收`, `${awaitingCount} TO CHECK`)
+          : runtime && runtime.initialized
+            ? t("运行正常", "READY")
+            : t("待初始化", "SETUP");
+
+      const tabBtnStyle = active => ({
+        flex: 1,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "6px",
+        padding: compact ? "7px 10px" : "8px 14px",
+        borderRadius: "7px",
+        border: `1px solid ${active ? PALETTE.orangeBorder : "transparent"}`,
+        background: active ? PALETTE.orangeBg : "transparent",
+        color: active ? PALETTE.ink : PALETTE.inkSecondary,
+        fontFamily: SANS,
+        fontSize: compact ? "12px" : "12.5px",
+        fontWeight: active ? 650 : 500,
+        cursor: "pointer",
+        transition: "background 120ms ease, color 120ms ease",
+        whiteSpace: "nowrap",
+      });
+
+      const workOrdersCard = h(
+        SectionCard,
+        {
+          eyebrow: t("任务与验收", "WORK ORDERS"),
+          title: t("进行中的物理工单", "Active Work Orders"),
+          compact,
+          accentBorder: awaitingCount > 0 ? PALETTE.amberBorder : undefined,
+          right: h(Pill, {
+            text: workOrders
+              ? t(`${workOrders.activeCount} 进行中 / 共 ${workOrders.total}`, `${workOrders.activeCount} ACTIVE / ${workOrders.total} TOTAL`)
+              : t("0 进行中", "0 ACTIVE"),
+            color: awaitingCount > 0 ? PALETTE.amber : PALETTE.inkSecondary,
+            bg: awaitingCount > 0 ? PALETTE.amberBg : PALETTE.well,
+            border: awaitingCount > 0 ? PALETTE.amberBorder : PALETTE.border,
+          }),
+        },
+        workOrders && workOrders.items && workOrders.items.length > 0
+          ? h(
+              "div",
+              { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+              ...workOrders.items.map(wo =>
+                h(WorkOrderCard, {
+                  key: wo.id,
+                  wo,
+                  evidencePhotos,
+                  compact,
+                  receipt: metrologyReceipts[wo.id] || null,
+                  onSettled: receipt => {
+                    setMetrologyReceipts(prev => Object.assign({}, prev, { [wo.id]: receipt }));
+                  },
+                  onDismissReceipt: () => {
+                    setMetrologyReceipts(prev => {
+                      const next = Object.assign({}, prev);
+                      delete next[wo.id];
+                      return next;
+                    });
+                  },
+                })
+              )
+            )
+          : h(
+              "div",
+              {
+                style: {
+                  background: PALETTE.well,
+                  border: `1px solid ${PALETTE.borderSoft}`,
+                  borderRadius: "8px",
+                  padding: "14px 12px",
+                  fontSize: "12px",
+                  color: PALETTE.inkMuted,
+                  lineHeight: 1.5,
+                },
+              },
+              t(
+                "当前无待处理工单。下发的打印任务与卡尺实测验收会显示在这里。",
+                "No open work orders. Dispatched prints and caliper metrology checks appear here."
+              )
+            ),
+        calProfiles.length > 0 &&
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                flexDirection: "column",
+                gap: "5px",
+                paddingTop: "8px",
+                borderTop: `1px solid ${PALETTE.borderSoft}`,
+              },
+            },
+            h(
+              "span",
+              {
+                style: {
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  letterSpacing: "0.09em",
+                  color: PALETTE.inkMuted,
+                  textTransform: "uppercase",
+                },
+              },
+              t("已校准打印公差补偿", "CALIBRATED CAD OFFSETS")
+            ),
+            ...calProfiles.map(prof =>
+              h(
+                "div",
+                {
+                  key: prof.profileKey,
+                  style: {
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "5px",
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    color: PALETTE.inkSecondary,
+                  },
+                },
+                h("span", { style: { color: PALETTE.ink, fontWeight: 600 } }, `${prof.profileKey} (N=${prof.sampleCount}):`),
+                ...Object.entries(prof.recommendedCadOffsetMm || {}).map(([axis, val]) =>
+                  h(Pill, {
+                    key: axis,
+                    text: `${axis} ${formatSignedMm(val)}`,
+                    color: PALETTE.orangeGlow,
+                    bg: PALETTE.well,
+                    border: PALETTE.orangeBorder,
+                  })
+                )
+              )
+            )
+          )
+      );
 
       return h(
         "div",
         {
+          "data-rwc-role": effectiveRole,
+          "data-rwc-tab": canOperate ? (canKernelAudit ? activeTab : "ops") : "viewer",
           style: {
             width: "100%",
             height: "100%",
@@ -4312,7 +4527,7 @@ window.__ModuleLoader__.load({
             boxSizing: "border-box",
             background: PALETTE.canvas,
             backgroundImage:
-              "radial-gradient(circle at 18% 0%, rgba(255, 84, 22, 0.09), transparent 44%), linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px)",
+              "radial-gradient(circle at 18% 0%, rgba(255, 84, 22, 0.08), transparent 44%), linear-gradient(to right, rgba(255,255,255,0.018) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.018) 1px, transparent 1px)",
             backgroundSize: "100% 100%, 28px 28px, 28px 28px",
             color: PALETTE.ink,
             fontFamily: SANS,
@@ -4329,11 +4544,11 @@ window.__ModuleLoader__.load({
               margin: "0 auto",
               display: "flex",
               flexDirection: "column",
-              gap: compact ? "12px" : "16px",
+              gap: compact ? "11px" : "14px",
               minWidth: 0,
             },
           },
-          // Top control header with 2-step guarded global E-STOP
+          // Clean compact header
           h(
             "header",
             {
@@ -4341,47 +4556,58 @@ window.__ModuleLoader__.load({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: "12px",
+                gap: "10px",
                 flexWrap: "wrap",
                 background: PALETTE.surface,
                 border: `1px solid ${estopActive ? PALETTE.redBorder : PALETTE.border}`,
                 borderRadius: "10px",
-                padding: compact ? "11px 12px" : "14px 18px",
+                padding: compact ? "10px 12px" : "12px 16px",
               },
             },
             h(
               "div",
-              { style: { display: "flex", alignItems: "center", gap: "11px", minWidth: 0 } },
-              h(RwcEmblem, { size: compact ? 32 : 40 }),
+              { style: { display: "flex", alignItems: "center", gap: "10px", minWidth: 0 } },
+              h(RwcEmblem, { size: compact ? 30 : 36 }),
               h(
                 "div",
                 { style: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 } },
                 h(
                   "div",
-                  { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                  { style: { display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
                   h(
                     "span",
                     {
                       style: {
-                        fontFamily: MONO,
-                        fontSize: compact ? "13px" : "15px",
+                        fontFamily: SANS,
+                        fontSize: compact ? "13.5px" : "15px",
                         fontWeight: 700,
-                        letterSpacing: "0.1em",
+                        letterSpacing: "0.02em",
                         color: PALETTE.ink,
                       },
                     },
-                    t("RWC 控制台", "RWC CONTROL")
+                    t("RWC 控制台", "RWC Control")
                   ),
                   h(Pill, {
-                    text: runtime && runtime.instanceId
-                      ? runtime.instanceId
-                      : snap.phase === "loading"
-                        ? t("同步中", "SYNCING")
-                        : t("待初始化", "SETUP"),
-                    color: runtime && runtime.initialized ? PALETTE.green : PALETTE.amber,
-                    bg: runtime && runtime.initialized ? PALETTE.greenBg : PALETTE.amberBg,
-                    border: runtime && runtime.initialized ? PALETTE.greenBorder : PALETTE.amberBorder,
-                  })
+                    text: statusBadgeText,
+                    color: alertTone.color,
+                    bg: alertTone.level === "critical"
+                      ? PALETTE.redBg
+                      : alertTone.level === "attention" || alertTone.level === "warn"
+                        ? PALETTE.amberBg
+                        : PALETTE.greenBg,
+                    border: alertTone.level === "critical"
+                      ? PALETTE.redBorder
+                      : alertTone.level === "attention" || alertTone.level === "warn"
+                        ? PALETTE.amberBorder
+                        : PALETTE.greenBorder,
+                  }),
+                  effectiveRole !== "owner" &&
+                    h(Pill, {
+                      text: effectiveRoleLabel,
+                      color: PALETTE.inkSecondary,
+                      bg: PALETTE.well,
+                      border: PALETTE.border,
+                    })
                 ),
                 h(
                   "span",
@@ -4390,50 +4616,158 @@ window.__ModuleLoader__.load({
                       fontFamily: MONO,
                       fontSize: "10px",
                       color: PALETTE.inkMuted,
-                      letterSpacing: "0.06em",
                     },
                   },
-                  t(
-                    `主权控制面板 · 安全护栏：已启用 · 同步 ${formatClock(snap.lastSyncMs)}`,
-                    `SOVEREIGN CONTROL SURFACE · GUARDS: ACTIVE · SYNC ${formatClock(snap.lastSyncMs)}`
-                  )
+                  `${t("同步于", "Synced")} ${formatClock(snap.lastSyncMs)}`
                 )
               )
             ),
             h(
               "div",
               { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              h(GlobalEstopControl, {
-                compact,
-                onReceipt: receipt => {
-                  setEstopError(null);
-                  setEstopReceipt(receipt);
-                },
-                onError: message => {
-                  setEstopReceipt(null);
-                  setEstopError(message);
-                },
-              }),
-              h(Pill, {
-                text: alertTone.tag ? `${t("状态", "STATE")} · ${alertTone.tag}` : t("状态 · 待命", "STATE · STANDBY"),
-                color: alertTone.color,
-                bg: alertTone.level === "critical"
-                  ? PALETTE.redBg
-                  : alertTone.level === "attention" || alertTone.level === "warn"
-                    ? PALETTE.amberBg
-                    : alertTone.level === "nominal"
-                      ? PALETTE.greenBg
-                      : "rgba(244,241,234,0.05)",
-                border: alertTone.level === "critical"
-                  ? PALETTE.redBorder
-                  : alertTone.level === "attention" || alertTone.level === "warn"
-                    ? PALETTE.amberBorder
-                    : alertTone.level === "nominal"
-                      ? PALETTE.greenBorder
-                      : PALETTE.border,
-              })
+              canEstop &&
+                h(GlobalEstopControl, {
+                  compact,
+                  onReceipt: receipt => {
+                    setEstopError(null);
+                    setEstopReceipt(receipt);
+                  },
+                  onError: message => {
+                    setEstopReceipt(null);
+                    setEstopError(message);
+                  },
+                })
             )
           ),
+
+          // Owner role-preview exit strip (only visible while owner previews operator/viewer)
+          isPreviewingRole &&
+            h(
+              "div",
+              {
+                "data-rwc-role-preview-banner": effectiveRole,
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                  flexWrap: "wrap",
+                  background: PALETTE.amberBg,
+                  border: `1px solid ${PALETTE.amberBorder}`,
+                  borderRadius: "8px",
+                  padding: "8px 12px",
+                  fontSize: "11.5px",
+                  color: PALETTE.ink,
+                },
+              },
+              h(
+                "span",
+                null,
+                t(
+                  `正在以「${effectiveRoleLabel}」权限视角预览（服务端已按该角色裁剪数据与接口权限）`,
+                  `Previewing as ${effectiveRoleLabel} (server-side trimmed payload & scopes)`
+                )
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "exit-role-preview",
+                  onClick: () => {
+                    void statusStore.setViewAs("");
+                  },
+                  style: {
+                    padding: "4px 10px",
+                    borderRadius: "5px",
+                    border: `1px solid ${PALETTE.orangeBorder}`,
+                    background: PALETTE.surface,
+                    color: PALETTE.ink,
+                    fontFamily: SANS,
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
+                },
+                t("返回所有者视图", "Back to Owner")
+              )
+            ),
+
+          // 2-Tab segmented navigation (rendered only for owner who has both ops + kernel_audit scopes)
+          canOperate && canKernelAudit &&
+            h(
+              "nav",
+              {
+                role: "tablist",
+                "aria-label": t("RWC 控制台分区", "RWC Control sections"),
+                style: {
+                  display: "flex",
+                  gap: "6px",
+                  padding: "4px",
+                  borderRadius: "9px",
+                  background: PALETTE.surface,
+                  border: `1px solid ${PALETTE.border}`,
+                },
+              },
+              h(
+                "button",
+                {
+                  type: "button",
+                  role: "tab",
+                  "data-rwc-tab-btn": "ops",
+                  "aria-selected": activeTab === "ops",
+                  onClick: () => setActiveTab("ops"),
+                  style: tabBtnStyle(activeTab === "ops"),
+                },
+                h("span", null, t("设备与任务", "Devices & Tasks")),
+                awaitingCount > 0 &&
+                  h(
+                    "span",
+                    {
+                      style: {
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        fontWeight: 700,
+                        padding: "0 5px",
+                        borderRadius: "999px",
+                        color: PALETTE.amber,
+                        background: PALETTE.amberBg,
+                        border: `1px solid ${PALETTE.amberBorder}`,
+                        lineHeight: "16px",
+                      },
+                    },
+                    String(awaitingCount)
+                  )
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  role: "tab",
+                  "data-rwc-tab-btn": "kernel",
+                  "aria-selected": activeTab === "kernel",
+                  onClick: () => setActiveTab("kernel"),
+                  style: tabBtnStyle(activeTab === "kernel"),
+                },
+                h("span", null, t("内核与审计", "Kernel & Audit")),
+                h(
+                  "span",
+                  {
+                    style: {
+                      fontFamily: MONO,
+                      fontSize: "9px",
+                      fontWeight: 600,
+                      padding: "0 5px",
+                      borderRadius: "4px",
+                      color: PALETTE.inkMuted,
+                      background: PALETTE.well,
+                      border: `1px solid ${PALETTE.borderSoft}`,
+                      lineHeight: "15px",
+                    },
+                  },
+                  t("所有者", "OWNER")
+                )
+              )
+            ),
 
           // Live E-STOP receipt banner
           h(EstopReceiptBanner, {
@@ -4445,7 +4779,7 @@ window.__ModuleLoader__.load({
             },
           }),
 
-          // Error or bootstrap-ready notice
+          // Error notice
           snap.error &&
             h(
               "div",
@@ -4466,7 +4800,7 @@ window.__ModuleLoader__.load({
                   flexWrap: "wrap",
                 },
               },
-              h("span", null, `HOST STATUS ERROR: ${snap.error}`),
+              h("span", null, `${t("状态同步异常", "Status error")}: ${snap.error}`),
               h(
                 "button",
                 {
@@ -4485,7 +4819,7 @@ window.__ModuleLoader__.load({
                     cursor: "pointer",
                   },
                 },
-                "RETRY"
+                t("重试", "RETRY")
               )
             ),
 
@@ -4514,105 +4848,313 @@ window.__ModuleLoader__.load({
                     letterSpacing: "0.06em",
                   },
                 },
-                `RUNTIME READY FOR BOOTSTRAP (${runtime.label})`
+                t("运行时待初始化", "RUNTIME READY FOR BOOTSTRAP")
               ),
               h(
                 "div",
                 { style: { fontSize: "12px", color: PALETTE.inkSecondary, lineHeight: 1.45 } },
-                runtime.hint || "Run rwc_soul.py bootstrap via the rwc-soul skill to activate live M0–M2 telemetry."
-              ),
-              runtime.missingFiles && runtime.missingFiles.length > 0 &&
+                runtime.hint || t("运行 rwc_soul.py bootstrap 完成初始化。", "Run rwc_soul.py bootstrap to activate live runtime state.")
+              )
+            ),
+
+          // VIEW A: Tab 1 (Devices & Tasks — default for owner, sole view for operator)
+          canOperate && (!canKernelAudit || activeTab === "ops") &&
+            h(
+              react.Fragment,
+              null,
+              h(NativePrinterControlSection, { compact }),
+              workOrdersCard
+            ),
+
+          // VIEW B: Tab 2 (Kernel & Audit — STRICTLY owner-only when kernel_audit scope is present)
+          canKernelAudit && activeTab === "kernel" &&
+            h(
+              react.Fragment,
+              null,
+              // RBAC Role Partition & Interactive Preview card
+              h(
+                SectionCard,
+                {
+                  eyebrow: t("权限分层", "ACCESS CONTROL"),
+                  title: t("4 级权限模型与视角预览", "4-Tier RBAC & Role Preview"),
+                  compact,
+                  right: h(Pill, {
+                    text: t("当前：所有者", "ROLE: OWNER"),
+                    color: PALETTE.orangeGlow,
+                    bg: PALETTE.orangeBg,
+                    border: PALETTE.orangeBorder,
+                  }),
+                },
                 h(
                   "div",
-                  { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.inkMuted } },
-                  `FILES TO INITIALIZE: ${runtime.missingFiles.join(", ")}`
-                )
-            ),
-
-          // Autonomous Pulse Directive banner
-          h(PulseDirectiveBanner, {
-            pulse,
-            compact,
-            refreshing: snap.refreshing,
-            phase: snap.phase,
-            onRefresh: () => {
-              void statusStore.refresh();
-            },
-          }),
-
-          // Section 1: Identity & Soul M0-M2 + Goals
-          h(
-            SectionCard,
-            {
-              eyebrow: t("身份与持久本体", "IDENTITY & PERSISTENT ONTOLOGY"),
-              title: t("灵魂 M0–M2 摘要与当前目标", "Soul M0–M2 Digest & Active Goals"),
-              compact,
-              right: h(
-                "div",
-                { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
-                h(Pill, {
-                  text: t(`M0 ${soul ? soul.m0RedlineCount : 0} 条原则`, `M0 ${soul ? soul.m0RedlineCount : 0} PRINCIPLES`),
-                  color: soul && soul.m0Present ? PALETTE.orangeGlow : PALETTE.inkMuted,
-                  bg: soul && soul.m0Present ? PALETTE.orangeBg : "rgba(244,241,234,0.05)",
-                  border: soul && soul.m0Present ? PALETTE.orangeBorder : PALETTE.border,
-                }),
-                soul && soul.m0Digest &&
-                  h(Pill, {
-                    text: `SHA ${soul.m0Digest}`,
-                    color: PALETTE.inkSecondary,
-                    bg: PALETTE.well,
-                    border: PALETTE.border,
+                  { style: { fontSize: "11.5px", lineHeight: 1.5, color: PALETTE.inkSecondary } },
+                  t(
+                    "服务端按身份角色强制裁剪字段与接口：访客仅见脱敏进度；操作员可操作打印机/摄像头/工单但不可访问内核与预算；外包人员仅持单次工单链接；所有者拥有完整审计权限。",
+                    "Server-side role scoping enforces strict visibility: viewers see sanitized progress only; operators control printer/camera/work orders without kernel or budget access; workers receive single-use links; owners hold full audit rights."
+                  )
+                ),
+                h(
+                  "div",
+                  { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+                  ...[
+                    ["", t("所有者（全部）", "Owner (Full)")],
+                    ["operator", t("预览：操作员", "Preview: Operator")],
+                    ["viewer", t("预览：只读访客", "Preview: Viewer")],
+                  ].map(([targetRole, label]) => {
+                    const isSelected = (targetRole === "" && effectiveRole === "owner") || targetRole === effectiveRole;
+                    return h(
+                      "button",
+                      {
+                        key: targetRole || "owner",
+                        type: "button",
+                        "data-rwc-preview-role": targetRole || "owner",
+                        onClick: () => {
+                          void statusStore.setViewAs(targetRole);
+                        },
+                        style: {
+                          padding: "5px 10px",
+                          borderRadius: "6px",
+                          border: `1px solid ${isSelected ? PALETTE.orangeBorder : PALETTE.border}`,
+                          background: isSelected ? PALETTE.orangeBg : PALETTE.well,
+                          color: isSelected ? PALETTE.ink : PALETTE.inkSecondary,
+                          fontFamily: SANS,
+                          fontSize: "11px",
+                          fontWeight: isSelected ? 650 : 500,
+                          cursor: "pointer",
+                        },
+                      },
+                      label
+                    );
                   })
+                )
               ),
-            },
-            // M0-M2 layer status strip
-            h(
-              "div",
-              { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
-              ...[
-                [t("M0 宪章", "M0 CONSTITUTION"), Boolean(soul && soul.layers && soul.layers.m0)],
-                [t("M1 世界与目标", "M1 WORLD & GOALS"), Boolean(soul && soul.layers && soul.layers.m1)],
-                [t("M2 实证记忆", "M2 PROVEN MEMORY"), Boolean(soul && soul.layers && soul.layers.m2)],
-              ].map(([label, ok]) =>
-                h(Pill, {
-                  key: label,
-                  text: `${ok ? "●" : "○"} ${label}`,
-                  color: ok ? PALETTE.green : PALETTE.inkMuted,
-                  bg: ok ? PALETTE.greenBg : "rgba(244,241,234,0.04)",
-                  border: ok ? PALETTE.greenBorder : PALETTE.borderSoft,
-                })
-              ),
-              provenMemory &&
-                h(Pill, {
-                  text: t(
-                    `${provenMemory.activeCount} 条生效 / ${provenMemory.supersededCount} 条已替代`,
-                    `${provenMemory.activeCount} ACTIVE / ${provenMemory.supersededCount} SUPERSEDED`
-                  ),
-                  color: PALETTE.inkSecondary,
-                  bg: PALETTE.well,
-                  border: PALETTE.border,
-                })
-            ),
-            // North Star
-            soul && soul.northStar &&
+
+              // Milestones & Runtime Integrity (clean, zero Pink Elephants)
               h(
-                "div",
+                SectionCard,
                 {
-                  style: {
-                    borderLeft: `2px solid ${PALETTE.orange}`,
-                    paddingLeft: "10px",
-                    fontSize: compact ? "11.5px" : "12.5px",
-                    lineHeight: 1.45,
-                    color: PALETTE.inkSecondary,
-                  },
+                  eyebrow: t("目标与本体", "MILESTONES & RUNTIME"),
+                  title: t("阶段目标与内核状态", "Milestones & Runtime Integrity"),
+                  compact,
+                  right: h(
+                    "div",
+                    { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                    provenMemory &&
+                      h(Pill, {
+                        text: t(`${provenMemory.activeCount} 条实证记忆`, `${provenMemory.activeCount} MEMORIES`),
+                        color: PALETTE.inkSecondary,
+                        bg: PALETTE.well,
+                        border: PALETTE.border,
+                      })
+                  ),
                 },
-                soul.northStar
+                h(
+                  "div",
+                  { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
+                  ...[
+                    [t("核心宪章 M0", "Constitution M0"), Boolean(soul && soul.layers && soul.layers.m0)],
+                    [t("世界状态 M1", "World State M1"), Boolean(soul && soul.layers && soul.layers.m1)],
+                    [t("实证记忆 M2", "Proven Memory M2"), Boolean(soul && soul.layers && soul.layers.m2)],
+                  ].map(([label, ok]) =>
+                    h(Pill, {
+                      key: label,
+                      text: `${ok ? "●" : "○"} ${label}`,
+                      color: ok ? PALETTE.green : PALETTE.inkMuted,
+                      bg: ok ? PALETTE.greenBg : "rgba(244,241,234,0.04)",
+                      border: ok ? PALETTE.greenBorder : PALETTE.borderSoft,
+                    })
+                  )
+                ),
+                soul && soul.northStar &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        borderLeft: `2px solid ${PALETTE.orange}`,
+                        paddingLeft: "10px",
+                        fontSize: compact ? "11.5px" : "12.5px",
+                        lineHeight: 1.45,
+                        color: PALETTE.inkSecondary,
+                      },
+                    },
+                    soul.northStar
+                  ),
+                // Goal progress list
+                h(
+                  "div",
+                  { style: { display: "flex", flexDirection: "column", gap: "7px" } },
+                  h(
+                    "div",
+                    {
+                      style: {
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        letterSpacing: "0.09em",
+                        color: PALETTE.inkMuted,
+                        textTransform: "uppercase",
+                      },
+                    },
+                    h("span", null, t("阶段目标", "MILESTONES")),
+                    h("span", null, goals ? t(`${goals.completed}/${goals.total} 已完成`, `${goals.completed}/${goals.total} COMPLETED`) : "0/0")
+                  ),
+                  goals && goals.items && goals.items.length > 0
+                    ? goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
+                    : h(
+                        "div",
+                        {
+                          style: {
+                            background: PALETTE.well,
+                            border: `1px solid ${PALETTE.borderSoft}`,
+                            borderRadius: "8px",
+                            padding: "10px 12px",
+                            fontSize: "11.5px",
+                            color: PALETTE.inkMuted,
+                          },
+                        },
+                        snap.phase === "loading" ? t("正在读取目标...", "Loading goals...") : t("暂无阶段目标。", "No goals configured.")
+                      )
+                ),
+                // M0 Constitution details tucked cleanly behind explicit toggle (zero Pink Elephant chip wall)
+                publicRedlines.length > 0 &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "7px",
+                        paddingTop: "6px",
+                        borderTop: `1px solid ${PALETTE.borderSoft}`,
+                      },
+                    },
+                    h(
+                      "div",
+                      { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+                      h(
+                        "span",
+                        { style: { fontSize: "11px", color: PALETTE.inkMuted } },
+                        t(`核心安全与验证原则（${publicRedlines.length} 项）`, `Core Safety & Verification Principles (${publicRedlines.length})`)
+                      ),
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          onClick: () => setShowConstitution(v => !v),
+                          style: {
+                            background: "transparent",
+                            border: `1px solid ${PALETTE.border}`,
+                            borderRadius: "4px",
+                            padding: "2px 8px",
+                            color: PALETTE.inkSecondary,
+                            fontFamily: SANS,
+                            fontSize: "10.5px",
+                            cursor: "pointer",
+                          },
+                        },
+                        showConstitution ? t("收起条款", "Hide") : t("查看宪章条款", "Inspect Constitution")
+                      )
+                    ),
+                    showConstitution &&
+                      h(
+                        "div",
+                        { style: { display: "flex", flexDirection: "column", gap: "5px" } },
+                        ...publicRedlines.map((r, i) =>
+                          h(
+                            "div",
+                            {
+                              key: `${r.title}-${i}`,
+                              style: {
+                                background: PALETTE.well,
+                                border: `1px solid ${PALETTE.borderSoft}`,
+                                borderRadius: "6px",
+                                padding: "7px 9px",
+                                fontSize: "11.5px",
+                                lineHeight: 1.4,
+                                color: PALETTE.inkSecondary,
+                              },
+                            },
+                            h("strong", { style: { color: PALETTE.ink, fontWeight: 600 } }, r.title),
+                            r.summary ? `: ${r.summary}` : ""
+                          )
+                        ),
+                        soul && soul.m0Digest &&
+                          h(
+                            "div",
+                            { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted, paddingTop: "2px" } },
+                            `${t("宪章指纹", "Digest")}: ${soul.m0Digest}`
+                          )
+                      )
+                  )
               ),
-            // M0 Core Principles preview + toggle
-            soul && soul.m0Redlines && soul.m0Redlines.length > 0 &&
+
+              // Safety Interlocks & Budget Caps
               h(
-                "div",
-                { style: { display: "flex", flexDirection: "column", gap: "7px" } },
+                SectionCard,
+                {
+                  eyebrow: t("安全包络与预算", "SAFETY & BUDGET"),
+                  title: t("硬件联锁与支出上限", "Safety Interlocks & Budget Caps"),
+                  compact,
+                  accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
+                  right: h(Pill, {
+                    text: estopActive ? t("急停已锁定", "E-STOP LATCHED") : t("护栏运行中", "GUARDS ACTIVE"),
+                    color: estopActive ? PALETTE.red : PALETTE.green,
+                    bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
+                    border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
+                  }),
+                },
+                h(
+                  "div",
+                  {
+                    style: {
+                      display: "grid",
+                      gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))",
+                      gap: "8px",
+                    },
+                  },
+                  h(InterlockTile, {
+                    compact,
+                    label: t("急停状态", "E-STOP STATE"),
+                    value: estopActive ? t("已激活 · 停机", "ACTIVE · HALTED") : t("待命 · 就绪", "STANDBY · READY"),
+                    detail: safety && safety.requireHumanForPhysicalActuation
+                      ? t("物理动作需创始人确认", "Owner approval gates actuation")
+                      : t("安全护栏运行中", "Safety guards active"),
+                    statusColor: estopActive ? PALETTE.red : PALETTE.green,
+                    statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
+                    statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
+                  }),
+                  h(InterlockTile, {
+                    compact,
+                    label: t("执行策略", "ACTUATION POLICY"),
+                    value: policy === "read_only" ? t("只读 (READ_ONLY)", "READ_ONLY") : policy.toUpperCase(),
+                    detail: safety
+                      ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
+                      : t("待命", "Standby"),
+                    statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
+                    statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
+                    statusBorder: PALETTE.borderSoft,
+                  }),
+                  h(InterlockTile, {
+                    compact,
+                    label: t("预算上限", "BUDGET CAP"),
+                    value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
+                    detail: `${t("单笔上限", "1-TX CAP")} ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? t("已绑账户", "BOUND") : t("受保护", "GUARDED")}`,
+                    statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
+                    statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
+                    statusBorder: PALETTE.borderSoft,
+                  }),
+                  h(InterlockTile, {
+                    compact,
+                    label: t("温度上限", "THERMAL CAPS"),
+                    value: `${t("喷头", "NOZ")} ≤${nozzleCap} · ${t("热床", "BED")} ≤${bedCap}`,
+                    detail: obsTemps,
+                    statusColor: safety && safety.telemetryVerified ? PALETTE.green : PALETTE.inkSecondary,
+                    statusBg: safety && safety.telemetryVerified ? PALETTE.greenBg : "rgba(244,241,234,0.05)",
+                    statusBorder: PALETTE.borderSoft,
+                  })
+                ),
                 h(
                   "div",
                   {
@@ -4621,152 +5163,98 @@ window.__ModuleLoader__.load({
                       alignItems: "center",
                       justifyContent: "space-between",
                       gap: "8px",
+                      flexWrap: "wrap",
+                      paddingTop: "6px",
+                      borderTop: `1px solid ${PALETTE.borderSoft}`,
+                      fontFamily: MONO,
+                      fontSize: "10.5px",
+                      color: watchdog.escalated ? PALETTE.red : PALETTE.inkMuted,
                     },
                   },
                   h(
                     "span",
-                    {
-                      style: {
-                        fontFamily: MONO,
-                        fontSize: "10px",
-                        letterSpacing: "0.09em",
-                        color: PALETTE.inkMuted,
-                        textTransform: "uppercase",
-                      },
-                    },
-                    t(`主权 M0 核心原则 (${soul.m0RedlineCount})`, `SOVEREIGN M0 PRINCIPLES (${soul.m0RedlineCount})`)
+                    null,
+                    watchdog.escalated
+                      ? t("看门狗：异常停滞 · 需人工介入", "WATCHDOG: ESCALATED · AUDIT NEEDED")
+                      : t(`看门狗：正常 · 失败 ${watchdog.consecutiveFailures} · 停滞 ${watchdog.stagnantSteps}`, `WATCHDOG: OK · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`)
                   ),
                   h(
-                    "button",
-                    {
-                      type: "button",
-                      onClick: () => setShowRedlines(v => !v),
-                      style: {
-                        background: "transparent",
-                        border: `1px solid ${PALETTE.border}`,
-                        borderRadius: "4px",
-                        padding: "2px 7px",
-                        color: PALETTE.inkSecondary,
-                        fontFamily: MONO,
-                        fontSize: "10px",
-                        cursor: "pointer",
-                      },
-                    },
-                    showRedlines ? t("收起", "COLLAPSE") : t("查看详情", "INSPECT")
+                    "span",
+                    null,
+                    safety && safety.hardwareBuilt ? t("硬件已实证", "HARDWARE VERIFIED") : t("设计与仿真阶段", "DESIGN & SIM")
                   )
-                ),
-                !showRedlines
-                  ? h(
-                      "div",
-                      { style: { display: "flex", flexWrap: "wrap", gap: "5px" } },
-                      ...soul.m0Redlines.map((r, i) =>
-                        h(
-                          "span",
-                          {
-                            key: `${r.title}-${i}`,
-                            style: {
-                              fontFamily: MONO,
-                              fontSize: "10px",
-                              color: PALETTE.inkSecondary,
-                              background: PALETTE.well,
-                              border: `1px solid ${PALETTE.borderSoft}`,
-                              borderRadius: "4px",
-                              padding: "2px 7px",
-                            },
-                          },
-                          r.title
-                        )
-                      )
-                    )
-                  : h(
-                      "div",
-                      { style: { display: "flex", flexDirection: "column", gap: "5px" } },
-                      ...soul.m0Redlines.map((r, i) =>
-                        h(
-                          "div",
-                          {
-                            key: `${r.title}-${i}`,
-                            style: {
-                              background: PALETTE.well,
-                              border: `1px solid ${PALETTE.borderSoft}`,
-                              borderRadius: "6px",
-                              padding: "7px 9px",
-                              fontSize: "11.5px",
-                              lineHeight: 1.4,
-                              color: PALETTE.inkSecondary,
-                            },
-                          },
-                          h("strong", { style: { color: PALETTE.ink, fontWeight: 600 } }, r.title),
-                          r.summary ? `: ${r.summary}` : ""
-                        )
-                      )
-                    )
+                )
               ),
-            // Goal progress list
-            h(
-              "div",
-              { style: { display: "flex", flexDirection: "column", gap: "7px" } },
+
+              // Active Proven Memory M2 ledger
+              h(MemoryLedgerSection, {
+                provenMemory,
+                lastSyncMs: snap.lastSyncMs,
+                compact,
+              }),
+
+              // Cross-LAN rwc-edge UNS Relay & 5-Mode Fab Workbench
+              h(EdgeAndFabWorkbenchSection, { compact }),
+
+              // Collapsible developer pulse diagnostics (closed by default)
               h(
-                "div",
+                "details",
                 {
+                  "data-rwc-section": "kernel-pulse-details",
                   style: {
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    fontFamily: MONO,
-                    fontSize: "10px",
-                    letterSpacing: "0.09em",
-                    color: PALETTE.inkMuted,
-                    textTransform: "uppercase",
+                    background: PALETTE.surface,
+                    border: `1px solid ${PALETTE.border}`,
+                    borderRadius: "10px",
+                    padding: compact ? "10px 12px" : "12px 16px",
                   },
                 },
-                h("span", null, t("目标进度", "GOAL PROGRESS")),
-                h("span", null, goals ? t(`${goals.completed}/${goals.total} 已完成`, `${goals.completed}/${goals.total} COMPLETED`) : "0/0")
-              ),
-              goals && goals.items && goals.items.length > 0
-                ? goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
-                : h(
-                    "div",
-                    {
-                      style: {
-                        background: PALETTE.well,
-                        border: `1px solid ${PALETTE.borderSoft}`,
-                        borderRadius: "8px",
-                        padding: "10px 12px",
-                        fontFamily: MONO,
-                        fontSize: "11px",
-                        color: PALETTE.inkMuted,
-                      },
+                h(
+                  "summary",
+                  {
+                    style: {
+                      cursor: "pointer",
+                      fontFamily: SANS,
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      color: PALETTE.inkSecondary,
+                      listStyle: "none",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
                     },
-                    snap.phase === "loading" ? t("正在读取 GOALS.json...", "Loading GOALS.json...") : t("在 GOALS.json 中添加目标以追踪执行进度。", "Add goals in GOALS.json to track execution progress.")
-                  )
-            )
-          ),
+                  },
+                  h("span", null, t("底层自驱脉冲诊断（开发者调试）", "Kernel Pulse Diagnostics (Debug)")),
+                  h("span", { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted } }, t("点击展开", "EXPAND"))
+                ),
+                h(
+                  "div",
+                  { style: { marginTop: "10px" } },
+                  h(PulseDirectiveBanner, {
+                    pulse,
+                    compact,
+                    refreshing: snap.refreshing,
+                    phase: snap.phase,
+                    onRefresh: () => {
+                      void statusStore.refresh();
+                    },
+                  })
+                )
+              )
+            ),
 
-          // Middle responsive grid: Safety Interlocks + Active Work Orders
-          h(
-            "div",
-            {
-              style: {
-                display: "grid",
-                gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(360px, 1fr))",
-                gap: compact ? "12px" : "16px",
-                minWidth: 0,
-              },
-            },
-            // Section 2: Safety Interlocks
+          // VIEW C: Tier 1 Viewer (Strict Read-Only Public Overview)
+          !canOperate &&
             h(
               SectionCard,
               {
-                eyebrow: t("安全包络与护栏", "SAFETY ENVELOPE & GUARDS"),
-                title: t("硬件安全联锁", "Safety Interlocks"),
+                eyebrow: t("公开概览", "PUBLIC OVERVIEW"),
+                title: t("只读运行状态", "Read-Only Status"),
                 compact,
-                accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
                 right: h(Pill, {
-                  text: estopActive ? t("急停已锁定", "E-STOP LATCHED") : t("护栏运行中", "GUARDS: ACTIVE"),
-                  color: estopActive ? PALETTE.red : PALETTE.green,
-                  bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
-                  border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
+                  text: t("只读访客", "VIEWER"),
+                  color: PALETTE.inkSecondary,
+                  bg: PALETTE.well,
+                  border: PALETTE.border,
                 }),
               },
               h(
@@ -4774,207 +5262,67 @@ window.__ModuleLoader__.load({
                 {
                   style: {
                     display: "grid",
-                    gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                     gap: "8px",
                   },
                 },
                 h(InterlockTile, {
                   compact,
-                  label: t("急停状态", "E-STOP STATE"),
-                  value: estopActive ? t("已激活 · 停机", "ACTIVE · HALTED") : t("待命 · 就绪", "STANDBY · READY"),
-                  detail: safety && safety.requireHumanForPhysicalActuation
-                    ? t("物理执行前必须经创始人确认", "Owner approval gates physical actuation")
-                    : t("安全护栏校验运行中", "Safety guard checks active"),
+                  label: t("安全状态", "SAFETY"),
+                  value: estopActive ? t("急停已激活", "E-STOP ACTIVE") : t("护栏运行中", "GUARDS ACTIVE"),
+                  detail: t("硬件操作受权限保护", "Actuation access restricted"),
                   statusColor: estopActive ? PALETTE.red : PALETTE.green,
                   statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
-                  statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
-                }),
-                h(InterlockTile, {
-                  compact,
-                  label: t("执行策略", "ACTUATION POLICY"),
-                  value: policy === "read_only" ? t("只读 (READ_ONLY)", "READ_ONLY") : policy.toUpperCase(),
-                  detail: safety
-                    ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
-                    : t("待命 · 离线", "Standby · offline"),
-                  statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
-                  statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
                   statusBorder: PALETTE.borderSoft,
                 }),
                 h(InterlockTile, {
                   compact,
-                  label: t("预算上限", "BUDGET CAP"),
-                  value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
-                  detail: `${t("单笔上限", "1-TX CAP")} ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? t("已绑账户", "BOUND") : t("受保护", "GUARDED")} · ${budget.reservedCount} RSV`,
-                  statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
-                  statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
-                  statusBorder: PALETTE.borderSoft,
-                }),
-                h(InterlockTile, {
-                  compact,
-                  label: t("温度上限", "THERMAL CAPS"),
-                  value: `${t("喷头", "NOZ")} ≤${nozzleCap} · ${t("热床", "BED")} ≤${bedCap}`,
-                  detail: obsTemps,
-                  statusColor: safety && safety.telemetryVerified ? PALETTE.green : PALETTE.inkSecondary,
-                  statusBg: safety && safety.telemetryVerified ? PALETTE.greenBg : "rgba(244,241,234,0.05)",
+                  label: t("工单统计", "WORK ORDERS"),
+                  value: workOrders ? t(`${workOrders.activeCount} 进行中`, `${workOrders.activeCount} ACTIVE`) : "0",
+                  detail: workOrders ? t(`共 ${workOrders.total} 项（详情已脱敏）`, `${workOrders.total} total (details hidden)`) : "",
+                  statusColor: awaitingCount > 0 ? PALETTE.amber : PALETTE.green,
+                  statusBg: awaitingCount > 0 ? PALETTE.amberBg : PALETTE.greenBg,
                   statusBorder: PALETTE.borderSoft,
                 })
               ),
+              goals && goals.items && goals.items.length > 0 &&
+                h(
+                  "div",
+                  { style: { display: "flex", flexDirection: "column", gap: "7px", paddingTop: "4px" } },
+                  h(
+                    "div",
+                    {
+                      style: {
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        color: PALETTE.inkMuted,
+                      },
+                    },
+                    h("span", null, t("项目阶段进度", "MILESTONES")),
+                    h("span", null, `${goals.completed}/${goals.total}`)
+                  ),
+                  ...goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
+                ),
               h(
                 "div",
                 {
                   style: {
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "8px",
-                    flexWrap: "wrap",
+                    fontSize: "11px",
+                    lineHeight: 1.5,
+                    color: PALETTE.inkMuted,
                     paddingTop: "6px",
                     borderTop: `1px solid ${PALETTE.borderSoft}`,
-                    fontFamily: MONO,
-                    fontSize: "10.5px",
-                    color: watchdog.escalated ? PALETTE.red : PALETTE.inkMuted,
                   },
                 },
-                h(
-                  "span",
-                  null,
-                  watchdog.escalated
-                    ? t("看门狗：已升级 · 已排入第三方审计", "WATCHDOG: ESCALATED · 3RD-PARTY AUDIT QUEUED")
-                    : t(`看门狗：正常 · 失败 ${watchdog.consecutiveFailures} · 停滞 ${watchdog.stagnantSteps}`, `WATCHDOG: NOMINAL · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`)
-                ),
-                h(
-                  "span",
-                  null,
-                  safety && safety.hardwareBuilt ? t("状态：硬件已验证", "STATUS: HARDWARE VERIFIED") : t("状态：设计与仿真", "STATUS: DESIGN & SIM")
+                t(
+                  "当前为只读访客视图：打印机控制、腔内摄像头、工单详情、预算与内核审计数据已由服务端屏蔽。",
+                  "Read-only viewer mode: printer controls, chamber camera, work-order details, budget, and kernel audit data are withheld server-side."
                 )
               )
-            ),
-
-            // Section 3: Active Work Orders + Interactive Metrology Settlement Drawer
-            h(
-              SectionCard,
-              {
-                eyebrow: t("比特 → 原子 → 计量验收", "BITS -> ATOMS -> METROLOGY"),
-                title: t("进行中的物理工单", "Active Work Orders"),
-                compact,
-                accentBorder: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBorder : undefined,
-                right: h(Pill, {
-                  text: workOrders
-                    ? t(`${workOrders.activeCount} 进行中 / 共 ${workOrders.total}`, `${workOrders.activeCount} ACTIVE / ${workOrders.total} TOTAL`)
-                    : t("0 进行中", "0 ACTIVE"),
-                  color: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amber : PALETTE.inkSecondary,
-                  bg: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBg : PALETTE.well,
-                  border: workOrders && workOrders.awaitingMetrologyCount > 0 ? PALETTE.amberBorder : PALETTE.border,
-                }),
-              },
-              workOrders && workOrders.items && workOrders.items.length > 0
-                ? h(
-                    "div",
-                    { style: { display: "flex", flexDirection: "column", gap: "8px" } },
-                    ...workOrders.items.map(wo =>
-                      h(WorkOrderCard, {
-                        key: wo.id,
-                        wo,
-                        evidencePhotos,
-                        compact,
-                        receipt: metrologyReceipts[wo.id] || null,
-                        onSettled: receipt => {
-                          setMetrologyReceipts(prev => Object.assign({}, prev, { [wo.id]: receipt }));
-                        },
-                        onDismissReceipt: () => {
-                          setMetrologyReceipts(prev => {
-                            const next = Object.assign({}, prev);
-                            delete next[wo.id];
-                            return next;
-                          });
-                        },
-                      })
-                    )
-                  )
-                : h(
-                    "div",
-                    {
-                      style: {
-                        background: PALETTE.well,
-                        border: `1px solid ${PALETTE.borderSoft}`,
-                        borderRadius: "8px",
-                        padding: "14px 12px",
-                        fontFamily: MONO,
-                        fontSize: "11px",
-                        color: PALETTE.inkMuted,
-                        lineHeight: 1.5,
-                      },
-                    },
-                    "Ready for fabrication work orders in WORK_ORDERS/. Dispatched physical builds and caliper metrology settlement appear here."
-                  ),
-              calProfiles.length > 0 &&
-                h(
-                  "div",
-                  {
-                    style: {
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "5px",
-                      paddingTop: "8px",
-                      borderTop: `1px solid ${PALETTE.borderSoft}`,
-                    },
-                  },
-                  h(
-                    "span",
-                    {
-                      style: {
-                        fontFamily: MONO,
-                        fontSize: "9.5px",
-                        letterSpacing: "0.09em",
-                        color: PALETTE.inkMuted,
-                        textTransform: "uppercase",
-                      },
-                    },
-                    "CALIBRATED CAD OFFSETS (PRINTER_CALIBRATION.json)"
-                  ),
-                  ...calProfiles.map(prof =>
-                    h(
-                      "div",
-                      {
-                        key: prof.profileKey,
-                        style: {
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          gap: "5px",
-                          fontFamily: MONO,
-                          fontSize: "10px",
-                          color: PALETTE.inkSecondary,
-                        },
-                      },
-                      h("span", { style: { color: PALETTE.ink, fontWeight: 600 } }, `${prof.profileKey} (N=${prof.sampleCount}):`),
-                      ...Object.entries(prof.recommendedCadOffsetMm || {}).map(([axis, val]) =>
-                        h(Pill, {
-                          key: axis,
-                          text: `${axis} ${formatSignedMm(val)}`,
-                          color: PALETTE.orangeGlow,
-                          bg: PALETTE.well,
-                          border: PALETTE.orangeBorder,
-                        })
-                      )
-                    )
-                  )
-                )
             )
-          ),
-
-          // Section 3a: Native Bambu Fabricator (Zero-GUI TLS MQTT + Headless CLI Slicer)
-          h(NativePrinterControlSection, { compact }),
-
-          // Section 3b: Cross-LAN rwc-edge UNS Relay & 5-Mode World-Factory Workbench
-          h(EdgeAndFabWorkbenchSection, { compact }),
-
-          // Section 4: Live Searchable Proven Memory M2 ledger
-          h(MemoryLedgerSection, {
-            provenMemory,
-            lastSyncMs: snap.lastSyncMs,
-            compact,
-          })
         )
       );
     }
@@ -5084,22 +5432,15 @@ window.__ModuleLoader__.load({
       }, []);
 
       const data = snap.data;
-      const pulse = data && data.pulse ? data.pulse : null;
       const tone = computeAlertTone(data);
-      const soulSegment = data && data.runtime && data.runtime.initialized
-        ? t(`灵魂 M0–M2 · ${data.soul.m0RedlineCount} 条原则`, `SOUL M0–M2 · ${data.soul.m0RedlineCount} PRINCIPLES`)
-        : data && data.runtime && !data.runtime.initialized
-          ? t("运行时就绪", "RUNTIME SETUP READY")
-          : t("灵魂 M0–M2 运行中", "SOUL M0–M2 ACTIVE");
-      const rightSegment = data && data.safety
-        ? data.safety.estopActive
-          ? t("急停已激活", "E-STOP ACTIVE")
-          : pulse && pulse.priority
-            ? `${pulse.priority} · ${pulse.target_id || pulse.action_kind}`
-            : data.workOrders && data.workOrders.awaitingMetrologyCount > 0
-              ? t(`${data.workOrders.awaitingMetrologyCount} 工单 · 待计量验收`, `${data.workOrders.awaitingMetrologyCount} WO · NEXT: METROLOGY`)
-              : `${t("护栏运行中", "GUARDS: ACTIVE")} · ${String(data.safety.actuationPolicy || "read_only").toUpperCase()}`
-        : t("护栏运行中", "GUARDS: ACTIVE");
+      const awaitingCount = data && data.workOrders ? Number(data.workOrders.awaitingMetrologyCount || 0) : 0;
+      const heroStatusText = data && data.safety && data.safety.estopActive
+        ? t("急停已激活 · 点击查看", "E-STOP Active · Open Control")
+        : awaitingCount > 0
+          ? t(`${awaitingCount} 项待验收 · 打开控制台`, `${awaitingCount} Ready for Check · Open Control`)
+          : data && data.runtime && data.runtime.initialized
+            ? t("硬件就绪 · 安全护栏运行中", "Hardware Ready · Guards Active")
+            : t("打开 RWC 控制台", "Open RWC Control");
 
       return h(
         "div",
@@ -5153,8 +5494,8 @@ window.__ModuleLoader__.load({
             "button",
             {
               type: "button",
-              "aria-label": "Open RWC Sovereign Control Surface",
-              title: "Open RWC Control Surface",
+              "aria-label": t("打开 RWC 控制台", "Open RWC Control"),
+              title: t("打开 RWC 控制台", "Open RWC Control"),
               onClick: () => {
                 if (selectMainPanel) selectMainPanel(RWC_PANEL_ID);
               },
@@ -5195,21 +5536,20 @@ window.__ModuleLoader__.load({
               },
             }),
             h("span", { style: { fontWeight: 700 } }, "RWC"),
-            h("span", { style: { opacity: 0.35 } }, "|"),
-            h("span", { style: { color: PALETTE.orangeGlow } }, soulSegment),
-            h("span", { style: { opacity: 0.35 } }, "|"),
+            h("span", { style: { opacity: 0.35 } }, "·"),
             h(
               "span",
               {
                 style: {
+                  fontFamily: SANS,
                   color: tone.level === "critical"
                     ? PALETTE.red
                     : tone.level === "attention"
                       ? PALETTE.amber
-                      : "rgba(244, 241, 234, 0.86)",
+                      : "rgba(244, 241, 234, 0.88)",
                 },
               },
-              rightSegment
+              heroStatusText
             )
           ),
         children
@@ -5452,7 +5792,7 @@ window.__ModuleLoader__.load({
                   id: RWC_PANEL_ID,
                   order: 5,
                   title: () => rwcT(`RWC 控制台`, `RWC Control`),
-                  description: () => rwcT(`实时灵魂 M0–M2、全局急停、物理计量验收与 M2 记忆检索`, `Live Soul M0–M2, E-STOP, metrology settlement & M2 search`),
+                  description: () => rwcT(`设备监控、腔内画面、工单验收与内核审计`, `Device monitor, chamber vision, work orders & audit`),
                   icon: RwcEmblem,
                 },
               ],
