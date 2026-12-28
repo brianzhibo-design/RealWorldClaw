@@ -2854,7 +2854,7 @@ window.__ModuleLoader__.load({
         label: "PLAN CHINA->US KIT (HUB)",
         payload: {
           adapter: "consolidation_hub",
-          hub_provider: "xelectbuy_cn_hub",
+          hub_provider: "cn_consolidation_hub",
           destination_country: "US",
           sub_orders: [
             { name: "Node-0 PCB+SMT (5pcs)", supplier: "jlc_ecosystem", mass_g: 95, has_rf: true, hs_code: "8534.00" },

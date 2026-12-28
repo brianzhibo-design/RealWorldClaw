@@ -119,6 +119,7 @@ export interface HomeCopy {
     h1a: string;
     modules: string;
     pilot: string;
+    executionApi: string;
     stack: string;
     status: string;
     github: string;
@@ -324,6 +325,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       h1a: "RWC-H1A",
       modules: "Modules",
       pilot: "Rust Pilot",
+      executionApi: "Execution API",
       stack: "Stack",
       status: "Status",
       github: "GitHub",
@@ -1160,6 +1162,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
       h1a: "RWC-H1A",
       modules: "模块与套件",
       pilot: "零硬件上手",
+      executionApi: "执行 API",
       stack: "开放架构",
       status: "当前状态",
       github: "GitHub",

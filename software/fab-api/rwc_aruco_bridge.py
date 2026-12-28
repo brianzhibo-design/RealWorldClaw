@@ -150,13 +150,13 @@ def evaluate_cv_against_criteria(
     bbox_mm: list[float],
     criteria: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Compare measured [width_mm, depth_mm, z_mm] against numeric pass ranges in a Work Order."""
+    """Compare outer silhouette [w_mm, d_mm] against outer X/Y pass ranges using coherent 1-to-1 orientation pairing."""
     if not isinstance(criteria, dict) or not criteria or len(bbox_mm) < 2:
         return {"matched_fields": {}, "all_matched_in_range": None}
 
     w_mm, d_mm = float(bbox_mm[0]), float(bbox_mm[1])
-    matched: dict[str, dict[str, Any]] = {}
-    all_ok = True
+    x_fields: list[tuple[str, float, float]] = []
+    y_fields: list[tuple[str, float, float]] = []
 
     for key, spec in criteria.items():
         if not isinstance(spec, dict) or not isinstance(spec.get("pass_range_mm"), list):
@@ -165,25 +165,48 @@ def evaluate_cv_against_criteria(
         if len(rng) != 2:
             continue
         lo, hi = float(rng[0]), float(rng[1])
+        if not (math.isfinite(lo) and math.isfinite(hi) and lo <= hi):
+            continue
         key_l = key.lower()
-        est: float | None = None
+        # Exclude internal features (holes/pockets/bores) — overhead silhouette measures outer bounds only
+        if any(tok in key_l for tok in ("hole", "pocket", "bore", "slot", "thickness", "_z_")):
+            continue
         if "width" in key_l or "_x_" in key_l or key_l.endswith("_x"):
-            est = min(w_mm, d_mm) if (hi - lo) >= 0 and abs(min(w_mm, d_mm) - (lo + hi) / 2) <= abs(max(w_mm, d_mm) - (lo + hi) / 2) else max(w_mm, d_mm)
+            x_fields.append((key, lo, hi))
         elif "length" in key_l or "_y_" in key_l or key_l.endswith("_y"):
-            est = max(w_mm, d_mm) if abs(max(w_mm, d_mm) - (lo + hi) / 2) <= abs(min(w_mm, d_mm) - (lo + hi) / 2) else min(w_mm, d_mm)
-        if est is not None:
-            in_range = lo <= est <= hi
-            if not in_range:
-                all_ok = False
-            matched[key] = {
-                "cv_measured_mm": round(est, 2),
-                "pass_range_mm": [lo, hi],
-                "in_range": in_range,
-            }
+            y_fields.append((key, lo, hi))
 
+    if not x_fields and not y_fields:
+        return {"matched_fields": {}, "all_matched_in_range": None}
+
+    # Evaluate ONLY the two physically valid rigid orientations: (X=w, Y=d) vs (X=d, Y=w)
+    def _score_orientation(x_val: float, y_val: float) -> tuple[int, float, dict[str, dict[str, Any]], bool]:
+        matched: dict[str, dict[str, Any]] = {}
+        ok_count = 0
+        err_sum = 0.0
+        all_ok = True
+        for k, lo, hi in x_fields:
+            in_rng = lo <= x_val <= hi
+            ok_count += 1 if in_rng else 0
+            if not in_rng:
+                all_ok = False
+            err_sum += abs(x_val - 0.5 * (lo + hi))
+            matched[k] = {"cv_measured_mm": round(x_val, 2), "pass_range_mm": [lo, hi], "in_range": in_rng}
+        for k, lo, hi in y_fields:
+            in_rng = lo <= y_val <= hi
+            ok_count += 1 if in_rng else 0
+            if not in_rng:
+                all_ok = False
+            err_sum += abs(y_val - 0.5 * (lo + hi))
+            matched[k] = {"cv_measured_mm": round(y_val, 2), "pass_range_mm": [lo, hi], "in_range": in_rng}
+        return ok_count, err_sum, matched, all_ok
+
+    c1 = _score_orientation(w_mm, d_mm)
+    c2 = _score_orientation(d_mm, w_mm)
+    best = c1 if (c1[0] > c2[0] or (c1[0] == c2[0] and c1[1] <= c2[1])) else c2
     return {
-        "matched_fields": matched,
-        "all_matched_in_range": all_ok if matched else None,
+        "matched_fields": best[2],
+        "all_matched_in_range": best[3],
     }
 
 

@@ -10,6 +10,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -97,6 +98,95 @@ class TestRwcEdgeDaemon(unittest.TestCase):
         with self.assertRaises(ValueError):
             edge.UnsStateStore(site="BAD SPACE")
         _ = time.time()
+
+    def test_bambu_flat_keys_and_estop_isolation(self) -> None:
+        # 1) BambuLanEdgeCollector maps BambuLanBackend's flat status() keys accurately
+        collector = edge.BambuLanEdgeCollector("p2s-live", host="127.0.0.1", serial="01P00A000000000", live=True)
+
+        class _FlatLiveBackend:
+            def status(self) -> dict:
+                return {
+                    "live_transport_status": "live_connected",
+                    "gcode_state": "RUNNING",
+                    "nozzle_temp_c": 215.0,
+                    "bed_temp_c": 60.0,
+                    "chamber_temp_c": 35.0,
+                    "mc_percent": 45,
+                }
+
+            def emergency_stop(self) -> dict:
+                return {"ok": False, "error": "transport_offline"}
+
+        collector._backend = _FlatLiveBackend()  # type: ignore[assignment]
+        polled = collector.poll()
+        self.assertEqual(polled["telemetry"]["nozzle_temp_c"], 215.0)
+        self.assertEqual(polled["telemetry"]["bed_temp_c"], 60.0)
+        self.assertEqual(polled["telemetry"]["progress_pct"], 45)
+        self.assertTrue(polled["telemetry"]["physical_printer_connected"])
+
+        # Failed backend emergency_stop must NOT silently latch estop_confirmed
+        failed_stop = collector.emergency_stop("test_fail")
+        self.assertFalse(failed_stop["ok"])
+        self.assertFalse(failed_stop["latched"])
+        self.assertEqual(failed_stop["state"], "unconfirmed")
+
+        # 2) trigger_estop_all isolates crashing collector and still halts remaining devices
+        class _CrashingCollector(edge.EdgeCollector):
+            device_id = "bad-dev"
+            provenance = "OFFLINE_SIMULATION_ONLY"
+
+            def poll(self) -> dict:
+                return {"telemetry": {}, "status": {"online": True}, "estop": {"latched": False}}
+
+            def emergency_stop(self, reason: str) -> dict:
+                raise RuntimeError("serial bus disconnected")
+
+        store = edge.UnsStateStore(site="lab0", cell="fab1", telemetry_ttl_s=60.0)
+        store.register_collector(_CrashingCollector())
+        store.register_collector(edge.MockEdgeCollector("good-dev"))
+        res = store.trigger_estop_all("fault_isolation_test")
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["partial_failure"])
+        by_dev = {r["device_id"]: r for r in res["receipts"]}
+        self.assertFalse(by_dev["bad-dev"]["ok"])
+        self.assertTrue(by_dev["good-dev"]["ok"])
+        self.assertTrue(by_dev["good-dev"]["latched"])
+
+    def test_http_hardening_empty_token_bad_length_and_stale_camera(self) -> None:
+        store = edge.UnsStateStore(site="lab0", cell="fab1", telemetry_ttl_s=1.0)
+        store.register_collector(edge.MockEdgeCollector("p2s"))
+        # Empty bearer token rejected at handler construction
+        with self.assertRaises(ValueError):
+            edge.make_edge_handler(store, "")
+
+        # Poll at an old timestamp so camera frame exceeds TTL
+        store.poll_all(now_ts=time.time() - 30.0)
+        token = "strong-edge-test-token-1234567890"
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), edge.make_edge_handler(store, token))
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        base_url = f"http://127.0.0.1:{srv.server_port}"
+        try:
+            client = edge.EdgeRelayClient(base_url, token)
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                client.fetch_camera("p2s")
+            self.assertEqual(ctx.exception.code, 410)
+            ctx.exception.close()
+
+            # Invalid Content-Length returns 400
+            req = urllib.request.Request(
+                f"{base_url}/uns/estop",
+                data=b"{}",
+                headers={"Authorization": f"Bearer {token}", "Content-Length": "not-a-number"},
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as cctx:
+                urllib.request.urlopen(req, timeout=5)
+            self.assertEqual(cctx.exception.code, 400)
+            cctx.exception.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

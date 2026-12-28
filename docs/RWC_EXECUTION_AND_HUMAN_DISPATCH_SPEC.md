@@ -37,7 +37,7 @@ To integrate developer-friendly 1-piece custom manufacturing immediately without
 | `DIRECT_API` | Self-serve or partner REST/GraphQL APIs for automated quote, cart, order, and tracking | DigiKey API v4, Mouser API, Craftcloud v5 (150+ 3D/CNC vendors), MacroFab; upgrade target for JLCPCB/JLC3DP/PCBWay/LCSC/Xometry once credentials are approved |
 | `ORDER_PACK` | Deterministic DFM check + factory-compliant upload bundle (`gerber.zip`, `bom_jlc.csv`, `cpl_jlc.csv`, `part.step`, `part.3mf`) + estimated quote + 1-click checkout Work Order | JLCPCB / JLC3DP / JLC CNC & Sheet Metal / LCSC (pre-API approval), SendCutSend, OSH Park, AISLER, MISUMI / JLCFA / McMaster-Carr |
 | `HUMAN_WO` | Structured Work Order dispatched to a human operator with Challenge Nonce and objective proof upload | Mobile Magic-Link Work-Order Page (H0/H1) and Verified Maker Node Portal (H2) |
-| `CONSOLIDATION_HUB` | Multi-supplier domestic receiving, kitting, pre-export A4 ArUco / photo QC, hazmat compliance routing, and consolidated international shipping | Open standard adapter (`ConsolidationHubAdapter`); managed China-to-Global consolidation hubs (e.g., Xelectbuy reference rail) |
+| `CONSOLIDATION_HUB` | Multi-supplier domestic receiving, kitting, pre-export A4 ArUco / photo QC, hazmat compliance routing, and consolidated international shipping | Open standard adapter (`ConsolidationHubAdapter`, default profile `cn_consolidation_hub`); any self-hosted or managed regional hub can plug in |
 
 Upgrading a vendor (such as JLCPCB/JLC3DP or PCBWay) from `ORDER_PACK` to `DIRECT_API` is an adapter-internal switch requiring zero upstream workflow changes.
 
@@ -102,21 +102,18 @@ The open `ConsolidationHubAdapter` solves this in four deterministic steps:
 3. **Mandatory Customs & Hazmat Tagging**: Every line item carries `has_battery`, `has_magnet`, `has_rf`, and `hs_code` so the logistics router separates general cargo from battery/magnet/RF special lines cleanly.
 4. **Consolidated Global Dispatch**: All verified parts ship as one kitted parcel with unified tracking synced back to the RWC runtime.
 
-**Open-Standard Boundary**: The `ConsolidationHubAdapter` interface in RWC remains vendor-neutral and Apache-2.0/MIT open source; managed providers (such as Xelectbuy as the first reference China-to-Global fulfillment rail) plug in via standard credentials without locking the core protocol.
+**Open-Standard Boundary**: The `ConsolidationHubAdapter` interface in RWC remains vendor-neutral and Apache-2.0/MIT open source (`cn_consolidation_hub` default profile). Any self-hosted workshop, logistics partner, or managed regional fulfillment hub plugs in through standard credentials without locking the core protocol.
 
 ---
 
-## 6. Open-Core API Boundary: Free Forever vs. Paid Managed Services
+## 6. Open-Core Boundary: Open-Source Core vs. Optional Managed Services
 
-| Tier | Scope | Pricing Model |
+| Tier | Scope | Availability |
 | :--- | :--- | :--- |
-| **L0 — Open Protocol & Local Core** | `RWC-WO` / `RWC-Fab` OpenAPI & MCP specs, Soul M0–M3 runtime, RWC Harness UI, local printer/swarm/edge drivers, local A4 ArUco CV metrology | **Free forever (Open Source)** |
-| **L1 — BYOK Direct Connectors** | User-supplied DigiKey, Mouser, Craftcloud, MacroFab, JLCPCB/PCBWay keys and self-hosted H0/H1 webhooks | **Free forever (\$0 platform markup)** |
-| **L2 — Cloud Sandbox Quota** | Mock quotes, offline DFM validation, sandbox escrow testing, starter monthly quota (no card required) | **Free tier** |
-| **L3 — Managed World-Factory Gateway** | Single `RWC_API_KEY` + unified balance across global & China 1-piece factories, cross-currency billing, unified DFM pre-flight | **Factory cost pass-through + 5%–10% routing fee** (or partner margin share) |
-| **L4 — Managed Human Escrow & Hub QC** | Verified H1/H2 maker matching, escrow settlement, Challenge-Nonce vision verification, China-to-Global hub kitting & export compliance | **Bounty/shipping pass-through + 10%–15% escrow & verification fee** |
-| **L5 — Hosted Cloud Compute & Team SaaS** | Headless cloud CAD/DFM/slicing, cloud metrology API, managed multi-site `rwc-edge` relay, team RBAC & audit logs | **Metered per job (\$0.01–\$0.05) or Pro/Team subscription (\$29–\$99/mo)** |
-| **L6 — Enterprise Private Factories** | Private EMS/ERP factory integration, custom SLA, compliance & insurance | **Custom enterprise contract** |
+| **Open-Source Core & Local Runtime** | `RWC-WO` / `RWC-Fab` OpenAPI & MCP specs, Soul M0–M3 runtime, RWC Harness UI, local printer/swarm/edge drivers, printable A4 ArUco mat & local metrology | **Free forever (Apache-2.0 / MIT)** |
+| **BYOK Direct Connectors** | User-supplied DigiKey, Mouser, Craftcloud, MacroFab, JLCPCB/PCBWay keys and self-hosted H0/H1 webhooks | **Free forever (self-hosted, zero platform markup)** |
+| **Cloud Sandbox** | Offline DFM validation, mock quote verification, sandbox workflow testing | **Free developer tier** |
+| **Optional Managed Cloud & Fulfillment Gateway** | Single-key multi-factory routing, escrow settlement, verified regional kitting/QC hubs, headless cloud CAD/DFM compute, and enterprise private factory SLA | **Optional managed service (Waitlist / Enterprise)** |
 
 ---
 

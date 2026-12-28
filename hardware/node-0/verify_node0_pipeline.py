@@ -51,9 +51,24 @@ def _seed_ephemeral_runtime(root: pathlib.Path) -> None:
                 "instance_id": "node0-pipeline-verify",
                 "updated_at": "2026-12-28T00:00:00Z",
                 "hardware": {"primary_fabricator": {"model": "Bambu Lab P2S", "actuation_policy": "read_only"}},
-                "budget": {"account_bound": False, "currency": "USD", "single_tx_limit": "0.0000", "daily_limit": "0.0000"},
-                "safety_limits": {"max_nozzle_temp_c": 260.0, "max_bed_temp_c": 100.0, "estop_active": False},
-                "watchdog": {"consecutive_failures": 0, "stagnant_steps": 0, "escalated": False},
+                "budget": {
+                    "account_bound": False,
+                    "currency": "USD",
+                    "single_tx_limit": "0.0000",
+                    "daily_limit": "0.0000",
+                    "daily_spent": "0.0000",
+                    "last_spend_date": "2026-12-28",
+                    "reserved_txs": {},
+                    "committed_tx_ids": [],
+                },
+                "safety_limits": {
+                    "max_nozzle_temp_c": 260.0,
+                    "max_bed_temp_c": 100.0,
+                    "telemetry_ttl_s": 300,
+                    "require_human_for_physical_actuation": True,
+                    "estop_active": False,
+                },
+                "watchdog": {"consecutive_failures": 0, "stagnant_steps": 0, "escalated": False, "used_review_hashes": []},
             },
             indent=2,
         ),
@@ -124,6 +139,7 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
     )
     assert cad_report["ok"] is True and cad_report["mesh"]["watertight"] is True, cad_report
     assert cad_report["calibration"]["calibrated"] is True, cad_report
+    assert cad_report["pilot_hole_aperture_mm"] == [6.38, 6.38], cad_report
     assert (root / "CAD_OUT" / "rwc_node0_enclosure.stl").is_file()
     assert (root / "CAD_OUT" / "rwc_node0_enclosure.3mf").is_file()
 

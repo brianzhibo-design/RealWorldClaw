@@ -386,6 +386,7 @@ try {
     const favResp = await fetch(`${baseUrl}${favPath}`);
     assert.equal(favResp.status, 200, `${favPath} must return 200`);
     assert.match(favResp.headers.get('content-type') || '', /image\/svg\+xml/i);
+    assert.equal(favResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
     const svgText = await favResp.text();
     assert.ok(svgText.includes('<title>RWC</title>') && svgText.includes('#FF5416'), `${favPath} must serve RWC SVG`);
     assert.ok(!/deepseek/i.test(svgText), `${favPath} must not reference DeepSeek`);
@@ -544,11 +545,16 @@ try {
   assert.equal(postMem.json.matched, 1);
   assert.equal(postMem.json.results[0].id, 'pm-http-pass-001');
 
-  // 7) Mobile Magic-Link Work-Order flow: owner issue -> 401 bad token -> 200 HTML -> 400 wrong nonce -> 200 submit -> 401 replay
+  // 7) Mobile Magic-Link Work-Order flow: owner issue -> 400 bad base_url -> 401 bad token -> 200 HTML+CSP -> 400 wrong nonce / missing measurements -> 200 submit+settle -> 401 replay (case-insensitive)
   const woNoAuth = await reqJson('POST', '/rwc/wo/issue-link', { role: null, body: { work_order_id: 'WO-SMOKE-001' } });
   assert.equal(woNoAuth.status, 401);
   const woGuest = await reqJson('POST', '/rwc/wo/issue-link', { role: 'guest', body: { work_order_id: 'WO-SMOKE-001' } });
   assert.equal(woGuest.status, 403);
+  const woBadBase = await reqJson('POST', '/rwc/wo/issue-link', {
+    role: 'owner',
+    body: { work_order_id: 'WO-SMOKE-001', base_url: 'http://evil.example.com' },
+  });
+  assert.equal(woBadBase.status, 400);
   const woIssued = await reqJson('POST', '/rwc/wo/issue-link', {
     role: 'owner',
     body: { work_order_id: 'WO-SMOKE-001', base_url: baseUrl },
@@ -564,22 +570,50 @@ try {
   assert.equal(badPage.status, 401);
   const okPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`);
   assert.equal(okPage.status, 200);
+  assert.equal(okPage.headers.get('x-frame-options'), 'DENY');
+  assert.equal(okPage.headers.get('referrer-policy'), 'no-referrer');
+  assert.ok((okPage.headers.get('content-security-policy') || '').includes("frame-ancestors 'none'"));
   const okHtml = await okPage.text();
   assert.ok(okHtml.includes(woIssued.json.challenge_nonce) && okHtml.includes('WO-SMOKE-001'));
 
   const validJpegB64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]).toString('base64');
+  // Unified generic 401 before body read on bad token
+  const badTokSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-DOES-NOT-EXIST&token=wrong`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ challenge_nonce: 'X', photos: [] }),
+  });
+  assert.equal(badTokSubmit.status, 401);
+  const badTokJson = await badTokSubmit.json();
+  assert.equal(badTokJson.code, 'unauthorized');
+
   const badNonceSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ challenge_nonce: 'WRONG/0000', photos: [{ filename: 'p.jpg', data_base64: validJpegB64 }] }),
+    body: JSON.stringify({ challenge_nonce: 'WRONG/0000', measurements: validMeas, photos: [{ filename: 'p.jpg', data_base64: validJpegB64 }] }),
   });
   assert.equal(badNonceSubmit.status, 400);
+
+  // Criteria WO rejects submission omitting measurements with 400 and leaves zero orphaned files
+  const missingMeasSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      challenge_nonce: woIssued.json.challenge_nonce,
+      notes: 'Should fail without measurements',
+      photos: [{ filename: 'orphan.jpg', data_base64: validJpegB64 }],
+    }),
+  });
+  assert.equal(missingMeasSubmit.status, 400);
+  const missingMeasJson = await missingMeasSubmit.json();
+  assert.equal(missingMeasJson.code, 'missing-measurements');
 
   const okSubmit = await fetch(`${baseUrl}/rwc/wo/submit?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       challenge_nonce: woIssued.json.challenge_nonce,
+      measurements: validMeas,
       notes: 'Mobile camera proof test',
       photos: [{ filename: 'proof.jpg', data_base64: validJpegB64 }],
     }),
@@ -587,11 +621,19 @@ try {
   assert.equal(okSubmit.status, 200);
   const okSubmitJson = await okSubmit.json();
   assert.equal(okSubmitJson.ok, true);
+  assert.equal(okSubmitJson.verdict, 'PASS');
+  assert.equal(okSubmitJson.lifecycle_state, 'VERIFIED');
+  assert.equal(okSubmitJson.manual_photo_nonce_review_required, true);
   assert.equal(okSubmitJson.saved_photos.length, 1);
+  const persistedWo = JSON.parse(readFileSync(path.join(runtimeDir, 'WORK_ORDERS', 'WO-SMOKE-001.json'), 'utf8'));
+  assert.equal(persistedWo.lifecycle_state, 'VERIFIED');
+  assert.equal(persistedWo.mobile_submission?.notes, 'Mobile camera proof test');
 
-  // Token must be single-use (replay blocked with 401)
+  // Token must be single-use (replay blocked with 401 in original and lowercase IDs)
   const replayPage = await fetch(`${baseUrl}/rwc/wo?id=WO-SMOKE-001&token=${encodeURIComponent(magicToken)}`);
   assert.equal(replayPage.status, 401);
+  const replayLower = await fetch(`${baseUrl}/rwc/wo?id=wo-smoke-001&token=${encodeURIComponent(magicToken)}`);
+  assert.equal(replayLower.status, 401);
 
   // 8) Cross-LAN rwc-edge relay route (owner-only, degrades cleanly when RWC_EDGE_URL unset)
   const edgeNoAuth = await reqJson('GET', '/rwc/edge', { role: null });
@@ -606,6 +648,7 @@ try {
   // 9) Printable A4 ArUco Mat SVG, token-gated ArUco measure, and owner-only Fab Workbench API
   const matResp = await fetch(`${baseUrl}/rwc/aruco-mat.svg`);
   assert.equal(matResp.status, 200);
+  assert.equal(matResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
   const matSvg = await matResp.text();
   assert.ok(matSvg.includes('210mm') && matSvg.includes('DICT_4X4_50'));
 
