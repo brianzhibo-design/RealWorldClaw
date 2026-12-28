@@ -756,8 +756,77 @@ try {
   assert.equal(camClearOk.status, 200, camClearOk.text);
   assert.equal(camClearOk.json.configured, false);
 
+  // 12) 4-Tier Server-Side RBAC & Field-Trimming Matrix (owner / operator / viewer / guest fail-closed)
+  const statusOwner = await reqJson('GET', '/rwc/status', { role: 'owner' });
+  assert.equal(statusOwner.status, 200);
+  assert.equal(statusOwner.json.access.role, 'owner');
+  assert.equal(statusOwner.json.access.effective_role, 'owner');
+  assert.ok(statusOwner.json.access.scopes.includes('kernel_audit'));
+  assert.ok(statusOwner.json.soul && statusOwner.json.provenMemory && statusOwner.json.pulse && statusOwner.json.safety.budget);
+
+  // Owner safe downgrade preview (?view_as=operator & ?view_as=viewer)
+  const ownerAsOp = await reqJson('GET', '/rwc/status?view_as=operator', { role: 'owner' });
+  assert.equal(ownerAsOp.status, 200);
+  assert.equal(ownerAsOp.json.access.role, 'owner');
+  assert.equal(ownerAsOp.json.access.effective_role, 'operator');
+  assert.ok(ownerAsOp.json.access.scopes.includes('operations'));
+  assert.ok(!ownerAsOp.json.access.scopes.includes('kernel_audit'));
+  assert.equal(ownerAsOp.json.soul, undefined);
+  assert.equal(ownerAsOp.json.provenMemory, undefined);
+  assert.equal(ownerAsOp.json.pulse, undefined);
+  assert.equal(ownerAsOp.json.safety.budget, undefined);
+
+  const ownerAsViewer = await reqJson('GET', '/rwc/status?view_as=viewer', { role: 'owner' });
+  assert.equal(ownerAsViewer.status, 200);
+  assert.equal(ownerAsViewer.json.access.effective_role, 'viewer');
+  assert.deepEqual(ownerAsViewer.json.workOrders.items, []);
+  assert.equal(ownerAsViewer.json.soul, undefined);
+  assert.equal(ownerAsViewer.json.calibration, undefined);
+
+  // Tier 2 Operator: operational access allowed, kernel/audit/budget/memory/fab blocked, escalation impossible
+  const statusOp = await reqJson('GET', '/rwc/status?view_as=owner', { role: 'operator' });
+  assert.equal(statusOp.status, 200);
+  assert.equal(statusOp.json.access.role, 'operator');
+  assert.equal(statusOp.json.access.effective_role, 'operator');
+  assert.equal(statusOp.json.soul, undefined);
+  assert.equal(statusOp.json.provenMemory, undefined);
+  assert.equal(statusOp.json.pulse, undefined);
+  assert.equal(statusOp.json.safety.budget, undefined);
+  assert.ok(Array.isArray(statusOp.json.workOrders.items) && statusOp.json.workOrders.items.length >= 1);
+
+  assert.equal((await reqJson('GET', '/rwc/printer/status', { role: 'operator' })).status, 200);
+  assert.equal((await reqJson('GET', '/rwc/printer/camera/config', { role: 'operator' })).status, 200);
+  assert.equal((await reqJson('GET', '/rwc/assets/emblem.webp', { role: 'operator' })).status, 200);
+  assert.equal((await reqJson('GET', '/rwc/memory', { role: 'operator' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/edge', { role: 'operator' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/fab/adapters', { role: 'operator' })).status, 403);
+  assert.equal((await reqJson('POST', '/rwc/fab/quote', { role: 'operator', body: { adapter: 'jlc_ecosystem' } })).status, 403);
+
+  // Tier 1 Viewer: sanitized overview + public assets only; all operational & kernel endpoints return 403; escalation impossible
+  const statusViewer = await reqJson('GET', '/rwc/status?view_as=owner', { role: 'viewer' });
+  assert.equal(statusViewer.status, 200);
+  assert.equal(statusViewer.json.access.role, 'viewer');
+  assert.equal(statusViewer.json.access.effective_role, 'viewer');
+  assert.deepEqual(statusViewer.json.access.scopes, ['public_status']);
+  assert.deepEqual(statusViewer.json.workOrders.items, []);
+  assert.equal(statusViewer.json.soul, undefined);
+  assert.equal(statusViewer.json.provenMemory, undefined);
+  assert.equal(statusViewer.json.pulse, undefined);
+  assert.equal(statusViewer.json.calibration, undefined);
+  assert.equal(statusViewer.json.safety.budget, undefined);
+  assert.equal((await reqJson('GET', '/rwc/assets/emblem.webp', { role: 'viewer' })).status, 200);
+  assert.equal((await reqJson('GET', '/rwc/printer/status', { role: 'viewer' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/printer/camera/config', { role: 'viewer' })).status, 403);
+  assert.equal((await reqJson('POST', '/rwc/estop', { role: 'viewer', body: { reason: 'blocked' } })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/memory', { role: 'viewer' })).status, 403);
+
+  // Unknown/guest principal fails closed on /rwc/status and assets
+  assert.equal((await reqJson('GET', '/rwc/status', { role: 'guest' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/assets/emblem.webp', { role: 'guest' })).status, 403);
+
   console.log(JSON.stringify({
     ok: true,
+    rbac_tiers_verified: ['owner', 'operator', 'viewer', 'worker_single_use_link', 'guest_403'],
     routes_verified: [
       '/rwc/status',
       '/rwc/edge',
