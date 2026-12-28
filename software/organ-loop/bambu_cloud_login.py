@@ -11,6 +11,7 @@ printed to stdout/stderr and never enter Git.
 from __future__ import annotations
 
 import argparse
+import base64
 import getpass
 import json
 import os
@@ -66,7 +67,45 @@ def _api_request(
             err_doc = json.loads(err_raw)
         except json.JSONDecodeError:
             err_doc = {"message": err_raw[:200]}
-        raise RuntimeError(f"Bambu Cloud HTTP {exc.code}: {err_doc.get('message') or err_doc.get('error') or exc.reason}") from exc
+        raise RuntimeError(f"Bambu Cloud HTTP {exc.code} on {path}: {err_doc.get('message') or err_doc.get('error') or exc.reason}") from exc
+
+
+def _extract_uid_from_jwt(token: str) -> str:
+    parts = token.split(".")
+    if len(parts) < 2:
+        return ""
+    seg = parts[1]
+    pad = "=" * ((4 - len(seg) % 4) % 4)
+    try:
+        payload = json.loads(base64.urlsafe_b64decode((seg + pad).encode("ascii")).decode("utf-8"))
+    except Exception:
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    for key in ("uid", "username", "user_id", "sub"):
+        val = str(payload.get(key) or "").strip()
+        if val.startswith("u_") and val[2:].isdigit():
+            return val[2:]
+        if val.isdigit():
+            return val
+    return ""
+
+
+def _resolve_uid(api_base: str, access_token: str) -> str:
+    for endpoint in (
+        "/v1/design-user-service/my/preference",
+        "/v1/user-service/my/profile",
+    ):
+        try:
+            doc = _api_request(api_base, endpoint, token=access_token)
+        except RuntimeError:
+            continue
+        if isinstance(doc, dict):
+            for key in ("uid", "uidStr", "id"):
+                val = str(doc.get(key) or "").strip()
+                if val:
+                    return val
+    return _extract_uid_from_jwt(access_token)
 
 
 def write_secure_env(env_path: Path, values: dict[str, str]) -> None:
@@ -157,17 +196,15 @@ def interactive_login(region: str, env_path: Path) -> int:
         print("Login did not return an accessToken. Check credentials or 2FA code.", file=sys.stderr)
         return 1
 
-    pref = _api_request(api_base, "/v1/user-service/my/preference", token=access_token)
-    uid = str(pref.get("uid") or "").strip()
+    uid = _resolve_uid(api_base, access_token)
     if not uid:
-        prof = _api_request(api_base, "/v1/user-service/my/profile", token=access_token)
-        uid = str(prof.get("uid") or prof.get("uidStr") or "").strip()
+        uid = input("Authenticated! Enter your numeric Bambu UID (e.g. from user_<UID>): ").strip()
     if not uid:
         print("Authenticated, but unable to determine numeric Bambu UID.", file=sys.stderr)
         return 1
 
     bind = _api_request(api_base, "/v1/iot-service/api/user/bind", token=access_token)
-    devices = bind.get("devices") if isinstance(bind.get("devices"), list) else []
+    devices = bind.get("devices") if isinstance(bind, dict) and isinstance(bind.get("devices"), list) else (bind if isinstance(bind, list) else [])
     if not devices:
         print("Authenticated, but no bound printers returned by /v1/iot-service/api/user/bind.", file=sys.stderr)
         return 1
