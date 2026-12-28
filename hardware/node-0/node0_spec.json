@@ -68,15 +68,199 @@
         "footprint": "SOT-23-5",
         "lcsc_part": "C7828",
         "hs_code": "8542.39"
+      },
+      {
+        "comment": "AMS1117-3.3",
+        "designator": "U7",
+        "footprint": "SOT-223",
+        "lcsc_part": "C6186",
+        "hs_code": "8542.39"
+      },
+      {
+        "comment": "TYPE-C-31-M-12",
+        "designator": "J1",
+        "footprint": "USB-C-16P",
+        "lcsc_part": "C165948",
+        "hs_code": "8536.69"
+      },
+      {
+        "comment": "JST-XH-3P-2.5mm",
+        "designator": "J2",
+        "footprint": "JST-XH-3P",
+        "lcsc_part": "C158012",
+        "hs_code": "8536.69"
+      },
+      {
+        "comment": "SH1.0-4P-QWIIC",
+        "designator": "J3",
+        "footprint": "SH1.0-4P",
+        "lcsc_part": "C160404",
+        "hs_code": "8536.69"
+      },
+      {
+        "comment": "0.1R 1% 1W 2512 Shunt",
+        "designator": "R1",
+        "footprint": "R_2512",
+        "lcsc_part": "C25397",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "4.7k 1% 0603",
+        "designator": "R2",
+        "footprint": "R_0603",
+        "lcsc_part": "C23162",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "4.7k 1% 0603",
+        "designator": "R3",
+        "footprint": "R_0603",
+        "lcsc_part": "C23162",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "24k 1% 0603 PD-12V CFG",
+        "designator": "R4",
+        "footprint": "R_0603",
+        "lcsc_part": "C22959",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "10k 1% 0603",
+        "designator": "R5",
+        "footprint": "R_0603",
+        "lcsc_part": "C25804",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "10k 1% 0603",
+        "designator": "R6",
+        "footprint": "R_0603",
+        "lcsc_part": "C25804",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "47k 1% 0603",
+        "designator": "R7",
+        "footprint": "R_0603",
+        "lcsc_part": "C25819",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "10k 1% 0603",
+        "designator": "R8",
+        "footprint": "R_0603",
+        "lcsc_part": "C25804",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "1k 1% 0603",
+        "designator": "R9",
+        "footprint": "R_0603",
+        "lcsc_part": "C21190",
+        "hs_code": "8533.21"
+      },
+      {
+        "comment": "22uF 25V 0805",
+        "designator": "C1",
+        "footprint": "C_0805",
+        "lcsc_part": "C45783",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "22uF 25V 0805",
+        "designator": "C2",
+        "footprint": "C_0805",
+        "lcsc_part": "C45783",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "100nF 50V 0603",
+        "designator": "C3",
+        "footprint": "C_0603",
+        "lcsc_part": "C14663",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "100nF 50V 0603",
+        "designator": "C4",
+        "footprint": "C_0603",
+        "lcsc_part": "C14663",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "100nF 50V 0603",
+        "designator": "C5",
+        "footprint": "C_0603",
+        "lcsc_part": "C14663",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "100nF 50V 0603",
+        "designator": "C6",
+        "footprint": "C_0603",
+        "lcsc_part": "C14663",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "100nF 50V 0603",
+        "designator": "C7",
+        "footprint": "C_0603",
+        "lcsc_part": "C14663",
+        "hs_code": "8532.24"
+      },
+      {
+        "comment": "10uH 3A SMD 5x5 Inductor",
+        "designator": "L1",
+        "footprint": "IND_5x5",
+        "lcsc_part": "C167222",
+        "hs_code": "8504.50"
+      },
+      {
+        "comment": "SS34 40V 3A SMA Schottky",
+        "designator": "D1",
+        "footprint": "DO-214AC",
+        "lcsc_part": "C8678",
+        "hs_code": "8541.10"
+      },
+      {
+        "comment": "Green 0603 Power LED",
+        "designator": "D2",
+        "footprint": "LED_0603",
+        "lcsc_part": "C72043",
+        "hs_code": "8541.41"
       }
     ],
     "cpl": [
-      { "designator": "U1", "mid_x_mm": 16.0, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
-      { "designator": "U2", "mid_x_mm": 35.5, "mid_y_mm": 27.0, "layer": "Top", "rotation_deg": 90 },
+      { "designator": "U1", "mid_x_mm": 44.0, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "U2", "mid_x_mm": 18.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 90 },
       { "designator": "U3", "mid_x_mm": 27.0, "mid_y_mm": 19.0, "layer": "Bottom", "rotation_deg": 0 },
-      { "designator": "U4", "mid_x_mm": 45.0, "mid_y_mm": 12.0, "layer": "Top", "rotation_deg": 180 },
-      { "designator": "U5", "mid_x_mm": 42.0, "mid_y_mm": 26.0, "layer": "Top", "rotation_deg": 0 },
-      { "designator": "U6", "mid_x_mm": 32.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 270 }
+      { "designator": "U4", "mid_x_mm": 11.5, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "U5", "mid_x_mm": 17.5, "mid_y_mm": 29.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "U6", "mid_x_mm": 24.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 270 },
+      { "designator": "U7", "mid_x_mm": 29.5, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "J1", "mid_x_mm": 4.0, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "J2", "mid_x_mm": 18.0, "mid_y_mm": 4.2, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "J3", "mid_x_mm": 28.5, "mid_y_mm": 4.2, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R1", "mid_x_mm": 11.5, "mid_y_mm": 9.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R2", "mid_x_mm": 29.0, "mid_y_mm": 9.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R3", "mid_x_mm": 29.0, "mid_y_mm": 12.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R4", "mid_x_mm": 11.5, "mid_y_mm": 24.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R5", "mid_x_mm": 31.5, "mid_y_mm": 32.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R6", "mid_x_mm": 31.5, "mid_y_mm": 34.8, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R7", "mid_x_mm": 13.0, "mid_y_mm": 34.8, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R8", "mid_x_mm": 17.0, "mid_y_mm": 34.8, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "R9", "mid_x_mm": 11.5, "mid_y_mm": 32.3, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C1", "mid_x_mm": 11.5, "mid_y_mm": 29.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C2", "mid_x_mm": 24.5, "mid_y_mm": 34.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C3", "mid_x_mm": 11.5, "mid_y_mm": 14.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C4", "mid_x_mm": 18.0, "mid_y_mm": 14.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C5", "mid_x_mm": 31.5, "mid_y_mm": 25.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C6", "mid_x_mm": 31.5, "mid_y_mm": 29.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "C7", "mid_x_mm": 27.0, "mid_y_mm": 24.5, "layer": "Bottom", "rotation_deg": 0 },
+      { "designator": "L1", "mid_x_mm": 24.5, "mid_y_mm": 28.5, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "D1", "mid_x_mm": 17.5, "mid_y_mm": 23.0, "layer": "Top", "rotation_deg": 0 },
+      { "designator": "D2", "mid_x_mm": 9.0, "mid_y_mm": 34.8, "layer": "Top", "rotation_deg": 0 }
     ]
   },
   "moq1_electronic_parts": [

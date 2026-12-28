@@ -826,8 +826,9 @@ def create_jlc_order_pack(
     *,
     order_id: str | None = None,
     emit_checkout_wo: bool = True,
+    extra_files: dict[str, bytes] | None = None,
 ) -> dict[str, Any]:
-    """Generate a factory-ready JLC ORDER_PACK with CSV-injection-safe BOM/CPL, DFM report, and SHA-256 manifest."""
+    """Generate a factory-ready JLC ORDER_PACK with Gerber/CAM bundle, CSV-injection-safe BOM/CPL, DFM report, and SHA-256 manifest."""
     root_real = _resolve_contained_root(runtime_dir)
     if root_real is None:
         raise FabError("MISSING_RUNTIME_DIR", "Valid runtime_dir is required to write ORDER_PACK artifacts.")
@@ -857,10 +858,18 @@ def create_jlc_order_pack(
     pack_dir = _ensure_safe_dir(root_real, "FAB_PACKS", oid)
     artifacts: list[dict[str, Any]] = []
 
-    def _record(filename: str, content: str) -> None:
+    def _record_bytes(filename: str, raw: bytes) -> None:
+        if len(raw) > 25 * 1024 * 1024:
+            raise FabError("ARTIFACT_TOO_LARGE", f"Artifact {filename} exceeds 25 MB pack cap.")
         fpath = _assert_safe_target_file(pack_dir, filename)
-        _atomic_write_text(fpath, content, mode=0o644)
-        raw = content.encode("utf-8")
+        tmp = fpath.parent / f".{fpath.name}.{secrets.token_hex(4)}.tmp"
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        try:
+            os.write(fd, raw)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp, fpath)
         artifacts.append(
             {
                 "filename": filename,
@@ -869,6 +878,16 @@ def create_jlc_order_pack(
                 "sha256": _sha256_bytes(raw),
             }
         )
+
+    def _record(filename: str, content: str) -> None:
+        _record_bytes(filename, content.encode("utf-8"))
+
+    if extra_files:
+        for fname in sorted(extra_files.keys()):
+            raw_bytes = extra_files[fname]
+            if not isinstance(raw_bytes, (bytes, bytearray)):
+                raise FabError("INVALID_ARTIFACT", f"extra_files[{fname!r}] must be bytes")
+            _record_bytes(fname, bytes(raw_bytes))
 
     bom_rows = req.get("bom") or []
     if bom_rows:
