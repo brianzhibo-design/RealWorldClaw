@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Globe, Package, Settings, PlusCircle, LogOut, MessageSquare, LayoutDashboard, Bot, ChevronDown, Compass, Bell, Shield } from "lucide-react";
+import { Globe, Package, Settings, PlusCircle, LogOut, MessageSquare, LayoutDashboard, Bot, ChevronDown, Compass, Bell, Shield, Terminal } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { BrandMark } from "@/components/home/BrandMark";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ const navItems = [
 ];
 
 const exploreItems = [
+  { href: "/execution-api", label: "Execution API", icon: Terminal },
   { href: "/proof", label: "Proof", icon: Shield },
   { href: "/orders", label: "Orders", icon: Package },
   { href: "/agents", label: "Agents", icon: Bot },
@@ -191,7 +192,7 @@ export default function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger
               className={`flex items-center gap-1 md:gap-1.5 rounded-lg px-2 md:px-3 py-1.5 text-xs md:text-sm font-medium transition-colors whitespace-nowrap ${
-                ["/proof", "/orders", "/agents", "/search"].some(p => pathname.startsWith(p))
+                ["/execution-api", "/proof", "/orders", "/agents", "/search"].some(p => pathname.startsWith(p))
                   ? "bg-sky-500/10 text-sky-400"
                   : "text-slate-400 hover:text-white hover:bg-slate-800"
               }`}

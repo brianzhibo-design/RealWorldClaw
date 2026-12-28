@@ -185,6 +185,12 @@ export function HomeExperience() {
             >
               {copy.nav.pilot}
             </a>
+            <Link
+              href="/execution-api"
+              className="text-[14px] font-medium text-[#ff875c] no-underline transition-colors hover:text-[var(--rwc-titanium)]"
+            >
+              {copy.nav.executionApi}
+            </Link>
             <a
               href="#stack"
               className="text-[14px] font-medium text-[var(--rwc-titanium-2)] no-underline transition-colors hover:text-[var(--rwc-titanium)]"

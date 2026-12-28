@@ -5,16 +5,17 @@ Solves cross-LAN hardware visibility (e.g., Bambu Lab P2S on a separate LAN from
 the AI developer workstation or cloud Harness) without cloud lock-in:
 
   Topic tree: `rwc/<site>/<cell>/<device>/<channel>`
-    - telemetry : nozzle/bed/chamber temps, print stage, progress %, layer counts
+    - telemetry : nozzle/bed/chamber temps, print stage, progress %, HMS count
     - status    : online, collector mode, provenance, stale flag vs telemetry_ttl_s
     - camera    : latest frame metadata (sha256, bytes, content_type, captured_at)
-    - estop     : latched flag, reason, timestamp
+    - estop     : requested/confirmed latch status, reason, timestamp
 
 Security & Safety Invariants:
   - Read-only telemetry relay + fail-safe `POST /uns/estop` ONLY (never starts prints
     or heats nozzles).
-  - Constant-time Bearer token auth (`RWC_EDGE_TOKEN` / `--token`) on all `/uns/*`
-    endpoints; refuses non-loopback bind without an explicit token.
+  - Constant-time Bearer token auth (`RWC_EDGE_TOKEN` / `--token`, non-empty) on all
+    `/uns/*` endpoints; refuses non-loopback bind without a strong explicit token.
+  - No-redirect HTTP client with bounded reads & camera SHA-256 verification.
   - Pure Python stdlib (zero third-party runtime dependencies).
 """
 from __future__ import annotations
@@ -49,6 +50,8 @@ import printer_bridge as pbridge  # noqa: E402
 SAFE_SEGMENT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 MAX_CAMERA_BYTES = 8 * 1024 * 1024
 MAX_POST_BYTES = 16 * 1024
+MAX_CLIENT_RESPONSE_BYTES = 8 * 1024 * 1024
+MIN_REMOTE_TOKEN_LEN = 24
 
 # Minimal valid 1x1 JPEG bytes for offline simulation camera tests
 SIM_JPEG_BYTES = bytes(
@@ -69,6 +72,16 @@ SIM_JPEG_BYTES = bytes(
         0x3F, 0x00, 0xD2, 0xCF, 0x20, 0xFF, 0xD9,
     ]
 )
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block 3xx redirects so Bearer auth headers never leak cross-origin."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        raise urllib.error.HTTPError(req.full_url, code, f"Redirect blocked ({code})", headers, fp)
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 
 
 def utc_iso(ts: float | None = None) -> str:
@@ -95,6 +108,35 @@ def detect_frame_content_type(buf: bytes) -> str | None:
     return None
 
 
+def _read_bounded_regular_file(path: pathlib.Path, max_bytes: int) -> bytes | None:
+    """Symlink-safe, bounded fd read preventing TOCTOU symlink swaps and OOM."""
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(str(path), flags)
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not os.path.isfile(path) or st.st_size <= 0 or st.st_size > max_bytes:
+            return None
+        with os.fdopen(fd, "rb") as fh:
+            fd = -1
+            buf = fh.read(max_bytes + 1)
+            if len(buf) == 0 or len(buf) > max_bytes:
+                return None
+            return buf
+    except OSError:
+        return None
+    finally:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
 class EdgeCollector:
     """Base interface for device telemetry collectors."""
 
@@ -118,15 +160,21 @@ class MockEdgeCollector(EdgeCollector):
         self.device_id = validate_segment(device_id, field="device_id")
         self.provenance = "OFFLINE_SIMULATION_ONLY"
         self._backend = pbridge.MockPrinterBackend()
+        self._lock = threading.Lock()
+        self._estop_state = "standby"
         self._estop_latched = False
         self._estop_reason: str | None = None
 
     def poll(self) -> dict[str, Any]:
         raw = self._backend.status()
+        with self._lock:
+            latched = self._estop_latched
+            estop_state = self._estop_state
+            reason = self._estop_reason
         return {
             "telemetry": {
                 "model": "Bambu Lab P2S (sim)",
-                "state": "emergency_stopped" if self._estop_latched else raw["state"],
+                "state": "emergency_stopped" if latched else raw["state"],
                 "nozzle_temp_c": 26.0,
                 "nozzle_target_c": 0.0,
                 "bed_temp_c": 23.0,
@@ -144,8 +192,9 @@ class MockEdgeCollector(EdgeCollector):
                 "actuation_policy": "read_only",
             },
             "estop": {
-                "latched": self._estop_latched,
-                "reason": self._estop_reason,
+                "state": estop_state,
+                "latched": latched,
+                "reason": reason,
             },
         }
 
@@ -153,10 +202,19 @@ class MockEdgeCollector(EdgeCollector):
         return SIM_JPEG_BYTES, "image/jpeg"
 
     def emergency_stop(self, reason: str) -> dict[str, Any]:
-        self._estop_latched = True
-        self._estop_reason = reason
         res = self._backend.emergency_stop()
-        return {"ok": True, "device_id": self.device_id, "latched": True, "backend_receipt": res}
+        confirmed = bool(isinstance(res, dict) and res.get("ok") is True)
+        with self._lock:
+            self._estop_reason = reason
+            self._estop_latched = confirmed
+            self._estop_state = "confirmed" if confirmed else "failed"
+        return {
+            "ok": confirmed,
+            "device_id": self.device_id,
+            "state": "confirmed" if confirmed else "failed",
+            "latched": confirmed,
+            "backend_receipt": res,
+        }
 
 
 class BambuLanEdgeCollector(EdgeCollector):
@@ -176,49 +234,64 @@ class BambuLanEdgeCollector(EdgeCollector):
         self.live = live
         self.camera_file = camera_file
         self._backend = pbridge.BambuLanBackend(host=host, serial=serial, live=live)
+        self._lock = threading.Lock()
+        self._estop_state = "standby"
         self._estop_latched = False
         self._estop_reason: str | None = None
 
     def poll(self) -> dict[str, Any]:
         raw = self._backend.status()
-        report = raw.get("report") if isinstance(raw.get("report"), dict) else {}
-        print_block = report.get("print") if isinstance(report.get("print"), dict) else {}
+        # Support BambuLanBackend's canonical flat keys AND nested `report.print` fallback
+        nested = (raw.get("report") or {}).get("print") if isinstance(raw.get("report"), dict) else {}
+        if not isinstance(nested, dict):
+            nested = {}
+
+        nozzle_temp = raw.get("nozzle_temp_c") if raw.get("nozzle_temp_c") is not None else nested.get("nozzle_temper")
+        bed_temp = raw.get("bed_temp_c") if raw.get("bed_temp_c") is not None else nested.get("bed_temper")
+        chamber_temp = raw.get("chamber_temp_c") if raw.get("chamber_temp_c") is not None else nested.get("chamber_temper")
+        mc_pct = raw.get("mc_percent") if raw.get("mc_percent") is not None else nested.get("mc_percent")
+        gcode_state = raw.get("gcode_state") or nested.get("gcode_state") or raw.get("live_transport_status") or "idle"
+        connected = bool(self.live and (raw.get("live_transport_status") == "live_connected" or nozzle_temp is not None))
+
+        with self._lock:
+            latched = self._estop_latched
+            estop_state = self._estop_state
+            reason = self._estop_reason
+
         return {
             "telemetry": {
                 "model": "Bambu Lab P2S",
-                "state": "emergency_stopped" if self._estop_latched else str(print_block.get("gcode_state") or raw.get("live_transport_status") or "idle"),
-                "nozzle_temp_c": print_block.get("nozzle_temper"),
-                "nozzle_target_c": print_block.get("nozzle_target_temper"),
-                "bed_temp_c": print_block.get("bed_temper"),
-                "bed_target_c": print_block.get("bed_target_temper"),
-                "chamber_temp_c": print_block.get("chamber_temper"),
-                "progress_pct": print_block.get("mc_percent"),
-                "layer_num": print_block.get("layer_num"),
-                "total_layer_num": print_block.get("total_layer_num"),
-                "physical_printer_connected": bool(self.live and bool(print_block)),
+                "state": "emergency_stopped" if latched else str(gcode_state),
+                "nozzle_temp_c": nozzle_temp,
+                "nozzle_target_c": nested.get("nozzle_target_temper"),
+                "bed_temp_c": bed_temp,
+                "bed_target_c": nested.get("bed_target_temper"),
+                "chamber_temp_c": chamber_temp,
+                "progress_pct": mc_pct,
+                "layer_num": nested.get("layer_num"),
+                "total_layer_num": nested.get("total_layer_num"),
+                "hms_count": raw.get("hms_count", 0),
+                "physical_printer_connected": connected,
             },
             "status": {
-                "online": bool(self.live and bool(print_block)) if self.live else True,
+                "online": connected if self.live else True,
                 "collector": "bambu_lan",
                 "provenance": self.provenance,
                 "actuation_policy": "read_only",
                 "access_code_configured": bool(raw.get("access_code_configured")),
             },
             "estop": {
-                "latched": self._estop_latched,
-                "reason": self._estop_reason,
+                "state": estop_state,
+                "latched": latched,
+                "reason": reason,
             },
         }
 
     def read_camera_frame(self) -> tuple[bytes, str] | None:
-        if self.camera_file is None or not self.camera_file.exists() or self.camera_file.is_symlink():
+        if self.camera_file is None:
             return None
-        try:
-            st = self.camera_file.stat()
-            if st.st_size <= 0 or st.st_size > MAX_CAMERA_BYTES:
-                return None
-            buf = self.camera_file.read_bytes()
-        except OSError:
+        buf = _read_bounded_regular_file(self.camera_file, MAX_CAMERA_BYTES)
+        if buf is None:
             return None
         ctype = detect_frame_content_type(buf)
         if not ctype:
@@ -226,10 +299,33 @@ class BambuLanEdgeCollector(EdgeCollector):
         return buf, ctype
 
     def emergency_stop(self, reason: str) -> dict[str, Any]:
-        self._estop_latched = True
-        self._estop_reason = reason
-        res = self._backend.emergency_stop()
-        return {"ok": True, "device_id": self.device_id, "latched": True, "backend_receipt": res}
+        with self._lock:
+            self._estop_state = "requested"
+            self._estop_reason = reason
+        try:
+            res = self._backend.emergency_stop()
+            confirmed = bool(isinstance(res, dict) and res.get("ok") is True)
+        except Exception as exc:  # noqa: BLE001
+            with self._lock:
+                self._estop_latched = False
+                self._estop_state = "dispatch_failed"
+            return {
+                "ok": False,
+                "device_id": self.device_id,
+                "state": "dispatch_failed",
+                "latched": False,
+                "error": type(exc).__name__,
+            }
+        with self._lock:
+            self._estop_latched = confirmed
+            self._estop_state = "confirmed" if confirmed else "unconfirmed"
+        return {
+            "ok": confirmed,
+            "device_id": self.device_id,
+            "state": "confirmed" if confirmed else "unconfirmed",
+            "latched": confirmed,
+            "backend_receipt": res,
+        }
 
 
 class UnsStateStore:
@@ -272,7 +368,7 @@ class UnsStateStore:
                         "online": False,
                         "collector": type(collector).__name__,
                         "provenance": collector.provenance,
-                        "error": str(exc)[:180],
+                        "error": f"poll_error:{type(exc).__name__}",
                     }
                 }
                 frame = None
@@ -297,6 +393,15 @@ class UnsStateStore:
                             "bytes": len(buf),
                             "sha256": digest,
                         },
+                        "updated_at": utc_iso(ts),
+                        "updated_epoch": ts,
+                        "provenance": collector.provenance,
+                    }
+                else:
+                    # Drop stale frame when camera stops producing frames
+                    self._frames.pop(collector.device_id, None)
+                    self._topics[f"{base}/camera"] = {
+                        "payload": {"available": False},
                         "updated_at": utc_iso(ts),
                         "updated_epoch": ts,
                         "provenance": collector.provenance,
@@ -338,10 +443,16 @@ class UnsStateStore:
             "topics": topics_out,
         }
 
-    def get_camera_frame(self, device_id: str) -> tuple[bytes, str, str, float] | None:
+    def get_camera_frame(self, device_id: str, *, now_ts: float | None = None) -> tuple[bytes, str, str, float, bool] | None:
         dev = validate_segment(device_id, field="device_id")
+        ts = now_ts if now_ts is not None else time.time()
         with self._lock:
-            return self._frames.get(dev)
+            entry = self._frames.get(dev)
+        if entry is None:
+            return None
+        buf, ctype, digest, captured = entry
+        stale = (ts - captured) > self.telemetry_ttl_s
+        return buf, ctype, digest, captured, stale
 
     def trigger_estop_all(self, reason: str = "edge_api_estop") -> dict[str, Any]:
         clean_reason = re.sub(r"[\x00-\x1f\x7f]+", " ", str(reason or "edge_api_estop")).strip()[:160] or "edge_api_estop"
@@ -349,11 +460,24 @@ class UnsStateStore:
         with self._lock:
             collectors = list(self._collectors.values())
         for collector in collectors:
-            receipts.append(collector.emergency_stop(clean_reason))
+            try:
+                receipts.append(collector.emergency_stop(clean_reason))
+            except Exception as exc:  # noqa: BLE001
+                receipts.append(
+                    {
+                        "ok": False,
+                        "device_id": collector.device_id,
+                        "state": "dispatch_failed",
+                        "latched": False,
+                        "error": type(exc).__name__,
+                    }
+                )
         self.poll_all()
+        all_ok = len(receipts) > 0 and all(bool(r.get("ok")) for r in receipts)
         return {
-            "ok": True,
-            "estop_latched": True,
+            "ok": all_ok,
+            "estop_latched": all_ok,
+            "partial_failure": not all_ok,
             "reason": clean_reason,
             "timestamp": utc_iso(),
             "receipts": receipts,
@@ -361,9 +485,14 @@ class UnsStateStore:
 
 
 def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.server.BaseHTTPRequestHandler]:
-    token_bytes = expected_token.encode("utf-8")
+    cleaned_tok = str(expected_token or "").strip()
+    if not cleaned_tok:
+        raise ValueError("expected_token must be non-empty")
+    token_bytes = cleaned_tok.encode("utf-8")
 
     class _EdgeHandler(http.server.BaseHTTPRequestHandler):
+        timeout = 10.0
+
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
@@ -383,7 +512,7 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
                 self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Bearer token required"})
                 return False
             provided = auth_hdr[7:].strip().encode("utf-8")
-            if not hmac.compare_digest(token_bytes, provided):
+            if not provided or not hmac.compare_digest(token_bytes, provided):
                 self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Invalid bearer token"})
                 return False
             return True
@@ -422,7 +551,10 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
                 if frame is None:
                     self._send_json(404, {"ok": False, "code": "FRAME_UNAVAILABLE"})
                     return
-                buf, ctype, digest, captured = frame
+                buf, ctype, digest, captured, stale = frame
+                if stale:
+                    self._send_json(410, {"ok": False, "code": "FRAME_STALE", "captured_at": utc_iso(captured)})
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Cache-Control", "no-store")
@@ -443,7 +575,18 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
                 return
             if not self._check_auth():
                 return
-            length = int(self.headers.get("Content-Length") or "0")
+            raw_len = self.headers.get("Content-Length")
+            if raw_len is None:
+                length = 0
+            else:
+                try:
+                    length = int(raw_len.strip())
+                except ValueError:
+                    self._send_json(400, {"ok": False, "code": "INVALID_CONTENT_LENGTH"})
+                    return
+            if length < 0:
+                self._send_json(400, {"ok": False, "code": "INVALID_CONTENT_LENGTH"})
+                return
             if length > MAX_POST_BYTES:
                 self._send_json(413, {"ok": False, "code": "PAYLOAD_TOO_LARGE"})
                 return
@@ -454,17 +597,21 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
                 self._send_json(400, {"ok": False, "code": "INVALID_JSON"})
                 return
             reason = str(body.get("reason") or "edge_api_estop") if isinstance(body, dict) else "edge_api_estop"
-            self._send_json(200, store.trigger_estop_all(reason=reason))
+            res = store.trigger_estop_all(reason=reason)
+            self._send_json(200 if res.get("ok") else 502, res)
 
     return _EdgeHandler
 
 
 class EdgeRelayClient:
-    """Pure-stdlib client for reading cross-LAN UNS telemetry from `rwc-edge`."""
+    """Pure-stdlib client for reading cross-LAN UNS telemetry from `rwc-edge` (no redirects, bounded reads)."""
 
     def __init__(self, base_url: str, token: str, *, timeout_s: float = 5.0) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.token = token.strip()
+        parsed = urllib.parse.urlsplit(str(base_url or "").strip())
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("base_url must use http:// or https://")
+        self.base_url = str(base_url).strip().rstrip("/")
+        self.token = str(token or "").strip()
         self.timeout_s = float(timeout_s)
 
     def _headers(self, *, with_auth: bool = True) -> dict[str, str]:
@@ -473,36 +620,44 @@ class EdgeRelayClient:
             hdrs["Authorization"] = f"Bearer {self.token}"
         return hdrs
 
+    def _read_bounded(self, resp: Any) -> bytes:
+        buf = resp.read(MAX_CLIENT_RESPONSE_BYTES + 1)
+        if len(buf) > MAX_CLIENT_RESPONSE_BYTES:
+            raise ValueError("Edge response exceeded byte limit")
+        return buf
+
     def fetch_health(self) -> dict[str, Any]:
         req = urllib.request.Request(f"{self.base_url}/healthz", headers=self._headers(with_auth=False), method="GET")
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
+        with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
+            return json.loads(self._read_bounded(resp).decode("utf-8"))
 
     def fetch_snapshot(self, *, prefix: str | None = None) -> dict[str, Any]:
         path = "/uns/snapshot"
         if prefix:
             path = f"/uns/topics?prefix={urllib.parse.quote(prefix)}"
         req = urllib.request.Request(f"{self.base_url}{path}", headers=self._headers(), method="GET")
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
+        with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
+            return json.loads(self._read_bounded(resp).decode("utf-8"))
 
     def fetch_camera(self, device_id: str) -> tuple[bytes, str, str]:
         dev = validate_segment(device_id, field="device_id")
         req = urllib.request.Request(f"{self.base_url}/uns/camera/{dev}", headers=self._headers(), method="GET")
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-            return (
-                resp.read(),
-                str(resp.headers.get("Content-Type") or "application/octet-stream"),
-                str(resp.headers.get("X-RWC-Frame-SHA256") or ""),
-            )
+        with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
+            data = self._read_bounded(resp)
+            ctype = str(resp.headers.get("Content-Type") or "application/octet-stream")
+            sha_hdr = str(resp.headers.get("X-RWC-Frame-SHA256") or "").strip().lower()
+            actual_sha = hashlib.sha256(data).hexdigest()
+            if sha_hdr and not hmac.compare_digest(sha_hdr, actual_sha):
+                raise ValueError("Camera frame SHA-256 mismatch")
+            return data, ctype, actual_sha
 
     def trigger_estop(self, reason: str = "remote_client_estop") -> dict[str, Any]:
         body = json.dumps({"reason": reason}).encode("utf-8")
         hdrs = self._headers()
         hdrs["Content-Type"] = "application/json"
         req = urllib.request.Request(f"{self.base_url}/uns/estop", data=body, headers=hdrs, method="POST")
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
+        with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
+            return json.loads(self._read_bounded(resp).decode("utf-8"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -519,7 +674,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--telemetry-ttl-s", type=float, default=300.0)
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8780, help="Bind port (default: 8780)")
-    parser.add_argument("--token", default="", help="Bearer auth token (or set RWC_EDGE_TOKEN)")
+    parser.add_argument("--token", default="", help="Bearer auth token (prefer RWC_EDGE_TOKEN env var)")
     parser.add_argument("--once", action="store_true", help="Poll once, print UNS snapshot JSON, and exit")
     args = parser.parse_args(argv)
 
@@ -544,13 +699,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(store.snapshot(), indent=2, ensure_ascii=False))
         return 0
 
-    token = (args.token or os.environ.get("RWC_EDGE_TOKEN") or "").strip()
+    token = (os.environ.get("RWC_EDGE_TOKEN") or args.token or "").strip()
     is_loopback = args.host in ("127.0.0.1", "::1", "localhost")
     if not token:
         if not is_loopback:
-            raise SystemExit("Error: RWC_EDGE_TOKEN or --token is required when binding outside loopback.")
+            raise SystemExit("Error: RWC_EDGE_TOKEN (>=24 chars) is required when binding outside loopback.")
         token = secrets.token_urlsafe(24)
         print(f"rwc-edge ephemeral loopback token generated (length={len(token)})", file=sys.stderr)
+    elif not is_loopback and len(token) < MIN_REMOTE_TOKEN_LEN:
+        raise SystemExit(f"Error: RWC_EDGE_TOKEN must be >= {MIN_REMOTE_TOKEN_LEN} characters for non-loopback bind.")
 
     stop_evt = threading.Event()
 

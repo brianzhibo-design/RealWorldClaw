@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ftplib
+import hashlib
 import importlib.util
 import json
 import math
@@ -705,6 +706,18 @@ class _MinimalBambuMqttTls:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         self.sock = ctx.wrap_socket(raw, server_hostname=self.host)
+        expected_fp = os.environ.get("RWC_BAMBU_CERT_SHA256", "").strip().lower().replace(":", "")
+        if expected_fp:
+            der = self.sock.getpeercert(binary_form=True)
+            if not der:
+                self.close()
+                raise RuntimeError("Bambu LAN peer presented no TLS certificate for SHA-256 pinning")
+            actual_fp = hashlib.sha256(der).hexdigest().lower()
+            if actual_fp != expected_fp:
+                self.close()
+                raise RuntimeError(
+                    f"Bambu LAN TLS certificate fingerprint mismatch (expected {expected_fp[:12]}..., got {actual_fp[:12]}...)"
+                )
         cid = f"rwc-print-{int(time.time()) % 100000}"
         vh = _mqtt_encode_str("MQTT") + bytes([0x04, 0xC2]) + struct.pack("!H", 30)
         pl = _mqtt_encode_str(cid) + _mqtt_encode_str("bblp") + _mqtt_encode_str(self.access_code)

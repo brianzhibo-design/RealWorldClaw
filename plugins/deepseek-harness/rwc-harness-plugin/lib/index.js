@@ -1,17 +1,22 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import {
   appendFileSync,
+  closeSync,
   existsSync,
+  fsyncSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -74,9 +79,14 @@ const PLUGIN_LIB_DIR = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
 const MAX_RUNTIME_FILE_BYTES = 1024 * 1024
 const MAX_ASSET_BYTES = 2 * 1024 * 1024
+const MAX_EDGE_RESPONSE_BYTES = 2 * 1024 * 1024
 const MAX_JSON_BODY_BYTES = 64 * 1024
 const MAX_MOBILE_SUBMIT_BODY_BYTES = 12 * 1024 * 1024
+const MAX_MOBILE_PHOTO_BYTES = 8 * 1024 * 1024
 const MAX_MOBILE_PHOTOS = 4
+const WO_TOKEN_LOCK_TIMEOUT_MS = 5000
+const WO_TOKEN_LOCK_STALE_MS = 30000
+const WO_TOKEN_IN_FLIGHT_TTL_MS = 60000
 const SAFE_WO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$/
 const MAX_EVIDENCE_PHOTO_BYTES = 25 * 1024 * 1024
 const MAX_WORK_ORDERS = 20
@@ -118,6 +128,7 @@ const SECRET_PATTERNS = [
   /\bAIza[0-9A-Za-z_-]{20,}\b/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bBearer\s+[^\s"',;}\]]+/gi,
+  /(?<=[?&]token=)[^&\s"',;<>}\]]+/gi,
   /\b0[0-9A-Z]{14}\b/g,
   /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/g,
   /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
@@ -231,9 +242,14 @@ function resolveArucoBridgeScript(config) {
 }
 
 let cachedArucoMatSvg = null
+let cachedArucoMatFailedAt = 0
+const ARUCO_MAT_FAIL_BACKOFF_MS = 30000
 
 function getArucoMatSvg(arucoBridgeScript) {
   if (cachedArucoMatSvg) return cachedArucoMatSvg
+  if (cachedArucoMatFailedAt && Date.now() - cachedArucoMatFailedAt < ARUCO_MAT_FAIL_BACKOFF_MS) {
+    return null
+  }
   if (!arucoBridgeScript || !existsSync(arucoBridgeScript)) {
     return null
   }
@@ -246,11 +262,13 @@ function getArucoMatSvg(arucoBridgeScript) {
     }).trim()
     if (out.includes('<svg') && out.includes('210mm')) {
       cachedArucoMatSvg = out
+      cachedArucoMatFailedAt = 0
       return out
     }
   } catch {
-    // Graceful null fallback
+    // Graceful null fallback with backoff
   }
+  cachedArucoMatFailedAt = Date.now()
   return null
 }
 
@@ -1705,20 +1723,125 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;')
 }
 
+function safeInlineJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 function atomicWriteTextFile(filePath, text, mode = 0o644) {
-  const tmp = `${filePath}.tmp.${process.pid}.${randomBytes(4).toString('hex')}`
-  writeFileSync(tmp, text, { encoding: 'utf8', mode })
-  renameSync(tmp, filePath)
+  if (existsSync(filePath)) {
+    const existing = lstatSync(filePath)
+    if (existing.isSymbolicLink() || !existing.isFile()) {
+      throw new HttpRequestError(400, 'unsafe-write-target', 'Refusing to overwrite symlink or non-file target')
+    }
+  }
+  const tmp = `${filePath}.tmp.${process.pid}.${randomBytes(6).toString('hex')}`
+  let fd = null
+  try {
+    fd = openSync(tmp, 'wx', mode)
+    writeSync(fd, text, undefined, 'utf8')
+    fsyncSync(fd)
+    closeSync(fd)
+    fd = null
+    renameSync(tmp, filePath)
+  } catch (err) {
+    if (fd !== null) {
+      try { closeSync(fd) } catch {}
+    }
+    try { unlinkSync(tmp) } catch {}
+    throw err
+  }
 }
 
 function sha256Hex(input) {
   return createHash('sha256').update(input).digest('hex')
 }
 
+const _SLEEP_ARR = new Int32Array(new SharedArrayBuffer(4))
+
+function sleepSyncMs(ms) {
+  Atomics.wait(_SLEEP_ARR, 0, 0, Math.max(1, ms))
+}
+
+function withWoTokenLock(woReal, fn) {
+  const lockPath = path.join(woReal, '.wo_tokens.lock')
+  const deadline = Date.now() + WO_TOKEN_LOCK_TIMEOUT_MS
+  while (true) {
+    let fd = null
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+      writeSync(fd, `${process.pid}\n`)
+      closeSync(fd)
+      fd = null
+      break
+    } catch (err) {
+      if (fd !== null) {
+        try { closeSync(fd) } catch {}
+      }
+      if (err?.code !== 'EEXIST') throw err
+      try {
+        const st = lstatSync(lockPath)
+        if (st.isSymbolicLink()) {
+          throw new HttpRequestError(500, 'unsafe-token-lock', 'Work order token lock cannot be a symlink')
+        }
+        if (Date.now() - st.mtimeMs > WO_TOKEN_LOCK_STALE_MS) {
+          try { unlinkSync(lockPath) } catch {}
+          continue
+        }
+      } catch (statErr) {
+        if (statErr instanceof HttpRequestError) throw statErr
+        continue
+      }
+      if (Date.now() >= deadline) {
+        throw new HttpRequestError(503, 'token-lock-timeout', 'Timed out waiting for work order token lock')
+      }
+      sleepSyncMs(15)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    try { unlinkSync(lockPath) } catch {}
+  }
+}
+
+function isLoopbackHost(hostname) {
+  const h = String(hostname || '').toLowerCase()
+  return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]'
+}
+
+function validateSafeBaseUrl(rawUrl, fallback = 'http://127.0.0.1:8765') {
+  const candidate = String(rawUrl || '').trim() || fallback
+  let parsed
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    throw new HttpRequestError(400, 'invalid-base-url', 'base_url must be a valid https:// or loopback http:// URL')
+  }
+  if (parsed.username || parsed.password) {
+    throw new HttpRequestError(400, 'invalid-base-url', 'base_url must not contain credentials')
+  }
+  if (parsed.protocol === 'https:') {
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+  }
+  if (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname)) {
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '')
+  }
+  throw new HttpRequestError(400, 'invalid-base-url', 'base_url must use https:// (or http:// on loopback only)')
+}
+
 function resolveContainedWorkOrdersDir(rootReal) {
   const woDir = path.join(rootReal, 'WORK_ORDERS')
   if (!existsSync(woDir)) {
-    mkdirSync(woDir, { recursive: false, mode: 0o755 })
+    try {
+      mkdirSync(woDir, { recursive: false, mode: 0o755 })
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err
+    }
   }
   const st = lstatSync(woDir)
   if (!st.isDirectory() || st.isSymbolicLink()) {
@@ -1731,7 +1854,33 @@ function resolveContainedWorkOrdersDir(rootReal) {
   return woReal
 }
 
-function loadWoTokenStore(woReal) {
+function assertSafeContainedWoFile(woReal, woId) {
+  const woPath = path.join(woReal, `${woId}.json`)
+  if (!existsSync(woPath)) {
+    return { ok: false, code: 'work-order-not-found', woPath }
+  }
+  let st
+  try {
+    st = lstatSync(woPath)
+  } catch {
+    return { ok: false, code: 'work-order-not-found', woPath }
+  }
+  if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_RUNTIME_FILE_BYTES) {
+    return { ok: false, code: 'unsafe-work-order', woPath }
+  }
+  let resolved
+  try {
+    resolved = realpathSync(woPath)
+  } catch {
+    return { ok: false, code: 'unsafe-work-order', woPath }
+  }
+  if (!resolved.startsWith(woReal + path.sep)) {
+    return { ok: false, code: 'unsafe-work-order', woPath }
+  }
+  return { ok: true, woPath: resolved }
+}
+
+function loadWoTokenStoreUnlocked(woReal) {
   const tokenPath = path.join(woReal, '.wo_tokens.json')
   if (!existsSync(tokenPath)) {
     return { schema: 'rwc.wo_tokens.v1', tokens: {} }
@@ -1740,16 +1889,43 @@ function loadWoTokenStore(woReal) {
   if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_RUNTIME_FILE_BYTES) {
     throw new HttpRequestError(500, 'unsafe-token-store', 'Work order token store is invalid')
   }
-  const parsed = safeParseJson(readFileSync(realpathSync(tokenPath), 'utf8'))
+  const resolved = realpathSync(tokenPath)
+  if (!resolved.startsWith(woReal + path.sep)) {
+    throw new HttpRequestError(500, 'unsafe-token-store', 'Work order token store escapes WORK_ORDERS')
+  }
+  const parsed = safeParseJson(readFileSync(resolved, 'utf8'))
   if (parsed && parsed.tokens && typeof parsed.tokens === 'object' && !Array.isArray(parsed.tokens)) {
     return parsed
   }
   return { schema: 'rwc.wo_tokens.v1', tokens: {} }
 }
 
-function saveWoTokenStore(woReal, store) {
+function pruneAndSaveWoTokenStoreUnlocked(woReal, store) {
+  const nowMs = Date.now()
+  const pruned = {}
+  const entries = store?.tokens && typeof store.tokens === 'object' ? Object.entries(store.tokens) : []
+  for (const [key, rec] of entries) {
+    if (!rec || typeof rec !== 'object' || Array.isArray(rec)) continue
+    if (rec.used_at) continue
+    const expMs = Date.parse(String(rec.expires_at ?? ''))
+    if (!Number.isFinite(expMs) || nowMs > expMs) continue
+    pruned[String(key).toLowerCase()] = rec
+  }
+  const nextStore = { schema: 'rwc.wo_tokens.v1', tokens: pruned }
   const tokenPath = path.join(woReal, '.wo_tokens.json')
-  atomicWriteTextFile(tokenPath, `${JSON.stringify(store, null, 2)}\n`, 0o600)
+  atomicWriteTextFile(tokenPath, `${JSON.stringify(nextStore, null, 2)}\n`, 0o600)
+}
+
+function findTokenRecord(store, woId) {
+  if (!store?.tokens || typeof store.tokens !== 'object') return { key: null, rec: null }
+  const lower = woId.toLowerCase()
+  if (store.tokens[lower] && typeof store.tokens[lower] === 'object') {
+    return { key: lower, rec: store.tokens[lower] }
+  }
+  if (store.tokens[woId] && typeof store.tokens[woId] === 'object') {
+    return { key: woId, rec: store.tokens[woId] }
+  }
+  return { key: null, rec: null }
 }
 
 function normalizeWorkOrderId(rawId) {
@@ -1767,59 +1943,134 @@ export function issueWorkOrderMagicLink(runtimeDir, rawWorkOrderId, options = {}
   }
   const woId = normalizeWorkOrderId(rawWorkOrderId)
   const woReal = resolveContainedWorkOrdersDir(rootReal)
-  const woPath = path.join(woReal, `${woId}.json`)
-  if (!existsSync(woPath)) {
-    throw new HttpRequestError(404, 'work-order-not-found', `Work order ${woId}.json not found`)
+  const safeWo = assertSafeContainedWoFile(woReal, woId)
+  if (!safeWo.ok) {
+    throw new HttpRequestError(
+      safeWo.code === 'work-order-not-found' ? 404 : 400,
+      safeWo.code,
+      safeWo.code === 'work-order-not-found' ? `Work order ${woId}.json not found` : 'Work order must be a regular non-symlink file',
+    )
   }
-  const woStat = lstatSync(woPath)
-  if (!woStat.isFile() || woStat.isSymbolicLink()) {
-    throw new HttpRequestError(400, 'unsafe-work-order', 'Work order must be a regular non-symlink file')
+  const baseUrl = validateSafeBaseUrl(options.baseUrl, 'http://127.0.0.1:8765')
+  const rawTtl = options.ttlSeconds === undefined || options.ttlSeconds === null ? 86400 : Number(options.ttlSeconds)
+  if (!Number.isFinite(rawTtl)) {
+    throw new HttpRequestError(400, 'invalid-ttl', 'ttl_seconds must be a finite number')
   }
-  const woDoc = safeParseJson(readFileSync(realpathSync(woPath), 'utf8'))
-  if (!woDoc) {
-    throw new HttpRequestError(500, 'corrupt-work-order', 'Unable to parse work order JSON')
-  }
+  const ttlSec = Math.max(300, Math.min(Math.trunc(rawTtl), 7 * 86400))
 
-  let nonce = typeof woDoc?.verification_challenge?.nonce === 'string'
-    ? woDoc.verification_challenge.nonce.trim()
-    : ''
-  if (!nonce) {
-    nonce = `${woId}/${randomBytes(3).toString('hex').toUpperCase()}`
-    woDoc.verification_challenge = {
-      nonce,
-      required_evidence: Array.isArray(woDoc?.verification_challenge?.required_evidence)
-        ? woDoc.verification_challenge.required_evidence
-        : ['photo_with_handwritten_nonce'],
+  const result = withWoTokenLock(woReal, () => {
+    const woDoc = safeParseJson(readFileSync(safeWo.woPath, 'utf8'))
+    if (!woDoc) {
+      throw new HttpRequestError(500, 'corrupt-work-order', 'Unable to parse work order JSON')
     }
-    atomicWriteTextFile(woPath, `${JSON.stringify(woDoc, null, 2)}\n`, 0o644)
-  }
+    let nonce = typeof woDoc?.verification_challenge?.nonce === 'string'
+      ? woDoc.verification_challenge.nonce.trim()
+      : ''
+    if (!nonce) {
+      nonce = `${woId}/${randomBytes(3).toString('hex').toUpperCase()}`
+      woDoc.verification_challenge = {
+        nonce,
+        required_evidence: Array.isArray(woDoc?.verification_challenge?.required_evidence)
+          ? woDoc.verification_challenge.required_evidence
+          : ['photo_with_handwritten_nonce'],
+      }
+      atomicWriteTextFile(safeWo.woPath, `${JSON.stringify(woDoc, null, 2)}\n`, 0o644)
+    }
 
-  const rawToken = randomBytes(24).toString('base64url')
-  const tokenHash = sha256Hex(Buffer.from(rawToken, 'utf8'))
-  const nowMs = Date.now()
-  const ttlSec = Math.max(300, Math.min(Number(options.ttlSeconds) || 86400, 7 * 86400))
-  const issuedAt = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
-  const expiresAt = new Date(nowMs + ttlSec * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    const rawToken = randomBytes(24).toString('base64url')
+    const tokenHash = sha256Hex(Buffer.from(rawToken, 'utf8'))
+    const nowMs = Date.now()
+    const issuedAt = new Date(nowMs).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    const expiresAt = new Date(nowMs + ttlSec * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
-  const store = loadWoTokenStore(woReal)
-  store.tokens[woId] = {
-    token_hash: tokenHash,
-    nonce,
-    issued_at: issuedAt,
-    expires_at: expiresAt,
-    used_at: null,
-  }
-  saveWoTokenStore(woReal, store)
+    const store = loadWoTokenStoreUnlocked(woReal)
+    delete store.tokens[woId]
+    store.tokens[woId.toLowerCase()] = {
+      work_order_id: woId,
+      token_hash: tokenHash,
+      nonce,
+      issued_at: issuedAt,
+      expires_at: expiresAt,
+      in_flight_at: null,
+      used_at: null,
+    }
+    pruneAndSaveWoTokenStoreUnlocked(woReal, store)
 
-  const baseUrl = String(options.baseUrl || 'http://127.0.0.1:8765').replace(/\/+$/, '')
-  const magicUrl = `${baseUrl}${RWC_WO_PAGE_PATH}?id=${encodeURIComponent(woId)}&token=${encodeURIComponent(rawToken)}`
+    return { rawToken, nonce, issuedAt, expiresAt }
+  })
+
+  const magicUrl = `${baseUrl}${RWC_WO_PAGE_PATH}?id=${encodeURIComponent(woId)}&token=${encodeURIComponent(result.rawToken)}`
   return {
     ok: true,
     work_order_id: woId,
-    challenge_nonce: nonce,
-    issued_at: issuedAt,
-    expires_at: expiresAt,
+    challenge_nonce: result.nonce,
+    issued_at: result.issuedAt,
+    expires_at: result.expiresAt,
     magic_url: magicUrl,
+  }
+}
+
+function verifyTokenUnlocked(woReal, woId, token, { checkInFlight = false } = {}) {
+  let store
+  try {
+    store = loadWoTokenStoreUnlocked(woReal)
+  } catch {
+    return { valid: false, code: 'unsafe-token-store' }
+  }
+  const { key: storeKey, rec } = findTokenRecord(store, woId)
+  if (!rec) return { valid: false, code: 'token-not-found' }
+  if (rec.used_at) return { valid: false, code: 'token-already-used' }
+  if (checkInFlight && rec.in_flight_at) {
+    const inFlightMs = Date.parse(String(rec.in_flight_at))
+    if (Number.isFinite(inFlightMs) && Date.now() - inFlightMs < WO_TOKEN_IN_FLIGHT_TTL_MS) {
+      return { valid: false, code: 'submission-in-flight' }
+    }
+  }
+
+  const expectedHex = typeof rec.token_hash === 'string' ? rec.token_hash : ''
+  const providedHex = sha256Hex(Buffer.from(token, 'utf8'))
+  if (!expectedHex || expectedHex.length !== providedHex.length) {
+    return { valid: false, code: 'token-mismatch' }
+  }
+  if (!timingSafeEqual(Buffer.from(expectedHex, 'utf8'), Buffer.from(providedHex, 'utf8'))) {
+    return { valid: false, code: 'token-mismatch' }
+  }
+
+  const expMs = Date.parse(String(rec.expires_at ?? ''))
+  if (!Number.isFinite(expMs) || Date.now() > expMs) {
+    return { valid: false, code: 'token-expired' }
+  }
+
+  const canonicalWoId = typeof rec.work_order_id === 'string' && SAFE_WO_ID_RE.test(rec.work_order_id)
+    ? rec.work_order_id
+    : woId
+  const safeWo = assertSafeContainedWoFile(woReal, canonicalWoId)
+  if (!safeWo.ok) return { valid: false, code: safeWo.code }
+  const woDoc = safeParseJson(readFileSync(safeWo.woPath, 'utf8'))
+  if (!woDoc) return { valid: false, code: 'corrupt-work-order' }
+
+  const lifecycle = String(woDoc.lifecycle_state ?? '').toUpperCase()
+  if (lifecycle === 'CANCELLED' || lifecycle === 'CLOSED' || lifecycle === 'PAID' || woDoc.status === 'cancelled') {
+    return { valid: false, code: 'work-order-closed' }
+  }
+  const docNonce = typeof woDoc?.verification_challenge?.nonce === 'string'
+    ? woDoc.verification_challenge.nonce.trim()
+    : ''
+  const recNonce = String(rec.nonce || '').trim()
+  if (docNonce && recNonce && docNonce.toUpperCase() !== recNonce.toUpperCase()) {
+    return { valid: false, code: 'nonce-rotated' }
+  }
+
+  return {
+    valid: true,
+    woId: canonicalWoId,
+    storeKey,
+    tokenHash: expectedHex,
+    woReal,
+    woPath: safeWo.woPath,
+    woDoc,
+    nonce: recNonce || docNonce,
+    expiresAt: String(rec.expires_at),
   }
 }
 
@@ -1841,46 +2092,27 @@ export function verifyWorkOrderMagicToken(runtimeDir, rawWorkOrderId, rawToken) 
   } catch {
     return { valid: false, code: 'unsafe-work-orders-dir' }
   }
-  const store = loadWoTokenStore(woReal)
-  const rec = store.tokens?.[woId]
-  if (!rec || typeof rec !== 'object') return { valid: false, code: 'token-not-found' }
-  if (rec.used_at) return { valid: false, code: 'token-already-used' }
-
-  const expectedHex = typeof rec.token_hash === 'string' ? rec.token_hash : ''
-  const providedHex = sha256Hex(Buffer.from(token, 'utf8'))
-  if (!expectedHex || expectedHex.length !== providedHex.length) {
-    return { valid: false, code: 'token-mismatch' }
-  }
-  if (!timingSafeEqual(Buffer.from(expectedHex, 'utf8'), Buffer.from(providedHex, 'utf8'))) {
-    return { valid: false, code: 'token-mismatch' }
-  }
-
-  const expMs = Date.parse(String(rec.expires_at ?? ''))
-  if (!Number.isFinite(expMs) || Date.now() > expMs) {
-    return { valid: false, code: 'token-expired' }
-  }
-
-  const woPath = path.join(woReal, `${woId}.json`)
-  if (!existsSync(woPath)) return { valid: false, code: 'work-order-not-found' }
-  const woDoc = safeParseJson(readFileSync(realpathSync(woPath), 'utf8'))
-  if (!woDoc) return { valid: false, code: 'corrupt-work-order' }
-
-  return {
-    valid: true,
-    woId,
-    woReal,
-    woPath,
-    woDoc,
-    nonce: String(rec.nonce || woDoc?.verification_challenge?.nonce || '').trim(),
-    expiresAt: String(rec.expires_at),
-  }
+  return verifyTokenUnlocked(woReal, woId, token)
 }
 
 function detectImageExtension(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 12) return null
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg'
-  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png'
-  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp'
+  if (!Buffer.isBuffer(buf) || buf.length < 12 || buf.length > MAX_MOBILE_PHOTO_BYTES) return null
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    if (buf.lastIndexOf(Buffer.from([0xff, 0xd9])) >= 3) return 'jpg'
+    return null
+  }
+  if (
+    buf.length >= 24
+    && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47
+    && buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+    && buf.subarray(12, 16).toString('ascii') === 'IHDR'
+    && buf.readUInt32BE(16) > 0 && buf.readUInt32BE(20) > 0
+  ) {
+    return 'png'
+  }
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'webp'
+  }
   return null
 }
 
@@ -1990,13 +2222,18 @@ function renderMobileWorkOrderHtml({ woId, woDoc, token, nonce, expiresAt }) {
   </form>
 </div>
 <script>
-const WO_ID = ${JSON.stringify(woId)};
-const TOKEN = ${JSON.stringify(token)};
+const WO_ID = ${safeInlineJson(woId)};
+const TOKEN = ${safeInlineJson(token)};
 const form = document.getElementById('woForm');
 const btn = document.getElementById('submitBtn');
 const statusBox = document.getElementById('statusBox');
 const arucoBtn = document.getElementById('arucoBtn');
 const arucoHint = document.getElementById('arucoHint');
+
+function escAttr(value) {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') return CSS.escape(String(value));
+  return String(value).replace(/["\\\\]/g, '\\\\$&');
+}
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
@@ -2029,12 +2266,12 @@ if (arucoBtn) {
         body: JSON.stringify({ ruler_verified_mm: rulerMm, photo }),
       });
       const data = await resp.json().catch(() => ({ ok: false, message: 'HTTP ' + resp.status }));
-      if (!resp.ok) throw new Error(data.message || ('HTTP ' + resp.status));
+      if (!resp.ok) throw new Error(data.message || data.code || ('HTTP ' + resp.status));
       if (!data.cv_available) {
         arucoHint.textContent = 'Host OpenCV unavailable — enter digital caliper values below (A4 mat scale checked: ' + rulerMm + 'mm).';
       } else if (data.suggested_measurements && Object.keys(data.suggested_measurements).length) {
         for (const [k, v] of Object.entries(data.suggested_measurements)) {
-          const inp = form.querySelector('[data-metric-num="' + k + '"]');
+          const inp = form.querySelector('[data-metric-num="' + escAttr(k) + '"]');
           if (inp) inp.value = String(v);
         }
         arucoHint.textContent = 'Prefilled ' + Object.keys(data.suggested_measurements).length + ' field(s) from A4 ArUco markers — verify with calipers.';
@@ -2101,12 +2338,29 @@ form.addEventListener('submit', async (ev) => {
 }
 
 export function submitMobileWorkOrderProof(runtimeDir, rawWorkOrderId, rawToken, body, options = {}) {
-  const check = verifyWorkOrderMagicToken(runtimeDir, rawWorkOrderId, rawToken)
-  if (!check.valid) {
-    throw new HttpRequestError(401, check.code || 'unauthorized', 'Invalid, expired, or already-used work order link')
+  const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+  if (!rootReal) {
+    throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
+  }
+  let woIdNorm
+  try {
+    woIdNorm = normalizeWorkOrderId(rawWorkOrderId)
+  } catch {
+    throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
+  }
+  const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+  if (!token) {
+    throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
+  }
+  const woReal = resolveContainedWorkOrdersDir(rootReal)
+
+  // Fast pre-check + full payload validation before claiming token or touching disk.
+  const preCheck = verifyTokenUnlocked(woReal, woIdNorm, token, { checkInFlight: true })
+  if (!preCheck.valid) {
+    throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
   }
   const providedNonce = typeof body?.challenge_nonce === 'string' ? body.challenge_nonce.trim() : ''
-  if (!providedNonce || providedNonce.toUpperCase() !== check.nonce.toUpperCase()) {
+  if (!providedNonce || providedNonce.toUpperCase() !== preCheck.nonce.toUpperCase()) {
     throw new HttpRequestError(400, 'challenge-nonce-mismatch', 'Challenge Nonce must match the issued work order code')
   }
   const rawPhotos = Array.isArray(body?.photos) ? body.photos : []
@@ -2114,21 +2368,20 @@ export function submitMobileWorkOrderProof(runtimeDir, rawWorkOrderId, rawToken,
     throw new HttpRequestError(400, 'invalid-photos', `Submit between 1 and ${MAX_MOBILE_PHOTOS} evidence photos`)
   }
 
-  const evidenceDir = path.join(check.woReal, 'evidence')
-  if (!existsSync(evidenceDir)) {
-    mkdirSync(evidenceDir, { recursive: false, mode: 0o755 })
-  }
-  const evStat = lstatSync(evidenceDir)
-  if (!evStat.isDirectory() || evStat.isSymbolicLink()) {
-    throw new HttpRequestError(400, 'unsafe-evidence-dir', 'WORK_ORDERS/evidence must be a non-symlink directory')
-  }
-  const evReal = realpathSync(evidenceDir)
-  if (evReal !== path.join(check.woReal, 'evidence')) {
-    throw new HttpRequestError(400, 'unsafe-evidence-dir', 'Evidence directory escapes WORK_ORDERS')
+  const hasCriteria = preCheck.woDoc.pre_registered_acceptance_criteria
+    && typeof preCheck.woDoc.pre_registered_acceptance_criteria === 'object'
+    && Object.keys(preCheck.woDoc.pre_registered_acceptance_criteria).length > 0
+  const hasMeasurements = body?.measurements && typeof body.measurements === 'object' && !Array.isArray(body.measurements)
+    && Object.keys(body.measurements).length > 0
+  if (hasCriteria && !hasMeasurements) {
+    throw new HttpRequestError(
+      400,
+      'missing-measurements',
+      'Measurements are required for work orders with pre-registered acceptance criteria',
+    )
   }
 
-  const savedPhotos = []
-  const savedHashes = []
+  const decodedPhotos = []
   for (let i = 0; i < rawPhotos.length; i += 1) {
     const entry = rawPhotos[i]
     const b64 = typeof entry?.data_base64 === 'string' ? entry.data_base64.trim() : ''
@@ -2138,66 +2391,219 @@ export function submitMobileWorkOrderProof(runtimeDir, rawWorkOrderId, rawToken,
     const buf = Buffer.from(b64, 'base64')
     const ext = detectImageExtension(buf)
     if (!ext) {
-      throw new HttpRequestError(400, 'unsupported-image-format', `Photo #${i + 1} must be valid JPEG, PNG, or WebP`)
+      throw new HttpRequestError(400, 'unsupported-image-format', `Photo #${i + 1} must be a valid JPEG, PNG, or WebP image (<= 8 MiB)`)
     }
-    const fname = `${check.woId}_mobile_${i + 1}_${randomBytes(3).toString('hex')}.${ext}`
-    const destPath = path.join(evReal, fname)
-    writeFileSync(destPath, buf, { mode: 0o644 })
-    savedPhotos.push(`WORK_ORDERS/evidence/${fname}`)
-    savedHashes.push({ file: `WORK_ORDERS/evidence/${fname}`, sha256: sha256Hex(buf), bytes: buf.byteLength })
+    decodedPhotos.push({ buf, ext, sha256: sha256Hex(buf), bytes: buf.byteLength })
   }
 
-  const hasCriteria = check.woDoc.pre_registered_acceptance_criteria
-    && typeof check.woDoc.pre_registered_acceptance_criteria === 'object'
-    && Object.keys(check.woDoc.pre_registered_acceptance_criteria).length > 0
-  const hasMeasurements = body?.measurements && typeof body.measurements === 'object' && !Array.isArray(body.measurements)
-    && Object.keys(body.measurements).length > 0
+  // Atomically verify and claim the token as in-flight under cross-process lock.
+  const claimed = withWoTokenLock(woReal, () => {
+    const check = verifyTokenUnlocked(woReal, woIdNorm, token, { checkInFlight: true })
+    if (!check.valid) {
+      throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
+    }
+    const store = loadWoTokenStoreUnlocked(woReal)
+    const { key, rec } = findTokenRecord(store, check.woId)
+    if (!rec || rec.used_at || rec.token_hash !== check.tokenHash) {
+      throw new HttpRequestError(401, 'unauthorized', 'Invalid, expired, or already-used work order link')
+    }
+    rec.in_flight_at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+    store.tokens[key] = rec
+    pruneAndSaveWoTokenStoreUnlocked(woReal, store)
+    return check
+  })
 
-  let settlementReceipt = null
-  let verdict = 'SUBMITTED'
-  if (hasCriteria && hasMeasurements) {
-    settlementReceipt = settleRwcMetrology(
-      runtimeDir,
-      {
-        work_order: `${check.woId}.json`,
-        measurements: body.measurements,
-        photo_paths: savedPhotos,
-      },
-      options,
-    )
-    verdict = String(settlementReceipt?.verdict || 'SUBMITTED')
-  } else {
-    const updatedDoc = safeParseJson(readFileSync(realpathSync(check.woPath), 'utf8')) || check.woDoc
+  const releaseClaim = () => {
+    try {
+      withWoTokenLock(woReal, () => {
+        const store = loadWoTokenStoreUnlocked(woReal)
+        const { key, rec } = findTokenRecord(store, claimed.woId)
+        if (rec && rec.token_hash === claimed.tokenHash && !rec.used_at) {
+          rec.in_flight_at = null
+          store.tokens[key] = rec
+          pruneAndSaveWoTokenStoreUnlocked(woReal, store)
+        }
+      })
+    } catch {
+      // Best-effort claim rollback
+    }
+  }
+
+  const evidenceDir = path.join(claimed.woReal, 'evidence')
+  if (!existsSync(evidenceDir)) {
+    try {
+      mkdirSync(evidenceDir, { recursive: false, mode: 0o755 })
+    } catch (err) {
+      if (err?.code !== 'EEXIST') {
+        releaseClaim()
+        throw err
+      }
+    }
+  }
+  let evReal
+  try {
+    const evStat = lstatSync(evidenceDir)
+    if (!evStat.isDirectory() || evStat.isSymbolicLink()) {
+      throw new HttpRequestError(400, 'unsafe-evidence-dir', 'WORK_ORDERS/evidence must be a non-symlink directory')
+    }
+    evReal = realpathSync(evidenceDir)
+    if (evReal !== path.join(claimed.woReal, 'evidence')) {
+      throw new HttpRequestError(400, 'unsafe-evidence-dir', 'Evidence directory escapes WORK_ORDERS')
+    }
+  } catch (err) {
+    releaseClaim()
+    throw err
+  }
+
+  const stagingDir = path.join(evReal, `.staging-${process.pid}-${randomBytes(6).toString('hex')}`)
+  const promotedPaths = []
+  try {
+    mkdirSync(stagingDir, { recursive: false, mode: 0o700 })
+    const stagedFiles = []
+    const savedPhotos = []
+    const savedHashes = []
+    for (let i = 0; i < decodedPhotos.length; i += 1) {
+      const item = decodedPhotos[i]
+      const fname = `${claimed.woId}_mobile_${i + 1}_${randomBytes(3).toString('hex')}.${item.ext}`
+      const stagePath = path.join(stagingDir, fname)
+      writeFileSync(stagePath, item.buf, { flag: 'wx', mode: 0o644 })
+      stagedFiles.push({ fname, stagePath, destPath: path.join(evReal, fname) })
+      savedPhotos.push(`WORK_ORDERS/evidence/${fname}`)
+      savedHashes.push({ file: `WORK_ORDERS/evidence/${fname}`, sha256: item.sha256, bytes: item.bytes })
+    }
+    for (const sf of stagedFiles) {
+      renameSync(sf.stagePath, sf.destPath)
+      promotedPaths.push(sf.destPath)
+    }
+    rmSync(stagingDir, { recursive: true, force: true })
+
+    const cleanNotes = sanitizeText(String(body?.notes || ''), 400)
     const submittedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
-    updatedDoc.lifecycle_state = 'SUBMITTED'
-    updatedDoc.submitted_at = submittedAt
-    updatedDoc.acceptance_evidence = {
-      channel: 'mobile_magic_link',
-      challenge_nonce_verified: check.nonce,
-      submitted_at: submittedAt,
-      notes: sanitizeText(String(body?.notes || ''), 400),
-      photos: savedHashes,
+    let settlementReceipt = null
+    let verdict = 'SUBMITTED'
+    let lifecycleState = 'SUBMITTED'
+
+    if (hasCriteria) {
+      settlementReceipt = settleRwcMetrology(
+        runtimeDir,
+        {
+          work_order: `${claimed.woId}.json`,
+          measurements: body.measurements,
+          photo_paths: savedPhotos,
+        },
+        options,
+      )
+      verdict = String(settlementReceipt?.verdict || 'SUBMITTED')
+      lifecycleState = verdict === 'PASS' ? 'VERIFIED' : 'SUBMITTED'
+      const updatedDoc = safeParseJson(readFileSync(claimed.woPath, 'utf8')) || claimed.woDoc
+      updatedDoc.lifecycle_state = lifecycleState
+      updatedDoc.submitted_at = submittedAt
+      updatedDoc.mobile_submission = {
+        channel: 'mobile_magic_link',
+        challenge_nonce_submitted: claimed.nonce,
+        manual_photo_nonce_review_required: true,
+        submitted_at: submittedAt,
+        notes: cleanNotes,
+        photos: savedHashes,
+      }
+      atomicWriteTextFile(claimed.woPath, `${JSON.stringify(updatedDoc, null, 2)}\n`, 0o644)
+    } else {
+      const updatedDoc = safeParseJson(readFileSync(claimed.woPath, 'utf8')) || claimed.woDoc
+      updatedDoc.lifecycle_state = 'SUBMITTED'
+      updatedDoc.submitted_at = submittedAt
+      updatedDoc.acceptance_evidence = {
+        channel: 'mobile_magic_link',
+        challenge_nonce_submitted: claimed.nonce,
+        manual_photo_nonce_review_required: true,
+        submitted_at: submittedAt,
+        notes: cleanNotes,
+        photos: savedHashes,
+      }
+      atomicWriteTextFile(claimed.woPath, `${JSON.stringify(updatedDoc, null, 2)}\n`, 0o644)
     }
-    atomicWriteTextFile(check.woPath, `${JSON.stringify(updatedDoc, null, 2)}\n`, 0o644)
-  }
 
-  // Invalidate single-use token upon successful submission.
-  const store = loadWoTokenStore(check.woReal)
-  if (store.tokens?.[check.woId]) {
-    store.tokens[check.woId].used_at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
-    saveWoTokenStore(check.woReal, store)
-  }
+    // Atomically mark token consumed & prune expired/used entries.
+    withWoTokenLock(woReal, () => {
+      const store = loadWoTokenStoreUnlocked(woReal)
+      const { key, rec } = findTokenRecord(store, claimed.woId)
+      if (rec && rec.token_hash === claimed.tokenHash) {
+        rec.used_at = submittedAt
+        rec.in_flight_at = null
+        store.tokens[key] = rec
+        pruneAndSaveWoTokenStoreUnlocked(woReal, store)
+      }
+    })
 
-  return {
-    ok: true,
-    work_order_id: check.woId,
-    challenge_nonce: check.nonce,
-    lifecycle_state: settlementReceipt ? (verdict === 'PASS' ? 'VERIFIED' : 'SUBMITTED') : 'SUBMITTED',
-    verdict,
-    saved_photos: savedPhotos,
-    settlement: settlementReceipt,
+    return {
+      ok: true,
+      work_order_id: claimed.woId,
+      challenge_nonce: claimed.nonce,
+      lifecycle_state: lifecycleState,
+      verdict,
+      manual_photo_nonce_review_required: true,
+      saved_photos: savedPhotos,
+      settlement: settlementReceipt,
+    }
+  } catch (err) {
+    try { rmSync(stagingDir, { recursive: true, force: true }) } catch {}
+    for (const p of promotedPaths) {
+      try { unlinkSync(p) } catch {}
+    }
+    releaseClaim()
+    throw err
   }
 }
+
+async function readBoundedResponseText(resp, maxBytes) {
+  const cl = resp.headers?.get?.('content-length')
+  if (cl !== null && cl !== undefined) {
+    const parsed = Number.parseInt(String(cl), 10)
+    if (Number.isFinite(parsed) && parsed > maxBytes) {
+      throw new HttpRequestError(502, 'upstream-too-large', 'Upstream response exceeded size limit')
+    }
+  }
+  if (!resp.body || typeof resp.body.getReader !== 'function') {
+    const txt = await resp.text()
+    if (Buffer.byteLength(txt, 'utf8') > maxBytes) {
+      throw new HttpRequestError(502, 'upstream-too-large', 'Upstream response exceeded size limit')
+    }
+    return txt
+  }
+  const reader = resp.body.getReader()
+  const chunks = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const buf = Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+      total += buf.byteLength
+      if (total > maxBytes) {
+        try { await reader.cancel() } catch {}
+        throw new HttpRequestError(502, 'upstream-too-large', 'Upstream response exceeded size limit')
+      }
+      chunks.push(buf)
+    }
+  } finally {
+    try { reader.releaseLock() } catch {}
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
+}
+
+function execFileAsync(command, args, options = {}) {
+  return new Promise((resolve) => {
+    execFile(command, args, options, (error, stdout, stderr) => {
+      resolve({
+        error: error || null,
+        code: typeof error?.code === 'number' ? error.code : (error ? 1 : 0),
+        stdout: typeof stdout === 'string' ? stdout : String(stdout ?? ''),
+        stderr: typeof stderr === 'string' ? stderr : String(stderr ?? ''),
+      })
+    })
+  })
+}
+
+const MOBILE_WO_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 export function apply(ctx, config = {}) {
   const runtimeDir = resolveRuntimeDir(config)
@@ -2404,26 +2810,45 @@ export function apply(ctx, config = {}) {
               return
             }
             try {
+              const parsedEdgeUrl = new URL(edgeUrl)
+              if (parsedEdgeUrl.protocol !== 'https:' && parsedEdgeUrl.protocol !== 'http:') {
+                sendJson(res, 400, { ok: false, configured: true, code: 'invalid-edge-url', message: 'RWC_EDGE_URL must use http:// or https://' }, isHead)
+                return
+              }
               const controller = new AbortController()
               const timer = setTimeout(() => controller.abort(), 4000)
               try {
                 const headers = { accept: 'application/json' }
                 if (edgeToken) headers.authorization = `Bearer ${edgeToken}`
-                const resp = await fetch(`${edgeUrl}/uns/snapshot`, {
+                const resp = await fetch(`${parsedEdgeUrl.origin}${parsedEdgeUrl.pathname.replace(/\/+$/, '')}/uns/snapshot`, {
                   method: 'GET',
                   headers,
+                  redirect: 'manual',
                   signal: controller.signal,
                 })
+                if (resp.status >= 300 && resp.status < 400) {
+                  sendJson(res, 502, { ok: false, configured: true, code: 'edge-redirect-blocked', message: 'Redirects are disabled on authenticated edge requests' }, isHead)
+                  return
+                }
                 if (!resp.ok) {
                   sendJson(res, 502, { ok: false, configured: true, code: 'edge-upstream-error', status: resp.status }, isHead)
                   return
                 }
-                const payload = await resp.json()
+                const rawText = await readBoundedResponseText(resp, MAX_EDGE_RESPONSE_BYTES)
+                const payload = safeParseJson(rawText)
+                if (!payload) {
+                  sendJson(res, 502, { ok: false, configured: true, code: 'edge-invalid-json', message: 'Edge upstream returned invalid JSON' }, isHead)
+                  return
+                }
                 sendJson(res, 200, { ok: true, configured: true, edge: sanitizeDeep(payload) }, isHead)
               } finally {
                 clearTimeout(timer)
               }
-            } catch {
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                sendJson(res, err.status, { ok: false, configured: true, code: err.code, message: err.message }, isHead)
+                return
+              }
               sendJson(res, 502, { ok: false, configured: true, code: 'edge-unreachable', message: 'Unable to reach rwc-edge daemon' }, isHead)
             }
           },
@@ -2451,16 +2876,28 @@ export function apply(ctx, config = {}) {
             try {
               const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
               const rawId = body.work_order_id ?? body.work_order
-              const reqHost = typeof req.headers?.host === 'string' && req.headers.host.trim()
-                ? `http://${req.headers.host.trim()}`
-                : 'http://127.0.0.1:8765'
+              let defaultBaseUrl = String(process.env.RWC_HARNESS_PUBLIC_URL || '').trim() || 'http://127.0.0.1:8765'
+              if (!process.env.RWC_HARNESS_PUBLIC_URL && typeof req.headers?.host === 'string' && req.headers.host.trim()) {
+                try {
+                  const candidate = new URL(`http://${req.headers.host.trim()}`)
+                  if (isLoopbackHost(candidate.hostname)) {
+                    defaultBaseUrl = candidate.origin
+                  }
+                } catch {
+                  // Keep safe loopback default
+                }
+              }
+              const requestedBaseUrl = typeof body.base_url === 'string' && body.base_url.trim()
+                ? body.base_url.trim()
+                : defaultBaseUrl
               const issued = issueWorkOrderMagicLink(runtimeDir, rawId, {
-                baseUrl: typeof body.base_url === 'string' && body.base_url.trim() ? body.base_url.trim() : reqHost,
+                baseUrl: requestedBaseUrl,
                 ttlSeconds: body.ttl_seconds,
               })
               sendJson(res, 200, issued)
             } catch (err) {
               if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
                 sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
                 return
               }
@@ -2484,35 +2921,39 @@ export function apply(ctx, config = {}) {
               sendMethodNotAllowed(res, 'GET, HEAD')
               return
             }
-            const parsedUrl = new URL(req.url ?? RWC_WO_PAGE_PATH, 'http://localhost')
-            const woId = parsedUrl.searchParams.get('id') ?? ''
-            const token = parsedUrl.searchParams.get('token') ?? ''
-            const check = verifyWorkOrderMagicToken(runtimeDir, woId, token)
-            if (!check.valid) {
-              const errHtml = '<!doctype html><html><body style="background:#0E1114;color:#FCA5A5;font-family:monospace;padding:32px;"><h2>RWC · 401 UNAUTHORIZED</h2><p>Work order link is invalid, expired, or already used.</p></body></html>'
-              const buf = Buffer.from(errHtml, 'utf8')
-              res.statusCode = 401
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_WO_PAGE_PATH, 'http://localhost')
+              const woId = parsedUrl.searchParams.get('id') ?? ''
+              const token = parsedUrl.searchParams.get('token') ?? ''
+              const check = verifyWorkOrderMagicToken(runtimeDir, woId, token)
               res.setHeader('content-type', 'text/html; charset=utf-8')
               res.setHeader('cache-control', 'no-store')
               res.setHeader('x-content-type-options', 'nosniff')
+              res.setHeader('x-frame-options', 'DENY')
+              res.setHeader('referrer-policy', 'no-referrer')
+              res.setHeader('content-security-policy', MOBILE_WO_CSP)
+              if (!check.valid) {
+                const errHtml = '<!doctype html><html><body style="background:#0E1114;color:#FCA5A5;font-family:monospace;padding:32px;"><h2>RWC · 401 UNAUTHORIZED</h2><p>Work order link is invalid, expired, or already used.</p></body></html>'
+                const buf = Buffer.from(errHtml, 'utf8')
+                res.statusCode = 401
+                res.setHeader('content-length', String(buf.byteLength))
+                res.end(isHead ? undefined : buf)
+                return
+              }
+              const html = renderMobileWorkOrderHtml({
+                woId: check.woId,
+                woDoc: check.woDoc,
+                token: token.trim(),
+                nonce: check.nonce,
+                expiresAt: check.expiresAt,
+              })
+              const buf = Buffer.from(html, 'utf8')
+              res.statusCode = 200
               res.setHeader('content-length', String(buf.byteLength))
               res.end(isHead ? undefined : buf)
-              return
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to render work order page' }, isHead)
             }
-            const html = renderMobileWorkOrderHtml({
-              woId: check.woId,
-              woDoc: check.woDoc,
-              token: token.trim(),
-              nonce: check.nonce,
-              expiresAt: check.expiresAt,
-            })
-            const buf = Buffer.from(html, 'utf8')
-            res.statusCode = 200
-            res.setHeader('content-type', 'text/html; charset=utf-8')
-            res.setHeader('cache-control', 'no-store')
-            res.setHeader('x-content-type-options', 'nosniff')
-            res.setHeader('content-length', String(buf.byteLength))
-            res.end(isHead ? undefined : buf)
           },
         }),
       `rwc: GET ${RWC_WO_PAGE_PATH}`,
@@ -2534,6 +2975,13 @@ export function apply(ctx, config = {}) {
               const parsedUrl = new URL(req.url ?? RWC_WO_SUBMIT_PATH, 'http://localhost')
               const woId = parsedUrl.searchParams.get('id') ?? ''
               const token = parsedUrl.searchParams.get('token') ?? ''
+              // Authenticate BEFORE buffering up to 12 MiB of upload payload.
+              const preCheck = verifyWorkOrderMagicToken(runtimeDir, woId, token)
+              if (!preCheck.valid) {
+                res.setHeader('connection', 'close')
+                sendJson(res, 401, { ok: false, code: 'unauthorized', message: 'Invalid, expired, or already-used work order link' })
+                return
+              }
               const body = await readJsonBody(req, { maxBytes: MAX_MOBILE_SUBMIT_BODY_BYTES, allowEmpty: false })
               const receipt = submitMobileWorkOrderProof(runtimeDir, woId, token, body, {
                 soulScript,
@@ -2577,6 +3025,7 @@ export function apply(ctx, config = {}) {
             res.setHeader('content-length', String(buf.byteLength))
             res.setHeader('cache-control', 'public, max-age=3600')
             res.setHeader('x-content-type-options', 'nosniff')
+            res.setHeader('content-security-policy', "default-src 'none'; sandbox")
             res.end(isHead ? undefined : buf)
           },
         }),
@@ -2601,7 +3050,8 @@ export function apply(ctx, config = {}) {
               const token = parsedUrl.searchParams.get('token') ?? ''
               const check = verifyWorkOrderMagicToken(runtimeDir, woId, token)
               if (!check.valid) {
-                sendJson(res, 401, { ok: false, code: check.code || 'unauthorized', message: 'Invalid or expired work order link' })
+                res.setHeader('connection', 'close')
+                sendJson(res, 401, { ok: false, code: 'unauthorized', message: 'Invalid, expired, or already-used work order link' })
                 return
               }
               if (!arucoBridgeScript || !existsSync(arucoBridgeScript)) {
@@ -2616,16 +3066,16 @@ export function apply(ctx, config = {}) {
               const buf = Buffer.from(b64, 'base64')
               const ext = detectImageExtension(buf)
               if (!ext) {
-                throw new HttpRequestError(400, 'unsupported-image-format', 'Photo must be valid JPEG, PNG, or WebP')
+                throw new HttpRequestError(400, 'unsupported-image-format', 'Photo must be a valid JPEG, PNG, or WebP image (<= 8 MiB)')
               }
               const rulerMm = Number(body?.ruler_verified_mm ?? 100.0)
               if (!Number.isFinite(rulerMm) || Math.abs(rulerMm - 100.0) > 1.0) {
                 throw new HttpRequestError(400, 'invalid-ruler-scale', 'ruler_verified_mm must be between 99.0 and 101.0 mm')
               }
-              const tmpPath = path.join(os.tmpdir(), `rwc-aruco-${randomBytes(8).toString('hex')}.${ext}`)
-              writeFileSync(tmpPath, buf, { mode: 0o600 })
+              const tmpPath = path.join(os.tmpdir(), `rwc-aruco-${process.pid}-${randomBytes(8).toString('hex')}.${ext}`)
+              writeFileSync(tmpPath, buf, { flag: 'wx', mode: 0o600 })
               try {
-                const stdout = execFileSync(
+                const execRes = await execFileAsync(
                   'python3',
                   [
                     '-B',
@@ -2641,11 +3091,18 @@ export function apply(ctx, config = {}) {
                     encoding: 'utf8',
                     timeout: 10000,
                     maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
-                    stdio: ['ignore', 'pipe', 'pipe'],
                   },
-                ).trim()
-                const parsed = safeParseJson(stdout)
-                sendJson(res, 200, sanitizeDeep(parsed || { ok: false, code: 'parse-error' }))
+                )
+                const parsed = safeParseJson(execRes.stdout.trim())
+                if (execRes.error) {
+                  if (parsed) {
+                    sendJson(res, 422, sanitizeDeep(parsed))
+                    return
+                  }
+                  sendJson(res, 500, { ok: false, code: 'aruco-exec-failed', message: 'unable to measure A4 ArUco photo' })
+                  return
+                }
+                sendJson(res, parsed?.ok === false ? 422 : 200, sanitizeDeep(parsed || { ok: false, code: 'parse-error' }))
               } finally {
                 try {
                   unlinkSync(tmpPath)
@@ -2717,7 +3174,8 @@ export function apply(ctx, config = {}) {
             }
             try {
               const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
-              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', body)
+              const safeBody = body.adapter === 'digikey_mouser' ? { ...body, offline: true } : body
+              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', safeBody)
               sendJson(res, payload?.ok === false ? 400 : 200, payload)
             } catch (err) {
               if (err instanceof HttpRequestError) {
@@ -2739,6 +3197,7 @@ export function apply(ctx, config = {}) {
       [RWC_MANIFEST_PATH, 'application/manifest+json; charset=utf-8', RWC_WEB_MANIFEST],
     ]) {
       const bodyBuf = Buffer.from(bodyText, 'utf8')
+      const isSvg = contentType.startsWith('image/svg+xml')
       webCtx.effect(
         () =>
           webCtx.webServer.register({
@@ -2756,6 +3215,9 @@ export function apply(ctx, config = {}) {
               res.setHeader('content-length', String(bodyBuf.byteLength))
               res.setHeader('cache-control', 'public, max-age=3600')
               res.setHeader('x-content-type-options', 'nosniff')
+              if (isSvg) {
+                res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+              }
               if (isHead) {
                 res.end()
                 return

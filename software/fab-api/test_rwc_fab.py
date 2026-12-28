@@ -115,7 +115,7 @@ class TestRwcFabApi(unittest.TestCase):
             ]
         )
         self.assertTrue(haz["allowed"])
-        self.assertEqual(haz["recommended_shipping_channel"], "special_battery_and_magnet_split")
+        self.assertEqual(haz["recommended_shipping_channel"], "special_battery_and_magnet_review")
 
     def test_bambu_local_reads_calibration_and_enforces_envelope(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -311,7 +311,7 @@ class TestRwcFabApi(unittest.TestCase):
             plan = fab.plan_consolidation_hub(
                 {
                     "destination_country": "US",
-                    "hub_provider": "xelectbuy_cn_hub",
+                    "hub_provider": "cn_consolidation_hub",
                     "sub_orders": [
                         {"name": "JLC PCB 5pcs", "supplier": "jlc_ecosystem", "mass_g": 80, "hs_code": "8534.00"},
                         {"name": "JLC3DP Shell", "supplier": "jlc_ecosystem", "mass_g": 120, "hs_code": "3926.90"},
@@ -408,6 +408,210 @@ class TestRwcFabApi(unittest.TestCase):
             # Ensure zero local home paths leaked
             self.assertNotIn("/" + "Users/", proc.stdout)
             _ = soul
+
+    def test_security_hardening_regressions(self) -> None:
+        # 1) Strict bool rejects string "false" on >48V licensed_electrician_cert
+        with self.assertRaises(fab.FabError) as bctx:
+            fab.validate_safety_and_compliance(
+                title="49V Bench", voltage_v=49.0, licensed_electrician_cert="false"  # type: ignore[arg-type]
+            )
+        self.assertEqual(bctx.exception.code, "INVALID_BOOL")
+
+        # 2) Negative mass / non-finite dimensions rejected in DFM
+        with self.assertRaises(fab.FabError) as nctx:
+            fab.bambu_local_dfm_and_quote({"dimensions_mm": [30, 40, 15], "estimated_mass_g": -4.0})
+        self.assertEqual(nctx.exception.code, "INVALID_NUMBER")
+
+        # 3) Composite battery + magnet item routes to dedicated review lane
+        comp_plan = fab.plan_consolidation_hub(
+            {
+                "destination_country": "US",
+                "sub_orders": [
+                    {
+                        "name": "Smart Mag-Battery Module",
+                        "supplier": "1688",
+                        "mass_g": 120,
+                        "has_battery": True,
+                        "has_magnet": True,
+                        "hs_code": "8507.60",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(comp_plan["parcel_splits"][0]["shipping_channel"], "special_battery_and_magnet_review")
+
+        # 4) ArUco 1-to-1 orientation pairing rejects 40x80mm against 39-41 x 39-41 criteria
+        aruco_bad = aruco_bridge.evaluate_cv_against_criteria(
+            [40.0, 80.0, 5.0],
+            {
+                "overall_x_width_mm": {"pass_range_mm": [39.0, 41.0]},
+                "overall_y_length_mm": {"pass_range_mm": [39.0, 41.0]},
+                "center_pilot_hole_diameter_mm": {"pass_range_mm": [5.8, 6.4]},
+            },
+        )
+        self.assertFalse(aruco_bad["all_matched_in_range"])
+        self.assertNotIn("center_pilot_hole_diameter_mm", aruco_bad["matched_fields"])
+
+        # 5) Mouser comma stock ("1,234 In Stock") & sub-cent unit price ($0.004 * 1000 = $4.00)
+        class _SubCentHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt: str, *args: Any) -> None:
+                return
+
+            def do_POST(self) -> None:  # noqa: N802
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                body = json.dumps(
+                    {
+                        "SearchResults": {
+                            "Parts": [
+                                {
+                                    "MouserPartNumber": "RES-0402-10K",
+                                    "AvailabilityInStock": "1,234 In Stock",
+                                    "PriceBreaks": [{"Quantity": 1, "Price": "$0.004"}],
+                                }
+                            ]
+                        }
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _SubCentHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        saved_key = os.environ.get("MOUSER_API_KEY")
+        saved_base = os.environ.get("MOUSER_API_BASE")
+        try:
+            os.environ["MOUSER_API_KEY"] = "test-subcent-key"
+            os.environ["MOUSER_API_BASE"] = f"http://127.0.0.1:{srv.server_port}/api/v1"
+            sub_res = fab.lookup_parts_digikey_mouser([{"mpn": "RC0402FR-0710KL", "quantity": 1000}], provider="mouser")
+            self.assertEqual(sub_res["results"][0]["in_stock"], 1234)
+            self.assertEqual(sub_res["estimated_total_usd"], "4.00")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            if saved_key is None:
+                os.environ.pop("MOUSER_API_KEY", None)
+            else:
+                os.environ["MOUSER_API_KEY"] = saved_key
+            if saved_base is None:
+                os.environ.pop("MOUSER_API_BASE", None)
+            else:
+                os.environ["MOUSER_API_BASE"] = saved_base
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            _seed_runtime(root, bind_budget=True, single_limit="25.00", daily_limit="50.00")
+
+            # 6) CSV formula injection neutralized in JLC ORDER_PACK
+            pack = fab.create_jlc_order_pack(
+                {
+                    "title": "Formula Guard Test",
+                    "process": "pcb_smt",
+                    "layers": 2,
+                    "width_mm": 40.0,
+                    "height_mm": 30.0,
+                    "quantity": 5,
+                    "bom": [{"comment": "=CMD|'/C calc'!A0", "designator": "+U1", "footprint": "QFN", "lcsc_part": "C2913202"}],
+                },
+                root,
+                order_id="JLC-CSV-SAFE",
+                emit_checkout_wo=False,
+            )
+            self.assertTrue(pack["ok"])
+            csv_text = (root / "FAB_PACKS" / "JLC-CSV-SAFE" / "bom_jlc.csv").read_text(encoding="utf-8")
+            self.assertIn("'=CMD", csv_text)
+            self.assertIn("'+U1", csv_text)
+
+            # 7) Read-only quote on paid human_wo succeeds without mutating reserved_txs
+            quote_paid = fab.unified_quote(
+                {"adapter": "human_wo", "title": "Quote Paid", "instructions": "Inspect", "bounty": "10.00"},
+                runtime_dir=root,
+            )
+            self.assertTrue(quote_paid["ok"])
+            ws_after_quote = json.loads((root / "WORLD_STATE.json").read_text(encoding="utf-8"))
+            self.assertEqual(ws_after_quote["budget"]["reserved_txs"], {})
+
+            # 8) Non-USD currency rejected; duplicate work_order_id rejected
+            with self.assertRaises(fab.FabError) as cctx:
+                fab.dispatch_human_work_order(
+                    {"work_order_id": "WO-EUR-1", "title": "EUR", "instructions": "Check", "bounty": "5.00", "currency": "EUR", "skip_webhook": True},
+                    root,
+                )
+            self.assertEqual(cctx.exception.code, "UNSUPPORTED_CURRENCY")
+
+            first = fab.dispatch_human_work_order(
+                {"work_order_id": "WO-DUP-1", "title": "First", "instructions": "Check", "bounty": "5.00", "skip_webhook": True},
+                root,
+            )
+            self.assertTrue(first["ok"])
+            with self.assertRaises(fab.FabError) as dctx:
+                fab.dispatch_human_work_order(
+                    {"work_order_id": "WO-DUP-1", "title": "Overwrite", "instructions": "Check", "bounty": "0.00", "skip_webhook": True},
+                    root,
+                )
+            self.assertEqual(dctx.exception.code, "WORK_ORDER_EXISTS")
+
+            # 9) Requeue expired WO revokes magic token and rotates challenge nonce
+            tok_before = first["magic_url"].split("token=")[1]
+            nonce_before = first["challenge_nonce"]
+            fab.claim_work_order(root, "WO-DUP-1", "maker-01")
+            future = fab.utc_now() + dt.timedelta(seconds=3600)
+            fab.inspect_work_order_lifecycle(root, work_order_id="WO-DUP-1", requeue_expired=True, now_override=future)
+            self.assertFalse(fab.verify_work_order_magic_token(root, "WO-DUP-1", tok_before)["valid"])
+            wo_requeued = json.loads((root / "WORK_ORDERS" / "WO-DUP-1.json").read_text(encoding="utf-8"))
+            self.assertNotEqual(wo_requeued["verification_challenge"]["nonce"], nonce_before)
+
+            # 10) E-STOP active blocks BOTH zero-bounty and paid human work orders
+            ws_doc = json.loads((root / "WORLD_STATE.json").read_text(encoding="utf-8"))
+            ws_doc["safety_limits"]["estop_active"] = True
+            (root / "WORLD_STATE.json").write_text(json.dumps(ws_doc, indent=2), encoding="utf-8")
+            for bounty_val, wid in (("0.00", "WO-ESTOP-ZERO"), ("5.00", "WO-ESTOP-PAID")):
+                with self.assertRaises(fab.FabError) as ectx:
+                    fab.dispatch_human_work_order(
+                        {"work_order_id": wid, "title": "Blocked", "instructions": "Check", "bounty": bounty_val, "skip_webhook": True},
+                        root,
+                    )
+                self.assertEqual(ectx.exception.code, "WORK_ORDER_GUARD_DENIED")
+
+            # 11) MCP enforces schema (rejects unknown webhook_url) & propagates DFM compliance block to isError
+            mcp_msgs = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "fab_dispatch_human_wo",
+                        "arguments": {"title": "SSRF", "instructions": "Test", "webhook_url": "http://169.254.169.254/"},
+                    },
+                },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "fab_dfm_check",
+                        "arguments": {"adapter": "jlc_ecosystem", "process": "pcb_smt", "voltage_v": 220.0},
+                    },
+                },
+            ]
+            proc = subprocess.run(
+                [sys.executable, "-B", str(HERE / "rwc_fab_mcp.py"), "--root", str(root)],
+                input="\n".join(json.dumps(m) for m in mcp_msgs) + "\n",
+                text=True,
+                capture_output=True,
+                timeout=15,
+                check=True,
+            )
+            resps = [json.loads(ln) for ln in proc.stdout.splitlines() if ln.strip()]
+            self.assertTrue(resps[1]["result"]["isError"])
+            self.assertEqual(json.loads(resps[1]["result"]["content"][0]["text"])["code"], "UNKNOWN_ARGS")
+            self.assertTrue(resps[2]["result"]["isError"])
+            self.assertFalse(json.loads(resps[2]["result"]["content"][0]["text"])["ok"])
 
 
 if __name__ == "__main__":

@@ -19,12 +19,15 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import pathlib
+import secrets
 import struct
 import sys
 import zipfile
 from collections import Counter
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 sys.dont_write_bytecode = True
 
@@ -50,11 +53,16 @@ def load_calibration_offsets(
     prof = (doc.get("profiles") or {}).get(key) if isinstance(doc, dict) else None
     if not isinstance(prof, dict):
         return {"calibrated": False, "profile_key": key, "offsets_mm": {"outer_xy_mm": 0.0, "inner_hole_mm": 0.0, "z_mm": 0.0}}
-    raw_off = prof.get("recommended_cad_offset_mm") or {}
+    raw_off = prof.get("recommended_cad_offset_mm")
+    if not isinstance(raw_off, dict):
+        raw_off = {}
     offsets = {"outer_xy_mm": 0.0, "inner_hole_mm": 0.0, "z_mm": 0.0}
     for axis in ("outer_xy_mm", "inner_hole_mm", "z_mm"):
         if axis in raw_off:
-            val = float(raw_off[axis])
+            raw_v = raw_off[axis]
+            if isinstance(raw_v, bool) or not isinstance(raw_v, (int, float)):
+                raise ValueError(f"Calibration offset {axis} must be numeric")
+            val = float(raw_v)
             if not math.isfinite(val) or abs(val) > MAX_CAL_OFFSET_MM:
                 raise ValueError(f"Calibration offset {axis}={val}mm exceeds +/-{MAX_CAL_OFFSET_MM}mm bound")
             offsets[axis] = round(val, 4)
@@ -172,6 +180,16 @@ def build_voxel_heightfield_solid(
 
 def verify_watertight_manifold(vertices: list[Vec3], triangles: list[Tri]) -> dict[str, Any]:
     """Verify 2-manifold watertightness, consistent outward winding, bbox, and volume."""
+    if not vertices or not triangles:
+        return {
+            "watertight": False,
+            "non_manifold_directed_edges": 0,
+            "vertex_count": len(vertices),
+            "triangle_count": len(triangles),
+            "volume_cm3": 0.0,
+            "estimated_pla_mass_g": 0.0,
+            "bbox_mm": [0.0, 0.0, 0.0],
+        }
     directed_edges: Counter[tuple[int, int]] = Counter()
     signed_vol_6 = 0.0
 
@@ -213,6 +231,29 @@ def verify_watertight_manifold(vertices: list[Vec3], triangles: list[Tri]) -> di
     }
 
 
+def _atomic_write_bytes(path: pathlib.Path, data: bytes) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to write through symlink: {path.name}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{secrets.token_hex(4)}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(str(tmp), flags, 0o644)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def write_binary_stl(path: pathlib.Path, vertices: list[Vec3], triangles: list[Tri], header_text: str) -> bytes:
     header = header_text.encode("ascii", errors="ignore")[:80].ljust(80, b" ")
     chunks = [header, struct.pack("<I", len(triangles))]
@@ -239,20 +280,20 @@ def write_binary_stl(path: pathlib.Path, vertices: list[Vec3], triangles: list[T
             )
         )
     data = b"".join(chunks)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    _atomic_write_bytes(path, data)
     return data
 
 
 def write_3mf(path: pathlib.Path, vertices: list[Vec3], triangles: list[Tri], *, title: str) -> bytes:
     """Write a standards-compliant OPC ZIP `.3mf` archive (unit=millimeter)."""
+    safe_title = xml_escape(str(title or "RWC Enclosure"))
     v_lines = [f'          <vertex x="{x:.4f}" y="{y:.4f}" z="{z:.4f}" />' for x, y, z in vertices]
     t_lines = [f'          <triangle v1="{a}" v2="{b}" v3="{c}" />' for a, b, c in triangles]
     model_xml = "\n".join(
         [
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">',
-            f'  <metadata name="Title">{title}</metadata>',
+            f'  <metadata name="Title">{safe_title}</metadata>',
             '  <metadata name="Designer">RealWorldClaw Node-0 Compiler</metadata>',
             "  <resources>",
             '    <object id="1" type="model">',
@@ -311,7 +352,7 @@ def compile_node0_enclosure(
     cal = load_calibration_offsets(calibration_file, printer_model=printer_model, material=material)
     off = cal["offsets_mm"]
 
-    # Apply shrinkage compensation to outer envelope and internal clearances
+    # Apply shrinkage compensation to outer envelope and calibrated center pilot through-hole
     outer_x = round(nom_x + off["outer_xy_mm"], 3)
     outer_y = round(nom_y + off["outer_xy_mm"], 3)
     outer_z = round(nom_z + off["z_mm"], 3)
@@ -323,12 +364,22 @@ def compile_node0_enclosure(
     usb_y0 = round(outer_y / 2.0 - 7.0 - off["inner_hole_mm"] * 0.5, 3)
     usb_y1 = round(outer_y / 2.0 + 7.0 + off["inner_hole_mm"] * 0.5, 3)
 
-    # Exact rectilinear partition grid along X and Y
+    # Calibrated center pilot through-hole matching node0_spec.json critical_pilot_hole_nominal_mm
+    pilot_nom = float(spec["enclosure"].get("critical_pilot_hole_nominal_mm", 6.2))
+    pilot_comp = round(pilot_nom + off["inner_hole_mm"], 3)
+    pilot_x0 = round(outer_x / 2.0 - pilot_comp / 2.0, 3)
+    pilot_x1 = round(outer_x / 2.0 + pilot_comp / 2.0, 3)
+    pilot_y0 = round(outer_y / 2.0 - pilot_comp / 2.0, 3)
+    pilot_y1 = round(outer_y / 2.0 + pilot_comp / 2.0, 3)
+
+    # Exact rectilinear partition grid along X and Y (includes center pilot aperture!)
     xs = sorted(
         {
             0.0,
             wall,
             round(wall + standoff_w, 3),
+            pilot_x0,
+            pilot_x1,
             round(outer_x - wall - standoff_w, 3),
             round(outer_x - wall, 3),
             outer_x,
@@ -340,6 +391,8 @@ def compile_node0_enclosure(
             wall,
             round(wall + standoff_w, 3),
             usb_y0,
+            pilot_y0,
+            pilot_y1,
             usb_y1,
             round(outer_y - wall - standoff_w, 3),
             round(outer_y - wall, 3),
@@ -362,6 +415,9 @@ def compile_node0_enclosure(
                     z_top[ix][iy] = usb_notch_z
                 else:
                     z_top[ix][iy] = outer_z
+            elif pilot_x0 < cx < pilot_x1 and pilot_y0 < cy < pilot_y1:
+                # Calibrated center pilot through-hole (z = 0.0 -> true open aperture through floor)
+                z_top[ix][iy] = 0.0
             else:
                 # Four corner M2.5 PCB mounting standoffs
                 near_x_corner = cx < wall + standoff_w or cx > outer_x - wall - standoff_w
@@ -387,6 +443,7 @@ def compile_node0_enclosure(
         "node_id": spec["node_id"],
         "nominal_mm": [nom_x, nom_y, nom_z],
         "compensated_mm": [outer_x, outer_y, outer_z],
+        "pilot_hole_aperture_mm": [round(pilot_x1 - pilot_x0, 3), round(pilot_y1 - pilot_y0, 3)],
         "calibration": cal,
         "mesh": mesh_check,
         "artifacts": {
@@ -394,7 +451,7 @@ def compile_node0_enclosure(
             "3mf": {"filename": mf3_path.name, "bytes": len(mf3_bytes), "sha256": hashlib.sha256(mf3_bytes).hexdigest()},
         },
     }
-    (out_dir / "compile_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    _atomic_write_bytes(out_dir / "compile_report.json", (json.dumps(report, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     return report
 
 
