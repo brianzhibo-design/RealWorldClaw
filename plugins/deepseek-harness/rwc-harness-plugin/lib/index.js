@@ -38,6 +38,12 @@ export const RWC_WO_ARUCO_MEASURE_PATH = '/rwc/wo/aruco-measure'
 export const RWC_ARUCO_MAT_PATH = '/rwc/aruco-mat.svg'
 export const RWC_FAB_ADAPTERS_PATH = '/rwc/fab/adapters'
 export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
+export const RWC_FAB_CREDENTIALS_PATH = '/rwc/fab/credentials'
+export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
+export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
+export const RWC_ROUTER_PROVIDERS_PATH = '/rwc/router/providers'
+export const RWC_ROUTER_ROUTE_PATH = '/rwc/router/route'
+export const RWC_ROUTER_CREDENTIALS_PATH = '/rwc/router/credentials'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
 export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
 export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
@@ -319,6 +325,58 @@ function resolveNode0CompilerScript(config) {
   }
   return ''
 }
+
+function resolveNode0PcbCompilerScript(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../../hardware/node-0/compile_node0_pcb.py'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'hardware/node-0/compile_node0_pcb.py'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../hardware/node-0/compile_node0_pcb.py'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
+function resolveRealWorldRouterScript(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../realworld-router/router.py'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'software/realworld-router/router.py'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../software/realworld-router/router.py'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
+const ROUTER_ALLOWED_CRED_FIELDS = Object.freeze([
+  ['mouser_api_key', 'MOUSER_API_KEY'],
+  ['digikey_client_id', 'DIGIKEY_CLIENT_ID'],
+  ['digikey_client_secret', 'DIGIKEY_CLIENT_SECRET'],
+  ['nexar_client_id', 'NEXAR_CLIENT_ID'],
+  ['nexar_client_secret', 'NEXAR_CLIENT_SECRET'],
+  ['lcsc_app_key', 'LCSC_APP_KEY'],
+  ['lcsc_app_secret', 'LCSC_APP_SECRET'],
+  ['pcbway_api_key', 'PCBWAY_API_KEY'],
+  ['macrofab_api_key', 'MACROFAB_API_KEY'],
+  ['craftcloud_api_key', 'CRAFTCLOUD_API_KEY'],
+  ['xometry_api_key', 'XOMETRY_API_KEY'],
+])
+
+const ALLOWED_ORDER_PACK_FILES = Object.freeze({
+  'gerbers_jlc.zip': { contentType: 'application/zip', attachment: true },
+  'bom_jlc.csv': { contentType: 'text/csv; charset=utf-8', attachment: true },
+  'cpl_jlc.csv': { contentType: 'text/csv; charset=utf-8', attachment: true },
+  'rwc_node0.kicad_pcb': { contentType: 'text/plain; charset=utf-8', attachment: true },
+  'preview_top.svg': { contentType: 'image/svg+xml; charset=utf-8', attachment: false, svgSandbox: true },
+  'preview_bottom.svg': { contentType: 'image/svg+xml; charset=utf-8', attachment: false, svgSandbox: true },
+  'pcb_cam_report.json': { contentType: 'application/json; charset=utf-8', attachment: false },
+})
 
 function resolveFitCouponStl(config) {
   const soulScript = resolveSoulScript(config)
@@ -4275,8 +4333,7 @@ export function apply(ctx, config = {}) {
             }
             try {
               const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
-              const safeBody = body.adapter === 'digikey_mouser' ? { ...body, offline: true } : body
-              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', safeBody)
+              const payload = invokeFabMcpTool(fabMcpScript, runtimeDir, 'fab_quote', body)
               sendJson(res, payload?.ok === false ? 400 : 200, payload)
             } catch (err) {
               if (err instanceof HttpRequestError) {
@@ -4289,6 +4346,417 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: POST ${RWC_FAB_QUOTE_PATH}`,
+    )
+
+    // Owner-only: manage local chmod-0600 ~/.rwc-fab.env credentials for Mouser & DigiKey live pricing (never echoes secrets).
+    const fabEnvPath = (typeof config?.fabEnvPath === 'string' && config.fabEnvPath.trim())
+      ? config.fabEnvPath.trim()
+      : (process.env.RWC_FAB_ENV_PATH || path.join(os.homedir(), '.rwc-fab.env'))
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_CREDENTIALS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            const readFabCredState = () => {
+              const fileVals = readEnvFileSafe(fabEnvPath)
+              const mouser = Boolean((process.env.MOUSER_API_KEY || fileVals.MOUSER_API_KEY || '').trim())
+              const dkId = Boolean((process.env.DIGIKEY_CLIENT_ID || fileVals.DIGIKEY_CLIENT_ID || '').trim())
+              const dkSec = Boolean((process.env.DIGIKEY_CLIENT_SECRET || fileVals.DIGIKEY_CLIENT_SECRET || '').trim())
+              return {
+                ok: true,
+                mouser_configured: mouser,
+                digikey_configured: dkId && dkSec,
+                live_ready: mouser || (dkId && dkSec),
+              }
+            }
+            if (req.method === 'GET' || isHead) {
+              sendJson(res, 200, readFabCredState(), isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              if (body.action === 'clear') {
+                writeEnvFileAtomic(fabEnvPath, {
+                  MOUSER_API_KEY: null,
+                  DIGIKEY_CLIENT_ID: null,
+                  DIGIKEY_CLIENT_SECRET: null,
+                })
+                sendJson(res, 200, readFabCredState())
+                return
+              }
+              const patch = {}
+              for (const [field, envKey] of [
+                ['mouser_api_key', 'MOUSER_API_KEY'],
+                ['digikey_client_id', 'DIGIKEY_CLIENT_ID'],
+                ['digikey_client_secret', 'DIGIKEY_CLIENT_SECRET'],
+              ]) {
+                if (typeof body[field] === 'string' && body[field].trim()) {
+                  const val = body[field].trim()
+                  if (/[\r\n\0\s]/.test(val) || val.length > 256) {
+                    throw new HttpRequestError(400, 'invalid-credential', `${field} must be a single-line token (<= 256 chars)`)
+                  }
+                  patch[envKey] = val
+                }
+              }
+              if (Object.keys(patch).length === 0) {
+                throw new HttpRequestError(400, 'missing-credentials', 'Provide mouser_api_key or digikey_client_id + digikey_client_secret')
+              }
+              writeEnvFileAtomic(fabEnvPath, patch)
+              sendJson(res, 200, readFabCredState())
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'credentials-save-failed', message: 'unable to save parts API credentials' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_FAB_CREDENTIALS_PATH}`,
+    )
+
+    // Owner-only: compile deterministic Node-0 JLCPCB Gerber/Drill/BOM/CPL/KiCad pack (zero spend).
+    const node0PcbCompilerScript = resolveNode0PcbCompilerScript(config)
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_ORDER_PACK_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: true })
+              const preset = typeof body.preset === 'string' && body.preset.trim() ? body.preset.trim() : 'node0_pcb'
+              if (preset !== 'node0_pcb') {
+                throw new HttpRequestError(400, 'invalid-preset', 'preset must be node0_pcb')
+              }
+              if (!node0PcbCompilerScript || !existsSync(node0PcbCompilerScript)) {
+                throw new HttpRequestError(503, 'compiler-unavailable', 'compile_node0_pcb.py not available on host')
+              }
+              const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+              if (!rootReal) {
+                throw new HttpRequestError(400, 'runtime-uninitialized', 'RWC runtime directory is not initialized')
+              }
+              const orderId = 'JLC-NODE0-V01'
+              const packsRoot = path.join(rootReal, 'FAB_PACKS')
+              mkdirSync(packsRoot, { recursive: true })
+              const packDir = path.join(packsRoot, orderId)
+              const out = execFileSync('python3', ['-B', node0PcbCompilerScript, '--out-dir', packDir], {
+                encoding: 'utf8',
+                timeout: 15000,
+                maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim()
+              const report = safeParseJson(out)
+              if (!report || report.ok !== true) {
+                throw new HttpRequestError(500, 'compile-failed', 'PCB CAM compiler returned invalid report')
+              }
+              sendJson(res, 200, {
+                ok: true,
+                preset,
+                order_id: orderId,
+                pack_relative_dir: `FAB_PACKS/${orderId}`,
+                report: sanitizeDeep(report),
+                files: Object.keys(ALLOWED_ORDER_PACK_FILES),
+              })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'order-pack-failed', message: 'unable to compile Node-0 PCB CAM pack' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_FAB_ORDER_PACK_PATH}`,
+    )
+
+    // Owner-only: download/preview path-contained artifacts from FAB_PACKS/<order_id>/<file>.
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_ORDER_PACK_FILE_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            try {
+              const parsedUrl = new URL(req.url ?? RWC_FAB_ORDER_PACK_FILE_PATH, 'http://localhost')
+              const orderId = (parsedUrl.searchParams.get('order_id') ?? '').trim()
+              const filename = (parsedUrl.searchParams.get('file') ?? '').trim()
+              if (!SAFE_WO_ID_RE.test(orderId)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-order-id', message: 'invalid order_id' }, isHead)
+                return
+              }
+              if (!Object.prototype.hasOwnProperty.call(ALLOWED_ORDER_PACK_FILES, filename)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-filename', message: 'unsupported order-pack artifact filename' }, isHead)
+                return
+              }
+              const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+              if (!rootReal) {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'runtime unavailable' }, isHead)
+                return
+              }
+              const packDir = path.join(rootReal, 'FAB_PACKS', orderId)
+              if (!existsSync(packDir)) {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'order pack not yet generated' }, isHead)
+                return
+              }
+              const packDirReal = realpathSync(packDir)
+              if (!packDirReal.startsWith(path.join(rootReal, 'FAB_PACKS') + path.sep)) {
+                sendJson(res, 400, { ok: false, code: 'path-traversal-rejected', message: 'invalid pack directory' }, isHead)
+                return
+              }
+              const target = path.join(packDirReal, filename)
+              let st
+              try {
+                st = lstatSync(target)
+              } catch {
+                sendJson(res, 404, { ok: false, code: 'not-found', message: 'artifact not found' }, isHead)
+                return
+              }
+              if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_ASSET_BYTES) {
+                sendJson(res, 400, { ok: false, code: 'unsafe-artifact', message: 'invalid artifact file' }, isHead)
+                return
+              }
+              const resolved = realpathSync(target)
+              if (!resolved.startsWith(packDirReal + path.sep)) {
+                sendJson(res, 400, { ok: false, code: 'path-traversal-rejected', message: 'artifact escapes pack dir' }, isHead)
+                return
+              }
+              const meta = ALLOWED_ORDER_PACK_FILES[filename]
+              const bytes = readFileSync(resolved)
+              res.statusCode = 200
+              res.setHeader('content-type', meta.contentType)
+              res.setHeader('content-length', String(bytes.byteLength))
+              res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-content-type-options', 'nosniff')
+              if (meta.svgSandbox) {
+                res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+              }
+              if (meta.attachment) {
+                res.setHeader('content-disposition', `attachment; filename="${filename}"`)
+              }
+              res.end(isHead ? undefined : bytes)
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'internal-error', message: 'unable to read order-pack artifact' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_FAB_ORDER_PACK_FILE_PATH}`,
+    )
+
+    // Owner-only: RealWorld Router (15 global & local hardware service providers + multi-provider smart routing).
+    const routerScript = resolveRealWorldRouterScript(config)
+    const routerEnvPath = (typeof config?.routerEnvPath === 'string' && config.routerEnvPath.trim())
+      ? config.routerEnvPath.trim()
+      : (process.env.RWC_ROUTER_ENV_PATH || path.join(os.homedir(), '.rwc-router.env'))
+
+    const routerSubprocessEnv = () => ({
+      ...process.env,
+      RWC_ROUTER_ENV_PATH: routerEnvPath,
+      RWC_FAB_ENV_PATH: fabEnvPath,
+      RWC_RUNTIME_DIR: runtimeDir,
+    })
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_PROVIDERS_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            if (!routerScript || !existsSync(routerScript)) {
+              sendJson(res, 503, { ok: false, code: 'router-unavailable', message: 'realworld-router not found on host' }, isHead)
+              return
+            }
+            try {
+              const out = execFileSync('python3', ['-B', routerScript, 'providers'], {
+                encoding: 'utf8',
+                timeout: 10000,
+                maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                env: routerSubprocessEnv(),
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim()
+              const payload = safeParseJson(out)
+              if (!payload || payload.ok !== true) {
+                sendJson(res, 500, { ok: false, code: 'router-error', message: 'invalid provider catalog output' }, isHead)
+                return
+              }
+              sendJson(res, 200, sanitizeDeep(payload), isHead)
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'router-error', message: 'unable to query RealWorld Router providers' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_ROUTER_PROVIDERS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_ROUTE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            if (!routerScript || !existsSync(routerScript)) {
+              sendJson(res, 503, { ok: false, code: 'router-unavailable', message: 'realworld-router not found on host' })
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const strat = typeof body.strategy === 'string' && body.strategy.trim() ? body.strategy.trim().toLowerCase() : 'balanced'
+              if (!['balanced', 'cheapest', 'fastest', 'local_first'].includes(strat)) {
+                throw new HttpRequestError(400, 'invalid-strategy', 'strategy must be balanced, cheapest, fastest, or local_first')
+              }
+              const out = execFileSync(
+                'python3',
+                ['-B', routerScript, 'route', '--strategy', strat, '--json', JSON.stringify(body)],
+                {
+                  encoding: 'utf8',
+                  timeout: 15000,
+                  maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                  env: routerSubprocessEnv(),
+                  stdio: ['ignore', 'pipe', 'pipe'],
+                },
+              ).trim()
+              const payload = safeParseJson(out)
+              if (!payload) {
+                throw new HttpRequestError(500, 'router-error', 'RealWorld Router returned invalid JSON')
+              }
+              sendJson(res, payload.code === 'SAFETY_POLICY_BLOCKED' ? 400 : 200, sanitizeDeep(payload))
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'router-error', message: 'RealWorld Router failed to route request' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_ROUTER_ROUTE_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_CREDENTIALS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            const readState = () => {
+              const merged = { ...readEnvFileSafe(fabEnvPath), ...readEnvFileSafe(routerEnvPath) }
+              const has = (k) => Boolean((process.env[k] || merged[k] || '').trim())
+              const providers = {
+                mouser: has('MOUSER_API_KEY'),
+                digikey: has('DIGIKEY_CLIENT_ID') && has('DIGIKEY_CLIENT_SECRET'),
+                nexar_octopart: has('NEXAR_CLIENT_ID') && has('NEXAR_CLIENT_SECRET'),
+                lcsc: has('LCSC_APP_KEY') && has('LCSC_APP_SECRET'),
+                pcbway: has('PCBWAY_API_KEY'),
+                macrofab: has('MACROFAB_API_KEY'),
+                craftcloud: has('CRAFTCLOUD_API_KEY'),
+                xometry: has('XOMETRY_API_KEY'),
+              }
+              const liveCount = Object.values(providers).filter(Boolean).length
+              return { ok: true, live_providers_configured: liveCount, providers }
+            }
+            if (req.method === 'GET' || isHead) {
+              sendJson(res, 200, readState(), isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              if (body.action === 'clear') {
+                const clr = {}
+                for (const [, envKey] of ROUTER_ALLOWED_CRED_FIELDS) clr[envKey] = null
+                writeEnvFileAtomic(routerEnvPath, clr)
+                sendJson(res, 200, readState())
+                return
+              }
+              const patch = {}
+              for (const [field, envKey] of ROUTER_ALLOWED_CRED_FIELDS) {
+                if (typeof body[field] === 'string' && body[field].trim()) {
+                  const val = body[field].trim()
+                  if (/[\r\n\0\s]/.test(val) || val.length > 512) {
+                    throw new HttpRequestError(400, 'invalid-credential', `${field} must be a single-line token`)
+                  }
+                  patch[envKey] = val
+                }
+              }
+              if (Object.keys(patch).length === 0) {
+                throw new HttpRequestError(400, 'missing-credentials', 'Provide at least one RealWorld Router provider API key')
+              }
+              writeEnvFileAtomic(routerEnvPath, patch)
+              sendJson(res, 200, readState())
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'router-cred-failed', message: 'unable to save RealWorld Router credentials' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_ROUTER_CREDENTIALS_PATH}`,
     )
 
     // Override browser tab favicon & PWA manifest before static frontend fallback.

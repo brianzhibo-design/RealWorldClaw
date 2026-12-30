@@ -234,7 +234,7 @@
     "cpl": [
       { "designator": "U1", "mid_x_mm": 44.0, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
       { "designator": "U2", "mid_x_mm": 18.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 90 },
-      { "designator": "U3", "mid_x_mm": 27.0, "mid_y_mm": 19.0, "layer": "Bottom", "rotation_deg": 0 },
+      { "designator": "U3", "mid_x_mm": 20.5, "mid_y_mm": 18.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "U4", "mid_x_mm": 11.5, "mid_y_mm": 19.0, "layer": "Top", "rotation_deg": 0 },
       { "designator": "U5", "mid_x_mm": 17.5, "mid_y_mm": 29.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "U6", "mid_x_mm": 24.0, "mid_y_mm": 11.0, "layer": "Top", "rotation_deg": 270 },
@@ -257,7 +257,7 @@
       { "designator": "C4", "mid_x_mm": 18.0, "mid_y_mm": 14.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "C5", "mid_x_mm": 31.5, "mid_y_mm": 25.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "C6", "mid_x_mm": 31.5, "mid_y_mm": 29.0, "layer": "Top", "rotation_deg": 0 },
-      { "designator": "C7", "mid_x_mm": 27.0, "mid_y_mm": 24.5, "layer": "Bottom", "rotation_deg": 0 },
+      { "designator": "C7", "mid_x_mm": 21.0, "mid_y_mm": 14.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "L1", "mid_x_mm": 24.5, "mid_y_mm": 28.5, "layer": "Top", "rotation_deg": 0 },
       { "designator": "D1", "mid_x_mm": 17.5, "mid_y_mm": 23.0, "layer": "Top", "rotation_deg": 0 },
       { "designator": "D2", "mid_x_mm": 9.0, "mid_y_mm": 34.8, "layer": "Top", "rotation_deg": 0 }

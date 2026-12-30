@@ -231,6 +231,12 @@ assert.equal(mod.RWC_WO_ARUCO_MEASURE_PATH, '/rwc/wo/aruco-measure');
 assert.equal(mod.RWC_ARUCO_MAT_PATH, '/rwc/aruco-mat.svg');
 assert.equal(mod.RWC_FAB_ADAPTERS_PATH, '/rwc/fab/adapters');
 assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
+assert.equal(mod.RWC_FAB_CREDENTIALS_PATH, '/rwc/fab/credentials');
+assert.equal(mod.RWC_FAB_ORDER_PACK_PATH, '/rwc/fab/order-pack');
+assert.equal(mod.RWC_FAB_ORDER_PACK_FILE_PATH, '/rwc/fab/order-pack/file');
+assert.equal(mod.RWC_ROUTER_PROVIDERS_PATH, '/rwc/router/providers');
+assert.equal(mod.RWC_ROUTER_ROUTE_PATH, '/rwc/router/route');
+assert.equal(mod.RWC_ROUTER_CREDENTIALS_PATH, '/rwc/router/credentials');
 assert.equal(mod.RWC_PRINTER_STATUS_PATH, '/rwc/printer/status');
 assert.equal(mod.RWC_PRINTER_COMMAND_PATH, '/rwc/printer/command');
 assert.equal(mod.RWC_PRINTER_SLICE_PATH, '/rwc/printer/slice');
@@ -311,6 +317,8 @@ const mockCtx = {
 
 const testCameraEnvPath = path.join(path.dirname(runtimeDir), 'test_camera.env');
 const testPrinterEnvPath = path.join(path.dirname(runtimeDir), 'test_printer_absent.env');
+const testFabEnvPath = path.join(path.dirname(runtimeDir), 'test_fab.env');
+const testRouterEnvPath = path.join(path.dirname(runtimeDir), 'test_router.env');
 
 mod.apply(mockCtx, {
   runtimeDir,
@@ -321,6 +329,8 @@ mod.apply(mockCtx, {
   printerBackend: 'mock',
   cameraEnvPath: testCameraEnvPath,
   printerEnvPath: testPrinterEnvPath,
+  fabEnvPath: testFabEnvPath,
+  routerEnvPath: testRouterEnvPath,
 });
 
 assert.equal(promptSections.length, 1);
@@ -340,6 +350,12 @@ for (const expectedPath of [
   '/rwc/aruco-mat.svg',
   '/rwc/fab/adapters',
   '/rwc/fab/quote',
+  '/rwc/fab/credentials',
+  '/rwc/fab/order-pack',
+  '/rwc/fab/order-pack/file',
+  '/rwc/router/providers',
+  '/rwc/router/route',
+  '/rwc/router/credentials',
   '/rwc/printer/status',
   '/rwc/printer/command',
   '/rwc/printer/slice',
@@ -691,6 +707,71 @@ try {
   assert.equal(fabQuoteOk.status, 200, fabQuoteOk.text);
   assert.equal(fabQuoteOk.json.dfm_passed, true);
 
+  // 9b) Owner-only Node-0 JLC CAM Order Pack compile & path-contained artifact download/preview
+  assert.equal((await reqJson('POST', '/rwc/fab/order-pack', { role: null, body: { preset: 'node0_pcb' } })).status, 401);
+  assert.equal((await reqJson('POST', '/rwc/fab/order-pack', { role: 'operator', body: { preset: 'node0_pcb' } })).status, 403);
+  assert.equal((await reqJson('POST', '/rwc/fab/order-pack', { role: 'owner', body: { preset: 'bad_preset' } })).status, 400);
+  const camBuild = await reqJson('POST', '/rwc/fab/order-pack', { role: 'owner', body: { preset: 'node0_pcb' } });
+  assert.equal(camBuild.status, 200, camBuild.text);
+  assert.equal(camBuild.json.order_id, 'JLC-NODE0-V01');
+  assert.equal(camBuild.json.report.dfm.passed, true);
+  assert.equal(camBuild.json.report.dfm.same_layer_trace_crossings, 0);
+  assert.equal(camBuild.json.report.dfm.component_count, 29);
+  assert.equal(camBuild.json.report.dfm.jlc_economic_pcba_eligible, true);
+
+  // 9c) Owner-only Mouser/DigiKey credentials endpoint (0600 file, never echoes secrets)
+  assert.equal((await reqJson('GET', '/rwc/fab/credentials', { role: null })).status, 401);
+  assert.equal((await reqJson('GET', '/rwc/fab/credentials', { role: 'operator' })).status, 403);
+  const credSave = await reqJson('POST', '/rwc/fab/credentials', {
+    role: 'owner',
+    body: { mouser_api_key: 'test-mouser-secret-token-xyz' },
+  });
+  assert.equal(credSave.status, 200, credSave.text);
+  assert.equal(credSave.json.mouser_configured, true);
+  assert.ok(!credSave.text.includes('test-mouser-secret-token-xyz'), 'API key must never be echoed');
+  assert.equal(fs.statSync(testFabEnvPath).mode & 0o777, 0o600);
+  const credClear = await reqJson('POST', '/rwc/fab/credentials', { role: 'owner', body: { action: 'clear' } });
+  assert.equal(credClear.status, 200);
+  assert.equal(credClear.json.mouser_configured, false);
+
+  // 9d) Owner-only RealWorld Router routes (/rwc/router/providers, /route, /credentials)
+  assert.equal((await reqJson('GET', '/rwc/router/providers', { role: 'operator' })).status, 403);
+  const rProv = await reqJson('GET', '/rwc/router/providers', { role: 'owner' });
+  assert.equal(rProv.status, 200, rProv.text);
+  assert.equal(rProv.json.count, 15);
+
+  assert.equal((await reqJson('POST', '/rwc/router/route', { role: 'viewer', body: { process: 'pcb_smt' } })).status, 403);
+  const rRoute = await reqJson('POST', '/rwc/router/route', {
+    role: 'owner',
+    body: { process: 'cnc_alu', strategy: 'cheapest', dimensions_mm: [64, 46, 28], quantity: 2, destination_country: 'US' },
+  });
+  assert.equal(rRoute.status, 200, rRoute.text);
+  assert.equal(rRoute.json.ok, true);
+  assert.ok(rRoute.json.selected && rRoute.json.ranked_candidates.length >= 4);
+
+  const rCredSave = await reqJson('POST', '/rwc/router/credentials', {
+    role: 'owner',
+    body: { craftcloud_api_key: 'cc-secret-xyz', nexar_client_id: 'nx-id', nexar_client_secret: 'nx-sec' },
+  });
+  assert.equal(rCredSave.status, 200, rCredSave.text);
+  assert.equal(rCredSave.json.providers.craftcloud, true);
+  assert.equal(rCredSave.json.providers.nexar_octopart, true);
+  assert.ok(!rCredSave.text.includes('cc-secret-xyz'));
+  assert.equal(fs.statSync(testRouterEnvPath).mode & 0o777, 0o600);
+  assert.equal((await reqJson('POST', '/rwc/router/credentials', { role: 'owner', body: { action: 'clear' } })).json.live_providers_configured, 0);
+
+  assert.equal((await reqJson('GET', '/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=../WORLD_STATE.json', { role: 'owner' })).status, 400);
+  assert.equal((await reqJson('GET', '/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=gerbers_jlc.zip', { role: 'operator' })).status, 403);
+  const zipResp = await fetch(`${baseUrl}/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=gerbers_jlc.zip`, { headers: { 'x-test-role': 'owner' } });
+  assert.equal(zipResp.status, 200);
+  const zipBuf = Buffer.from(await zipResp.arrayBuffer());
+  assert.equal(zipBuf[0], 0x50);
+  assert.equal(zipBuf[1], 0x4b);
+  const svgResp = await fetch(`${baseUrl}/rwc/fab/order-pack/file?order_id=JLC-NODE0-V01&file=preview_top.svg`, { headers: { 'x-test-role': 'owner' } });
+  assert.equal(svgResp.status, 200);
+  assert.equal(svgResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  assert.ok((await svgResp.text()).includes('<svg'));
+
   // 10) Native rwc_print endpoints (/rwc/printer/status, /rwc/printer/command, /rwc/printer/slice)
   const prStatusNoAuth = await reqJson('GET', '/rwc/printer/status', { role: null });
   assert.equal(prStatusNoAuth.status, 401);
@@ -840,6 +921,8 @@ try {
       '/rwc/aruco-mat.svg',
       '/rwc/fab/adapters',
       '/rwc/fab/quote',
+      '/rwc/fab/order-pack',
+      '/rwc/fab/order-pack/file',
       '/rwc/printer/status',
       '/rwc/printer/command',
       '/rwc/printer/slice',
