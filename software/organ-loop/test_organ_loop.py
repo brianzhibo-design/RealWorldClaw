@@ -50,6 +50,8 @@ LOCAL_MODULES = {
     "test_organ_loop",
     "open_printer_adapters",
     "test_open_printer_adapters",
+    "cnc_arm_adapters",
+    "test_cnc_arm_adapters",
     "open_printer_fleet",
     "plugin_registry",
     "router",
