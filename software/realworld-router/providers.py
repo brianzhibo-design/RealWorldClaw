@@ -25,10 +25,17 @@ from typing import Any, Callable
 
 HERE = pathlib.Path(__file__).resolve().parent
 FAB_API_DIR = HERE.parent / "fab-api"
-if str(FAB_API_DIR) not in sys.path:
-    sys.path.insert(0, str(FAB_API_DIR))
+for _p in (HERE, FAB_API_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 import rwc_fab as fab  # noqa: E402
+from plugin_registry import (  # noqa: E402
+    assert_resolved_host_safe,
+    get_registered_plugins,
+    quote_plugin_provider,
+    validate_endpoint_url,
+)
 
 MONEY_Q = Decimal("0.01")
 MAX_HTTP_BYTES = 512 * 1024
@@ -56,13 +63,8 @@ def _fmt(val: Decimal) -> str:
     return f"{val.quantize(MONEY_Q, rounding=ROUND_HALF_UP):.2f}"
 
 
-def _validate_url(url: str) -> str:
-    p = urllib.parse.urlsplit(url.strip())
-    if p.scheme == "https" and p.netloc:
-        return url.strip()
-    if p.scheme == "http" and p.hostname in ("127.0.0.1", "localhost", "::1"):
-        return url.strip()
-    raise ValueError("Provider URL must use https:// (or localhost http:// for testing)")
+def _validate_url(url: str, *, allow_local_edge: bool = True) -> str:
+    return validate_endpoint_url(url, allow_local_edge=allow_local_edge)
 
 
 def default_http_json(
@@ -74,8 +76,9 @@ def default_http_json(
     form_body: dict[str, str] | None = None,
     timeout_s: float = 10.0,
 ) -> dict[str, Any]:
-    safe_url = _validate_url(url)
-    req_hdrs = {"accept": "application/json", "user-agent": "RealWorldRouter/0.1"}
+    safe_url = _validate_url(url, allow_local_edge=True)
+    assert_resolved_host_safe(safe_url, allow_local_edge=True)
+    req_hdrs = {"accept": "application/json", "user-agent": "RealWorldRouter/1.0"}
     if form_body is not None:
         data: bytes | None = urllib.parse.urlencode(form_body).encode("utf-8")
         req_hdrs["content-type"] = "application/x-www-form-urlencoded"
@@ -312,13 +315,51 @@ PROVIDER_SPECS: dict[str, dict[str, Any]] = {
 }
 
 
-def get_provider_catalog(creds: dict[str, str] | None = None) -> list[dict[str, Any]]:
+BUILTIN_PROVIDER_IDS: frozenset[str] = frozenset(PROVIDER_SPECS.keys())
+
+
+def get_provider_catalog(
+    creds: dict[str, str] | None = None,
+    *,
+    plugins: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    import os
+
     active_creds = creds or {}
     out: list[dict[str, Any]] = []
     for pid, spec in PROVIDER_SPECS.items():
-        env_vars = spec["auth_env_vars"]
-        live_ready = (spec["mode"] == "LOCAL_EDGE") or (bool(env_vars) and all(bool(active_creds.get(k)) for k in env_vars))
-        out.append({**spec, "live_ready": live_ready})
+        env_vars = list(spec["auth_env_vars"])
+        missing_keys = [k for k in env_vars if not active_creds.get(k)]
+        live_ready = (spec["mode"] == "LOCAL_EDGE") or (bool(env_vars) and not missing_keys)
+        out.append(
+            {
+                **spec,
+                "supported_processes": list(spec["processes"]),
+                "max_voltage_v": 48.0,
+                "plugin": False,
+                "is_plugin": False,
+                "live_ready": live_ready,
+                "missing_env_keys": missing_keys,
+            }
+        )
+
+    plugin_map = plugins if plugins is not None else get_registered_plugins()
+    for pid in sorted(plugin_map.keys()):
+        pspec = plugin_map[pid]
+        env_vars = list(pspec.get("auth_env_vars") or [])
+        missing_keys = [k for k in env_vars if not (active_creds.get(k) or os.environ.get(k, "").strip())]
+        has_endpoint = bool(pspec.get("http_quote_endpoint"))
+        is_local = bool(pspec.get("local_edge")) or pspec.get("mode") == "LOCAL_EDGE"
+        live_ready = is_local or (has_endpoint and not missing_keys)
+        out.append(
+            {
+                **pspec,
+                "plugin": True,
+                "is_plugin": True,
+                "live_ready": live_ready,
+                "missing_env_keys": missing_keys,
+            }
+        )
     return out
 
 
@@ -378,7 +419,7 @@ def _quote_pcbway(req: dict[str, Any], *, dest: str, creds: dict[str, str], http
             dfm_issues.append("min_trace_mm < 0.10 mm requires advanced HDI")
     api_key = creds.get("PCBWAY_API_KEY", "").strip()
     live_failover: str | None = None
-    if api_key and process in ("pcb_bare", "pcb_smt") and not dfm_issues:
+    if api_key and req.get("offline") is not True and process in ("pcb_bare", "pcb_smt") and not dfm_issues:
         try:
             resp = http_client(
                 "https://api-partner.pcbway.com/api/Pcb/PcbQuery",
@@ -473,7 +514,7 @@ def _quote_macrofab(req: dict[str, Any], *, dest: str, creds: dict[str, str], ht
     api_key = creds.get("MACROFAB_API_KEY", "").strip()
     live_failover: str | None = None
 
-    if api_key:
+    if api_key and req.get("offline") is not True:
         try:
             resp = http_client(
                 "https://api.macrofab.com/api/v2/quotes/estimate",
@@ -643,7 +684,7 @@ def _quote_craftcloud(req: dict[str, Any], *, dest: str, creds: dict[str, str], 
     api_key = creds.get("CRAFTCLOUD_API_KEY", "").strip()
     live_failover: str | None = None
 
-    if api_key:
+    if api_key and req.get("offline") is not True:
         try:
             resp = http_client(
                 "https://api.craftcloud3d.com/v5/price",
@@ -717,7 +758,7 @@ def _quote_xometry(req: dict[str, Any], *, dest: str, creds: dict[str, str], htt
     api_key = creds.get("XOMETRY_API_KEY", "").strip()
     live_failover: str | None = None
 
-    if api_key:
+    if api_key and req.get("offline") is not True:
         try:
             resp = http_client(
                 "https://api.developer.xometry.com/v1/quotes",
@@ -1200,6 +1241,7 @@ def quote_provider(
     runtime_dir: pathlib.Path | None = None,
     creds: dict[str, str] | None = None,
     http_client: Callable[..., dict[str, Any]] | None = None,
+    plugins: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     client = http_client or default_http_json
     active_creds = creds or {}
@@ -1222,6 +1264,17 @@ def quote_provider(
     if provider_id in ("mouser", "digikey"):
         return _quote_mouser_or_digikey(provider_id, req, dest=dest, creds=active_creds, http_client=client)
     fn = dispatch_map.get(provider_id)
-    if fn is None:
-        raise ValueError(f"Unknown RealWorld Router provider: {provider_id!r}")
-    return fn(req, dest=dest, runtime_dir=runtime_dir, creds=active_creds, http_client=client)
+    if fn is not None:
+        return fn(req, dest=dest, runtime_dir=runtime_dir, creds=active_creds, http_client=client)
+    plugin_map = plugins if plugins is not None else get_registered_plugins()
+    pmanifest = plugin_map.get(provider_id)
+    if pmanifest is not None:
+        return quote_plugin_provider(
+            pmanifest,
+            req,
+            destination_country=dest,
+            creds=active_creds,
+            http_client=client,
+            shipping_estimate_fn=_shipping_estimate,
+        )
+    raise ValueError(f"Unknown RealWorld Router provider: {provider_id!r}")
