@@ -37,6 +37,7 @@ window.__ModuleLoader__.load({
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const RWC_ASSET_ISO_CHARACTERS_ROUTE = "rwc/assets/iso-characters.js?v=25d";
+    const RWC_ASSET_ISO_WORLD_MAP_ROUTE = "rwc/assets/iso-world-map.js?v=25d";
     const RWC_ASSET_STL_VIEWER_3D_ROUTE = "rwc/assets/stl-viewer-3d.js?v=3d1";
     const POLL_INTERVAL_MS = 30000;
     const FETCH_TIMEOUT_MS = 8000;
@@ -339,6 +340,65 @@ window.__ModuleLoader__.load({
         sync();
         return () => {
           isoCharListeners.delete(sync);
+        };
+      }, []);
+      return api;
+    }
+
+    const isoWorldMapListeners = new Set();
+    let isoWorldMapLoadInitiated = false;
+
+    function getIsoWorldMapApi() {
+      if (typeof window !== "undefined" && window.__RWC_ISO_WORLD_MAP__) {
+        return window.__RWC_ISO_WORLD_MAP__;
+      }
+      return null;
+    }
+
+    function notifyIsoWorldMapReady() {
+      for (const fn of isoWorldMapListeners) {
+        try {
+          fn();
+        } catch {
+          // Isolate subscriber errors
+        }
+      }
+    }
+
+    function ensureIsoWorldMapLoaded() {
+      if (getIsoWorldMapApi()) return;
+      if (typeof document === "undefined") return;
+      const existing = document.querySelector('script[data-rwc-iso-world-map="true"]');
+      if (existing) {
+        if (!isoWorldMapLoadInitiated) {
+          isoWorldMapLoadInitiated = true;
+          existing.addEventListener("load", notifyIsoWorldMapReady, { once: true });
+        }
+        return;
+      }
+      isoWorldMapLoadInitiated = true;
+      const script = document.createElement("script");
+      script.src = RWC_ASSET_ISO_WORLD_MAP_ROUTE;
+      script.async = true;
+      script.setAttribute("data-rwc-iso-world-map", "true");
+      script.addEventListener("load", notifyIsoWorldMapReady, { once: true });
+      script.addEventListener("error", notifyIsoWorldMapReady, { once: true });
+      const mountTarget = document.head || document.documentElement || document.body;
+      if (mountTarget) mountTarget.appendChild(script);
+    }
+
+    function useIsoWorldMap() {
+      const [api, setApi] = react.useState(() => getIsoWorldMapApi());
+      react.useEffect(() => {
+        const sync = () => {
+          const loaded = getIsoWorldMapApi();
+          if (loaded) setApi(loaded);
+        };
+        isoWorldMapListeners.add(sync);
+        ensureIsoWorldMapLoaded();
+        sync();
+        return () => {
+          isoWorldMapListeners.delete(sync);
         };
       }, []);
       return api;
@@ -4331,6 +4391,484 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function WorldMapRouterStage({
+      providers,
+      strategy,
+      routerRes,
+      assemblyRes,
+      routerBusy,
+      assemblyBusy,
+      hoveredProviderId,
+      onHoverProvider,
+      onTriggerPresetId,
+      compact,
+    }) {
+      const { isZh, t } = useRwcI18n();
+      const statusSnap = useRwcStatus();
+      const worldMapApi = useIsoWorldMap();
+      const isoChars = useIsoCharacters();
+      const effectiveStage = computeAutoAiStage(statusSnap.data);
+
+      const [viewport, setViewport] = react.useState({ zoom: 1.0, panX: 0, panY: 0 });
+      const [activeRegion, setActiveRegion] = react.useState("global");
+      const [selectedHub, setSelectedHub] = react.useState(null);
+      const [isDragging, setIsDragging] = react.useState(false);
+
+      const containerRef = react.useRef(null);
+      const svgRef = react.useRef(null);
+      const dragRef = react.useRef(null);
+      const suppressClickUntilRef = react.useRef(0);
+
+      react.useEffect(() => {
+        const el = containerRef.current;
+        if (!el || !worldMapApi) return undefined;
+        function handleNativeWheel(e) {
+          e.preventDefault();
+          const svgEl = svgRef.current || el.querySelector("svg");
+          const rect = svgEl && typeof svgEl.getBoundingClientRect === "function"
+            ? svgEl.getBoundingClientRect()
+            : el.getBoundingClientRect();
+          const mapW = worldMapApi.MAP_WIDTH || 860;
+          const mapH = worldMapApi.MAP_HEIGHT || 410;
+          const anchorX = rect.width > 0 ? ((e.clientX - rect.left) / rect.width) * mapW : mapW * 0.5;
+          const anchorY = rect.height > 0 ? ((e.clientY - rect.top) / rect.height) * mapH : mapH * 0.5;
+          const zoomFactor = e.deltaY < 0 ? 1.14 : (1 / 1.14);
+          setViewport(prev => worldMapApi.zoomAroundPoint(prev, prev.zoom * zoomFactor, anchorX, anchorY));
+          setActiveRegion(null);
+        }
+        el.addEventListener("wheel", handleNativeWheel, { passive: false });
+        return () => el.removeEventListener("wheel", handleNativeWheel);
+      }, [worldMapApi]);
+
+      function handlePointerDown(e) {
+        if (!worldMapApi || e.button !== 0) return;
+        dragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          moved: false,
+        };
+      }
+
+      function handlePointerMove(e) {
+        const dr = dragRef.current;
+        if (!dr || !worldMapApi || dr.pointerId !== e.pointerId) return;
+        const dist = Math.hypot(e.clientX - dr.startX, e.clientY - dr.startY);
+        if (!dr.moved && dist < 4) return;
+        if (!dr.moved) {
+          dr.moved = true;
+          setIsDragging(true);
+          if (e.currentTarget && typeof e.currentTarget.setPointerCapture === "function") {
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+          }
+        }
+        const dxPx = e.clientX - dr.lastX;
+        const dyPx = e.clientY - dr.lastY;
+        dr.lastX = e.clientX;
+        dr.lastY = e.clientY;
+        const svgEl = svgRef.current || e.currentTarget;
+        const rect = svgEl && typeof svgEl.getBoundingClientRect === "function" ? svgEl.getBoundingClientRect() : null;
+        const mapW = worldMapApi.MAP_WIDTH || 860;
+        const mapH = worldMapApi.MAP_HEIGHT || 410;
+        const svgDx = rect && rect.width > 0 ? (dxPx / rect.width) * mapW : dxPx;
+        const svgDy = rect && rect.height > 0 ? (dyPx / rect.height) * mapH : dyPx;
+        setViewport(prev => worldMapApi.panViewport(prev, svgDx, svgDy));
+        setActiveRegion(null);
+      }
+
+      function handlePointerUp(e) {
+        const dr = dragRef.current;
+        if (!dr || dr.pointerId !== e.pointerId) return;
+        if (dr.moved) {
+          suppressClickUntilRef.current = Date.now() + 180;
+          if (e.currentTarget && typeof e.currentTarget.releasePointerCapture === "function") {
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+          }
+        }
+        dragRef.current = null;
+        setIsDragging(false);
+      }
+
+      function focusRegion(regionId) {
+        if (worldMapApi && typeof worldMapApi.getRegionViewport === "function") {
+          setViewport(worldMapApi.getRegionViewport(regionId));
+        } else {
+          setViewport({ zoom: 1.0, panX: 0, panY: 0 });
+        }
+        setActiveRegion(regionId);
+      }
+
+      function handleZoomStep(kind) {
+        if (!worldMapApi) return;
+        if (kind === "reset") {
+          focusRegion("global");
+          setSelectedHub(null);
+          return;
+        }
+        const cx = (worldMapApi.MAP_WIDTH || 860) * 0.5;
+        const cy = (worldMapApi.MAP_HEIGHT || 410) * 0.5;
+        const factor = kind === "in" ? 1.28 : (1 / 1.28);
+        setViewport(prev => worldMapApi.zoomAroundPoint(prev, prev.zoom * factor, cx, cy));
+        setActiveRegion(null);
+      }
+
+      const lodLevel = worldMapApi && typeof worldMapApi.getLodLevel === "function"
+        ? worldMapApi.getLodLevel(viewport.zoom)
+        : (viewport.zoom >= 1.75 ? "micro" : (viewport.zoom >= 1.15 ? "regional" : "global"));
+      const lodMeta = worldMapApi && typeof worldMapApi.getLodMeta === "function"
+        ? worldMapApi.getLodMeta(viewport.zoom)
+        : {
+            global: { labelZh: "全球航线", labelEn: "Global Routes" },
+            regional: { labelZh: "区域厂区", labelEn: "Regional Hubs" },
+            micro: { labelZh: "微缩工坊", labelEn: "Micro Workshop" },
+          }[lodLevel];
+      const lodColor = lodLevel === "micro" ? PALETTE.green : (lodLevel === "regional" ? "#38BDF8" : PALETTE.orangeGlow);
+      const lodBg = lodLevel === "micro" ? PALETTE.greenBg : (lodLevel === "regional" ? "rgba(56, 189, 248, 0.12)" : PALETTE.orangeBg);
+      const lodBorder = lodLevel === "micro" ? PALETTE.greenBorder : (lodLevel === "regional" ? "rgba(56, 189, 248, 0.36)" : PALETTE.orangeBorder);
+
+      const selectedId = routerRes && routerRes.data && routerRes.data.selected ? routerRes.data.selected.provider_id : null;
+      const asmOk = Boolean(assemblyRes && assemblyRes.ok);
+      const asmSavings = asmOk
+        ? (parseFloat(assemblyRes.consolidation_savings_usd || (assemblyRes.consolidation && assemblyRes.consolidation.consolidation_savings_usd) || "0") || 0)
+        : 0;
+      const asmCritDays = asmOk && assemblyRes.critical_path_lead_days != null ? assemblyRes.critical_path_lead_days : null;
+      const strategyBadge = {
+        balanced: t("综合最优", "BALANCED"),
+        cheapest: t("最低总价", "CHEAPEST"),
+        fastest: t("最快交付", "FASTEST"),
+        local_first: t("本地优先", "LOCAL"),
+      }[strategy] || String(strategy || "balanced").toUpperCase();
+
+      const regionButtons = [
+        ["global", t("全球", "Global")],
+        ["cn", t("亚太 CN", "Asia CN")],
+        ["eu", t("欧洲 EU", "Europe EU")],
+        ["us", t("北美 US", "North America")],
+      ];
+      const zoomPct = `${Math.round((viewport.zoom || 1) * 100)}%`;
+      const isBusy = Boolean(routerBusy || assemblyBusy);
+
+      return h(
+        "div",
+        {
+          "data-rwc-world-map-stage": "true",
+          "data-rwc-map-lod-active": lodLevel,
+          className: "rwc-iso-stage-shell",
+          style: {
+            position: "relative",
+            borderRadius: "9px",
+            border: `1px solid ${asmOk || selectedId ? PALETTE.greenBorder : PALETTE.border}`,
+            background: "radial-gradient(ellipse 84% 76% at 50% 45%, rgba(25, 38, 54, 0.65) 0%, rgba(11, 15, 21, 0.98) 68%, #070A0F 100%)",
+            padding: compact ? "8px 10px" : "10px 12px 8px",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          },
+        },
+        // Compact Top World-Map Controls Bar: Region Focus Presets + Live LOD Badge + Zoom Controls
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap", zIndex: 2 } },
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" } },
+            h("span", {
+              className: "rwc-iso-dot-pulse",
+              style: {
+                width: "7px",
+                height: "7px",
+                borderRadius: "999px",
+                marginRight: "3px",
+                background: isBusy ? PALETTE.amber : (asmOk || selectedId ? PALETTE.green : PALETTE.orangeGlow),
+                boxShadow: `0 0 10px ${isBusy ? PALETTE.amber : (asmOk || selectedId ? PALETTE.green : PALETTE.orange)}`,
+              },
+            }),
+            ...regionButtons.map(([rId, rLbl]) =>
+              h(
+                "button",
+                {
+                  key: rId,
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-map-region": rId,
+                  "aria-pressed": activeRegion === rId,
+                  onClick: () => focusRegion(rId),
+                  style: {
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${activeRegion === rId ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: activeRegion === rId ? PALETTE.orangeBg : "rgba(18,21,24,0.88)",
+                    color: activeRegion === rId ? PALETTE.ink : PALETTE.inkMuted,
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                rLbl
+              )
+            )
+          ),
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+            h(
+              "span",
+              {
+                "data-rwc-map-lod-badge": lodLevel,
+                style: {
+                  padding: "2px 7px",
+                  borderRadius: "4px",
+                  border: `1px solid ${lodBorder}`,
+                  background: lodBg,
+                  color: lodColor,
+                  fontFamily: MONO,
+                  fontSize: "9px",
+                  fontWeight: 700,
+                  letterSpacing: "0.03em",
+                },
+              },
+              isZh ? lodMeta.labelZh : lodMeta.labelEn
+            ),
+            h(
+              "div",
+              { style: { display: "inline-flex", alignItems: "center", gap: "3px" } },
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-map-zoom": "out",
+                  "aria-label": t("缩小世界地图", "Zoom out world map"),
+                  onClick: () => handleZoomStep("out"),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: "rgba(18,21,24,0.88)",
+                    color: PALETTE.ink,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                "−"
+              ),
+              h(
+                "span",
+                {
+                  "data-rwc-map-zoom-pct": zoomPct,
+                  style: {
+                    minWidth: "38px",
+                    textAlign: "center",
+                    fontFamily: MONO,
+                    fontSize: "9.5px",
+                    fontWeight: 700,
+                    color: PALETTE.inkSecondary,
+                  },
+                },
+                zoomPct
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-map-zoom": "in",
+                  "aria-label": t("放大世界地图", "Zoom in world map"),
+                  onClick: () => handleZoomStep("in"),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: "rgba(18,21,24,0.88)",
+                    color: PALETTE.ink,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                "+"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-map-zoom": "reset",
+                  onClick: () => handleZoomStep("reset"),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: "rgba(18,21,24,0.88)",
+                    color: PALETTE.inkMuted,
+                    fontFamily: MONO,
+                    fontSize: "9px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                t("重置", "Reset")
+              )
+            )
+          )
+        ),
+        // Zoomable & Pannable 860x410 Extruded 2.5D World Manufacturing Atlas
+        h(
+          "div",
+          {
+            ref: containerRef,
+            style: {
+              position: "relative",
+              width: "100%",
+              borderRadius: "6px",
+              overflow: "hidden",
+              touchAction: "none",
+              userSelect: "none",
+            },
+          },
+          worldMapApi && typeof worldMapApi.renderWorldMapSvg === "function"
+            ? worldMapApi.renderWorldMapSvg(h, {
+                viewport,
+                providers,
+                routerRes,
+                assemblyRes,
+                strategy,
+                hoveredProviderId,
+                isoChars,
+                lang: isZh ? "zh" : "en",
+                stage: effectiveStage,
+                svgRef,
+                onSelectHub: nd => {
+                  if (Date.now() < suppressClickUntilRef.current) return;
+                  if (nd) setSelectedHub(nd);
+                },
+                onSelectPreset: presetId => {
+                  if (Date.now() < suppressClickUntilRef.current) return;
+                  if (typeof onTriggerPresetId === "function" && presetId) {
+                    onTriggerPresetId(presetId);
+                  }
+                },
+                onFocusRegion: regionId => {
+                  if (Date.now() < suppressClickUntilRef.current) return;
+                  focusRegion(regionId);
+                },
+                onHoverProvider: id => {
+                  if (typeof onHoverProvider === "function") onHoverProvider(id);
+                },
+                onPointerDown: handlePointerDown,
+                onPointerMove: handlePointerMove,
+                onPointerUp: handlePointerUp,
+                onPointerCancel: handlePointerUp,
+                style: {
+                  width: "100%",
+                  maxHeight: compact ? "260px" : "410px",
+                  display: "block",
+                  touchAction: "none",
+                  userSelect: "none",
+                  cursor: isDragging ? "grabbing" : "grab",
+                },
+              })
+            : h(
+                "div",
+                {
+                  style: {
+                    width: "100%",
+                    height: compact ? "240px" : "390px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#0A0F16",
+                    fontFamily: MONO,
+                    fontSize: "11px",
+                    color: PALETTE.inkMuted,
+                  },
+                },
+                t("加载 2.5D 全球制造地图中...", "Loading 2.5D World Manufacturing Atlas...")
+              )
+        ),
+        // Compact Inline Bottom HUD Strip (Zero prose clutter)
+        h(
+          "div",
+          {
+            "data-rwc-world-map-hud": "true",
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+              paddingTop: "5px",
+              borderTop: `1px solid ${PALETTE.borderSoft}`,
+              fontFamily: MONO,
+              fontSize: "9.5px",
+              color: PALETTE.inkSecondary,
+            },
+          },
+          selectedHub
+            ? h(
+                "div",
+                { style: { display: "inline-flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
+                h("span", {
+                  style: {
+                    width: "7px",
+                    height: "7px",
+                    borderRadius: "999px",
+                    background: selectedHub.accent || PALETTE.orangeGlow,
+                    boxShadow: `0 0 8px ${selectedHub.accent || PALETTE.orangeGlow}`,
+                  },
+                }),
+                h("span", { style: { color: PALETTE.ink, fontWeight: 700, fontFamily: SANS } }, isZh ? (selectedHub.labelZh || selectedHub.providerId) : (selectedHub.labelEn || selectedHub.providerId)),
+                h("span", { style: { color: PALETTE.inkMuted, fontFamily: SANS } }, isZh ? (selectedHub.cityZh || "") : (selectedHub.cityEn || "")),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setSelectedHub(null),
+                    style: {
+                      padding: "1px 5px",
+                      borderRadius: "3px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: "transparent",
+                      color: PALETTE.inkMuted,
+                      fontFamily: MONO,
+                      fontSize: "8.5px",
+                      cursor: "pointer",
+                    },
+                  },
+                  "✕"
+                )
+              )
+            : h(
+                "span",
+                { style: { color: PALETTE.inkMuted, fontFamily: SANS } },
+                t(
+                  "滚轮缩放 · 拖拽平移 · 点击大洲或厂区直达比价",
+                  "Scroll Zoom · Drag Pan · Click region or factory hub to route"
+                )
+              ),
+          h(
+            "span",
+            { style: { color: asmOk || selectedId ? PALETTE.green : PALETTE.orangeGlow, fontWeight: 700 } },
+            asmOk && asmSavings > 0
+              ? t(
+                  `CN合单省 $${asmSavings.toFixed(2)}${asmCritDays != null ? ` · ${asmCritDays}d` : ""}`,
+                  `CN SAVE $${asmSavings.toFixed(2)}${asmCritDays != null ? ` · ${asmCritDays}d` : ""}`
+                )
+              : selectedId
+                ? `#1 ${selectedId.toUpperCase()} · $${routerRes.data.selected.estimated_landed_usd}`
+                : `${providers.length || 15} ${t("节点", "NODES")} · ${strategyBadge}`
+          )
+        )
+      );
+    }
+
     function True3dPhysicalInspectorModal({ open, initialPartId, onClose }) {
       const { t } = useRwcI18n();
       const stlApi = useStlViewer3d();
@@ -4339,18 +4877,48 @@ window.__ModuleLoader__.load({
       const meshCacheRef = react.useRef({});
 
       const [catalog, setCatalog] = react.useState([]);
+      const [truthTab, setTruthTab] = react.useState("stl3d");
       const [activeId, setActiveId] = react.useState(initialPartId || "node0_enclosure");
       const [displayMode, setDisplayMode] = react.useState("solid");
       const [activePreset, setActivePreset] = react.useState("iso");
       const [loading, setLoading] = react.useState(false);
       const [loadErr, setLoadErr] = react.useState(null);
       const [parsedMesh, setParsedMesh] = react.useState(null);
+      const [gerberPack, setGerberPack] = react.useState(null);
+      const [gerberLoading, setGerberLoading] = react.useState(false);
+      const [gerberErr, setGerberErr] = react.useState(null);
+      const [gerberSide, setGerberSide] = react.useState("top");
+      const [gerberNonce, setGerberNonce] = react.useState(0);
 
       react.useEffect(() => {
-        if (open && initialPartId) {
-          setActiveId(initialPartId);
+        if (open) {
+          setTruthTab("stl3d");
+          if (initialPartId) {
+            setActiveId(initialPartId);
+          }
         }
       }, [open, initialPartId]);
+
+      const loadGerberOrderPack = react.useCallback(async () => {
+        setGerberLoading(true);
+        setGerberErr(null);
+        try {
+          const res = await postJsonAction(RWC_FAB_ORDER_PACK_ROUTE, { preset: "node0_pcb" });
+          setGerberPack(res);
+          setGerberNonce(Date.now());
+        } catch (err) {
+          setGerberErr(err && err.message ? String(err.message) : "Unable to compile Gerber order pack");
+        } finally {
+          setGerberLoading(false);
+        }
+      }, []);
+
+      react.useEffect(() => {
+        if (!open || truthTab !== "gerber2d") return;
+        if (!gerberPack && !gerberLoading && !gerberErr) {
+          void loadGerberOrderPack();
+        }
+      }, [open, truthTab, gerberPack, gerberLoading, gerberErr, loadGerberOrderPack]);
 
       react.useEffect(() => {
         if (!open) return undefined;
@@ -4386,7 +4954,7 @@ window.__ModuleLoader__.load({
       }, [open, onClose]);
 
       react.useEffect(() => {
-        if (!open || !stlApi || !canvasRef.current) return undefined;
+        if (!open || truthTab !== "stl3d" || !stlApi || !canvasRef.current) return undefined;
         const viewer = stlApi.createStlViewer(canvasRef.current, {
           mode: displayMode,
           onStateChange: st => {
@@ -4394,15 +4962,19 @@ window.__ModuleLoader__.load({
           },
         });
         viewerRef.current = viewer;
-        if (parsedMesh) viewer.setMesh(parsedMesh);
+        const existingMesh = meshCacheRef.current[activeId] || parsedMesh;
+        if (existingMesh) {
+          viewer.setMesh(existingMesh);
+          viewer.setViewPreset(activePreset);
+        }
         return () => {
           viewer.destroy();
           if (viewerRef.current === viewer) viewerRef.current = null;
         };
-      }, [open, stlApi]);
+      }, [open, truthTab, stlApi]);
 
       react.useEffect(() => {
-        if (!open || !stlApi) return undefined;
+        if (!open || truthTab !== "stl3d" || !stlApi) return undefined;
         let cancelled = false;
         const cached = meshCacheRef.current[activeId];
         if (cached) {
@@ -4445,7 +5017,7 @@ window.__ModuleLoader__.load({
         return () => {
           cancelled = true;
         };
-      }, [open, activeId, stlApi]);
+      }, [open, truthTab, activeId, stlApi]);
 
       if (!open) return null;
 
@@ -4467,6 +5039,19 @@ window.__ModuleLoader__.load({
       const shaFull = (activeMeta && activeMeta.sha256) || "";
       const shaShort = shaFull ? shaFull.slice(0, 12) : "--------";
       const dlFilename = (activeMeta && activeMeta.filename) || `${activeId}.stl`;
+      const gerberReport = gerberPack && gerberPack.report ? gerberPack.report : null;
+      const gerberBoard = gerberReport && gerberReport.board_mm ? gerberReport.board_mm : null;
+      const gerberDfm = gerberReport && gerberReport.dfm ? gerberReport.dfm : null;
+      const gerberW = gerberBoard && gerberBoard.width != null ? Number(gerberBoard.width) : 54;
+      const gerberH = gerberBoard && gerberBoard.height != null ? Number(gerberBoard.height) : 38;
+      const gerberLayers = gerberBoard && gerberBoard.layers != null ? gerberBoard.layers : 2;
+      const gerberThk = gerberBoard && gerberBoard.thickness_mm != null ? gerberBoard.thickness_mm : 1.6;
+      const gerberParts = gerberDfm && gerberDfm.component_count != null ? gerberDfm.component_count : 29;
+      const gerberFile = gerberSide === "bottom" ? "preview_bottom.svg" : "preview_top.svg";
+      const gerberShaFull = (gerberReport && gerberReport.artifacts && gerberReport.artifacts[gerberFile] && gerberReport.artifacts[gerberFile].sha256) || "";
+      const gerberShaShort = gerberShaFull ? gerberShaFull.slice(0, 12) : "--------";
+      const gerberLayerCount = gerberDfm && Array.isArray(gerberDfm.gerber_layers) ? gerberDfm.gerber_layers.length : 8;
+      const isSingleSideSmt = !gerberDfm || gerberDfm.jlc_economic_pcba_eligible !== false;
 
       function handleMode(nextMode) {
         setDisplayMode(nextMode);
@@ -4502,13 +5087,13 @@ window.__ModuleLoader__.load({
           {
             role: "dialog",
             "aria-modal": "true",
-            "aria-label": t("真 3D 实物 CAD 检视器", "True 3D Physical STL Inspector"),
+            "aria-label": t("物理真实层检视器 (真 3D STL / 2D 正交光绘)", "Physical Truth Inspector (True 3D STL / 2D Gerber)"),
             "data-rwc-true3d-modal": "true",
             style: {
-              width: "min(840px, 95vw)",
+              width: "min(860px, 95vw)",
               maxHeight: "92vh",
               background: PALETTE.surface,
-              border: "1px solid rgba(56, 189, 248, 0.36)",
+              border: `1px solid ${truthTab === "gerber2d" ? PALETTE.greenBorder : "rgba(56, 189, 248, 0.36)"}`,
               borderRadius: "12px",
               boxShadow: "0 24px 68px rgba(0, 0, 0, 0.72)",
               display: "flex",
@@ -4518,7 +5103,7 @@ window.__ModuleLoader__.load({
               fontFamily: SANS,
             },
           },
-          // Top bar: Part switcher + Explicit Truth Badge + Close
+          // Top bar: Top-level Physical Truth Mode Toggle (STL 3D | Gerber 2D) + Explicit Truth Badge + Close
           h(
             "div",
             {
@@ -4536,28 +5121,32 @@ window.__ModuleLoader__.load({
             h(
               "div",
               { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
-              ...partTabs.map(part => {
-                const isSel = part.artifact_id === activeId;
+              ...[
+                ["stl3d", t("真 3D 实体 (STL)", "True 3D Solid (STL)")],
+                ["gerber2d", t("2D 正交光绘 (Gerber)", "2D Orthogonal (Gerber)")],
+              ].map(([tabId, tabLbl]) => {
+                const isActive = truthTab === tabId;
                 return h(
                   "button",
                   {
-                    key: part.artifact_id,
+                    key: tabId,
                     type: "button",
-                    "data-rwc-true3d-part": part.artifact_id,
-                    onClick: () => setActiveId(part.artifact_id),
+                    "data-rwc-truth-tab": tabId,
+                    "aria-pressed": isActive,
+                    onClick: () => setTruthTab(tabId),
                     style: {
-                      padding: "4px 10px",
+                      padding: "4px 11px",
                       borderRadius: "6px",
-                      border: `1px solid ${isSel ? PALETTE.orangeBorder : PALETTE.border}`,
-                      background: isSel ? PALETTE.orangeBg : PALETTE.well,
-                      color: isSel ? PALETTE.ink : PALETTE.inkSecondary,
+                      border: `1px solid ${isActive ? (tabId === "gerber2d" ? PALETTE.greenBorder : "rgba(56, 189, 248, 0.58)") : PALETTE.border}`,
+                      background: isActive ? (tabId === "gerber2d" ? PALETTE.greenBg : "rgba(56, 189, 248, 0.14)") : PALETTE.well,
+                      color: isActive ? PALETTE.ink : PALETTE.inkSecondary,
                       fontFamily: SANS,
                       fontSize: "11.5px",
-                      fontWeight: isSel ? 700 : 500,
+                      fontWeight: isActive ? 700 : 500,
                       cursor: "pointer",
                     },
                   },
-                  t(part.display_name_zh || part.display_name, part.display_name || part.artifact_id)
+                  tabLbl
                 );
               })
             ),
@@ -4575,19 +5164,21 @@ window.__ModuleLoader__.load({
                     letterSpacing: "0.04em",
                     padding: "3px 8px",
                     borderRadius: "5px",
-                    color: verState === "CERTIFIED_PASS" ? PALETTE.green : "#38BDF8",
-                    background: verState === "CERTIFIED_PASS" ? PALETTE.greenBg : "rgba(56, 189, 248, 0.12)",
-                    border: `1px solid ${verState === "CERTIFIED_PASS" ? PALETTE.greenBorder : "rgba(56, 189, 248, 0.36)"}`,
+                    color: truthTab === "gerber2d" ? PALETTE.green : (verState === "CERTIFIED_PASS" ? PALETTE.green : "#38BDF8"),
+                    background: truthTab === "gerber2d" ? PALETTE.greenBg : (verState === "CERTIFIED_PASS" ? PALETTE.greenBg : "rgba(56, 189, 248, 0.12)"),
+                    border: `1px solid ${truthTab === "gerber2d" ? PALETTE.greenBorder : (verState === "CERTIFIED_PASS" ? PALETTE.greenBorder : "rgba(56, 189, 248, 0.36)")}`,
                   },
                 },
-                t(`真 3D CAD · 非 2.5D 示意 · ${verState}`, `TRUE 3D CAD · NOT 2.5D · ${verState}`)
+                truthTab === "gerber2d"
+                  ? t("2D 正交光绘 · RS-274X · 非 2.5D 示意", "2D ORTHO GERBER · RS-274X · NOT 2.5D")
+                  : t(`真 3D CAD · 非 2.5D 示意 · ${verState}`, `TRUE 3D CAD · NOT 2.5D · ${verState}`)
               ),
               h(
                 "button",
                 {
                   type: "button",
                   "data-rwc-action": "close-true3d-inspector",
-                  "aria-label": t("关闭 3D 检视器", "Close 3D Inspector"),
+                  "aria-label": t("关闭物理真实层检视器", "Close Physical Truth Inspector"),
                   onClick: () => { if (typeof onClose === "function") onClose(); },
                   style: {
                     width: "26px",
@@ -4606,247 +5197,534 @@ window.__ModuleLoader__.load({
               )
             )
           ),
-          // Compact single-row CAD camera & shading toolbar
-          h(
-            "div",
-            {
-              style: {
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "8px",
-                flexWrap: "wrap",
-                padding: "7px 14px",
-                background: PALETTE.surface,
-                borderBottom: `1px solid ${PALETTE.borderSoft}`,
-              },
-            },
-            h(
-              "div",
-              { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
-              ...[
-                ["solid", t("实体着色 Solid", "Solid")],
-                ["wireframe", t("工程线框 Wireframe", "Wireframe")],
-                ["xray", t("半透明 X-Ray", "X-Ray")],
-              ].map(([mId, mLabel]) =>
-                h(
-                  "button",
-                  {
-                    key: mId,
-                    type: "button",
-                    "data-rwc-true3d-mode": mId,
-                    "aria-pressed": displayMode === mId,
-                    onClick: () => handleMode(mId),
-                    style: {
-                      padding: "3px 8px",
-                      borderRadius: "4px",
-                      border: `1px solid ${displayMode === mId ? "rgba(56, 189, 248, 0.55)" : PALETTE.border}`,
-                      background: displayMode === mId ? "rgba(56, 189, 248, 0.14)" : PALETTE.well,
-                      color: displayMode === mId ? PALETTE.ink : PALETTE.inkSecondary,
-                      fontFamily: MONO,
-                      fontSize: "10px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    },
-                  },
-                  mLabel
-                )
-              )
-            ),
-            h(
-              "div",
-              { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap", alignItems: "center" } },
-              ...[
-                ["iso", t("等轴测", "Iso")],
-                ["front", t("前视", "Front")],
-                ["top", t("顶视", "Top")],
-                ["right", t("右视", "Right")],
-              ].map(([vId, vLabel]) =>
-                h(
-                  "button",
-                  {
-                    key: vId,
-                    type: "button",
-                    "data-rwc-true3d-view": vId,
-                    onClick: () => handleView(vId),
-                    style: {
-                      padding: "3px 7px",
-                      borderRadius: "4px",
-                      border: `1px solid ${activePreset === vId ? PALETTE.orangeBorder : PALETTE.border}`,
-                      background: activePreset === vId ? PALETTE.orangeBg : PALETTE.well,
-                      color: activePreset === vId ? PALETTE.ink : PALETTE.inkSecondary,
-                      fontFamily: MONO,
-                      fontSize: "10px",
-                      fontWeight: 600,
-                      cursor: "pointer",
-                    },
-                  },
-                  vLabel
-                )
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  "data-rwc-true3d-zoom": "out",
-                  onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1 / 1.2); },
-                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
-                },
-                "−"
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  "data-rwc-true3d-zoom": "in",
-                  onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1.2); },
-                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
-                },
-                "+"
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  "data-rwc-true3d-zoom": "reset",
-                  onClick: () => {
-                    setActivePreset("iso");
-                    if (viewerRef.current) viewerRef.current.resetView();
-                  },
-                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.inkSecondary, fontFamily: MONO, fontSize: "10px", fontWeight: 600, cursor: "pointer" },
-                },
-                t("重置", "Reset")
-              )
-            )
-          ),
-          // Main Interactive True-3D Canvas Viewport
-          h(
-            "div",
-            {
-              style: {
-                position: "relative",
-                width: "100%",
-                height: "410px",
-                background: "#080A0E",
-                overflow: "hidden",
-              },
-            },
-            h("canvas", {
-              ref: canvasRef,
-              "data-rwc-stl-canvas": "true",
-              "data-rwc-stl-part": activeId,
-              "data-rwc-stl-mode": displayMode,
-              width: 800,
-              height: 410,
-              style: {
-                width: "100%",
-                height: "100%",
-                display: "block",
-                touchAction: "none",
-                userSelect: "none",
-              },
-            }),
-            h(
-              "div",
-              {
-                style: {
-                  position: "absolute",
-                  left: "10px",
-                  bottom: "10px",
-                  padding: "2px 7px",
-                  borderRadius: "4px",
-                  background: "rgba(9, 12, 16, 0.78)",
-                  border: `1px solid ${PALETTE.borderSoft}`,
-                  fontFamily: MONO,
-                  fontSize: "9.5px",
-                  color: PALETTE.inkMuted,
-                  pointerEvents: "none",
-                },
-              },
-              t("360° 拖拽 · 滚轮缩放 · 双击重置", "Drag 360° · Scroll Zoom · Dbl-Click Reset")
-            ),
-            (loading || !stlApi) &&
-              h(
+          // Secondary toolbar: STL part switcher + CAD camera/shading OR Gerber Top/Bottom switcher
+          truthTab === "stl3d"
+            ? h(
                 "div",
                 {
                   style: {
-                    position: "absolute",
-                    inset: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "6px",
+                    padding: "7px 14px",
+                    background: PALETTE.surface,
+                    borderBottom: `1px solid ${PALETTE.borderSoft}`,
+                  },
+                },
+                h(
+                  "div",
+                  { style: { display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+                  ...partTabs.map(part => {
+                    const isSel = part.artifact_id === activeId;
+                    return h(
+                      "button",
+                      {
+                        key: part.artifact_id,
+                        type: "button",
+                        "data-rwc-true3d-part": part.artifact_id,
+                        onClick: () => setActiveId(part.artifact_id),
+                        style: {
+                          padding: "3px 9px",
+                          borderRadius: "5px",
+                          border: `1px solid ${isSel ? PALETTE.orangeBorder : PALETTE.border}`,
+                          background: isSel ? PALETTE.orangeBg : PALETTE.well,
+                          color: isSel ? PALETTE.ink : PALETTE.inkSecondary,
+                          fontFamily: SANS,
+                          fontSize: "11px",
+                          fontWeight: isSel ? 700 : 500,
+                          cursor: "pointer",
+                        },
+                      },
+                      t(part.display_name_zh || part.display_name, part.display_name || part.artifact_id)
+                    );
+                  })
+                ),
+                h(
+                  "div",
+                  {
+                    style: {
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                    },
+                  },
+                  h(
+                    "div",
+                    { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
+                    ...[
+                      ["solid", t("实体着色 Solid", "Solid")],
+                      ["wireframe", t("工程线框 Wireframe", "Wireframe")],
+                      ["xray", t("半透明 X-Ray", "X-Ray")],
+                    ].map(([mId, mLabel]) =>
+                      h(
+                        "button",
+                        {
+                          key: mId,
+                          type: "button",
+                          "data-rwc-true3d-mode": mId,
+                          "aria-pressed": displayMode === mId,
+                          onClick: () => handleMode(mId),
+                          style: {
+                            padding: "3px 8px",
+                            borderRadius: "4px",
+                            border: `1px solid ${displayMode === mId ? "rgba(56, 189, 248, 0.55)" : PALETTE.border}`,
+                            background: displayMode === mId ? "rgba(56, 189, 248, 0.14)" : PALETTE.well,
+                            color: displayMode === mId ? PALETTE.ink : PALETTE.inkSecondary,
+                            fontFamily: MONO,
+                            fontSize: "10px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          },
+                        },
+                        mLabel
+                      )
+                    )
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap", alignItems: "center" } },
+                    ...[
+                      ["iso", t("等轴测", "Iso")],
+                      ["front", t("前视", "Front")],
+                      ["top", t("顶视", "Top")],
+                      ["right", t("右视", "Right")],
+                    ].map(([vId, vLabel]) =>
+                      h(
+                        "button",
+                        {
+                          key: vId,
+                          type: "button",
+                          "data-rwc-true3d-view": vId,
+                          onClick: () => handleView(vId),
+                          style: {
+                            padding: "3px 7px",
+                            borderRadius: "4px",
+                            border: `1px solid ${activePreset === vId ? PALETTE.orangeBorder : PALETTE.border}`,
+                            background: activePreset === vId ? PALETTE.orangeBg : PALETTE.well,
+                            color: activePreset === vId ? PALETTE.ink : PALETTE.inkSecondary,
+                            fontFamily: MONO,
+                            fontSize: "10px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          },
+                        },
+                        vLabel
+                      )
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        "data-rwc-true3d-zoom": "out",
+                        onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1 / 1.2); },
+                        style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
+                      },
+                      "−"
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        "data-rwc-true3d-zoom": "in",
+                        onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1.2); },
+                        style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
+                      },
+                      "+"
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        "data-rwc-true3d-zoom": "reset",
+                        onClick: () => {
+                          setActivePreset("iso");
+                          if (viewerRef.current) viewerRef.current.resetView();
+                        },
+                        style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.inkSecondary, fontFamily: MONO, fontSize: "10px", fontWeight: 600, cursor: "pointer" },
+                      },
+                      t("重置", "Reset")
+                    )
+                  )
+                )
+              )
+            : h(
+                "div",
+                {
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                    padding: "7px 14px",
+                    background: PALETTE.surface,
+                    borderBottom: `1px solid ${PALETTE.borderSoft}`,
+                  },
+                },
+                h(
+                  "div",
+                  { style: { display: "inline-flex", gap: "5px", flexWrap: "wrap", alignItems: "center" } },
+                  ...[
+                    ["top", t("顶层 Top (F.Cu)", "Top (F.Cu)")],
+                    ["bottom", t("底层 Bottom (B.Cu)", "Bottom (B.Cu)")],
+                  ].map(([sideKey, sideLabel]) =>
+                    h(
+                      "button",
+                      {
+                        key: sideKey,
+                        type: "button",
+                        "data-rwc-gerber-side": sideKey,
+                        "aria-pressed": gerberSide === sideKey,
+                        onClick: () => setGerberSide(sideKey),
+                        style: {
+                          padding: "3px 10px",
+                          borderRadius: "4px",
+                          border: `1px solid ${gerberSide === sideKey ? PALETTE.greenBorder : PALETTE.border}`,
+                          background: gerberSide === sideKey ? PALETTE.greenBg : PALETTE.well,
+                          color: gerberSide === sideKey ? PALETTE.ink : PALETTE.inkSecondary,
+                          fontFamily: MONO,
+                          fontSize: "10.5px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        },
+                      },
+                      sideLabel
+                    )
+                  )
+                ),
+                h(
+                  "div",
+                  { style: { display: "inline-flex", gap: "6px", alignItems: "center", fontFamily: MONO, fontSize: "10px", color: PALETTE.inkSecondary } },
+                  h(
+                    "span",
+                    {
+                      style: {
+                        padding: "2px 7px",
+                        borderRadius: "4px",
+                        background: PALETTE.well,
+                        border: `1px solid ${PALETTE.borderSoft}`,
+                        color: PALETTE.green,
+                      },
+                    },
+                    `Node-0 PCB · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm`
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      disabled: gerberLoading,
+                      onClick: () => { void loadGerberOrderPack(); },
+                      style: {
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        border: `1px solid ${PALETTE.border}`,
+                        background: PALETTE.well,
+                        color: PALETTE.inkSecondary,
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        fontWeight: 600,
+                        cursor: gerberLoading ? "wait" : "pointer",
+                      },
+                    },
+                    gerberLoading ? t("编译中...", "Compiling...") : t("重新编译", "Recompile")
+                  )
+                )
+              ),
+          // Main Viewport: True-3D STL Canvas OR 2D Orthogonal Gerber SVG
+          truthTab === "stl3d"
+            ? h(
+                "div",
+                {
+                  style: {
+                    position: "relative",
+                    width: "100%",
+                    height: "410px",
+                    background: "#080A0E",
+                    overflow: "hidden",
+                  },
+                },
+                h("canvas", {
+                  ref: canvasRef,
+                  "data-rwc-stl-canvas": "true",
+                  "data-rwc-stl-part": activeId,
+                  "data-rwc-stl-mode": displayMode,
+                  width: 800,
+                  height: 410,
+                  style: {
+                    width: "100%",
+                    height: "100%",
+                    display: "block",
+                    touchAction: "none",
+                    userSelect: "none",
+                  },
+                }),
+                h(
+                  "div",
+                  {
+                    style: {
+                      position: "absolute",
+                      left: "10px",
+                      bottom: "10px",
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      background: "rgba(9, 12, 16, 0.78)",
+                      border: `1px solid ${PALETTE.borderSoft}`,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      color: PALETTE.inkMuted,
+                      pointerEvents: "none",
+                    },
+                  },
+                  t("360° 拖拽 · 滚轮缩放 · 双击重置", "Drag 360° · Scroll Zoom · Dbl-Click Reset")
+                ),
+                (loading || !stlApi) &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        position: "absolute",
+                        inset: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "rgba(8, 10, 14, 0.55)",
+                        fontFamily: MONO,
+                        fontSize: "11px",
+                        color: "#38BDF8",
+                      },
+                    },
+                    t("加载真 3D STL 网格中...", "Loading True-3D STL mesh...")
+                  ),
+                loadErr &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        position: "absolute",
+                        top: "12px",
+                        left: "12px",
+                        padding: "6px 10px",
+                        borderRadius: "6px",
+                        background: PALETTE.redBg,
+                        border: `1px solid ${PALETTE.redBorder}`,
+                        fontFamily: MONO,
+                        fontSize: "10.5px",
+                        color: "#FCA5A5",
+                      },
+                    },
+                    `STL ERROR: ${loadErr}`
+                  )
+              )
+            : h(
+                "div",
+                {
+                  "data-rwc-gerber-viewport": "true",
+                  "data-rwc-gerber-active-side": gerberSide,
+                  style: {
+                    position: "relative",
+                    width: "100%",
+                    height: "410px",
+                    background: "#080A0E",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: "rgba(8, 10, 14, 0.55)",
-                    fontFamily: MONO,
-                    fontSize: "11px",
-                    color: "#38BDF8",
+                    padding: "16px",
+                    boxSizing: "border-box",
+                    overflow: "hidden",
                   },
                 },
-                t("加载真 3D STL 网格中...", "Loading True-3D STL mesh...")
+                gerberPack && gerberPack.order_id &&
+                  h("img", {
+                    "data-rwc-gerber-img": gerberSide,
+                    src: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(gerberPack.order_id)}&file=${encodeURIComponent(gerberFile)}&t=${gerberNonce}`,
+                    alt: `Node-0 PCB 2D Orthogonal Gerber (${gerberSide})`,
+                    style: {
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "contain",
+                      display: "block",
+                      borderRadius: "6px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: "#0D1117",
+                    },
+                  }),
+                gerberLoading &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        position: "absolute",
+                        inset: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: "rgba(8, 10, 14, 0.72)",
+                        fontFamily: MONO,
+                        fontSize: "11px",
+                        color: PALETTE.green,
+                      },
+                    },
+                    t("编译 Node-0 2D 正交光绘 (Gerber SVG) 中...", "Compiling Node-0 2D Orthogonal Gerber SVG...")
+                  ),
+                gerberErr &&
+                  h(
+                    "div",
+                    {
+                      style: {
+                        padding: "10px 14px",
+                        borderRadius: "7px",
+                        background: PALETTE.redBg,
+                        border: `1px solid ${PALETTE.redBorder}`,
+                        fontFamily: MONO,
+                        fontSize: "11px",
+                        color: "#FCA5A5",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                      },
+                    },
+                    h("span", null, `GERBER ERROR: ${gerberErr}`),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        onClick: () => { void loadGerberOrderPack(); },
+                        style: {
+                          padding: "3px 8px",
+                          borderRadius: "4px",
+                          border: `1px solid ${PALETTE.border}`,
+                          background: PALETTE.well,
+                          color: PALETTE.ink,
+                          fontFamily: MONO,
+                          fontSize: "10px",
+                          cursor: "pointer",
+                        },
+                      },
+                      t("重试", "Retry")
+                    )
+                  ),
+                h(
+                  "div",
+                  {
+                    style: {
+                      position: "absolute",
+                      left: "10px",
+                      bottom: "10px",
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      background: "rgba(9, 12, 16, 0.82)",
+                      border: `1px solid ${PALETTE.borderSoft}`,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      color: PALETTE.inkMuted,
+                      pointerEvents: "none",
+                    },
+                  },
+                  t("1:1 正交光绘 · 铜箔/焊盘/钻孔真实投影", "1:1 Orthogonal Gerber · Real Copper / Pads / Drills")
+                )
               ),
-            loadErr &&
-              h(
+          // Compact bottom engineering strip (numbers only, zero prose)
+          truthTab === "stl3d"
+            ? h(
                 "div",
                 {
+                  "data-rwc-true3d-metrics": "true",
                   style: {
-                    position: "absolute",
-                    top: "12px",
-                    left: "12px",
-                    padding: "6px 10px",
-                    borderRadius: "6px",
-                    background: PALETTE.redBg,
-                    border: `1px solid ${PALETTE.redBorder}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    flexWrap: "wrap",
+                    padding: "8px 14px",
+                    background: PALETTE.canvas,
+                    borderTop: `1px solid ${PALETTE.border}`,
                     fontFamily: MONO,
                     fontSize: "10.5px",
-                    color: "#FCA5A5",
+                    color: PALETTE.inkSecondary,
                   },
                 },
-                `STL ERROR: ${loadErr}`
+                h(
+                  "span",
+                  { title: shaFull ? `SHA-256 ${shaFull}` : undefined },
+                  `${dimText} · ${triCount} tris · SHA-256 ${shaShort}`
+                ),
+                h(
+                  "a",
+                  {
+                    href: `${RWC_PHYSICAL_ARTIFACT_STL_ROUTE}?id=${encodeURIComponent(activeId)}`,
+                    download: dlFilename,
+                    style: {
+                      padding: "3px 8px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.well,
+                      color: PALETTE.ink,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 600,
+                      textDecoration: "none",
+                    },
+                  },
+                  `↓ ${dlFilename}`
+                )
               )
-          ),
-          // Compact bottom engineering strip (numbers only, zero prose)
-          h(
-            "div",
-            {
-              "data-rwc-true3d-metrics": "true",
-              style: {
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "10px",
-                flexWrap: "wrap",
-                padding: "8px 14px",
-                background: PALETTE.canvas,
-                borderTop: `1px solid ${PALETTE.border}`,
-                fontFamily: MONO,
-                fontSize: "10.5px",
-                color: PALETTE.inkSecondary,
-              },
-            },
-            h(
-              "span",
-              { title: shaFull ? `SHA-256 ${shaFull}` : undefined },
-              `${dimText} · ${triCount} tris · SHA-256 ${shaShort}`
-            ),
-            h(
-              "a",
-              {
-                href: `${RWC_PHYSICAL_ARTIFACT_STL_ROUTE}?id=${encodeURIComponent(activeId)}`,
-                download: dlFilename,
-                style: {
-                  padding: "3px 8px",
-                  borderRadius: "4px",
-                  border: `1px solid ${PALETTE.border}`,
-                  background: PALETTE.well,
-                  color: PALETTE.ink,
-                  fontFamily: MONO,
-                  fontSize: "10px",
-                  fontWeight: 600,
-                  textDecoration: "none",
+            : h(
+                "div",
+                {
+                  "data-rwc-true3d-metrics": "true",
+                  "data-rwc-gerber-metrics": "true",
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "10px",
+                    flexWrap: "wrap",
+                    padding: "8px 14px",
+                    background: PALETTE.canvas,
+                    borderTop: `1px solid ${PALETTE.border}`,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                    color: PALETTE.inkSecondary,
+                  },
                 },
-              },
-              `↓ ${dlFilename}`
-            )
-          )
+                h(
+                  "span",
+                  { title: gerberShaFull ? `SHA-256 ${gerberShaFull}` : undefined },
+                  t(
+                    `${gerberW} × ${gerberH} mm · ${gerberParts} 器件${isSingleSideSmt ? "单面贴片" : "双面贴片"} · ${gerberLayerCount} 光绘层 · SHA-256 ${gerberShaShort}`,
+                    `${gerberW} × ${gerberH} mm · ${gerberParts} parts ${isSingleSideSmt ? "Single-Side SMT" : "Dual-Side SMT"} · ${gerberLayerCount} layers · SHA-256 ${gerberShaShort}`
+                  )
+                ),
+                gerberPack && gerberPack.order_id &&
+                  h(
+                    "div",
+                    { style: { display: "inline-flex", gap: "5px", flexWrap: "wrap" } },
+                    ...["gerbers_jlc.zip", "bom_jlc.csv", "cpl_jlc.csv"].map(fname =>
+                      h(
+                        "a",
+                        {
+                          key: fname,
+                          href: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(gerberPack.order_id)}&file=${encodeURIComponent(fname)}`,
+                          download: fname,
+                          style: {
+                            padding: "3px 8px",
+                            borderRadius: "4px",
+                            border: `1px solid ${PALETTE.border}`,
+                            background: PALETTE.well,
+                            color: PALETTE.ink,
+                            fontFamily: MONO,
+                            fontSize: "10px",
+                            fontWeight: 600,
+                            textDecoration: "none",
+                          },
+                        },
+                        `↓ ${fname}`
+                      )
+                    )
+                  )
+              )
         )
       );
     }
@@ -5961,6 +6839,7 @@ window.__ModuleLoader__.load({
       const [routerCredInputs, setRouterCredInputs] = react.useState({});
       const [routerCredStatus, setRouterCredStatus] = react.useState({ live_providers_configured: 0, providers: {} });
       const [hoveredProviderId, setHoveredProviderId] = react.useState(null);
+      const [mapMode, setMapMode] = react.useState("world");
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -6115,44 +6994,92 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: t("2.5D 小人工坊 · REALWORLD ROUTER", "2.5D LIVING WORKSHOP · REALWORLD ROUTER"),
+          eyebrow: mapMode === "world"
+            ? t("2.5D 全球制造地图 · REALWORLD ROUTER", "2.5D GLOBAL ATLAS · REALWORLD ROUTER")
+            : t("2.5D 小人工坊 · REALWORLD ROUTER", "2.5D LIVING WORKSHOP · REALWORLD ROUTER"),
           title: t("AI 衍生具身制造沙盘", "Evolving AI Workshop & Router"),
           compact,
           right: h(
             "div",
-            { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
-            ...[
-              ["balanced", t("综合最优", "Balanced")],
-              ["cheapest", t("最低总价", "Cheapest")],
-              ["fastest", t("最快交付", "Fastest")],
-              ["local_first", t("本地优先", "Local")],
-            ].map(([sKey, sLbl]) =>
-              h(
-                "button",
-                {
-                  key: sKey,
-                  type: "button",
-                  className: "rwc-iso-btn",
-                  "data-rwc-router-strategy": sKey,
-                  onClick: () => setRouterStrategy(sKey),
-                  style: {
-                    padding: "2px 7px",
-                    borderRadius: "4px",
-                    border: `1px solid ${routerStrategy === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
-                    background: routerStrategy === sKey ? PALETTE.orangeBg : PALETTE.surface,
-                    color: routerStrategy === sKey ? PALETTE.ink : PALETTE.inkMuted,
-                    fontFamily: SANS,
-                    fontSize: "10px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  },
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            h(
+              "div",
+              {
+                style: {
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "3px",
+                  padding: "2px",
+                  borderRadius: "5px",
+                  background: PALETTE.canvas,
+                  border: `1px solid ${PALETTE.border}`,
                 },
-                sLbl
+              },
+              ...[
+                ["world", t("2.5D 世界地图", "2.5D World Map")],
+                ["workshop", t("2.5D 工坊沙盘", "2.5D Workshop")],
+              ].map(([mKey, mLbl]) =>
+                h(
+                  "button",
+                  {
+                    key: mKey,
+                    type: "button",
+                    className: "rwc-iso-btn",
+                    "data-rwc-map-mode": mKey,
+                    "aria-pressed": mapMode === mKey,
+                    onClick: () => setMapMode(mKey),
+                    style: {
+                      padding: "2px 8px",
+                      borderRadius: "4px",
+                      border: `1px solid ${mapMode === mKey ? PALETTE.greenBorder : "transparent"}`,
+                      background: mapMode === mKey ? PALETTE.greenBg : "transparent",
+                      color: mapMode === mKey ? PALETTE.ink : PALETTE.inkMuted,
+                      fontFamily: SANS,
+                      fontSize: "10px",
+                      fontWeight: mapMode === mKey ? 700 : 600,
+                      cursor: "pointer",
+                    },
+                  },
+                  mLbl
+                )
+              )
+            ),
+            h(
+              "div",
+              { style: { display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" } },
+              ...[
+                ["balanced", t("综合最优", "Balanced")],
+                ["cheapest", t("最低总价", "Cheapest")],
+                ["fastest", t("最快交付", "Fastest")],
+                ["local_first", t("本地优先", "Local")],
+              ].map(([sKey, sLbl]) =>
+                h(
+                  "button",
+                  {
+                    key: sKey,
+                    type: "button",
+                    className: "rwc-iso-btn",
+                    "data-rwc-router-strategy": sKey,
+                    onClick: () => setRouterStrategy(sKey),
+                    style: {
+                      padding: "2px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${routerStrategy === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                      background: routerStrategy === sKey ? PALETTE.orangeBg : PALETTE.surface,
+                      color: routerStrategy === sKey ? PALETTE.ink : PALETTE.inkMuted,
+                      fontFamily: SANS,
+                      fontSize: "10px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    },
+                  },
+                  sLbl
+                )
               )
             )
           ),
         },
-        // Visual-First 2.5D Living Little-Builder Router Stage (zero provider pill wall, zero duplicate cards!)
+        // Visual-First 2.5D Zoomable Global World Map (default) | 2.5D Living Little-Builder Workshop
         h(
           "div",
           {
@@ -6163,19 +7090,35 @@ window.__ModuleLoader__.load({
               gap: "8px",
             },
           },
-          h(IsometricRouterStage, {
-            providers: routerProviders,
-            strategy: routerStrategy,
-            routerRes,
-            routerBusy,
-            hoveredProviderId,
-            onHoverProvider: setHoveredProviderId,
-            onTriggerPresetId: presetId => {
-              const found = ROUTER_JOB_PRESETS.find(p => p.id === presetId);
-              if (found && routerBusy === null) void runRouterPreset(found);
-            },
-            compact,
-          }),
+          mapMode === "world"
+            ? h(WorldMapRouterStage, {
+                providers: routerProviders,
+                strategy: routerStrategy,
+                routerRes,
+                assemblyRes,
+                routerBusy,
+                assemblyBusy,
+                hoveredProviderId,
+                onHoverProvider: setHoveredProviderId,
+                onTriggerPresetId: presetId => {
+                  const found = ROUTER_JOB_PRESETS.find(p => p.id === presetId);
+                  if (found && routerBusy === null) void runRouterPreset(found);
+                },
+                compact,
+              })
+            : h(IsometricRouterStage, {
+                providers: routerProviders,
+                strategy: routerStrategy,
+                routerRes,
+                routerBusy,
+                hoveredProviderId,
+                onHoverProvider: setHoveredProviderId,
+                onTriggerPresetId: presetId => {
+                  const found = ROUTER_JOB_PRESETS.find(p => p.id === presetId);
+                  if (found && routerBusy === null) void runRouterPreset(found);
+                },
+                compact,
+              }),
           // Single streamlined action bar: 4 route presets + Build CAM Pack + API Keys
           h(
             "div",

@@ -56,6 +56,7 @@ export const RWC_PRINTER_CAMERA_SNAPSHOT_PATH = '/rwc/printer/camera/snapshot'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
 export const RWC_ASSET_ISO_CHARACTERS_PATH = '/rwc/assets/iso-characters.js'
+export const RWC_ASSET_ISO_WORLD_MAP_PATH = '/rwc/assets/iso-world-map.js'
 export const RWC_ASSET_STL_VIEWER_3D_PATH = '/rwc/assets/stl-viewer-3d.js'
 export const RWC_FAVICON_PATH = '/favicon.svg'
 export const RWC_FAVICON_DARK_PATH = '/favicon-dark.svg'
@@ -150,6 +151,13 @@ const BUNDLED_ASSETS = Object.freeze({
   }),
   [RWC_ASSET_ISO_CHARACTERS_PATH]: Object.freeze({
     filename: 'iso-characters.js',
+    dirs: [PLUGIN_ROOT_ASSETS_DIR, PLUGIN_ASSETS_DIR],
+    contentType: 'application/javascript; charset=utf-8',
+    cacheControl: 'no-store',
+    cacheInMemory: false,
+  }),
+  [RWC_ASSET_ISO_WORLD_MAP_PATH]: Object.freeze({
+    filename: 'iso-world-map.js',
     dirs: [PLUGIN_ROOT_ASSETS_DIR, PLUGIN_ASSETS_DIR],
     contentType: 'application/javascript; charset=utf-8',
     cacheControl: 'no-store',
@@ -424,10 +432,122 @@ function resolveFitCouponStl(config) {
   return ''
 }
 
-const PHYSICAL_ARTIFACT_IDS = Object.freeze(['node0_enclosure', 'dovetail_block'])
+const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
+  node0_cnc_bracket: Object.freeze({
+    group: 'node0_cnc_bracket',
+    compilerRel: 'hardware/node-0/compile_node0_bracket.py',
+    specRel: null,
+    filename: 'rwc_node0_cnc_bracket.stl',
+    display_name: 'Node-0 CNC Bracket',
+    display_name_zh: 'Node-0 6061 支架',
+    node_id: 'RWC-NODE-0',
+    extraArgs: ['--json'],
+  }),
+  fab0_corner_gusset_2020: Object.freeze({
+    group: 'fab0_parts',
+    compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
+    specRel: 'hardware/fab-0/fab0_spec.json',
+    filename: 'fab0_corner_gusset_2020.stl',
+    display_name: 'Fab-0 2020 Corner Gusset',
+    display_name_zh: 'Fab-0 2020 角撑',
+    node_id: 'RWC-FAB-0',
+  }),
+  fab0_xy_motor_mount: Object.freeze({
+    group: 'fab0_parts',
+    compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
+    specRel: 'hardware/fab-0/fab0_spec.json',
+    filename: 'fab0_xy_motor_mount.stl',
+    display_name: 'Fab-0 XY Motor Mount',
+    display_name_zh: 'Fab-0 XY 电机座',
+    node_id: 'RWC-FAB-0',
+  }),
+  fab0_mgn12_carriage: Object.freeze({
+    group: 'fab0_parts',
+    compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
+    specRel: 'hardware/fab-0/fab0_spec.json',
+    filename: 'fab0_mgn12_carriage.stl',
+    display_name: 'Fab-0 MGN12 Carriage',
+    display_name_zh: 'Fab-0 MGN12 滑块座',
+    node_id: 'RWC-FAB-0',
+  }),
+  fab0_spool_arm: Object.freeze({
+    group: 'fab0_parts',
+    compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
+    specRel: 'hardware/fab-0/fab0_spec.json',
+    filename: 'fab0_spool_arm.stl',
+    display_name: 'Fab-0 Spool Arm',
+    display_name_zh: 'Fab-0 料盘悬臂',
+    node_id: 'RWC-FAB-0',
+  }),
+  filament0_bottle_cutter_jig: Object.freeze({
+    group: 'filament0_parts',
+    compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
+    specRel: 'hardware/filament-0/filament0_spec.json',
+    filename: 'filament0_bottle_cutter_jig.stl',
+    display_name: 'Filament-0 Bottle Cutter Jig',
+    display_name_zh: '拉丝机切瓶治具',
+    node_id: 'RWC-FILAMENT-0',
+  }),
+  filament0_nozzle_block_mount: Object.freeze({
+    group: 'filament0_parts',
+    compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
+    specRel: 'hardware/filament-0/filament0_spec.json',
+    filename: 'filament0_nozzle_block_mount.stl',
+    display_name: 'Filament-0 Nozzle Mount',
+    display_name_zh: '拉丝机喷嘴座',
+    node_id: 'RWC-FILAMENT-0',
+  }),
+  filament0_diameter_sensor_housing: Object.freeze({
+    group: 'filament0_parts',
+    compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
+    specRel: 'hardware/filament-0/filament0_spec.json',
+    filename: 'filament0_diameter_sensor_housing.stl',
+    display_name: 'Filament-0 Diameter Sensor',
+    display_name_zh: '拉丝机线径传感器壳',
+    node_id: 'RWC-FILAMENT-0',
+  }),
+  filament0_spool_winder_hub: Object.freeze({
+    group: 'filament0_parts',
+    compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
+    specRel: 'hardware/filament-0/filament0_spec.json',
+    filename: 'filament0_spool_winder_hub.stl',
+    display_name: 'Filament-0 Spool Winder Hub',
+    display_name_zh: '拉丝机收卷轮毂',
+    node_id: 'RWC-FILAMENT-0',
+  }),
+})
+
+const PHYSICAL_ARTIFACT_IDS = Object.freeze([
+  'node0_enclosure',
+  'dovetail_block',
+  ...Object.keys(AUTO_DISCOVERED_STL_SPECS),
+])
 const PHYSICAL_ARTIFACT_ALLOWLIST = new Set(PHYSICAL_ARTIFACT_IDS)
 const ORGAN_COMPILER_ALLOWED_STLS = new Set(['so101_wrist_dock.stl', 'so101_fit_coupon.stl'])
 const MAX_PHYSICAL_STL_BYTES = 16 * 1024 * 1024
+
+function resolveHardwareScript(config, relativePath) {
+  if (typeof relativePath !== 'string' || !relativePath || relativePath.includes('..') || path.isAbsolute(relativePath)) {
+    return ''
+  }
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), `../../${relativePath}`))
+  }
+  candidates.push(path.resolve(process.cwd(), relativePath))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, `../../../../${relativePath}`))
+  for (const c of candidates) {
+    if (!existsSync(c)) continue
+    try {
+      const lst = lstatSync(c)
+      if (!lst.isSymbolicLink() && lst.isFile()) return c
+    } catch {
+      // Skip unreadable candidate
+    }
+  }
+  return ''
+}
 
 function resolveOrganCompilerStl(config, filename) {
   if (!ORGAN_COMPILER_ALLOWED_STLS.has(filename)) return ''
@@ -5062,6 +5182,118 @@ export function apply(ctx, config = {}) {
         return entry
       }
 
+      if (Object.prototype.hasOwnProperty.call(AUTO_DISCOVERED_STL_SPECS, artifactId)) {
+        const spec = AUTO_DISCOVERED_STL_SPECS[artifactId]
+        const compiler = resolveHardwareScript(config, spec.compilerRel)
+        if (!compiler) return null
+
+        let compMtime = '0'
+        try { compMtime = String(statSync(compiler).mtimeMs) } catch {}
+        let specMtime = 'none'
+        if (spec.specRel) {
+          const specFile = resolveHardwareScript(config, spec.specRel)
+          if (specFile) {
+            try { specMtime = String(statSync(specFile).mtimeMs) } catch {}
+          }
+        }
+        const batchCacheKey = `${spec.group}:${compMtime}:${specMtime}`
+        const cached = physicalArtifactCache.get(artifactId)
+        if (cached && cached.cacheKey === batchCacheKey) return cached
+
+        const cacheRoot = ensurePhysicalCacheDir()
+        const outDir = path.join(cacheRoot, spec.group)
+        mkdirSync(outDir, { recursive: true, mode: 0o700 })
+
+        // Compile the group once if the output STL is absent or compiler/spec mtime changed.
+        const groupMarkerKey = `__group_compiled__:${spec.group}`
+        if (physicalArtifactCache.get(groupMarkerKey) !== batchCacheKey) {
+          const compileArgs = ['-B', compiler, '--out-dir', outDir]
+          if (Array.isArray(spec.extraArgs)) compileArgs.push(...spec.extraArgs)
+          let batchReport = null
+          try {
+            const out = execFileSync('python3', compileArgs, {
+              encoding: 'utf8',
+              timeout: 25000,
+              maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            }).trim()
+            batchReport = safeParseJson(out)
+          } catch {
+            return null
+          }
+
+          const generatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+          const reportItems = Array.isArray(batchReport?.artifacts)
+            ? batchReport.artifacts
+            : (Array.isArray(batchReport?.parts) ? batchReport.parts : [])
+
+          for (const [candidateId, candidateSpec] of Object.entries(AUTO_DISCOVERED_STL_SPECS)) {
+            if (candidateSpec.group !== spec.group) continue
+            const stlPath = path.join(outDir, candidateSpec.filename)
+            if (!existsSync(stlPath)) continue
+            let lst
+            try {
+              lst = lstatSync(stlPath)
+            } catch {
+              continue
+            }
+            if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_PHYSICAL_STL_BYTES) continue
+            const bytes = readFileSync(stlPath)
+            const meta = inspectBinaryStlMetadata(bytes)
+            if (!meta) continue
+
+            const matchedItem = reportItems.find(
+              (item) => item && (item.filename === candidateSpec.filename || item.artifact_id === candidateId)
+            )
+            const volumeCm3 = typeof matchedItem?.volume_cm3 === 'number' && matchedItem.volume_cm3 > 0
+              ? matchedItem.volume_cm3
+              : (typeof batchReport?.mesh?.volume_cm3 === 'number' && batchReport.mesh.volume_cm3 > 0
+                ? batchReport.mesh.volume_cm3
+                : null)
+            const watertight = typeof matchedItem?.watertight === 'boolean'
+              ? matchedItem.watertight
+              : (typeof batchReport?.mesh?.watertight === 'boolean' ? batchReport.mesh.watertight : true)
+
+            physicalArtifactCache.set(candidateId, {
+              cacheKey: batchCacheKey,
+              bytes,
+              metadata: {
+                schema: 'rwap.physical_artifact.v1',
+                artifact_id: candidateId,
+                display_name: candidateSpec.display_name,
+                display_name_zh: candidateSpec.display_name_zh,
+                representation_class: 'physical_truth',
+                is_non_physical_metaphor: false,
+                truth_layer: 'stl_3d_cad',
+                verification_state: 'DESIGN_CAD',
+                sha256: meta.sha256,
+                bounds_mm: meta.bounds_mm,
+                triangle_count: meta.triangle_count,
+                vertex_count: meta.triangle_count * 3,
+                watertight,
+                ...(volumeCm3 !== null ? { volume_cm3: volumeCm3 } : {}),
+                bytes: meta.bytes,
+                filename: candidateSpec.filename,
+                content_type: 'model/stl',
+                stl_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(candidateId)}`,
+                download_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(candidateId)}`,
+                provenance: {
+                  source: candidateSpec.compilerRel,
+                  generated_at: generatedAt,
+                  node_id: candidateSpec.node_id,
+                  calibration_applied: false,
+                  work_order_id: null,
+                  metrology_evidence_sha256: null,
+                },
+              },
+            })
+          }
+          physicalArtifactCache.set(groupMarkerKey, batchCacheKey)
+        }
+        const populated = physicalArtifactCache.get(artifactId)
+        return populated && populated.cacheKey === batchCacheKey ? populated : null
+      }
+
       return null
     }
 
@@ -5118,7 +5350,7 @@ export function apply(ctx, config = {}) {
             const parsedUrl = new URL(req.url ?? RWC_PHYSICAL_ARTIFACT_STL_PATH, 'http://localhost')
             const id = (parsedUrl.searchParams.get('id') || '').trim()
             if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(id)) {
-              sendJson(res, 400, { ok: false, code: 'invalid-artifact-id', message: 'id must be node0_enclosure or dovetail_block' }, isHead)
+              sendJson(res, 400, { ok: false, code: 'invalid-artifact-id', message: 'unsupported physical artifact id' }, isHead)
               return
             }
             const entry = resolvePhysicalArtifactEntry(id)

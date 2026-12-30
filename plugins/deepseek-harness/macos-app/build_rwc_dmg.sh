@@ -4,7 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-VERSION="${RWC_APP_VERSION:-0.3.0}"
+VERSION="${RWC_VERSION:-0.4.0}"
 ARCH="$(uname -m)"
 OUT_DIR="${1:-$REPO_ROOT/dist}"
 DMG_NAME="RWC-${VERSION}-macos-${ARCH}.dmg"
