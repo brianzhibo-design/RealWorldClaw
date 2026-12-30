@@ -6,8 +6,9 @@ Plugs into existing harnesses (.agents/skills, AGENTS.md, MCP, OS schedulers):
   pulse             : zero-LLM-token read-only self-driving wakeup decision engine
   lineage           : read-only identity continuity fingerprint (M0 + instance_id)
   compile           : <3000-char event-relevant context (M0 redlines + M2 constraints unclipped)
-  query-memory      : read-only hierarchical M2 search & relevance ranking
-  append-memory     : provenance-gated M2 writes & atomic supersession chains
+  query-memory      : read-only BM25 TF-IDF + recency + kind-boost M2 search & ranking
+  append-memory     : provenance-gated M2 writes with tamper-evident SHA-256 hash chain
+  verify-chain      : read-only cryptographic verification of M2 PROVEN_MEMORY.jsonl hash chain
   patch-state       : validated-before-write M1 updates with protected-field locks
   check-guard       : strict action enum, exact-Decimal reserve/commit budgets,
                       whitelist/freshness device safety & 2-round stagnation lock
@@ -24,6 +25,7 @@ import datetime as dt
 from decimal import Decimal, InvalidOperation
 import fcntl
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -47,6 +49,11 @@ MAX_MONEY_USD = Decimal("1000000000000000")  # 1e15 USD sanity ceiling
 MIN_QUERY_LIMIT = 1
 MAX_QUERY_LIMIT = 100
 DEFAULT_QUERY_LIMIT = 8
+BM25_K1 = 1.5
+BM25_B = 0.75
+RECENCY_HALF_LIFE_DAYS = 30.0
+MEMORY_CHAIN_GENESIS = "GENESIS"
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 VALID_KINDS = frozenset({"fact", "constraint", "pitfall", "decision", "acceptance"})
 KIND_WEIGHTS: dict[str, float] = {
     "constraint": 3.0,
@@ -539,25 +546,125 @@ def active_proven_memory(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in records if r["status"] == "active" and r["superseded_by"] is None]
 
 
-def _tokenize_query_text(text: str) -> set[str]:
-    """Extract deterministic lowercase ASCII compound/sub-tokens and CJK characters."""
+def compute_memory_entry_hash(entry: dict[str, Any]) -> str:
+    """Compute canonical SHA-256 hex digest of an M2 memory entry excluding `entry_hash`."""
+    payload = {k: v for k, v in entry.items() if k != "entry_hash"}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def verify_memory_chain(runtime_dir: pathlib.Path | str) -> dict[str, Any]:
+    """Verify the tamper-evident SHA-256 hash chain in M2 PROVEN_MEMORY.jsonl (read-only).
+
+    Backward-compatible with legacy unchained prefix entries; flags any mutated chained entry,
+    broken prev_hash link, reordered/deleted chained entry, malformed JSON/chain metadata,
+    or unchained entry inserted after chained entries begin.
+    """
+    root = pathlib.Path(runtime_dir)
+    _require_existing_root(root)
+    with _runtime_lock(root, exclusive=False):
+        path = root / "PROVEN_MEMORY.jsonl"
+        _assert_safe_path(root, path)
+        if not path.exists():
+            return {
+                "ok": True,
+                "total_entries": 0,
+                "chained_entries": 0,
+                "legacy_entries": 0,
+                "broken_indices": [],
+                "head_hash": None,
+            }
+        try:
+            raw_text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            raise SoulError("INVALID_MEMORY", f"Failed reading PROVEN_MEMORY.jsonl: {exc}") from exc
+
+        total_entries = 0
+        chained_entries = 0
+        legacy_entries = 0
+        broken_indices: list[int] = []
+        seen_chained = False
+        expected_prev = MEMORY_CHAIN_GENESIS
+        last_valid_hash: str | None = None
+
+        for line_no, line in enumerate(raw_text.split("\n"), 1):
+            if not line.strip():
+                continue
+            idx = total_entries
+            total_entries += 1
+            try:
+                rec = _loads_strict(line, f"PROVEN_MEMORY.jsonl:{line_no}")
+            except SoulError:
+                seen_chained = True
+                broken_indices.append(idx)
+                expected_prev = ""
+                continue
+            if not isinstance(rec, dict):
+                seen_chained = True
+                broken_indices.append(idx)
+                expected_prev = ""
+                continue
+
+            has_prev = "prev_hash" in rec
+            has_entry = "entry_hash" in rec
+            if not has_prev and not has_entry:
+                if not seen_chained:
+                    legacy_entries += 1
+                else:
+                    # Unchained entry after chained entries indicates hash stripping or injection
+                    broken_indices.append(idx)
+                    expected_prev = ""
+                continue
+
+            seen_chained = True
+            chained_entries += 1
+            prev_val = rec.get("prev_hash")
+            entry_val = rec.get("entry_hash")
+            prev_ok = isinstance(prev_val, str) and hmac.compare_digest(prev_val, expected_prev)
+            entry_fmt_ok = isinstance(entry_val, str) and bool(_SHA256_HEX_RE.fullmatch(entry_val))
+            computed_hash = compute_memory_entry_hash(rec)
+            hash_ok = entry_fmt_ok and hmac.compare_digest(entry_val, computed_hash)
+            if not (prev_ok and hash_ok):
+                broken_indices.append(idx)
+            else:
+                last_valid_hash = entry_val
+            expected_prev = entry_val if entry_fmt_ok else ""
+
+        ok = len(broken_indices) == 0
+        return {
+            "ok": ok,
+            "total_entries": total_entries,
+            "chained_entries": chained_entries,
+            "legacy_entries": legacy_entries,
+            "broken_indices": broken_indices,
+            "head_hash": last_valid_hash if (ok and chained_entries > 0) else None,
+        }
+
+
+def _tokenize_terms(text: str) -> list[str]:
+    """Extract deterministic lowercase ASCII compound/sub-tokens and CJK characters preserving multiplicity."""
     raw = text.lower()
-    tokens: set[str] = set()
-    fallback: set[str] = set()
+    tokens: list[str] = []
+    fallback: list[str] = []
     for tok in _COMPOUND_TOKEN_RE.findall(raw):
         if len(tok) == 1 and "\u4e00" <= tok <= "\u9fff":
-            tokens.add(tok)
-            fallback.add(tok)
+            tokens.append(tok)
+            fallback.append(tok)
             continue
-        fallback.add(tok)
+        fallback.append(tok)
         if len(tok) >= 2 and tok not in _QUERY_STOPWORDS:
-            tokens.add(tok)
+            tokens.append(tok)
         if any(sep in tok for sep in (".", "_", "-")) and not _ATOMIC_ID_RE.fullmatch(tok):
             for sub in _SUBTOKEN_RE.findall(tok):
-                fallback.add(sub)
+                fallback.append(sub)
                 if len(sub) >= 2 and sub not in _QUERY_STOPWORDS:
-                    tokens.add(sub)
+                    tokens.append(sub)
     return tokens if tokens else fallback
+
+
+def _tokenize_query_text(text: str) -> set[str]:
+    """Extract deterministic lowercase ASCII compound/sub-tokens and CJK characters."""
+    return set(_tokenize_terms(text))
 
 
 def _normalize_query_tags(tags: Any) -> list[str]:
@@ -585,8 +692,60 @@ def _normalize_query_tags(tags: Any) -> list[str]:
 
 
 def _memory_recency_bonus(rec_ts: dt.datetime, max_ts: dt.datetime) -> float:
+    """Exponential half-life recency decay in (0, 1.0]."""
     age_days = max(0.0, (max_ts - rec_ts).total_seconds() / 86400.0)
-    return round(1.0 / (1.0 + age_days / 30.0), 4)
+    return round(math.exp(-math.log(2.0) * age_days / RECENCY_HALF_LIFE_DAYS), 4)
+
+
+def _build_bm25_index(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Precompute field-weighted BM25 TF-IDF corpus statistics for M2 records."""
+    docs: dict[str, dict[str, Any]] = {}
+    df: dict[str, int] = {}
+    total_dl = 0
+
+    for rec in records:
+        rec_tags = [
+            t.strip().lower()
+            for t in (rec.get("tags") or [])
+            if isinstance(t, str) and t.strip()
+        ]
+        id_terms = _tokenize_terms(str(rec.get("id") or ""))
+        claim_terms = _tokenize_terms(str(rec.get("claim") or ""))
+        ev_terms = _tokenize_terms(str(rec.get("evidence") or ""))
+        tag_terms: list[str] = []
+        for t in rec_tags:
+            tag_terms.append(t)
+            for sub in _tokenize_terms(t):
+                if sub != t:
+                    tag_terms.append(sub)
+
+        tf_w: dict[str, float] = {}
+        for tok in claim_terms:
+            tf_w[tok] = tf_w.get(tok, 0.0) + 3.0
+        for tok in tag_terms:
+            tf_w[tok] = tf_w.get(tok, 0.0) + 3.5
+        for tok in id_terms:
+            tf_w[tok] = tf_w.get(tok, 0.0) + 2.5
+        for tok in ev_terms:
+            tf_w[tok] = tf_w.get(tok, 0.0) + 1.2
+
+        dl = max(1, len(claim_terms) + len(tag_terms) + len(id_terms) + len(ev_terms))
+        total_dl += dl
+        for tok in tf_w:
+            df[tok] = df.get(tok, 0) + 1
+        docs[rec["id"]] = {
+            "tf_w": tf_w,
+            "dl": dl,
+            "rec_tags": set(rec_tags),
+        }
+
+    n = len(records)
+    avgdl = max(1.0, total_dl / max(1, n))
+    idf = {
+        tok: math.log(1.0 + (n - df_t + 0.5) / (df_t + 0.5))
+        for tok, df_t in df.items()
+    }
+    return {"n": n, "avgdl": avgdl, "idf": idf, "docs": docs}
 
 
 def _record_relevance_detail(
@@ -595,43 +754,39 @@ def _record_relevance_detail(
     query_clean: str = "",
     q_tokens: set[str] | None = None,
     req_tags: set[str] | None = None,
+    bm25_index: dict[str, Any] | None = None,
 ) -> tuple[float, float, list[str], list[str]]:
-    """Return (query_score, tag_score, matched_tokens, matched_tags) for an M2 record."""
-    rec_tags = {
-        t.strip().lower()
-        for t in (rec.get("tags") or [])
-        if isinstance(t, str) and t.strip()
-    }
+    """Return (query_score, tag_score, matched_tokens, matched_tags) using field-weighted BM25 TF-IDF."""
+    idx = bm25_index if bm25_index is not None else _build_bm25_index([rec])
+    doc = idx["docs"].get(rec["id"])
+    if doc is None:
+        idx = _build_bm25_index([rec])
+        doc = idx["docs"][rec["id"]]
+    rec_tags: set[str] = doc["rec_tags"]
     q_score = 0.0
     matched_tokens: set[str] = set()
     matched_tags: set[str] = set()
 
     if query_clean:
         qt = q_tokens if q_tokens is not None else _tokenize_query_text(query_clean)
-        id_tokens = _tokenize_query_text(str(rec.get("id") or ""))
-        claim_tokens = _tokenize_query_text(str(rec.get("claim") or ""))
-        ev_tokens = _tokenize_query_text(str(rec.get("evidence") or ""))
-        tag_tokens: set[str] = set(rec_tags)
-        for t in rec_tags:
-            tag_tokens.update(_tokenize_query_text(t))
         if qt:
-            claim_hits = qt & claim_tokens
-            tag_hits = qt & tag_tokens
-            id_hits = qt & id_tokens
-            ev_hits = qt & ev_tokens
-            covered = claim_hits | tag_hits | id_hits | ev_hits
-            matched_tokens.update(covered)
+            tf_w: dict[str, float] = doc["tf_w"]
+            dl_norm = BM25_K1 * (1.0 - BM25_B + BM25_B * (doc["dl"] / idx["avgdl"]))
+            idf_map: dict[str, float] = idx["idf"]
+            default_idf = math.log(1.0 + (idx["n"] + 0.5) / 0.5)
+            bm25_sum = 0.0
+            for tok in qt:
+                tf = tf_w.get(tok, 0.0)
+                if tf > 0.0:
+                    matched_tokens.add(tok)
+                    idf = idf_map.get(tok, default_idf)
+                    bm25_sum += idf * ((tf * (BM25_K1 + 1.0)) / (tf + dl_norm))
             for t in rec_tags:
                 if t in qt or (_tokenize_query_text(t) & qt):
                     matched_tags.add(t)
-            coverage = len(covered) / len(qt)
-            q_score += (
-                len(claim_hits) * 3.0
-                + len(tag_hits) * 3.5
-                + len(id_hits) * 2.5
-                + len(ev_hits) * 1.2
-                + coverage * 4.0
-            )
+            if matched_tokens:
+                coverage = len(matched_tokens) / len(qt)
+                q_score += bm25_sum * 2.5 + coverage * 2.0
         q_norm = query_clean.lower()
         claim_lc = str(rec.get("claim") or "").lower()
         id_lc = str(rec.get("id") or "").lower()
@@ -708,6 +863,7 @@ def _query_memory_unlocked(
     q_tokens = _tokenize_query_text(query_str) if query_str else set()
 
     candidates = records if inc_sup else active_records
+    bm25_index = _build_bm25_index(candidates)
     scored: list[tuple[float, bool, float, str, dict[str, Any]]] = []
     for rec in candidates:
         if norm_kind is not None and rec["kind"] != norm_kind:
@@ -717,6 +873,7 @@ def _query_memory_unlocked(
             query_clean=query_str,
             q_tokens=q_tokens,
             req_tags=req_tags if req_tags else None,
+            bm25_index=bm25_index,
         )
         if req_tags and t_score <= 0.0:
             continue
@@ -814,24 +971,46 @@ def append_memory(
         if supersedes is not None:
             if supersedes == mem_id:
                 raise SoulError("INVALID_SUPERSESSION", "Record cannot supersede itself")
-            target = next((r for r in records if r["id"] == supersedes), None)
-            if target is None:
+            target_idx = next((i for i, r in enumerate(records) if r["id"] == supersedes), None)
+            if target_idx is None:
                 raise SoulError("SUPERSESSION_TARGET_MISSING", f"Unknown id: {supersedes}")
+            target = records[target_idx]
             if target["status"] != "active" or target["superseded_by"] is not None:
                 raise SoulError("ALREADY_SUPERSEDED", f"Record '{supersedes}' is not active")
             if target["kind"] in PROTECTED_MEM_KINDS and kind != target["kind"]:
                 raise SoulError("CROSS_KIND_SUPERSESSION_DENIED", f"'{kind}' cannot supersede protected '{target['kind']}' record '{supersedes}'")
             target["status"], target["superseded_by"] = "superseded", mem_id
+            # Preserve tamper-evident hash chain continuity if superseded target is chained
+            if "entry_hash" in target or "prev_hash" in target:
+                prior_hash = MEMORY_CHAIN_GENESIS
+                if target_idx > 0:
+                    prior_rec = records[target_idx - 1]
+                    prior_val = prior_rec.get("entry_hash")
+                    if isinstance(prior_val, str) and _SHA256_HEX_RE.fullmatch(prior_val):
+                        prior_hash = prior_val
+                for rec_i in records[target_idx:]:
+                    if "entry_hash" in rec_i or "prev_hash" in rec_i:
+                        rec_i["prev_hash"] = prior_hash
+                        rec_i["entry_hash"] = compute_memory_entry_hash(rec_i)
+                        prior_hash = rec_i["entry_hash"]
 
-        entry = {
+        prev_hash = MEMORY_CHAIN_GENESIS
+        if records:
+            last_hash = records[-1].get("entry_hash")
+            if isinstance(last_hash, str) and _SHA256_HEX_RE.fullmatch(last_hash):
+                prev_hash = last_hash
+
+        entry: dict[str, Any] = {
             "id": mem_id, "kind": kind, "claim": cleaned_claim, "evidence": cleaned_ev,
             "verified_at": ts_str, "status": "active", "superseded_by": None, "tags": clean_tags,
+            "prev_hash": prev_hash,
         }
+        entry["entry_hash"] = compute_memory_entry_hash(entry)
         records.append(entry)
         op_id, ts = secrets.token_hex(6), utc_now()
         _append_cold_log(root, "state_audit.jsonl", {"ts": ts, "op_id": op_id, "phase": "INTENT", "event": "MEMORY_APPEND", "id": mem_id, "kind": kind, "supersedes": supersedes})
         _atomic_write(root, root / "PROVEN_MEMORY.jsonl", "".join(json.dumps(r, ensure_ascii=False, allow_nan=False) + "\n" for r in records))
-        _append_cold_log(root, "state_audit.jsonl", {"ts": utc_now(), "op_id": op_id, "phase": "COMMITTED", "event": "MEMORY_APPEND", "id": mem_id})
+        _append_cold_log(root, "state_audit.jsonl", {"ts": utc_now(), "op_id": op_id, "phase": "COMMITTED", "event": "MEMORY_APPEND", "id": mem_id, "prev_hash": prev_hash, "entry_hash": entry["entry_hash"]})
         return entry
 
 
@@ -1148,6 +1327,7 @@ def _compile_context_unlocked(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: 
     if others:
         parsed_ts = {r["id"]: _parse_iso_ts(r["verified_at"], f"record {r['id']} verified_at") for r in others}
         max_ts = max(parsed_ts.values())
+        others_bm25 = _build_bm25_index(others)
         event_query = _EVENT_PRIORITY_PREFIX_RE.sub("", clean_event).strip()
         event_tokens = _tokenize_query_text(event_query) if event_query else set()
         wo_tokens_text = " ".join(_sanitize_inline(wo["id"]) for wo in open_wos)
@@ -1156,12 +1336,18 @@ def _compile_context_unlocked(root: pathlib.Path, *, event: str = "P2_GOAL_GAP: 
         goal_tag_set = set(_normalize_query_tags(open_goal_tags))
 
         def _compile_rank_key(rec: dict[str, Any]) -> tuple[float, float, str]:
-            ev_q, _, _, _ = _record_relevance_detail(rec, query_clean=event_query, q_tokens=event_tokens)
+            ev_q, _, _, _ = _record_relevance_detail(
+                rec,
+                query_clean=event_query,
+                q_tokens=event_tokens,
+                bm25_index=others_bm25,
+            )
             g_q, g_t, _, _ = _record_relevance_detail(
                 rec,
                 query_clean=goal_query,
                 q_tokens=goal_tokens,
                 req_tags=goal_tag_set if goal_tag_set else None,
+                bm25_index=others_bm25,
             )
             rec_ts = parsed_ts[rec["id"]]
             recency = _memory_recency_bonus(rec_ts, max_ts)
@@ -2252,6 +2438,7 @@ def _build_parser() -> _SoulArgumentParser:
             (("--include-superseded",), {"action": "store_true"}),
         ],
         "append-memory": [opt_root, (("--id",), {"required": True, "dest": "mem_id"}), (("--claim",), {"required": True}), (("--evidence",), {"required": True}), (("--kind",), {"default": "fact"}), (("--tags",), {"default": ""}), (("--supersedes",), {"default": None})],
+        "verify-chain": [opt_root],
         "patch-state": [opt_root, (("--path",), {"default": None}), (("--value-json",), {"default": None}), (("--goal",), {"default": None}), (("--subgoal",), {"default": None}), (("--status",), {"default": None}), (("--evidence",), {"default": None})],
         "check-guard": [opt_root, (("--action",), {"default": "read"}), (("--cost",), {"default": "0"}), (("--nozzle-temp",), {"type": float, "default": None}), (("--bed-temp",), {"type": float, "default": None}), (("--record-step",), {"action": "store_true"}), (("--failed",), {"action": "store_true"}), (("--reserve-tx",), {"default": None}), (("--commit-tx",), {"default": None}), (("--release-tx",), {"default": None})],
         "resolve-review": [opt_root, (("--reviewer",), {"required": True}), (("--escalation-id",), {"required": True}), (("--report-file",), {"type": pathlib.Path, "required": True})],
@@ -2297,6 +2484,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.cmd == "append-memory":
             tags = [t.strip() for t in args.tags.split(",") if t.strip()]
             print(json.dumps(append_memory(_resolve_root(args.root), mem_id=args.mem_id, claim=args.claim, evidence=args.evidence, kind=args.kind, tags=tags, supersedes=args.supersedes), ensure_ascii=False))
+        elif args.cmd == "verify-chain":
+            res = verify_memory_chain(_resolve_root(args.root))
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("ok") else 2
         elif args.cmd == "patch-state":
             has_path, has_goal = args.path is not None, args.goal is not None or args.status is not None or args.subgoal is not None
             if has_path and has_goal:

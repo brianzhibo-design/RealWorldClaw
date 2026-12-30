@@ -11,21 +11,28 @@ the AI developer workstation or cloud Harness) without cloud lock-in:
     - estop     : requested/confirmed latch status, reason, timestamp
 
 Security & Safety Invariants:
-  - Read-only telemetry relay + fail-safe `POST /uns/estop` ONLY (never starts prints
+  - Read-only telemetry relay + fail-safe `POST /uns/estop` / `POST /v1/estop` ONLY (never starts prints
     or heats nozzles).
-  - Constant-time Bearer token auth (`RWC_EDGE_TOKEN` / `--token`, non-empty) on all
-    `/uns/*` endpoints; refuses non-loopback bind without a strong explicit token.
+  - Constant-time Bearer token auth (`RWC_EDGE_TOKEN` / `--token`, non-empty) OR constant-time
+    RWUP v1 HMAC-SHA256 request signing (`X-RWC-Timestamp` + `X-RWC-Signature: sha256=<hex>`,
+    300s replay window) on all `/uns/*` and `/v1/*` endpoints; refuses non-loopback bind without
+    a strong explicit token.
+  - Bounded in-memory telemetry ring buffer (`max_events=512`, `GET /v1/history`) and live
+    Server-Sent Events (`GET /v1/stream`) with finite `max_events` & `timeout_s` controls.
   - No-redirect HTTP client with bounded reads & camera SHA-256 verification.
   - Pure Python stdlib (zero third-party runtime dependencies).
 """
 from __future__ import annotations
 
 import argparse
+from collections import deque
+import copy
 import datetime as dt
 import hashlib
 import hmac
 import http.server
 import json
+import math
 import os
 import pathlib
 import re
@@ -52,6 +59,14 @@ MAX_CAMERA_BYTES = 8 * 1024 * 1024
 MAX_POST_BYTES = 16 * 1024
 MAX_CLIENT_RESPONSE_BYTES = 8 * 1024 * 1024
 MIN_REMOTE_TOKEN_LEN = 24
+DEFAULT_HISTORY_MAX_EVENTS = 512
+DEFAULT_SSE_TIMEOUT_S = 30.0
+MAX_SSE_TIMEOUT_S = 3600.0
+MAX_SSE_EVENTS = 10000
+HMAC_REPLAY_WINDOW_S = 300.0
+HMAC_SIGNATURE_PREFIX = "sha256="
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_EPOCH_TS_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
 # Minimal valid 1x1 JPEG bytes for offline simulation camera tests
 SIM_JPEG_BYTES = bytes(
@@ -94,6 +109,83 @@ def validate_segment(raw: str, *, field: str) -> str:
     if not SAFE_SEGMENT_RE.match(val):
         raise ValueError(f"{field} must match [a-z0-9][a-z0-9_-]{{0,31}}, got {raw!r}")
     return val
+
+
+def compute_hmac_signature(
+    secret: str | bytes,
+    *,
+    method: str,
+    path: str,
+    timestamp: str | int | float,
+    body: bytes = b"",
+) -> str:
+    """Compute canonical RWUP v1 HMAC-SHA256 signature (`sha256=<hex>`)."""
+    key_bytes = secret.encode("utf-8") if isinstance(secret, str) else bytes(secret)
+    if not key_bytes:
+        raise ValueError("HMAC secret must be non-empty")
+    ts_str = str(timestamp).strip()
+    if not ts_str:
+        raise ValueError("HMAC timestamp must be non-empty")
+    body_sha256 = hashlib.sha256(body).hexdigest()
+    canonical = f"{method.upper()}\n{path}\n{ts_str}\n{body_sha256}".encode("utf-8")
+    digest = hmac.new(key_bytes, canonical, hashlib.sha256).hexdigest()
+    return f"{HMAC_SIGNATURE_PREFIX}{digest}"
+
+
+def build_hmac_headers(
+    secret: str | bytes,
+    *,
+    method: str,
+    path: str,
+    body: bytes = b"",
+    timestamp: int | None = None,
+) -> dict[str, str]:
+    """Build `X-RWC-Timestamp` and `X-RWC-Signature` headers for an RWUP v1 request."""
+    ts_str = str(int(time.time()) if timestamp is None else int(timestamp))
+    sig = compute_hmac_signature(secret, method=method, path=path, timestamp=ts_str, body=body)
+    return {
+        "X-RWC-Timestamp": ts_str,
+        "X-RWC-Signature": sig,
+    }
+
+
+def verify_hmac_signature(
+    secret: str | bytes,
+    *,
+    method: str,
+    path: str,
+    timestamp_hdr: str | None,
+    signature_hdr: str | None,
+    body: bytes = b"",
+    now_ts: float | None = None,
+    replay_window_s: float = HMAC_REPLAY_WINDOW_S,
+) -> tuple[bool, str, str]:
+    """Constant-time verification of RWUP v1 HMAC-SHA256 headers with replay-window enforcement."""
+    ts_raw = str(timestamp_hdr or "").strip()
+    sig_raw = str(signature_hdr or "").strip()
+    if not ts_raw or not sig_raw:
+        return False, "HMAC_AUTH_INCOMPLETE", "Both X-RWC-Timestamp and X-RWC-Signature headers are required"
+    if not _EPOCH_TS_RE.match(ts_raw):
+        return False, "HMAC_INVALID_TIMESTAMP", "X-RWC-Timestamp must be a finite Unix epoch number"
+    try:
+        req_ts = float(ts_raw)
+    except ValueError:
+        return False, "HMAC_INVALID_TIMESTAMP", "X-RWC-Timestamp must be a finite Unix epoch number"
+    if math.isnan(req_ts) or math.isinf(req_ts):
+        return False, "HMAC_INVALID_TIMESTAMP", "X-RWC-Timestamp must be a finite Unix epoch number"
+    cur_ts = time.time() if now_ts is None else float(now_ts)
+    if abs(cur_ts - req_ts) > float(replay_window_s):
+        return False, "HMAC_TIMESTAMP_EXPIRED", f"X-RWC-Timestamp outside {int(replay_window_s)}s replay window"
+    if not sig_raw.startswith(HMAC_SIGNATURE_PREFIX):
+        return False, "HMAC_INVALID_SIGNATURE", "X-RWC-Signature must use sha256=<hex> format"
+    provided_hex = sig_raw[len(HMAC_SIGNATURE_PREFIX) :].lower()
+    if not _HEX64_RE.match(provided_hex):
+        return False, "HMAC_INVALID_SIGNATURE", "X-RWC-Signature digest must be 64 hex characters"
+    expected_sig = compute_hmac_signature(secret, method=method, path=path, timestamp=ts_raw, body=body)
+    expected_hex = expected_sig[len(HMAC_SIGNATURE_PREFIX) :]
+    if not hmac.compare_digest(expected_hex.encode("ascii"), provided_hex.encode("ascii")):
+        return False, "HMAC_INVALID_SIGNATURE", "HMAC signature verification failed"
+    return True, "OK", "HMAC signature verified"
 
 
 def detect_frame_content_type(buf: bytes) -> str | None:
@@ -337,17 +429,28 @@ class UnsStateStore:
         site: str = "lab0",
         cell: str = "fab1",
         telemetry_ttl_s: float = 300.0,
+        max_events: int = DEFAULT_HISTORY_MAX_EVENTS,
     ) -> None:
         self.site = validate_segment(site, field="site")
         self.cell = validate_segment(cell, field="cell")
         self.telemetry_ttl_s = max(5.0, float(telemetry_ttl_s))
+        if isinstance(max_events, bool) or not isinstance(max_events, int) or max_events < 1:
+            raise ValueError(f"max_events must be an integer >= 1, got {max_events!r}")
+        self.max_events = max_events
         self._lock = threading.RLock()
+        self._cond = threading.Condition(self._lock)
         self._collectors: dict[str, EdgeCollector] = {}
         self._topics: dict[str, dict[str, Any]] = {}
         self._frames: dict[str, tuple[bytes, str, str, float]] = {}
+        self._history: deque[dict[str, Any]] = deque(maxlen=self.max_events)
+        self._seq: int = 0
 
     def topic_prefix(self) -> str:
         return f"rwc/{self.site}/{self.cell}"
+
+    def latest_seq(self) -> int:
+        with self._lock:
+            return self._seq
 
     def register_collector(self, collector: EdgeCollector) -> None:
         with self._lock:
@@ -374,67 +477,179 @@ class UnsStateStore:
                 frame = None
 
             base = f"{self.topic_prefix()}/{collector.device_id}"
-            with self._lock:
+            updated_iso = utc_iso(ts)
+            with self._cond:
+                channels_snapshot: dict[str, Any] = {}
                 for channel, payload in data.items():
                     self._topics[f"{base}/{channel}"] = {
                         "payload": payload,
-                        "updated_at": utc_iso(ts),
+                        "updated_at": updated_iso,
                         "updated_epoch": ts,
                         "provenance": collector.provenance,
                     }
+                    channels_snapshot[channel] = payload
                 if frame is not None:
                     buf, ctype = frame
                     digest = hashlib.sha256(buf).hexdigest()
                     self._frames[collector.device_id] = (buf, ctype, digest, ts)
-                    self._topics[f"{base}/camera"] = {
-                        "payload": {
-                            "available": True,
-                            "content_type": ctype,
-                            "bytes": len(buf),
-                            "sha256": digest,
-                        },
-                        "updated_at": utc_iso(ts),
-                        "updated_epoch": ts,
-                        "provenance": collector.provenance,
+                    cam_payload: dict[str, Any] = {
+                        "available": True,
+                        "content_type": ctype,
+                        "bytes": len(buf),
+                        "sha256": digest,
                     }
                 else:
                     # Drop stale frame when camera stops producing frames
                     self._frames.pop(collector.device_id, None)
-                    self._topics[f"{base}/camera"] = {
-                        "payload": {"available": False},
-                        "updated_at": utc_iso(ts),
-                        "updated_epoch": ts,
-                        "provenance": collector.provenance,
-                    }
+                    cam_payload = {"available": False}
+                self._topics[f"{base}/camera"] = {
+                    "payload": cam_payload,
+                    "updated_at": updated_iso,
+                    "updated_epoch": ts,
+                    "provenance": collector.provenance,
+                }
+                channels_snapshot["camera"] = cam_payload
+
+                self._seq += 1
+                event_rec: dict[str, Any] = {
+                    "seq": self._seq,
+                    "event": "uns_update",
+                    "schema": "rwc.uns.v1",
+                    "site": self.site,
+                    "cell": self.cell,
+                    "device": collector.device_id,
+                    "topic": f"{base}/telemetry",
+                    "updated_at": updated_iso,
+                    "updated_epoch": ts,
+                    "provenance": collector.provenance,
+                    "channels": copy.deepcopy(channels_snapshot),
+                }
+                self._history.append(event_rec)
+                self._cond.notify_all()
                 polled += 1
         return {"ok": True, "polled_devices": polled, "updated_at": utc_iso(ts)}
 
-    def snapshot(self, *, prefix: str | None = None, now_ts: float | None = None) -> dict[str, Any]:
+    def history(
+        self,
+        *,
+        device: str | None = None,
+        cell: str | None = None,
+        limit: int | None = None,
+        since_seq: int | None = None,
+        now_ts: float | None = None,
+    ) -> dict[str, Any]:
+        dev_filter = validate_segment(device, field="device") if device else None
+        cell_filter = validate_segment(cell, field="cell") if cell else None
+        if limit is not None:
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                raise ValueError(f"limit must be an integer >= 1, got {limit!r}")
+        if since_seq is not None:
+            if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
+                raise ValueError(f"since_seq must be an integer >= 0, got {since_seq!r}")
         ts = now_ts if now_ts is not None else time.time()
-        topics_out: dict[str, Any] = {}
-        any_stale = False
         with self._lock:
-            for topic, rec in sorted(self._topics.items()):
-                if prefix and not topic.startswith(prefix):
-                    continue
-                age_s = round(max(0.0, ts - float(rec["updated_epoch"])), 3)
-                stale = age_s > self.telemetry_ttl_s
-                if stale:
-                    any_stale = True
-                topics_out[topic] = {
-                    "payload": rec["payload"],
-                    "updated_at": rec["updated_at"],
-                    "age_s": age_s,
-                    "stale": stale,
-                    "provenance": rec["provenance"],
-                }
-            devices = sorted(self._collectors.keys())
+            total_buffered = len(self._history)
+            latest = self._seq
+            matched = [
+                ev
+                for ev in self._history
+                if (dev_filter is None or ev["device"] == dev_filter)
+                and (cell_filter is None or ev["cell"] == cell_filter)
+                and (since_seq is None or ev["seq"] > since_seq)
+            ]
+        if limit is not None and len(matched) > limit:
+            matched = matched[-limit:]
         return {
             "ok": True,
             "schema": "rwc.uns.v1",
             "site": self.site,
             "cell": self.cell,
-            "prefix": prefix or self.topic_prefix(),
+            "device": dev_filter,
+            "cell_filter": cell_filter,
+            "max_events": self.max_events,
+            "total_buffered": total_buffered,
+            "count": len(matched),
+            "latest_seq": latest,
+            "generated_at": utc_iso(ts),
+            "events": copy.deepcopy(matched),
+        }
+
+    def wait_for_events(
+        self,
+        after_seq: int,
+        *,
+        device: str | None = None,
+        cell: str | None = None,
+        timeout_s: float = 5.0,
+    ) -> list[dict[str, Any]]:
+        """Block until one or more matching UNS events with `seq > after_seq` arrive or timeout expires."""
+        dev_filter = validate_segment(device, field="device") if device else None
+        cell_filter = validate_segment(cell, field="cell") if cell else None
+        deadline = time.monotonic() + max(0.0, float(timeout_s))
+        with self._cond:
+            while True:
+                matched = [
+                    ev
+                    for ev in self._history
+                    if ev["seq"] > after_seq
+                    and (dev_filter is None or ev["device"] == dev_filter)
+                    and (cell_filter is None or ev["cell"] == cell_filter)
+                ]
+                if matched:
+                    return copy.deepcopy(matched)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    return []
+                self._cond.wait(timeout=min(remaining, 0.25))
+
+    def snapshot(
+        self,
+        *,
+        prefix: str | None = None,
+        device: str | None = None,
+        cell: str | None = None,
+        now_ts: float | None = None,
+    ) -> dict[str, Any]:
+        dev_filter = validate_segment(device, field="device") if device else None
+        cell_filter = validate_segment(cell, field="cell") if cell else None
+        ts = now_ts if now_ts is not None else time.time()
+        topics_out: dict[str, Any] = {}
+        any_stale = False
+        cell_matches = cell_filter is None or cell_filter == self.cell
+        dev_prefix = f"{self.topic_prefix()}/{dev_filter}/" if dev_filter else None
+        with self._lock:
+            if cell_matches:
+                for topic, rec in sorted(self._topics.items()):
+                    if prefix and not topic.startswith(prefix):
+                        continue
+                    if dev_prefix and not topic.startswith(dev_prefix):
+                        continue
+                    age_s = round(max(0.0, ts - float(rec["updated_epoch"])), 3)
+                    stale = age_s > self.telemetry_ttl_s
+                    if stale:
+                        any_stale = True
+                    topics_out[topic] = {
+                        "payload": rec["payload"],
+                        "updated_at": rec["updated_at"],
+                        "age_s": age_s,
+                        "stale": stale,
+                        "provenance": rec["provenance"],
+                    }
+                devices = sorted(self._collectors.keys())
+                if dev_filter is not None:
+                    devices = [d for d in devices if d == dev_filter]
+            else:
+                devices = []
+        effective_prefix = prefix
+        if not effective_prefix:
+            base_cell = cell_filter or self.cell
+            effective_prefix = f"rwc/{self.site}/{base_cell}/{dev_filter}" if dev_filter else f"rwc/{self.site}/{base_cell}"
+        return {
+            "ok": True,
+            "schema": "rwc.uns.v1",
+            "site": self.site,
+            "cell": self.cell,
+            "prefix": effective_prefix,
             "telemetry_ttl_s": self.telemetry_ttl_s,
             "any_stale": any_stale,
             "devices": devices,
@@ -484,11 +699,25 @@ class UnsStateStore:
         }
 
 
-def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.server.BaseHTTPRequestHandler]:
+def make_edge_handler(
+    store: UnsStateStore,
+    expected_token: str,
+    *,
+    hmac_secret: str | None = None,
+    replay_window_s: float = HMAC_REPLAY_WINDOW_S,
+) -> type[http.server.BaseHTTPRequestHandler]:
     cleaned_tok = str(expected_token or "").strip()
     if not cleaned_tok:
         raise ValueError("expected_token must be non-empty")
     token_bytes = cleaned_tok.encode("utf-8")
+    if hmac_secret is None:
+        hmac_key_bytes = token_bytes
+    else:
+        cleaned_hmac = str(hmac_secret).strip()
+        if not cleaned_hmac:
+            raise ValueError("hmac_secret must be non-empty when specified")
+        hmac_key_bytes = cleaned_hmac.encode("utf-8")
+    window_s = max(1.0, float(replay_window_s))
 
     class _EdgeHandler(http.server.BaseHTTPRequestHandler):
         timeout = 10.0
@@ -506,10 +735,13 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
             self.end_headers()
             self.wfile.write(body)
 
-        def _check_auth(self) -> bool:
+        def _has_hmac_headers(self) -> bool:
+            return bool(self.headers.get("X-RWC-Timestamp") or self.headers.get("X-RWC-Signature"))
+
+        def _check_bearer_only(self) -> bool:
             auth_hdr = str(self.headers.get("Authorization") or "").strip()
             if not auth_hdr.startswith("Bearer "):
-                self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Bearer token required"})
+                self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Bearer token or HMAC auth required"})
                 return False
             provided = auth_hdr[7:].strip().encode("utf-8")
             if not provided or not hmac.compare_digest(token_bytes, provided):
@@ -517,32 +749,212 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
                 return False
             return True
 
+        def _check_auth(self, *, method: str, body: bytes = b"") -> bool:
+            auth_hdr = str(self.headers.get("Authorization") or "").strip()
+            has_hmac = self._has_hmac_headers()
+            if not auth_hdr and not has_hmac:
+                self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Bearer token or HMAC auth required"})
+                return False
+            if auth_hdr:
+                if not auth_hdr.startswith("Bearer "):
+                    self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Invalid Authorization scheme"})
+                    return False
+                provided = auth_hdr[7:].strip().encode("utf-8")
+                if not provided or not hmac.compare_digest(token_bytes, provided):
+                    self._send_json(401, {"ok": False, "code": "UNAUTHORIZED", "message": "Invalid bearer token"})
+                    return False
+            if has_hmac:
+                ok, code, msg = verify_hmac_signature(
+                    hmac_key_bytes,
+                    method=method,
+                    path=self.path,
+                    timestamp_hdr=self.headers.get("X-RWC-Timestamp"),
+                    signature_hdr=self.headers.get("X-RWC-Signature"),
+                    body=body,
+                    replay_window_s=window_s,
+                )
+                if not ok:
+                    self._send_json(401, {"ok": False, "code": code, "message": msg})
+                    return False
+            return True
+
+        def _parse_optional_int(self, qs: dict[str, list[str]], name: str, *, min_val: int, max_val: int) -> tuple[bool, int | None]:
+            raw = (qs.get(name) or [""])[0].strip()
+            if not raw:
+                return True, None
+            try:
+                val = int(raw)
+            except ValueError:
+                self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": f"{name} must be an integer"})
+                return False, None
+            if val < min_val or val > max_val:
+                self._send_json(
+                    400,
+                    {"ok": False, "code": "INVALID_QUERY_PARAM", "message": f"{name} must be in [{min_val}, {max_val}]"},
+                )
+                return False, None
+            return True, val
+
+        def _parse_optional_float(
+            self, qs: dict[str, list[str]], name: str, *, min_val: float, max_val: float, default: float
+        ) -> tuple[bool, float]:
+            raw = (qs.get(name) or [""])[0].strip()
+            if not raw:
+                return True, default
+            try:
+                val = float(raw)
+            except ValueError:
+                self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": f"{name} must be a number"})
+                return False, default
+            if math.isnan(val) or math.isinf(val) or val < min_val or val > max_val:
+                self._send_json(
+                    400,
+                    {"ok": False, "code": "INVALID_QUERY_PARAM", "message": f"{name} must be in [{min_val}, {max_val}]"},
+                )
+                return False, default
+            return True, val
+
+        def _handle_sse_stream(self, qs: dict[str, list[str]]) -> None:
+            ok_max, max_events = self._parse_optional_int(qs, "max_events", min_val=1, max_val=MAX_SSE_EVENTS)
+            if not ok_max:
+                return
+            ok_to, timeout_s = self._parse_optional_float(
+                qs, "timeout_s", min_val=0.05, max_val=MAX_SSE_TIMEOUT_S, default=DEFAULT_SSE_TIMEOUT_S
+            )
+            if not ok_to:
+                return
+            ok_since, since_seq = self._parse_optional_int(qs, "since_seq", min_val=0, max_val=10**12)
+            if not ok_since:
+                return
+            if since_seq is None:
+                last_evt_raw = str(self.headers.get("Last-Event-ID") or "").strip()
+                if last_evt_raw:
+                    try:
+                        parsed_last = int(last_evt_raw)
+                    except ValueError:
+                        self._send_json(400, {"ok": False, "code": "INVALID_HEADER", "message": "Last-Event-ID must be an integer"})
+                        return
+                    if parsed_last < 0:
+                        self._send_json(400, {"ok": False, "code": "INVALID_HEADER", "message": "Last-Event-ID must be >= 0"})
+                        return
+                    since_seq = parsed_last
+
+            dev_raw = (qs.get("device") or [""])[0].strip() or None
+            cell_raw = (qs.get("cell") or [""])[0].strip() or None
+            try:
+                dev_filter = validate_segment(dev_raw, field="device") if dev_raw else None
+                cell_filter = validate_segment(cell_raw, field="cell") if cell_raw else None
+            except ValueError as exc:
+                self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": str(exc)})
+                return
+
+            cursor = since_seq if since_seq is not None else store.latest_seq()
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache, no-store")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            try:
+                self.wfile.flush()
+            except OSError:
+                return
+
+            emitted = 0
+            deadline = time.monotonic() + timeout_s
+            while True:
+                if max_events is not None and emitted >= max_events:
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    break
+                events = store.wait_for_events(
+                    cursor,
+                    device=dev_filter,
+                    cell=cell_filter,
+                    timeout_s=remaining,
+                )
+                if not events:
+                    break
+                for ev in events:
+                    cursor = ev["seq"]
+                    payload_json = json.dumps(ev, ensure_ascii=False, separators=(",", ":"))
+                    frame = f"event: uns_update\ndata: {payload_json}\n\n".encode("utf-8")
+                    try:
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                    except OSError:
+                        return
+                    emitted += 1
+                    if max_events is not None and emitted >= max_events:
+                        break
+
         def do_GET(self) -> None:  # noqa: N802
             parsed = urllib.parse.urlsplit(self.path)
             route = parsed.path
 
-            if route == "/healthz":
+            if route in ("/healthz", "/v1/healthz"):
                 self._send_json(
                     200,
-                    {"ok": True, "service": "rwc-edge", "site": store.site, "cell": store.cell},
+                    {"ok": True, "service": "rwc-edge", "protocol": "rwup.v1", "site": store.site, "cell": store.cell},
                 )
                 return
 
-            if not self._check_auth():
+            if not self._check_auth(method="GET", body=b""):
                 return
 
-            if route == "/uns/snapshot":
-                self._send_json(200, store.snapshot())
-                return
+            qs = urllib.parse.parse_qs(parsed.query)
 
-            if route == "/uns/topics":
-                qs = urllib.parse.parse_qs(parsed.query)
+            if route in ("/uns/snapshot", "/v1/snapshot"):
                 prefix = (qs.get("prefix") or [""])[0].strip() or None
-                self._send_json(200, store.snapshot(prefix=prefix))
+                device = (qs.get("device") or [""])[0].strip() or None
+                cell = (qs.get("cell") or [""])[0].strip() or None
+                try:
+                    snap = store.snapshot(prefix=prefix, device=device, cell=cell)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": str(exc)})
+                    return
+                self._send_json(200, snap)
                 return
 
-            if route.startswith("/uns/camera/"):
-                dev_raw = route[len("/uns/camera/") :].strip("/")
+            if route in ("/uns/topics", "/v1/topics"):
+                prefix = (qs.get("prefix") or [""])[0].strip() or None
+                device = (qs.get("device") or [""])[0].strip() or None
+                cell = (qs.get("cell") or [""])[0].strip() or None
+                try:
+                    snap = store.snapshot(prefix=prefix, device=device, cell=cell)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": str(exc)})
+                    return
+                self._send_json(200, snap)
+                return
+
+            if route in ("/v1/history", "/uns/history"):
+                device = (qs.get("device") or [""])[0].strip() or None
+                cell = (qs.get("cell") or [""])[0].strip() or None
+                ok_lim, limit = self._parse_optional_int(qs, "limit", min_val=1, max_val=100000)
+                if not ok_lim:
+                    return
+                ok_since, since_seq = self._parse_optional_int(qs, "since_seq", min_val=0, max_val=10**12)
+                if not ok_since:
+                    return
+                try:
+                    hist = store.history(device=device, cell=cell, limit=limit, since_seq=since_seq)
+                except ValueError as exc:
+                    self._send_json(400, {"ok": False, "code": "INVALID_QUERY_PARAM", "message": str(exc)})
+                    return
+                self._send_json(200, hist)
+                return
+
+            if route in ("/v1/stream", "/uns/stream"):
+                self._handle_sse_stream(qs)
+                return
+
+            cam_prefix = "/uns/camera/" if route.startswith("/uns/camera/") else ("/v1/camera/" if route.startswith("/v1/camera/") else None)
+            if cam_prefix is not None:
+                dev_raw = route[len(cam_prefix) :].strip("/")
                 try:
                     frame = store.get_camera_frame(dev_raw)
                 except ValueError:
@@ -570,11 +982,38 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
 
         def do_POST(self) -> None:  # noqa: N802
             parsed = urllib.parse.urlsplit(self.path)
-            if parsed.path != "/uns/estop":
+            if parsed.path not in ("/uns/estop", "/v1/estop"):
                 self._send_json(404, {"ok": False, "code": "NOT_FOUND"})
                 return
-            if not self._check_auth():
-                return
+            has_hmac = self._has_hmac_headers()
+            if not has_hmac:
+                if not self._check_bearer_only():
+                    return
+            else:
+                # Fail-fast timestamp & signature format checks before reading body
+                ts_raw = str(self.headers.get("X-RWC-Timestamp") or "").strip()
+                sig_raw = str(self.headers.get("X-RWC-Signature") or "").strip()
+                if not ts_raw or not sig_raw:
+                    self._send_json(
+                        401,
+                        {"ok": False, "code": "HMAC_AUTH_INCOMPLETE", "message": "Both X-RWC-Timestamp and X-RWC-Signature headers are required"},
+                    )
+                    return
+                if not _EPOCH_TS_RE.match(ts_raw):
+                    self._send_json(401, {"ok": False, "code": "HMAC_INVALID_TIMESTAMP", "message": "X-RWC-Timestamp must be a finite Unix epoch number"})
+                    return
+                try:
+                    req_ts = float(ts_raw)
+                except ValueError:
+                    self._send_json(401, {"ok": False, "code": "HMAC_INVALID_TIMESTAMP", "message": "X-RWC-Timestamp must be a finite Unix epoch number"})
+                    return
+                if math.isnan(req_ts) or math.isinf(req_ts):
+                    self._send_json(401, {"ok": False, "code": "HMAC_INVALID_TIMESTAMP", "message": "X-RWC-Timestamp must be a finite Unix epoch number"})
+                    return
+                if abs(time.time() - req_ts) > window_s:
+                    self._send_json(401, {"ok": False, "code": "HMAC_TIMESTAMP_EXPIRED", "message": f"X-RWC-Timestamp outside {int(window_s)}s replay window"})
+                    return
+
             raw_len = self.headers.get("Content-Length")
             if raw_len is None:
                 length = 0
@@ -590,9 +1029,11 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
             if length > MAX_POST_BYTES:
                 self._send_json(413, {"ok": False, "code": "PAYLOAD_TOO_LARGE"})
                 return
-            raw = self.rfile.read(length) if length > 0 else b"{}"
+            raw = self.rfile.read(length) if length > 0 else b""
+            if has_hmac and not self._check_auth(method="POST", body=raw):
+                return
             try:
-                body = json.loads(raw.decode("utf-8") or "{}")
+                body = json.loads((raw or b"{}").decode("utf-8") or "{}")
             except (UnicodeDecodeError, json.JSONDecodeError):
                 self._send_json(400, {"ok": False, "code": "INVALID_JSON"})
                 return
@@ -606,18 +1047,52 @@ def make_edge_handler(store: UnsStateStore, expected_token: str) -> type[http.se
 class EdgeRelayClient:
     """Pure-stdlib client for reading cross-LAN UNS telemetry from `rwc-edge` (no redirects, bounded reads)."""
 
-    def __init__(self, base_url: str, token: str, *, timeout_s: float = 5.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        *,
+        timeout_s: float = 5.0,
+        auth_mode: str = "bearer",
+        hmac_secret: str | None = None,
+    ) -> None:
         parsed = urllib.parse.urlsplit(str(base_url or "").strip())
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError("base_url must use http:// or https://")
+        if auth_mode not in ("bearer", "hmac"):
+            raise ValueError(f"auth_mode must be 'bearer' or 'hmac', got {auth_mode!r}")
         self.base_url = str(base_url).strip().rstrip("/")
         self.token = str(token or "").strip()
+        self.hmac_secret = str(hmac_secret).strip() if hmac_secret is not None else self.token
+        self.auth_mode = auth_mode
         self.timeout_s = float(timeout_s)
 
-    def _headers(self, *, with_auth: bool = True) -> dict[str, str]:
-        hdrs = {"Accept": "application/json", "User-Agent": "RealWorldClaw-EdgeClient/0.1"}
-        if with_auth and self.token:
-            hdrs["Authorization"] = f"Bearer {self.token}"
+    def _request_target(self, path: str) -> str:
+        parsed = urllib.parse.urlsplit(f"{self.base_url}{path}")
+        return f"{parsed.path}?{parsed.query}" if parsed.query else parsed.path
+
+    def _headers(
+        self,
+        *,
+        with_auth: bool = True,
+        method: str = "GET",
+        path: str = "/",
+        body: bytes = b"",
+        accept: str = "application/json",
+    ) -> dict[str, str]:
+        hdrs = {"Accept": accept, "User-Agent": "RealWorldClaw-EdgeClient/0.2"}
+        if with_auth:
+            if self.auth_mode == "hmac" and self.hmac_secret:
+                hdrs.update(
+                    build_hmac_headers(
+                        self.hmac_secret,
+                        method=method,
+                        path=self._request_target(path),
+                        body=body,
+                    )
+                )
+            elif self.token:
+                hdrs["Authorization"] = f"Bearer {self.token}"
         return hdrs
 
     def _read_bounded(self, resp: Any) -> bytes:
@@ -631,17 +1106,115 @@ class EdgeRelayClient:
         with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
             return json.loads(self._read_bounded(resp).decode("utf-8"))
 
-    def fetch_snapshot(self, *, prefix: str | None = None) -> dict[str, Any]:
-        path = "/uns/snapshot"
-        if prefix:
+    def fetch_snapshot(
+        self,
+        *,
+        prefix: str | None = None,
+        device: str | None = None,
+        cell: str | None = None,
+    ) -> dict[str, Any]:
+        if device or cell:
+            params: dict[str, str] = {}
+            if device:
+                params["device"] = validate_segment(device, field="device")
+            if cell:
+                params["cell"] = validate_segment(cell, field="cell")
+            if prefix:
+                params["prefix"] = prefix
+            path = f"/v1/snapshot?{urllib.parse.urlencode(params)}"
+        elif prefix:
             path = f"/uns/topics?prefix={urllib.parse.quote(prefix)}"
-        req = urllib.request.Request(f"{self.base_url}{path}", headers=self._headers(), method="GET")
+        else:
+            path = "/uns/snapshot"
+        req = urllib.request.Request(
+            f"{self.base_url}{path}",
+            headers=self._headers(method="GET", path=path),
+            method="GET",
+        )
         with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
             return json.loads(self._read_bounded(resp).decode("utf-8"))
 
+    def fetch_history(
+        self,
+        *,
+        device: str | None = None,
+        cell: str | None = None,
+        limit: int | None = None,
+        since_seq: int | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, str] = {}
+        if device:
+            params["device"] = validate_segment(device, field="device")
+        if cell:
+            params["cell"] = validate_segment(cell, field="cell")
+        if limit is not None:
+            params["limit"] = str(int(limit))
+        if since_seq is not None:
+            params["since_seq"] = str(int(since_seq))
+        path = f"/v1/history?{urllib.parse.urlencode(params)}" if params else "/v1/history"
+        req = urllib.request.Request(
+            f"{self.base_url}{path}",
+            headers=self._headers(method="GET", path=path),
+            method="GET",
+        )
+        with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
+            return json.loads(self._read_bounded(resp).decode("utf-8"))
+
+    def stream_events(
+        self,
+        *,
+        max_events: int | None = None,
+        timeout_s: float | None = None,
+        device: str | None = None,
+        cell: str | None = None,
+        since_seq: int | None = None,
+    ) -> list[dict[str, Any]]:
+        params: dict[str, str] = {}
+        if max_events is not None:
+            params["max_events"] = str(int(max_events))
+        if timeout_s is not None:
+            params["timeout_s"] = str(float(timeout_s))
+        if device:
+            params["device"] = validate_segment(device, field="device")
+        if cell:
+            params["cell"] = validate_segment(cell, field="cell")
+        if since_seq is not None:
+            params["since_seq"] = str(int(since_seq))
+        path = f"/v1/stream?{urllib.parse.urlencode(params)}" if params else "/v1/stream"
+        req = urllib.request.Request(
+            f"{self.base_url}{path}",
+            headers=self._headers(method="GET", path=path, accept="text/event-stream"),
+            method="GET",
+        )
+        sock_timeout = max(self.timeout_s, (float(timeout_s) + 2.0) if timeout_s is not None else self.timeout_s)
+        events: list[dict[str, Any]] = []
+        with _NO_REDIRECT_OPENER.open(req, timeout=sock_timeout) as resp:
+            raw = self._read_bounded(resp).decode("utf-8")
+        for block in raw.split("\n\n"):
+            if not block.strip():
+                continue
+            ev_name = None
+            data_lines: list[str] = []
+            for ln in block.splitlines():
+                if ln.startswith("event:"):
+                    ev_name = ln[6:].strip()
+                elif ln.startswith("data:"):
+                    data_lines.append(ln[5:].lstrip())
+            if data_lines:
+                parsed = json.loads("\n".join(data_lines))
+                if ev_name and isinstance(parsed, dict) and "event" not in parsed:
+                    parsed["event"] = ev_name
+                events.append(parsed)
+        return events
+
     def fetch_camera(self, device_id: str) -> tuple[bytes, str, str]:
         dev = validate_segment(device_id, field="device_id")
-        req = urllib.request.Request(f"{self.base_url}/uns/camera/{dev}", headers=self._headers(), method="GET")
+        path = f"/uns/camera/{dev}"
+        req = urllib.request.Request(
+            f"{self.base_url}{path}",
+            headers=self._headers(method="GET", path=path),
+            method="GET",
+        )
         with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
             data = self._read_bounded(resp)
             ctype = str(resp.headers.get("Content-Type") or "application/octet-stream")
@@ -653,9 +1226,10 @@ class EdgeRelayClient:
 
     def trigger_estop(self, reason: str = "remote_client_estop") -> dict[str, Any]:
         body = json.dumps({"reason": reason}).encode("utf-8")
-        hdrs = self._headers()
+        path = "/uns/estop"
+        hdrs = self._headers(method="POST", path=path, body=body)
         hdrs["Content-Type"] = "application/json"
-        req = urllib.request.Request(f"{self.base_url}/uns/estop", data=body, headers=hdrs, method="POST")
+        req = urllib.request.Request(f"{self.base_url}{path}", data=body, headers=hdrs, method="POST")
         with _NO_REDIRECT_OPENER.open(req, timeout=self.timeout_s) as resp:
             return json.loads(self._read_bounded(resp).decode("utf-8"))
 
@@ -672,13 +1246,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--camera-file", type=pathlib.Path, default=None, help="Optional latest camera frame file")
     parser.add_argument("--poll-interval-s", type=float, default=10.0)
     parser.add_argument("--telemetry-ttl-s", type=float, default=300.0)
+    parser.add_argument("--max-events", type=int, default=DEFAULT_HISTORY_MAX_EVENTS, help="Ring-buffer history cap (default: 512)")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8780, help="Bind port (default: 8780)")
     parser.add_argument("--token", default="", help="Bearer auth token (prefer RWC_EDGE_TOKEN env var)")
+    parser.add_argument("--hmac-secret", default="", help="Optional separate HMAC-SHA256 secret (prefer RWC_EDGE_HMAC_SECRET env var)")
     parser.add_argument("--once", action="store_true", help="Poll once, print UNS snapshot JSON, and exit")
     args = parser.parse_args(argv)
 
-    store = UnsStateStore(site=args.site, cell=args.cell, telemetry_ttl_s=args.telemetry_ttl_s)
+    store = UnsStateStore(
+        site=args.site,
+        cell=args.cell,
+        telemetry_ttl_s=args.telemetry_ttl_s,
+        max_events=args.max_events,
+    )
     if args.collector == "bambu_lan":
         if not args.bambu_host or not args.bambu_serial:
             raise SystemExit("Error: --bambu-host and --bambu-serial are required for --collector bambu_lan")
@@ -700,6 +1281,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     token = (os.environ.get("RWC_EDGE_TOKEN") or args.token or "").strip()
+    hmac_secret = (os.environ.get("RWC_EDGE_HMAC_SECRET") or args.hmac_secret or "").strip() or None
     is_loopback = args.host in ("127.0.0.1", "::1", "localhost")
     if not token:
         if not is_loopback:
@@ -719,7 +1301,10 @@ def main(argv: list[str] | None = None) -> int:
     poller = threading.Thread(target=_poll_loop, daemon=True)
     poller.start()
 
-    server = http.server.ThreadingHTTPServer((args.host, args.port), make_edge_handler(store, token))
+    server = http.server.ThreadingHTTPServer(
+        (args.host, args.port),
+        make_edge_handler(store, token, hmac_secret=hmac_secret),
+    )
     print(f"rwc-edge listening on http://{args.host}:{args.port} (prefix={store.topic_prefix()})", file=sys.stderr)
     try:
         server.serve_forever()
