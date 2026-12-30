@@ -7,6 +7,11 @@ from .credentials import (
     load_router_credentials,
     save_router_credentials,
 )
+from .open_printer_fleet import (
+    build_local_printer_manifest,
+    register_open_printer_fleet,
+    unregister_open_printer_fleet,
+)
 from .plugin_registry import (
     PLUGIN_MANIFEST_SCHEMA,
     PluginValidationError,
@@ -46,6 +51,7 @@ __all__ = [
     "ROUTER_VERSION",
     "ROUTING_STRATEGIES",
     "RealWorldRouter",
+    "build_local_printer_manifest",
     "clear_plugin_manifests",
     "clear_router_credentials",
     "get_credentials_status",
@@ -55,10 +61,12 @@ __all__ = [
     "load_router_credentials",
     "plan_assembly",
     "probe_providers",
+    "register_open_printer_fleet",
     "register_provider_manifest",
     "resolve_assembly_preset",
     "route_hardware_job",
     "save_router_credentials",
+    "unregister_open_printer_fleet",
     "unregister_provider_manifest",
     "validate_endpoint_url",
     "validate_provider_manifest",

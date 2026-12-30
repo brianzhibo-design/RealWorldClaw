@@ -42,7 +42,18 @@ import schemas  # noqa: E402
 
 STAGE0_STL = REPO_ROOT / "hardware" / "humanoid-a" / "bench-stage0" / "stl" / "04-504_sts3215_slot_gauge.stl"
 TEMPLATE_PATH = HERE / "trial_log_template.json"
-LOCAL_MODULES = {"schemas", "aruco_measure", "printer_bridge", "evolution_loop", "test_organ_loop"}
+LOCAL_MODULES = {
+    "schemas",
+    "aruco_measure",
+    "printer_bridge",
+    "evolution_loop",
+    "test_organ_loop",
+    "open_printer_adapters",
+    "test_open_printer_adapters",
+    "open_printer_fleet",
+    "plugin_registry",
+    "router",
+}
 
 
 def _valid_job_kwargs(bed_cleared: bool = True, material: str = "PETG") -> dict[str, Any]:
