@@ -5,6 +5,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_DIR="$(cd "$SCRIPT_DIR/../rwc-harness-plugin" && pwd)"
 ICON_SRC="$PLUGIN_DIR/lib/assets/emblem.webp"
+VERSION="${RWC_VERSION:-0.4.0}"
+BUILD_NUMBER="${RWC_BUILD_NUMBER:-4}"
 OUT_DIR="${1:-/Applications}"
 APP_DIR="$OUT_DIR/RWC.app"
 CONTENTS="$APP_DIR/Contents"
@@ -47,7 +49,7 @@ cp "$BIN_PATH" "$MACOS_DIR/RWC"
 chmod 755 "$MACOS_DIR/RWC"
 cp "$ICNS_PATH" "$RES_DIR/AppIcon.icns"
 
-cat > "$CONTENTS/Info.plist" <<'PLIST'
+cat > "$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -69,9 +71,9 @@ cat > "$CONTENTS/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.3.0</string>
+  <string>${VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>3</string>
+  <string>${BUILD_NUMBER}</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSHighResolutionCapable</key>
