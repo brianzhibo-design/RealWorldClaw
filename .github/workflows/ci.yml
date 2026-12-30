@@ -91,12 +91,15 @@ jobs:
           python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
           node --check plugins/deepseek-harness/rwc-harness-plugin/lib/index.js
           node --check plugins/deepseek-harness/rwc-harness-plugin/lib/client.js
+          node --check plugins/deepseek-harness/rwc-harness-plugin/lib/fleet_adapter.js
+          node --check plugins/deepseek-harness/rwc-harness-plugin/lib/order_tracker.js
           node --check plugins/deepseek-harness/rwc-harness-plugin/assets/iso-characters.js
           node --check plugins/deepseek-harness/rwc-harness-plugin/assets/iso-world-map.js
           node --check plugins/deepseek-harness/rwc-harness-plugin/assets/stl-viewer-3d.js
           node plugins/deepseek-harness/test_iso_characters.mjs
           node plugins/deepseek-harness/test_iso_world_map.mjs
           node plugins/deepseek-harness/test_stl_viewer_3d.mjs
+          node plugins/deepseek-harness/test_fleet_and_orders.mjs
       - name: Dependency audit
         run: |
           cd frontend && npm audit --audit-level=high || true
