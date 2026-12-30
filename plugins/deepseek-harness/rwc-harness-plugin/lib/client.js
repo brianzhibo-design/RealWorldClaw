@@ -23,7 +23,10 @@ window.__ModuleLoader__.load({
     const RWC_FAB_ORDER_PACK_FILE_ROUTE = "rwc/fab/order-pack/file";
     const RWC_ROUTER_PROVIDERS_ROUTE = "rwc/router/providers";
     const RWC_ROUTER_ROUTE_ROUTE = "rwc/router/route";
+    const RWC_ROUTER_ASSEMBLY_ROUTE = "rwc/router/assembly";
     const RWC_ROUTER_CREDENTIALS_ROUTE = "rwc/router/credentials";
+    const RWC_PHYSICAL_ARTIFACTS_ROUTE = "rwc/physical-artifacts";
+    const RWC_PHYSICAL_ARTIFACT_STL_ROUTE = "rwc/physical-artifacts/stl";
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
     const RWC_PRINTER_COMMAND_ROUTE = "rwc/printer/command";
     const RWC_PRINTER_SLICE_ROUTE = "rwc/printer/slice";
@@ -33,6 +36,8 @@ window.__ModuleLoader__.load({
     const RWC_ARUCO_MAT_ROUTE = "/rwc/aruco-mat.svg";
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
+    const RWC_ASSET_ISO_CHARACTERS_ROUTE = "rwc/assets/iso-characters.js?v=25d";
+    const RWC_ASSET_STL_VIEWER_3D_ROUTE = "rwc/assets/stl-viewer-3d.js?v=3d1";
     const POLL_INTERVAL_MS = 30000;
     const FETCH_TIMEOUT_MS = 8000;
     const ACTION_TIMEOUT_MS = 12000;
@@ -278,6 +283,148 @@ window.__ModuleLoader__.load({
 
     function useRwcStatus() {
       return react.useSyncExternalStore(statusStore.subscribe, statusStore.getSnapshot, statusStore.getSnapshot);
+    }
+
+    const isoCharListeners = new Set();
+    let isoCharLoadInitiated = false;
+
+    function getIsoCharactersApi() {
+      if (typeof window !== "undefined" && window.__RWC_ISO_CHARACTERS__) {
+        return window.__RWC_ISO_CHARACTERS__;
+      }
+      return null;
+    }
+
+    function notifyIsoCharactersReady() {
+      for (const fn of isoCharListeners) {
+        try {
+          fn();
+        } catch {
+          // Isolate subscriber errors
+        }
+      }
+    }
+
+    function ensureIsoCharactersLoaded() {
+      if (getIsoCharactersApi()) return;
+      if (typeof document === "undefined") return;
+      const existing = document.querySelector('script[data-rwc-iso-characters="true"]');
+      if (existing) {
+        if (!isoCharLoadInitiated) {
+          isoCharLoadInitiated = true;
+          existing.addEventListener("load", notifyIsoCharactersReady, { once: true });
+        }
+        return;
+      }
+      isoCharLoadInitiated = true;
+      const script = document.createElement("script");
+      script.src = RWC_ASSET_ISO_CHARACTERS_ROUTE;
+      script.async = true;
+      script.setAttribute("data-rwc-iso-characters", "true");
+      script.addEventListener("load", notifyIsoCharactersReady, { once: true });
+      script.addEventListener("error", notifyIsoCharactersReady, { once: true });
+      const mountTarget = document.head || document.documentElement || document.body;
+      if (mountTarget) mountTarget.appendChild(script);
+    }
+
+    function useIsoCharacters() {
+      const [api, setApi] = react.useState(() => getIsoCharactersApi());
+      react.useEffect(() => {
+        const sync = () => {
+          const loaded = getIsoCharactersApi();
+          if (loaded) setApi(loaded);
+        };
+        isoCharListeners.add(sync);
+        ensureIsoCharactersLoaded();
+        sync();
+        return () => {
+          isoCharListeners.delete(sync);
+        };
+      }, []);
+      return api;
+    }
+
+    const stlViewerListeners = new Set();
+    let stlViewerLoadInitiated = false;
+
+    function getStlViewer3dApi() {
+      if (typeof window !== "undefined" && window.__RWC_STL_VIEWER_3D__) {
+        return window.__RWC_STL_VIEWER_3D__;
+      }
+      return null;
+    }
+
+    function notifyStlViewer3dReady() {
+      for (const fn of stlViewerListeners) {
+        try {
+          fn();
+        } catch {
+          // Isolate subscriber errors
+        }
+      }
+    }
+
+    function ensureStlViewer3dLoaded() {
+      if (getStlViewer3dApi()) return;
+      if (typeof document === "undefined") return;
+      const existing = document.querySelector('script[data-rwc-stl-viewer-3d="true"]');
+      if (existing) {
+        if (!stlViewerLoadInitiated) {
+          stlViewerLoadInitiated = true;
+          existing.addEventListener("load", notifyStlViewer3dReady, { once: true });
+        }
+        return;
+      }
+      stlViewerLoadInitiated = true;
+      const script = document.createElement("script");
+      script.src = RWC_ASSET_STL_VIEWER_3D_ROUTE;
+      script.async = true;
+      script.setAttribute("data-rwc-stl-viewer-3d", "true");
+      script.addEventListener("load", notifyStlViewer3dReady, { once: true });
+      script.addEventListener("error", notifyStlViewer3dReady, { once: true });
+      const mountTarget = document.head || document.documentElement || document.body;
+      if (mountTarget) mountTarget.appendChild(script);
+    }
+
+    function useStlViewer3d() {
+      const [api, setApi] = react.useState(() => getStlViewer3dApi());
+      react.useEffect(() => {
+        const sync = () => {
+          const loaded = getStlViewer3dApi();
+          if (loaded) setApi(loaded);
+        };
+        stlViewerListeners.add(sync);
+        ensureStlViewer3dLoaded();
+        sync();
+        return () => {
+          stlViewerListeners.delete(sync);
+        };
+      }, []);
+      return api;
+    }
+
+    function computeAutoAiStage(statusData) {
+      if (!statusData || !statusData.runtime || !statusData.runtime.initialized) return 0;
+      const goalItems = statusData.goals && Array.isArray(statusData.goals.items) ? statusData.goals.items : [];
+      const completedCount = statusData.goals ? Number(statusData.goals.completed || 0) : 0;
+      const isGoalDone = id =>
+        goalItems.some(
+          g =>
+            String((g && g.id) || "").toUpperCase() === id &&
+            (g.status === "completed" || g.status === "done" || Number(g.progress || 0) >= 1)
+        );
+      const safety = statusData.safety || {};
+      const hwConnected = Boolean(
+        safety.telemetryVerified || (safety.connectionMode && safety.connectionMode !== "offline")
+      );
+      const hwBuilt = Boolean(safety.hardwareBuilt);
+      const hasG0 = isGoalDone("G0") || completedCount >= 1 || Boolean(statusData.soul && statusData.soul.layers && statusData.soul.layers.m1);
+      const hasG1 = isGoalDone("G1") || completedCount >= 2 || hwConnected;
+      const hasG2 = isGoalDone("G2") || completedCount >= 3 || (hwBuilt && hwConnected);
+      if (hasG2) return 3;
+      if (hwBuilt || hasG1) return 2;
+      if (hasG0) return 1;
+      return 0;
     }
 
     async function postJsonAction(route, body) {
@@ -763,6 +910,7 @@ window.__ModuleLoader__.load({
       return h(
         "section",
         {
+          className: "rwc-iso-card",
           style: {
             background: PALETTE.surface,
             border: `1px solid ${accentBorder || PALETTE.border}`,
@@ -3039,7 +3187,1671 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function NativePrinterControlSection({ compact }) {
+    // ---- 2.5D Isometric Math & Live Hardware Diorama Primitives ----
+    function createIsoProjector(ox, oy, scale) {
+      const cos30 = 0.8660254;
+      const sin30 = 0.5;
+      return (x, y, z = 0) => [
+        +(ox + (x - y) * cos30 * scale).toFixed(1),
+        +(oy + (x + y) * sin30 * scale - z * scale).toFixed(1),
+      ];
+    }
+
+    function isoPts(pts) {
+      return pts.map(([x, y]) => `${x},${y}`).join(" ");
+    }
+
+    function isoBoxFaces(proj, x, y, z, dx, dy, dz) {
+      const p000 = proj(x, y, z);
+      const p100 = proj(x + dx, y, z);
+      const p110 = proj(x + dx, y + dy, z);
+      const p010 = proj(x, y + dy, z);
+      const p001 = proj(x, y, z + dz);
+      const p101 = proj(x + dx, y, z + dz);
+      const p111 = proj(x + dx, y + dy, z + dz);
+      const p011 = proj(x, y + dy, z + dz);
+      return {
+        top: isoPts([p001, p101, p111, p011]),
+        left: isoPts([p011, p111, p110, p010]),
+        right: isoPts([p101, p111, p110, p100]),
+        bottom: isoPts([p000, p100, p110, p010]),
+        centerTop: proj(x + dx * 0.5, y + dy * 0.5, z + dz),
+      };
+    }
+
+    function IsoPrism({ proj, x, y, z, dx, dy, dz, topFill, leftFill, rightFill, stroke = "rgba(244,241,234,0.12)", strokeWidth = 0.8, opacity = 1 }) {
+      const f = isoBoxFaces(proj, x, y, z, dx, dy, dz);
+      return h(
+        "g",
+        { opacity },
+        h("polygon", { points: f.left, fill: leftFill, stroke, strokeWidth, strokeLinejoin: "round" }),
+        h("polygon", { points: f.right, fill: rightFill, stroke, strokeWidth, strokeLinejoin: "round" }),
+        h("polygon", { points: f.top, fill: topFill, stroke, strokeWidth, strokeLinejoin: "round" })
+      );
+    }
+
+    function IsometricPrinterTwin({ data, gcodeStateRaw, gcodeState, lightText, amsSlots, liveConnected, compact }) {
+      const { t } = useRwcI18n();
+      const isoChars = useIsoCharacters();
+      const [tilt, setTilt] = react.useState({ rx: 0, ry: 0 });
+      const [previewMotion, setPreviewMotion] = react.useState(false);
+
+      const bedTemp = data && data.bed_temp_c != null ? Number(data.bed_temp_c) : 23;
+      const nozzleTemp = data && data.nozzle_temp_c != null ? Number(data.nozzle_temp_c) : 28;
+      const pctRaw = data && data.mc_percent != null
+        ? Number(data.mc_percent)
+        : (data && data.progress_pct != null ? Number(data.progress_pct) : 100);
+      const pct = Math.max(0, Math.min(100, Number.isFinite(pctRaw) ? pctRaw : 0));
+      const isPrinting = gcodeStateRaw === "RUNNING" || gcodeStateRaw === "PREPARE" || previewMotion;
+      const isFinished = !isPrinting && (gcodeStateRaw === "FINISH" || pct >= 100);
+      const lightOn = lightText === "ON";
+      const bedWarmth = Math.max(0, Math.min(1, (bedTemp - 28) / 55));
+      const partHeight = 0.28 + (pct / 100) * 1.45;
+      const spoolCount = Math.max(1, Math.min(4, amsSlots.length || 4));
+      const spoolColors = [
+        ["#FF6B35", "#CC3D0A", "#8F2905"],
+        ["#CBD5E1", "#94A3B8", "#64748B"],
+        ["#34D399", "#10B981", "#047857"],
+        ["#60A5FA", "#3B82F6", "#1D4ED8"],
+      ];
+
+      const proj = createIsoProjector(178, 156, 19.0);
+      const baseShadow = isoBoxFaces(proj, -2.25, -2.25, -0.05, 4.7, 4.7, 0.05);
+      const glassFront = isoBoxFaces(proj, -1.95, -1.95, 0.65, 3.9, 3.9, 3.6);
+      const bedFace = isoBoxFaces(proj, -1.55, -1.55, 0.88, 3.1, 3.1, 0.14);
+      const railL1 = proj(-1.75, -0.25, 3.75);
+      const railL2 = proj(1.75, -0.25, 3.75);
+      const railR1 = proj(-0.25, -1.75, 3.75);
+      const railR2 = proj(-0.25, 1.75, 3.75);
+      const ptfeStart = proj(3.05, -0.7, 2.35);
+      const ptfeCtrl = proj(2.3, -1.6, 5.1);
+      const ptfeEnd = proj(0.6, -1.4, 4.35);
+
+      function handleMove(e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        setTilt({ rx: +(-ny * 9).toFixed(2), ry: +(nx * 11).toFixed(2) });
+      }
+
+      return h(
+        "div",
+        {
+          "data-rwc-iso-printer": "true",
+          onMouseMove: handleMove,
+          onMouseLeave: () => setTilt({ rx: 0, ry: 0 }),
+          className: "rwc-iso-stage-shell",
+          style: {
+            position: "relative",
+            background: "radial-gradient(ellipse 85% 75% at 50% 42%, rgba(255, 84, 22, 0.11) 0%, rgba(15, 19, 24, 0.96) 66%, #0B0E12 100%)",
+            border: `1px solid ${liveConnected ? PALETTE.greenBorder : PALETTE.border}`,
+            borderRadius: "9px",
+            padding: compact ? "8px 10px" : "10px 12px",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: "6px",
+            overflow: "hidden",
+            minHeight: compact ? "210px" : "232px",
+          },
+        },
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", zIndex: 2 } },
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px" } },
+            h("span", {
+              className: liveConnected ? "rwc-iso-dot-pulse" : "",
+              style: {
+                width: "7px",
+                height: "7px",
+                borderRadius: "999px",
+                background: isPrinting ? PALETTE.orange : (liveConnected ? PALETTE.green : PALETTE.inkMuted),
+                boxShadow: isPrinting ? `0 0 10px ${PALETTE.orange}` : (liveConnected ? `0 0 8px ${PALETTE.green}` : "none"),
+              },
+            }),
+            h(
+              "span",
+              { style: { fontFamily: MONO, fontSize: "9.5px", fontWeight: 700, letterSpacing: "0.08em", color: PALETTE.ink } },
+              t("2.5D 工坊 · P2S", "2.5D WORKSHOP · P2S")
+            )
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "rwc-iso-btn",
+              "data-rwc-action": "toggle-printer-25d-preview",
+              onClick: () => setPreviewMotion(v => !v),
+              title: t("仅切换前端 2.5D 动效演示，不会向真机下发指令", "Visual-only 2.5D animation preview (sends zero printer commands)"),
+              style: {
+                padding: "2px 7px",
+                borderRadius: "4px",
+                border: `1px solid ${previewMotion ? PALETTE.orangeBorder : PALETTE.border}`,
+                background: previewMotion ? PALETTE.orangeBg : "rgba(18,21,24,0.85)",
+                color: previewMotion ? PALETTE.orangeGlow : PALETTE.inkSecondary,
+                fontFamily: MONO,
+                fontSize: "9px",
+                fontWeight: 700,
+                cursor: "pointer",
+              },
+            },
+            previewMotion ? t("演示中", "FX ON") : t("演示 2.5D 动效", "DEMO MOTION")
+          )
+        ),
+        h(
+          "div",
+          {
+            className: "rwc-iso-tilt-plane",
+            style: {
+              transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "100%",
+              flex: 1,
+            },
+          },
+          h(
+            "svg",
+            {
+              viewBox: "0 0 384 226",
+              width: "100%",
+              style: { maxHeight: compact ? "184px" : "206px", display: "block", overflow: "visible" },
+              role: "img",
+              "aria-label": t("拓竹 P2S 2.5D 等轴测数字孪生与小人工坊", "Bambu Lab P2S 2.5D isometric digital twin workshop"),
+            },
+            h(
+              "defs",
+              null,
+              h(
+                "radialGradient",
+                { id: "rwc-p2s-bed-heat", cx: "50%", cy: "50%", r: "58%" },
+                h("stop", { offset: "0%", stopColor: isPrinting || bedWarmth > 0.15 ? "#FF5416" : "#38BDF8", stopOpacity: isPrinting ? "0.42" : String((0.12 + bedWarmth * 0.35).toFixed(2)) }),
+                h("stop", { offset: "100%", stopColor: "#141920", stopOpacity: "0.05" })
+              ),
+              h(
+                "linearGradient",
+                { id: "rwc-p2s-glass", x1: "0%", y1: "0%", x2: "100%", y2: "100%" },
+                h("stop", { offset: "0%", stopColor: "#F4F1EA", stopOpacity: lightOn ? "0.14" : "0.08" }),
+                h("stop", { offset: "45%", stopColor: "#94A3B8", stopOpacity: "0.02" }),
+                h("stop", { offset: "100%", stopColor: "#F4F1EA", stopOpacity: "0.06" })
+              )
+            ),
+            // Floor isometric apron grid
+            ...[-4, -3, -2, -1, 0, 1, 2, 3, 4, 5].map(i => {
+              const a1 = proj(i, -3, 0);
+              const a2 = proj(i, 4.2, 0);
+              const b1 = proj(-4, i, 0);
+              const b2 = proj(5.8, i, 0);
+              return h(
+                "g",
+                { key: `pg-${i}`, opacity: 0.2 },
+                h("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: "#475569", strokeWidth: 0.6 }),
+                i <= 4 && h("line", { x1: b1[0], y1: b1[1], x2: b2[0], y2: b2[1], stroke: "#475569", strokeWidth: 0.6 })
+              );
+            }),
+            // Cast floor shadow under P2S
+            h("polygon", { points: baseShadow.bottom, fill: "rgba(0,0,0,0.58)" }),
+            // P2S Base pedestal
+            h(IsoPrism, { proj, x: -2.0, y: -2.0, z: 0, dx: 4.0, dy: 4.0, dz: 0.62, topFill: "#262C35", leftFill: "#1A1F26", rightFill: "#11151B" }),
+            // Back walls inside chamber
+            h(IsoPrism, { proj, x: -2.0, y: -2.0, z: 0.62, dx: 4.0, dy: 0.22, dz: 3.65, topFill: "#2E3540", leftFill: "#1A1F26", rightFill: "#14181F" }),
+            h(IsoPrism, { proj, x: -2.0, y: -1.78, z: 0.62, dx: 0.22, dy: 3.78, dz: 3.65, topFill: "#2E3540", leftFill: "#1E242D", rightFill: "#12161D" }),
+            // Chamber LED light glow when ON
+            lightOn && h("polygon", {
+              points: glassFront.top,
+              fill: "rgba(255, 245, 224, 0.14)",
+              stroke: "rgba(255, 245, 224, 0.45)",
+              strokeWidth: 1,
+            }),
+            // Heated PEI build plate
+            h(IsoPrism, { proj, x: -1.55, y: -1.55, z: 0.72, dx: 3.1, dy: 3.1, dz: 0.16, topFill: "#28303B", leftFill: "#1F2630", rightFill: "#161B22", stroke: bedWarmth > 0.15 || isPrinting ? "rgba(255,107,53,0.55)" : "rgba(244,241,234,0.14)" }),
+            h("polygon", { points: bedFace.top, fill: "url(#rwc-p2s-bed-heat)" }),
+            // Growing 2.5D Printed Organ on bed
+            h(
+              "g",
+              { className: isPrinting ? "rwc-iso-part-glow" : "" },
+              h(IsoPrism, {
+                proj,
+                x: -0.78,
+                y: -0.62,
+                z: 0.88,
+                dx: 1.56,
+                dy: 1.24,
+                dz: partHeight,
+                topFill: isPrinting ? "#FF6B35" : (pct >= 100 ? "#FF5416" : "#EA580C"),
+                leftFill: "#C2410C",
+                rightFill: "#9A3412",
+                stroke: "rgba(255, 237, 213, 0.32)",
+                strokeWidth: 0.85,
+              }),
+              // Top dovetail boss feature
+              pct > 55 && h(IsoPrism, {
+                proj,
+                x: -0.38,
+                y: -0.32,
+                z: 0.88 + partHeight,
+                dx: 0.76,
+                dy: 0.64,
+                dz: 0.34,
+                topFill: "#FF8A5B",
+                leftFill: "#E5480F",
+                rightFill: "#B4370A",
+                stroke: "rgba(255, 237, 213, 0.42)",
+                strokeWidth: 0.7,
+              })
+            ),
+            // CoreXY Carbon Gantry Rails + Moving Extruder Head
+            h(
+              "g",
+              { className: isPrinting ? "rwc-iso-gantry-active" : "rwc-iso-gantry-idle" },
+              h("line", { x1: railL1[0], y1: railL1[1], x2: railL2[0], y2: railL2[1], stroke: "#64748B", strokeWidth: 2.1, strokeLinecap: "round" }),
+              h("line", { x1: railR1[0], y1: railR1[1], x2: railR2[0], y2: railR2[1], stroke: "#475569", strokeWidth: 1.6, strokeLinecap: "round" }),
+              h(IsoPrism, {
+                proj,
+                x: -0.45,
+                y: -0.45,
+                z: 3.12,
+                dx: 0.78,
+                dy: 0.78,
+                dz: 0.82,
+                topFill: "#3B4452",
+                leftFill: "#252B34",
+                rightFill: "#1A1F26",
+                stroke: isPrinting ? "rgba(255,107,53,0.75)" : "rgba(244,241,234,0.22)",
+              }),
+              // Glowing nozzle tip + laser extrusion spark when active
+              (() => {
+                const tip = proj(-0.06, -0.06, 2.95);
+                return h(
+                  "g",
+                  null,
+                  h("circle", { cx: tip[0], cy: tip[1], r: isPrinting ? 3.2 : 2.1, fill: isPrinting ? "#FF6B35" : "#22C55E" }),
+                  isPrinting && h("circle", { cx: tip[0], cy: tip[1], r: 7.5, fill: "rgba(255, 84, 22, 0.25)", className: "rwc-iso-dot-pulse" })
+                );
+              })()
+            ),
+            // Front corner aluminum vertical pillars
+            h(IsoPrism, { proj, x: 1.76, y: -2.0, z: 0.62, dx: 0.24, dy: 0.24, dz: 3.65, topFill: "#475569", leftFill: "#2D3540", rightFill: "#1F2630" }),
+            h(IsoPrism, { proj, x: -2.0, y: 1.76, z: 0.62, dx: 0.24, dy: 0.24, dz: 3.65, topFill: "#475569", leftFill: "#2D3540", rightFill: "#1F2630" }),
+            h(IsoPrism, { proj, x: 1.76, y: 1.76, z: 0.62, dx: 0.24, dy: 0.24, dz: 3.65, topFill: "#525E6E", leftFill: "#333C48", rightFill: "#222933" }),
+            // Translucent smoked front glass door + specular streak
+            h("polygon", { points: glassFront.left, fill: "url(#rwc-p2s-glass)", stroke: "rgba(244,241,234,0.16)", strokeWidth: 0.8 }),
+            h("polygon", { points: glassFront.right, fill: "url(#rwc-p2s-glass)", stroke: "rgba(244,241,234,0.11)", strokeWidth: 0.8 }),
+            // Top dark anodized bezel rim
+            h(IsoPrism, { proj, x: -2.0, y: -2.0, z: 4.27, dx: 4.0, dy: 4.0, dz: 0.28, topFill: "#262C36", leftFill: "#1D222A", rightFill: "#14181F", stroke: "rgba(244,241,234,0.18)" }),
+            // Top glass viewport
+            (() => {
+              const lid = isoBoxFaces(proj, -1.55, -1.55, 4.55, 3.1, 3.1, 0.02);
+              return h("polygon", { points: lid.top, fill: lightOn ? "rgba(255,244,220,0.16)" : "rgba(15,23,42,0.55)", stroke: "rgba(244,241,234,0.18)", strokeWidth: 0.7 });
+            })(),
+            // Side 2.5D AMS 4-Spool Unit + PTFE Bowden arc
+            h(IsoPrism, { proj, x: 2.55, y: -1.65, z: 0, dx: 1.55, dy: 3.3, dz: 1.25, topFill: "#282F39", leftFill: "#1B2028", rightFill: "#12161C", stroke: "rgba(244,241,234,0.14)" }),
+            ...Array.from({ length: spoolCount }).map((_, idx) => {
+              const c = spoolColors[idx % spoolColors.length];
+              return h(IsoPrism, {
+                key: `spool-${idx}`,
+                proj,
+                x: 2.78,
+                y: -1.35 + idx * 0.74,
+                z: 1.25,
+                dx: 1.08,
+                dy: 0.48,
+                dz: 0.78,
+                topFill: c[0],
+                leftFill: c[1],
+                rightFill: c[2],
+                stroke: "rgba(255,255,255,0.2)",
+                strokeWidth: 0.6,
+              });
+            }),
+            // PTFE Filament Feed Tube with animated flow dash when printing
+            h("path", {
+              d: `M ${ptfeStart[0]} ${ptfeStart[1]} Q ${ptfeCtrl[0]} ${ptfeCtrl[1]} ${ptfeEnd[0]} ${ptfeEnd[1]}`,
+              fill: "none",
+              stroke: isPrinting ? "#FF6B35" : "rgba(203, 213, 225, 0.45)",
+              strokeWidth: isPrinting ? 2.1 : 1.5,
+              strokeDasharray: isPrinting ? "5 4" : "none",
+              className: isPrinting ? "rwc-iso-packet-fast" : "",
+              strokeLinecap: "round",
+            }),
+            // Front-left apron metrology mat + miniature finished organ for courier_metro to inspect
+            h(IsoPrism, {
+              proj,
+              x: -2.45,
+              y: 3.1,
+              z: 0,
+              dx: 1.15,
+              dy: 0.95,
+              dz: 0.08,
+              topFill: "#1E2530",
+              leftFill: "#141920",
+              rightFill: "#0D1117",
+              stroke: "rgba(245,158,11,0.4)",
+              strokeWidth: 0.65,
+            }),
+            h(IsoPrism, {
+              proj,
+              x: -2.14,
+              y: 3.34,
+              z: 0.08,
+              dx: 0.56,
+              dy: 0.46,
+              dz: 0.34,
+              topFill: "#FF6B35",
+              leftFill: "#C2410C",
+              rightFill: "#9A3412",
+              stroke: "#FED7AA",
+              strokeWidth: 0.65,
+            }),
+            // Living 2.5D Little Builders tending the P2S (zero overlap with printer or AMS)
+            isoChars &&
+              h(
+                "g",
+                { className: isPrinting ? "rwc-iso-builder-fast" : "" },
+                isoChars.renderBuilderCharacter(h, proj, {
+                  key: "p2s-courier-metro",
+                  id: "courier_metro",
+                  x: -3.28,
+                  y: 2.35,
+                  z: 0,
+                  scale: 0.94,
+                  facing: "se",
+                  mode: isPrinting ? "working" : (isFinished ? "celebrate" : "idle"),
+                  carrying: "caliper",
+                  active: isPrinting || isFinished,
+                  celebrate: isFinished,
+                }),
+                isoChars.renderBuilderCharacter(h, proj, {
+                  key: "p2s-printer-bot",
+                  id: "printer_bot",
+                  x: 5.55,
+                  y: -1.55,
+                  z: 0,
+                  scale: 0.98,
+                  facing: "sw",
+                  mode: isPrinting ? "working" : (isFinished ? "celebrate" : "idle"),
+                  active: isPrinting,
+                  celebrate: isFinished,
+                })
+              )
+          )
+        ),
+        // Bottom live telemetry HUD strip inside 2.5D stage
+        h(
+          "div",
+          {
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "6px",
+              flexWrap: "wrap",
+              paddingTop: "4px",
+              borderTop: `1px solid ${PALETTE.borderSoft}`,
+              fontFamily: MONO,
+              fontSize: "9.5px",
+              color: PALETTE.inkSecondary,
+            },
+          },
+          h("span", { style: { color: isPrinting ? PALETTE.orangeGlow : PALETTE.green, fontWeight: 700 } }, `${gcodeState} · ${pct}%`),
+          h("span", null, `N ${nozzleTemp}°C · B ${bedTemp}°C · AMS×${spoolCount}`)
+        )
+      );
+    }
+
+    const ROUTER_ISLAND_PROVIDERS = {
+      pcb_pcba: ["jlcpcb", "pcbway", "macrofab", "oshpark"],
+      mech_cnc: ["jlc3dp_cnc", "craftcloud", "xometry", "sendcutsend"],
+      local_edge: ["bambu_local"],
+      bom_hub: ["mouser", "digikey", "nexar_octopart", "lcsc", "cn_consolidation_hub", "human_dispatch"],
+    };
+
+    const FALLBACK_ROUTER_DIORAMA_LAYOUT = {
+      viewBox: "0 0 820 400",
+      width: 820,
+      height: 400,
+      origin: [410, 206],
+      scale: 24,
+      gridRange: [-6, 6],
+      core: {
+        x: 0,
+        y: 0,
+        z: 0,
+        pedestal: { x: -1.15, y: -1.15, z: 0, dx: 2.3, dy: 2.3, dz: 0.36 },
+        titlePos: [410, 64],
+        badgePos: [410, 84],
+        radarCenter: [410, 206],
+      },
+      islands: [
+        {
+          id: "pcb_pcba",
+          presetId: "route_pcb_smt",
+          builderId: "spark",
+          labelZh: "板厂 PCB",
+          labelEn: "PCB",
+          zOrder: "back",
+          x: -10.0,
+          y: 2.4,
+          dx: 2.2,
+          dy: 2.0,
+          dz: 0.42,
+          accent: "#22C55E",
+          builderPos: [-8.25, 3.85, 0.54],
+          builderFacing: "se",
+          labelPos: [154, 178],
+          badgePos: [154, 22],
+          badgeStackDy: 22,
+          walkway: { fromIso: [-7.6, 3.4], toIso: [-1.5, 0.8], builderId: "spark", carrying: "pcb", accent: "#22C55E", animClass: "rwc-iso-courier-a" },
+        },
+        {
+          id: "mech_cnc",
+          presetId: "route_cnc_alu",
+          builderId: "machinist",
+          labelZh: "机加 CNC",
+          labelEn: "CNC",
+          zOrder: "back",
+          x: 2.3,
+          y: -9.9,
+          dx: 2.2,
+          dy: 2.0,
+          dz: 0.42,
+          accent: "#38BDF8",
+          builderPos: [3.85, -8.35, 0.54],
+          builderFacing: "sw",
+          labelPos: [666, 178],
+          badgePos: [666, 22],
+          badgeStackDy: 22,
+          walkway: { fromIso: [3.3, -7.6], toIso: [0.8, -1.5], builderId: "machinist", carrying: "billet", accent: "#38BDF8", animClass: "rwc-iso-courier-b" },
+        },
+        {
+          id: "local_edge",
+          presetId: "route_3dp_fdm",
+          builderId: "printer_bot",
+          labelZh: "本机 P2S",
+          labelEn: "P2S",
+          zOrder: "front",
+          x: -1.5,
+          y: 9.6,
+          dx: 2.2,
+          dy: 2.0,
+          dz: 0.42,
+          accent: "#FF6B35",
+          builderPos: [0.15, 11.15, 0.54],
+          builderFacing: "se",
+          labelPos: [181, 372],
+          badgePos: [181, 204],
+          badgeStackDy: 22,
+          walkway: { fromIso: [-0.4, 9.1], toIso: [-0.5, 1.8], builderId: "printer_bot", carrying: "spool", accent: "#FF6B35", animClass: "rwc-iso-courier-c" },
+        },
+        {
+          id: "bom_hub",
+          presetId: "route_parts_bom",
+          builderId: "courier_metro",
+          labelZh: "芯片集运",
+          labelEn: "BOM",
+          zOrder: "front",
+          x: 9.5,
+          y: -1.4,
+          dx: 2.2,
+          dy: 2.0,
+          dz: 0.42,
+          accent: "#F59E0B",
+          builderPos: [11.15, 0.15, 0.54],
+          builderFacing: "sw",
+          labelPos: [639, 372],
+          badgePos: [639, 204],
+          badgeStackDy: 22,
+          walkway: { fromIso: [9.0, -0.4], toIso: [1.8, -0.5], builderId: "courier_metro", carrying: "crate", accent: "#F59E0B", animClass: "rwc-iso-courier-d" },
+        },
+      ],
+    };
+
+    function IsometricRouterStage({
+      providers,
+      strategy,
+      routerRes,
+      routerBusy,
+      hoveredProviderId,
+      onHoverProvider,
+      onTriggerPresetId,
+      compact,
+    }) {
+      const { t, isZh } = useRwcI18n();
+      const isoChars = useIsoCharacters();
+      const statusSnap = useRwcStatus();
+      const [cameraMode, setCameraMode] = react.useState("iso");
+      const [stageMode, setStageMode] = react.useState("auto");
+      const [tilt, setTilt] = react.useState({ rx: 0, ry: 0 });
+      const [hoveredIsland, setHoveredIsland] = react.useState(null);
+      const [selectedBuilderId, setSelectedBuilderId] = react.useState(null);
+
+      const layout = (isoChars && isoChars.ROUTER_DIORAMA_LAYOUT) || FALLBACK_ROUTER_DIORAMA_LAYOUT;
+      const proj = isoChars && typeof isoChars.createIsoProjector === "function"
+        ? isoChars.createIsoProjector(layout.origin[0], layout.origin[1], layout.scale)
+        : createIsoProjector(layout.origin[0], layout.origin[1], layout.scale);
+
+      const autoStage = computeAutoAiStage(statusSnap.data);
+      const effectiveStage = stageMode === "auto" ? autoStage : Math.max(0, Math.min(3, Number(stageMode) || 0));
+
+      const selectedId = routerRes && routerRes.data && routerRes.data.selected
+        ? routerRes.data.selected.provider_id
+        : null;
+      const rankedMap = {};
+      if (routerRes && routerRes.data && Array.isArray(routerRes.data.ranked_candidates)) {
+        routerRes.data.ranked_candidates.forEach((c, idx) => {
+          rankedMap[c.provider_id] = { rank: idx + 1, cand: c };
+        });
+      }
+      const skippedMap = {};
+      if (routerRes && routerRes.data && Array.isArray(routerRes.data.skipped_candidates)) {
+        routerRes.data.skipped_candidates.forEach(s => {
+          skippedMap[s.provider_id] = s;
+        });
+      }
+
+      const estopActive = Boolean(statusSnap.data && statusSnap.data.safety && statusSnap.data.safety.estopActive);
+      const avatarMood = estopActive
+        ? "alert"
+        : routerBusy
+          ? "working"
+          : selectedId
+            ? "happy"
+            : Object.keys(skippedMap).length > 0
+              ? "alert"
+              : "idle";
+
+      const cameraTransforms = {
+        iso: `perspective(1100px) rotateX(${(3 + tilt.rx).toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(1)`,
+        hero: `perspective(950px) rotateX(${(13 + tilt.rx).toFixed(2)}deg) rotateY(${(tilt.ry - 2.5).toFixed(2)}deg) scale(1.02)`,
+        blueprint: `perspective(1200px) rotateX(${(-5 + tilt.rx * 0.4).toFixed(2)}deg) rotateY(${(tilt.ry * 0.4).toFixed(2)}deg) scale(0.98)`,
+      };
+
+      function handlePointerMove(e) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+        setTilt({ rx: +(-ny * 5.5).toFixed(2), ry: +(nx * 7.0).toFixed(2) });
+      }
+
+      const coreCenterTop = proj(0, 0, 1.55);
+      const radarCenter = (layout.core && layout.core.radarCenter) || [410, 206];
+      const strategyBadge = {
+        balanced: t("综合最优", "BALANCED"),
+        cheapest: t("最低总价", "CHEAPEST"),
+        fastest: t("最快交付", "FASTEST"),
+        local_first: t("本地优先", "LOCAL FIRST"),
+      }[strategy] || String(strategy || "balanced").toUpperCase();
+
+      const gridMin = (layout.gridRange && layout.gridRange[0]) != null ? layout.gridRange[0] : -6;
+      const gridMax = (layout.gridRange && layout.gridRange[1]) != null ? layout.gridRange[1] : 6;
+      const gridLines = [];
+      for (let g = gridMin; g <= gridMax; g += 1) gridLines.push(g);
+
+      const backIslands = layout.islands.filter(i => i.zOrder === "back");
+      const frontIslands = layout.islands.filter(i => i.zOrder !== "back");
+
+      function handleSelectIsland(isl) {
+        setSelectedBuilderId(isl.builderId);
+        onTriggerPresetId(isl.presetId);
+      }
+
+      function renderIslandNode(isl) {
+        const islandProviders = ROUTER_ISLAND_PROVIDERS[isl.id] || [];
+        const hasWinner = Boolean(selectedId && islandProviders.includes(selectedId));
+        const matchedRanked = islandProviders.map(pid => rankedMap[pid]).filter(Boolean);
+        const matchedSkipped = islandProviders.map(pid => skippedMap[pid]).filter(Boolean);
+        const isHovered = hoveredIsland === isl.id || Boolean(hoveredProviderId && islandProviders.includes(hoveredProviderId));
+        const isBusy = routerBusy === isl.presetId;
+        const isSelected = selectedBuilderId === isl.builderId;
+        const winInfo = hasWinner ? rankedMap[selectedId] : null;
+        const shadow = isoBoxFaces(proj, isl.x - 0.1, isl.y - 0.1, 0, (isl.dx || 2.2) + 0.2, (isl.dy || 2.0) + 0.2, 0.04);
+        const liftClass = hasWinner ? "rwc-iso-winner-float" : (isHovered || isSelected ? "rwc-iso-island-hover" : "rwc-iso-island-rest");
+        const labelPos = isl.labelPos || proj(isl.x + 1.1, isl.y + 2.25, 0.05);
+        const badgePos = isl.badgePos || proj(isl.x + 1.1, isl.y + 1.0, 2.55);
+        const badgeStackDy = isl.badgeStackDy || 22;
+        const bPos = isl.builderPos || [isl.x + 1.6, isl.y + 1.4, 0.54];
+
+        const builderAlert = matchedSkipped.length > 0;
+        const builderCelebrate = hasWinner && !builderAlert;
+        const builderMode = builderAlert
+          ? "alert"
+          : (builderCelebrate ? "celebrate" : "working");
+
+        let hardwareGeo = null;
+        if (isl.id === "pcb_pcba") {
+          hardwareGeo = h(
+            "g",
+            null,
+            h(IsoPrism, { proj, x: isl.x + 0.22, y: isl.y + 0.2, z: 0.54, dx: 1.55, dy: 1.38, dz: 0.16, topFill: "#15803D", leftFill: "#166534", rightFill: "#14532D", stroke: "#4ADE80", strokeWidth: 0.7 }),
+            h(IsoPrism, { proj, x: isl.x + 0.64, y: isl.y + 0.54, z: 0.7, dx: 0.68, dy: 0.68, dz: 0.26, topFill: "#272E38", leftFill: "#181C22", rightFill: "#101318", stroke: "#FBBF24", strokeWidth: 0.75 }),
+            h(IsoPrism, { proj, x: isl.x + 0.34, y: isl.y + 1.05, z: 0.7, dx: 0.24, dy: 0.3, dz: 0.18, topFill: "#D97706", leftFill: "#B45309", rightFill: "#92400E" })
+          );
+        } else if (isl.id === "mech_cnc") {
+          hardwareGeo = h(
+            "g",
+            null,
+            h(IsoPrism, { proj, x: isl.x + 0.26, y: isl.y + 0.24, z: 0.54, dx: 1.48, dy: 1.32, dz: 0.52, topFill: "#94A3B8", leftFill: "#64748B", rightFill: "#475569", stroke: "#CBD5E1", strokeWidth: 0.75 }),
+            h(IsoPrism, { proj, x: isl.x + 0.52, y: isl.y + 0.48, z: 1.06, dx: 0.88, dy: 0.76, dz: 0.22, topFill: "#CBD5E1", leftFill: "#64748B", rightFill: "#475569" }),
+            h(
+              "g",
+              { className: "rwc-iso-float-fast" },
+              h(IsoPrism, { proj, x: isl.x + 0.82, y: isl.y + 0.74, z: 1.54, dx: 0.32, dy: 0.32, dz: 0.52, topFill: "#FF6B35", leftFill: "#CC3D0A", rightFill: "#9A3412", stroke: "#FED7AA", strokeWidth: 0.7 })
+            )
+          );
+        } else if (isl.id === "local_edge") {
+          hardwareGeo = h(
+            "g",
+            null,
+            h(IsoPrism, { proj, x: isl.x + 0.32, y: isl.y + 0.28, z: 0.54, dx: 1.24, dy: 1.16, dz: 1.12, topFill: "#334155", leftFill: "#1E293B", rightFill: "#0F172A", stroke: "#4ADE80", strokeWidth: 0.85 }),
+            h(IsoPrism, { proj, x: isl.x + 0.62, y: isl.y + 0.56, z: 0.82, dx: 0.62, dy: 0.58, dz: 0.42, topFill: "#FF6B35", leftFill: "#C2410C", rightFill: "#9A3412" }),
+            (() => {
+              const led = proj(isl.x + 1.42, isl.y + 0.44, 1.72);
+              return h("circle", { cx: led[0], cy: led[1], r: 3.1, fill: "#22C55E", className: "rwc-iso-dot-pulse" });
+            })()
+          );
+        } else {
+          hardwareGeo = h(
+            "g",
+            null,
+            h(IsoPrism, { proj, x: isl.x + 0.22, y: isl.y + 0.24, z: 0.54, dx: 0.84, dy: 0.84, dz: 0.7, topFill: "#F59E0B", leftFill: "#D97706", rightFill: "#92400E", stroke: "#FDE68A", strokeWidth: 0.7 }),
+            h(IsoPrism, { proj, x: isl.x + 1.12, y: isl.y + 0.36, z: 0.54, dx: 0.68, dy: 0.68, dz: 0.4, topFill: "#38BDF8", leftFill: "#0284C7", rightFill: "#0369A1", stroke: "#BAE6FD", strokeWidth: 0.65 })
+          );
+        }
+
+        return h(
+          "g",
+          {
+            key: isl.id,
+            "data-rwc-iso-island": isl.id,
+            onClick: () => handleSelectIsland(isl),
+            onMouseEnter: () => setHoveredIsland(isl.id),
+            onMouseLeave: () => setHoveredIsland(null),
+            style: { cursor: "pointer" },
+          },
+          h("polygon", { points: shadow.bottom, fill: hasWinner ? "rgba(34,197,94,0.22)" : "rgba(0,0,0,0.52)" }),
+          hasWinner && h("ellipse", { cx: shadow.centerTop[0], cy: shadow.centerTop[1], rx: 68, ry: 34, fill: "url(#rwc-iso-win-halo)" }),
+          h(
+            "g",
+            { className: liftClass },
+            h(IsoPrism, {
+              proj,
+              x: isl.x,
+              y: isl.y,
+              z: 0.12,
+              dx: isl.dx || 2.2,
+              dy: isl.dy || 2.0,
+              dz: isl.dz || 0.42,
+              topFill: hasWinner ? "#1D3326" : (isHovered || isSelected ? "#2A313D" : "#212730"),
+              leftFill: hasWinner ? "#14241B" : "#171C23",
+              rightFill: hasWinner ? "#0E1A13" : "#10141A",
+              stroke: hasWinner ? "#22C55E" : (isHovered || isBusy || isSelected ? "#FF6B35" : "rgba(244,241,234,0.18)"),
+              strokeWidth: hasWinner || isHovered || isSelected ? 1.4 : 0.9,
+            }),
+            hardwareGeo,
+            // Animated 2.5D Little Builder working right on the hardware island
+            isoChars &&
+              isoChars.renderBuilderCharacter(h, proj, {
+                key: `builder-${isl.id}`,
+                id: isl.builderId,
+                x: bPos[0],
+                y: bPos[1],
+                z: bPos[2],
+                scale: 0.92,
+                facing: isl.builderFacing || "se",
+                mode: builderMode,
+                alertMode: builderAlert,
+                celebrate: builderCelebrate,
+                carrying: isl.builderId === "courier_metro" ? "crate" : null,
+                active: hasWinner || isHovered || isBusy || isSelected || builderAlert,
+                onClick: e => {
+                  if (e && e.stopPropagation) e.stopPropagation();
+                  handleSelectIsland(isl);
+                },
+              })
+          ),
+          // Anchored zero-overlap winner / DFM failover / quoted tags at guaranteed layout.badgePos
+          winInfo &&
+            h(
+              "g",
+              { transform: `translate(${badgePos[0]}, ${badgePos[1]})` },
+              h("rect", { x: -74, y: -10, width: 148, height: 20, rx: 5, fill: "rgba(10, 24, 16, 0.95)", stroke: "#22C55E", strokeWidth: 1.1 }),
+              h("text", { x: 0, y: 3, textAnchor: "middle", fill: "#4ADE80", fontFamily: MONO, fontSize: "9.2", fontWeight: "700" }, `#1 ${winInfo.cand.provider_id} · $${winInfo.cand.estimated_landed_usd}`)
+            ),
+          matchedSkipped.length > 0 &&
+            h(
+              "g",
+              { transform: `translate(${badgePos[0]}, ${badgePos[1] + (winInfo ? badgeStackDy : 0)})`, className: "rwc-iso-arc-break" },
+              h("rect", { x: -72, y: -9.5, width: 144, height: 19, rx: 4, fill: "rgba(42, 12, 14, 0.95)", stroke: "#EF4444", strokeWidth: 1 }),
+              h("text", { x: 0, y: 3, textAnchor: "middle", fill: "#FCA5A5", fontFamily: MONO, fontSize: "8.5", fontWeight: "700" }, `✕ ${t("熔断", "SKIP")}: ${matchedSkipped[0].provider_id}`)
+            ),
+          !winInfo && matchedRanked.length > 0 &&
+            h(
+              "g",
+              { transform: `translate(${badgePos[0]}, ${badgePos[1]})` },
+              h("rect", { x: -50, y: -9.5, width: 100, height: 19, rx: 4, fill: "rgba(24, 29, 36, 0.94)", stroke: "#F59E0B", strokeWidth: 0.9 }),
+              h("text", { x: 0, y: 3, textAnchor: "middle", fill: "#FCD34D", fontFamily: MONO, fontSize: "8.5", fontWeight: "700" }, `${matchedRanked.length} ${t("家比价", "QUOTED")}`)
+            ),
+          // Ultra-minimal 1-line ground caption (zero provider subtitle clutter!)
+          h(
+            "text",
+            {
+              x: labelPos[0],
+              y: labelPos[1],
+              textAnchor: "middle",
+              fill: hasWinner ? "#4ADE80" : (isHovered || isSelected ? "#FF8A5B" : PALETTE.ink),
+              fontFamily: SANS,
+              fontSize: "10.5",
+              fontWeight: "700",
+            },
+            t(isl.labelZh, isl.labelEn)
+          )
+        );
+      }
+
+      const activeBuilderMeta = selectedBuilderId && isoChars && typeof isoChars.getCharacterById === "function"
+        ? isoChars.getCharacterById(selectedBuilderId)
+        : null;
+      const activeStageMeta = isoChars && typeof isoChars.getEvolutionStage === "function"
+        ? isoChars.getEvolutionStage(effectiveStage)
+        : { nameZh: `阶段 M${effectiveStage}`, nameEn: `Stage M${effectiveStage}`, accent: PALETTE.orangeGlow };
+
+      const stageButtons = [
+        ["auto", t("自动", "Auto")],
+        ["0", t("M0 种子", "M0 Seed")],
+        ["1", t("M1 电路", "M1 Wired")],
+        ["2", t("M2 躯体", "M2 Frame")],
+        ["3", t("RWC 完全体", "RWC Full")],
+      ];
+
+      return h(
+        "div",
+        {
+          "data-rwc-iso-router": "true",
+          onMouseMove: handlePointerMove,
+          onMouseLeave: () => {
+            setTilt({ rx: 0, ry: 0 });
+            setHoveredIsland(null);
+          },
+          className: "rwc-iso-stage-shell",
+          style: {
+            position: "relative",
+            borderRadius: "9px",
+            border: `1px solid ${selectedId ? PALETTE.greenBorder : PALETTE.border}`,
+            background: "radial-gradient(ellipse 78% 72% at 50% 48%, rgba(255, 84, 22, 0.12) 0%, rgba(15, 19, 24, 0.98) 64%, #090C10 100%)",
+            padding: compact ? "8px 10px" : "10px 12px 8px",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            gap: "6px",
+          },
+        },
+        // Compact Top HUD Bar: AI Evolution Stage Bar + 2.5D Camera Selector
+        h(
+          "div",
+          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap", zIndex: 2 } },
+          h(
+            "div",
+            { style: { display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" } },
+            h("span", {
+              className: "rwc-iso-dot-pulse",
+              style: {
+                width: "7px",
+                height: "7px",
+                borderRadius: "999px",
+                marginRight: "3px",
+                background: routerBusy ? PALETTE.amber : (selectedId ? PALETTE.green : PALETTE.orangeGlow),
+                boxShadow: `0 0 10px ${routerBusy ? PALETTE.amber : (selectedId ? PALETTE.green : PALETTE.orange)}`,
+              },
+            }),
+            ...stageButtons.map(([sKey, sLbl]) =>
+              h(
+                "button",
+                {
+                  key: sKey,
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-iso-stage": sKey,
+                  onClick: () => setStageMode(sKey),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${stageMode === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: stageMode === sKey ? PALETTE.orangeBg : "rgba(18,21,24,0.85)",
+                    color: stageMode === sKey ? PALETTE.ink : PALETTE.inkMuted,
+                    fontFamily: MONO,
+                    fontSize: "9px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                sLbl
+              )
+            )
+          ),
+          h(
+            "div",
+            { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
+            ...[
+              ["iso", t("等轴测", "Iso")],
+              ["hero", t("低角", "Tilt")],
+              ["blueprint", t("蓝图", "Plan")],
+            ].map(([mKey, mLbl]) =>
+              h(
+                "button",
+                {
+                  key: mKey,
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-iso-camera": mKey,
+                  onClick: () => setCameraMode(mKey),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${cameraMode === mKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: cameraMode === mKey ? PALETTE.orangeBg : "rgba(18,21,24,0.85)",
+                    color: cameraMode === mKey ? PALETTE.ink : PALETTE.inkMuted,
+                    fontFamily: MONO,
+                    fontSize: "9px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  },
+                },
+                mLbl
+              )
+            )
+          )
+        ),
+        // Spacious 820x400 2.5D Living Little-Builder Workshop & AI Avatar Diorama
+        h(
+          "div",
+          {
+            className: "rwc-iso-tilt-plane",
+            style: {
+              transform: cameraTransforms[cameraMode] || cameraTransforms.iso,
+              width: "100%",
+              display: "flex",
+              justifyContent: "center",
+            },
+          },
+          h(
+            "svg",
+            {
+              viewBox: layout.viewBox || "0 0 820 400",
+              width: "100%",
+              style: { maxHeight: compact ? "240px" : "390px", display: "block", overflow: "visible" },
+              role: "img",
+              "aria-label": t("RealWorld Router 2.5D 小人搭建 AI 衍生形象沙盘", "RealWorld Router 2.5D living builders & evolving AI avatar diorama"),
+            },
+            h(
+              "defs",
+              null,
+              h(
+                "radialGradient",
+                { id: "rwc-iso-core-halo", cx: "50%", cy: "50%", r: "50%" },
+                h("stop", { offset: "0%", stopColor: "#FF5416", stopOpacity: "0.34" }),
+                h("stop", { offset: "65%", stopColor: "#FF5416", stopOpacity: "0.06" }),
+                h("stop", { offset: "100%", stopColor: "#FF5416", stopOpacity: "0" })
+              ),
+              h(
+                "radialGradient",
+                { id: "rwc-iso-win-halo", cx: "50%", cy: "50%", r: "50%" },
+                h("stop", { offset: "0%", stopColor: "#22C55E", stopOpacity: "0.36" }),
+                h("stop", { offset: "100%", stopColor: "#22C55E", stopOpacity: "0" })
+              )
+            ),
+            // Isometric optical bench floor grid (-6..6)
+            ...gridLines.map(i => {
+              const a1 = proj(i, gridMin, 0);
+              const a2 = proj(i, gridMax, 0);
+              const b1 = proj(gridMin, i, 0);
+              const b2 = proj(gridMax, i, 0);
+              const isAxis = i === 0;
+              return h(
+                "g",
+                { key: `rg-${i}`, opacity: isAxis ? 0.3 : 0.14 },
+                h("line", { x1: a1[0], y1: a1[1], x2: a2[0], y2: a2[1], stroke: isAxis ? "#FF6B35" : "#64748B", strokeWidth: isAxis ? 0.95 : 0.6 }),
+                h("line", { x1: b1[0], y1: b1[1], x2: b2[0], y2: b2[1], stroke: isAxis ? "#FF6B35" : "#64748B", strokeWidth: isAxis ? 0.95 : 0.6 })
+              );
+            }),
+            // Central radar pulse rings on ground plane
+            h("ellipse", { cx: radarCenter[0], cy: radarCenter[1], rx: 124, ry: 62, fill: "url(#rwc-iso-core-halo)" }),
+            h("ellipse", { cx: radarCenter[0], cy: radarCenter[1], rx: 68, ry: 34, fill: "none", stroke: "rgba(255,107,53,0.34)", strokeWidth: 1, className: "rwc-iso-radar-ring" }),
+            h("ellipse", { cx: radarCenter[0], cy: radarCenter[1], rx: 110, ry: 55, fill: "none", stroke: "rgba(255,107,53,0.16)", strokeWidth: 0.9, strokeDasharray: "4 6" }),
+
+            // Subtle Isometric Walkways connecting the 4 islands toward the central AI avatar
+            ...layout.islands.map(isl => {
+              if (!isl.walkway) return null;
+              const pFrom = proj(isl.walkway.fromIso[0], isl.walkway.fromIso[1], 0.04);
+              const pTo = proj(isl.walkway.toIso[0], isl.walkway.toIso[1], 0.04);
+              const islandProviders = ROUTER_ISLAND_PROVIDERS[isl.id] || [];
+              const hasWinner = Boolean(selectedId && islandProviders.includes(selectedId));
+              return h("line", {
+                key: `walk-${isl.id}`,
+                x1: pFrom[0],
+                y1: pFrom[1],
+                x2: pTo[0],
+                y2: pTo[1],
+                stroke: hasWinner ? "#22C55E" : isl.accent,
+                strokeWidth: hasWinner ? 2.4 : 1.4,
+                strokeOpacity: hasWinner ? 0.55 : 0.24,
+                strokeDasharray: "5 5",
+                strokeLinecap: "round",
+                className: hasWinner ? "rwc-iso-packet-fast" : "rwc-iso-packet-slow",
+              });
+            }),
+
+            // 1. Back 2 islands + builders
+            ...backIslands.map(renderIslandNode),
+
+            // 2. Back 2 animated walking couriers carrying glowing modules toward the AI core
+            ...(isoChars
+              ? backIslands.map((isl, idx) =>
+                  isl.walkway
+                    ? isoChars.renderWalkingCourier(h, {
+                        key: `courier-${isl.id}`,
+                        proj,
+                        fromIso: isl.walkway.fromIso,
+                        toIso: isl.walkway.toIso,
+                        builderId: isl.walkway.builderId,
+                        carrying: isl.walkway.carrying,
+                        accent: isl.walkway.accent,
+                        animClass: isl.walkway.animClass,
+                        active: Boolean(routerBusy) || Boolean(selectedId && (ROUTER_ISLAND_PROVIDERS[isl.id] || []).includes(selectedId)),
+                        scale: 0.74,
+                        delaySec: idx * 0.7,
+                      })
+                    : null
+                )
+              : []),
+
+            // 3. Central 4-Stage Evolving 2.5D AI-Derived Core Avatar
+            h(
+              "g",
+              { "data-rwc-iso-core": "true" },
+              isoChars
+                ? isoChars.renderAiDerivedAvatar(h, proj, {
+                    stage: effectiveStage,
+                    mood: avatarMood,
+                    x: 0,
+                    y: 0,
+                    z: 0,
+                    strategyLabel: strategyBadge,
+                    activeBuilderCount: 4,
+                    showPedestal: true,
+                    showLabels: true,
+                    titlePos: layout.core && layout.core.titlePos,
+                    badgePos: layout.core && layout.core.badgePos,
+                    lang: isZh ? "zh" : "en",
+                  })
+                : h(
+                    "g",
+                    null,
+                    h(IsoPrism, { proj, x: -0.95, y: -0.95, z: 0, dx: 1.9, dy: 1.9, dz: 0.34, topFill: "#282E38", leftFill: "#1A1F26", rightFill: "#11151B", stroke: "rgba(255,107,53,0.45)", strokeWidth: 1 }),
+                    h(
+                      "g",
+                      { className: "rwc-iso-float" },
+                      h(IsoPrism, { proj, x: -0.68, y: -0.68, z: 0.65, dx: 1.36, dy: 1.36, dz: 0.92, topFill: "#FF6B35", leftFill: "#D9440D", rightFill: "#9E2E06", stroke: "#FED7AA", strokeWidth: 1 })
+                    )
+                  )
+            ),
+
+            // 4. Front 2 animated walking couriers
+            ...(isoChars
+              ? frontIslands.map((isl, idx) =>
+                  isl.walkway
+                    ? isoChars.renderWalkingCourier(h, {
+                        key: `courier-${isl.id}`,
+                        proj,
+                        fromIso: isl.walkway.fromIso,
+                        toIso: isl.walkway.toIso,
+                        builderId: isl.walkway.builderId,
+                        carrying: isl.walkway.carrying,
+                        accent: isl.walkway.accent,
+                        animClass: isl.walkway.animClass,
+                        active: Boolean(routerBusy) || Boolean(selectedId && (ROUTER_ISLAND_PROVIDERS[isl.id] || []).includes(selectedId)),
+                        scale: 0.74,
+                        delaySec: (idx + 2) * 0.7,
+                      })
+                    : null
+                )
+              : []),
+
+            // 5. Front 2 islands + builders
+            ...frontIslands.map(renderIslandNode),
+
+            // 6. Subtle elevated optical routing arcs (bright on active/winner/hover)
+            ...layout.islands.map(isl => {
+              const islandProviders = ROUTER_ISLAND_PROVIDERS[isl.id] || [];
+              const hasWinner = Boolean(selectedId && islandProviders.includes(selectedId));
+              const hasRanked = islandProviders.some(pid => Boolean(rankedMap[pid]));
+              const isHovered = hoveredIsland === isl.id || Boolean(hoveredProviderId && islandProviders.includes(hoveredProviderId));
+              const target = proj(isl.x + 1.05, isl.y + 0.95, 1.05);
+              const midX = ((coreCenterTop[0] + target[0]) * 0.5).toFixed(1);
+              const midY = (Math.min(coreCenterTop[1], target[1]) - (hasWinner ? 42 : 24)).toFixed(1);
+              const arcD = `M ${coreCenterTop[0]} ${coreCenterTop[1]} Q ${midX} ${midY} ${target[0]} ${target[1]}`;
+              const activeStroke = hasWinner ? "#22C55E" : (isHovered ? "#FF6B35" : (hasRanked ? "#F59E0B" : "rgba(244,241,234,0.14)"));
+
+              return h(
+                "g",
+                { key: `arc-${isl.id}`, style: { pointerEvents: "none" } },
+                h("path", {
+                  d: arcD,
+                  fill: "none",
+                  stroke: activeStroke,
+                  strokeWidth: hasWinner ? 2.2 : (isHovered || hasRanked ? 1.6 : 0.9),
+                  strokeOpacity: hasWinner || isHovered || hasRanked ? 0.34 : 0.22,
+                }),
+                (hasWinner || isHovered || hasRanked) &&
+                  h("path", {
+                    d: arcD,
+                    fill: "none",
+                    stroke: activeStroke,
+                    strokeWidth: hasWinner ? 2.4 : 1.7,
+                    strokeDasharray: hasWinner ? "7 7" : "5 7",
+                    strokeLinecap: "round",
+                    className: hasWinner || isHovered ? "rwc-iso-packet-fast" : "rwc-iso-packet-slow",
+                  })
+              );
+            })
+          )
+        ),
+        // Compact Inline Character / Route HUD Strip (Zero prose clutter)
+        h(
+          "div",
+          {
+            "data-rwc-iso-hud": "true",
+            style: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+              paddingTop: "5px",
+              borderTop: `1px solid ${PALETTE.borderSoft}`,
+              fontFamily: MONO,
+              fontSize: "9.5px",
+              color: PALETTE.inkSecondary,
+            },
+          },
+          activeBuilderMeta
+            ? h(
+                "div",
+                { style: { display: "inline-flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
+                h("span", {
+                  style: {
+                    width: "7px",
+                    height: "7px",
+                    borderRadius: "999px",
+                    background: activeBuilderMeta.accent,
+                    boxShadow: `0 0 8px ${activeBuilderMeta.accent}`,
+                  },
+                }),
+                h("span", { style: { color: PALETTE.ink, fontWeight: 700, fontFamily: SANS } }, isZh ? activeBuilderMeta.nameZh : activeBuilderMeta.nameEn),
+                h("span", { style: { color: PALETTE.inkMuted, fontFamily: SANS } }, isZh ? activeBuilderMeta.toolZh : activeBuilderMeta.toolEn),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => setSelectedBuilderId(null),
+                    style: {
+                      padding: "1px 5px",
+                      borderRadius: "3px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: "transparent",
+                      color: PALETTE.inkMuted,
+                      fontFamily: MONO,
+                      fontSize: "8.5px",
+                      cursor: "pointer",
+                    },
+                  },
+                  "✕"
+                )
+              )
+            : h(
+                "span",
+                { style: { color: PALETTE.inkMuted, fontFamily: SANS } },
+                t(
+                  `${activeStageMeta.nameZh} · 点击浮岛或小人触发比价`,
+                  `${activeStageMeta.nameEn} · Click any island or builder to route`
+                )
+              ),
+          h(
+            "span",
+            { style: { color: selectedId ? PALETTE.green : PALETTE.orangeGlow, fontWeight: 700 } },
+            selectedId
+              ? `#1 ${selectedId.toUpperCase()} · $${routerRes.data.selected.estimated_landed_usd}`
+              : `${providers.length || 15} ${t("节点", "NODES")} · ${strategyBadge}`
+          )
+        )
+      );
+    }
+
+    function True3dPhysicalInspectorModal({ open, initialPartId, onClose }) {
+      const { t } = useRwcI18n();
+      const stlApi = useStlViewer3d();
+      const canvasRef = react.useRef(null);
+      const viewerRef = react.useRef(null);
+      const meshCacheRef = react.useRef({});
+
+      const [catalog, setCatalog] = react.useState([]);
+      const [activeId, setActiveId] = react.useState(initialPartId || "node0_enclosure");
+      const [displayMode, setDisplayMode] = react.useState("solid");
+      const [activePreset, setActivePreset] = react.useState("iso");
+      const [loading, setLoading] = react.useState(false);
+      const [loadErr, setLoadErr] = react.useState(null);
+      const [parsedMesh, setParsedMesh] = react.useState(null);
+
+      react.useEffect(() => {
+        if (open && initialPartId) {
+          setActiveId(initialPartId);
+        }
+      }, [open, initialPartId]);
+
+      react.useEffect(() => {
+        if (!open) return undefined;
+        let cancelled = false;
+        fetch(RWC_PHYSICAL_ARTIFACTS_ROUTE, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        })
+          .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then(data => {
+            if (cancelled) return;
+            if (data && data.ok && Array.isArray(data.artifacts)) {
+              setCatalog(data.artifacts);
+            }
+          })
+          .catch(() => {
+            // Allow fallback metadata if catalog fetch fails transiently
+          });
+        return () => {
+          cancelled = true;
+        };
+      }, [open]);
+
+      react.useEffect(() => {
+        if (!open) return undefined;
+        function onKeyDown(e) {
+          if (e.key === "Escape" && typeof onClose === "function") onClose();
+        }
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+      }, [open, onClose]);
+
+      react.useEffect(() => {
+        if (!open || !stlApi || !canvasRef.current) return undefined;
+        const viewer = stlApi.createStlViewer(canvasRef.current, {
+          mode: displayMode,
+          onStateChange: st => {
+            if (st && st.preset) setActivePreset(st.preset);
+          },
+        });
+        viewerRef.current = viewer;
+        if (parsedMesh) viewer.setMesh(parsedMesh);
+        return () => {
+          viewer.destroy();
+          if (viewerRef.current === viewer) viewerRef.current = null;
+        };
+      }, [open, stlApi]);
+
+      react.useEffect(() => {
+        if (!open || !stlApi) return undefined;
+        let cancelled = false;
+        const cached = meshCacheRef.current[activeId];
+        if (cached) {
+          setParsedMesh(cached);
+          setLoadErr(null);
+          if (viewerRef.current) {
+            viewerRef.current.setMesh(cached);
+            viewerRef.current.resetView();
+          }
+          return undefined;
+        }
+        setLoading(true);
+        setLoadErr(null);
+        fetch(`${RWC_PHYSICAL_ARTIFACT_STL_ROUTE}?id=${encodeURIComponent(activeId)}`, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        })
+          .then(r => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.arrayBuffer();
+          })
+          .then(buf => {
+            if (cancelled) return;
+            const parsed = stlApi.parseStl(buf);
+            meshCacheRef.current[activeId] = parsed;
+            setParsedMesh(parsed);
+            if (viewerRef.current) {
+              viewerRef.current.setMesh(parsed);
+              viewerRef.current.resetView();
+            }
+          })
+          .catch(err => {
+            if (cancelled) return;
+            setLoadErr(err && err.message ? String(err.message) : "Unable to load STL");
+          })
+          .finally(() => {
+            if (!cancelled) setLoading(false);
+          });
+        return () => {
+          cancelled = true;
+        };
+      }, [open, activeId, stlApi]);
+
+      if (!open) return null;
+
+      const partTabs = catalog.length > 0
+        ? catalog
+        : [
+            { artifact_id: "node0_enclosure", display_name_zh: "Node-0 外壳", display_name: "Node-0 Enclosure", verification_state: "DESIGN_CAD" },
+            { artifact_id: "dovetail_block", display_name_zh: "燕尾器官块", display_name: "Dovetail Block", verification_state: "DESIGN_CAD" },
+          ];
+      const activeMeta = catalog.find(a => a.artifact_id === activeId) || partTabs.find(a => a.artifact_id === activeId) || partTabs[0];
+      const verState = (activeMeta && activeMeta.verification_state) || "DESIGN_CAD";
+      const boundsArr = parsedMesh && parsedMesh.boundsMm
+        ? [parsedMesh.boundsMm.x, parsedMesh.boundsMm.y, parsedMesh.boundsMm.z]
+        : (activeMeta && Array.isArray(activeMeta.bounds_mm) ? activeMeta.bounds_mm : null);
+      const dimText = boundsArr
+        ? `${Number(boundsArr[0]).toFixed(1)} × ${Number(boundsArr[1]).toFixed(1)} × ${Number(boundsArr[2]).toFixed(1)} mm`
+        : "-- × -- × -- mm";
+      const triCount = (parsedMesh && parsedMesh.triangleCount) || (activeMeta && activeMeta.triangle_count) || 0;
+      const shaFull = (activeMeta && activeMeta.sha256) || "";
+      const shaShort = shaFull ? shaFull.slice(0, 12) : "--------";
+      const dlFilename = (activeMeta && activeMeta.filename) || `${activeId}.stl`;
+
+      function handleMode(nextMode) {
+        setDisplayMode(nextMode);
+        if (viewerRef.current) viewerRef.current.setDisplayMode(nextMode);
+      }
+
+      function handleView(viewId) {
+        setActivePreset(viewId);
+        if (viewerRef.current) viewerRef.current.setViewPreset(viewId);
+      }
+
+      return h(
+        "div",
+        {
+          onClick: e => {
+            if (e.target === e.currentTarget && typeof onClose === "function") onClose();
+          },
+          style: {
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(7, 9, 13, 0.84)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+            boxSizing: "border-box",
+          },
+        },
+        h(
+          "div",
+          {
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": t("真 3D 实物 CAD 检视器", "True 3D Physical STL Inspector"),
+            "data-rwc-true3d-modal": "true",
+            style: {
+              width: "min(840px, 95vw)",
+              maxHeight: "92vh",
+              background: PALETTE.surface,
+              border: "1px solid rgba(56, 189, 248, 0.36)",
+              borderRadius: "12px",
+              boxShadow: "0 24px 68px rgba(0, 0, 0, 0.72)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              color: PALETTE.ink,
+              fontFamily: SANS,
+            },
+          },
+          // Top bar: Part switcher + Explicit Truth Badge + Close
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                flexWrap: "wrap",
+                padding: "10px 14px",
+                background: PALETTE.canvas,
+                borderBottom: `1px solid ${PALETTE.border}`,
+              },
+            },
+            h(
+              "div",
+              { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+              ...partTabs.map(part => {
+                const isSel = part.artifact_id === activeId;
+                return h(
+                  "button",
+                  {
+                    key: part.artifact_id,
+                    type: "button",
+                    "data-rwc-true3d-part": part.artifact_id,
+                    onClick: () => setActiveId(part.artifact_id),
+                    style: {
+                      padding: "4px 10px",
+                      borderRadius: "6px",
+                      border: `1px solid ${isSel ? PALETTE.orangeBorder : PALETTE.border}`,
+                      background: isSel ? PALETTE.orangeBg : PALETTE.well,
+                      color: isSel ? PALETTE.ink : PALETTE.inkSecondary,
+                      fontFamily: SANS,
+                      fontSize: "11.5px",
+                      fontWeight: isSel ? 700 : 500,
+                      cursor: "pointer",
+                    },
+                  },
+                  t(part.display_name_zh || part.display_name, part.display_name || part.artifact_id)
+                );
+              })
+            ),
+            h(
+              "div",
+              { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h(
+                "span",
+                {
+                  "data-rwc-true3d-badge": "true",
+                  style: {
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    fontWeight: 700,
+                    letterSpacing: "0.04em",
+                    padding: "3px 8px",
+                    borderRadius: "5px",
+                    color: verState === "CERTIFIED_PASS" ? PALETTE.green : "#38BDF8",
+                    background: verState === "CERTIFIED_PASS" ? PALETTE.greenBg : "rgba(56, 189, 248, 0.12)",
+                    border: `1px solid ${verState === "CERTIFIED_PASS" ? PALETTE.greenBorder : "rgba(56, 189, 248, 0.36)"}`,
+                  },
+                },
+                t(`真 3D CAD · 非 2.5D 示意 · ${verState}`, `TRUE 3D CAD · NOT 2.5D · ${verState}`)
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "close-true3d-inspector",
+                  "aria-label": t("关闭 3D 检视器", "Close 3D Inspector"),
+                  onClick: () => { if (typeof onClose === "function") onClose(); },
+                  style: {
+                    width: "26px",
+                    height: "26px",
+                    borderRadius: "6px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.well,
+                    color: PALETTE.inkSecondary,
+                    fontFamily: MONO,
+                    fontSize: "14px",
+                    lineHeight: 1,
+                    cursor: "pointer",
+                  },
+                },
+                "×"
+              )
+            )
+          ),
+          // Compact single-row CAD camera & shading toolbar
+          h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                flexWrap: "wrap",
+                padding: "7px 14px",
+                background: PALETTE.surface,
+                borderBottom: `1px solid ${PALETTE.borderSoft}`,
+              },
+            },
+            h(
+              "div",
+              { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
+              ...[
+                ["solid", t("实体着色 Solid", "Solid")],
+                ["wireframe", t("工程线框 Wireframe", "Wireframe")],
+                ["xray", t("半透明 X-Ray", "X-Ray")],
+              ].map(([mId, mLabel]) =>
+                h(
+                  "button",
+                  {
+                    key: mId,
+                    type: "button",
+                    "data-rwc-true3d-mode": mId,
+                    "aria-pressed": displayMode === mId,
+                    onClick: () => handleMode(mId),
+                    style: {
+                      padding: "3px 8px",
+                      borderRadius: "4px",
+                      border: `1px solid ${displayMode === mId ? "rgba(56, 189, 248, 0.55)" : PALETTE.border}`,
+                      background: displayMode === mId ? "rgba(56, 189, 248, 0.14)" : PALETTE.well,
+                      color: displayMode === mId ? PALETTE.ink : PALETTE.inkSecondary,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    },
+                  },
+                  mLabel
+                )
+              )
+            ),
+            h(
+              "div",
+              { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap", alignItems: "center" } },
+              ...[
+                ["iso", t("等轴测", "Iso")],
+                ["front", t("前视", "Front")],
+                ["top", t("顶视", "Top")],
+                ["right", t("右视", "Right")],
+              ].map(([vId, vLabel]) =>
+                h(
+                  "button",
+                  {
+                    key: vId,
+                    type: "button",
+                    "data-rwc-true3d-view": vId,
+                    onClick: () => handleView(vId),
+                    style: {
+                      padding: "3px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${activePreset === vId ? PALETTE.orangeBorder : PALETTE.border}`,
+                      background: activePreset === vId ? PALETTE.orangeBg : PALETTE.well,
+                      color: activePreset === vId ? PALETTE.ink : PALETTE.inkSecondary,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    },
+                  },
+                  vLabel
+                )
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-true3d-zoom": "out",
+                  onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1 / 1.2); },
+                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
+                },
+                "−"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-true3d-zoom": "in",
+                  onClick: () => { if (viewerRef.current) viewerRef.current.zoomBy(1.2); },
+                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.ink, fontFamily: MONO, fontSize: "10.5px", fontWeight: 700, cursor: "pointer" },
+                },
+                "+"
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-true3d-zoom": "reset",
+                  onClick: () => {
+                    setActivePreset("iso");
+                    if (viewerRef.current) viewerRef.current.resetView();
+                  },
+                  style: { padding: "3px 7px", borderRadius: "4px", border: `1px solid ${PALETTE.border}`, background: PALETTE.well, color: PALETTE.inkSecondary, fontFamily: MONO, fontSize: "10px", fontWeight: 600, cursor: "pointer" },
+                },
+                t("重置", "Reset")
+              )
+            )
+          ),
+          // Main Interactive True-3D Canvas Viewport
+          h(
+            "div",
+            {
+              style: {
+                position: "relative",
+                width: "100%",
+                height: "410px",
+                background: "#080A0E",
+                overflow: "hidden",
+              },
+            },
+            h("canvas", {
+              ref: canvasRef,
+              "data-rwc-stl-canvas": "true",
+              "data-rwc-stl-part": activeId,
+              "data-rwc-stl-mode": displayMode,
+              width: 800,
+              height: 410,
+              style: {
+                width: "100%",
+                height: "100%",
+                display: "block",
+                touchAction: "none",
+                userSelect: "none",
+              },
+            }),
+            h(
+              "div",
+              {
+                style: {
+                  position: "absolute",
+                  left: "10px",
+                  bottom: "10px",
+                  padding: "2px 7px",
+                  borderRadius: "4px",
+                  background: "rgba(9, 12, 16, 0.78)",
+                  border: `1px solid ${PALETTE.borderSoft}`,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  color: PALETTE.inkMuted,
+                  pointerEvents: "none",
+                },
+              },
+              t("360° 拖拽 · 滚轮缩放 · 双击重置", "Drag 360° · Scroll Zoom · Dbl-Click Reset")
+            ),
+            (loading || !stlApi) &&
+              h(
+                "div",
+                {
+                  style: {
+                    position: "absolute",
+                    inset: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "rgba(8, 10, 14, 0.55)",
+                    fontFamily: MONO,
+                    fontSize: "11px",
+                    color: "#38BDF8",
+                  },
+                },
+                t("加载真 3D STL 网格中...", "Loading True-3D STL mesh...")
+              ),
+            loadErr &&
+              h(
+                "div",
+                {
+                  style: {
+                    position: "absolute",
+                    top: "12px",
+                    left: "12px",
+                    padding: "6px 10px",
+                    borderRadius: "6px",
+                    background: PALETTE.redBg,
+                    border: `1px solid ${PALETTE.redBorder}`,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                    color: "#FCA5A5",
+                  },
+                },
+                `STL ERROR: ${loadErr}`
+              )
+          ),
+          // Compact bottom engineering strip (numbers only, zero prose)
+          h(
+            "div",
+            {
+              "data-rwc-true3d-metrics": "true",
+              style: {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px",
+                flexWrap: "wrap",
+                padding: "8px 14px",
+                background: PALETTE.canvas,
+                borderTop: `1px solid ${PALETTE.border}`,
+                fontFamily: MONO,
+                fontSize: "10.5px",
+                color: PALETTE.inkSecondary,
+              },
+            },
+            h(
+              "span",
+              { title: shaFull ? `SHA-256 ${shaFull}` : undefined },
+              `${dimText} · ${triCount} tris · SHA-256 ${shaShort}`
+            ),
+            h(
+              "a",
+              {
+                href: `${RWC_PHYSICAL_ARTIFACT_STL_ROUTE}?id=${encodeURIComponent(activeId)}`,
+                download: dlFilename,
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.border}`,
+                  background: PALETTE.well,
+                  color: PALETTE.ink,
+                  fontFamily: MONO,
+                  fontSize: "10px",
+                  fontWeight: 600,
+                  textDecoration: "none",
+                },
+              },
+              `↓ ${dlFilename}`
+            )
+          )
+        )
+      );
+    }
+
+    function NativePrinterControlSection({ compact, onOpenTrue3d }) {
       const { t } = useRwcI18n();
       const [statusState, setStatusState] = react.useState({ loading: false, data: null, error: null });
       const [thermalHistory, setThermalHistory] = react.useState([]);
@@ -3305,46 +5117,67 @@ window.__ModuleLoader__.load({
           {
             style: {
               display: "grid",
-              gridTemplateColumns: compact ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))",
-              gap: "8px",
+              gridTemplateColumns: compact ? "1fr" : "minmax(315px, 395px) 1fr",
+              gap: "10px",
+              alignItems: "stretch",
             },
           },
-          h(InterlockTile, {
+          h(IsometricPrinterTwin, {
+            data: d,
+            gcodeStateRaw,
+            gcodeState,
+            lightText,
+            amsSlots,
+            liveConnected,
             compact,
-            label: t("打印机与状态", "PRINTER & STATE"),
-            value: d && d.printer_name ? `${d.printer_name} · ${gcodeState}` : gcodeState,
-            detail: cleanEndpoint,
-            statusColor: liveConnected ? PALETTE.green : PALETTE.inkSecondary,
-            statusBg: liveConnected ? PALETTE.greenBg : PALETTE.well,
-            statusBorder: PALETTE.borderSoft,
           }),
-          h(InterlockTile, {
-            compact,
-            label: t("实时温度", "THERMALS (LIVE)"),
-            value: `${t("喷头", "N")} ${nozText} · ${t("热床", "B")} ${bedText}`,
-            detail: `${t("腔温", "CHAMBER")} ${chbText} · ${t("进度", "PROGRESS")} ${d && d.mc_percent != null ? `${d.mc_percent}%` : (d && d.progress_pct != null ? `${d.progress_pct}%` : "--")}`,
-            statusColor: PALETTE.ink,
-            statusBg: PALETTE.well,
-            statusBorder: PALETTE.borderSoft,
-          }),
-          h(InterlockTile, {
-            compact,
-            label: t("机箱灯光与 AMS", "CHAMBER LED & AMS"),
-            value: `${t("机箱灯", "LED")} ${lightText === "ON" ? t("开", "ON") : lightText === "OFF" ? t("关", "OFF") : lightText}`,
-            detail: `${amsSlots.length} ${t("槽", "slots")}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS ${d && d.hms_count != null ? d.hms_count : 0}`,
-            statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
-            statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
-            statusBorder: PALETTE.borderSoft,
-          }),
-          h(InterlockTile, {
-            compact,
-            label: t("无头切片引擎", "CLI SLICER ENGINE"),
-            value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? t("切片就绪", "READY") : t("待命", "STANDBY"),
-            detail: `BambuCLI ${d && d.bambu_cli_slicer_available ? "✓" : "—"} · Prusa ${d && d.prusaslicer_available ? "✓" : "—"}`,
-            statusColor: PALETTE.green,
-            statusBg: PALETTE.well,
-            statusBorder: PALETTE.borderSoft,
-          })
+          h(
+            "div",
+            {
+              style: {
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: "8px",
+                alignContent: "stretch",
+              },
+            },
+            h(InterlockTile, {
+              compact,
+              label: t("打印机与状态", "PRINTER & STATE"),
+              value: d && d.printer_name ? `${d.printer_name} · ${gcodeState}` : gcodeState,
+              detail: cleanEndpoint,
+              statusColor: liveConnected ? PALETTE.green : PALETTE.inkSecondary,
+              statusBg: liveConnected ? PALETTE.greenBg : PALETTE.well,
+              statusBorder: PALETTE.borderSoft,
+            }),
+            h(InterlockTile, {
+              compact,
+              label: t("实时温度", "THERMALS (LIVE)"),
+              value: `${t("喷头", "N")} ${nozText} · ${t("热床", "B")} ${bedText}`,
+              detail: `${t("腔温", "CHAMBER")} ${chbText} · ${t("进度", "PROGRESS")} ${d && d.mc_percent != null ? `${d.mc_percent}%` : (d && d.progress_pct != null ? `${d.progress_pct}%` : "--")}`,
+              statusColor: PALETTE.ink,
+              statusBg: PALETTE.well,
+              statusBorder: PALETTE.borderSoft,
+            }),
+            h(InterlockTile, {
+              compact,
+              label: t("机箱灯光与 AMS", "CHAMBER LED & AMS"),
+              value: `${t("机箱灯", "LED")} ${lightText === "ON" ? t("开", "ON") : lightText === "OFF" ? t("关", "OFF") : lightText}`,
+              detail: `${amsSlots.length} ${t("槽", "slots")}${amsHumidity ? ` (${amsHumidity} RH)` : ""} · HMS ${d && d.hms_count != null ? d.hms_count : 0}`,
+              statusColor: lightText === "ON" ? PALETTE.orangeGlow : PALETTE.inkSecondary,
+              statusBg: lightText === "ON" ? PALETTE.orangeBg : PALETTE.well,
+              statusBorder: PALETTE.borderSoft,
+            }),
+            h(InterlockTile, {
+              compact,
+              label: t("无头切片引擎", "CLI SLICER ENGINE"),
+              value: d && (d.bambu_cli_slicer_available || d.prusaslicer_available) ? t("切片就绪", "READY") : t("待命", "STANDBY"),
+              detail: `BambuCLI ${d && d.bambu_cli_slicer_available ? "✓" : "—"} · Prusa ${d && d.prusaslicer_available ? "✓" : "—"}`,
+              statusColor: PALETTE.green,
+              statusBg: PALETTE.well,
+              statusBorder: PALETTE.borderSoft,
+            })
+          )
         ),
         // Built-In Chamber Vision Panel (P2S RTSPS :322 / Custom RTSP + AI Snapshot)
         h(
@@ -3378,10 +5211,10 @@ window.__ModuleLoader__.load({
               h("span", { style: { fontFamily: MONO, fontSize: "10px", fontWeight: 700, color: PALETTE.ink, letterSpacing: "0.08em" } }, t("腔内实时画面 · P2S RTSPS :322", "CHAMBER VISION · P2S RTSPS :322")),
               h("span", { style: { fontFamily: MONO, fontSize: "9.5px", color: camLive ? PALETTE.green : PALETTE.inkMuted } },
                 camLive
-                  ? `${t("直播中", "LIVE STREAM")} · ${camCfg.data?.target_display || "RTSPS :322"}`
+                  ? `${t("直播中", "LIVE")} · ${camCfg.data?.target_display || "RTSPS :322"}`
                   : (camCfg.data && camCfg.data.configured
                     ? `${t("已就绪", "READY")} · ${camCfg.data.target_display || t("已配置", "CONFIGURED")}`
-                    : t("未配置 · 需填入 P2S 局域网 IP 与访问码", "UNCONFIGURED · NEED P2S LAN IP + ACCESS CODE")))
+                    : t("未配置", "NOT SET")))
             ),
             h(
               "div",
@@ -3856,6 +5689,30 @@ window.__ModuleLoader__.load({
             "button",
             {
               type: "button",
+              "data-rwc-action": "open-true3d-inspector",
+              onClick: () => {
+                if (typeof onOpenTrue3d === "function") {
+                  onOpenTrue3d(slicePreset === "so101_fit_coupon" ? "dovetail_block" : "node0_enclosure");
+                }
+              },
+              style: {
+                padding: "6px 10px",
+                borderRadius: "5px",
+                border: "1px solid rgba(56, 189, 248, 0.45)",
+                background: "rgba(56, 189, 248, 0.12)",
+                color: "#7DD3FC",
+                fontFamily: MONO,
+                fontSize: "10px",
+                fontWeight: 700,
+                cursor: "pointer",
+              },
+            },
+            t("真 3D 实物 (STL)", "TRUE 3D (STL)")
+          ),
+          h(
+            "button",
+            {
+              type: "button",
               disabled: busyAction !== null,
               onClick: () => runCommand("stop"),
               "data-rwc-action": "printer-stop",
@@ -3874,23 +5731,6 @@ window.__ModuleLoader__.load({
             busyAction === "stop" ? t("急停中...", "STOPPING...") : t("打印机急停", "PRINTER STOP")
           )
         ),
-        !liveConnected &&
-          h(
-            "div",
-            {
-              style: {
-                fontFamily: MONO,
-                fontSize: "10px",
-                color: PALETTE.inkMuted,
-                background: PALETTE.well,
-                border: `1px solid ${PALETTE.borderSoft}`,
-                borderRadius: "6px",
-                padding: "7px 10px",
-                lineHeight: 1.5,
-              },
-            },
-            "Native setup: run `python3 software/organ-loop/bambu_cloud_login.py --region cn` for cross-LAN Bambu Cloud TLS MQTT, or configure `~/.rwc-printer.env` for LAN+Dev Mode."
-          ),
         statusState.error &&
           h(
             "div",
@@ -3963,8 +5803,8 @@ window.__ModuleLoader__.load({
     const ROUTER_JOB_PRESETS = [
       {
         id: "route_pcb_smt",
-        labelZh: "路由比价：Node-0 PCB+SMT (5片)",
-        labelEn: "Route: Node-0 PCB+SMT (5pcs)",
+        labelZh: "PCB + SMT",
+        labelEn: "PCB + SMT",
         payload: {
           process: "pcb_smt",
           layers: 2,
@@ -3982,8 +5822,8 @@ window.__ModuleLoader__.load({
       },
       {
         id: "route_3dp_fdm",
-        labelZh: "路由比价：Node-0 外壳 (FDM)",
-        labelEn: "Route: Node-0 Shell (FDM)",
+        labelZh: "P2S 外壳打印",
+        labelEn: "P2S Shell (FDM)",
         payload: {
           process: "3dp_fdm",
           dimensions_mm: [64, 46, 28],
@@ -3995,8 +5835,8 @@ window.__ModuleLoader__.load({
       },
       {
         id: "route_cnc_alu",
-        labelZh: "路由比价：6061 铝合金 CNC",
-        labelEn: "Route: 6061 Aluminum CNC",
+        labelZh: "6061 铝合金 CNC",
+        labelEn: "6061 Aluminum CNC",
         payload: {
           process: "cnc_alu",
           dimensions_mm: [64, 46, 28],
@@ -4007,8 +5847,8 @@ window.__ModuleLoader__.load({
       },
       {
         id: "route_parts_bom",
-        labelZh: "路由比价：Node-0 芯片 BOM",
-        labelEn: "Route: Node-0 IC BOM",
+        labelZh: "BOM 芯片集运",
+        labelEn: "BOM & IC Hub",
         payload: {
           process: "parts_bom",
           destination_country: "US",
@@ -4091,7 +5931,7 @@ window.__ModuleLoader__.load({
       },
     ];
 
-    function EdgeAndFabWorkbenchSection({ compact }) {
+    function EdgeAndFabWorkbenchSection({ compact, onOpenTrue3d }) {
       const { t } = useRwcI18n();
       const [edgeState, setEdgeState] = react.useState({ loading: false, data: null, error: null });
       const [adapters, setAdapters] = react.useState([]);
@@ -4115,8 +5955,12 @@ window.__ModuleLoader__.load({
       const [routerBusy, setRouterBusy] = react.useState(null);
       const [routerRes, setRouterRes] = react.useState(null);
       const [routerErr, setRouterErr] = react.useState(null);
+      const [assemblyBusy, setAssemblyBusy] = react.useState(false);
+      const [assemblyRes, setAssemblyRes] = react.useState(null);
+      const [assemblyErr, setAssemblyErr] = react.useState(null);
       const [routerCredInputs, setRouterCredInputs] = react.useState({});
       const [routerCredStatus, setRouterCredStatus] = react.useState({ live_providers_configured: 0, providers: {} });
+      const [hoveredProviderId, setHoveredProviderId] = react.useState(null);
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -4166,6 +6010,22 @@ window.__ModuleLoader__.load({
           setRouterErr(err && err.message ? String(err.message) : "Routing failed");
         } finally {
           setRouterBusy(null);
+        }
+      }
+
+      async function runRouterAssembly() {
+        setAssemblyBusy(true);
+        setAssemblyErr(null);
+        try {
+          const res = await postJsonAction(RWC_ROUTER_ASSEMBLY_ROUTE, {
+            preset: "node0_full_kit",
+            strategy: routerStrategy,
+          });
+          setAssemblyRes(res);
+        } catch (err) {
+          setAssemblyErr(err && err.message ? String(err.message) : "Assembly routing failed");
+        } finally {
+          setAssemblyBusy(false);
         }
       }
 
@@ -4252,214 +6112,212 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const edgeConfigured = Boolean(edgeState.data && edgeState.data.configured);
-      const edgeSnap = edgeConfigured && edgeState.data.edge ? edgeState.data.edge : null;
-
       return h(
         SectionCard,
         {
-          eyebrow: t("REALWORLD ROUTER · 15 家全球硬件服务商", "REALWORLD ROUTER · 15 HARDWARE PROVIDERS"),
-          title: t("RealWorld Router 制造路由与边缘中继", "RealWorld Router & Edge UNS Workbench"),
+          eyebrow: t("2.5D 小人工坊 · REALWORLD ROUTER", "2.5D LIVING WORKSHOP · REALWORLD ROUTER"),
+          title: t("AI 衍生具身制造沙盘", "Evolving AI Workshop & Router"),
           compact,
           right: h(
             "div",
-            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
-            h(
-              "a",
-              {
-                href: RWC_ARUCO_MAT_ROUTE,
-                target: "_blank",
-                rel: "noreferrer",
-                "data-rwc-action": "print-aruco-mat",
-                style: {
-                  padding: "3px 8px",
-                  borderRadius: "4px",
-                  border: `1px solid ${PALETTE.orangeBorder}`,
-                  background: PALETTE.orangeBg,
-                  color: PALETTE.ink,
-                  fontFamily: MONO,
-                  fontSize: "9.5px",
-                  fontWeight: 700,
-                  textDecoration: "none",
+            { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+            ...[
+              ["balanced", t("综合最优", "Balanced")],
+              ["cheapest", t("最低总价", "Cheapest")],
+              ["fastest", t("最快交付", "Fastest")],
+              ["local_first", t("本地优先", "Local")],
+            ].map(([sKey, sLbl]) =>
+              h(
+                "button",
+                {
+                  key: sKey,
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-router-strategy": sKey,
+                  onClick: () => setRouterStrategy(sKey),
+                  style: {
+                    padding: "2px 7px",
+                    borderRadius: "4px",
+                    border: `1px solid ${routerStrategy === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: routerStrategy === sKey ? PALETTE.orangeBg : PALETTE.surface,
+                    color: routerStrategy === sKey ? PALETTE.ink : PALETTE.inkMuted,
+                    fontFamily: SANS,
+                    fontSize: "10px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
                 },
-              },
-              t("打印 A4 标定垫", "PRINT A4 MAT")
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                onClick: loadEdgeAndAdapters,
-                style: {
-                  padding: "3px 8px",
-                  borderRadius: "4px",
-                  border: `1px solid ${PALETTE.border}`,
-                  background: PALETTE.well,
-                  color: PALETTE.inkSecondary,
-                  fontFamily: MONO,
-                  fontSize: "9.5px",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                },
-              },
-              edgeState.loading ? t("同步中...", "SYNCING...") : t("刷新", "REFRESH")
+                sLbl
+              )
             )
           ),
         },
-        // Cross-LAN rwc-edge UNS strip
+        // Visual-First 2.5D Living Little-Builder Router Stage (zero provider pill wall, zero duplicate cards!)
         h(
           "div",
           {
-            "data-rwc-edge-strip": "true",
+            "data-rwc-router-panel": "true",
             style: {
-              background: PALETTE.well,
-              border: `1px solid ${edgeConfigured ? (edgeSnap && edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.borderSoft}`,
-              borderRadius: "8px",
-              padding: "9px 11px",
               display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
+              flexDirection: "column",
               gap: "8px",
-              flexWrap: "wrap",
             },
           },
-          h(
-            "div",
-            { style: { display: "flex", flexDirection: "column", gap: "3px", minWidth: 0 } },
-            h(
-              "span",
-              { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted, letterSpacing: "0.09em" } },
-              t("RWC-EDGE 边缘中继", "RWC-EDGE UNS RELAY")
-            ),
-            h(
-              "span",
-              { style: { fontFamily: MONO, fontSize: "11px", color: PALETTE.ink, fontWeight: 600, overflowWrap: "anywhere" } },
-              edgeSnap
-                ? `${edgeSnap.prefix} · ${edgeSnap.topic_count} TOPICS · DEVICES: ${(edgeSnap.devices || []).join(", ") || "NONE"}`
-                : edgeState.error
-                  ? `${t("边缘节点异常", "EDGE ERROR")}: ${edgeState.error}`
-                  : t("待命 · 配置 RWC_EDGE_URL + RWC_EDGE_TOKEN 可开启跨网遥测中继", "STANDBY · SET RWC_EDGE_URL + RWC_EDGE_TOKEN FOR CROSS-LAN PRINTER TELEMETRY")
-            )
-          ),
-          h(Pill, {
-            text: edgeSnap ? (edgeSnap.any_stale ? t("遥测超时", "STALE TTL") : t("在线 UNS", "LIVE UNS")) : t("本地 / 待命", "LOCAL / STANDBY"),
-            color: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amber : PALETTE.green) : PALETTE.inkSecondary,
-            bg: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBg : PALETTE.greenBg) : PALETTE.surface,
-            border: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.border,
-          })
-        ),
-
-        // RealWorld Router 15-provider multi-vendor comparison & smart routing engine
-        routerProviders.length > 0 &&
-          h(
-            "div",
-            {
-              "data-rwc-router-panel": "true",
-              style: {
-                background: PALETTE.well,
-                border: `1px solid ${PALETTE.border}`,
-                borderRadius: "8px",
-                padding: "10px 12px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              },
+          h(IsometricRouterStage, {
+            providers: routerProviders,
+            strategy: routerStrategy,
+            routerRes,
+            routerBusy,
+            hoveredProviderId,
+            onHoverProvider: setHoveredProviderId,
+            onTriggerPresetId: presetId => {
+              const found = ROUTER_JOB_PRESETS.find(p => p.id === presetId);
+              if (found && routerBusy === null) void runRouterPreset(found);
             },
-            h(
-              "div",
-              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              h(
-                "span",
-                { style: { fontFamily: SANS, fontSize: "12px", fontWeight: 700, color: PALETTE.ink } },
-                t(
-                  `RealWorld Router · 已接入 ${routerProviders.length} 家硬件服务商（实时 Key: ${routerCredStatus.live_providers_configured || 0}/8）`,
-                  `RealWorld Router · ${routerProviders.length} Providers (${routerCredStatus.live_providers_configured || 0}/8 Live API Keys)`
-                )
-              ),
-              h(
-                "div",
-                { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
-                ...[
-                  ["balanced", t("综合最优", "Balanced")],
-                  ["cheapest", t("最低总价", "Cheapest")],
-                  ["fastest", t("最快交付", "Fastest")],
-                  ["local_first", t("本地优先", "Local First")],
-                ].map(([sKey, sLbl]) =>
-                  h(
-                    "button",
-                    {
-                      key: sKey,
-                      type: "button",
-                      "data-rwc-router-strategy": sKey,
-                      onClick: () => setRouterStrategy(sKey),
-                      style: {
-                        padding: "2px 7px",
-                        borderRadius: "4px",
-                        border: `1px solid ${routerStrategy === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
-                        background: routerStrategy === sKey ? PALETTE.orangeBg : PALETTE.surface,
-                        color: routerStrategy === sKey ? PALETTE.ink : PALETTE.inkMuted,
-                        fontFamily: SANS,
-                        fontSize: "10px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      },
-                    },
-                    sLbl
-                  )
-                )
-              )
-            ),
+            compact,
+          }),
+          // Single streamlined action bar: 4 route presets + Build CAM Pack + API Keys
+          h(
+            "div",
+            { style: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "6px" } },
             h(
               "div",
               { style: { display: "flex", flexWrap: "wrap", gap: "5px" } },
-              ...routerProviders.map(p =>
-                h(Pill, {
-                  key: p.id,
-                  text: `${p.id} · ${p.region}${p.live_ready ? " ●" : ""}`,
-                  color: p.live_ready ? PALETTE.green : PALETTE.inkSecondary,
-                  bg: p.live_ready ? PALETTE.greenBg : PALETTE.surface,
-                  border: p.live_ready ? PALETTE.greenBorder : PALETTE.borderSoft,
-                })
-              )
-            ),
-            h(
-              "div",
-              { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
               ...ROUTER_JOB_PRESETS.map(preset =>
                 h(
                   "button",
                   {
                     key: preset.id,
                     type: "button",
+                    className: "rwc-iso-btn",
                     disabled: routerBusy !== null,
                     "data-rwc-router-preset": preset.id,
                     onClick: () => { void runRouterPreset(preset); },
                     style: {
-                      padding: "5px 9px",
+                      padding: "4px 9px",
                       borderRadius: "5px",
                       border: `1px solid ${PALETTE.orangeBorder}`,
                       background: routerBusy === preset.id ? PALETTE.orange : PALETTE.orangeBg,
                       color: PALETTE.ink,
                       fontFamily: SANS,
-                      fontSize: "11px",
+                      fontSize: "10.5px",
                       fontWeight: 600,
                       cursor: routerBusy !== null ? "wait" : "pointer",
                     },
                   },
-                  routerBusy === preset.id ? t("路由比价中...", "Routing...") : t(preset.labelZh, preset.labelEn)
+                  routerBusy === preset.id ? t("比价中...", "Routing...") : t(preset.labelZh, preset.labelEn)
                 )
               )
             ),
-            routerErr &&
-              h("div", { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.red } }, routerErr),
-            routerRes && routerRes.data &&
+            h(
+              "div",
+              { style: { display: "inline-flex", flexWrap: "wrap", gap: "5px" } },
               h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  disabled: assemblyBusy,
+                  "data-rwc-router-assembly": "true",
+                  onClick: () => { void runRouterAssembly(); },
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "5px",
+                    border: `1px solid ${PALETTE.amberBorder}`,
+                    background: assemblyBusy ? PALETTE.amber : PALETTE.amberBg,
+                    color: PALETTE.ink,
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                    fontWeight: 600,
+                    cursor: assemblyBusy ? "wait" : "pointer",
+                  },
+                },
+                assemblyBusy ? t("合单规划中...", "Planning...") : t("整机合单路由", "Full Assembly")
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-action": "open-true3d-inspector",
+                  onClick: () => {
+                    if (typeof onOpenTrue3d === "function") onOpenTrue3d("node0_enclosure");
+                  },
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "5px",
+                    border: "1px solid rgba(56, 189, 248, 0.45)",
+                    background: "rgba(56, 189, 248, 0.12)",
+                    color: "#7DD3FC",
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
+                },
+                t("真 3D 实物 (STL)", "True 3D (STL)")
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  disabled: camBusy,
+                  "data-rwc-action": "build-node0-cam-pack",
+                  onClick: () => { void buildNode0CamPack(); },
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "5px",
+                    border: `1px solid ${PALETTE.greenBorder}`,
+                    background: camBusy ? PALETTE.green : PALETTE.greenBg,
+                    color: PALETTE.ink,
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                    fontWeight: 600,
+                    cursor: camBusy ? "wait" : "pointer",
+                  },
+                },
+                camBusy ? t("编译中...", "Building...") : t("生成制造包", "CAM Pack")
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  className: "rwc-iso-btn",
+                  "data-rwc-action": "toggle-fab-credentials",
+                  onClick: () => setCredOpen(v => !v),
+                  style: {
+                    padding: "4px 9px",
+                    borderRadius: "5px",
+                    border: `1px solid ${credState.live_ready || (routerCredStatus.live_providers_configured || 0) > 0 ? PALETTE.greenBorder : PALETTE.border}`,
+                    background: credState.live_ready || (routerCredStatus.live_providers_configured || 0) > 0 ? PALETTE.greenBg : PALETTE.well,
+                    color: PALETTE.inkSecondary,
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
+                },
+                `${t("API 密钥", "API Keys")} (${routerCredStatus.live_providers_configured || 0}/8)`
+              )
+            )
+          ),
+          assemblyErr &&
+            h("div", { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.red } }, assemblyErr),
+          assemblyRes && assemblyRes.ok &&
+            (() => {
+              const cons = assemblyRes.consolidation || null;
+              const cnIds = new Set((cons && Array.isArray(cons.eligible_cn_part_ids)) ? cons.eligible_cn_part_ids : []);
+              const savingsNum = parseFloat(assemblyRes.consolidation_savings_usd || (cons && cons.consolidation_savings_usd) || "0") || 0;
+              const recTotal = assemblyRes.recommended_total_usd || assemblyRes.consolidated_total_usd || assemblyRes.direct_total_usd || "0.00";
+              const critDays = assemblyRes.critical_path_lead_days != null ? assemblyRes.critical_path_lead_days : "--";
+              return h(
                 "div",
                 {
-                  "data-rwc-router-result": routerRes.data.process,
+                  "data-rwc-router-assembly-result": assemblyRes.assembly_id || "node0_full_kit",
                   style: {
                     background: PALETTE.canvas,
-                    border: `1px solid ${PALETTE.greenBorder}`,
+                    border: `1px solid ${PALETTE.amberBorder}`,
                     borderRadius: "7px",
                     padding: "8px 10px",
                     display: "flex",
@@ -4469,179 +6327,163 @@ window.__ModuleLoader__.load({
                 },
                 h(
                   "div",
-                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "11.5px", fontWeight: 700, color: PALETTE.green } },
-                  h("span", null, `✓ ${routerRes.label} (${routerRes.data.strategy})`),
-                  routerRes.data.selected &&
-                    h(
-                      "span",
-                      { style: { fontFamily: MONO, color: PALETTE.orangeGlow } },
-                      `${t("推荐", "TOP")}: ${routerRes.data.selected.provider_id} · $${routerRes.data.selected.estimated_landed_usd} · ${routerRes.data.selected.total_lead_days}d`
-                    )
-                ),
-                ...(routerRes.data.ranked_candidates || []).map((cand, idx) =>
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "11px", fontWeight: 700 } },
+                  h(
+                    "span",
+                    { style: { color: PALETTE.amber } },
+                    `✓ ${assemblyRes.title || "Node-0 Full Kit"} (${assemblyRes.strategy} → ${assemblyRes.destination_country || "US"})`
+                  ),
                   h(
                     "div",
+                    { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap", fontFamily: MONO, fontSize: "10px" } },
+                    h("span", { style: { color: PALETTE.ink } }, `$${recTotal}`),
+                    savingsNum > 0 &&
+                      h(
+                        "span",
+                        {
+                          style: {
+                            padding: "1px 6px",
+                            borderRadius: "4px",
+                            background: PALETTE.greenBg,
+                            border: `1px solid ${PALETTE.greenBorder}`,
+                            color: PALETTE.green,
+                          },
+                        },
+                        t(`CN合单省 $${Number(savingsNum).toFixed(2)}`, `CN SAVE $${Number(savingsNum).toFixed(2)}`)
+                      ),
+                    h(
+                      "span",
+                      {
+                        style: {
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          background: PALETTE.orangeBg,
+                          border: `1px solid ${PALETTE.orangeBorder}`,
+                          color: PALETTE.orangeGlow,
+                        },
+                      },
+                      t(`关键路径 ${critDays}d`, `CRIT PATH ${critDays}d`)
+                    )
+                  )
+                ),
+                ...(assemblyRes.parts || []).map(part => {
+                  const sel = part.selected || null;
+                  const srcTag = sel
+                    ? (sel.quote_source === "live_api" ? "LIVE" : sel.quote_source === "local_edge" ? "LOCAL" : "EST")
+                    : "NONE";
+                  const isCnBundled = cnIds.has(part.part_id);
+                  return h(
+                    "div",
                     {
-                      key: cand.provider_id,
+                      key: part.part_id,
+                      "data-rwc-assembly-part": part.part_id,
                       style: {
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
                         gap: "8px",
                         flexWrap: "wrap",
-                        padding: "5px 7px",
+                        padding: "4px 7px",
                         borderRadius: "5px",
-                        background: idx === 0 ? "rgba(34,197,94,0.08)" : PALETTE.well,
-                        border: `1px solid ${idx === 0 ? PALETTE.greenBorder : PALETTE.borderSoft}`,
+                        background: PALETTE.well,
+                        border: `1px solid ${assemblyRes.critical_path_part_id === part.part_id ? PALETTE.orangeBorder : PALETTE.borderSoft}`,
                         fontFamily: MONO,
                         fontSize: "10px",
                       },
                     },
                     h(
                       "span",
-                      { style: { color: PALETTE.ink, fontWeight: idx === 0 ? 700 : 500 } },
-                      `#${idx + 1} ${cand.display_name} [${cand.region}]`
+                      { style: { color: PALETTE.ink, fontWeight: 600 } },
+                      `${part.process.toUpperCase()} · ${part.name}${sel ? ` → ${sel.display_name} [${sel.region}]` : ""}`
                     ),
                     h(
                       "span",
                       { style: { color: PALETTE.inkSecondary } },
-                      `$${cand.estimated_landed_usd} ($${cand.subtotal_usd}+$${cand.shipping_usd}) · ${cand.total_lead_days}d · ${cand.quote_source === "live_api" ? "LIVE" : cand.quote_source === "local_edge" ? "LOCAL" : "EST"} · ${cand.route_score}pts`
+                      sel
+                        ? `$${sel.estimated_landed_usd} · ${sel.total_lead_days}d · ${srcTag}${isCnBundled ? " · CN合单" : ""}`
+                        : t("无可用渠道", "NO ROUTE")
                     )
-                  )
-                ),
-                Array.isArray(routerRes.data.skipped_candidates) && routerRes.data.skipped_candidates.length > 0 &&
+                  );
+                }),
+                cons && cons.cn_part_count >= 2 &&
                   h(
                     "div",
-                    { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
-                    `${t("自动跳过/熔断", "SKIPPED")}: ${routerRes.data.skipped_candidates.map(s => `${s.provider_id} (${(s.dfm_issues && s.dfm_issues[0]) || s.reason})`).join(" · ")}`
+                    { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted, display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" } },
+                    h("span", null, `${t("直邮总价", "Direct")} $${assemblyRes.direct_total_usd} vs ${t("合单总价", "Consolidated")} $${assemblyRes.consolidated_total_usd} (${cons.hub_provider_id})`),
+                    h("span", null, `${cons.cn_part_count} ${t("件 CN 集运", "CN parts")} · +${cons.extra_transit_days}d`)
                   )
-              )
-          ),
-
-        // 5-mode execution adapters grid
-        adapters.length > 0 &&
-          h(
-            "div",
-            {
-              "data-rwc-fab-adapters": "true",
-              style: {
-                display: "grid",
-                gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: "8px",
+              );
+            })(),
+          routerErr &&
+            h("div", { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.red } }, routerErr),
+          routerRes && routerRes.data &&
+            h(
+              "div",
+              {
+                "data-rwc-router-result": routerRes.data.process,
+                style: {
+                  background: PALETTE.canvas,
+                  border: `1px solid ${PALETTE.greenBorder}`,
+                  borderRadius: "7px",
+                  padding: "8px 10px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "5px",
+                },
               },
-            },
-            ...adapters.map(ad =>
               h(
                 "div",
-                {
-                  key: ad.id,
-                  style: {
-                    background: PALETTE.well,
-                    border: `1px solid ${PALETTE.borderSoft}`,
-                    borderRadius: "7px",
-                    padding: "8px 10px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "5px",
-                    minWidth: 0,
-                    overflow: "hidden",
-                  },
-                },
-                h(
-                  "div",
-                  { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", flexWrap: "wrap" } },
+                { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "11.5px", fontWeight: 700, color: PALETTE.green } },
+                h("span", null, `✓ ${routerRes.label} (${routerRes.data.strategy})`),
+                routerRes.data.selected &&
                   h(
                     "span",
-                    { style: { fontFamily: MONO, fontSize: "11px", fontWeight: 700, color: PALETTE.ink } },
-                    ad.id
-                  ),
-                  h(Pill, {
-                    text: ad.mode,
-                    color: ad.mode === "LOCAL_EDGE" ? PALETTE.green : PALETTE.orangeGlow,
-                    bg: ad.mode === "LOCAL_EDGE" ? PALETTE.greenBg : PALETTE.orangeBg,
-                    border: ad.mode === "LOCAL_EDGE" ? PALETTE.greenBorder : PALETTE.orangeBorder,
-                  })
-                ),
+                    { style: { fontFamily: MONO, color: PALETTE.orangeGlow } },
+                    `#1 ${routerRes.data.selected.provider_id} · $${routerRes.data.selected.estimated_landed_usd} · ${routerRes.data.selected.total_lead_days}d`
+                  )
+              ),
+              ...(routerRes.data.ranked_candidates || []).map((cand, idx) =>
                 h(
-                  "span",
-                  { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
-                  `${ad.executor_tier} · ${Array.isArray(ad.capabilities) ? ad.capabilities.length : 0} ${t("项能力", "CAPS")}`
+                  "div",
+                  {
+                    key: cand.provider_id,
+                    className: "rwc-iso-row-enter",
+                    onMouseEnter: () => setHoveredProviderId(cand.provider_id),
+                    onMouseLeave: () => setHoveredProviderId(null),
+                    style: {
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                      padding: "5px 7px",
+                      borderRadius: "5px",
+                      background: idx === 0 ? "rgba(34,197,94,0.08)" : PALETTE.well,
+                      border: `1px solid ${idx === 0 ? PALETTE.greenBorder : PALETTE.borderSoft}`,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      animationDelay: `${idx * 55}ms`,
+                    },
+                  },
+                  h(
+                    "span",
+                    { style: { color: PALETTE.ink, fontWeight: idx === 0 ? 700 : 500 } },
+                    `#${idx + 1} ${cand.display_name} [${cand.region}]`
+                  ),
+                  h(
+                    "span",
+                    { style: { color: PALETTE.inkSecondary } },
+                    `$${cand.estimated_landed_usd} · ${cand.total_lead_days}d · ${cand.quote_source === "live_api" ? "LIVE" : cand.quote_source === "local_edge" ? "LOCAL" : "EST"} · ${cand.route_score}pts`
+                  )
                 )
-              )
+              ),
+              Array.isArray(routerRes.data.skipped_candidates) && routerRes.data.skipped_candidates.length > 0 &&
+                h(
+                  "div",
+                  { style: { fontFamily: MONO, fontSize: "9.5px", color: "#FCA5A5" } },
+                  `✕ ${t("熔断", "SKIPPED")}: ${routerRes.data.skipped_candidates.map(s => `${s.provider_id} (${(s.dfm_issues && s.dfm_issues[0]) || s.reason})`).join(" · ")}`
+                )
             )
-          ),
-
-        // Interactive zero-spend quote & Node-0 CAM pack bar
-        h(
-          "div",
-          { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
-          h(
-            "button",
-            {
-              type: "button",
-              disabled: camBusy,
-              "data-rwc-action": "build-node0-cam-pack",
-              onClick: () => { void buildNode0CamPack(); },
-              style: {
-                padding: "5px 10px",
-                borderRadius: "5px",
-                border: `1px solid ${PALETTE.greenBorder}`,
-                background: camBusy ? PALETTE.green : PALETTE.greenBg,
-                color: PALETTE.ink,
-                fontFamily: SANS,
-                fontSize: "11px",
-                fontWeight: 650,
-                cursor: camBusy ? "wait" : "pointer",
-              },
-            },
-            camBusy ? t("编译 Gerber 中...", "Compiling Gerbers...") : t("生成 Node-0 嘉立创制造包", "Build Node-0 JLC CAM Pack")
-          ),
-          ...FAB_WORKBENCH_PRESETS.map(preset =>
-            h(
-              "button",
-              {
-                key: preset.id,
-                type: "button",
-                disabled: quoteBusy !== null,
-                "data-rwc-fab-preset": preset.id,
-                onClick: () => { void runPreset(preset); },
-                style: {
-                  padding: "5px 9px",
-                  borderRadius: "5px",
-                  border: `1px solid ${PALETTE.orangeBorder}`,
-                  background: quoteBusy === preset.id ? PALETTE.orange : PALETTE.orangeBg,
-                  color: PALETTE.ink,
-                  fontFamily: SANS,
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  cursor: quoteBusy !== null ? "wait" : "pointer",
-                },
-              },
-              quoteBusy === preset.id ? t("计算中...", "Running...") : t(preset.labelZh, preset.labelEn)
-            )
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              "data-rwc-action": "toggle-fab-credentials",
-              onClick: () => setCredOpen(v => !v),
-              style: {
-                padding: "5px 9px",
-                borderRadius: "5px",
-                border: `1px solid ${credState.live_ready ? PALETTE.greenBorder : PALETTE.border}`,
-                background: credState.live_ready ? PALETTE.greenBg : PALETTE.well,
-                color: PALETTE.ink,
-                fontFamily: SANS,
-                fontSize: "11px",
-                fontWeight: 600,
-                cursor: "pointer",
-              },
-            },
-            credState.live_ready
-              ? t("元器件查价 Key：已就绪", "Parts API Key: Ready")
-              : t("配置 Mouser/DigiKey Key", "Set Mouser/DigiKey Key")
-          )
         ),
 
         credMsg &&
@@ -4666,17 +6508,9 @@ window.__ModuleLoader__.load({
                 gap: "8px",
               },
             },
-            h(
-              "div",
-              { style: { fontSize: "11.5px", color: PALETTE.inkSecondary, lineHeight: 1.5 } },
-              t(
-                "填入免费自助申请的 Mouser Search API Key（推荐，mouser.com/api-hub）或 DigiKey OAuth2 凭据，仅存本机 ~/.rwc-fab.env（0600），绝不回显或上传。",
-                "Enter your free self-serve Mouser Search API Key (mouser.com/api-hub) or DigiKey OAuth2 keys. Saved locally in ~/.rwc-fab.env (0600) only."
-              )
-            ),
             h("input", {
               type: "password",
-              placeholder: credState.mouser_configured ? t("MOUSER_API_KEY（已保存，输入新值可覆盖）", "MOUSER_API_KEY (saved; enter to replace)") : "MOUSER_API_KEY",
+              placeholder: credState.mouser_configured ? t("MOUSER_API_KEY（已保存）", "MOUSER_API_KEY (saved)") : "MOUSER_API_KEY",
               value: mouserKeyInput,
               onChange: e => setMouserKeyInput(e.target.value),
               style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
@@ -4686,14 +6520,14 @@ window.__ModuleLoader__.load({
               { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" } },
               h("input", {
                 type: "password",
-                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_ID (saved)" : "DIGIKEY_CLIENT_ID (optional)",
+                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_ID (saved)" : "DIGIKEY_CLIENT_ID",
                 value: dkIdInput,
                 onChange: e => setDkIdInput(e.target.value),
                 style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
               }),
               h("input", {
                 type: "password",
-                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_SECRET (saved)" : "DIGIKEY_CLIENT_SECRET (optional)",
+                placeholder: credState.digikey_configured ? "DIGIKEY_CLIENT_SECRET (saved)" : "DIGIKEY_CLIENT_SECRET",
                 value: dkSecInput,
                 onChange: e => setDkSecInput(e.target.value),
                 style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
@@ -4734,7 +6568,7 @@ window.__ModuleLoader__.load({
                 },
                 credBusy ? t("保存中...", "Saving...") : t("保存至本地 0600", "Save Locally")
               ),
-              credState.live_ready &&
+              (credState.live_ready || (routerCredStatus.live_providers_configured || 0) > 0) &&
                 h(
                   "button",
                   {
@@ -4762,7 +6596,7 @@ window.__ModuleLoader__.load({
                 padding: "7px 9px",
               },
             },
-            `${t("制造包编译失败", "CAM COMPILE ERROR")}: ${camErr}`
+            `${t("制造包编译失败", "CAM ERROR")}: ${camErr}`
           ),
 
         camPack && camPack.report &&
@@ -4786,10 +6620,7 @@ window.__ModuleLoader__.load({
               h(
                 "span",
                 { style: { fontFamily: SANS, fontSize: "12px", fontWeight: 700, color: PALETTE.green } },
-                t(
-                  `✓ Node-0 嘉立创制造包就绪（${camPack.report.dfm.component_count} 器件 · ${camPack.report.dfm.gerber_layers.length} 层 · ${camPack.report.dfm.jlc_economic_pcba_eligible ? "单面经济贴片就绪" : "双面贴片"}）`,
-                  `✓ Node-0 JLC CAM Ready (${camPack.report.dfm.component_count} parts · ${camPack.report.dfm.gerber_layers.length} layers · ${camPack.report.dfm.jlc_economic_pcba_eligible ? "Economic Top-Only PCBA" : "2-Sided PCBA"})`
-                )
+                `✓ Node-0 CAM (${camPack.report.dfm.component_count} parts · ${camPack.report.dfm.gerber_layers.length} layers)`
               ),
               h(
                 "div",
@@ -4818,14 +6649,6 @@ window.__ModuleLoader__.load({
                 )
               )
             ),
-            h(
-              "div",
-              { style: { fontSize: "11px", color: PALETTE.amber } },
-              t(
-                "状态：实验原型包（BENCH_PROTOTYPE_ERC_REVIEW_REQUIRED）—— 正式付费打样前请先用 KiCad 复核原理图电气连接。",
-                "Status: BENCH_PROTOTYPE_ERC_REVIEW_REQUIRED — review schematic ERC in KiCad before paid production."
-              )
-            ),
             h("img", {
               src: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(camPack.order_id)}&file=${camSide === "top" ? "preview_top.svg" : "preview_bottom.svg"}&t=${camNonce}`,
               alt: `Node-0 PCB ${camSide}`,
@@ -4842,10 +6665,10 @@ window.__ModuleLoader__.load({
               "div",
               { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
               ...[
-                ["gerbers_jlc.zip", t("下载 gerbers_jlc.zip", "Download gerbers_jlc.zip")],
-                ["bom_jlc.csv", t("下载 bom_jlc.csv", "Download bom_jlc.csv")],
-                ["cpl_jlc.csv", t("下载 cpl_jlc.csv", "Download cpl_jlc.csv")],
-                ["rwc_node0.kicad_pcb", t("下载 KiCad PCB", "Download .kicad_pcb")],
+                ["gerbers_jlc.zip", "gerbers_jlc.zip"],
+                ["bom_jlc.csv", "bom_jlc.csv"],
+                ["cpl_jlc.csv", "cpl_jlc.csv"],
+                ["rwc_node0.kicad_pcb", "rwc_node0.kicad_pcb"],
               ].map(([fname, lbl]) =>
                 h(
                   "a",
@@ -4869,91 +6692,133 @@ window.__ModuleLoader__.load({
                 )
               )
             )
-          ),
+          )
+      );
+    }
 
-        quoteErr &&
-          h(
-            "div",
-            {
-              style: {
-                fontFamily: MONO,
-                fontSize: "10.5px",
-                color: PALETTE.red,
-                background: PALETTE.redBg,
-                border: `1px solid ${PALETTE.redBorder}`,
-                borderRadius: "6px",
-                padding: "7px 9px",
-              },
-            },
-            `QUOTE ERROR: ${quoteErr}`
-          ),
+    function EdgeAuditSubpanel({ compact }) {
+      const { t } = useRwcI18n();
+      const [edgeState, setEdgeState] = react.useState({ loading: false, data: null, error: null });
+      const [adapters, setAdapters] = react.useState([]);
 
-        quoteRes &&
-          h(
+      const refreshAudit = react.useCallback(() => {
+        setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
+        fetch(RWC_EDGE_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => setEdgeState({ loading: false, data, error: null }))
+          .catch(err => setEdgeState({ loading: false, data: null, error: (err && err.message) ? String(err.message) : "Edge check failed" }));
+        fetch(RWC_FAB_ADAPTERS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => {
+            if (data && Array.isArray(data.adapters)) setAdapters(data.adapters);
+          })
+          .catch(() => {});
+      }, []);
+
+      react.useEffect(() => {
+        refreshAudit();
+      }, [refreshAudit]);
+
+      const edgeConfigured = Boolean(edgeState.data && edgeState.data.configured);
+      const edgeSnap = edgeConfigured && edgeState.data.edge ? edgeState.data.edge : null;
+
+      return h(
+        SectionCard,
+        {
+          eyebrow: t("边缘中继与执行适配器", "EDGE UNS & ADAPTERS"),
+          title: t("RWC-EDGE 与制造工具链", "RWC-EDGE & Fab Tooling"),
+          compact,
+          right: h(
             "div",
-            {
-              "data-rwc-fab-quote-result": "true",
-              style: {
-                background: PALETTE.canvas,
-                border: `1px solid ${PALETTE.greenBorder}`,
-                borderRadius: "8px",
-                padding: "9px 11px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "5px",
-                fontFamily: MONO,
-                fontSize: "10.5px",
-                color: PALETTE.inkSecondary,
-              },
-            },
+            { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
             h(
-              "div",
-              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              h("span", { style: { color: PALETTE.green, fontWeight: 700 } }, `✓ ${quoteRes.preset}`),
-              h(
-                "span",
-                { style: { color: PALETTE.orangeGlow, fontWeight: 700 } },
-                quoteRes.data.estimated_total_usd
-                  ? `EST $${quoteRes.data.estimated_total_usd} USD`
-                  : quoteRes.data.estimated_cost_usd
-                    ? `MAT $${quoteRes.data.estimated_cost_usd} USD (EXTERNAL $0.00)`
-                    : quoteRes.data.cost_summary_usd
-                      ? `TOTAL $${quoteRes.data.cost_summary_usd.total_consolidated} · SAVES $${quoteRes.data.cost_summary_usd.estimated_savings}`
-                      : "OK"
-              )
+              "a",
+              {
+                href: RWC_ARUCO_MAT_ROUTE,
+                target: "_blank",
+                rel: "noreferrer",
+                "data-rwc-action": "print-aruco-mat",
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.orangeBorder}`,
+                  background: PALETTE.orangeBg,
+                  color: PALETTE.ink,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  textDecoration: "none",
+                },
+              },
+              t("A4 标定垫", "A4 MAT")
             ),
-            quoteRes.data.parcel_splits &&
-              h(
-                "div",
-                { style: { color: PALETTE.inkMuted, fontSize: "10px" } },
-                `HAZMAT LANES (${quoteRes.data.parcel_splits.length}): ${quoteRes.data.parcel_splits.map(p => p.shipping_channel).join(" · ")}`
-              ),
-            typeof quoteRes.data.dfm_passed === "boolean" &&
-              h(
-                "div",
-                { style: { color: quoteRes.data.dfm_passed ? PALETTE.green : PALETTE.amber, fontSize: "10px" } },
-                `MODE: ${quoteRes.data.mode} · DFM: ${quoteRes.data.dfm_passed ? "PASS" : "ISSUES"} · ${quoteRes.data.portal_url || quoteRes.data.printer_model || ""}`
-              ),
-            quoteRes.data.adapter === "digikey_mouser" &&
-              h(
-                "div",
-                { style: { display: "flex", flexDirection: "column", gap: "4px", fontSize: "10.5px" } },
-                h(
-                  "div",
-                  { style: { color: quoteRes.data.live_queried ? PALETTE.green : PALETTE.amber } },
-                  quoteRes.data.live_queried
-                    ? t(`实时接口：${quoteRes.data.provider}（真实库存与单价）`, `LIVE API: ${quoteRes.data.provider} (real-time stock & pricing)`)
-                    : t("当前为离线 BOM 校验（点击「配置 Mouser/DigiKey Key」后立刻切换真实实时查价）", "Offline BOM check only — click 'Set Mouser/DigiKey Key' for real-time pricing & stock.")
-                ),
-                Array.isArray(quoteRes.data.results) &&
-                  quoteRes.data.results.map(item =>
-                    h(
-                      "div",
-                      { key: item.mpn, style: { color: PALETTE.inkSecondary } },
-                      `${item.mpn} ×${item.quantity} · ${item.matched ? `SKU ${item.vendor_sku || "--"} · ${t("库存", "Stock")} ${item.in_stock} · $${item.unit_price_usd || "--"}/ea` : t("未匹配", "No match")}`
-                    )
-                  )
-              )
+            h(
+              "button",
+              {
+                type: "button",
+                onClick: refreshAudit,
+                style: {
+                  padding: "3px 8px",
+                  borderRadius: "4px",
+                  border: `1px solid ${PALETTE.border}`,
+                  background: PALETTE.well,
+                  color: PALETTE.inkSecondary,
+                  fontFamily: MONO,
+                  fontSize: "9.5px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                },
+              },
+              edgeState.loading ? t("同步中...", "SYNC...") : t("刷新", "REFRESH")
+            )
+          ),
+        },
+        h(
+          "div",
+          {
+            "data-rwc-edge-strip": "true",
+            style: {
+              background: PALETTE.well,
+              border: `1px solid ${edgeConfigured ? (edgeSnap && edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.borderSoft}`,
+              borderRadius: "7px",
+              padding: "8px 10px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            },
+          },
+          h(
+            "span",
+            { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.inkSecondary } },
+            edgeSnap
+              ? `${edgeSnap.prefix} · ${edgeSnap.topic_count} TOPICS · ${(edgeSnap.devices || []).join(", ") || "NONE"}`
+              : (edgeState.error ? `EDGE ERROR: ${edgeState.error}` : t("RWC-EDGE 本地待命", "RWC-EDGE Local Standby"))
+          ),
+          h(Pill, {
+            text: edgeSnap ? (edgeSnap.any_stale ? t("超时", "STALE") : t("在线", "LIVE")) : t("待命", "STANDBY"),
+            color: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amber : PALETTE.green) : PALETTE.inkSecondary,
+            bg: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBg : PALETTE.greenBg) : PALETTE.surface,
+            border: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.border,
+          })
+        ),
+        adapters.length > 0 &&
+          h(
+            "div",
+            {
+              "data-rwc-fab-adapters": "true",
+              style: { display: "flex", flexWrap: "wrap", gap: "6px" },
+            },
+            ...adapters.map(ad =>
+              h(Pill, {
+                key: ad.id,
+                text: `${ad.id} · ${ad.mode}`,
+                color: ad.mode === "LOCAL_EDGE" ? PALETTE.green : PALETTE.orangeGlow,
+                bg: PALETTE.well,
+                border: PALETTE.borderSoft,
+              })
+            )
           )
       );
     }
@@ -4967,6 +6832,16 @@ window.__ModuleLoader__.load({
       const [estopReceipt, setEstopReceipt] = react.useState(null);
       const [estopError, setEstopError] = react.useState(null);
       const [metrologyReceipts, setMetrologyReceipts] = react.useState({});
+      const [true3dModal, setTrue3dModal] = react.useState({ open: false, partId: "node0_enclosure" });
+
+      const openTrue3dInspector = react.useCallback(partId => {
+        ensureStlViewer3dLoaded();
+        setTrue3dModal({ open: true, partId: partId || "node0_enclosure" });
+      }, []);
+
+      const closeTrue3dInspector = react.useCallback(() => {
+        setTrue3dModal(prev => Object.assign({}, prev, { open: false }));
+      }, []);
 
       const data = snap.data;
       const access = data && data.access
@@ -5288,6 +7163,53 @@ window.__ModuleLoader__.load({
             h(
               "div",
               { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              realRole === "owner" &&
+                h(
+                  "div",
+                  {
+                    role: "group",
+                    "aria-label": t("视角切换", "Role preview"),
+                    style: {
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "3px",
+                      padding: "2px",
+                      borderRadius: "6px",
+                      background: PALETTE.well,
+                      border: `1px solid ${PALETTE.border}`,
+                    },
+                  },
+                  ...[
+                    ["", t("所有者", "Owner")],
+                    ["operator", t("操作员", "Op")],
+                    ["viewer", t("访客", "View")],
+                  ].map(([targetRole, label]) => {
+                    const isSelected = (targetRole === "" && effectiveRole === "owner") || targetRole === effectiveRole;
+                    return h(
+                      "button",
+                      {
+                        key: targetRole || "owner",
+                        type: "button",
+                        "data-rwc-preview-role": targetRole || "owner",
+                        onClick: () => {
+                          void statusStore.setViewAs(targetRole);
+                        },
+                        style: {
+                          padding: "3px 7px",
+                          borderRadius: "4px",
+                          border: `1px solid ${isSelected ? PALETTE.orangeBorder : "transparent"}`,
+                          background: isSelected ? PALETTE.orangeBg : "transparent",
+                          color: isSelected ? PALETTE.ink : PALETTE.inkMuted,
+                          fontFamily: SANS,
+                          fontSize: "10.5px",
+                          fontWeight: isSelected ? 650 : 500,
+                          cursor: "pointer",
+                        },
+                      },
+                      label
+                    );
+                  })
+                ),
               canEstop &&
                 h(GlobalEstopControl, {
                   compact,
@@ -5525,345 +7447,23 @@ window.__ModuleLoader__.load({
             h(
               react.Fragment,
               null,
-              h(NativePrinterControlSection, { compact }),
+              h(NativePrinterControlSection, { compact, onOpenTrue3d: openTrue3dInspector }),
               workOrdersCard
             ),
 
-          // VIEW B: Tab 2 (Kernel & Audit — STRICTLY owner-only when kernel_audit scope is present)
+          // VIEW B: Tab 2 (Visual-First 2.5D Living Workshop & Router + single collapsed Advanced & Audit drawer)
           canKernelAudit && activeTab === "kernel" &&
             h(
               react.Fragment,
               null,
-              // RBAC Role Partition & Interactive Preview card
-              h(
-                SectionCard,
-                {
-                  eyebrow: t("权限分层", "ACCESS CONTROL"),
-                  title: t("4 级权限模型与视角预览", "4-Tier RBAC & Role Preview"),
-                  compact,
-                  right: h(Pill, {
-                    text: t("当前：所有者", "ROLE: OWNER"),
-                    color: PALETTE.orangeGlow,
-                    bg: PALETTE.orangeBg,
-                    border: PALETTE.orangeBorder,
-                  }),
-                },
-                h(
-                  "div",
-                  { style: { fontSize: "11.5px", lineHeight: 1.5, color: PALETTE.inkSecondary } },
-                  t(
-                    "服务端按身份角色强制裁剪字段与接口：访客仅见脱敏进度；操作员可操作打印机/摄像头/工单但不可访问内核与预算；外包人员仅持单次工单链接；所有者拥有完整审计权限。",
-                    "Server-side role scoping enforces strict visibility: viewers see sanitized progress only; operators control printer/camera/work orders without kernel or budget access; workers receive single-use links; owners hold full audit rights."
-                  )
-                ),
-                h(
-                  "div",
-                  { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
-                  ...[
-                    ["", t("所有者（全部）", "Owner (Full)")],
-                    ["operator", t("预览：操作员", "Preview: Operator")],
-                    ["viewer", t("预览：只读访客", "Preview: Viewer")],
-                  ].map(([targetRole, label]) => {
-                    const isSelected = (targetRole === "" && effectiveRole === "owner") || targetRole === effectiveRole;
-                    return h(
-                      "button",
-                      {
-                        key: targetRole || "owner",
-                        type: "button",
-                        "data-rwc-preview-role": targetRole || "owner",
-                        onClick: () => {
-                          void statusStore.setViewAs(targetRole);
-                        },
-                        style: {
-                          padding: "5px 10px",
-                          borderRadius: "6px",
-                          border: `1px solid ${isSelected ? PALETTE.orangeBorder : PALETTE.border}`,
-                          background: isSelected ? PALETTE.orangeBg : PALETTE.well,
-                          color: isSelected ? PALETTE.ink : PALETTE.inkSecondary,
-                          fontFamily: SANS,
-                          fontSize: "11px",
-                          fontWeight: isSelected ? 650 : 500,
-                          cursor: "pointer",
-                        },
-                      },
-                      label
-                    );
-                  })
-                )
-              ),
+              // Visual Centerpiece: 2.5D Living Little-Builder Workshop & RealWorld Router
+              h(EdgeAndFabWorkbenchSection, { compact, onOpenTrue3d: openTrue3dInspector }),
 
-              // Milestones & Runtime Integrity (clean, zero Pink Elephants)
-              h(
-                SectionCard,
-                {
-                  eyebrow: t("目标与本体", "MILESTONES & RUNTIME"),
-                  title: t("阶段目标与内核状态", "Milestones & Runtime Integrity"),
-                  compact,
-                  right: h(
-                    "div",
-                    { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
-                    provenMemory &&
-                      h(Pill, {
-                        text: t(`${provenMemory.activeCount} 条实证记忆`, `${provenMemory.activeCount} MEMORIES`),
-                        color: PALETTE.inkSecondary,
-                        bg: PALETTE.well,
-                        border: PALETTE.border,
-                      })
-                  ),
-                },
-                h(
-                  "div",
-                  { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
-                  ...[
-                    [t("核心宪章 M0", "Constitution M0"), Boolean(soul && soul.layers && soul.layers.m0)],
-                    [t("世界状态 M1", "World State M1"), Boolean(soul && soul.layers && soul.layers.m1)],
-                    [t("实证记忆 M2", "Proven Memory M2"), Boolean(soul && soul.layers && soul.layers.m2)],
-                  ].map(([label, ok]) =>
-                    h(Pill, {
-                      key: label,
-                      text: `${ok ? "●" : "○"} ${label}`,
-                      color: ok ? PALETTE.green : PALETTE.inkMuted,
-                      bg: ok ? PALETTE.greenBg : "rgba(244,241,234,0.04)",
-                      border: ok ? PALETTE.greenBorder : PALETTE.borderSoft,
-                    })
-                  )
-                ),
-                soul && soul.northStar &&
-                  h(
-                    "div",
-                    {
-                      style: {
-                        borderLeft: `2px solid ${PALETTE.orange}`,
-                        paddingLeft: "10px",
-                        fontSize: compact ? "11.5px" : "12.5px",
-                        lineHeight: 1.45,
-                        color: PALETTE.inkSecondary,
-                      },
-                    },
-                    soul.northStar
-                  ),
-                // Goal progress list
-                h(
-                  "div",
-                  { style: { display: "flex", flexDirection: "column", gap: "7px" } },
-                  h(
-                    "div",
-                    {
-                      style: {
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        fontFamily: MONO,
-                        fontSize: "10px",
-                        letterSpacing: "0.09em",
-                        color: PALETTE.inkMuted,
-                        textTransform: "uppercase",
-                      },
-                    },
-                    h("span", null, t("阶段目标", "MILESTONES")),
-                    h("span", null, goals ? t(`${goals.completed}/${goals.total} 已完成`, `${goals.completed}/${goals.total} COMPLETED`) : "0/0")
-                  ),
-                  goals && goals.items && goals.items.length > 0
-                    ? goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
-                    : h(
-                        "div",
-                        {
-                          style: {
-                            background: PALETTE.well,
-                            border: `1px solid ${PALETTE.borderSoft}`,
-                            borderRadius: "8px",
-                            padding: "10px 12px",
-                            fontSize: "11.5px",
-                            color: PALETTE.inkMuted,
-                          },
-                        },
-                        snap.phase === "loading" ? t("正在读取目标...", "Loading goals...") : t("暂无阶段目标。", "No goals configured.")
-                      )
-                ),
-                // M0 Constitution details tucked cleanly behind explicit toggle (zero Pink Elephant chip wall)
-                publicRedlines.length > 0 &&
-                  h(
-                    "div",
-                    {
-                      style: {
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "7px",
-                        paddingTop: "6px",
-                        borderTop: `1px solid ${PALETTE.borderSoft}`,
-                      },
-                    },
-                    h(
-                      "div",
-                      { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
-                      h(
-                        "span",
-                        { style: { fontSize: "11px", color: PALETTE.inkMuted } },
-                        t(`核心安全与验证原则（${publicRedlines.length} 项）`, `Core Safety & Verification Principles (${publicRedlines.length})`)
-                      ),
-                      h(
-                        "button",
-                        {
-                          type: "button",
-                          onClick: () => setShowConstitution(v => !v),
-                          style: {
-                            background: "transparent",
-                            border: `1px solid ${PALETTE.border}`,
-                            borderRadius: "4px",
-                            padding: "2px 8px",
-                            color: PALETTE.inkSecondary,
-                            fontFamily: SANS,
-                            fontSize: "10.5px",
-                            cursor: "pointer",
-                          },
-                        },
-                        showConstitution ? t("收起条款", "Hide") : t("查看宪章条款", "Inspect Constitution")
-                      )
-                    ),
-                    showConstitution &&
-                      h(
-                        "div",
-                        { style: { display: "flex", flexDirection: "column", gap: "5px" } },
-                        ...publicRedlines.map((r, i) =>
-                          h(
-                            "div",
-                            {
-                              key: `${r.title}-${i}`,
-                              style: {
-                                background: PALETTE.well,
-                                border: `1px solid ${PALETTE.borderSoft}`,
-                                borderRadius: "6px",
-                                padding: "7px 9px",
-                                fontSize: "11.5px",
-                                lineHeight: 1.4,
-                                color: PALETTE.inkSecondary,
-                              },
-                            },
-                            h("strong", { style: { color: PALETTE.ink, fontWeight: 600 } }, r.title),
-                            r.summary ? `: ${r.summary}` : ""
-                          )
-                        ),
-                        soul && soul.m0Digest &&
-                          h(
-                            "div",
-                            { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted, paddingTop: "2px" } },
-                            `${t("宪章指纹", "Digest")}: ${soul.m0Digest}`
-                          )
-                      )
-                  )
-              ),
-
-              // Safety Interlocks & Budget Caps
-              h(
-                SectionCard,
-                {
-                  eyebrow: t("安全包络与预算", "SAFETY & BUDGET"),
-                  title: t("硬件联锁与支出上限", "Safety Interlocks & Budget Caps"),
-                  compact,
-                  accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
-                  right: h(Pill, {
-                    text: estopActive ? t("急停已锁定", "E-STOP LATCHED") : t("护栏运行中", "GUARDS ACTIVE"),
-                    color: estopActive ? PALETTE.red : PALETTE.green,
-                    bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
-                    border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
-                  }),
-                },
-                h(
-                  "div",
-                  {
-                    style: {
-                      display: "grid",
-                      gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))",
-                      gap: "8px",
-                    },
-                  },
-                  h(InterlockTile, {
-                    compact,
-                    label: t("急停状态", "E-STOP STATE"),
-                    value: estopActive ? t("已激活 · 停机", "ACTIVE · HALTED") : t("待命 · 就绪", "STANDBY · READY"),
-                    detail: safety && safety.requireHumanForPhysicalActuation
-                      ? t("物理动作需创始人确认", "Owner approval gates actuation")
-                      : t("安全护栏运行中", "Safety guards active"),
-                    statusColor: estopActive ? PALETTE.red : PALETTE.green,
-                    statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
-                    statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
-                  }),
-                  h(InterlockTile, {
-                    compact,
-                    label: t("执行策略", "ACTUATION POLICY"),
-                    value: policy === "read_only" ? t("只读 (READ_ONLY)", "READ_ONLY") : policy.toUpperCase(),
-                    detail: safety
-                      ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
-                      : t("待命", "Standby"),
-                    statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
-                    statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
-                    statusBorder: PALETTE.borderSoft,
-                  }),
-                  h(InterlockTile, {
-                    compact,
-                    label: t("预算上限", "BUDGET CAP"),
-                    value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
-                    detail: `${t("单笔上限", "1-TX CAP")} ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? t("已绑账户", "BOUND") : t("受保护", "GUARDED")}`,
-                    statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
-                    statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
-                    statusBorder: PALETTE.borderSoft,
-                  }),
-                  h(InterlockTile, {
-                    compact,
-                    label: t("温度上限", "THERMAL CAPS"),
-                    value: `${t("喷头", "NOZ")} ≤${nozzleCap} · ${t("热床", "BED")} ≤${bedCap}`,
-                    detail: obsTemps,
-                    statusColor: safety && safety.telemetryVerified ? PALETTE.green : PALETTE.inkSecondary,
-                    statusBg: safety && safety.telemetryVerified ? PALETTE.greenBg : "rgba(244,241,234,0.05)",
-                    statusBorder: PALETTE.borderSoft,
-                  })
-                ),
-                h(
-                  "div",
-                  {
-                    style: {
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "8px",
-                      flexWrap: "wrap",
-                      paddingTop: "6px",
-                      borderTop: `1px solid ${PALETTE.borderSoft}`,
-                      fontFamily: MONO,
-                      fontSize: "10.5px",
-                      color: watchdog.escalated ? PALETTE.red : PALETTE.inkMuted,
-                    },
-                  },
-                  h(
-                    "span",
-                    null,
-                    watchdog.escalated
-                      ? t("看门狗：异常停滞 · 需人工介入", "WATCHDOG: ESCALATED · AUDIT NEEDED")
-                      : t(`看门狗：正常 · 失败 ${watchdog.consecutiveFailures} · 停滞 ${watchdog.stagnantSteps}`, `WATCHDOG: OK · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`)
-                  ),
-                  h(
-                    "span",
-                    null,
-                    safety && safety.hardwareBuilt ? t("硬件已实证", "HARDWARE VERIFIED") : t("设计与仿真阶段", "DESIGN & SIM")
-                  )
-                )
-              ),
-
-              // Active Proven Memory M2 ledger
-              h(MemoryLedgerSection, {
-                provenMemory,
-                lastSyncMs: snap.lastSyncMs,
-                compact,
-              }),
-
-              // Cross-LAN rwc-edge UNS Relay & 5-Mode Fab Workbench
-              h(EdgeAndFabWorkbenchSection, { compact }),
-
-              // Collapsible developer pulse diagnostics (closed by default)
+              // Single Collapsed "Advanced & Audit" Drawer (closed by default — zero walls of text on everyday console!)
               h(
                 "details",
                 {
-                  "data-rwc-section": "kernel-pulse-details",
+                  "data-rwc-section": "kernel-advanced-audit",
                   style: {
                     background: PALETTE.surface,
                     border: `1px solid ${PALETTE.border}`,
@@ -5878,29 +7478,303 @@ window.__ModuleLoader__.load({
                       cursor: "pointer",
                       fontFamily: SANS,
                       fontSize: "12px",
-                      fontWeight: 600,
+                      fontWeight: 650,
                       color: PALETTE.inkSecondary,
                       listStyle: "none",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
+                      gap: "8px",
                     },
                   },
-                  h("span", null, t("底层自驱脉冲诊断（开发者调试）", "Kernel Pulse Diagnostics (Debug)")),
-                  h("span", { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted } }, t("点击展开", "EXPAND"))
+                  h(
+                    "span",
+                    null,
+                    t(
+                      `高级与审计 · 目标 ${goals ? `${goals.completed}/${goals.total}` : "0/0"} · M2 记忆 ${provenMemory ? provenMemory.activeCount : 0}`,
+                      `Advanced & Audit · Goals ${goals ? `${goals.completed}/${goals.total}` : "0/0"} · M2 ${provenMemory ? provenMemory.activeCount : 0}`
+                    )
+                  ),
+                  h("span", { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } }, t("展开", "EXPAND"))
                 ),
                 h(
                   "div",
-                  { style: { marginTop: "10px" } },
-                  h(PulseDirectiveBanner, {
-                    pulse,
-                    compact,
-                    refreshing: snap.refreshing,
-                    phase: snap.phase,
-                    onRefresh: () => {
-                      void statusStore.refresh();
+                  { style: { display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" } },
+                  // Milestones & Runtime Integrity
+                  h(
+                    SectionCard,
+                    {
+                      eyebrow: t("目标与本体", "MILESTONES & RUNTIME"),
+                      title: t("阶段目标与内核状态", "Milestones & Runtime Integrity"),
+                      compact,
+                      right: provenMemory &&
+                        h(Pill, {
+                          text: t(`${provenMemory.activeCount} 条实证记忆`, `${provenMemory.activeCount} MEMORIES`),
+                          color: PALETTE.inkSecondary,
+                          bg: PALETTE.well,
+                          border: PALETTE.border,
+                        }),
                     },
-                  })
+                    h(
+                      "div",
+                      { style: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
+                      ...[
+                        [t("核心宪章 M0", "Constitution M0"), Boolean(soul && soul.layers && soul.layers.m0)],
+                        [t("世界状态 M1", "World State M1"), Boolean(soul && soul.layers && soul.layers.m1)],
+                        [t("实证记忆 M2", "Proven Memory M2"), Boolean(soul && soul.layers && soul.layers.m2)],
+                      ].map(([label, ok]) =>
+                        h(Pill, {
+                          key: label,
+                          text: `${ok ? "●" : "○"} ${label}`,
+                          color: ok ? PALETTE.green : PALETTE.inkMuted,
+                          bg: ok ? PALETTE.greenBg : "rgba(244,241,234,0.04)",
+                          border: ok ? PALETTE.greenBorder : PALETTE.borderSoft,
+                        })
+                      )
+                    ),
+                    soul && soul.northStar &&
+                      h(
+                        "div",
+                        {
+                          style: {
+                            borderLeft: `2px solid ${PALETTE.orange}`,
+                            paddingLeft: "10px",
+                            fontSize: compact ? "11.5px" : "12.5px",
+                            lineHeight: 1.45,
+                            color: PALETTE.inkSecondary,
+                          },
+                        },
+                        soul.northStar
+                      ),
+                    h(
+                      "div",
+                      { style: { display: "flex", flexDirection: "column", gap: "7px" } },
+                      h(
+                        "div",
+                        {
+                          style: {
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            fontFamily: MONO,
+                            fontSize: "10px",
+                            letterSpacing: "0.09em",
+                            color: PALETTE.inkMuted,
+                            textTransform: "uppercase",
+                          },
+                        },
+                        h("span", null, t("阶段目标", "MILESTONES")),
+                        h("span", null, goals ? t(`${goals.completed}/${goals.total} 已完成`, `${goals.completed}/${goals.total} COMPLETED`) : "0/0")
+                      ),
+                      goals && goals.items && goals.items.length > 0
+                        ? goals.items.map(goal => h(GoalRow, { key: goal.id, goal, compact }))
+                        : h(
+                            "div",
+                            {
+                              style: {
+                                background: PALETTE.well,
+                                border: `1px solid ${PALETTE.borderSoft}`,
+                                borderRadius: "8px",
+                                padding: "10px 12px",
+                                fontSize: "11.5px",
+                                color: PALETTE.inkMuted,
+                              },
+                            },
+                            snap.phase === "loading" ? t("正在读取目标...", "Loading goals...") : t("暂无阶段目标。", "No goals configured.")
+                          )
+                    ),
+                    publicRedlines.length > 0 &&
+                      h(
+                        "div",
+                        {
+                          style: {
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "7px",
+                            paddingTop: "6px",
+                            borderTop: `1px solid ${PALETTE.borderSoft}`,
+                          },
+                        },
+                        h(
+                          "div",
+                          { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" } },
+                          h(
+                            "span",
+                            { style: { fontSize: "11px", color: PALETTE.inkMuted } },
+                            t(`核心安全与验证原则（${publicRedlines.length} 项）`, `Core Safety & Verification Principles (${publicRedlines.length})`)
+                          ),
+                          h(
+                            "button",
+                            {
+                              type: "button",
+                              onClick: () => setShowConstitution(v => !v),
+                              style: {
+                                background: "transparent",
+                                border: `1px solid ${PALETTE.border}`,
+                                borderRadius: "4px",
+                                padding: "2px 8px",
+                                color: PALETTE.inkSecondary,
+                                fontFamily: SANS,
+                                fontSize: "10.5px",
+                                cursor: "pointer",
+                              },
+                            },
+                            showConstitution ? t("收起条款", "Hide") : t("查看宪章条款", "Inspect Constitution")
+                          )
+                        ),
+                        showConstitution &&
+                          h(
+                            "div",
+                            { style: { display: "flex", flexDirection: "column", gap: "5px" } },
+                            ...publicRedlines.map((r, i) =>
+                              h(
+                                "div",
+                                {
+                                  key: `${r.title}-${i}`,
+                                  style: {
+                                    background: PALETTE.well,
+                                    border: `1px solid ${PALETTE.borderSoft}`,
+                                    borderRadius: "6px",
+                                    padding: "7px 9px",
+                                    fontSize: "11.5px",
+                                    lineHeight: 1.4,
+                                    color: PALETTE.inkSecondary,
+                                  },
+                                },
+                                h("strong", { style: { color: PALETTE.ink, fontWeight: 600 } }, r.title),
+                                r.summary ? `: ${r.summary}` : ""
+                              )
+                            ),
+                            soul && soul.m0Digest &&
+                              h(
+                                "div",
+                                { style: { fontFamily: MONO, fontSize: "10px", color: PALETTE.inkMuted, paddingTop: "2px" } },
+                                `${t("宪章指纹", "Digest")}: ${soul.m0Digest}`
+                              )
+                          )
+                      )
+                  ),
+
+                  // Safety Interlocks & Budget Caps
+                  h(
+                    SectionCard,
+                    {
+                      eyebrow: t("安全包络与预算", "SAFETY & BUDGET"),
+                      title: t("硬件联锁与支出上限", "Safety Interlocks & Budget Caps"),
+                      compact,
+                      accentBorder: estopActive || watchdog.escalated ? PALETTE.redBorder : undefined,
+                      right: h(Pill, {
+                        text: estopActive ? t("急停已锁定", "E-STOP LATCHED") : t("护栏运行中", "GUARDS ACTIVE"),
+                        color: estopActive ? PALETTE.red : PALETTE.green,
+                        bg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
+                        border: estopActive ? PALETTE.redBorder : PALETTE.greenBorder,
+                      }),
+                    },
+                    h(
+                      "div",
+                      {
+                        style: {
+                          display: "grid",
+                          gridTemplateColumns: compact ? "1fr" : "repeat(2, minmax(0, 1fr))",
+                          gap: "8px",
+                        },
+                      },
+                      h(InterlockTile, {
+                        compact,
+                        label: t("急停状态", "E-STOP STATE"),
+                        value: estopActive ? t("已激活 · 停机", "ACTIVE · HALTED") : t("待命 · 就绪", "STANDBY · READY"),
+                        detail: safety && safety.requireHumanForPhysicalActuation
+                          ? t("物理动作需创始人确认", "Owner approval gates actuation")
+                          : t("安全护栏运行中", "Safety guards active"),
+                        statusColor: estopActive ? PALETTE.red : PALETTE.green,
+                        statusBg: estopActive ? PALETTE.redBg : PALETTE.greenBg,
+                        statusBorder: estopActive ? PALETTE.redBorder : PALETTE.borderSoft,
+                      }),
+                      h(InterlockTile, {
+                        compact,
+                        label: t("执行策略", "ACTUATION POLICY"),
+                        value: policy === "read_only" ? t("只读 (READ_ONLY)", "READ_ONLY") : policy.toUpperCase(),
+                        detail: safety
+                          ? `${safety.fabricatorModel}${safety.nozzleMm ? ` · ${safety.nozzleMm}mm` : ""} · ${safety.connectionMode}`
+                          : t("待命", "Standby"),
+                        statusColor: policy === "read_only" ? PALETTE.orangeGlow : PALETTE.amber,
+                        statusBg: policy === "read_only" ? PALETTE.orangeBg : PALETTE.amberBg,
+                        statusBorder: PALETTE.borderSoft,
+                      }),
+                      h(InterlockTile, {
+                        compact,
+                        label: t("预算上限", "BUDGET CAP"),
+                        value: `${formatCurrency(budget.dailySpent, budget.currency)} / ${formatCurrency(budget.dailyLimit, budget.currency)}`,
+                        detail: `${t("单笔上限", "1-TX CAP")} ${formatCurrency(budget.singleTxLimit, budget.currency)} · ${budget.accountBound ? t("已绑账户", "BOUND") : t("受保护", "GUARDED")}`,
+                        statusColor: budget.accountBound ? PALETTE.amber : PALETTE.green,
+                        statusBg: budget.accountBound ? PALETTE.amberBg : PALETTE.greenBg,
+                        statusBorder: PALETTE.borderSoft,
+                      }),
+                      h(InterlockTile, {
+                        compact,
+                        label: t("温度上限", "THERMAL CAPS"),
+                        value: `${t("喷头", "NOZ")} ≤${nozzleCap} · ${t("热床", "BED")} ≤${bedCap}`,
+                        detail: obsTemps,
+                        statusColor: safety && safety.telemetryVerified ? PALETTE.green : PALETTE.inkSecondary,
+                        statusBg: safety && safety.telemetryVerified ? PALETTE.greenBg : "rgba(244,241,234,0.05)",
+                        statusBorder: PALETTE.borderSoft,
+                      })
+                    ),
+                    h(
+                      "div",
+                      {
+                        style: {
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "8px",
+                          flexWrap: "wrap",
+                          paddingTop: "6px",
+                          borderTop: `1px solid ${PALETTE.borderSoft}`,
+                          fontFamily: MONO,
+                          fontSize: "10.5px",
+                          color: watchdog.escalated ? PALETTE.red : PALETTE.inkMuted,
+                        },
+                      },
+                      h(
+                        "span",
+                        null,
+                        watchdog.escalated
+                          ? t("看门狗：异常停滞 · 需人工介入", "WATCHDOG: ESCALATED · AUDIT NEEDED")
+                          : t(`看门狗：正常 · 失败 ${watchdog.consecutiveFailures} · 停滞 ${watchdog.stagnantSteps}`, `WATCHDOG: OK · FAILURES ${watchdog.consecutiveFailures} · STAGNANT ${watchdog.stagnantSteps}`)
+                      ),
+                      h(
+                        "span",
+                        null,
+                        safety && safety.hardwareBuilt ? t("硬件已实证", "HARDWARE VERIFIED") : t("设计与仿真阶段", "DESIGN & SIM")
+                      )
+                    )
+                  ),
+
+                  // Active Proven Memory M2 ledger
+                  h(MemoryLedgerSection, {
+                    provenMemory,
+                    lastSyncMs: snap.lastSyncMs,
+                    compact,
+                  }),
+
+                  // Edge UNS & Fab Adapters audit subpanel
+                  h(EdgeAuditSubpanel, { compact }),
+
+                  // Pulse Diagnostics
+                  h(
+                    "div",
+                    { "data-rwc-section": "kernel-pulse-details" },
+                    h(PulseDirectiveBanner, {
+                      pulse,
+                      compact,
+                      refreshing: snap.refreshing,
+                      phase: snap.phase,
+                      onRefresh: () => {
+                        void statusStore.refresh();
+                      },
+                    })
+                  )
                 )
               )
             ),
@@ -5986,7 +7860,13 @@ window.__ModuleLoader__.load({
                 )
               )
             )
-        )
+        ),
+        canOperate &&
+          h(True3dPhysicalInspectorModal, {
+            open: true3dModal.open,
+            initialPartId: true3dModal.partId,
+            onClose: closeTrue3dInspector,
+          })
       );
     }
 
@@ -6089,6 +7969,7 @@ window.__ModuleLoader__.load({
     function RwcHeroFrame({ hero, children }) {
       const { t } = useRwcI18n();
       const snap = useRwcStatus();
+      const isoChars = useIsoCharacters();
       const [backdropFailed, setBackdropFailed] = react.useState(false);
       react.useEffect(() => {
         installRwcChromeMetadata();
@@ -6097,6 +7978,8 @@ window.__ModuleLoader__.load({
       const data = snap.data;
       const tone = computeAlertTone(data);
       const awaitingCount = data && data.workOrders ? Number(data.workOrders.awaitingMetrologyCount || 0) : 0;
+      const heroStage = data ? computeAutoAiStage(data) : 3;
+      const heroMood = data && data.safety && data.safety.estopActive ? "alert" : "idle";
       const heroStatusText = data && data.safety && data.safety.estopActive
         ? t("急停已激活 · 点击查看", "E-STOP Active · Open Control")
         : awaitingCount > 0
@@ -6143,6 +8026,81 @@ window.__ModuleLoader__.load({
                   display: "block",
                 },
               }),
+            h("div", {
+              className: "rwc-hero-iso-floor",
+              "aria-hidden": "true",
+            }),
+            // Tasteful low-opacity 2.5D Claw-Bot + miniature builders framing the lower edges
+            isoChars &&
+              h(
+                "div",
+                {
+                  "aria-hidden": "true",
+                  "data-rwc-hero-iso-right": "true",
+                  style: {
+                    position: "absolute",
+                    right: "22px",
+                    bottom: "14px",
+                    opacity: 0.44,
+                    pointerEvents: "none",
+                    filter: "drop-shadow(0 8px 22px rgba(0, 0, 0, 0.6))",
+                  },
+                },
+                isoChars.renderHeroWorkshopVignette(h, {
+                  stage: heroStage,
+                  mood: heroMood,
+                  width: "248",
+                  height: "165",
+                  style: { display: "block", overflow: "visible", pointerEvents: "none" },
+                })
+              ),
+            isoChars &&
+              h(
+                "div",
+                {
+                  "aria-hidden": "true",
+                  "data-rwc-hero-iso-left": "true",
+                  style: {
+                    position: "absolute",
+                    left: "24px",
+                    bottom: "14px",
+                    opacity: 0.34,
+                    pointerEvents: "none",
+                  },
+                },
+                (() => {
+                  const leftProj = isoChars.createIsoProjector(96, 86, 18);
+                  return h(
+                    "svg",
+                    {
+                      viewBox: "0 0 190 124",
+                      width: "178",
+                      height: "116",
+                      "aria-hidden": "true",
+                      style: { display: "block", overflow: "visible", pointerEvents: "none" },
+                    },
+                    isoChars.renderBuilderCharacter(h, leftProj, {
+                      id: "machinist",
+                      x: -1.1,
+                      y: 0.8,
+                      z: 0,
+                      facing: "se",
+                      mode: "working",
+                      scale: 0.88,
+                    }),
+                    isoChars.renderBuilderCharacter(h, leftProj, {
+                      id: "courier_metro",
+                      x: 1.5,
+                      y: 0.6,
+                      z: 0,
+                      facing: "sw",
+                      mode: "carrying",
+                      carrying: "crate",
+                      scale: 0.86,
+                    })
+                  );
+                })()
+              ),
             h("div", {
               style: {
                 position: "absolute",
@@ -6292,6 +8250,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       installRwcChromeMetadata();
+      ensureIsoCharactersLoaded();
 
       // Rebrand upstream locale dictionaries cleanly and bind RWC Control i18n reactively to Harness active language.
       ctx.inject([`locale`], localeCtx => {
@@ -6538,6 +8497,273 @@ body[data-ds-light-theme],
   --dsw-alias-label-primary: #F4F1EA !important;
   --dsw-alias-label-secondary: #B8BEC8 !important;
   color: #F4F1EA !important;
+}
+
+/* ---- RWC 2.5D Isometric Depth & Tactile Hardware Motion System ---- */
+.rwc-iso-card {
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.07),
+    0 4px 0 #080A0D,
+    0 12px 26px rgba(0, 0, 0, 0.38);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+}
+.rwc-iso-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.11),
+    0 6px 0 #080A0D,
+    0 18px 34px rgba(0, 0, 0, 0.48);
+}
+
+.rwc-iso-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 2.5px 0 rgba(6, 8, 11, 0.85);
+  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 140ms ease, background-color 140ms ease;
+}
+.rwc-iso-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 4px 0 rgba(6, 8, 11, 0.9),
+    0 6px 14px rgba(255, 84, 22, 0.18);
+}
+.rwc-iso-btn:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(6, 8, 11, 0.9);
+}
+
+.rwc-iso-stage-shell {
+  box-shadow:
+    inset 0 1px 0 rgba(244, 241, 234, 0.08),
+    inset 0 -18px 32px rgba(0, 0, 0, 0.36);
+}
+.rwc-iso-tilt-plane {
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.rwc-iso-island-rest {
+  transform: translateY(0px);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rwc-iso-island-hover {
+  transform: translateY(-8px);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.rwc-iso-winner-float {
+  animation: rwcIsoWinnerBob 3.2s ease-in-out infinite;
+}
+.rwc-iso-float {
+  animation: rwcIsoFloat 4.2s ease-in-out infinite;
+}
+.rwc-iso-float-fast {
+  animation: rwcIsoFloatSmall 2.4s ease-in-out infinite;
+}
+.rwc-iso-packet-fast {
+  animation: rwcIsoPacketFlow 1.15s linear infinite;
+}
+.rwc-iso-packet-slow {
+  animation: rwcIsoPacketFlow 3.4s linear infinite;
+}
+.rwc-iso-radar-ring {
+  transform-origin: 410px 206px;
+  animation: rwcIsoRadar 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.rwc-iso-dot-pulse {
+  animation: rwcIsoPulse 2.1s ease-in-out infinite;
+}
+.rwc-iso-gantry-active {
+  animation: rwcIsoGantryPath 3.6s ease-in-out infinite;
+}
+.rwc-iso-gantry-idle {
+  animation: rwcIsoFloatSmall 5.5s ease-in-out infinite;
+}
+.rwc-iso-part-glow {
+  animation: rwcIsoPartPulse 2.2s ease-in-out infinite;
+}
+.rwc-iso-arc-break {
+  animation: rwcIsoArcBreak 1.8s ease-in-out infinite;
+}
+.rwc-iso-row-enter {
+  animation: rwcIsoRowEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ---- 2.5D Articulated Mini-Builder & AI Avatar Keyframes ---- */
+.rwc-iso-blink {
+  animation: rwcIsoBlink 4.4s ease-in-out infinite;
+}
+.rwc-iso-arm-work {
+  animation: rwcIsoArmWork 1.15s ease-in-out infinite;
+}
+.rwc-iso-arm-carry {
+  animation: rwcIsoArmCarry 0.9s ease-in-out infinite;
+}
+.rwc-iso-step {
+  animation: rwcIsoStep 0.56s ease-in-out infinite;
+}
+.rwc-iso-weld-spark {
+  animation: rwcIsoWeldSpark 0.85s ease-in-out infinite;
+}
+.rwc-iso-claw-wave {
+  animation: rwcIsoClawWave 2.8s ease-in-out infinite;
+}
+.rwc-iso-builder-fast .rwc-iso-arm-work {
+  animation-duration: 0.55s;
+}
+.rwc-iso-builder-fast .rwc-iso-float-fast {
+  animation-duration: 1.1s;
+}
+.rwc-iso-courier-a {
+  animation: rwcIsoCourierShuttle 5.4s ease-in-out infinite;
+  will-change: transform;
+}
+.rwc-iso-courier-b {
+  animation: rwcIsoCourierShuttle 6.0s ease-in-out -1.4s infinite;
+  will-change: transform;
+}
+.rwc-iso-courier-c {
+  animation: rwcIsoCourierShuttle 5.8s ease-in-out -2.6s infinite;
+  will-change: transform;
+}
+.rwc-iso-courier-d {
+  animation: rwcIsoCourierShuttle 6.4s ease-in-out -3.8s infinite;
+  will-change: transform;
+}
+
+.rwc-hero-iso-floor {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -18%;
+  height: 62%;
+  background-image:
+    linear-gradient(to right, rgba(255, 107, 53, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 107, 53, 0.11) 1px, transparent 1px);
+  background-size: 46px 46px;
+  transform: perspective(640px) rotateX(68deg);
+  transform-origin: center bottom;
+  mask-image: radial-gradient(ellipse 68% 72% at 50% 62%, rgba(0,0,0,0.85) 0%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 62%, rgba(0,0,0,0.85) 0%, transparent 82%);
+  animation: rwcIsoFloorDrift 16s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rwcIsoFloat {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px -6px; }
+}
+@keyframes rwcIsoFloatSmall {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px -3px; }
+}
+@keyframes rwcIsoWinnerBob {
+  0%, 100% { translate: 0px -6px; }
+  50% { translate: 0px -12px; }
+}
+@keyframes rwcIsoPacketFlow {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes rwcIsoRadar {
+  0% { transform: scale(0.72); opacity: 0.65; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
+@keyframes rwcIsoPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
+}
+@keyframes rwcIsoGantryPath {
+  0%   { translate: 0px 0px; }
+  25%  { translate: 11px 6.4px; }
+  50%  { translate: -2px 12.5px; }
+  75%  { translate: -12px 5.5px; }
+  100% { translate: 0px 0px; }
+}
+@keyframes rwcIsoPartPulse {
+  0%, 100% { filter: drop-shadow(0 0 0px rgba(255, 84, 22, 0)); }
+  50% { filter: drop-shadow(0 0 8px rgba(255, 84, 22, 0.55)); }
+}
+@keyframes rwcIsoArcBreak {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+@keyframes rwcIsoRowEnter {
+  from { opacity: 0; transform: translateY(7px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes rwcIsoFloorDrift {
+  from { background-position: 0 0; }
+  to { background-position: 0 46px; }
+}
+@keyframes rwcIsoBlink {
+  0%, 92%, 100% { scale: 1 1; }
+  96% { scale: 1 0.12; }
+}
+@keyframes rwcIsoArmWork {
+  0%, 100% { rotate: 8deg; }
+  50% { rotate: -16deg; }
+}
+@keyframes rwcIsoArmCarry {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px -1.8px; }
+}
+@keyframes rwcIsoStep {
+  0%, 100% { rotate: -5deg; translate: 0px 0px; }
+  50% { rotate: 5deg; translate: 0px -1.6px; }
+}
+@keyframes rwcIsoWeldSpark {
+  0%, 100% { scale: 0.45; opacity: 0.18; }
+  35% { scale: 1.22; opacity: 1; }
+  65% { scale: 0.78; opacity: 0.56; }
+}
+@keyframes rwcIsoClawWave {
+  0%, 100% { rotate: 0deg; }
+  35% { rotate: -9deg; }
+  70% { rotate: 5deg; }
+}
+@keyframes rwcIsoCourierShuttle {
+  0%   { translate: calc(var(--rwc-courier-dx, 24px) * -1) calc(var(--rwc-courier-dy, 12px) * -1); }
+  48%  { translate: var(--rwc-courier-dx, 24px) var(--rwc-courier-dy, 12px); }
+  52%  { translate: var(--rwc-courier-dx, 24px) var(--rwc-courier-dy, 12px); }
+  100% { translate: calc(var(--rwc-courier-dx, 24px) * -1) calc(var(--rwc-courier-dy, 12px) * -1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rwc-iso-card,
+  .rwc-iso-btn,
+  .rwc-iso-tilt-plane,
+  .rwc-iso-island-rest,
+  .rwc-iso-island-hover,
+  .rwc-iso-winner-float,
+  .rwc-iso-float,
+  .rwc-iso-float-fast,
+  .rwc-iso-packet-fast,
+  .rwc-iso-packet-slow,
+  .rwc-iso-radar-ring,
+  .rwc-iso-dot-pulse,
+  .rwc-iso-gantry-active,
+  .rwc-iso-gantry-idle,
+  .rwc-iso-part-glow,
+  .rwc-iso-arc-break,
+  .rwc-iso-row-enter,
+  .rwc-iso-blink,
+  .rwc-iso-arm-work,
+  .rwc-iso-arm-carry,
+  .rwc-iso-step,
+  .rwc-iso-weld-spark,
+  .rwc-iso-claw-wave,
+  .rwc-iso-courier-a,
+  .rwc-iso-courier-b,
+  .rwc-iso-courier-c,
+  .rwc-iso-courier-d,
+  .rwc-hero-iso-floor {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 `,
       },

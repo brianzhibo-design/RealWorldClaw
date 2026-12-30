@@ -43,7 +43,10 @@ export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
 export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
 export const RWC_ROUTER_PROVIDERS_PATH = '/rwc/router/providers'
 export const RWC_ROUTER_ROUTE_PATH = '/rwc/router/route'
+export const RWC_ROUTER_ASSEMBLY_PATH = '/rwc/router/assembly'
 export const RWC_ROUTER_CREDENTIALS_PATH = '/rwc/router/credentials'
+export const RWC_PHYSICAL_ARTIFACTS_PATH = '/rwc/physical-artifacts'
+export const RWC_PHYSICAL_ARTIFACT_STL_PATH = '/rwc/physical-artifacts/stl'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
 export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
 export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
@@ -52,6 +55,8 @@ export const RWC_PRINTER_CAMERA_STREAM_PATH = '/rwc/printer/camera/stream'
 export const RWC_PRINTER_CAMERA_SNAPSHOT_PATH = '/rwc/printer/camera/snapshot'
 export const RWC_ASSET_EMBLEM_PATH = '/rwc/assets/emblem.webp'
 export const RWC_ASSET_BACKDROP_PATH = '/rwc/assets/backdrop.webp'
+export const RWC_ASSET_ISO_CHARACTERS_PATH = '/rwc/assets/iso-characters.js'
+export const RWC_ASSET_STL_VIEWER_3D_PATH = '/rwc/assets/stl-viewer-3d.js'
 export const RWC_FAVICON_PATH = '/favicon.svg'
 export const RWC_FAVICON_DARK_PATH = '/favicon-dark.svg'
 export const RWC_MANIFEST_PATH = '/manifest.webmanifest'
@@ -90,6 +95,7 @@ export const RWC_WEB_MANIFEST = JSON.stringify(
 
 const PLUGIN_LIB_DIR = path.dirname(fileURLToPath(import.meta.url))
 const PLUGIN_ASSETS_DIR = path.join(PLUGIN_LIB_DIR, 'assets')
+const PLUGIN_ROOT_ASSETS_DIR = path.resolve(PLUGIN_LIB_DIR, '..', 'assets')
 const MAX_RUNTIME_FILE_BYTES = 1024 * 1024
 const MAX_ASSET_BYTES = 2 * 1024 * 1024
 const MAX_EDGE_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -128,8 +134,34 @@ const MEMORY_KIND_WEIGHTS = Object.freeze({
 })
 
 const BUNDLED_ASSETS = Object.freeze({
-  [RWC_ASSET_EMBLEM_PATH]: 'emblem.webp',
-  [RWC_ASSET_BACKDROP_PATH]: 'backdrop.webp',
+  [RWC_ASSET_EMBLEM_PATH]: Object.freeze({
+    filename: 'emblem.webp',
+    dirs: [PLUGIN_ASSETS_DIR],
+    contentType: 'image/webp',
+    cacheControl: 'private, max-age=3600',
+    cacheInMemory: true,
+  }),
+  [RWC_ASSET_BACKDROP_PATH]: Object.freeze({
+    filename: 'backdrop.webp',
+    dirs: [PLUGIN_ASSETS_DIR],
+    contentType: 'image/webp',
+    cacheControl: 'private, max-age=3600',
+    cacheInMemory: true,
+  }),
+  [RWC_ASSET_ISO_CHARACTERS_PATH]: Object.freeze({
+    filename: 'iso-characters.js',
+    dirs: [PLUGIN_ROOT_ASSETS_DIR, PLUGIN_ASSETS_DIR],
+    contentType: 'application/javascript; charset=utf-8',
+    cacheControl: 'no-store',
+    cacheInMemory: false,
+  }),
+  [RWC_ASSET_STL_VIEWER_3D_PATH]: Object.freeze({
+    filename: 'stl-viewer-3d.js',
+    dirs: [PLUGIN_ROOT_ASSETS_DIR, PLUGIN_ASSETS_DIR],
+    contentType: 'application/javascript; charset=utf-8',
+    cacheControl: 'no-store',
+    cacheInMemory: false,
+  }),
 })
 const assetBufferCache = new Map()
 
@@ -390,6 +422,82 @@ function resolveFitCouponStl(config) {
     if (existsSync(c)) return c
   }
   return ''
+}
+
+const PHYSICAL_ARTIFACT_IDS = Object.freeze(['node0_enclosure', 'dovetail_block'])
+const PHYSICAL_ARTIFACT_ALLOWLIST = new Set(PHYSICAL_ARTIFACT_IDS)
+const ORGAN_COMPILER_ALLOWED_STLS = new Set(['so101_wrist_dock.stl', 'so101_fit_coupon.stl'])
+const MAX_PHYSICAL_STL_BYTES = 16 * 1024 * 1024
+
+function resolveOrganCompilerStl(config, filename) {
+  if (!ORGAN_COMPILER_ALLOWED_STLS.has(filename)) return ''
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), `../../hardware/organ-compiler/stl/${filename}`))
+  }
+  candidates.push(path.resolve(process.cwd(), `hardware/organ-compiler/stl/${filename}`))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, `../../../../hardware/organ-compiler/stl/${filename}`))
+  for (const c of candidates) {
+    if (!existsSync(c)) continue
+    try {
+      const lst = lstatSync(c)
+      if (!lst.isSymbolicLink() && lst.isFile() && lst.size >= 84 && lst.size <= MAX_PHYSICAL_STL_BYTES) {
+        return c
+      }
+    } catch {
+      // Skip unreadable candidate
+    }
+  }
+  return ''
+}
+
+function inspectBinaryStlMetadata(buf) {
+  if (!Buffer.isBuffer(buf) || buf.byteLength < 84 || buf.byteLength > MAX_PHYSICAL_STL_BYTES) {
+    return null
+  }
+  const triCount = buf.readUInt32LE(80)
+  if (!Number.isInteger(triCount) || triCount <= 0 || triCount > 2_000_000) {
+    return null
+  }
+  if (buf.byteLength < 84 + triCount * 50) {
+    return null
+  }
+  let minX = Infinity
+  let minY = Infinity
+  let minZ = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  let maxZ = -Infinity
+  for (let i = 0; i < triCount; i += 1) {
+    const base = 84 + i * 50
+    for (let v = 0; v < 3; v += 1) {
+      const vo = base + 12 + v * 12
+      const x = buf.readFloatLE(vo)
+      const y = buf.readFloatLE(vo + 4)
+      const z = buf.readFloatLE(vo + 8)
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        return null
+      }
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+      if (z < minZ) minZ = z
+      if (z > maxZ) maxZ = z
+    }
+  }
+  const r3 = (n) => Math.round(n * 1000) / 1000
+  const dx = r3(maxX - minX)
+  const dy = r3(maxY - minY)
+  const dz = r3(maxZ - minZ)
+  const sha256 = createHash('sha256').update(buf).digest('hex')
+  return {
+    triangle_count: triCount,
+    bytes: buf.byteLength,
+    sha256,
+    bounds_mm: [dx, dy, dz],
+  }
 }
 
 const ALLOWED_CAMERA_PROTOCOLS = new Set(['rtsp:', 'rtsps:', 'http:', 'https:'])
@@ -761,31 +869,46 @@ function resolveExistingRuntimeRoot(runtimeDir) {
 }
 
 /**
- * Safely read a bundled static asset strictly contained inside `lib/assets/`.
- * Rejects symlinks and oversized files, caching verified buffers in memory.
+ * Safely read an allowlisted bundled static asset strictly contained inside
+ * the plugin's asset directories. Rejects symlinks, traversal, and oversized files.
  */
-function readBundledAssetBuffer(filename) {
-  if (assetBufferCache.has(filename)) {
+function readBundledAssetBuffer(assetSpec) {
+  const filename = typeof assetSpec === 'string' ? assetSpec : assetSpec?.filename
+  const candidateDirs = typeof assetSpec === 'string'
+    ? [PLUGIN_ASSETS_DIR]
+    : (Array.isArray(assetSpec?.dirs) && assetSpec.dirs.length > 0 ? assetSpec.dirs : [PLUGIN_ASSETS_DIR])
+  const cacheInMemory = typeof assetSpec === 'string' ? true : assetSpec?.cacheInMemory !== false
+
+  if (
+    typeof filename !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(filename) ||
+    filename.includes('..')
+  ) {
+    return null
+  }
+  if (cacheInMemory && assetBufferCache.has(filename)) {
     return assetBufferCache.get(filename)
   }
-  if (typeof filename !== 'string' || !filename || filename.includes('/') || filename.includes('\\') || filename === '.' || filename === '..') {
-    return null
-  }
-  try {
-    const assetsRootReal = realpathSync(PLUGIN_ASSETS_DIR)
-    const target = path.join(assetsRootReal, filename)
-    const st = lstatSync(target)
-    if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_ASSET_BYTES) {
-      return null
+  for (const baseDir of candidateDirs) {
+    try {
+      const assetsRootReal = realpathSync(baseDir)
+      const target = path.join(assetsRootReal, filename)
+      const st = lstatSync(target)
+      if (!st.isFile() || st.isSymbolicLink() || st.size <= 0 || st.size > MAX_ASSET_BYTES) {
+        continue
+      }
+      const resolved = realpathSync(target)
+      if (!resolved.startsWith(assetsRootReal + path.sep)) continue
+      const buf = readFileSync(resolved)
+      if (cacheInMemory) {
+        assetBufferCache.set(filename, buf)
+      }
+      return buf
+    } catch {
+      // Try next allowlisted asset directory
     }
-    const resolved = realpathSync(target)
-    if (!resolved.startsWith(assetsRootReal + path.sep)) return null
-    const buf = readFileSync(resolved)
-    assetBufferCache.set(filename, buf)
-    return buf
-  } catch {
-    return null
   }
+  return null
 }
 
 function computeRuntimeFingerprint(runtimeDir) {
@@ -4690,6 +4813,340 @@ export function apply(ctx, config = {}) {
       () =>
         webCtx.webServer.register({
           kind: 'exact',
+          path: RWC_ROUTER_ASSEMBLY_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            if (!routerScript || !existsSync(routerScript)) {
+              sendJson(res, 503, { ok: false, code: 'router-unavailable', message: 'realworld-router not found on host' })
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: true })
+              const strat = typeof body.strategy === 'string' && body.strategy.trim()
+                ? body.strategy.trim().toLowerCase()
+                : 'balanced'
+              if (!['balanced', 'cheapest', 'fastest', 'local_first'].includes(strat)) {
+                throw new HttpRequestError(400, 'invalid-strategy', 'strategy must be balanced, cheapest, fastest, or local_first')
+              }
+              const preset = typeof body.preset === 'string' && body.preset.trim()
+                ? body.preset.trim()
+                : 'node0_full_kit'
+              if (preset !== 'node0_full_kit') {
+                throw new HttpRequestError(400, 'invalid-preset', 'preset must be node0_full_kit')
+              }
+              const cliArgs = ['-B', routerScript, 'plan-assembly', '--preset', preset, '--strategy', strat]
+              if (typeof body.destination_country === 'string' && body.destination_country.trim()) {
+                const dest = body.destination_country.trim().toUpperCase()
+                if (!/^[A-Z]{2}$/.test(dest)) {
+                  throw new HttpRequestError(400, 'invalid-destination', 'destination_country must be a 2-letter ISO code')
+                }
+                cliArgs.push('--destination', dest)
+              }
+              if (body.consolidate_cn === false) {
+                cliArgs.push('--no-consolidate')
+              }
+              cliArgs.push('--json')
+              const out = execFileSync('python3', cliArgs, {
+                encoding: 'utf8',
+                timeout: 15000,
+                maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                env: routerSubprocessEnv(),
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim()
+              const payload = safeParseJson(out)
+              if (!payload) {
+                throw new HttpRequestError(500, 'router-error', 'RealWorld Router returned invalid assembly JSON')
+              }
+              sendJson(res, payload.code === 'SAFETY_POLICY_BLOCKED' ? 400 : 200, sanitizeDeep(payload))
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'router-assembly-error', message: 'RealWorld Router failed to plan assembly' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_ROUTER_ASSEMBLY_PATH}`,
+    )
+
+    // Physical Truth-Layer CAD Artifacts (True 3D binary STLs + RWAP v1 metadata; owner & operator only, 403 for viewer/guest)
+    let physicalArtifactCacheDir = ''
+    const physicalArtifactCache = new Map()
+
+    function ensurePhysicalCacheDir() {
+      if (physicalArtifactCacheDir && existsSync(physicalArtifactCacheDir)) {
+        try {
+          const lst = lstatSync(physicalArtifactCacheDir)
+          if (!lst.isSymbolicLink() && lst.isDirectory()) return physicalArtifactCacheDir
+        } catch {
+          // Recreate below
+        }
+      }
+      const dir = path.join(os.tmpdir(), `rwc-physical-artifacts-${process.pid}-${randomBytes(4).toString('hex')}`)
+      mkdirSync(dir, { recursive: false, mode: 0o700 })
+      chmodSync(dir, 0o700)
+      physicalArtifactCacheDir = dir
+      return dir
+    }
+
+    webCtx.effect(() => {
+      return () => {
+        physicalArtifactCache.clear()
+        if (physicalArtifactCacheDir) {
+          try { rmSync(physicalArtifactCacheDir, { recursive: true, force: true }) } catch {}
+          physicalArtifactCacheDir = ''
+        }
+      }
+    }, 'rwc: physical-artifact cache cleanup')
+
+    function resolvePhysicalArtifactEntry(artifactId) {
+      if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(artifactId)) return null
+
+      if (artifactId === 'node0_enclosure') {
+        const compiler = resolveNode0CompilerScript(config)
+        if (!compiler || !existsSync(compiler)) return null
+        const rootReal = resolveExistingRuntimeRoot(runtimeDir)
+        let calPath = ''
+        let calMtime = 'none'
+        if (rootReal) {
+          const candidateCal = path.join(rootReal, 'PRINTER_CALIBRATION.json')
+          if (existsSync(candidateCal)) {
+            try {
+              const clst = lstatSync(candidateCal)
+              if (!clst.isSymbolicLink() && clst.isFile()) {
+                calPath = candidateCal
+                calMtime = String(clst.mtimeMs)
+              }
+            } catch {
+              // Ignore unreadable calibration file
+            }
+          }
+        }
+        let compMtime = '0'
+        try { compMtime = String(statSync(compiler).mtimeMs) } catch {}
+        const cacheKey = `node0:${compMtime}:${calMtime}`
+        const cached = physicalArtifactCache.get(artifactId)
+        if (cached && cached.cacheKey === cacheKey) return cached
+
+        const cacheRoot = ensurePhysicalCacheDir()
+        const outDir = path.join(cacheRoot, 'node0_enclosure')
+        mkdirSync(outDir, { recursive: true, mode: 0o700 })
+        const compileArgs = ['-B', compiler, '--out-dir', outDir]
+        if (calPath) compileArgs.push('--calibration-file', calPath)
+        let report = null
+        try {
+          const out = execFileSync('python3', compileArgs, {
+            encoding: 'utf8',
+            timeout: 20000,
+            maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }).trim()
+          report = safeParseJson(out)
+        } catch {
+          return null
+        }
+        const stlPath = path.join(outDir, 'rwc_node0_enclosure.stl')
+        if (!existsSync(stlPath)) return null
+        const lst = lstatSync(stlPath)
+        if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_PHYSICAL_STL_BYTES) return null
+        const bytes = readFileSync(stlPath)
+        const meta = inspectBinaryStlMetadata(bytes)
+        if (!meta) return null
+
+        const generatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const entry = {
+          cacheKey,
+          bytes,
+          metadata: {
+            schema: 'rwap.physical_artifact.v1',
+            artifact_id: 'node0_enclosure',
+            display_name: 'Node-0 Enclosure',
+            display_name_zh: 'Node-0 外壳',
+            representation_class: 'physical_truth',
+            is_non_physical_metaphor: false,
+            truth_layer: 'stl_3d_cad',
+            verification_state: 'DESIGN_CAD',
+            sha256: meta.sha256,
+            bounds_mm: meta.bounds_mm,
+            triangle_count: meta.triangle_count,
+            vertex_count: meta.triangle_count * 3,
+            watertight: Boolean(report?.mesh?.watertight),
+            ...(typeof report?.mesh?.volume_cm3 === 'number' && report.mesh.volume_cm3 > 0 ? { volume_cm3: report.mesh.volume_cm3 } : {}),
+            bytes: meta.bytes,
+            filename: 'rwc_node0_enclosure.stl',
+            content_type: 'model/stl',
+            stl_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=node0_enclosure`,
+            download_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=node0_enclosure`,
+            provenance: {
+              source: 'hardware/node-0/compile_node0_enclosure.py',
+              generated_at: generatedAt,
+              node_id: 'RWC-NODE-0',
+              calibration_applied: Boolean(report?.calibration?.calibrated),
+              work_order_id: null,
+              metrology_evidence_sha256: null,
+            },
+          },
+        }
+        physicalArtifactCache.set(artifactId, entry)
+        return entry
+      }
+
+      if (artifactId === 'dovetail_block') {
+        const dockStl = resolveOrganCompilerStl(config, 'so101_wrist_dock.stl')
+        const couponStl = dockStl ? '' : resolveOrganCompilerStl(config, 'so101_fit_coupon.stl')
+        const srcStl = dockStl || couponStl
+        if (!srcStl) return null
+        let srcStat
+        try {
+          srcStat = statSync(srcStl)
+        } catch {
+          return null
+        }
+        const cacheKey = `dovetail:${path.basename(srcStl)}:${srcStat.mtimeMs}:${srcStat.size}`
+        const cached = physicalArtifactCache.get(artifactId)
+        if (cached && cached.cacheKey === cacheKey) return cached
+
+        const bytes = readFileSync(srcStl)
+        const meta = inspectBinaryStlMetadata(bytes)
+        if (!meta) return null
+
+        const cacheRoot = ensurePhysicalCacheDir()
+        const cachedPath = path.join(cacheRoot, 'rwc_dovetail_block.stl')
+        writeFileSync(cachedPath, bytes, { mode: 0o600 })
+        chmodSync(cachedPath, 0o600)
+
+        const generatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const entry = {
+          cacheKey,
+          bytes,
+          metadata: {
+            schema: 'rwap.physical_artifact.v1',
+            artifact_id: 'dovetail_block',
+            display_name: 'Dovetail Organ Block',
+            display_name_zh: '燕尾器官块',
+            representation_class: 'physical_truth',
+            is_non_physical_metaphor: false,
+            truth_layer: 'stl_3d_cad',
+            verification_state: 'DESIGN_CAD',
+            sha256: meta.sha256,
+            bounds_mm: meta.bounds_mm,
+            triangle_count: meta.triangle_count,
+            vertex_count: meta.triangle_count * 3,
+            watertight: true,
+            bytes: meta.bytes,
+            filename: 'rwc_dovetail_block.stl',
+            content_type: 'model/stl',
+            stl_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=dovetail_block`,
+            download_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=dovetail_block`,
+            provenance: {
+              source: `hardware/organ-compiler/stl/${path.basename(srcStl)}`,
+              generated_at: generatedAt,
+              calibration_applied: false,
+              work_order_id: null,
+              metrology_evidence_sha256: null,
+            },
+          },
+        }
+        physicalArtifactCache.set(artifactId, entry)
+        return entry
+      }
+
+      return null
+    }
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PHYSICAL_ARTIFACTS_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const artifacts = []
+            for (const id of PHYSICAL_ARTIFACT_IDS) {
+              const entry = resolvePhysicalArtifactEntry(id)
+              if (entry) artifacts.push(entry.metadata)
+            }
+            sendJson(res, 200, {
+              ok: true,
+              schema: 'rwap.catalog.v1',
+              generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+              artifacts,
+            }, isHead)
+          },
+        }),
+      `rwc: GET ${RWC_PHYSICAL_ARTIFACTS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_PHYSICAL_ARTIFACT_STL_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const parsedUrl = new URL(req.url ?? RWC_PHYSICAL_ARTIFACT_STL_PATH, 'http://localhost')
+            const id = (parsedUrl.searchParams.get('id') || '').trim()
+            if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(id)) {
+              sendJson(res, 400, { ok: false, code: 'invalid-artifact-id', message: 'id must be node0_enclosure or dovetail_block' }, isHead)
+              return
+            }
+            const entry = resolvePhysicalArtifactEntry(id)
+            if (!entry || !entry.bytes) {
+              sendJson(res, 404, { ok: false, code: 'artifact-not-found', message: 'physical STL artifact unavailable' }, isHead)
+              return
+            }
+            res.statusCode = 200
+            res.setHeader('content-type', 'model/stl')
+            res.setHeader('content-length', String(entry.bytes.byteLength))
+            res.setHeader('cache-control', 'private, no-store')
+            res.setHeader('x-content-type-options', 'nosniff')
+            res.setHeader('content-disposition', `inline; filename="${entry.metadata.filename}"`)
+            res.setHeader('x-rwc-sha256', entry.metadata.sha256)
+            if (isHead) {
+              res.end()
+              return
+            }
+            res.end(entry.bytes)
+          },
+        }),
+      `rwc: GET ${RWC_PHYSICAL_ARTIFACT_STL_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
           path: RWC_ROUTER_CREDENTIALS_PATH,
           auth: 'required',
           handler: async (req, res, peer) => {
@@ -4798,7 +5255,7 @@ export function apply(ctx, config = {}) {
       )
     }
 
-    for (const [routePath, assetFilename] of Object.entries(BUNDLED_ASSETS)) {
+    for (const [routePath, assetSpec] of Object.entries(BUNDLED_ASSETS)) {
       webCtx.effect(
         () =>
           webCtx.webServer.register({
@@ -4816,15 +5273,15 @@ export function apply(ctx, config = {}) {
                 sendMethodNotAllowed(res, 'GET, HEAD')
                 return
               }
-              const bytes = readBundledAssetBuffer(assetFilename)
+              const bytes = readBundledAssetBuffer(assetSpec)
               if (!bytes) {
                 sendJson(res, 404, { ok: false, code: 'not-found', message: 'asset unavailable' }, isHead)
                 return
               }
               res.statusCode = 200
-              res.setHeader('content-type', 'image/webp')
+              res.setHeader('content-type', assetSpec.contentType)
               res.setHeader('content-length', String(bytes.byteLength))
-              res.setHeader('cache-control', 'private, max-age=3600')
+              res.setHeader('cache-control', assetSpec.cacheControl)
               res.setHeader('x-content-type-options', 'nosniff')
               if (isHead) {
                 res.end()
