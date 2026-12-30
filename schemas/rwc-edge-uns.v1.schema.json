@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/rwc-edge-uns/v1.0.0",
+  "title": "RealWorldClaw Edge Unified Namespace Protocol (RWUP v1)",
+  "description": "Vendor-neutral JSON Schema Draft 2020-12 specification for ISA-95/UNS edge telemetry hierarchy (rwc/{site}/{cell}/{device}/{channel}), TTL freshness policies, read-only vs human-gated actuation envelopes, and E-STOP receipts.",
+  "oneOf": [
+    { "$ref": "#/$defs/EdgeSnapshot" },
+    { "$ref": "#/$defs/ActuationEnvelope" },
+    { "$ref": "#/$defs/EstopReceipt" },
+    { "$ref": "#/$defs/TtlFreshnessPolicy" }
+  ],
+  "$defs": {
+    "UnsSegment": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+      "description": "Lowercase ISA-95/UNS path segment."
+    },
+    "UnsTopic": {
+      "type": "string",
+      "pattern": "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/(telemetry|status|camera|estop|actuation)$",
+      "description": "Canonical 5-level UNS topic: rwc/{site}/{cell}/{device}/{channel}."
+    },
+    "UnsPrefix": {
+      "type": "string",
+      "pattern": "^rwc(/[a-z0-9][a-z0-9_-]{0,31}){0,4}$"
+    },
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "ProvenanceEnum": {
+      "type": "string",
+      "enum": [
+        "LIVE_LAN_TELEMETRY",
+        "OFFLINE_DRY_RUN_BUILDER",
+        "OFFLINE_SIMULATION_ONLY"
+      ]
+    },
+    "ActuationPolicyEnum": {
+      "type": "string",
+      "enum": [
+        "read_only",
+        "human_gated",
+        "authorized_actuate"
+      ]
+    },
+    "TtlFreshnessPolicy": {
+      "type": "object",
+      "description": "Freshness policy governing stale telemetry rejection and fail-closed camera/actuation gating.",
+      "required": [
+        "schema",
+        "telemetry_ttl_s",
+        "max_clock_skew_s",
+        "fail_closed_on_stale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "rwup.ttl_policy.v1" },
+        "telemetry_ttl_s": { "type": "number", "minimum": 5.0, "maximum": 86400.0 },
+        "max_clock_skew_s": { "type": "number", "minimum": 0.0, "maximum": 60.0 },
+        "fail_closed_on_stale": { "const": true },
+        "stale_camera_http_status": { "const": 410 }
+      }
+    },
+    "TelemetryPayload": {
+      "type": "object",
+      "required": ["model", "state", "physical_printer_connected"],
+      "additionalProperties": true,
+      "properties": {
+        "model": { "type": "string", "minLength": 1 },
+        "state": { "type": "string", "minLength": 1 },
+        "nozzle_temp_c": { "type": ["number", "null"], "minimum": 0, "maximum": 500 },
+        "nozzle_target_c": { "type": ["number", "null"], "minimum": 0, "maximum": 500 },
+        "bed_temp_c": { "type": ["number", "null"], "minimum": 0, "maximum": 200 },
+        "bed_target_c": { "type": ["number", "null"], "minimum": 0, "maximum": 200 },
+        "chamber_temp_c": { "type": ["number", "null"], "minimum": 0, "maximum": 150 },
+        "progress_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "layer_num": { "type": ["integer", "null"], "minimum": 0 },
+        "total_layer_num": { "type": ["integer", "null"], "minimum": 0 },
+        "hms_count": { "type": ["integer", "null"], "minimum": 0 },
+        "physical_printer_connected": { "type": "boolean" }
+      }
+    },
+    "StatusPayload": {
+      "type": "object",
+      "required": ["online", "collector", "provenance"],
+      "additionalProperties": true,
+      "properties": {
+        "online": { "type": "boolean" },
+        "collector": { "type": "string", "minLength": 1 },
+        "provenance": { "$ref": "#/$defs/ProvenanceEnum" },
+        "actuation_policy": { "$ref": "#/$defs/ActuationPolicyEnum" },
+        "access_code_configured": { "type": "boolean" },
+        "error": { "type": "string" }
+      }
+    },
+    "CameraPayload": {
+      "type": "object",
+      "required": ["available"],
+      "additionalProperties": false,
+      "properties": {
+        "available": { "type": "boolean" },
+        "content_type": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "sha256": { "$ref": "#/$defs/Sha256Hex" }
+      },
+      "if": {
+        "properties": { "available": { "const": true } },
+        "required": ["available"]
+      },
+      "then": {
+        "required": ["content_type", "bytes", "sha256"]
+      }
+    },
+    "EstopTopicPayload": {
+      "type": "object",
+      "required": ["state", "latched", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["standby", "requested", "confirmed", "unconfirmed", "failed", "dispatch_failed"]
+        },
+        "latched": { "type": "boolean" },
+        "reason": { "type": ["string", "null"], "maxLength": 160 }
+      }
+    },
+    "TopicRecord": {
+      "type": "object",
+      "required": ["payload", "updated_at", "age_s", "stale", "provenance"],
+      "additionalProperties": false,
+      "properties": {
+        "payload": { "type": "object" },
+        "updated_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "age_s": { "type": "number", "minimum": 0 },
+        "stale": { "type": "boolean" },
+        "provenance": { "$ref": "#/$defs/ProvenanceEnum" }
+      }
+    },
+    "EdgeSnapshot": {
+      "type": "object",
+      "description": "Live UNS telemetry snapshot emitted by rwc_edge.UnsStateStore.snapshot() and GET /uns/snapshot.",
+      "required": [
+        "ok",
+        "schema",
+        "site",
+        "cell",
+        "prefix",
+        "telemetry_ttl_s",
+        "any_stale",
+        "devices",
+        "topic_count",
+        "generated_at",
+        "topics"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "schema": { "const": "rwc.uns.v1" },
+        "site": { "$ref": "#/$defs/UnsSegment" },
+        "cell": { "$ref": "#/$defs/UnsSegment" },
+        "prefix": { "$ref": "#/$defs/UnsPrefix" },
+        "telemetry_ttl_s": { "type": "number", "minimum": 5.0, "maximum": 86400.0 },
+        "any_stale": { "type": "boolean" },
+        "devices": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/UnsSegment" },
+          "uniqueItems": true
+        },
+        "topic_count": { "type": "integer", "minimum": 0 },
+        "generated_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "topics": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/telemetry$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/TelemetryPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/status$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/StatusPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/camera$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/CameraPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/estop$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/EstopTopicPayload" } } }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "ActuationEnvelope": {
+      "type": "object",
+      "description": "Read-only vs human-gated physical actuation authorization envelope. Non-stop actuation fails closed when read_only, estop_active, or unverified telemetry.",
+      "required": [
+        "schema",
+        "topic",
+        "actuation_policy",
+        "command",
+        "require_human_approval",
+        "telemetry_verified",
+        "telemetry_age_s",
+        "telemetry_ttl_s",
+        "estop_active",
+        "requested_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "rwup.actuation_envelope.v1" },
+        "topic": {
+          "type": "string",
+          "pattern": "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/actuation$"
+        },
+        "actuation_policy": { "$ref": "#/$defs/ActuationPolicyEnum" },
+        "command": {
+          "type": "string",
+          "enum": [
+            "inspect_only",
+            "emergency_stop",
+            "pause",
+            "resume",
+            "start_job",
+            "set_temperature",
+            "home_axes"
+          ]
+        },
+        "require_human_approval": { "type": "boolean" },
+        "human_approval_token_sha256": {
+          "oneOf": [
+            { "$ref": "#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ]
+        },
+        "telemetry_verified": { "type": "boolean" },
+        "telemetry_age_s": { "type": "number", "minimum": 0 },
+        "telemetry_ttl_s": { "type": "number", "minimum": 5.0, "maximum": 86400.0 },
+        "estop_active": { "type": "boolean" },
+        "max_nozzle_temp_c": { "type": "number", "minimum": 0, "maximum": 300 },
+        "max_bed_temp_c": { "type": "number", "minimum": 0, "maximum": 120 },
+        "requested_at": { "$ref": "#/$defs/UtcTimestamp" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "command": {
+                "not": { "enum": ["inspect_only", "emergency_stop"] }
+              }
+            },
+            "required": ["command"]
+          },
+          "then": {
+            "properties": {
+              "actuation_policy": { "enum": ["human_gated", "authorized_actuate"] },
+              "estop_active": { "const": false },
+              "telemetry_verified": { "const": true }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "actuation_policy": { "const": "human_gated" },
+              "command": { "not": { "enum": ["inspect_only", "emergency_stop"] } }
+            },
+            "required": ["actuation_policy", "command"]
+          },
+          "then": {
+            "required": ["human_approval_token_sha256"],
+            "properties": {
+              "require_human_approval": { "const": true },
+              "human_approval_token_sha256": { "$ref": "#/$defs/Sha256Hex" }
+            }
+          }
+        }
+      ]
+    },
+    "DeviceEstopReceipt": {
+      "type": "object",
+      "required": ["ok", "device_id", "state", "latched"],
+      "additionalProperties": true,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "device_id": { "$ref": "#/$defs/UnsSegment" },
+        "state": {
+          "type": "string",
+          "enum": ["standby", "requested", "confirmed", "unconfirmed", "failed", "dispatch_failed"]
+        },
+        "latched": { "type": "boolean" },
+        "backend_receipt": { "type": "object" },
+        "error": { "type": "string" }
+      }
+    },
+    "EstopReceipt": {
+      "type": "object",
+      "description": "Fail-safe E-STOP receipt returned by POST /uns/estop and UnsStateStore.trigger_estop_all().",
+      "required": [
+        "ok",
+        "estop_latched",
+        "partial_failure",
+        "reason",
+        "timestamp",
+        "receipts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "estop_latched": { "type": "boolean" },
+        "partial_failure": { "type": "boolean" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "timestamp": { "$ref": "#/$defs/UtcTimestamp" },
+        "receipts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DeviceEstopReceipt" }
+        }
+      },
+      "if": {
+        "properties": { "estop_latched": { "const": true } },
+        "required": ["estop_latched"]
+      },
+      "then": {
+        "properties": {
+          "ok": { "const": true },
+          "partial_failure": { "const": false },
+          "receipts": { "minItems": 1 }
+        }
+      }
+    }
+  }
+}

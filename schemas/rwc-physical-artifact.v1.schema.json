@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/rwc-physical-artifact/v1.0.0",
+  "title": "RealWorldClaw Physical Artifact Truth-Layer Protocol (RWAP v1)",
+  "description": "Vendor-neutral JSON Schema Draft 2020-12 protocol separating 2.5D orchestration UI metaphors from verifiable physical truth layers (true 3D CAD STL, 2D Gerber CAM, live chamber camera frames, and metrology photo evidence) with SHA-256 digests, true millimeter bounding boxes, verification states, and provenance.",
+  "oneOf": [
+    { "$ref": "#/$defs/PhysicalArtifact" },
+    { "$ref": "#/$defs/PhysicalArtifactCatalog" }
+  ],
+  "$defs": {
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase 64-hex SHA-256 digest binding the exact immutable artifact bytes."
+    },
+    "ArtifactId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+    },
+    "BoundsMm3D": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 5000
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "True physical bounding box [x_mm, y_mm, z_mm] in millimeters."
+    },
+    "RepresentationClassEnum": {
+      "type": "string",
+      "enum": [
+        "physical_truth",
+        "orchestration_metaphor"
+      ],
+      "description": "Explicit boundary separating real engineering/sensor truth layers from 2.5D orchestration UI metaphors."
+    },
+    "TruthLayerEnum": {
+      "type": "string",
+      "enum": [
+        "stl_3d_cad",
+        "gerber_2d_cam",
+        "live_chamber_stream",
+        "metrology_photo_evidence"
+      ],
+      "description": "Allowlisted physical truth representation modalities."
+    },
+    "MetaphorKindEnum": {
+      "type": "string",
+      "enum": [
+        "isometric_2_5d_workshop",
+        "status_badge",
+        "agent_avatar",
+        "workflow_graph"
+      ]
+    },
+    "VerificationStateEnum": {
+      "type": "string",
+      "enum": [
+        "DESIGN_CAD",
+        "PRINTED_UNVERIFIED",
+        "CERTIFIED_PASS",
+        "REJECTED"
+      ],
+      "description": "Physical verification lifecycle state. Enforces printed != certified."
+    },
+    "Provenance": {
+      "type": "object",
+      "anyOf": [
+        { "required": ["source"] },
+        { "required": ["generator"] }
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "source": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "generator": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "generated_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "generator_version": { "type": "string" },
+        "node_id": { "type": "string" },
+        "calibration_applied": { "type": "boolean" },
+        "calibrated": { "type": "boolean" },
+        "watertight": { "type": "boolean" },
+        "work_order_id": { "type": ["string", "null"] },
+        "metrology_evidence_sha256": {
+          "oneOf": [
+            { "$ref": "#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "PhysicalArtifact": {
+      "type": "object",
+      "description": "RWAP v1 descriptor strictly enforcing the separation between physical_truth and orchestration_metaphor.",
+      "required": [
+        "schema",
+        "artifact_id"
+      ],
+      "not": { "required": ["artifacts"] },
+      "anyOf": [
+        { "required": ["representation_class"] },
+        { "required": ["representation_kind"] }
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "rwap.physical_artifact.v1" },
+        "artifact_id": { "$ref": "#/$defs/ArtifactId" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "display_name_zh": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "representation_class": { "$ref": "#/$defs/RepresentationClassEnum" },
+        "representation_kind": { "$ref": "#/$defs/RepresentationClassEnum" },
+        "truth_layer": {
+          "oneOf": [
+            { "$ref": "#/$defs/TruthLayerEnum" },
+            { "type": "null" }
+          ]
+        },
+        "metaphor_kind": { "$ref": "#/$defs/MetaphorKindEnum" },
+        "is_non_physical_metaphor": { "type": "boolean" },
+        "verification_state": { "$ref": "#/$defs/VerificationStateEnum" },
+        "sha256": { "$ref": "#/$defs/Sha256Hex" },
+        "bounds_mm": { "$ref": "#/$defs/BoundsMm3D" },
+        "provenance": { "$ref": "#/$defs/Provenance" },
+        "filename": { "type": "string", "minLength": 1 },
+        "content_type": { "type": "string", "minLength": 3 },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "stl_url": { "type": "string", "pattern": "^(/rwc/|https://).+" },
+        "download_url": { "type": "string", "pattern": "^(/rwc/|https://).+" },
+        "triangle_count": { "type": "integer", "minimum": 1 },
+        "vertex_count": { "type": "integer", "minimum": 3 },
+        "watertight": { "type": "boolean" },
+        "volume_cm3": { "type": "number", "exclusiveMinimum": 0 },
+        "layers": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "dfm_passed": { "type": "boolean" },
+        "linked_truth_artifact_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ArtifactId" }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "representation_class": { "const": "physical_truth" } }, "required": ["representation_class"] },
+              { "properties": { "representation_kind": { "const": "physical_truth" } }, "required": ["representation_kind"] }
+            ]
+          },
+          "then": {
+            "required": [
+              "truth_layer",
+              "sha256",
+              "bounds_mm",
+              "verification_state",
+              "provenance"
+            ],
+            "properties": {
+              "truth_layer": { "$ref": "#/$defs/TruthLayerEnum" },
+              "is_non_physical_metaphor": { "const": false }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "representation_class": { "const": "orchestration_metaphor" } }, "required": ["representation_class"] },
+              { "properties": { "representation_kind": { "const": "orchestration_metaphor" } }, "required": ["representation_kind"] }
+            ]
+          },
+          "then": {
+            "required": ["metaphor_kind", "is_non_physical_metaphor"],
+            "properties": {
+              "is_non_physical_metaphor": { "const": true },
+              "truth_layer": { "type": "null" },
+              "verification_state": { "not": { "const": "CERTIFIED_PASS" } }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "verification_state": { "const": "CERTIFIED_PASS" } },
+            "required": ["verification_state"]
+          },
+          "then": {
+            "required": ["provenance"],
+            "anyOf": [
+              { "properties": { "representation_class": { "const": "physical_truth" } }, "required": ["representation_class"] },
+              { "properties": { "representation_kind": { "const": "physical_truth" } }, "required": ["representation_kind"] }
+            ],
+            "properties": {
+              "provenance": {
+                "required": ["work_order_id", "metrology_evidence_sha256"],
+                "properties": {
+                  "work_order_id": { "type": "string", "minLength": 2 },
+                  "metrology_evidence_sha256": { "$ref": "#/$defs/Sha256Hex" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PhysicalArtifactCatalog": {
+      "type": "object",
+      "description": "Catalog envelope returned by GET /rwc/physical-artifacts.",
+      "required": ["ok", "schema", "artifacts"],
+      "not": { "required": ["artifact_id"] },
+      "additionalProperties": true,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "schema": {
+          "type": "string",
+          "enum": ["rwap.catalog.v1", "rwap.physical_artifact.v1"]
+        },
+        "generated_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "artifacts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PhysicalArtifact" }
+        }
+      }
+    }
+  }
+}
