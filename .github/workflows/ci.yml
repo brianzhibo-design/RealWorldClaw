@@ -57,6 +57,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
       - name: No mock data check
         run: |
           if grep -rn "mock\|MOCK\|fake\|dummy" frontend/app/ --include="*.tsx" --include="*.ts" | grep -v "node_modules" | grep -v ".test." | grep -v "__mock__"; then
@@ -85,6 +88,12 @@ jobs:
           python3 -O -m unittest software/organ-loop/test_open_printer_adapters.py software/soul-runtime/test_rwc_soul.py software/soul-runtime/test_rwc_metrology.py software/soul-runtime/test_rwc_soul_mcp.py software/fab-api/test_rwc_fab.py software/realworld-router/test_realworld_router.py software/edge-daemon/test_rwc_edge.py tests/test_protocol_schemas.py
           python3 -O software/soul-runtime/rwc_soul.py verify-brain-swap
           python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
+          node --check plugins/deepseek-harness/rwc-harness-plugin/lib/index.js
+          node --check plugins/deepseek-harness/rwc-harness-plugin/lib/client.js
+          node --check plugins/deepseek-harness/rwc-harness-plugin/assets/iso-characters.js
+          node --check plugins/deepseek-harness/rwc-harness-plugin/assets/stl-viewer-3d.js
+          node plugins/deepseek-harness/test_iso_characters.mjs
+          node plugins/deepseek-harness/test_stl_viewer_3d.mjs
       - name: Dependency audit
         run: |
           cd frontend && npm audit --audit-level=high || true
