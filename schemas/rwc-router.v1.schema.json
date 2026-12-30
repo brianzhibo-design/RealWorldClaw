@@ -1,0 +1,828 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/rwc-router/v1.0.0",
+  "title": "RealWorldClaw Router Protocol (RWRP v1)",
+  "description": "Vendor-neutral JSON Schema Draft 2020-12 specification for multi-provider physical hardware routing, declarative third-party provider manifests, Pareto quoting, fail-closed safety gating, and multi-part assembly consolidation planning.",
+  "oneOf": [
+    { "$ref": "#/$defs/ProviderManifest" },
+    { "$ref": "#/$defs/RouteRequest" },
+    { "$ref": "#/$defs/ProviderQuote" },
+    { "$ref": "#/$defs/RouteDecision" },
+    { "$ref": "#/$defs/AssemblyRouteRequest" },
+    { "$ref": "#/$defs/AssemblyRoutePlan" },
+    { "$ref": "#/$defs/ProviderCatalogResponse" },
+    { "$ref": "#/$defs/ProviderProbeResponse" }
+  ],
+  "$defs": {
+    "MoneyUsdString": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{2}$",
+      "description": "Exact fixed-point USD decimal string with two fractional digits (no float drift)."
+    },
+    "CountryCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "ISO 3166-1 alpha-2 destination country code."
+    },
+    "RegionCode": {
+      "type": "string",
+      "pattern": "^(LOCAL|GLOBAL|[A-Z]{2})$",
+      "description": "Manufacturing origin region: LOCAL (on-premise edge), GLOBAL (multi-region marketplace), or ISO-2 country code."
+    },
+    "ProviderId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{1,63}$",
+      "description": "Canonical lowercase provider identifier."
+    },
+    "ProcessEnum": {
+      "type": "string",
+      "enum": [
+        "pcb_bare",
+        "pcb_smt",
+        "3dp_fdm",
+        "3dp_sla",
+        "3dp_sls_mjf",
+        "cnc_alu",
+        "sheet_metal",
+        "parts_bom",
+        "consolidation",
+        "human_assembly"
+      ],
+      "description": "Standard physical manufacturing, sourcing, kitting, or human execution process."
+    },
+    "DomainEnum": {
+      "type": "string",
+      "enum": [
+        "pcb_pcba",
+        "mech_3dp_cnc",
+        "parts_bom",
+        "logistics_human"
+      ],
+      "description": "High-level hardware supply-chain domain."
+    },
+    "ExecutionModeEnum": {
+      "type": "string",
+      "enum": [
+        "LOCAL_EDGE",
+        "DIRECT_API",
+        "ORDER_PACK",
+        "HUMAN_WO",
+        "CONSOLIDATION_HUB"
+      ],
+      "description": "RWC physical execution adapter mode."
+    },
+    "StrategyEnum": {
+      "type": "string",
+      "enum": [
+        "balanced",
+        "cheapest",
+        "fastest",
+        "local_first"
+      ],
+      "description": "Pareto multi-provider routing strategy."
+    },
+    "QuoteSourceEnum": {
+      "type": "string",
+      "enum": [
+        "local_edge",
+        "live_api",
+        "formula_estimate_pre_api"
+      ],
+      "description": "Mandatory provenance label distinguishing live upstream API responses from local hardware or pre-API formula estimates."
+    },
+    "ShippingChannelEnum": {
+      "type": "string",
+      "enum": [
+        "general_air",
+        "special_rf_compliance_air",
+        "special_magnet_air",
+        "special_battery_air",
+        "special_battery_and_magnet_review"
+      ]
+    },
+    "ComplianceViolation": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "part_id": { "type": "string", "minLength": 1 },
+        "code": { "type": "string", "minLength": 2 },
+        "message": { "type": "string", "minLength": 2 }
+      }
+    },
+    "ComplianceReport": {
+      "type": "object",
+      "required": [
+        "allowed",
+        "violations",
+        "warnings",
+        "hazmat_flags",
+        "recommended_shipping_channel"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "allowed": { "type": "boolean" },
+        "violations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ComplianceViolation" }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hazmat_flags": {
+          "type": "object",
+          "required": ["has_battery", "has_magnet", "has_rf"],
+          "additionalProperties": false,
+          "properties": {
+            "has_battery": { "type": "boolean" },
+            "has_magnet": { "type": "boolean" },
+            "has_rf": { "type": "boolean" }
+          }
+        },
+        "recommended_shipping_channel": { "$ref": "#/$defs/ShippingChannelEnum" }
+      },
+      "if": {
+        "properties": { "allowed": { "const": false } },
+        "required": ["allowed"]
+      },
+      "then": {
+        "properties": {
+          "violations": { "minItems": 1 }
+        }
+      }
+    },
+    "DimensionsMm3D": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1500
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "Positive millimeter bounding envelope [x_mm, y_mm, z_mm]."
+    },
+    "MoneyUsdValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/MoneyUsdString" },
+        { "type": "number", "minimum": 0, "maximum": 10000000 }
+      ],
+      "description": "USD amount accepted as fixed-point 2-decimal string (preferred) or non-negative number in declarative manifests."
+    },
+    "ProviderPricingModel": {
+      "type": "object",
+      "required": ["build_days"],
+      "additionalProperties": true,
+      "properties": {
+        "currency": { "const": "USD" },
+        "setup_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "setup_fee_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "unit_base_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "min_order_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "per_cm3_usd": { "type": "number", "minimum": 0 },
+        "per_cm2_usd": { "type": "number", "minimum": 0 },
+        "per_part_usd": { "type": "number", "minimum": 0 },
+        "build_days": { "type": "integer", "minimum": 0, "maximum": 365 },
+        "shipping_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "shipping_days": { "type": "integer", "minimum": 0, "maximum": 180 },
+        "domestic_shipping_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "intl_shipping_usd": { "$ref": "#/$defs/MoneyUsdValue" },
+        "domestic_shipping_days": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "intl_shipping_days": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "max_layers": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "min_quantity": { "type": "integer", "minimum": 1 },
+        "max_quantity": { "type": "integer", "minimum": 1 },
+        "envelope_mm": { "$ref": "#/$defs/DimensionsMm3D" }
+      }
+    },
+    "ProviderManifest": {
+      "type": "object",
+      "description": "Declarative third-party hardware provider plugin manifest loaded by RealWorld Router (schema: rwrp.provider.v1).",
+      "required": [
+        "schema",
+        "id",
+        "domain",
+        "region",
+        "supported_processes",
+        "max_voltage_v"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "rwrp.provider.v1" },
+        "id": { "$ref": "#/$defs/ProviderId" },
+        "display_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "domain": { "$ref": "#/$defs/DomainEnum" },
+        "mode": { "$ref": "#/$defs/ExecutionModeEnum" },
+        "region": { "$ref": "#/$defs/RegionCode" },
+        "local_edge": { "type": "boolean" },
+        "processes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProcessEnum" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "supported_processes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProcessEnum" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "max_voltage_v": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 48,
+          "description": "Hard low-voltage safety envelope ceiling (<= 48V DC)."
+        },
+        "quote_source": { "$ref": "#/$defs/QuoteSourceEnum" },
+        "pricing_model": {
+          "oneOf": [
+            { "$ref": "#/$defs/ProviderPricingModel" },
+            { "type": "null" }
+          ]
+        },
+        "http_quote_endpoint": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 10,
+              "not": {
+                "pattern": "^https?://(10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|192\\.168\\.|169\\.254\\.|0\\.0\\.0\\.0)"
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "auth_env_vars": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
+          "uniqueItems": true
+        },
+        "auth_header": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "auth_scheme": { "type": "string", "maxLength": 32 },
+        "envelope_mm": {
+          "oneOf": [
+            { "$ref": "#/$defs/DimensionsMm3D" },
+            { "type": "null" }
+          ]
+        },
+        "portal_url": { "type": "string" },
+        "api_docs_url": { "type": "string" },
+        "health_url": { "type": ["string", "null"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "plugin": { "type": "boolean" },
+        "is_plugin": { "type": "boolean" }
+      },
+      "anyOf": [
+        {
+          "required": ["pricing_model"],
+          "properties": { "pricing_model": { "type": "object" } }
+        },
+        {
+          "required": ["http_quote_endpoint"],
+          "properties": { "http_quote_endpoint": { "type": "string" } }
+        }
+      ],
+      "if": {
+        "anyOf": [
+          { "properties": { "mode": { "const": "LOCAL_EDGE" } }, "required": ["mode"] },
+          { "properties": { "local_edge": { "const": true } }, "required": ["local_edge"] },
+          { "properties": { "region": { "const": "LOCAL" } }, "required": ["region"] }
+        ]
+      },
+      "then": {
+        "properties": {
+          "http_quote_endpoint": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(https://.+|http://(127\\.0\\.0\\.1|localhost|\\[::1\\])(:[0-9]{1,5})?(/.*)?)$"
+              },
+              { "type": "null" }
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "http_quote_endpoint": {
+            "oneOf": [
+              { "type": "string", "pattern": "^https://.+" },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    },
+    "CatalogProviderEntry": {
+      "type": "object",
+      "description": "Runtime catalog descriptor returned by RealWorldRouter.list_providers().",
+      "required": [
+        "id",
+        "display_name",
+        "domain",
+        "mode",
+        "region",
+        "processes",
+        "auth_env_vars",
+        "portal_url",
+        "live_ready"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/ProviderId" },
+        "display_name": { "type": "string", "minLength": 2 },
+        "domain": { "$ref": "#/$defs/DomainEnum" },
+        "mode": { "$ref": "#/$defs/ExecutionModeEnum" },
+        "region": { "$ref": "#/$defs/RegionCode" },
+        "processes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProcessEnum" },
+          "minItems": 1
+        },
+        "auth_env_vars": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "portal_url": { "type": "string", "minLength": 1 },
+        "api_docs_url": { "type": "string" },
+        "health_url": { "type": "string" },
+        "notes": { "type": "string" },
+        "live_ready": { "type": "boolean" },
+        "plugin": { "type": "boolean" }
+      }
+    },
+    "ProviderCatalogResponse": {
+      "type": "object",
+      "required": ["ok", "router", "version", "count", "providers"],
+      "not": { "required": ["circuit_summary"] },
+      "additionalProperties": true,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "router": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "count": { "type": "integer", "minimum": 0 },
+        "builtin_count": { "type": "integer", "minimum": 0 },
+        "plugin_count": { "type": "integer", "minimum": 0 },
+        "providers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CatalogProviderEntry" }
+        },
+        "credentials": { "type": "object" }
+      }
+    },
+    "ProviderHealthProbe": {
+      "type": "object",
+      "required": ["provider_id", "live_ready", "missing_env_keys", "circuit_state"],
+      "additionalProperties": true,
+      "properties": {
+        "provider_id": { "$ref": "#/$defs/ProviderId" },
+        "display_name": { "type": "string" },
+        "domain": { "$ref": "#/$defs/DomainEnum" },
+        "mode": { "$ref": "#/$defs/ExecutionModeEnum" },
+        "region": { "$ref": "#/$defs/RegionCode" },
+        "is_plugin": { "type": "boolean" },
+        "live_ready": { "type": "boolean" },
+        "missing_env_keys": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "circuit_state": {
+          "type": "string",
+          "enum": ["closed", "degraded", "open"]
+        },
+        "failure_count": { "type": "integer", "minimum": 0 },
+        "health_probed": { "type": "boolean" },
+        "network_probed": { "type": "boolean" },
+        "reachable": { "type": ["boolean", "null"] },
+        "latency_ms": { "type": ["number", "null"], "minimum": 0 },
+        "status": { "type": "string" }
+      }
+    },
+    "ProviderProbeResponse": {
+      "type": "object",
+      "description": "Zero-spend provider readiness and circuit-breaker probe snapshot.",
+      "required": [
+        "ok",
+        "schema",
+        "router",
+        "total_providers",
+        "circuit_summary",
+        "providers"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "schema": { "const": "rwrp.provider_probe.v1" },
+        "router": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "include_network": { "type": "boolean" },
+        "zero_spend": { "const": true },
+        "total_providers": { "type": "integer", "minimum": 0 },
+        "builtin_provider_count": { "type": "integer", "minimum": 0 },
+        "plugin_provider_count": { "type": "integer", "minimum": 0 },
+        "registered_plugin_count": { "type": "integer", "minimum": 0 },
+        "live_ready_count": { "type": "integer", "minimum": 0 },
+        "circuit_summary": {
+          "type": "object",
+          "required": ["closed", "degraded", "open"],
+          "additionalProperties": false,
+          "properties": {
+            "closed": { "type": "integer", "minimum": 0 },
+            "degraded": { "type": "integer", "minimum": 0 },
+            "open": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "providers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProviderHealthProbe" }
+        }
+      }
+    },
+    "RouteRequest": {
+      "type": "object",
+      "description": "Single-part hardware job routing request. Enforces fail-closed <=48V DC safety ceiling unless licensed_electrician_cert=true.",
+      "required": ["process"],
+      "not": {
+        "anyOf": [
+          { "required": ["selected"] },
+          { "required": ["provider_id"] },
+          { "required": ["assembly_id"] },
+          { "required": ["providers"] }
+        ]
+      },
+      "additionalProperties": true,
+      "properties": {
+        "process": { "$ref": "#/$defs/ProcessEnum" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "instructions": { "type": "string", "maxLength": 4000 },
+        "category": { "type": "string" },
+        "strategy": { "$ref": "#/$defs/StrategyEnum" },
+        "destination_country": { "$ref": "#/$defs/CountryCode" },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "layers": { "type": "integer", "minimum": 1, "maximum": 16 },
+        "width_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 1500 },
+        "height_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 1500 },
+        "thickness_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+        "min_trace_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "min_drill_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "dimensions_mm": { "$ref": "#/$defs/DimensionsMm3D" },
+        "material": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "estimated_mass_g": { "type": "number", "exclusiveMinimum": 0, "maximum": 50000 },
+        "nozzle_temp_c": { "type": "number", "minimum": 20, "maximum": 400 },
+        "bed_temp_c": { "type": "number", "minimum": 0, "maximum": 150 },
+        "voltage_v": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "licensed_electrician_cert": { "type": "boolean" },
+        "bom": { "type": "array", "items": { "type": "object" } },
+        "cpl": { "type": "array", "items": { "type": "object" } },
+        "parts": { "type": "array", "items": { "type": "object" } },
+        "sub_orders": { "type": "array", "items": { "type": "object" } },
+        "bounty_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "allow_providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderId" } },
+        "exclude_providers": { "type": "array", "items": { "$ref": "#/$defs/ProviderId" } },
+        "offline": { "type": "boolean" }
+      },
+      "if": {
+        "properties": {
+          "voltage_v": { "exclusiveMinimum": 48 }
+        },
+        "required": ["voltage_v"]
+      },
+      "then": {
+        "required": ["licensed_electrician_cert"],
+        "properties": {
+          "licensed_electrician_cert": { "const": true }
+        }
+      }
+    },
+    "ProviderQuote": {
+      "type": "object",
+      "description": "Normalized single-provider quote requiring transparent quote_source provenance, landed cost breakdown, lead days, and DFM status.",
+      "required": [
+        "provider_id",
+        "display_name",
+        "domain",
+        "mode",
+        "region",
+        "eligible",
+        "dfm_passed",
+        "dfm_issues",
+        "quote_source",
+        "unit_price_usd",
+        "subtotal_usd",
+        "shipping_usd",
+        "estimated_landed_usd",
+        "build_days",
+        "shipping_days",
+        "total_lead_days",
+        "highlights",
+        "portal_url"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "provider_id": { "$ref": "#/$defs/ProviderId" },
+        "display_name": { "type": "string", "minLength": 1 },
+        "domain": { "$ref": "#/$defs/DomainEnum" },
+        "mode": { "$ref": "#/$defs/ExecutionModeEnum" },
+        "region": { "$ref": "#/$defs/RegionCode" },
+        "eligible": { "type": "boolean" },
+        "dfm_passed": { "type": "boolean" },
+        "dfm_issues": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "quote_source": { "$ref": "#/$defs/QuoteSourceEnum" },
+        "unit_price_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "subtotal_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "shipping_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "estimated_landed_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "build_days": { "type": "integer", "minimum": 0 },
+        "shipping_days": { "type": "integer", "minimum": 0 },
+        "total_lead_days": { "type": "integer", "minimum": 0 },
+        "route_score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "highlights": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "portal_url": { "type": "string" },
+        "parts_results": { "type": "array", "items": { "type": "object" } },
+        "parcel_splits": { "type": "array", "items": { "type": "object" } },
+        "plugin": { "type": "boolean" },
+        "is_plugin": { "type": "boolean" }
+      }
+    },
+    "SkippedCandidate": {
+      "type": "object",
+      "required": ["provider_id", "reason"],
+      "additionalProperties": true,
+      "properties": {
+        "provider_id": { "$ref": "#/$defs/ProviderId" },
+        "display_name": { "type": "string" },
+        "reason": { "type": "string", "minLength": 1 },
+        "dfm_issues": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "RouteDecision": {
+      "type": "object",
+      "description": "Output of RealWorldRouter.route_job(). Enforces fail-closed invariant when compliance.allowed=false.",
+      "required": [
+        "ok",
+        "router",
+        "strategy",
+        "process",
+        "selected",
+        "ranked_candidates",
+        "skipped_candidates",
+        "compliance"
+      ],
+      "not": { "required": ["assembly_id"] },
+      "additionalProperties": true,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "schema": { "const": "rwrp.route_decision.v1" },
+        "code": { "type": "string" },
+        "router": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "strategy": { "$ref": "#/$defs/StrategyEnum" },
+        "process": { "$ref": "#/$defs/ProcessEnum" },
+        "destination_country": { "$ref": "#/$defs/CountryCode" },
+        "selected": {
+          "oneOf": [
+            { "$ref": "#/$defs/ProviderQuote" },
+            { "type": "null" }
+          ]
+        },
+        "ranked_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProviderQuote" }
+        },
+        "skipped_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkippedCandidate" }
+        },
+        "compliance": { "$ref": "#/$defs/ComplianceReport" }
+      },
+      "if": {
+        "properties": {
+          "compliance": {
+            "properties": { "allowed": { "const": false } },
+            "required": ["allowed"]
+          }
+        },
+        "required": ["compliance"]
+      },
+      "then": {
+        "properties": {
+          "ok": { "const": false },
+          "selected": { "type": "null" },
+          "ranked_candidates": { "maxItems": 0 }
+        }
+      }
+    },
+    "AssemblyPartSpec": {
+      "type": "object",
+      "required": ["part_id", "name", "process"],
+      "additionalProperties": true,
+      "properties": {
+        "part_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "process": { "$ref": "#/$defs/ProcessEnum" },
+        "required": { "type": "boolean", "default": true },
+        "optional": { "type": "boolean" },
+        "mass_g": { "type": "number", "exclusiveMinimum": 0, "maximum": 50000 },
+        "voltage_v": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "licensed_electrician_cert": { "type": "boolean" }
+      },
+      "if": {
+        "properties": { "voltage_v": { "exclusiveMinimum": 48 } },
+        "required": ["voltage_v"]
+      },
+      "then": {
+        "required": ["licensed_electrician_cert"],
+        "properties": { "licensed_electrician_cert": { "const": true } }
+      }
+    },
+    "AssemblyRouteRequest": {
+      "type": "object",
+      "description": "Multi-part physical assembly routing request.",
+      "required": ["assembly_id", "title", "destination_country", "parts"],
+      "not": { "required": ["ok"] },
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "rwrp.assembly_request.v1" },
+        "assembly_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "strategy": { "$ref": "#/$defs/StrategyEnum" },
+        "destination_country": { "$ref": "#/$defs/CountryCode" },
+        "consolidate_cn": { "type": "boolean", "default": true },
+        "voltage_v": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "licensed_electrician_cert": { "type": "boolean" },
+        "parts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AssemblyPartSpec" },
+          "minItems": 1
+        }
+      },
+      "if": {
+        "properties": { "voltage_v": { "exclusiveMinimum": 48 } },
+        "required": ["voltage_v"]
+      },
+      "then": {
+        "required": ["licensed_electrician_cert"],
+        "properties": { "licensed_electrician_cert": { "const": true } }
+      }
+    },
+    "AssemblyPartRoute": {
+      "type": "object",
+      "required": [
+        "part_id",
+        "name",
+        "process",
+        "ok",
+        "selected",
+        "ranked_candidates",
+        "skipped_candidates"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "part_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "process": { "$ref": "#/$defs/ProcessEnum" },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "optional": { "type": "boolean" },
+        "ok": { "type": "boolean" },
+        "mass_g": { "type": "number", "minimum": 0 },
+        "selected": {
+          "oneOf": [
+            { "$ref": "#/$defs/ProviderQuote" },
+            { "type": "null" }
+          ]
+        },
+        "ranked_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ProviderQuote" }
+        },
+        "skipped_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SkippedCandidate" }
+        }
+      }
+    },
+    "ConsolidationSummary": {
+      "type": "object",
+      "required": [
+        "cn_part_count",
+        "consolidation_savings_usd"
+      ],
+      "anyOf": [
+        { "required": ["applied"] },
+        { "required": ["recommended"] }
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "eligible": { "type": "boolean" },
+        "applied": { "type": "boolean" },
+        "recommended": { "type": "boolean" },
+        "reason": { "type": "string" },
+        "hub_provider": { "$ref": "#/$defs/ProviderId" },
+        "hub_provider_id": { "$ref": "#/$defs/ProviderId" },
+        "cn_part_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "eligible_cn_part_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "cn_part_count": { "type": "integer", "minimum": 0 },
+        "cn_candidate_part_count": { "type": "integer", "minimum": 0 },
+        "direct_cn_shipping_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "consolidated_cn_shipping_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "potential_savings_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "consolidation_savings_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "extra_transit_days": { "type": "integer", "minimum": 0 },
+        "parcel_splits": { "type": "array", "items": { "type": "object" } },
+        "cost_summary_usd": { "type": "object" }
+      }
+    },
+    "AssemblyRoutePlan": {
+      "type": "object",
+      "description": "Multi-part assembly routing plan with per-part provider selection, cross-factory CN consolidation co-routing, and critical-path lead days.",
+      "required": [
+        "schema",
+        "ok",
+        "router",
+        "assembly_id",
+        "title",
+        "strategy",
+        "destination_country",
+        "parts",
+        "consolidation",
+        "direct_total_usd",
+        "consolidated_total_usd",
+        "consolidation_savings_usd",
+        "recommended_total_usd",
+        "critical_path_lead_days",
+        "compliance"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "rwrp.assembly_plan.v1" },
+        "ok": { "type": "boolean" },
+        "code": { "type": "string" },
+        "router": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "assembly_id": { "type": "string", "minLength": 2 },
+        "title": { "type": "string", "minLength": 1 },
+        "strategy": { "$ref": "#/$defs/StrategyEnum" },
+        "destination_country": { "$ref": "#/$defs/CountryCode" },
+        "consolidate_cn": { "type": "boolean" },
+        "consolidate_cn_requested": { "type": "boolean" },
+        "part_count": { "type": "integer", "minimum": 0 },
+        "routed_count": { "type": "integer", "minimum": 0 },
+        "unroutable_parts": { "type": "array", "items": { "type": "string" } },
+        "parts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AssemblyPartRoute" }
+        },
+        "consolidation": {
+          "oneOf": [
+            { "$ref": "#/$defs/ConsolidationSummary" },
+            { "type": "null" }
+          ]
+        },
+        "direct_total_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "consolidated_total_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "consolidation_savings_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "recommended_total_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "critical_path_lead_days": { "type": "integer", "minimum": 0 },
+        "direct_critical_path_days": { "type": "integer", "minimum": 0 },
+        "consolidated_critical_path_days": { "type": "integer", "minimum": 0 },
+        "critical_path_part_id": { "type": ["string", "null"] },
+        "lead_time_breakdown": { "type": "object" },
+        "quote_sources_summary": { "type": "object" },
+        "compliance": { "$ref": "#/$defs/ComplianceReport" }
+      },
+      "if": {
+        "properties": {
+          "compliance": {
+            "properties": { "allowed": { "const": false } },
+            "required": ["allowed"]
+          }
+        },
+        "required": ["compliance"]
+      },
+      "then": {
+        "properties": {
+          "ok": { "const": false },
+          "parts": { "maxItems": 0 },
+          "critical_path_lead_days": { "const": 0 }
+        }
+      }
+    }
+  }
+}

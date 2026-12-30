@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/rwc-dispatch/v1.0.0",
+  "title": "RealWorldClaw Dispatch & Metrology Settlement Protocol (RWDP v1)",
+  "description": "Vendor-neutral JSON Schema Draft 2020-12 specification for physical human/machine work orders, single-use worker token scopes, caliper & ArUco tolerance criteria, photo-hashed metrology settlement, and two-phase escrow state transitions.",
+  "oneOf": [
+    { "$ref": "#/$defs/WorkOrderEnvelope" },
+    { "$ref": "#/$defs/WorkerTokenScope" },
+    { "$ref": "#/$defs/MetrologySettlement" },
+    { "$ref": "#/$defs/EscrowRecord" }
+  ],
+  "$defs": {
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "Strict ISO-8601 UTC timestamp with second resolution."
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase 64-hex SHA-256 cryptographic digest."
+    },
+    "MoneyUsdString": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{2}$"
+    },
+    "SafeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    },
+    "ExecutorTierEnum": {
+      "type": "string",
+      "enum": [
+        "H0_owner",
+        "H1_trusted",
+        "H2_node_pool",
+        "H3_factory_api",
+        "R0_robot"
+      ]
+    },
+    "WorkOrderLifecycleStateEnum": {
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "QUOTED",
+        "RESERVED",
+        "DISPATCHED",
+        "CLAIMED",
+        "IN_PROGRESS",
+        "SUBMITTED",
+        "VERIFIED",
+        "SETTLED",
+        "DISPUTED",
+        "EXPIRED",
+        "CANCELLED"
+      ]
+    },
+    "EscrowStateEnum": {
+      "type": "string",
+      "enum": [
+        "CREATED",
+        "FUNDED",
+        "CLAIMED",
+        "SUBMITTED",
+        "VERIFIED",
+        "RELEASED",
+        "REFUNDED"
+      ],
+      "description": "Canonical RWDP v1 escrow state machine states."
+    },
+    "MetrologyVerdictEnum": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "REWORK_REQUIRED",
+        "REJECTED"
+      ],
+      "description": "Deterministic physical metrology verdict. Printed never equals certified."
+    },
+    "DimensionalCriterion": {
+      "type": "object",
+      "required": ["pass_range_mm"],
+      "additionalProperties": false,
+      "properties": {
+        "nominal": { "type": "number" },
+        "pass_range_mm": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Inclusive [min_mm, max_mm] acceptance interval."
+        },
+        "instrument": { "type": "string" }
+      }
+    },
+    "BooleanCriterion": {
+      "type": "object",
+      "required": ["criterion"],
+      "additionalProperties": false,
+      "properties": {
+        "criterion": { "type": "string", "minLength": 3, "maxLength": 500 }
+      }
+    },
+    "ToleranceCriteriaMap": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/$defs/DimensionalCriterion" },
+          { "$ref": "#/$defs/BooleanCriterion" }
+        ]
+      }
+    },
+    "ArucoCalibrationSpec": {
+      "type": "object",
+      "required": ["dictionary", "marker_ids", "marker_size_mm", "ruler_verified_mm"],
+      "additionalProperties": false,
+      "properties": {
+        "dictionary": {
+          "type": "string",
+          "enum": ["DICT_4X4_50", "DICT_5X5_50"]
+        },
+        "marker_ids": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 49 },
+          "minItems": 4,
+          "uniqueItems": true
+        },
+        "marker_size_mm": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
+        "ruler_verified_mm": {
+          "type": "number",
+          "minimum": 99.0,
+          "maximum": 101.0,
+          "description": "Measured length of the printed 100.0 mm verification bar (must be within 99.0..101.0 mm)."
+        },
+        "mat_dimensions_mm": {
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "PhotoEvidenceHash": {
+      "type": "object",
+      "required": ["file", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "sha256": { "$ref": "#/$defs/Sha256Hex" },
+        "captured_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "nonce_verified": { "type": "boolean" }
+      }
+    },
+    "VerificationChallenge": {
+      "type": "object",
+      "required": ["nonce", "required_evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "nonce": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "required_evidence": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2 },
+          "minItems": 1
+        }
+      }
+    },
+    "WorkerTokenScope": {
+      "type": "object",
+      "description": "Scoped single-use worker Magic-Link token record stored at rest (hash-only, never plaintext secret).",
+      "required": [
+        "work_order_id",
+        "token_hash",
+        "nonce",
+        "issued_at",
+        "expires_at",
+        "used_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "rwdp.worker_token.v1" },
+        "work_order_id": { "$ref": "#/$defs/SafeId" },
+        "token_hash": { "$ref": "#/$defs/Sha256Hex" },
+        "nonce": { "type": "string", "minLength": 6 },
+        "scope": {
+          "type": "string",
+          "enum": ["wo_submit_single_use", "wo_inspect_readonly"],
+          "default": "wo_submit_single_use"
+        },
+        "single_use": { "const": true },
+        "issued_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "expires_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "in_flight_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "used_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "EscrowRecord": {
+      "type": "object",
+      "description": "Strict RWDP v1 escrow state machine ledger entry.",
+      "required": [
+        "schema",
+        "tx_id",
+        "work_order_id",
+        "escrow_state",
+        "bounty_usd",
+        "currency",
+        "claim_ttl_s",
+        "updated_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": { "const": "rwdp.escrow.v1" },
+        "tx_id": { "$ref": "#/$defs/SafeId" },
+        "work_order_id": { "$ref": "#/$defs/SafeId" },
+        "escrow_state": { "$ref": "#/$defs/EscrowStateEnum" },
+        "previous_state": {
+          "oneOf": [
+            { "$ref": "#/$defs/EscrowStateEnum" },
+            { "type": "null" }
+          ]
+        },
+        "bounty_usd": { "$ref": "#/$defs/MoneyUsdString" },
+        "currency": { "const": "USD" },
+        "claim_ttl_s": { "type": "integer", "minimum": 300, "maximum": 86400 },
+        "claimed_by": { "type": ["string", "null"] },
+        "claimed_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "due_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "settlement_verdict": {
+          "oneOf": [
+            { "$ref": "#/$defs/MetrologyVerdictEnum" },
+            { "type": "null" }
+          ]
+        },
+        "updated_at": { "$ref": "#/$defs/UtcTimestamp" }
+      },
+      "if": {
+        "properties": { "escrow_state": { "const": "RELEASED" } },
+        "required": ["escrow_state"]
+      },
+      "then": {
+        "required": ["settlement_verdict"],
+        "properties": { "settlement_verdict": { "const": "PASS" } }
+      }
+    },
+    "WorkOrderSettlementBlock": {
+      "type": "object",
+      "required": ["bounty", "currency", "claim_ttl_s", "state"],
+      "additionalProperties": true,
+      "properties": {
+        "tx_id": { "type": ["string", "null"] },
+        "bounty": { "$ref": "#/$defs/MoneyUsdString" },
+        "currency": { "const": "USD" },
+        "claim_ttl_s": { "type": "integer", "minimum": 300, "maximum": 86400 },
+        "claimed_by": { "type": ["string", "null"] },
+        "claimed_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "due_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ZERO_BOUNTY",
+            "RESERVED",
+            "CREATED",
+            "FUNDED",
+            "CLAIMED",
+            "SUBMITTED",
+            "VERIFIED",
+            "RELEASED",
+            "REFUNDED"
+          ]
+        }
+      }
+    },
+    "WorkOrderEnvelope": {
+      "type": "object",
+      "description": "Physical execution work-order envelope emitted by RWC Dispatch (compatible with live rwc.wo.v1 and rwdp.work_order.v1).",
+      "required": [
+        "schema",
+        "work_order_id",
+        "title",
+        "status",
+        "lifecycle_state",
+        "instructions",
+        "executor_tier",
+        "required_capabilities",
+        "verification_challenge",
+        "settlement",
+        "created_at"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": {
+          "type": "string",
+          "enum": ["rwc.wo.v1", "rwdp.work_order.v1"]
+        },
+        "id": { "type": "string", "minLength": 2 },
+        "work_order_id": { "$ref": "#/$defs/SafeId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "accepted", "rejected", "cancelled"]
+        },
+        "lifecycle_state": { "$ref": "#/$defs/WorkOrderLifecycleStateEnum" },
+        "print_stage": { "type": ["string", "null"] },
+        "verdict": {
+          "type": "string",
+          "enum": ["PENDING", "PASS", "REWORK", "REWORK_REQUIRED", "REJECTED"]
+        },
+        "created_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "dispatched_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "closed_at": {
+          "oneOf": [
+            { "$ref": "#/$defs/UtcTimestamp" },
+            { "type": "null" }
+          ]
+        },
+        "instructions": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "executor_tier": { "$ref": "#/$defs/ExecutorTierEnum" },
+        "required_capabilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 2 },
+          "minItems": 1
+        },
+        "verification_challenge": { "$ref": "#/$defs/VerificationChallenge" },
+        "pre_registered_acceptance_criteria": { "$ref": "#/$defs/ToleranceCriteriaMap" },
+        "aruco_calibration": { "$ref": "#/$defs/ArucoCalibrationSpec" },
+        "settlement": { "$ref": "#/$defs/WorkOrderSettlementBlock" },
+        "compliance": { "type": "object" },
+        "voltage_v": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "licensed_electrician_cert": { "type": "boolean" },
+        "linked_order_pack": { "type": "string" },
+        "acceptance_evidence": { "type": ["string", "null"] },
+        "rejection_reason": { "type": ["string", "null"] }
+      },
+      "if": {
+        "properties": { "voltage_v": { "exclusiveMinimum": 48 } },
+        "required": ["voltage_v"]
+      },
+      "then": {
+        "required": ["licensed_electrician_cert"],
+        "properties": { "licensed_electrician_cert": { "const": true } }
+      }
+    },
+    "MetrologyCheckResult": {
+      "type": "object",
+      "required": ["passed"],
+      "additionalProperties": false,
+      "properties": {
+        "passed": { "type": "boolean" },
+        "nominal_mm": { "type": "number" },
+        "measured_mm": { "type": "number" },
+        "delta_mm": { "type": "number" },
+        "pass_range_mm": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "criterion": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "MetrologySettlement": {
+      "type": "object",
+      "description": "Deterministic physical metrology settlement record requiring >=1 SHA-256 photo evidence hash and pre-registered tolerance evaluation.",
+      "required": [
+        "work_order_id",
+        "verdict",
+        "checks",
+        "failures",
+        "photos",
+        "evaluated_at"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "rwdp.metrology_settlement.v1" },
+        "work_order_id": { "$ref": "#/$defs/SafeId" },
+        "verdict": { "$ref": "#/$defs/MetrologyVerdictEnum" },
+        "checks": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/MetrologyCheckResult" }
+        },
+        "failures": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "axis_mean_deltas_mm": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outer_xy_mm": { "type": "number" },
+            "inner_hole_mm": { "type": "number" },
+            "z_mm": { "type": "number" }
+          }
+        },
+        "photos": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PhotoEvidenceHash" },
+          "minItems": 1
+        },
+        "aruco_calibration": { "$ref": "#/$defs/ArucoCalibrationSpec" },
+        "evaluated_at": { "$ref": "#/$defs/UtcTimestamp" },
+        "acceptance_evidence": { "type": ["string", "null"] }
+      },
+      "if": {
+        "properties": { "verdict": { "const": "PASS" } },
+        "required": ["verdict"]
+      },
+      "then": {
+        "properties": {
+          "failures": { "maxItems": 0 },
+          "photos": { "minItems": 1 }
+        }
+      }
+    }
+  }
+}
