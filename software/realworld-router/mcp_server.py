@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Pure-stdlib JSON-RPC 2.0 stdio MCP server for RealWorld Router.
+"""Pure-stdlib JSON-RPC 2.0 stdio MCP server for RealWorld Router (RWRP v1).
 
-Exposes 4 tools:
-  - router_list_providers     : list all 15 hardware providers, domains, capabilities & live BYOK readiness
-  - router_route_job          : smart multi-provider routing (`cheapest` | `fastest` | `local_first` | `balanced`)
-  - router_check_health       : probe provider health endpoint (e.g. Craftcloud v5 live check)
-  - router_credentials_status : inspect boolean readiness per provider (zero secrets exposed)
+Exposes 6 tools:
+  - router_list_providers       : list all built-in + plugin providers, domains, capabilities & BYOK readiness
+  - router_route_job            : single-job Pareto routing (`balanced` | `cheapest` | `fastest` | `local_first`)
+  - router_check_health         : probe a single provider's health endpoint or readiness
+  - router_credentials_status   : inspect boolean BYOK readiness per provider (zero secrets exposed)
+  - rwc_router_plan_assembly    : multi-part assembly orchestrator (`preset: "node0_full_kit"` or custom `parts[]`)
+  - rwc_router_probe_providers  : zero-spend readiness, BYOK key status, plugin count & circuit-breaker probe
 """
 from __future__ import annotations
 
@@ -23,14 +25,21 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from credentials import get_credentials_status  # noqa: E402
-from router import ROUTING_STRATEGIES, SUPPORTED_PROCESSES, RealWorldRouter  # noqa: E402
+from router import (  # noqa: E402
+    ASSEMBLY_PRESETS,
+    ROUTER_VERSION,
+    ROUTING_STRATEGIES,
+    SUPPORTED_PROCESSES,
+    RealWorldRouter,
+    resolve_assembly_preset,
+)
 
 MAX_LINE_BYTES = 131072
 
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "router_list_providers",
-        "description": "List all 15 RealWorld Router hardware service providers across PCB/PCBA, 3D printing/CNC/sheet metal, electronic parts, consolidation, and human dispatch.",
+        "description": "List all RealWorld Router built-in and registered plugin hardware providers across PCB/PCBA, 3D printing/CNC/sheet metal, electronic parts, consolidation, and human dispatch.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -42,7 +51,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "router_route_job",
-        "description": "Route a hardware job across all eligible providers using cheapest, fastest, local_first, or balanced Pareto scoring with fail-closed safety gating.",
+        "description": "Route a single hardware job across all eligible providers using cheapest, fastest, local_first, or balanced Pareto scoring with fail-closed safety gating.",
         "inputSchema": {
             "type": "object",
             "required": ["process"],
@@ -81,10 +90,46 @@ MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Return boolean BYOK credential readiness for all API-enabled hardware providers (never exposes keys).",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
+    {
+        "name": "rwc_router_plan_assembly",
+        "description": "Route a complete multi-part hardware body assembly (supports preset 'node0_full_kit' or custom parts[]) with CN cross-factory consolidation analysis and critical-path lead days.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "preset": {"type": "string", "enum": sorted(ASSEMBLY_PRESETS.keys())},
+                "assembly_id": {"type": "string"},
+                "title": {"type": "string"},
+                "strategy": {"type": "string", "enum": list(ROUTING_STRATEGIES)},
+                "destination_country": {"type": "string"},
+                "consolidate_cn": {"type": "boolean"},
+                "voltage_v": {"type": "number"},
+                "licensed_electrician_cert": {"type": "boolean"},
+                "parts": {"type": "array", "items": {"type": "object"}},
+                "allow_providers": {"type": "array", "items": {"type": "string"}},
+                "exclude_providers": {"type": "array", "items": {"type": "string"}},
+                "offline": {"type": "boolean"},
+            },
+            "additionalProperties": True,
+        },
+    },
+    {
+        "name": "rwc_router_probe_providers",
+        "description": "Zero-spend provider readiness, BYOK credential status, registered plugin count, and circuit-breaker health check across all providers.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "include_network": {"type": "boolean"},
+                "timeout_s": {"type": "number", "minimum": 0.5, "maximum": 5.0},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
 def handle_tool_call(router: RealWorldRouter, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(args, dict):
+        raise ValueError("Tool arguments must be a JSON object")
     if name == "router_list_providers":
         return router.list_providers(domain=args.get("domain"), process=args.get("process"))
     if name == "router_route_job":
@@ -98,6 +143,30 @@ def handle_tool_call(router: RealWorldRouter, name: str, args: dict[str, Any]) -
         return router.check_provider_health(str(args.get("provider_id") or ""))
     if name == "router_credentials_status":
         return get_credentials_status(router_env_path=router.router_env_path, fab_env_path=router.fab_env_path)
+    if name == "rwc_router_plan_assembly":
+        preset_name = args.get("preset")
+        if preset_name:
+            spec = resolve_assembly_preset(str(preset_name))
+            for override_key in ("assembly_id", "title", "destination_country", "consolidate_cn", "voltage_v", "licensed_electrician_cert", "offline"):
+                if override_key in args and args[override_key] is not None:
+                    spec[override_key] = args[override_key]
+            if isinstance(args.get("parts"), list) and args["parts"]:
+                spec["parts"] = args["parts"]
+        elif isinstance(args.get("parts"), list) and args["parts"]:
+            spec = dict(args)
+        else:
+            raise ValueError("rwc_router_plan_assembly requires 'preset' (e.g. 'node0_full_kit') or non-empty 'parts'")
+        return router.plan_assembly(
+            spec,
+            strategy=str(args.get("strategy") or spec.get("strategy") or "balanced"),
+            allow_providers=args.get("allow_providers"),
+            exclude_providers=args.get("exclude_providers"),
+        )
+    if name == "rwc_router_probe_providers":
+        return router.probe_providers(
+            include_network=bool(args.get("include_network", False)),
+            timeout_s=float(args.get("timeout_s", 3.0)),
+        )
     raise ValueError(f"Unknown MCP tool: {name!r}")
 
 
@@ -124,8 +193,8 @@ def serve_mcp(router: RealWorldRouter, *, stdin: TextIO = sys.stdin, stdout: Tex
                     "result": {
                         "protocolVersion": "2024-11-05",
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "realworld-router", "version": "0.1.0"},
-                        "instructions": "RealWorld Router routes physical hardware manufacturing, parts sourcing, consolidation, and human dispatch across 15 providers.",
+                        "serverInfo": {"name": "realworld-router", "version": ROUTER_VERSION},
+                        "instructions": "RealWorld Router (RWRP v1) routes single hardware jobs and multi-part assemblies across built-in and plugin providers.",
                     },
                 }
             elif method == "notifications/initialized":
@@ -162,11 +231,12 @@ def serve_mcp(router: RealWorldRouter, *, stdin: TextIO = sys.stdin, stdout: Tex
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Run RealWorld Router MCP stdio server.")
+    ap = argparse.ArgumentParser(description="Run RealWorld Router MCP stdio server (RWRP v1).")
     ap.add_argument("--runtime-dir", type=pathlib.Path, default=None)
+    ap.add_argument("--plugins-dir", type=pathlib.Path, default=None)
     args = ap.parse_args()
     rt = args.runtime_dir or (pathlib.Path(os.environ["RWC_RUNTIME_DIR"]) if os.environ.get("RWC_RUNTIME_DIR") else None)
-    return serve_mcp(RealWorldRouter(runtime_dir=rt))
+    return serve_mcp(RealWorldRouter(runtime_dir=rt, plugins_dir=args.plugins_dir))
 
 
 if __name__ == "__main__":
