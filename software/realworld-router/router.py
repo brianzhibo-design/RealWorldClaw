@@ -25,6 +25,11 @@ for _p in (HERE, FAB_API_DIR):
 
 import rwc_fab as fab  # noqa: E402
 from credentials import get_credentials_status, load_router_credentials  # noqa: E402
+from order_lifecycle import (  # noqa: E402
+    ORDER_STATES,
+    OrderLifecycleError,
+    OrderLifecycleStore,
+)
 from plugin_registry import (  # noqa: E402
     get_registered_plugins,
     load_plugin_manifests,
@@ -32,6 +37,7 @@ from plugin_registry import (  # noqa: E402
     validate_provider_manifest,
 )
 from providers import PROVIDER_SPECS, default_http_json, get_provider_catalog, quote_provider  # noqa: E402
+from quote_cache import QuoteCache, extract_retry_after_seconds  # noqa: E402
 
 ROUTER_VERSION = "1.0.0"
 MONEY_Q = Decimal("0.01")
@@ -271,6 +277,10 @@ class RealWorldRouter:
         autoload_plugins: bool = True,
         http_client: Callable[..., dict[str, Any]] | None = None,
         circuit_breaker: ProviderCircuitBreaker | None = None,
+        cache_db_path: pathlib.Path | str | None = None,
+        quote_cache: QuoteCache | None = None,
+        order_db_path: pathlib.Path | str | None = None,
+        order_store: OrderLifecycleStore | None = None,
     ) -> None:
         self.runtime_dir = runtime_dir
         self.router_env_path = router_env_path
@@ -279,7 +289,65 @@ class RealWorldRouter:
         self.autoload_plugins = autoload_plugins
         self.http_client = http_client or default_http_json
         self.circuit_breaker = circuit_breaker or ProviderCircuitBreaker()
+        self.cache_db_path = pathlib.Path(cache_db_path).expanduser() if cache_db_path is not None else None
+        self._quote_cache: QuoteCache | None = quote_cache
+        self.order_db_path = pathlib.Path(order_db_path).expanduser() if order_db_path is not None else None
+        self._order_store: OrderLifecycleStore | None = order_store
         self._instance_plugins: dict[str, dict[str, Any]] = {}
+
+    def get_quote_cache(self) -> QuoteCache:
+        """Return this router's persistent SQLite WAL QuoteCache (lazily initialized)."""
+        if self._quote_cache is None:
+            self._quote_cache = QuoteCache(db_path=self.cache_db_path)
+        return self._quote_cache
+
+    def get_order_store(self) -> OrderLifecycleStore:
+        """Return this router's persistent SQLite WAL OrderLifecycleStore (lazily initialized)."""
+        if self._order_store is None:
+            self._order_store = OrderLifecycleStore(db_path=self.order_db_path)
+        return self._order_store
+
+    def get_cache_stats(self, *, prune: bool = False) -> dict[str, Any]:
+        return self.get_quote_cache().stats(prune=prune)
+
+    def record_provider_rate_limit(
+        self,
+        provider_id: str,
+        retry_after_s: float,
+        *,
+        reason: str = "http_429_rate_limit",
+    ) -> dict[str, Any]:
+        return self.get_quote_cache().record_rate_limit(provider_id, retry_after_s, reason=reason)
+
+    def create_order(self, **kwargs: Any) -> dict[str, Any]:
+        return self.get_order_store().create_order(**kwargs)
+
+    def create_assembly_order(self, assembly_plan: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
+        return self.get_order_store().create_assembly_order(assembly_plan, **kwargs)
+
+    def advance_order(self, order_id: str, to_state: str, **kwargs: Any) -> dict[str, Any]:
+        return self.get_order_store().advance_order(order_id, to_state, **kwargs)
+
+    def get_order(
+        self,
+        order_id: str,
+        *,
+        include_events: bool = True,
+        include_children: bool = True,
+        verify_chain: bool = True,
+    ) -> dict[str, Any]:
+        return self.get_order_store().get_order(
+            order_id,
+            include_events=include_events,
+            include_children=include_children,
+            verify_chain=verify_chain,
+        )
+
+    def list_orders(self, **kwargs: Any) -> dict[str, Any]:
+        return self.get_order_store().list_orders(**kwargs)
+
+    def verify_order_audit_chain(self, order_id: str) -> dict[str, Any]:
+        return self.get_order_store().verify_order_audit_chain(order_id)
 
     def register_plugin(self, manifest: dict[str, Any]) -> dict[str, Any]:
         """Validate and register a `rwrp.provider.v1` plugin scoped to this router instance."""
@@ -490,6 +558,8 @@ class RealWorldRouter:
         strategy: str = "balanced",
         allow_providers: list[str] | None = None,
         exclude_providers: list[str] | None = None,
+        use_cache: bool = True,
+        bypass_cache: bool = False,
     ) -> dict[str, Any]:
         if not isinstance(req, dict):
             raise ValueError("Request must be a JSON object")
@@ -532,8 +602,17 @@ class RealWorldRouter:
         creds = load_router_credentials(router_env_path=self.router_env_path, fab_env_path=self.fab_env_path)
         combined_specs, active_plugins = self._all_provider_specs()
 
+        effective_use_cache = bool(use_cache) and (req.get("use_cache") is not False)
+        effective_bypass = bool(bypass_cache) or bool(req.get("bypass_cache", False))
+        cache = self.get_quote_cache() if effective_use_cache else None
+        cache_spec = {**req, "destination_country": dest}
+
         eligible: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
+        cache_hits = 0
+        cache_stale_hits = 0
+        cache_misses = 0
+        rate_limited_providers: list[str] = []
 
         for pid, spec in combined_specs.items():
             if process not in spec["processes"]:
@@ -544,44 +623,147 @@ class RealWorldRouter:
                 skipped.append({"provider_id": pid, "reason": "excluded_by_caller"})
                 continue
 
-            call_req = dict(req)
+            mode = str(spec.get("mode") or "")
+            env_vars = list(spec.get("auth_env_vars") or [])
+            is_direct_api = mode == "DIRECT_API" or (bool(spec.get("http_quote_endpoint")) and mode != "LOCAL_EDGE")
+            has_live_creds = is_direct_api and all(bool(creds.get(k)) for k in env_vars)
             cb_open = self.circuit_breaker.is_open(pid)
-            if cb_open:
-                call_req["offline"] = True
+            live_capable = has_live_creds and (req.get("offline") is not True) and (not cb_open)
+            rate_limited = bool(cache is not None and cache.is_rate_limited(pid))
+            if rate_limited:
+                rate_limited_providers.append(pid)
 
-            try:
-                q = quote_provider(
-                    pid,
-                    call_req,
-                    destination_country=dest,
-                    runtime_dir=self.runtime_dir,
-                    creds=creds,
-                    http_client=self.http_client,
-                    plugins=active_plugins,
-                )
-                if cb_open:
-                    highlights = list(q.get("highlights") or [])
-                    highlights.append("Circuit breaker open: skipped live network probe")
-                    q["highlights"] = highlights
-                elif q.get("quote_source") == "live_api":
-                    self.circuit_breaker.record_success(pid)
-                elif any("fallback:" in str(h).lower() for h in (q.get("highlights") or [])):
-                    self.circuit_breaker.record_failure(pid, "live_api_fallback")
+            q: dict[str, Any] | None = None
+            stale_fallback: dict[str, Any] | None = None
+            served_from_cache = False
 
-                if q.get("eligible") and q.get("dfm_passed"):
-                    eligible.append(q)
-                else:
-                    skipped.append(
-                        {
-                            "provider_id": pid,
-                            "display_name": spec["display_name"],
-                            "reason": "dfm_or_envelope_rejected",
-                            "dfm_issues": q.get("dfm_issues") or [],
-                        }
+            if cache is not None and not effective_bypass and not cb_open:
+                peeked = cache.get(pid, process, cache_spec, allow_stale=True, record_metric=False)
+                if peeked is not None:
+                    cached_src = str(peeked.get("quote_source") or "")
+                    if is_direct_api and not has_live_creds and cached_src == "live_api":
+                        peeked = None
+                    elif live_capable and not rate_limited and cached_src == "formula_estimate_pre_api":
+                        peeked = None
+
+                if peeked is not None:
+                    is_stale = bool((peeked.get("cache") or {}).get("stale"))
+                    if not is_stale:
+                        q = cache.get(pid, process, cache_spec, allow_stale=False, record_metric=True) or peeked
+                        if rate_limited:
+                            q["cache"]["rate_limited"] = True
+                            q["highlights"] = [*list(q.get("highlights") or []), "Provider rate-limited; served fresh cached quote"]
+                        cache_hits += 1
+                        served_from_cache = True
+                    elif rate_limited or req.get("offline") is True:
+                        q = cache.get(pid, process, cache_spec, allow_stale=True, record_metric=True) or peeked
+                        if rate_limited:
+                            q["cache"]["rate_limited"] = True
+                            q["highlights"] = [*list(q.get("highlights") or []), "Provider rate-limited; served stale SWR cached quote"]
+                        else:
+                            q["highlights"] = [*list(q.get("highlights") or []), "Offline mode; served stale SWR cached quote"]
+                        cache_stale_hits += 1
+                        served_from_cache = True
+                    else:
+                        stale_fallback = peeked
+
+            if not served_from_cache:
+                call_req = dict(req)
+                if cb_open or rate_limited:
+                    call_req["offline"] = True
+                rate_limit_triggered = False
+
+                def _tracked_http(url: str, _pid: str = pid, **kwargs: Any) -> dict[str, Any]:
+                    nonlocal rate_limit_triggered
+                    try:
+                        return self.http_client(url, **kwargs)
+                    except Exception as exc:
+                        retry_s = extract_retry_after_seconds(exc)
+                        if retry_s is not None and cache is not None:
+                            cache.record_rate_limit(_pid, retry_s, reason=f"http_429:{type(exc).__name__}")
+                            rate_limit_triggered = True
+                        close_fn = getattr(exc, "close", None)
+                        if callable(close_fn):
+                            try:
+                                close_fn()
+                            except Exception:  # noqa: BLE001
+                                pass
+                        raise
+
+                try:
+                    q = quote_provider(
+                        pid,
+                        call_req,
+                        destination_country=dest,
+                        runtime_dir=self.runtime_dir,
+                        creds=creds,
+                        http_client=_tracked_http,
+                        plugins=active_plugins,
                     )
-            except Exception as exc:  # noqa: BLE001
-                self.circuit_breaker.record_failure(pid, f"{type(exc).__name__}: {exc}")
-                skipped.append({"provider_id": pid, "display_name": spec["display_name"], "reason": f"adapter_error: {type(exc).__name__}"})
+                    had_live_fallback = any("fallback:" in str(h).lower() for h in (q.get("highlights") or []))
+                    if rate_limit_triggered and pid not in rate_limited_providers:
+                        rate_limited_providers.append(pid)
+
+                    if stale_fallback is not None and (had_live_fallback or rate_limit_triggered):
+                        self.circuit_breaker.record_failure(pid, "live_api_revalidation_fallback")
+                        q = cache.get(pid, process, cache_spec, allow_stale=True, record_metric=True) if cache is not None else stale_fallback
+                        q = q or stale_fallback
+                        if rate_limit_triggered:
+                            q["cache"]["rate_limited"] = True
+                        q["highlights"] = [*list(q.get("highlights") or []), "Upstream revalidation failed; served stale SWR cached quote"]
+                        cache_stale_hits += 1
+                    else:
+                        if cb_open:
+                            highlights = list(q.get("highlights") or [])
+                            highlights.append("Circuit breaker open: skipped live network probe")
+                            q["highlights"] = highlights
+                        elif rate_limited:
+                            highlights = list(q.get("highlights") or [])
+                            highlights.append("Rate-limit backoff active: skipped live network call")
+                            q["highlights"] = highlights
+                        elif q.get("quote_source") == "live_api":
+                            self.circuit_breaker.record_success(pid)
+                        elif had_live_fallback:
+                            self.circuit_breaker.record_failure(pid, "live_api_fallback")
+
+                        if cache is not None:
+                            cache_misses += 1
+                            if not effective_bypass and not cb_open and stale_fallback is None:
+                                cache.get(pid, process, cache_spec, allow_stale=False, record_metric=True)
+                            if not cb_open and not rate_limited and not had_live_fallback and not rate_limit_triggered:
+                                meta = cache.put(pid, process, cache_spec, q, domain=spec["domain"])
+                                q["cache"] = {
+                                    "hit": False,
+                                    "stale": False,
+                                    "cached_at": meta["cached_at"],
+                                    "age_s": 0.0,
+                                    "ttl_s": meta["ttl_s"],
+                                    "swr_s": meta["swr_s"],
+                                    "cache_key": meta["cache_key"],
+                                    **({"bypassed": True} if effective_bypass else {}),
+                                    **({"revalidated": True} if stale_fallback is not None else {}),
+                                }
+                except Exception as exc:  # noqa: BLE001
+                    self.circuit_breaker.record_failure(pid, f"{type(exc).__name__}: {exc}")
+                    if stale_fallback is not None and cache is not None:
+                        q = cache.get(pid, process, cache_spec, allow_stale=True, record_metric=True) or stale_fallback
+                        q["highlights"] = [*list(q.get("highlights") or []), "Upstream error; served stale SWR cached quote"]
+                        cache_stale_hits += 1
+                    else:
+                        skipped.append({"provider_id": pid, "display_name": spec["display_name"], "reason": f"adapter_error: {type(exc).__name__}"})
+                        continue
+
+            if q is not None and q.get("eligible") and q.get("dfm_passed"):
+                eligible.append(q)
+            elif q is not None:
+                skipped.append(
+                    {
+                        "provider_id": pid,
+                        "display_name": spec["display_name"],
+                        "reason": "dfm_or_envelope_rejected",
+                        "dfm_issues": q.get("dfm_issues") or [],
+                    }
+                )
 
         ranked = _score_candidates(eligible, strategy=strat, destination_country=dest)
         selected = ranked[0] if ranked else None
@@ -597,6 +779,14 @@ class RealWorldRouter:
             "ranked_candidates": ranked,
             "skipped_candidates": skipped,
             "compliance": compliance,
+            "cache_summary": {
+                "enabled": effective_use_cache,
+                "bypassed": effective_bypass,
+                "hits": cache_hits,
+                "stale_hits": cache_stale_hits,
+                "misses": cache_misses,
+                "rate_limited_providers": rate_limited_providers,
+            },
         }
 
     def plan_assembly(
@@ -606,6 +796,8 @@ class RealWorldRouter:
         strategy: str = "balanced",
         allow_providers: list[str] | None = None,
         exclude_providers: list[str] | None = None,
+        use_cache: bool = True,
+        bypass_cache: bool = False,
     ) -> dict[str, Any]:
         """Route a multi-part heterogeneous hardware assembly with CN consolidation & critical-path timing."""
         if not isinstance(assembly_spec, dict):
@@ -742,6 +934,8 @@ class RealWorldRouter:
                 strategy=strat,
                 allow_providers=allow_providers or part.get("allow_providers"),
                 exclude_providers=exclude_providers or part.get("exclude_providers"),
+                use_cache=use_cache,
+                bypass_cache=bypass_cache,
             )
             selected = decision.get("selected")
             entry = {
@@ -1018,6 +1212,9 @@ def main(argv: list[str] | None = None) -> int:
     p_route = sub.add_parser("route", help="Route a single hardware job JSON across providers")
     p_route.add_argument("--strategy", default="balanced", choices=ROUTING_STRATEGIES)
     p_route.add_argument("--json", dest="raw_json", required=True, help="Job JSON payload")
+    p_route.add_argument("--no-cache", action="store_true", help="Disable SQLite quote cache for this call")
+    p_route.add_argument("--bypass-cache", action="store_true", help="Bypass cached quote and force fresh lookup")
+    p_route.add_argument("--cache-db", type=pathlib.Path, default=None, help="Override quote cache SQLite DB path")
 
     p_asm = sub.add_parser("plan-assembly", help="Route a multi-part hardware assembly with CN consolidation & critical path")
     p_asm.add_argument("--preset", default=None, choices=sorted(ASSEMBLY_PRESETS.keys()), help="Built-in assembly preset (e.g. node0_full_kit)")
@@ -1025,6 +1222,9 @@ def main(argv: list[str] | None = None) -> int:
     p_asm.add_argument("--strategy", default="balanced", choices=ROUTING_STRATEGIES)
     p_asm.add_argument("--destination", default=None, help="Override 2-letter destination country (e.g. US, DE, CN)")
     p_asm.add_argument("--no-consolidate", action="store_true", help="Disable China cross-factory consolidation")
+    p_asm.add_argument("--no-cache", action="store_true", help="Disable SQLite quote cache for this call")
+    p_asm.add_argument("--bypass-cache", action="store_true", help="Bypass cached quote and force fresh lookup")
+    p_asm.add_argument("--cache-db", type=pathlib.Path, default=None, help="Override quote cache SQLite DB path")
     p_asm.add_argument(
         "--json",
         dest="json_arg",
@@ -1034,8 +1234,61 @@ def main(argv: list[str] | None = None) -> int:
         help="Output JSON flag (or optional inline assembly JSON payload)",
     )
 
+    p_cache = sub.add_parser("cache-stats", help="Inspect SQLite WAL quote cache statistics and active rate limits")
+    p_cache.add_argument("--cache-db", type=pathlib.Path, default=None, help="Override quote cache SQLite DB path")
+    p_cache.add_argument("--prune", action="store_true", help="Prune hard-expired cache entries before reporting")
+
+    p_ocreate = sub.add_parser("order-create", help="Create a physical manufacturing or assembly order in QUOTED state")
+    p_ocreate.add_argument("--order-db", type=pathlib.Path, default=None, help="Override order lifecycle SQLite DB path")
+    p_ocreate.add_argument("--json", dest="raw_json", default=None, help="Order spec, RouteDecision, or AssemblyRoutePlan JSON")
+    p_ocreate.add_argument("--preset", default=None, choices=sorted(ASSEMBLY_PRESETS.keys()), help="Route preset and create linked assembly + sub-orders")
+    p_ocreate.add_argument("--strategy", default="balanced", choices=ROUTING_STRATEGIES)
+    p_ocreate.add_argument("--order-id", default=None)
+    p_ocreate.add_argument("--provider", default=None)
+    p_ocreate.add_argument("--process", default=None)
+    p_ocreate.add_argument("--amount", default=None, help="Estimated landed USD (e.g. 24.50)")
+    p_ocreate.add_argument("--title", default=None)
+    p_ocreate.add_argument("--quote-source", default=None)
+    p_ocreate.add_argument("--destination", default="US")
+    p_ocreate.add_argument("--assembly-order-id", default=None)
+    p_ocreate.add_argument("--part-id", default=None)
+    p_ocreate.add_argument("--consolidation-bundle-id", default=None)
+    p_ocreate.add_argument("--actor", default="router")
+    p_ocreate.add_argument("--note", default=None)
+
+    p_oadv = sub.add_parser("order-advance", help="Advance an order through the RWRP v1 FSM with fail-closed spend gate & SHA-256 audit chain")
+    p_oadv.add_argument("order_id")
+    p_oadv.add_argument("to_state", choices=ORDER_STATES)
+    p_oadv.add_argument("--order-db", type=pathlib.Path, default=None, help="Override order lifecycle SQLite DB path")
+    p_oadv.add_argument("--actor", default="operator")
+    p_oadv.add_argument("--note", default=None)
+    p_oadv.add_argument("--spend-token", default=None, help="Human spend approval token (required for APPROVED/PLACED; hashed only)")
+    p_oadv.add_argument("--approved-by", default=None, help="Approver identity (required for APPROVED/PLACED)")
+    p_oadv.add_argument("--max-spend", default=None, help="Maximum approved spend USD (must be >= estimated_landed_usd)")
+    p_oadv.add_argument("--tracking-number", default=None)
+    p_oadv.add_argument("--carrier", default=None)
+    p_oadv.add_argument("--evidence-sha256", default=None)
+    p_oadv.add_argument("--consolidation-bundle-id", default=None)
+
+    p_olist = sub.add_parser("order-list", help="List tracked physical manufacturing orders")
+    p_olist.add_argument("--order-db", type=pathlib.Path, default=None, help="Override order lifecycle SQLite DB path")
+    p_olist.add_argument("--state", default=None, choices=ORDER_STATES)
+    p_olist.add_argument("--provider", default=None)
+    p_olist.add_argument("--assembly-order-id", default=None)
+    p_olist.add_argument("--consolidation-bundle-id", default=None)
+    p_olist.add_argument("--kind", default=None, choices=("single", "assembly", "sub_order"))
+    p_olist.add_argument("--limit", type=int, default=100)
+
+    p_oget = sub.add_parser("order-get", help="Inspect an order, child sub-orders, and verify its SHA-256 transition audit chain")
+    p_oget.add_argument("order_id")
+    p_oget.add_argument("--order-db", type=pathlib.Path, default=None, help="Override order lifecycle SQLite DB path")
+    p_oget.add_argument("--no-events", action="store_true")
+    p_oget.add_argument("--no-verify", action="store_true")
+
     args = ap.parse_args(argv)
-    router = RealWorldRouter()
+    cache_db = getattr(args, "cache_db", None)
+    order_db = getattr(args, "order_db", None)
+    router = RealWorldRouter(cache_db_path=cache_db, order_db_path=order_db)
 
     if args.cmd == "providers":
         print(json.dumps(router.list_providers(domain=args.domain, process=args.process), indent=2, ensure_ascii=False))
@@ -1048,7 +1301,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "route":
         req = json.loads(args.raw_json)
-        print(json.dumps(router.route_job(req, strategy=args.strategy), indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                router.route_job(
+                    req,
+                    strategy=args.strategy,
+                    use_cache=not args.no_cache,
+                    bypass_cache=args.bypass_cache,
+                ),
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
         return 0
     if args.cmd == "plan-assembly":
         if args.spec:
@@ -1063,9 +1327,139 @@ def main(argv: list[str] | None = None) -> int:
             spec["destination_country"] = args.destination.strip().upper()
         if args.no_consolidate:
             spec["consolidate_cn"] = False
-        result = router.plan_assembly(spec, strategy=args.strategy)
+        result = router.plan_assembly(
+            spec,
+            strategy=args.strategy,
+            use_cache=not args.no_cache,
+            bypass_cache=args.bypass_cache,
+        )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
+    if args.cmd == "cache-stats":
+        print(json.dumps(router.get_cache_stats(prune=args.prune), indent=2, ensure_ascii=False))
+        return 0
+    if args.cmd == "order-create":
+        try:
+            if args.preset:
+                asm_plan = router.plan_assembly(resolve_assembly_preset(args.preset), strategy=args.strategy)
+                out = router.create_assembly_order(
+                    asm_plan,
+                    order_id=args.order_id,
+                    actor=args.actor,
+                    note=args.note,
+                    consolidation_bundle_id=args.consolidation_bundle_id,
+                )
+            elif args.raw_json:
+                payload = json.loads(args.raw_json)
+                if not isinstance(payload, dict):
+                    raise OrderLifecycleError("--json payload must be a JSON object")
+                if payload.get("schema") == "rwrp.assembly_plan.v1" or isinstance(payload.get("assembly_plan"), dict):
+                    plan_obj = payload.get("assembly_plan") if isinstance(payload.get("assembly_plan"), dict) else payload
+                    out = router.create_assembly_order(
+                        plan_obj,
+                        order_id=args.order_id or payload.get("order_id"),
+                        actor=args.actor or payload.get("actor", "router"),
+                        note=args.note or payload.get("note"),
+                        consolidation_bundle_id=args.consolidation_bundle_id or payload.get("consolidation_bundle_id"),
+                    )
+                elif payload.get("schema") == "rwrp.route_decision.v1" or isinstance(payload.get("selected"), dict):
+                    out = router.create_order(
+                        route_decision=payload,
+                        order_id=args.order_id,
+                        title=args.title,
+                        assembly_order_id=args.assembly_order_id,
+                        part_id=args.part_id,
+                        consolidation_bundle_id=args.consolidation_bundle_id,
+                        actor=args.actor,
+                        note=args.note,
+                    )
+                else:
+                    out = router.create_order(
+                        provider_id=args.provider or payload.get("provider_id"),
+                        process=args.process or payload.get("process"),
+                        estimated_landed_usd=args.amount if args.amount is not None else payload.get("estimated_landed_usd"),
+                        title=args.title or payload.get("title"),
+                        region=payload.get("region", "GLOBAL"),
+                        quote_source=args.quote_source or payload.get("quote_source"),
+                        destination_country=payload.get("destination_country", args.destination),
+                        order_id=args.order_id or payload.get("order_id"),
+                        order_kind=payload.get("order_kind", "single"),
+                        assembly_order_id=args.assembly_order_id or payload.get("assembly_order_id"),
+                        part_id=args.part_id or payload.get("part_id"),
+                        consolidation_bundle_id=args.consolidation_bundle_id or payload.get("consolidation_bundle_id"),
+                        consolidation_hub_provider=payload.get("consolidation_hub_provider"),
+                        route_decision=payload.get("route_decision"),
+                        quote=payload.get("quote"),
+                        actor=args.actor or payload.get("actor", "router"),
+                        note=args.note or payload.get("note"),
+                    )
+            else:
+                out = router.create_order(
+                    provider_id=args.provider,
+                    process=args.process,
+                    estimated_landed_usd=args.amount,
+                    title=args.title,
+                    quote_source=args.quote_source,
+                    destination_country=args.destination,
+                    order_id=args.order_id,
+                    assembly_order_id=args.assembly_order_id,
+                    part_id=args.part_id,
+                    consolidation_bundle_id=args.consolidation_bundle_id,
+                    actor=args.actor,
+                    note=args.note,
+                )
+            print(json.dumps(out, indent=2, ensure_ascii=False))
+            return 0
+        except OrderLifecycleError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2, ensure_ascii=False))
+            return 1
+    if args.cmd == "order-advance":
+        try:
+            out = router.advance_order(
+                args.order_id,
+                args.to_state,
+                actor=args.actor,
+                note=args.note,
+                spend_approval_token=args.spend_token,
+                approved_by=args.approved_by,
+                max_spend_usd=args.max_spend,
+                tracking_number=args.tracking_number,
+                carrier=args.carrier,
+                evidence_sha256=args.evidence_sha256,
+                consolidation_bundle_id=args.consolidation_bundle_id,
+            )
+            print(json.dumps(out, indent=2, ensure_ascii=False))
+            return 0
+        except OrderLifecycleError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2, ensure_ascii=False))
+            return 1
+    if args.cmd == "order-list":
+        try:
+            out = router.list_orders(
+                state=args.state,
+                provider_id=args.provider,
+                assembly_order_id=args.assembly_order_id,
+                consolidation_bundle_id=args.consolidation_bundle_id,
+                order_kind=args.kind,
+                limit=args.limit,
+            )
+            print(json.dumps(out, indent=2, ensure_ascii=False))
+            return 0
+        except OrderLifecycleError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2, ensure_ascii=False))
+            return 1
+    if args.cmd == "order-get":
+        try:
+            out = router.get_order(
+                args.order_id,
+                include_events=not args.no_events,
+                verify_chain=not args.no_verify,
+            )
+            print(json.dumps(out, indent=2, ensure_ascii=False))
+            return 0
+        except OrderLifecycleError as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2, ensure_ascii=False))
+            return 1
     return 1
 
 
