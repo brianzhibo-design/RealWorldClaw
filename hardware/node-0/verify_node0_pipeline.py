@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""End-to-end 5-mode pipeline verifier for RWC Node-0 reference electromechanical module.
+"""End-to-end 5-mode pipeline & physical truth pack verifier for RWC Node-0.
 
-Exercises all 5 RWC Unified Execution API modes against `hardware/node-0/node0_spec.json`:
+Exercises all 5 RWC Unified Execution API modes + CNC bracket CAD + unified RWAP v1 release bundler
+against `hardware/node-0/node0_spec.json`:
   1) bambu_local       (LOCAL_EDGE)        — enclosure DFM + calibrated inner-hole shrinkage offset
   2) jlc_ecosystem     (ORDER_PACK)        — 2-layer PCB/SMT DFM + BOM/CPL CSV + SHA-256 manifest + checkout WO
-  3) digikey_mouser    (DIRECT_API offline)— MOQ-1 BOM compliance validation
-  4) consolidation_hub (CONSOLIDATION_HUB) — 4-lane China-to-Global hazmat split + H1 A4 ArUco QC WO
-  5) human_wo          (HUMAN_WO)          — H0 bench assembly & bring-up WO with Challenge Nonce + Magic Link
+  3) cnc_bracket       (CNC_CAD_DFM)       — 64x46x28mm 6061-T6 L-channel CNC bracket STL + DFM + SHA-256
+  4) release_bundle    (RWAP_V1_BUNDLE)    — unified 5-artifact SHA-256 RWAP v1 catalog + mating stackup
+  5) digikey_mouser    (DIRECT_API offline)— MOQ-1 BOM compliance validation
+  6) consolidation_hub (CONSOLIDATION_HUB) — 4-lane China-to-Global hazmat split + H1 A4 ArUco QC WO
+  7) human_wo          (HUMAN_WO)          — H0 bench assembly & bring-up WO with Challenge Nonce + Magic Link
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pathlib
+import subprocess
 import sys
 import tempfile
 from typing import Any
@@ -27,6 +32,8 @@ for _p in (HERE, FAB_DIR, SOUL_DIR):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+import build_node0_release_bundle as node0_bundle  # noqa: E402
+import compile_node0_bracket as node0_bracket  # noqa: E402
 import compile_node0_enclosure as node0_cad  # noqa: E402
 import compile_node0_pcb as node0_pcb  # noqa: E402
 import rwc_fab as fab  # noqa: E402
@@ -179,6 +186,147 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
     assert (pack_dir / "manifest.json").is_file()
     assert jlc_pack["linked_work_order"] is not None
 
+    # 2b) CNC Servo Bracket CAD Compiler: 64x46x28mm 6061-T6 L-channel STL + CNC DFM + deterministic SHA-256
+    bracket_dir = root / "CNC_BRACKET_OUT"
+    bracket_report = node0_bracket.compile_node0_bracket(bracket_dir)
+    assert bracket_report["ok"] is True, bracket_report
+    assert bracket_report["mesh"]["watertight"] is True, bracket_report
+    assert bracket_report["mesh"]["non_manifold_directed_edges"] == 0, bracket_report
+    assert bracket_report["mesh"]["bbox_mm"] == [64.0, 46.0, 28.0], bracket_report
+    assert bracket_report["dfm"]["passed"] is True and bracket_report["dfm"]["issues"] == [], bracket_report
+    assert bracket_report["dfm"]["min_wall_mm"] >= 2.0, bracket_report
+    assert bracket_report["dfm"]["max_aspect_ratio"] <= 4.0, bracket_report
+    assert bracket_report["dfm"]["stock_envelope_mm"] == [64.0, 46.0, 28.0], bracket_report
+    assert bracket_report["dfm"]["material"] == "6061-T6", bracket_report
+    assert bracket_report["dfm"]["sheet_metal_laser_eligible"] is False, bracket_report
+    assert "12.7" in bracket_report["dfm"]["sheet_metal_laser_reason"], bracket_report
+    bracket_stl = bracket_dir / "rwc_node0_cnc_bracket.stl"
+    assert bracket_stl.is_file()
+    assert bracket_stl.stat().st_size == 84 + 50 * bracket_report["mesh"]["triangle_count"]
+
+    # Deterministic SHA-256 check + CLI `--out-dir <dir> --json` contract check
+    bracket_cli_dir = root / "CNC_BRACKET_CLI_VERIFY"
+    cli_proc = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(HERE / "compile_node0_bracket.py"),
+            "--out-dir",
+            str(bracket_cli_dir),
+            "--json",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    bracket_cli_report = json.loads(cli_proc.stdout)
+    assert (
+        bracket_report["artifacts"]["stl"]["sha256"]
+        == bracket_cli_report["artifacts"]["stl"]["sha256"]
+    ), "CNC bracket STL SHA-256 must be deterministic across compilations"
+
+    # Cross-check JLC CNC adapter compatibility and negative CNC DFM guard
+    cnc_quote = fab.jlc_dfm_and_quote(
+        {
+            "process": "jlc_cnc",
+            "dimensions_mm": bracket_report["dfm"]["stock_envelope_mm"],
+            "min_wall_mm": bracket_report["dfm"]["min_wall_mm"],
+            "min_internal_radius_mm": bracket_report["dfm"]["min_internal_radius_mm"],
+            "material": bracket_report["dfm"]["material"],
+            "quantity": 1,
+        }
+    )
+    assert cnc_quote["dfm_passed"] is True, cnc_quote
+    bad_dfm = node0_bracket.verify_bracket_dfm(
+        node0_bracket.BracketParams(flange_thickness_mm=1.5, pocket_depth_mm=4.5)
+    )
+    assert bad_dfm["passed"] is False and len(bad_dfm["issues"]) >= 2, bad_dfm
+
+    # 2c) Unified SHA-256 RWAP v1 Physical Release Bundler + Mechanical Mating Tolerance Stackup
+    bundle_dir = root / "RELEASE_BUNDLE"
+    bundle_manifest = node0_bundle.build_node0_release_bundle(
+        bundle_dir,
+        calibration_file=root / "PRINTER_CALIBRATION.json",
+        spec_path=HERE / "node0_spec.json",
+        generated_at="2026-12-30T00:00:00Z",
+    )
+    manifest_file = bundle_dir / "rwc_node0_release_manifest.json"
+    assert manifest_file.is_file()
+    manifest_disk = json.loads(manifest_file.read_text(encoding="utf-8"))
+    assert manifest_disk["ok"] is True, manifest_disk
+    assert manifest_disk["schema"] == "rwap.catalog.v1", manifest_disk
+    assert "artifact_id" not in manifest_disk, "RWAP catalog root must not carry artifact_id"
+    assert manifest_disk["verification_state"] == "DESIGN_CAD", manifest_disk
+    assert manifest_disk["tolerance_stackup"]["passed"] is True, manifest_disk["tolerance_stackup"]
+    assert manifest_disk["tolerance_stackup"]["pcb_to_enclosure"]["passed"] is True
+    assert manifest_disk["tolerance_stackup"]["pcb_to_enclosure"]["enclosure_wall_mm"] >= 1.2
+    assert manifest_disk["tolerance_stackup"]["pcb_to_enclosure"]["min_clearance_per_side_mm"] >= 1.2
+    assert manifest_disk["tolerance_stackup"]["enclosure_to_cnc_bracket"]["passed"] is True
+    assert manifest_disk["tolerance_stackup"]["pilot_coaxiality"]["passed"] is True
+
+    expected_bundle_files = {
+        "gerbers_jlc.zip",
+        "bom_jlc.csv",
+        "cpl_jlc.csv",
+        "rwc_node0_enclosure.stl",
+        "rwc_node0_cnc_bracket.stl",
+    }
+    artifacts_by_file = {a["filename"]: a for a in manifest_disk["artifacts"]}
+    assert set(artifacts_by_file.keys()) == expected_bundle_files, artifacts_by_file.keys()
+    for fname, art in artifacts_by_file.items():
+        assert art["schema"] == "rwap.physical_artifact.v1", art
+        assert art["representation_class"] == "physical_truth", art
+        assert art["is_non_physical_metaphor"] is False, art
+        assert art["verification_state"] == "DESIGN_CAD", art
+        assert art["truth_layer"] in ("stl_3d_cad", "gerber_2d_cam"), art
+        assert "artifacts" not in art, art
+        assert len(art["bounds_mm"]) == 3 and all(v > 0 for v in art["bounds_mm"]), art
+        assert "source" in art["provenance"] and "generator" in art["provenance"], art
+        fpath = bundle_dir / fname
+        assert fpath.is_file(), f"Missing bundle artifact: {fname}"
+        raw_bytes = fpath.read_bytes()
+        assert len(raw_bytes) == art["bytes"], (fname, len(raw_bytes), art["bytes"])
+        assert hashlib.sha256(raw_bytes).hexdigest() == art["sha256"], fname
+
+    # Deterministic bundle reproducibility check across a second build + CLI check
+    bundle_verify_dir = root / "RELEASE_BUNDLE_VERIFY"
+    bundle_cli_proc = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(HERE / "build_node0_release_bundle.py"),
+            "--out-dir",
+            str(bundle_verify_dir),
+            "--calibration-file",
+            str(root / "PRINTER_CALIBRATION.json"),
+            "--spec",
+            str(HERE / "node0_spec.json"),
+            "--generated-at",
+            "2026-12-30T00:00:00Z",
+            "--json",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    bundle_manifest_2 = json.loads(bundle_cli_proc.stdout)
+    assert bundle_manifest["bundle_sha256"] == bundle_manifest_2["bundle_sha256"]
+    assert {a["filename"]: a["sha256"] for a in bundle_manifest["artifacts"]} == {
+        a["filename"]: a["sha256"] for a in bundle_manifest_2["artifacts"]
+    }
+
+    # Negative mating tolerance stackup guard (oversized PCB must fail clearance check)
+    bad_stackup = node0_bundle.verify_mating_tolerance_stackup(
+        pcb_dims_mm=(60.0, 42.0, 1.6),
+        enclosure_nominal_mm=(64.0, 46.0, 28.0),
+        enclosure_compiled_mm=(64.0, 46.0, 28.0),
+        enclosure_pilot_aperture_mm=(6.2, 6.2),
+        bracket_envelope_mm=(64.0, 46.0, 28.0),
+        bracket_pilot_center_xy_mm=(32.0, 23.0),
+        bracket_pilot_aperture_mm=(7.0, 7.0),
+    )
+    assert bad_stackup["passed"] is False and len(bad_stackup["issues"]) >= 2, bad_stackup
+
     # 3) DIRECT_API (offline BOM audit): DigiKey / Mouser MOQ-1 electronic parts
     parts_check = fab.lookup_parts_digikey_mouser(spec["moq1_electronic_parts"], offline=True)
     assert parts_check["ok"] is True and len(parts_check["parts_validated"]) == 3, parts_check
@@ -246,6 +394,24 @@ def _execute_in_root(spec: dict[str, Any], root: pathlib.Path) -> dict[str, Any]
             "pcb_components": pcb_report["dfm"]["component_count"],
             "gerber_zip_sha256": pcb_report["artifacts"]["gerbers_jlc.zip"]["sha256"],
             "engineering_status": pcb_report["engineering_status"],
+        },
+        "cnc_bracket": {
+            "material": bracket_report["dfm"]["material"],
+            "stock_envelope_mm": bracket_report["dfm"]["stock_envelope_mm"],
+            "dfm_passed": bracket_report["dfm"]["passed"],
+            "min_wall_mm": bracket_report["dfm"]["min_wall_mm"],
+            "max_aspect_ratio": bracket_report["dfm"]["max_aspect_ratio"],
+            "sheet_metal_laser_eligible": bracket_report["dfm"]["sheet_metal_laser_eligible"],
+            "watertight_mesh_triangles": bracket_report["mesh"]["triangle_count"],
+            "estimated_mass_g": bracket_report["mesh"]["estimated_mass_g"],
+            "stl_sha256": bracket_report["artifacts"]["stl"]["sha256"],
+        },
+        "release_bundle": {
+            "schema": manifest_disk["schema"],
+            "verification_state": manifest_disk["verification_state"],
+            "artifact_count": manifest_disk["artifact_count"],
+            "tolerance_stackup_passed": manifest_disk["tolerance_stackup"]["passed"],
+            "bundle_sha256": manifest_disk["bundle_sha256"],
         },
         "digikey_mouser_parts_validated": len(parts_check["parts_validated"]),
         "consolidation_hub": {
