@@ -1,0 +1,376 @@
+{
+  "schema": "rwc.filament_extruder_spec.v1",
+  "device_id": "RWC-FILAMENT-0",
+  "name": "RWC Filament-0",
+  "version": "0.1.0",
+  "title": "RWC Filament-0 Open-Source 24V Desktop PET Bottle Pulltruder & Scrap PLA Filament Extruder",
+  "description": "Low-voltage (24V DC) open-source desktop filament maker closing RealWorldClaw's physical consumables loop by pulltruding spiral-cut PET beverage bottles and extruding reground scrap PLA/PETG prints into closed-loop 1.75 mm +/- 0.05 mm 3D-printer filament.",
+  "reference_projects": [
+    {
+      "name": "PETamentor2",
+      "author": "Ondrej Sraitr",
+      "url": "https://petamentor2.com",
+      "upstream_license": "CC BY-NC-ND (benchmark reference only; zero copied or derived CAD files)",
+      "benchmarked_lessons": [
+        "Drilled 1.50-1.60 mm brass pulltrusion nozzle exploiting PET die swell (Barus effect) to form 1.75 mm filament under hot tension",
+        "High-torque ~7 RPM geared traction spooler on 608ZZ bearings and M8 rod (~45 min per 1.5L bottle)"
+      ]
+    },
+    {
+      "name": "joshuartaylor/TheRecreator3D",
+      "author": "Joshua Taylor",
+      "url": "https://github.com/joshuartaylor/TheRecreator3D",
+      "upstream_license": "Custom repository license.txt (benchmark reference only; 100% clean-room parametric CAD)",
+      "benchmarked_lessons": [
+        "2020 aluminum extrusion modular pulltrusion frame architecture",
+        "240-255 C PET bottle flow window and bottle-wall-calibrated spiral ribbon cutting (8.5-10.0 mm)"
+      ]
+    },
+    {
+      "name": "OrgovanGeza/PET-to-Filament",
+      "author": "Geza Orgovan",
+      "url": "https://github.com/OrgovanGeza/PET-to-Filament",
+      "upstream_license": "No explicit license file / all rights reserved (benchmark reference only; zero copied files)",
+      "benchmarked_lessons": [
+        "Bearing-guided ribbon cutter stability improvements",
+        "Dedicated post-nozzle 24V cooling fan to rapidly freeze filament diameter before diameter metrology and winding",
+        "Dedicated physical power cut-off switching on heater rails"
+      ]
+    }
+  ],
+  "modes": [
+    "pet_bottle_pulltruder",
+    "pla_regrind_auger_upgrade"
+  ],
+  "target_filament_diameter_mm": 1.75,
+  "tolerance_mm": 0.05,
+  "acceptable_diameter_range_mm": [
+    1.7,
+    1.8
+  ],
+  "power_supply_v": 24,
+  "safety_policy": {
+    "max_allowed_voltage_v": 48,
+    "mains_ac_heating_forbidden": true,
+    "supply_type": "24V DC SELV enclosed desktop power supply (UL/CE listed, 10A / 240W)",
+    "heater_element": "24V 50W ceramic cartridge heater (6x20mm, fiberglass insulated leads)",
+    "heater_driver": "24V DC opto-isolated low-side MOSFET SSR module (30A rated, fail-open hardware gate pulldown)",
+    "overcurrent_protection": "Inline 10A automotive blade fuse + hardware NC E-Stop mushroom pushbutton in 24V heater rail",
+    "thermal_interlock_policy": "Latched fail-closed software + hardware watchdog E-STOP on open thermistor (<5C), dual-thermistor delta (>12C), runaway timeout (>15s), or over-temperature (>265C)"
+  },
+  "thermal_envelope": {
+    "pet_pull_temp_c": 245,
+    "pet_pull_temp_range_c": [
+      240,
+      255
+    ],
+    "pla_extrude_temp_c": 185,
+    "hard_cutoff_temp_c": 265,
+    "min_valid_sensor_temp_c": 5.0,
+    "dual_thermistor_max_delta_c": 12.0,
+    "thermal_runaway_window_s": 15.0,
+    "thermal_runaway_min_rise_c": 2.0,
+    "ambient_nominal_c": 25.0,
+    "heater_power_w": 50.0,
+    "post_nozzle_cooling_fan_v": 24.0,
+    "post_nozzle_cooling_fan_spec": "24V 4010/5015 radial blower freezing molten PET diameter immediately after brass die",
+    "redundant_thermistor_count": 2,
+    "thermistor_type": "NTC 100K B3950 glass-bead"
+  },
+  "diameter_sensor": {
+    "type": "dual_axis_optical_hall_lever_caliper",
+    "description": "Open-source dual-axis spring-loaded lever caliper gauge using SS49E linear Hall-effect sensors + 16-bit ADS1115 ADC (or optional linear optical shadow array) inline after the 24V cooling fan, feeding closed-loop traction spooler stepper speed.",
+    "resolution_mm": 0.01,
+    "measurement_axes": [
+      "X",
+      "Y"
+    ],
+    "sample_rate_hz": 20.0,
+    "guide_liner": "PTFE 2.0mm ID / 4.0mm OD bowden tunnel",
+    "closed_loop_actuator": "traction_spooler_nema17_stepper"
+  },
+  "pulltrusion_mechanics": {
+    "brass_die_orifice_mm": 1.55,
+    "brass_die_orifice_range_mm": [
+      1.5,
+      1.6
+    ],
+    "pet_die_swell_ratio_nominal": 1.129,
+    "pet_ribbon_width_formula": "w_mm = pi * (target_diameter_mm / 2)^2 / wall_thickness_mm",
+    "pet_ribbon_width_calibrated_range_mm": [
+      8.5,
+      10.0
+    ],
+    "cutter_slot_adjustable_range_mm": [
+      7.0,
+      10.0
+    ],
+    "nominal_pet_wall_thickness_mm": 0.25,
+    "nominal_pet_ribbon_width_mm": 9.62,
+    "traction_motor_nominal_rpm": 7.0,
+    "traction_gear_reduction": 4.0,
+    "spool_core_diameter_mm": 52.0,
+    "spindle_hardware": "M8 threaded rod + 608ZZ bearings",
+    "estimated_bottle_1_5l_runtime_min": 45,
+    "nominal_pull_speed_mm_s": 4.765,
+    "pull_speed_bounds_mm_s": [
+      2.4,
+      9.0
+    ],
+    "frame_standard": "2020_aluminum_extrusion",
+    "spooler_stepper": "NEMA-17 17HS4401 (5mm D-shaft, high-torque geared traction hub at ~7 RPM drive)",
+    "controller_mcu_targets": [
+      "RP2040",
+      "ESP32-S3"
+    ]
+  },
+  "bom": [
+    {
+      "item_id": "BOM-01",
+      "module": "pet_bottle_pulltruder",
+      "name": "24V 10A (240W) Enclosed DC Power Supply (UL/CE SELV)",
+      "category": "power",
+      "quantity": 1,
+      "unit_cost_usd": 18.5,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "External UL/CE certified 24V DC power brick; zero exposed mains inside extruder chassis"
+    },
+    {
+      "item_id": "BOM-02",
+      "module": "pet_bottle_pulltruder",
+      "name": "RP2040 / ESP32-S3 Controller Dev Board",
+      "category": "electronics",
+      "quantity": 1,
+      "unit_cost_usd": 5.5,
+      "voltage_v": 5.0,
+      "mains_ac_heating": false,
+      "notes": "Runs dual thermal PID + 1.75mm diameter traction PI firmware"
+    },
+    {
+      "item_id": "BOM-03",
+      "module": "pet_bottle_pulltruder",
+      "name": "24V 50W Ceramic Heater Cartridge (6x20mm) + 24V 4010 Post-Nozzle Cooling Fan",
+      "category": "thermal",
+      "quantity": 1,
+      "unit_cost_usd": 5.0,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "Strictly 24V DC heater cartridge plus active post-die blower to freeze extruded PET diameter"
+    },
+    {
+      "item_id": "BOM-04",
+      "module": "pet_bottle_pulltruder",
+      "name": "24V 30A Opto-Isolated MOSFET SSR Heater Module",
+      "category": "thermal",
+      "quantity": 1,
+      "unit_cost_usd": 3.5,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "Fail-open low-side N-channel MOSFET board with 10k gate pulldown"
+    },
+    {
+      "item_id": "BOM-05",
+      "module": "pet_bottle_pulltruder",
+      "name": "NTC 100K B3950 Glass-Bead Thermistor (Primary + Redundant)",
+      "category": "sensor",
+      "quantity": 2,
+      "unit_cost_usd": 1.75,
+      "voltage_v": 3.3,
+      "mains_ac_heating": false,
+      "notes": "Dual-channel thermistor sensing for <=12C agreement interlock"
+    },
+    {
+      "item_id": "BOM-06",
+      "module": "pet_bottle_pulltruder",
+      "name": "Aluminum Heater Block + Drilled Brass 1.55mm Pulltrusion Die + Bi-Metal Heatbreak",
+      "category": "thermal_mechanical",
+      "quantity": 1,
+      "unit_cost_usd": 9.5,
+      "voltage_v": 0.0,
+      "mains_ac_heating": false,
+      "notes": "1.50-1.60mm drilled brass die (PET die swell -> 1.75mm) with fiberglass thermal washer"
+    },
+    {
+      "item_id": "BOM-07",
+      "module": "pet_bottle_pulltruder",
+      "name": "NEMA-17 High-Torque Stepper Motor (17HS4401, 5mm D-Shaft)",
+      "category": "motion",
+      "quantity": 1,
+      "unit_cost_usd": 10.5,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "Drives ~7 RPM geared traction spooler hub"
+    },
+    {
+      "item_id": "BOM-08",
+      "module": "pet_bottle_pulltruder",
+      "name": "TMC2209 Silent Stepper Driver Module (24V)",
+      "category": "motion",
+      "quantity": 1,
+      "unit_cost_usd": 4.5,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "1/16 microstepping closed-loop traction velocity control"
+    },
+    {
+      "item_id": "BOM-09",
+      "module": "pet_bottle_pulltruder",
+      "name": "2020 Aluminum Extrusion Frame Kit (2x300mm, 2x150mm, Corner Brackets, T-Nuts)",
+      "category": "structure",
+      "quantity": 1,
+      "unit_cost_usd": 13.5,
+      "voltage_v": 0.0,
+      "mains_ac_heating": false,
+      "notes": "Rigid desktop rail chassis for cutter, die mount, gauge, and winder"
+    },
+    {
+      "item_id": "BOM-10",
+      "module": "pet_bottle_pulltruder",
+      "name": "Bearings (4x 608ZZ, 4x MR63ZZ), M8 Threaded Rod, Utility Blade & M3/M5 Hardware Kit",
+      "category": "mechanical",
+      "quantity": 1,
+      "unit_cost_usd": 7.0,
+      "voltage_v": 0.0,
+      "mains_ac_heating": false,
+      "notes": "M8 bottle/spool spindle on 608ZZ bearings, lever caliper pivots, and adjustable blade stack"
+    },
+    {
+      "item_id": "BOM-11",
+      "module": "pet_bottle_pulltruder",
+      "name": "Dual SS49E Linear Hall Sensors + ADS1115 16-bit ADC + 2x4mm PTFE Liner",
+      "category": "sensor",
+      "quantity": 1,
+      "unit_cost_usd": 6.5,
+      "voltage_v": 3.3,
+      "mains_ac_heating": false,
+      "notes": "0.01mm resolution inline dual-axis filament diameter gauge electronics"
+    },
+    {
+      "item_id": "BOM-12",
+      "module": "pet_bottle_pulltruder",
+      "name": "10A Fuse Holder, 24V-to-5V Buck, Physical NC E-Stop Button & Silicone Wire",
+      "category": "safety",
+      "quantity": 1,
+      "unit_cost_usd": 4.0,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "Series hardware cut-off in 24V heater bus"
+    },
+    {
+      "item_id": "BOM-13",
+      "module": "pla_regrind_auger_upgrade",
+      "name": "16mm Compression Auger Screw (220mm) + Honed 16mm ID Steel Extruder Barrel",
+      "category": "auger_mechanical",
+      "quantity": 1,
+      "unit_cost_usd": 26.0,
+      "voltage_v": 0.0,
+      "mains_ac_heating": false,
+      "notes": "Conveys and compresses granulated PLA/PETG regrind flakes"
+    },
+    {
+      "item_id": "BOM-14",
+      "module": "pla_regrind_auger_upgrade",
+      "name": "24V Planetary 20:1 Geared Extruder Drive Motor + 24V Driver",
+      "category": "auger_motion",
+      "quantity": 1,
+      "unit_cost_usd": 36.0,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "High-torque low-RPM auger drive on same 24V DC bus"
+    },
+    {
+      "item_id": "BOM-15",
+      "module": "pla_regrind_auger_upgrade",
+      "name": "Dual 24V 50W Barrel Heater Cartridges + Secondary 24V MOSFET SSR + Dual NTC 100K",
+      "category": "auger_thermal",
+      "quantity": 1,
+      "unit_cost_usd": 14.5,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "185C PLA melt zone under same <=48V DC safety envelope"
+    },
+    {
+      "item_id": "BOM-16",
+      "module": "pla_regrind_auger_upgrade",
+      "name": "51102 Axial Thrust Bearing + Rigid Shaft Coupler + Aluminum Feed Throat & 24V 4020 Fan",
+      "category": "auger_mechanical",
+      "quantity": 1,
+      "unit_cost_usd": 18.0,
+      "voltage_v": 24.0,
+      "mains_ac_heating": false,
+      "notes": "Absorbs auger backpressure and prevents feed-throat heat creep"
+    }
+  ],
+  "bom_summary_usd": {
+    "base_pet_pulltruder_usd": 91.5,
+    "pla_regrind_auger_upgrade_usd": 94.5,
+    "combined_system_usd": 186.0
+  },
+  "printable_parts": [
+    {
+      "part_id": "bottle_cutter_jig",
+      "filename": "filament0_bottle_cutter_jig.stl",
+      "title": "PET Bottle Spiral Ribbon Cutter Tower",
+      "description": "Precision PET bottle spiral ribbon cutter tower with vertical M8/10mm bottle spindle bore (608ZZ compatible), 2020 base mount holes, ribbon guide chute, and stepped 7-10mm adjustable utility-blade slot (calibrated for 8.5-10.0mm soda-bottle strips).",
+      "nominal_bounds_mm": [
+        78.0,
+        52.0,
+        36.0
+      ],
+      "recommended_material": "PETG",
+      "layer_height_mm": 0.2,
+      "perimeters": 4,
+      "infill_pct": 30,
+      "dimensional_tolerance_mm": 0.2
+    },
+    {
+      "part_id": "nozzle_block_mount",
+      "filename": "filament0_nozzle_block_mount.stl",
+      "title": "Insulated 2020 Heatbreak & Brass Die Mount Bracket",
+      "description": "Insulated 2020-compatible heatbreak & brass 1.55mm pulltrusion die mount bracket with extrusion alignment key, M5 T-nut slots, airflow isolation cutouts, and M3 clamp-cap bosses.",
+      "nominal_bounds_mm": [
+        58.0,
+        44.0,
+        24.0
+      ],
+      "recommended_material": "ASA or PETG-CF (with 3mm fiberglass thermal washer)",
+      "layer_height_mm": 0.2,
+      "perimeters": 5,
+      "infill_pct": 40,
+      "dimensional_tolerance_mm": 0.15
+    },
+    {
+      "part_id": "diameter_sensor_housing",
+      "filename": "filament0_diameter_sensor_housing.stl",
+      "title": "Inline 1.75mm Dual-Axis Optical/Hall Diameter Gauge Body",
+      "description": "Inline 1.75mm filament diameter gauge body with end-to-end 4.2mm PTFE guide tunnel, central dual-axis caliper pivot bay, Hall/optical PCB pockets, and strain-relief notch.",
+      "nominal_bounds_mm": [
+        54.0,
+        38.0,
+        22.0
+      ],
+      "recommended_material": "PETG",
+      "layer_height_mm": 0.16,
+      "perimeters": 4,
+      "infill_pct": 25,
+      "dimensional_tolerance_mm": 0.15
+    },
+    {
+      "part_id": "spool_winder_hub",
+      "filename": "filament0_spool_winder_hub.stl",
+      "title": "Geared NEMA-17 Traction Spooler Drive Hub",
+      "description": "32-tooth geared NEMA-17 traction spooler drive hub (~7 RPM high-torque pulltrusion drive) with 68mm OD retention flange, 52mm standard spool core drum, and keyed 5mm D-shaft bore.",
+      "nominal_bounds_mm": [
+        68.0,
+        68.0,
+        26.0
+      ],
+      "recommended_material": "PETG",
+      "layer_height_mm": 0.2,
+      "perimeters": 5,
+      "infill_pct": 35,
+      "dimensional_tolerance_mm": 0.15
+    }
+  ]
+}

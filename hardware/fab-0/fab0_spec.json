@@ -1,0 +1,349 @@
+{
+  "schema": "rwc.fab_printer_spec.v1",
+  "printer_id": "RWC-FAB-0",
+  "version": "0.1.0",
+  "spec_release_utc": "2026-12-30T00:00:00Z",
+  "title": "RWC Fab-0 Open-Source Self-Replicating CoreXY 3D Printer",
+  "license": "CERN-OHL-S-2.0 / MIT",
+  "clean_room_engineering_note": "Clean-room parametric CAD compiled from scratch in pure Python stdlib; zero files copied from upstream repositories; full attribution and license respect for benchmarked open-source ecosystems.",
+  "reference_projects": [
+    {
+      "repo": "VoronDesign/Voron-0",
+      "url": "https://github.com/VoronDesign/Voron-0",
+      "license": "GPL-3.0",
+      "lessons_applied": [
+        "Standard Voron M3x5x4 brass heat-set insert pockets (4.7mm CAD bore, >=9.0mm boss OD)",
+        "Structural self-replication print spec (0.4mm nozzle, 0.2mm layer, 4 walls, 40% gyroid infill in ABS/PETG)",
+        "Compact direct-drive CoreXY gantry ergonomics"
+      ]
+    },
+    {
+      "repo": "VoronDesign/Voron-Trident",
+      "url": "https://github.com/VoronDesign/Voron-Trident",
+      "license": "GPL-3.0",
+      "lessons_applied": [
+        "Rigid 2020 T-slot aluminum extrusion cube architecture with 5.8mm printed slot alignment ribs",
+        "Single MGN12H X-axis linear rail carriage with 20x20mm M3 bolt pattern",
+        "Klipper-native CoreXY kinematics with verify_heater thermal-runaway guards"
+      ]
+    },
+    {
+      "repo": "Kanrog/Rook-2020",
+      "url": "https://github.com/Kanrog/Rook-2020",
+      "license": "GPL-3.0 / Open Hardware",
+      "lessons_applied": [
+        "Cost-optimized commodity 2020 extrusion CoreXY BOM (<$290 target)",
+        "Minimal printed structural organ count (corner gussets + NEMA-17 motor mounts)"
+      ]
+    },
+    {
+      "repo": "Positron3D/Positron",
+      "url": "https://github.com/Positron3D/Positron",
+      "license": "CC-BY-SA-4.0 / Open Hardware",
+      "lessons_applied": [
+        "Compact desktop footprint packaging and short belt path discipline",
+        "Strict low-voltage 24V DC power envelope (zero exposed AC mains on moving gantry)"
+      ]
+    }
+  ],
+  "build_volume_mm": [220, 220, 220],
+  "kinematics": "corexy",
+  "power_supply_v": 24,
+  "firmware": {
+    "motion": "klipper",
+    "api": "moonraker",
+    "stack": ["klipper", "moonraker"],
+    "license": "GPL-3.0",
+    "cloud_lock_in": false,
+    "telemetry_opt_out": true,
+    "camera_stream": "local_mjpeg"
+  },
+  "self_replication_print_settings": {
+    "nozzle_mm": 0.4,
+    "layer_height_mm": 0.2,
+    "wall_loops": 4,
+    "top_bottom_layers": 5,
+    "infill_percent": 40,
+    "infill_pattern": "gyroid",
+    "effective_density_factor": 0.65,
+    "materials_allowed": ["PETG", "ABS"],
+    "mating_tolerance_mm": 0.2,
+    "heat_set_insert_standard": {
+      "spec": "M3x5x4",
+      "cad_bore_mm": 4.7,
+      "pocket_depth_mm": 5.5,
+      "min_boss_od_mm": 9.0
+    }
+  },
+  "frame": {
+    "extrusion_profile": "2020_t_slot_aluminum",
+    "slot_rib_width_mm": 5.8,
+    "outer_envelope_mm": [340, 340, 360],
+    "linear_rails": {
+      "model": "MGN12H",
+      "length_mm": 300,
+      "quantity": 3,
+      "axes": ["X", "Y_left", "Y_right"]
+    },
+    "belts": {
+      "profile": "GT2",
+      "width_mm": 6,
+      "core": "fiberglass",
+      "pulley_teeth": 20
+    },
+    "steppers": {
+      "size": "NEMA-17",
+      "step_angle_deg": 1.8,
+      "quantity": 4,
+      "roles": ["stepper_x_a", "stepper_y_b", "stepper_z", "extruder"]
+    },
+    "mcu_board": {
+      "recommended_option": "BTT SKR Pico (RP2040) / Open STM32-RP2040 4-Driver Board",
+      "architecture": "STM32/RP2040",
+      "drivers": "4x TMC2209 UART",
+      "open_hardware": true,
+      "host_link": "USB serial (Klipper MCU)"
+    },
+    "z_axis": {
+      "drive": "T8x8 leadscrew + dual 8mm linear rods",
+      "homing": "safe_z_home center probe"
+    }
+  },
+  "safety_limits": {
+    "max_nozzle_temp_c": 260,
+    "max_bed_temp_c": 100,
+    "thermal_runaway_check_gain_time_s": 20,
+    "max_voltage_v": 24,
+    "max_dc_safety_envelope_v": 48,
+    "mains_ac_on_moving_gantry": false,
+    "heater_bed_voltage_v": 24,
+    "main_dc_fuse_a": 15
+  },
+  "printable_self_replication_parts": [
+    {
+      "artifact_id": "fab0_corner_gusset_2020",
+      "filename": "fab0_corner_gusset_2020.stl",
+      "display_name": "2020 Frame Reinforced Corner Gusset",
+      "material": "PETG",
+      "alternate_material": "ABS",
+      "dimensions_mm": [42.0, 42.0, 20.0],
+      "target_mass_g": 11.2,
+      "print_time_min": 38,
+      "quantity_per_printer": 8,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on 2020 T-slot 5.8mm alignment ribs and M5 bolt clearance bores",
+      "features": [
+        "2020 T-slot 5.8mm alignment tabs on X and Y faces",
+        "4x M5 through-bolt clearance bores with raised inner bosses",
+        "Monotone stepped top/bottom diagonal gusset webs for corner shear rigidity"
+      ]
+    },
+    {
+      "artifact_id": "fab0_xy_motor_mount",
+      "filename": "fab0_xy_motor_mount.stl",
+      "display_name": "NEMA-17 CoreXY Motor Mount Plate",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [62.0, 58.0, 18.0],
+      "target_mass_g": 22.0,
+      "print_time_min": 64,
+      "quantity_per_printer": 2,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on 31.0mm NEMA-17 bolt pattern and 22.0mm pilot bore",
+      "features": [
+        "NEMA-17 31.0x31.0mm M3 bolt pattern with socket-head counterbore recesses",
+        "22.2mm octagonal central pilot bore (22.0mm + 0.20mm print clearance)",
+        "2020 frame mounting flange with 5.8mm slot alignment rib, 2x M5 bores, and gusseted side cheeks"
+      ]
+    },
+    {
+      "artifact_id": "fab0_mgn12_carriage",
+      "filename": "fab0_mgn12_carriage.stl",
+      "display_name": "MGN12H X-Carriage Adapter",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [46.0, 38.0, 16.0],
+      "target_mass_g": 10.6,
+      "print_time_min": 42,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on MGN12H 20x20mm bolt spacing, GT2 6mm belt clamps, and Voron M3x5x4 insert bores",
+      "features": [
+        "HIWIN MGN12H 20.0x20.0mm M3 counterbored mounting pattern and 27.0mm rail registration lips",
+        "Dual-sided GT2 6mm CoreXY belt clamp channels with retention ribs",
+        "4x Voron-standard M3x5x4 heat-set insert bosses (4.7mm bore x 5.5mm depth in 9.0x9.0mm bosses)"
+      ]
+    },
+    {
+      "artifact_id": "fab0_spool_arm",
+      "filename": "fab0_spool_arm.stl",
+      "display_name": "Cantilever 1kg Spool Holder Arm",
+      "material": "PETG",
+      "alternate_material": "ABS",
+      "dimensions_mm": [110.0, 34.0, 26.0],
+      "target_mass_g": 31.9,
+      "print_time_min": 82,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on 2020 T-slot 5.8mm alignment rib and M5 mounting counterbores",
+      "features": [
+        "2020 vertical T-slot 5.8mm alignment rib and dual counterbored M5 frame bolt bores",
+        "Stepped root cantilever gusset rated for 1kg filament spool bending load",
+        "Chamfered low-friction spindle barrel with 26.0mm raised end retention lip"
+      ]
+    }
+  ],
+  "bom": [
+    {
+      "item_id": "FAB0-BOM-01",
+      "category": "frame",
+      "part": "2020 T-Slot Aluminum Extrusion 340mm (XY Frame & Gantry)",
+      "spec": "6063-T5 anodized 20x20mm, 6mm slot",
+      "quantity": 10,
+      "unit_cost_usd": 2.4,
+      "line_total_usd": 24.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-02",
+      "category": "frame",
+      "part": "2020 T-Slot Aluminum Extrusion 360mm (Z Uprights)",
+      "spec": "6063-T5 anodized 20x20mm, 6mm slot",
+      "quantity": 4,
+      "unit_cost_usd": 2.5,
+      "line_total_usd": 10.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-03",
+      "category": "motion",
+      "part": "MGN12H Linear Rail 300mm with Carriage Block",
+      "spec": "Hardened steel MGN12 rail + MGN12H preloaded block (X + Dual Y)",
+      "quantity": 3,
+      "unit_cost_usd": 11.0,
+      "line_total_usd": 33.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-04",
+      "category": "motion",
+      "part": "NEMA-17 Stepper Motor (42x40mm, 1.8 deg)",
+      "spec": "1.5A-1.7A bipolar, 0.42 N*m holding torque (A, B, Z, Extruder)",
+      "quantity": 4,
+      "unit_cost_usd": 7.0,
+      "line_total_usd": 28.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-05",
+      "category": "electronics",
+      "part": "BTT SKR Pico (RP2040) / Open STM32-RP2040 4-Driver Klipper MCU Board",
+      "spec": "Open Klipper-native MCU with 4x TMC2209 UART drivers, 24V DC input",
+      "quantity": 1,
+      "unit_cost_usd": 29.0,
+      "line_total_usd": 29.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-06",
+      "category": "compute",
+      "part": "Linux Single-Board Host for Klipper & Moonraker",
+      "spec": "Quad-core ARM SBC (Pi Zero 2 W / Orange Pi Zero 2W class) + 16GB microSD",
+      "quantity": 1,
+      "unit_cost_usd": 16.0,
+      "line_total_usd": 16.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-07",
+      "category": "power",
+      "part": "24V 350W Enclosed DC Power Supply",
+      "spec": "UL/CE listed LRS-350-24 class, strictly 24V DC output (<=48V safety envelope)",
+      "quantity": 1,
+      "unit_cost_usd": 23.0,
+      "line_total_usd": 23.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-08",
+      "category": "thermal",
+      "part": "24V 220x220mm Aluminum PCB Heated Bed + PEI Build Plate",
+      "spec": "24V DC 200W bed heater, NTC 100K thermistor, magnetic textured PEI",
+      "quantity": 1,
+      "unit_cost_usd": 21.0,
+      "line_total_usd": 21.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-09",
+      "category": "extrusion",
+      "part": "All-Metal 24V 40W Direct-Drive Hotend, Extruder & Cooling Fans",
+      "spec": "260C-rated bi-metal heatbreak, 0.4mm brass nozzle, dual-gear drive, 24V 4010/5015 fans",
+      "quantity": 1,
+      "unit_cost_usd": 24.0,
+      "line_total_usd": 24.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-10",
+      "category": "motion",
+      "part": "GT2 6mm Fiberglass Belt (4m) + 20T Pulleys & Idlers Kit",
+      "spec": "2x 20T 5mm-bore drive pulleys, 8x toothed/smooth F695/20T idlers, 4m GT2-6mm belt",
+      "quantity": 1,
+      "unit_cost_usd": 12.0,
+      "line_total_usd": 12.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-11",
+      "category": "motion",
+      "part": "Z-Axis T8x8 Leadscrew 300mm + Dual 8mm Linear Rods Kit",
+      "spec": "T8x8 leadscrew, POM anti-backlash nut, 5x8 coupler, 2x 8x320mm rods, 4x LM8UU",
+      "quantity": 1,
+      "unit_cost_usd": 13.5,
+      "line_total_usd": 13.5,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-12",
+      "category": "sensors",
+      "part": "XY Mechanical Endstops + Z Bed Leveling Probe",
+      "spec": "2x Omron-style microswitches + inductive/optical Z probe (24V/5V compatible)",
+      "quantity": 1,
+      "unit_cost_usd": 8.0,
+      "line_total_usd": 8.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-13",
+      "category": "vision",
+      "part": "Local USB UVC 720p/1080p Chamber Camera",
+      "spec": "Driverless UVC MJPEG webcam for native Moonraker local stream (zero cloud)",
+      "quantity": 1,
+      "unit_cost_usd": 9.0,
+      "line_total_usd": 9.0,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-14",
+      "category": "hardware",
+      "part": "Fasteners, 2020 T-Nuts, Voron M3x5x4 Heat-Set Inserts, Silicone Wire & 15A Fuse Kit",
+      "spec": "M3/M5 SHCS & T-nuts, M3x5x4 brass heat-set inserts, 16AWG/22AWG silicone wire, ATC fuse",
+      "quantity": 1,
+      "unit_cost_usd": 10.5,
+      "line_total_usd": 10.5,
+      "open_commodity": true
+    },
+    {
+      "item_id": "FAB0-BOM-15",
+      "category": "self_replication",
+      "part": "Printed Structural Organs Filament Allocation (PETG/ABS)",
+      "spec": "~0.25kg PETG/ABS (4 walls, 40% gyroid) for 8x gussets, 2x XY motor mounts, 1x MGN12 carriage, 1x spool arm",
+      "quantity": 1,
+      "unit_cost_usd": 8.0,
+      "line_total_usd": 8.0,
+      "open_commodity": true
+    }
+  ],
+  "bom_total_usd": 269.0
+}

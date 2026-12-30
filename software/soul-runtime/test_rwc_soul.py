@@ -1206,5 +1206,377 @@ class TestRWCSoulV03(unittest.TestCase):
         self.assertIn("SERVO_TORQUE_CALIBRATION", ctx_goal)
 
 
+class TestRWCSoulHardening(unittest.TestCase):
+    """Tests for M2 tamper-evident SHA-256 hash chain, verify-chain CLI, and BM25+recency ranking."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="rwc-hardening-")
+        self.base = pathlib.Path(self._tmp.name)
+        self.root = self.base / "runtime"
+        soul.bootstrap_runtime(self.root, instance_id="rwc-chain-01", owner="founder")
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run_verify_chain_cli(self, root: pathlib.Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-O", str(SCRIPT_PATH), "verify-chain", "--root", str(root)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_hash_chain_append_verify_supersession_and_cli(self) -> None:
+        # Empty ledger passes cleanly with zero entries
+        empty = soul.verify_memory_chain(self.root)
+        self.assertEqual(
+            empty,
+            {
+                "ok": True,
+                "total_entries": 0,
+                "chained_entries": 0,
+                "legacy_entries": 0,
+                "broken_indices": [],
+                "head_hash": None,
+            },
+        )
+
+        e1 = soul.append_memory(
+            self.root,
+            mem_id="pm-ch-1",
+            kind="fact",
+            claim="Baseline nozzle PID settled within 0.4C on P2S",
+            evidence="cmd:pid_check exit=0 sha256:111111",
+            tags=["thermal", "pid"],
+        )
+        e2 = soul.append_memory(
+            self.root,
+            mem_id="pm-ch-2",
+            kind="constraint",
+            claim="Never exceed 260C nozzle limit during calibration",
+            evidence="Policy section 5.1 date=2026-12-30",
+            tags=["safety"],
+        )
+        e3 = soul.append_memory(
+            self.root,
+            mem_id="pm-ch-3",
+            kind="pitfall",
+            claim="Cold bed below 55C causes corner lifting on PLA",
+            evidence="wo-20261230-001 visual fail sha256:222222",
+            tags=["bed", "pla"],
+        )
+
+        # Verify genesis linkage, chain continuity, and canonical SHA-256 payload digest
+        self.assertEqual(e1["prev_hash"], "GENESIS")
+        self.assertEqual(e2["prev_hash"], e1["entry_hash"])
+        self.assertEqual(e3["prev_hash"], e2["entry_hash"])
+        for entry in (e1, e2, e3):
+            self.assertEqual(len(entry["entry_hash"]), 64)
+            self.assertEqual(entry["entry_hash"], soul.compute_memory_entry_hash(entry))
+
+        verified = soul.verify_memory_chain(self.root)
+        self.assertTrue(verified["ok"])
+        self.assertEqual(verified["total_entries"], 3)
+        self.assertEqual(verified["chained_entries"], 3)
+        self.assertEqual(verified["legacy_entries"], 0)
+        self.assertEqual(verified["broken_indices"], [])
+        self.assertEqual(verified["head_hash"], e3["entry_hash"])
+
+        # CLI verify-chain returns exit 0 and matching JSON payload
+        cli_ok = self._run_verify_chain_cli(self.root)
+        self.assertEqual(cli_ok.returncode, 0, cli_ok.stderr)
+        self.assertEqual(json.loads(cli_ok.stdout), verified)
+
+        # Superseding an earlier chained entry preserves full chain integrity
+        e4 = soul.append_memory(
+            self.root,
+            mem_id="pm-ch-4",
+            kind="fact",
+            claim="Updated nozzle PID settled within 0.2C on P2S",
+            evidence="cmd:pid_check exit=0 sha256:333333",
+            tags=["thermal", "pid"],
+            supersedes="pm-ch-1",
+        )
+        post_sup = soul.verify_memory_chain(self.root)
+        self.assertTrue(post_sup["ok"])
+        self.assertEqual(post_sup["total_entries"], 4)
+        self.assertEqual(post_sup["chained_entries"], 4)
+        self.assertEqual(post_sup["broken_indices"], [])
+        self.assertEqual(post_sup["head_hash"], e4["entry_hash"])
+
+    def test_hash_chain_tamper_detection_mutated_reordered_deleted_and_stripped(self) -> None:
+        soul.append_memory(
+            self.root,
+            mem_id="pm-t-0",
+            kind="fact",
+            claim="First verified step zero reading",
+            evidence="cmd:probe exit=0 sha256:aaaa00",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-t-1",
+            kind="fact",
+            claim="Second verified step one reading",
+            evidence="cmd:probe exit=0 sha256:bbbb11",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-t-2",
+            kind="fact",
+            claim="Third verified step two reading",
+            evidence="cmd:probe exit=0 sha256:cccc22",
+        )
+        mem_path = self.root / "PROVEN_MEMORY.jsonl"
+        clean_lines = [ln for ln in mem_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual(len(clean_lines), 3)
+
+        # 1) Mutate claim text on middle entry -> verify-chain FAILS and pinpoints index 1
+        mut_records = [json.loads(ln) for ln in clean_lines]
+        mut_records[1]["claim"] = "Second verified step TAMPERED reading"
+        mem_path.write_text("".join(json.dumps(r) + "\n" for r in mut_records), encoding="utf-8")
+        res_mut = soul.verify_memory_chain(self.root)
+        self.assertFalse(res_mut["ok"])
+        self.assertEqual(res_mut["broken_indices"], [1])
+        self.assertIsNone(res_mut["head_hash"])
+        cli_mut = self._run_verify_chain_cli(self.root)
+        self.assertNotEqual(cli_mut.returncode, 0)
+        self.assertFalse(json.loads(cli_mut.stdout)["ok"])
+
+        # 2) Reorder lines [1, 0, 2] -> verify-chain FAILS on broken prev_hash links
+        mem_path.write_text("\n".join([clean_lines[1], clean_lines[0], clean_lines[2]]) + "\n", encoding="utf-8")
+        res_reord = soul.verify_memory_chain(self.root)
+        self.assertFalse(res_reord["ok"])
+        self.assertIn(0, res_reord["broken_indices"])
+        self.assertIn(1, res_reord["broken_indices"])
+        cli_reord = self._run_verify_chain_cli(self.root)
+        self.assertNotEqual(cli_reord.returncode, 0)
+
+        # 3) Delete middle line -> verify-chain FAILS at gap index 1
+        mem_path.write_text("\n".join([clean_lines[0], clean_lines[2]]) + "\n", encoding="utf-8")
+        res_del = soul.verify_memory_chain(self.root)
+        self.assertFalse(res_del["ok"])
+        self.assertEqual(res_del["broken_indices"], [1])
+
+        # 4) Strip prev_hash & entry_hash mid-chain to disguise tampering -> FAILS
+        strip_records = [json.loads(ln) for ln in clean_lines]
+        strip_records[1].pop("prev_hash", None)
+        strip_records[1].pop("entry_hash", None)
+        mem_path.write_text("".join(json.dumps(r) + "\n" for r in strip_records), encoding="utf-8")
+        res_strip = soul.verify_memory_chain(self.root)
+        self.assertFalse(res_strip["ok"])
+        self.assertIn(1, res_strip["broken_indices"])
+        self.assertIn(2, res_strip["broken_indices"])
+
+        # 5) Corrupted JSON line -> FAILS
+        mem_path.write_text(clean_lines[0] + "\n{not valid json\n", encoding="utf-8")
+        res_corrupt = soul.verify_memory_chain(self.root)
+        self.assertFalse(res_corrupt["ok"])
+        self.assertEqual(res_corrupt["broken_indices"], [1])
+
+        # 6) Missing root & symlink PROVEN_MEMORY.jsonl fail closed
+        with self.assertRaises(soul.SoulError) as ctx_miss:
+            soul.verify_memory_chain(self.base / "missing-chain-root")
+        self.assertEqual(ctx_miss.exception.code, "MISSING_ROOT")
+
+        (self.root / "LOGS" / "sym.jsonl").write_text("", encoding="utf-8")
+        mem_path.unlink()
+        mem_path.symlink_to(self.root / "LOGS" / "sym.jsonl")
+        with self.assertRaises(soul.SoulError) as ctx_sym:
+            soul.verify_memory_chain(self.root)
+        self.assertEqual(ctx_sym.exception.code, "UNSAFE_SYMLINK")
+
+    def test_hash_chain_legacy_unchained_compatibility(self) -> None:
+        mem_path = self.root / "PROVEN_MEMORY.jsonl"
+        legacy_entries = [
+            {
+                "id": "pm-leg-1",
+                "kind": "fact",
+                "claim": "Legacy unchained baseline measurement 10.0mm",
+                "evidence": "cmd:caliper exit=0 date=2026-12-01",
+                "verified_at": "2026-12-01T00:00:00Z",
+                "status": "active",
+                "superseded_by": None,
+                "tags": ["legacy"],
+            },
+            {
+                "id": "pm-leg-2",
+                "kind": "decision",
+                "claim": "Legacy unchained bus baudrate 1000000bps",
+                "evidence": "file:bus.md date=2026-12-02",
+                "verified_at": "2026-12-02T00:00:00Z",
+                "status": "active",
+                "superseded_by": None,
+                "tags": ["legacy", "bus"],
+            },
+        ]
+        mem_path.write_text("".join(json.dumps(r) + "\n" for r in legacy_entries), encoding="utf-8")
+
+        # Legacy-only file loads, queries, and verifies cleanly
+        self.assertEqual(len(soul.load_proven_memory(self.root)), 2)
+        q_leg = soul.query_memory(self.root, query="baudrate")
+        self.assertEqual([r["id"] for r in q_leg["results"]], ["pm-leg-2"])
+
+        leg_chain = soul.verify_memory_chain(self.root)
+        self.assertEqual(
+            leg_chain,
+            {
+                "ok": True,
+                "total_entries": 2,
+                "chained_entries": 0,
+                "legacy_entries": 2,
+                "broken_indices": [],
+                "head_hash": None,
+            },
+        )
+        self.assertEqual(self._run_verify_chain_cli(self.root).returncode, 0)
+
+        # Appending new entries starts a valid hash chain after the legacy prefix
+        c1 = soul.append_memory(
+            self.root,
+            mem_id="pm-new-1",
+            kind="fact",
+            claim="Chained calibrated measurement 10.02mm",
+            evidence="cmd:caliper exit=0 sha256:999999",
+            supersedes="pm-leg-1",
+        )
+        c2 = soul.append_memory(
+            self.root,
+            mem_id="pm-new-2",
+            kind="acceptance",
+            claim="Chained assembly tolerance check passed",
+            evidence="wo-20261230-009 bore 6.02mm sha256:888888",
+        )
+        self.assertEqual(c1["prev_hash"], "GENESIS")
+        self.assertEqual(c2["prev_hash"], c1["entry_hash"])
+
+        mixed_ok = soul.verify_memory_chain(self.root)
+        self.assertTrue(mixed_ok["ok"])
+        self.assertEqual(mixed_ok["total_entries"], 4)
+        self.assertEqual(mixed_ok["legacy_entries"], 2)
+        self.assertEqual(mixed_ok["chained_entries"], 2)
+        self.assertEqual(mixed_ok["broken_indices"], [])
+        self.assertEqual(mixed_ok["head_hash"], c2["entry_hash"])
+        self.assertEqual(self._run_verify_chain_cli(self.root).returncode, 0)
+
+        # Tampering with a chained entry in a mixed file is still caught!
+        mixed_records = [json.loads(ln) for ln in mem_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        mixed_records[2]["claim"] = "Chained calibrated measurement FORGED"
+        mem_path.write_text("".join(json.dumps(r) + "\n" for r in mixed_records), encoding="utf-8")
+        mixed_bad = soul.verify_memory_chain(self.root)
+        self.assertFalse(mixed_bad["ok"])
+        self.assertEqual(mixed_bad["legacy_entries"], 2)
+        self.assertEqual(mixed_bad["chained_entries"], 2)
+        self.assertEqual(mixed_bad["broken_indices"], [2])
+        self.assertNotEqual(self._run_verify_chain_cli(self.root).returncode, 0)
+
+    def test_bm25_tfidf_recency_decay_and_kind_boost_ranking(self) -> None:
+        # 1) Rare IDF discrimination: common term across 6 docs vs rare term in 1 doc
+        for i in range(6):
+            soul.append_memory(
+                self.root,
+                mem_id=f"pm-common-{i}",
+                kind="fact",
+                claim=(
+                    f"Fabricator station {i} fabricator fabricator telemetry nominal check"
+                    if i == 0
+                    else f"Fabricator station {i} routine idle telemetry log"
+                ),
+                evidence=f"file:station_{i}.log exit=0 date=2026-12-27",
+                verified_at="2026-12-27T10:00:00Z",
+            )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-rare-extruder",
+            kind="fact",
+            claim="Extruder gear backlash calibrated to 0.03mm",
+            evidence="cmd:extruder_check exit=0 sha256:123456",
+            verified_at="2026-12-27T10:00:00Z",
+        )
+        q_idf = soul.query_memory(self.root, query="fabricator extruder")
+        self.assertEqual(q_idf["results"][0]["id"], "pm-rare-extruder")
+        self.assertGreater(q_idf["results"][0]["score"], q_idf["results"][1]["score"])
+
+        # 2) Length normalization & TF saturation: concise focused doc beats bloated doc
+        soul.append_memory(
+            self.root,
+            mem_id="pm-short-tc",
+            kind="fact",
+            claim="Thermocouple drift 0.1C",
+            evidence="cmd:tc exit=0 date=2026-12-27",
+            verified_at="2026-12-27T10:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-long-tc",
+            kind="fact",
+            claim=(
+                "During extended overnight bench diagnostics across multiple auxiliary chassis panels "
+                "and unrelated stepper wiring harnesses we incidentally noted a thermocouple reading"
+            ),
+            evidence="file:overnight_bench_long.log exit=0 date=2026-12-27",
+            verified_at="2026-12-27T10:00:00Z",
+        )
+        q_len = soul.query_memory(self.root, query="thermocouple")
+        self.assertEqual([r["id"] for r in q_len["results"][:2]], ["pm-short-tc", "pm-long-tc"])
+
+        # 3) Exponential recency decay: fresher identical-relevance memory outranks older memory
+        soul.append_memory(
+            self.root,
+            mem_id="pm-rec-old",
+            kind="fact",
+            claim="Encoder zeroing offset 14 ticks",
+            evidence="cmd:enc exit=0 date=2026-08-01",
+            verified_at="2026-08-01T00:00:00Z",
+        )
+        soul.append_memory(
+            self.root,
+            mem_id="pm-rec-new",
+            kind="fact",
+            claim="Encoder zeroing offset 15 ticks",
+            evidence="cmd:enc exit=0 date=2026-12-27",
+            verified_at="2026-12-27T10:00:00Z",
+        )
+        q_rec = soul.query_memory(self.root, query="encoder zeroing offset")
+        self.assertEqual([r["id"] for r in q_rec["results"][:2]], ["pm-rec-new", "pm-rec-old"])
+        self.assertGreater(q_rec["results"][0]["score"], q_rec["results"][1]["score"])
+
+        # 4) Kind boost: constraint > pitfall > fact for equal timestamp & content match
+        for mid, kind in (("pm-kb-fact", "fact"), ("pm-kb-pit", "pitfall"), ("pm-kb-con", "constraint")):
+            soul.append_memory(
+                self.root,
+                mem_id=mid,
+                kind=kind,
+                claim="Torque limiter threshold set at 2.1Nm",
+                evidence="cmd:torque_bench exit=0 date=2026-12-27",
+                verified_at="2026-12-27T10:00:00Z",
+            )
+        q_kind = soul.query_memory(self.root, query="torque limiter threshold")
+        self.assertEqual([r["id"] for r in q_kind["results"][:3]], ["pm-kb-con", "pm-kb-pit", "pm-kb-fact"])
+
+        # 5) Exact return schema preserved & deterministic across repeated calls
+        q_repeat = soul.query_memory(self.root, query="torque limiter threshold")
+        self.assertEqual(q_kind, q_repeat)
+        self.assertEqual(
+            set(q_kind.keys()),
+            {"total_active", "matched", "query", "tags", "kind", "include_superseded", "limit", "results"},
+        )
+        self.assertEqual(
+            set(q_kind["results"][0].keys()),
+            {
+                "id",
+                "kind",
+                "claim",
+                "evidence",
+                "verified_at",
+                "status",
+                "superseded_by",
+                "tags",
+                "score",
+                "matched_tokens",
+                "matched_tags",
+            },
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
