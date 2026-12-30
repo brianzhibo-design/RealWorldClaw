@@ -41,6 +41,9 @@ export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
 export const RWC_FAB_CREDENTIALS_PATH = '/rwc/fab/credentials'
 export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
 export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
+export const RWC_ROUTER_PROVIDERS_PATH = '/rwc/router/providers'
+export const RWC_ROUTER_ROUTE_PATH = '/rwc/router/route'
+export const RWC_ROUTER_CREDENTIALS_PATH = '/rwc/router/credentials'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
 export const RWC_PRINTER_COMMAND_PATH = '/rwc/printer/command'
 export const RWC_PRINTER_SLICE_PATH = '/rwc/printer/slice'
@@ -336,6 +339,34 @@ function resolveNode0PcbCompilerScript(config) {
   }
   return ''
 }
+
+function resolveRealWorldRouterScript(config) {
+  const soulScript = resolveSoulScript(config)
+  const candidates = []
+  if (soulScript) {
+    candidates.push(path.resolve(path.dirname(soulScript), '../realworld-router/router.py'))
+  }
+  candidates.push(path.resolve(process.cwd(), 'software/realworld-router/router.py'))
+  candidates.push(path.resolve(PLUGIN_LIB_DIR, '../../../../software/realworld-router/router.py'))
+  for (const c of candidates) {
+    if (existsSync(c)) return c
+  }
+  return ''
+}
+
+const ROUTER_ALLOWED_CRED_FIELDS = Object.freeze([
+  ['mouser_api_key', 'MOUSER_API_KEY'],
+  ['digikey_client_id', 'DIGIKEY_CLIENT_ID'],
+  ['digikey_client_secret', 'DIGIKEY_CLIENT_SECRET'],
+  ['nexar_client_id', 'NEXAR_CLIENT_ID'],
+  ['nexar_client_secret', 'NEXAR_CLIENT_SECRET'],
+  ['lcsc_app_key', 'LCSC_APP_KEY'],
+  ['lcsc_app_secret', 'LCSC_APP_SECRET'],
+  ['pcbway_api_key', 'PCBWAY_API_KEY'],
+  ['macrofab_api_key', 'MACROFAB_API_KEY'],
+  ['craftcloud_api_key', 'CRAFTCLOUD_API_KEY'],
+  ['xometry_api_key', 'XOMETRY_API_KEY'],
+])
 
 const ALLOWED_ORDER_PACK_FILES = Object.freeze({
   'gerbers_jlc.zip': { contentType: 'application/zip', attachment: true },
@@ -4543,6 +4574,189 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: GET ${RWC_FAB_ORDER_PACK_FILE_PATH}`,
+    )
+
+    // Owner-only: RealWorld Router (15 global & local hardware service providers + multi-provider smart routing).
+    const routerScript = resolveRealWorldRouterScript(config)
+    const routerEnvPath = (typeof config?.routerEnvPath === 'string' && config.routerEnvPath.trim())
+      ? config.routerEnvPath.trim()
+      : (process.env.RWC_ROUTER_ENV_PATH || path.join(os.homedir(), '.rwc-router.env'))
+
+    const routerSubprocessEnv = () => ({
+      ...process.env,
+      RWC_ROUTER_ENV_PATH: routerEnvPath,
+      RWC_FAB_ENV_PATH: fabEnvPath,
+      RWC_RUNTIME_DIR: runtimeDir,
+    })
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_PROVIDERS_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            if (!routerScript || !existsSync(routerScript)) {
+              sendJson(res, 503, { ok: false, code: 'router-unavailable', message: 'realworld-router not found on host' }, isHead)
+              return
+            }
+            try {
+              const out = execFileSync('python3', ['-B', routerScript, 'providers'], {
+                encoding: 'utf8',
+                timeout: 10000,
+                maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                env: routerSubprocessEnv(),
+                stdio: ['ignore', 'pipe', 'pipe'],
+              }).trim()
+              const payload = safeParseJson(out)
+              if (!payload || payload.ok !== true) {
+                sendJson(res, 500, { ok: false, code: 'router-error', message: 'invalid provider catalog output' }, isHead)
+                return
+              }
+              sendJson(res, 200, sanitizeDeep(payload), isHead)
+            } catch {
+              sendJson(res, 500, { ok: false, code: 'router-error', message: 'unable to query RealWorld Router providers' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_ROUTER_PROVIDERS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_ROUTE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            if (!routerScript || !existsSync(routerScript)) {
+              sendJson(res, 503, { ok: false, code: 'router-unavailable', message: 'realworld-router not found on host' })
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const strat = typeof body.strategy === 'string' && body.strategy.trim() ? body.strategy.trim().toLowerCase() : 'balanced'
+              if (!['balanced', 'cheapest', 'fastest', 'local_first'].includes(strat)) {
+                throw new HttpRequestError(400, 'invalid-strategy', 'strategy must be balanced, cheapest, fastest, or local_first')
+              }
+              const out = execFileSync(
+                'python3',
+                ['-B', routerScript, 'route', '--strategy', strat, '--json', JSON.stringify(body)],
+                {
+                  encoding: 'utf8',
+                  timeout: 15000,
+                  maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+                  env: routerSubprocessEnv(),
+                  stdio: ['ignore', 'pipe', 'pipe'],
+                },
+              ).trim()
+              const payload = safeParseJson(out)
+              if (!payload) {
+                throw new HttpRequestError(500, 'router-error', 'RealWorld Router returned invalid JSON')
+              }
+              sendJson(res, payload.code === 'SAFETY_POLICY_BLOCKED' ? 400 : 200, sanitizeDeep(payload))
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'router-error', message: 'RealWorld Router failed to route request' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_ROUTER_ROUTE_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_CREDENTIALS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            if (peer?.principal?.kind !== 'owner') {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            const readState = () => {
+              const merged = { ...readEnvFileSafe(fabEnvPath), ...readEnvFileSafe(routerEnvPath) }
+              const has = (k) => Boolean((process.env[k] || merged[k] || '').trim())
+              const providers = {
+                mouser: has('MOUSER_API_KEY'),
+                digikey: has('DIGIKEY_CLIENT_ID') && has('DIGIKEY_CLIENT_SECRET'),
+                nexar_octopart: has('NEXAR_CLIENT_ID') && has('NEXAR_CLIENT_SECRET'),
+                lcsc: has('LCSC_APP_KEY') && has('LCSC_APP_SECRET'),
+                pcbway: has('PCBWAY_API_KEY'),
+                macrofab: has('MACROFAB_API_KEY'),
+                craftcloud: has('CRAFTCLOUD_API_KEY'),
+                xometry: has('XOMETRY_API_KEY'),
+              }
+              const liveCount = Object.values(providers).filter(Boolean).length
+              return { ok: true, live_providers_configured: liveCount, providers }
+            }
+            if (req.method === 'GET' || isHead) {
+              sendJson(res, 200, readState(), isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              if (body.action === 'clear') {
+                const clr = {}
+                for (const [, envKey] of ROUTER_ALLOWED_CRED_FIELDS) clr[envKey] = null
+                writeEnvFileAtomic(routerEnvPath, clr)
+                sendJson(res, 200, readState())
+                return
+              }
+              const patch = {}
+              for (const [field, envKey] of ROUTER_ALLOWED_CRED_FIELDS) {
+                if (typeof body[field] === 'string' && body[field].trim()) {
+                  const val = body[field].trim()
+                  if (/[\r\n\0\s]/.test(val) || val.length > 512) {
+                    throw new HttpRequestError(400, 'invalid-credential', `${field} must be a single-line token`)
+                  }
+                  patch[envKey] = val
+                }
+              }
+              if (Object.keys(patch).length === 0) {
+                throw new HttpRequestError(400, 'missing-credentials', 'Provide at least one RealWorld Router provider API key')
+              }
+              writeEnvFileAtomic(routerEnvPath, patch)
+              sendJson(res, 200, readState())
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'router-cred-failed', message: 'unable to save RealWorld Router credentials' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_ROUTER_CREDENTIALS_PATH}`,
     )
 
     // Override browser tab favicon & PWA manifest before static frontend fallback.

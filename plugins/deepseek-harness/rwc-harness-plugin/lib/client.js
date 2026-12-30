@@ -21,6 +21,9 @@ window.__ModuleLoader__.load({
     const RWC_FAB_CREDENTIALS_ROUTE = "rwc/fab/credentials";
     const RWC_FAB_ORDER_PACK_ROUTE = "rwc/fab/order-pack";
     const RWC_FAB_ORDER_PACK_FILE_ROUTE = "rwc/fab/order-pack/file";
+    const RWC_ROUTER_PROVIDERS_ROUTE = "rwc/router/providers";
+    const RWC_ROUTER_ROUTE_ROUTE = "rwc/router/route";
+    const RWC_ROUTER_CREDENTIALS_ROUTE = "rwc/router/credentials";
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
     const RWC_PRINTER_COMMAND_ROUTE = "rwc/printer/command";
     const RWC_PRINTER_SLICE_ROUTE = "rwc/printer/slice";
@@ -3957,6 +3960,67 @@ window.__ModuleLoader__.load({
       );
     }
 
+    const ROUTER_JOB_PRESETS = [
+      {
+        id: "route_pcb_smt",
+        labelZh: "路由比价：Node-0 PCB+SMT (5片)",
+        labelEn: "Route: Node-0 PCB+SMT (5pcs)",
+        payload: {
+          process: "pcb_smt",
+          layers: 2,
+          width_mm: 54,
+          height_mm: 38,
+          quantity: 5,
+          destination_country: "US",
+          bom: [
+            { designator: "U1", comment: "ESP32-S3", lcsc_part: "C2913202" },
+            { designator: "U2", comment: "INA219", lcsc_part: "C87469" },
+            { designator: "U3", comment: "AS5600", lcsc_part: "C131797" },
+            { designator: "U4", comment: "CH224K", lcsc_part: "C970725" },
+          ],
+        },
+      },
+      {
+        id: "route_3dp_fdm",
+        labelZh: "路由比价：Node-0 外壳 (FDM)",
+        labelEn: "Route: Node-0 Shell (FDM)",
+        payload: {
+          process: "3dp_fdm",
+          dimensions_mm: [64, 46, 28],
+          material: "PLA",
+          estimated_mass_g: 24.5,
+          quantity: 1,
+          destination_country: "US",
+        },
+      },
+      {
+        id: "route_cnc_alu",
+        labelZh: "路由比价：6061 铝合金 CNC",
+        labelEn: "Route: 6061 Aluminum CNC",
+        payload: {
+          process: "cnc_alu",
+          dimensions_mm: [64, 46, 28],
+          material: "6061-T6",
+          quantity: 2,
+          destination_country: "US",
+        },
+      },
+      {
+        id: "route_parts_bom",
+        labelZh: "路由比价：Node-0 芯片 BOM",
+        labelEn: "Route: Node-0 IC BOM",
+        payload: {
+          process: "parts_bom",
+          destination_country: "US",
+          parts: [
+            { mpn: "ESP32-S3-WROOM-1-N16R8", quantity: 2, has_rf: true, hs_code: "8542.31" },
+            { mpn: "INA219AIDCNR", quantity: 2, hs_code: "8542.39" },
+            { mpn: "AS5600-ASOM", quantity: 2, hs_code: "8542.39" },
+          ],
+        },
+      },
+    ];
+
     const FAB_WORKBENCH_PRESETS = [
       {
         id: "node0_pcb",
@@ -4046,6 +4110,13 @@ window.__ModuleLoader__.load({
       const [dkSecInput, setDkSecInput] = react.useState("");
       const [credBusy, setCredBusy] = react.useState(false);
       const [credMsg, setCredMsg] = react.useState(null);
+      const [routerProviders, setRouterProviders] = react.useState([]);
+      const [routerStrategy, setRouterStrategy] = react.useState("balanced");
+      const [routerBusy, setRouterBusy] = react.useState(null);
+      const [routerRes, setRouterRes] = react.useState(null);
+      const [routerErr, setRouterErr] = react.useState(null);
+      const [routerCredInputs, setRouterCredInputs] = react.useState({});
+      const [routerCredStatus, setRouterCredStatus] = react.useState({ live_providers_configured: 0, providers: {} });
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -4067,7 +4138,36 @@ window.__ModuleLoader__.load({
             if (data && data.ok) setCredState(data);
           })
           .catch(() => {});
+
+        fetch(RWC_ROUTER_PROVIDERS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.ok && Array.isArray(data.providers)) {
+              setRouterProviders(data.providers);
+            }
+          })
+          .catch(() => {});
+
+        fetch(RWC_ROUTER_CREDENTIALS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => r.json())
+          .then(data => {
+            if (data && data.ok) setRouterCredStatus(data);
+          })
+          .catch(() => {});
       }, []);
+
+      async function runRouterPreset(preset) {
+        setRouterBusy(preset.id);
+        setRouterErr(null);
+        try {
+          const res = await postJsonAction(RWC_ROUTER_ROUTE_ROUTE, Object.assign({}, preset.payload, { strategy: routerStrategy }));
+          setRouterRes({ label: t(preset.labelZh, preset.labelEn), data: res });
+        } catch (err) {
+          setRouterErr(err && err.message ? String(err.message) : "Routing failed");
+        } finally {
+          setRouterBusy(null);
+        }
+      }
 
       async function saveFabCredentials(e) {
         if (e && e.preventDefault) e.preventDefault();
@@ -4078,13 +4178,26 @@ window.__ModuleLoader__.load({
           if (mouserKeyInput.trim()) payload.mouser_api_key = mouserKeyInput.trim();
           if (dkIdInput.trim()) payload.digikey_client_id = dkIdInput.trim();
           if (dkSecInput.trim()) payload.digikey_client_secret = dkSecInput.trim();
-          const res = await postJsonAction(RWC_FAB_CREDENTIALS_ROUTE, payload);
-          setCredState(res);
+          for (const [k, v] of Object.entries(routerCredInputs)) {
+            if (typeof v === "string" && v.trim()) payload[k] = v.trim();
+          }
+          const res = await postJsonAction(RWC_ROUTER_CREDENTIALS_ROUTE, payload);
+          setRouterCredStatus(res);
+          if (payload.mouser_api_key || payload.digikey_client_id || payload.digikey_client_secret) {
+            const fabRes = await postJsonAction(RWC_FAB_CREDENTIALS_ROUTE, {
+              mouser_api_key: payload.mouser_api_key,
+              digikey_client_id: payload.digikey_client_id,
+              digikey_client_secret: payload.digikey_client_secret,
+            }).catch(() => null);
+            if (fabRes && fabRes.ok) setCredState(fabRes);
+          }
           setMouserKeyInput("");
           setDkIdInput("");
           setDkSecInput("");
-          setCredMsg(t("已加密写入 ~/.rwc-fab.env (0600)，现在可直接点「实时查价」", "Saved to ~/.rwc-fab.env (0600). Live pricing is ready."));
+          setRouterCredInputs({});
+          setCredMsg(t("已加密写入 ~/.rwc-router.env (0600)，所有已配 Key 的服务商已切换为实时 API。", "Saved to ~/.rwc-router.env (0600). Keyed providers are now live."));
           setCredOpen(false);
+          loadEdgeAndAdapters();
         } catch (err) {
           setCredMsg(err && err.message ? String(err.message) : "Save failed");
         } finally {
@@ -4096,9 +4209,11 @@ window.__ModuleLoader__.load({
         setCredBusy(true);
         setCredMsg(null);
         try {
+          await postJsonAction(RWC_ROUTER_CREDENTIALS_ROUTE, { action: "clear" });
           const res = await postJsonAction(RWC_FAB_CREDENTIALS_ROUTE, { action: "clear" });
           setCredState(res);
-          setCredMsg(t("已清除本地元器件 API Key", "Cleared local parts API keys."));
+          setCredMsg(t("已清除本地 RealWorld Router API Key", "Cleared local RealWorld Router API keys."));
+          loadEdgeAndAdapters();
         } catch (err) {
           setCredMsg(err && err.message ? String(err.message) : "Clear failed");
         } finally {
@@ -4143,8 +4258,8 @@ window.__ModuleLoader__.load({
       return h(
         SectionCard,
         {
-          eyebrow: t("跨网遥测与制造路由", "CROSS-LAN TELEMETRY & RWC FAB MESH"),
-          title: t("边缘中继与制造路由工作台", "Edge UNS Relay & Fab Router Workbench"),
+          eyebrow: t("REALWORLD ROUTER · 15 家全球硬件服务商", "REALWORLD ROUTER · 15 HARDWARE PROVIDERS"),
+          title: t("RealWorld Router 制造路由与边缘中继", "RealWorld Router & Edge UNS Workbench"),
           compact,
           right: h(
             "div",
@@ -4233,6 +4348,175 @@ window.__ModuleLoader__.load({
             border: edgeSnap ? (edgeSnap.any_stale ? PALETTE.amberBorder : PALETTE.greenBorder) : PALETTE.border,
           })
         ),
+
+        // RealWorld Router 15-provider multi-vendor comparison & smart routing engine
+        routerProviders.length > 0 &&
+          h(
+            "div",
+            {
+              "data-rwc-router-panel": "true",
+              style: {
+                background: PALETTE.well,
+                border: `1px solid ${PALETTE.border}`,
+                borderRadius: "8px",
+                padding: "10px 12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              },
+            },
+            h(
+              "div",
+              { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h(
+                "span",
+                { style: { fontFamily: SANS, fontSize: "12px", fontWeight: 700, color: PALETTE.ink } },
+                t(
+                  `RealWorld Router · 已接入 ${routerProviders.length} 家硬件服务商（实时 Key: ${routerCredStatus.live_providers_configured || 0}/8）`,
+                  `RealWorld Router · ${routerProviders.length} Providers (${routerCredStatus.live_providers_configured || 0}/8 Live API Keys)`
+                )
+              ),
+              h(
+                "div",
+                { style: { display: "inline-flex", gap: "4px", flexWrap: "wrap" } },
+                ...[
+                  ["balanced", t("综合最优", "Balanced")],
+                  ["cheapest", t("最低总价", "Cheapest")],
+                  ["fastest", t("最快交付", "Fastest")],
+                  ["local_first", t("本地优先", "Local First")],
+                ].map(([sKey, sLbl]) =>
+                  h(
+                    "button",
+                    {
+                      key: sKey,
+                      type: "button",
+                      "data-rwc-router-strategy": sKey,
+                      onClick: () => setRouterStrategy(sKey),
+                      style: {
+                        padding: "2px 7px",
+                        borderRadius: "4px",
+                        border: `1px solid ${routerStrategy === sKey ? PALETTE.orangeBorder : PALETTE.border}`,
+                        background: routerStrategy === sKey ? PALETTE.orangeBg : PALETTE.surface,
+                        color: routerStrategy === sKey ? PALETTE.ink : PALETTE.inkMuted,
+                        fontFamily: SANS,
+                        fontSize: "10px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      },
+                    },
+                    sLbl
+                  )
+                )
+              )
+            ),
+            h(
+              "div",
+              { style: { display: "flex", flexWrap: "wrap", gap: "5px" } },
+              ...routerProviders.map(p =>
+                h(Pill, {
+                  key: p.id,
+                  text: `${p.id} · ${p.region}${p.live_ready ? " ●" : ""}`,
+                  color: p.live_ready ? PALETTE.green : PALETTE.inkSecondary,
+                  bg: p.live_ready ? PALETTE.greenBg : PALETTE.surface,
+                  border: p.live_ready ? PALETTE.greenBorder : PALETTE.borderSoft,
+                })
+              )
+            ),
+            h(
+              "div",
+              { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+              ...ROUTER_JOB_PRESETS.map(preset =>
+                h(
+                  "button",
+                  {
+                    key: preset.id,
+                    type: "button",
+                    disabled: routerBusy !== null,
+                    "data-rwc-router-preset": preset.id,
+                    onClick: () => { void runRouterPreset(preset); },
+                    style: {
+                      padding: "5px 9px",
+                      borderRadius: "5px",
+                      border: `1px solid ${PALETTE.orangeBorder}`,
+                      background: routerBusy === preset.id ? PALETTE.orange : PALETTE.orangeBg,
+                      color: PALETTE.ink,
+                      fontFamily: SANS,
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      cursor: routerBusy !== null ? "wait" : "pointer",
+                    },
+                  },
+                  routerBusy === preset.id ? t("路由比价中...", "Routing...") : t(preset.labelZh, preset.labelEn)
+                )
+              )
+            ),
+            routerErr &&
+              h("div", { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.red } }, routerErr),
+            routerRes && routerRes.data &&
+              h(
+                "div",
+                {
+                  "data-rwc-router-result": routerRes.data.process,
+                  style: {
+                    background: PALETTE.canvas,
+                    border: `1px solid ${PALETTE.greenBorder}`,
+                    borderRadius: "7px",
+                    padding: "8px 10px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "5px",
+                  },
+                },
+                h(
+                  "div",
+                  { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "11.5px", fontWeight: 700, color: PALETTE.green } },
+                  h("span", null, `✓ ${routerRes.label} (${routerRes.data.strategy})`),
+                  routerRes.data.selected &&
+                    h(
+                      "span",
+                      { style: { fontFamily: MONO, color: PALETTE.orangeGlow } },
+                      `${t("推荐", "TOP")}: ${routerRes.data.selected.provider_id} · $${routerRes.data.selected.estimated_landed_usd} · ${routerRes.data.selected.total_lead_days}d`
+                    )
+                ),
+                ...(routerRes.data.ranked_candidates || []).map((cand, idx) =>
+                  h(
+                    "div",
+                    {
+                      key: cand.provider_id,
+                      style: {
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                        padding: "5px 7px",
+                        borderRadius: "5px",
+                        background: idx === 0 ? "rgba(34,197,94,0.08)" : PALETTE.well,
+                        border: `1px solid ${idx === 0 ? PALETTE.greenBorder : PALETTE.borderSoft}`,
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                      },
+                    },
+                    h(
+                      "span",
+                      { style: { color: PALETTE.ink, fontWeight: idx === 0 ? 700 : 500 } },
+                      `#${idx + 1} ${cand.display_name} [${cand.region}]`
+                    ),
+                    h(
+                      "span",
+                      { style: { color: PALETTE.inkSecondary } },
+                      `$${cand.estimated_landed_usd} ($${cand.subtotal_usd}+$${cand.shipping_usd}) · ${cand.total_lead_days}d · ${cand.quote_source === "live_api" ? "LIVE" : cand.quote_source === "local_edge" ? "LOCAL" : "EST"} · ${cand.route_score}pts`
+                    )
+                  )
+                ),
+                Array.isArray(routerRes.data.skipped_candidates) && routerRes.data.skipped_candidates.length > 0 &&
+                  h(
+                    "div",
+                    { style: { fontFamily: MONO, fontSize: "9.5px", color: PALETTE.inkMuted } },
+                    `${t("自动跳过/熔断", "SKIPPED")}: ${routerRes.data.skipped_candidates.map(s => `${s.provider_id} (${(s.dfm_issues && s.dfm_issues[0]) || s.reason})`).join(" · ")}`
+                  )
+              )
+          ),
 
         // 5-mode execution adapters grid
         adapters.length > 0 &&
@@ -4414,6 +4698,29 @@ window.__ModuleLoader__.load({
                 onChange: e => setDkSecInput(e.target.value),
                 style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
               })
+            ),
+            h(
+              "div",
+              { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" } },
+              ...[
+                ["nexar_client_id", "NEXAR_CLIENT_ID (Octopart)"],
+                ["nexar_client_secret", "NEXAR_CLIENT_SECRET"],
+                ["pcbway_api_key", "PCBWAY_API_KEY"],
+                ["macrofab_api_key", "MACROFAB_API_KEY"],
+                ["craftcloud_api_key", "CRAFTCLOUD_API_KEY"],
+                ["xometry_api_key", "XOMETRY_API_KEY"],
+                ["lcsc_app_key", "LCSC_APP_KEY"],
+                ["lcsc_app_secret", "LCSC_APP_SECRET"],
+              ].map(([field, ph]) =>
+                h("input", {
+                  key: field,
+                  type: "password",
+                  placeholder: ph,
+                  value: routerCredInputs[field] || "",
+                  onChange: e => setRouterCredInputs(prev => Object.assign({}, prev, { [field]: e.target.value })),
+                  style: { padding: "6px 9px", borderRadius: "5px", border: `1px solid ${PALETTE.border}`, background: PALETTE.canvas, color: PALETTE.ink, fontFamily: MONO, fontSize: "11px" },
+                })
+              )
             ),
             h(
               "div",
