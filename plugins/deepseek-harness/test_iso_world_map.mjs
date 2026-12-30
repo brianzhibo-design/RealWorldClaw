@@ -407,37 +407,72 @@ jlcHubEntry.node.props.onClick({ stopPropagation() {} });
 assert.equal(clickedHub.providerId, "jlcpcb");
 assert.equal(clickedPreset, "route_pcb_smt");
 
-// 6d. LOD 3 (Micro, zoom = 1.95 on Asia CN) WITH real isoChars AND WITHOUT isoChars (fallback)
-const microWithCharsTree = api.renderWorldMapSvg(mockH, {
+// 6d. LOD 3 (Micro, zoom = 1.95 on Asia CN, US & EU) WITH real isoChars AND WITHOUT isoChars (fallback)
+const microCnTree = api.renderWorldMapSvg(mockH, {
   viewport: api.WORLD_REGIONS.cn,
   routerRes: cncFailoverRouterRes,
   assemblyRes: assemblyResFixture,
   isoChars: isoCharsApi,
   lang: "zh",
 });
-const microWithCharsInfo = assertValidSvgTree(microWithCharsTree, "LOD3-micro-with-isoChars");
-assert.equal(microWithCharsInfo.dataAttrs["data-rwc-map-lod"], "micro");
-assert.ok(
-  (microWithCharsInfo.attrMatches["data-rwc-map-builder"] || []).length >= 6,
-  "LOD3 must render articulated 2.5D little builders on hubs"
+const microCnInfo = assertValidSvgTree(microCnTree, "LOD3-micro-cn-with-isoChars");
+assert.equal(microCnInfo.dataAttrs["data-rwc-map-lod"], "micro");
+assert.equal(
+  (microCnInfo.attrMatches["data-rwc-map-builder"] || []).length,
+  4,
+  "LOD3 CN focus must render all 4 in-viewport Asian builders (spark, machinist, printer_bot, courier_metro)"
 );
 assert.ok(
-  microWithCharsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "spark:jlcpcb"),
-  "LOD3 must place spark builder on Shenzhen PCB hub"
+  microCnInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "spark:jlcpcb"),
+  "LOD3 CN must place spark builder on Shenzhen PCB hub"
 );
 assert.ok(
-  microWithCharsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "printer_bot:bambu_local"),
-  "LOD3 must place printer_bot on Local Edge Bench"
+  microCnInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "machinist:jlc3dp_cnc"),
+  "LOD3 CN must place machinist builder on JLC-CNC"
 );
 assert.ok(
-  microWithCharsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "courier_metro:cn_consolidation_hub"),
-  "LOD3 must place courier_metro on cn_consolidation_hub"
+  microCnInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "printer_bot:bambu_local"),
+  "LOD3 CN must place printer_bot on Local Edge Bench"
 );
 assert.ok(
-  microWithCharsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "machinist:sendcutsend"),
-  "LOD3 must place alert machinist on skipped sendcutsend"
+  microCnInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "courier_metro:cn_consolidation_hub"),
+  "LOD3 CN must place courier_metro on cn_consolidation_hub"
 );
-assert.equal(microWithCharsInfo.dataAttrs["data-rwc-builder-alert"], "true", "Skipped sendcutsend machinist must display alert sign");
+
+// Verify US micro focus renders alert machinist on skipped sendcutsend + courier on human_dispatch
+const microUsTree = api.renderWorldMapSvg(mockH, {
+  viewport: api.WORLD_REGIONS.us,
+  routerRes: cncFailoverRouterRes,
+  isoChars: isoCharsApi,
+  lang: "en",
+});
+const microUsInfo = assertValidSvgTree(microUsTree, "LOD3-micro-us-with-isoChars");
+assert.ok(
+  microUsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "machinist:sendcutsend"),
+  "LOD3 US must place alert machinist on skipped sendcutsend"
+);
+assert.ok(
+  microUsInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "courier_metro:human_dispatch"),
+  "LOD3 US must place courier_metro on human_dispatch"
+);
+assert.equal(microUsInfo.dataAttrs["data-rwc-builder-alert"], "true", "Skipped sendcutsend machinist must display alert sign");
+
+// Verify EU micro focus renders craftcloud machinist and culls right-edge peeking printer_bot
+const microEuTree = api.renderWorldMapSvg(mockH, {
+  viewport: api.WORLD_REGIONS.eu,
+  routerRes: cncFailoverRouterRes,
+  isoChars: isoCharsApi,
+  lang: "zh",
+});
+const microEuInfo = assertValidSvgTree(microEuTree, "LOD3-micro-eu-with-isoChars");
+assert.ok(
+  microEuInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "machinist:craftcloud"),
+  "LOD3 EU must place machinist on craftcloud"
+);
+assert.ok(
+  !microEuInfo.attrMatches["data-rwc-map-builder"].some(e => e.value === "printer_bot:bambu_local"),
+  "LOD3 EU must cull right-border straddling printer_bot"
+);
 
 // Graceful fallback when isoChars is omitted
 const microFallbackTree = api.renderWorldMapSvg(mockH, {
@@ -458,12 +493,14 @@ const overlapScenarios = [
   { name: "global-en-idle", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "en" },
   { name: "global-zh-cnc+asm", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "zh", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture },
   { name: "global-en-cnc+asm", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "en", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture },
-  { name: "regional-1.15-zh", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "zh" },
-  { name: "regional-1.15-en", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "en" },
-  { name: "regional-1.4-zh", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "zh" },
-  { name: "regional-1.4-en", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "en" },
-  { name: "micro-1.95-zh", viewport: api.WORLD_REGIONS.cn, lang: "zh" },
-  { name: "micro-1.95-en", viewport: api.WORLD_REGIONS.us, lang: "en" },
+  { name: "regional-1.15-zh-all", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "zh", includeOffscreen: true },
+  { name: "regional-1.15-en-all", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "en", includeOffscreen: true },
+  { name: "regional-1.4-zh-all", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "zh", includeOffscreen: true },
+  { name: "regional-1.4-en-all", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "en", includeOffscreen: true },
+  { name: "micro-cn-zh", viewport: api.WORLD_REGIONS.cn, lang: "zh" },
+  { name: "micro-eu-zh", viewport: api.WORLD_REGIONS.eu, lang: "zh" },
+  { name: "micro-us-zh", viewport: api.WORLD_REGIONS.us, lang: "zh" },
+  { name: "micro-us-en", viewport: api.WORLD_REGIONS.us, lang: "en" },
 ];
 
 for (const sc of overlapScenarios) {
@@ -473,6 +510,58 @@ for (const sc of overlapScenarios) {
     0,
     `${sc.name}: expected 0 label AABB overlaps, found ${JSON.stringify(report.overlaps, null, 2)}`
   );
+}
+
+// -----------------------------------------------------------------------------
+// 7b. Verify Viewport-Boundary Guard: ZERO Provider Pills Straddle SVG Borders!
+// -----------------------------------------------------------------------------
+
+const regionFocusExpectations = [
+  { region: "cn", expected: ["jlcpcb", "pcbway", "jlc3dp_cnc", "lcsc", "cn_consolidation_hub", "bambu_local"], forbidden: ["craftcloud"] },
+  { region: "eu", expected: ["craftcloud", "nexar_octopart"], forbidden: ["digikey", "jlcpcb"] },
+  { region: "us", expected: ["oshpark", "digikey", "xometry", "sendcutsend", "mouser", "human_dispatch", "macrofab"], forbidden: ["nexar_octopart"] },
+];
+
+for (const spec of regionFocusExpectations) {
+  const vp = api.WORLD_REGIONS[spec.region];
+  for (const lang of ["zh", "en"]) {
+    const tree = api.renderWorldMapSvg(mockH, {
+      viewport: vp,
+      routerRes: cncFailoverRouterRes,
+      assemblyRes: assemblyResFixture,
+      isoChars: isoCharsApi,
+      lang,
+    });
+    const info = assertValidSvgTree(tree, `edge-guard:${spec.region}:${lang}`);
+    const renderedPillIds = (info.attrMatches["data-rwc-map-provider-label"] || []).map(e => e.value);
+
+    // Every focused region's providers must render cleanly
+    for (const pid of spec.expected) {
+      assert.ok(
+        renderedPillIds.includes(pid),
+        `${spec.region}/${lang}: focused provider pill "${pid}" should be visible`
+      );
+    }
+    // Off-screen / straddling neighbor-continent pills must be suppressed (zero border slicing)
+    for (const pid of spec.forbidden) {
+      assert.ok(
+        !renderedPillIds.includes(pid),
+        `${spec.region}/${lang}: straddling pill "${pid}" must be suppressed at viewport border`
+      );
+    }
+    // Every actually rendered provider pill rect must sit strictly inside [6, 854] x [6, 404] in screen space
+    for (const entry of info.attrMatches["data-rwc-map-provider-label"] || []) {
+      const rectNode = (entry.node.children || []).find(c => c && c.tag === "rect");
+      assert.ok(rectNode, `${spec.region}/${lang}: pill "${entry.value}" missing <rect>`);
+      const { x, y, width, height } = rectNode.props;
+      const [sx1, sy1] = api.worldToScreen(vp, x, y);
+      const [sx2, sy2] = api.worldToScreen(vp, x + width, y + height);
+      assert.ok(
+        sx1 >= 6 && sx2 <= 854 && sy1 >= 6 && sy2 <= 404,
+        `${spec.region}/${lang}: pill "${entry.value}" screen bounds [${sx1},${sy1},${sx2},${sy2}] clip SVG border!`
+      );
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------

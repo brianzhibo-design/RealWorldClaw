@@ -581,8 +581,8 @@
         shortZh: "亚太 CN",
         shortEn: "Asia CN",
         zoom: 1.95,
-        focusX: 698,
-        focusY: 174,
+        focusX: 706,
+        focusY: 176,
         beaconPos: [712, 184],
         labelPos: [712, 158],
         continentIds: ["as"],
@@ -1254,6 +1254,27 @@
       return (zh ? "✕ 熔断: " : "✕ SKIP: ") + skipped.provider_id;
     }
 
+    function isNodeLabelInViewport(vp, node, labelBox, margin) {
+      var m = margin != null ? margin : 8;
+      var pinScr = worldToScreen(vp, node.x, node.y);
+      if (
+        pinScr[0] < m ||
+        pinScr[0] > MAP_WIDTH - m ||
+        pinScr[1] < m ||
+        pinScr[1] > MAP_HEIGHT - m
+      ) {
+        return false;
+      }
+      var tl = worldToScreen(vp, labelBox.x1, labelBox.y1);
+      var br = worldToScreen(vp, labelBox.x2, labelBox.y2);
+      return (
+        tl[0] >= m &&
+        br[0] <= MAP_WIDTH - m &&
+        tl[1] >= m &&
+        br[1] <= MAP_HEIGHT - m
+      );
+    }
+
     function getVisibleLabelBoxes(opts) {
       var o = opts || {};
       var vp = clampViewport(o.viewport);
@@ -1337,6 +1358,7 @@
         }
       } else {
         // Regional & Micro LOD: counter-scaled individual factory node labels
+        // Guard against labels straddling the SVG viewport boundary in screen space
         var fsNode = computeCounterScaledFontSize(8.4, vp.zoom);
         var padX = +(5.6 / Math.pow(vp.zoom, 0.45)).toFixed(2);
         var padY = +(2.5 / Math.pow(vp.zoom, 0.45)).toFixed(2);
@@ -1346,6 +1368,11 @@
           var lx = node.x + node.labelOffset[0];
           var ly = node.y + node.labelOffset[1];
           var nBox = computeLabelBox(lx, ly, lbl, fsNode, node.labelAnchor, padX, padY);
+          if (!o.includeOffscreen && !isNodeLabelInViewport(vp, node, nBox, 8)) {
+            continue;
+          }
+          var scrTl = worldToScreen(vp, nBox.x1, nBox.y1);
+          var scrBr = worldToScreen(vp, nBox.x2, nBox.y2);
           items.push({
             id: "node:" + node.id,
             kind: "node",
@@ -1354,6 +1381,10 @@
             y1: nBox.y1,
             x2: nBox.x2,
             y2: nBox.y2,
+            screenX1: scrTl[0],
+            screenY1: scrTl[1],
+            screenX2: scrBr[0],
+            screenY2: scrBr[1],
           });
         }
       }
@@ -2326,8 +2357,10 @@
           var nodeLabel = zh ? node.labelZh : node.labelEn;
           var lblX = +(node.x + node.labelOffset[0]).toFixed(1);
           var lblY = +(node.y + node.labelOffset[1]).toFixed(1);
+          var nodeLabelBox = computeLabelBox(lblX, lblY, nodeLabel, fsNode, node.labelAnchor, nodePadX, nodePadY);
+          var showNodePill = isNodeLabelInViewport(vp, node, nodeLabelBox, 8);
 
-          (function (nd, accentColor, lblText, lx, ly, isWin, isAsm, isSkip, isHov, liveFlag) {
+          (function (nd, accentColor, lblText, lx, ly, isWin, isAsm, isSkip, isHov, liveFlag, showPillFlag) {
             var handleClick = function (e) {
               if (e && e.stopPropagation) e.stopPropagation();
               if (onSelectHub) onSelectHub(nd);
@@ -2391,37 +2424,39 @@
                   ),
                 // Micro-LOD 2.5D hardware prop icon (bench / crates / PCB / CNC billet)
                 lod === "micro" && renderMicroHardwareProp(h, nd, +(0.72 * pinScale).toFixed(2)),
-                // Counter-scaled crisp readable node label
-                renderFloatingPill(h, {
-                  key: "hub-lbl-" + nd.id,
-                  x: lx,
-                  y: ly,
-                  text: lblText,
-                  fontSize: fsNode,
-                  fontFamily: SANS_FONT,
-                  anchor: nd.labelAnchor,
-                  padX: nodePadX,
-                  padY: nodePadY,
-                  bg: isSkip
-                    ? "rgba(42, 12, 14, 0.94)"
-                    : (isWin || isAsm ? "rgba(10, 28, 18, 0.94)" : "rgba(11, 15, 21, 0.9)"),
-                  border: isSkip
-                    ? WORLD_PALETTE.crimson
-                    : (isWin || isAsm
-                      ? WORLD_PALETTE.emerald
-                      : (rankInfo
-                        ? "rgba(245, 158, 11, 0.52)"
-                        : (isHov ? WORLD_PALETTE.copperGlow : "rgba(244, 241, 234, 0.24)"))),
-                  color: isSkip
-                    ? WORLD_PALETTE.crimsonBright
-                    : (isWin || isAsm
-                      ? WORLD_PALETTE.emeraldBright
-                      : (isHov ? WORLD_PALETTE.copperSoft : WORLD_PALETTE.ink)),
-                  strokeWidth: +(0.9 * pinScale).toFixed(2),
-                })
+                // Counter-scaled crisp readable node label (suppressed cleanly if straddling SVG edge)
+                showPillFlag &&
+                  renderFloatingPill(h, {
+                    key: "hub-lbl-" + nd.id,
+                    x: lx,
+                    y: ly,
+                    text: lblText,
+                    fontSize: fsNode,
+                    fontFamily: SANS_FONT,
+                    anchor: nd.labelAnchor,
+                    padX: nodePadX,
+                    padY: nodePadY,
+                    bg: isSkip
+                      ? "rgba(42, 12, 14, 0.94)"
+                      : (isWin || isAsm ? "rgba(10, 28, 18, 0.94)" : "rgba(11, 15, 21, 0.9)"),
+                    border: isSkip
+                      ? WORLD_PALETTE.crimson
+                      : (isWin || isAsm
+                        ? WORLD_PALETTE.emerald
+                        : (rankInfo
+                          ? "rgba(245, 158, 11, 0.52)"
+                          : (isHov ? WORLD_PALETTE.copperGlow : "rgba(244, 241, 234, 0.24)"))),
+                    color: isSkip
+                      ? WORLD_PALETTE.crimsonBright
+                      : (isWin || isAsm
+                        ? WORLD_PALETTE.emeraldBright
+                        : (isHov ? WORLD_PALETTE.copperSoft : WORLD_PALETTE.ink)),
+                    strokeWidth: +(0.9 * pinScale).toFixed(2),
+                    dataAttrs: { "data-rwc-map-provider-label": nd.id },
+                  })
               )
             );
-          })(node, pinAccent, nodeLabel, lblX, lblY, isWinNode, isAsmSelected, Boolean(skipInfo), isHovNode, isLive);
+          })(node, pinAccent, nodeLabel, lblX, lblY, isWinNode, isAsmSelected, Boolean(skipInfo), isHovNode, isLive, showNodePill);
         }
 
         // ---------------------------------------------------------------------
@@ -2437,6 +2472,10 @@
             if (!hostNode) continue;
             var bx = +(hostNode.x + hostNode.builderOffset[0]).toFixed(1);
             var by = +(hostNode.y + hostNode.builderOffset[1]).toFixed(1);
+            var bScr = worldToScreen(vp, bx, by);
+            if (bScr[0] < 18 || bScr[0] > MAP_WIDTH - 18 || bScr[1] < 28 || bScr[1] > MAP_HEIGHT - 12) {
+              continue;
+            }
 
             (function (spec, nd, posX, posY) {
               var onBuilderClick = function (e) {
