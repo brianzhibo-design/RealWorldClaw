@@ -8106,53 +8106,6 @@ window.__ModuleLoader__.load({
             h(
               "div",
               { style: { display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              realRole === "owner" &&
-                h(
-                  "div",
-                  {
-                    role: "group",
-                    "aria-label": t("视角切换", "Role preview"),
-                    style: {
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "3px",
-                      padding: "2px",
-                      borderRadius: "6px",
-                      background: PALETTE.well,
-                      border: `1px solid ${PALETTE.border}`,
-                    },
-                  },
-                  ...[
-                    ["", t("所有者", "Owner")],
-                    ["operator", t("操作员", "Op")],
-                    ["viewer", t("访客", "View")],
-                  ].map(([targetRole, label]) => {
-                    const isSelected = (targetRole === "" && effectiveRole === "owner") || targetRole === effectiveRole;
-                    return h(
-                      "button",
-                      {
-                        key: targetRole || "owner",
-                        type: "button",
-                        "data-rwc-preview-role": targetRole || "owner",
-                        onClick: () => {
-                          void statusStore.setViewAs(targetRole);
-                        },
-                        style: {
-                          padding: "3px 7px",
-                          borderRadius: "4px",
-                          border: `1px solid ${isSelected ? PALETTE.orangeBorder : "transparent"}`,
-                          background: isSelected ? PALETTE.orangeBg : "transparent",
-                          color: isSelected ? PALETTE.ink : PALETTE.inkMuted,
-                          fontFamily: SANS,
-                          fontSize: "10.5px",
-                          fontWeight: isSelected ? 650 : 500,
-                          cursor: "pointer",
-                        },
-                      },
-                      label
-                    );
-                  })
-                ),
               canEstop &&
                 h(GlobalEstopControl, {
                   compact,
@@ -8276,24 +8229,7 @@ window.__ModuleLoader__.load({
                   onClick: () => setActiveTab("kernel"),
                   style: tabBtnStyle(activeTab === "kernel"),
                 },
-                h("span", null, t("内核与审计", "Kernel & Audit")),
-                h(
-                  "span",
-                  {
-                    style: {
-                      fontFamily: MONO,
-                      fontSize: "9px",
-                      fontWeight: 600,
-                      padding: "0 5px",
-                      borderRadius: "4px",
-                      color: PALETTE.inkMuted,
-                      background: PALETTE.well,
-                      border: `1px solid ${PALETTE.borderSoft}`,
-                      lineHeight: "15px",
-                    },
-                  },
-                  t("所有者", "OWNER")
-                )
+                h("span", null, t("制造与路由", "Fab & Routing"))
               )
             ),
 
@@ -8443,6 +8379,58 @@ window.__ModuleLoader__.load({
                 h(
                   "div",
                   { style: { display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" } },
+                  realRole === "owner" &&
+                    h(
+                      "div",
+                      {
+                        style: {
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "8px",
+                          flexWrap: "wrap",
+                          padding: "8px 10px",
+                          borderRadius: "7px",
+                          background: PALETTE.well,
+                          border: `1px solid ${PALETTE.borderSoft}`,
+                        },
+                      },
+                      h("span", { style: { fontFamily: SANS, fontSize: "11px", color: PALETTE.inkSecondary } }, t("权限视角调试", "Permission View Debug")),
+                      h(
+                        "div",
+                        { role: "group", "aria-label": t("视角切换", "Role preview"), style: { display: "inline-flex", gap: "4px" } },
+                        ...[
+                          ["", t("默认", "Default")],
+                          ["operator", t("操作员", "Operator")],
+                          ["viewer", t("访客", "Viewer")],
+                        ].map(([targetRole, label]) => {
+                          const isSelected = (targetRole === "" && effectiveRole === "owner") || targetRole === effectiveRole;
+                          return h(
+                            "button",
+                            {
+                              key: targetRole || "owner",
+                              type: "button",
+                              "data-rwc-preview-role": targetRole || "owner",
+                              onClick: () => {
+                                void statusStore.setViewAs(targetRole);
+                              },
+                              style: {
+                                padding: "3px 8px",
+                                borderRadius: "4px",
+                                border: `1px solid ${isSelected ? PALETTE.orangeBorder : PALETTE.border}`,
+                                background: isSelected ? PALETTE.orangeBg : PALETTE.surface,
+                                color: isSelected ? PALETTE.ink : PALETTE.inkMuted,
+                                fontFamily: SANS,
+                                fontSize: "10.5px",
+                                fontWeight: isSelected ? 650 : 500,
+                                cursor: "pointer",
+                              },
+                            },
+                            label
+                          );
+                        })
+                      )
+                    ),
                   // Milestones & Runtime Integrity
                   h(
                     SectionCard,
