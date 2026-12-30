@@ -55,6 +55,9 @@ LOCAL_MODULES = {
     "open_printer_fleet",
     "plugin_registry",
     "router",
+    "filament0_serial_bridge",
+    "test_filament0_serial_bridge",
+    "test_protocol_schemas",
 }
 
 
