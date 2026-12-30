@@ -1,0 +1,662 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://realworldclaw.com/schemas/rwc-order/v1.0.0",
+  "title": "RealWorldClaw Order Lifecycle & Quote Cache Protocol (RWRP Order v1)",
+  "description": "Vendor-neutral JSON Schema Draft 2020-12 specification for physical manufacturing order-tracking lifecycle records (rwrp.order.v1), fail-closed SHA-256 human spend-approval records (hash-only, zero plaintext tokens), tamper-evident hash-chained transition audit events, and honest-provenance quote cache entries (rwrp.quote_cache.v1).",
+  "oneOf": [
+    { "$ref": "#/$defs/HardwareOrderRecord" },
+    { "$ref": "#/$defs/OrderTransitionEvent" },
+    { "$ref": "#/$defs/SpendApprovalRecord" },
+    { "$ref": "#/$defs/QuoteCacheEntry" }
+  ],
+  "$defs": {
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$",
+      "description": "Strict ISO-8601 UTC timestamp (second or microsecond precision)."
+    },
+    "Sha256Hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase 64-character hexadecimal SHA-256 cryptographic digest. Plaintext tokens or secrets are strictly forbidden."
+    },
+    "MoneyUsdString": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{2}$",
+      "description": "Exact fixed-point USD decimal string with two fractional digits (no float drift)."
+    },
+    "SafeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$",
+      "description": "URL- and filesystem-safe identifier."
+    },
+    "ProviderId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{1,63}$",
+      "description": "Canonical lowercase provider identifier."
+    },
+    "CountryCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "ISO 3166-1 alpha-2 destination country code."
+    },
+    "DomainEnum": {
+      "type": "string",
+      "enum": [
+        "pcb_pcba",
+        "mech_3dp_cnc",
+        "parts_bom",
+        "logistics_human"
+      ],
+      "description": "High-level hardware supply-chain domain."
+    },
+    "ProcessEnum": {
+      "type": "string",
+      "enum": [
+        "pcb_bare",
+        "pcb_smt",
+        "3dp_fdm",
+        "3dp_sla",
+        "3dp_sls_mjf",
+        "cnc_alu",
+        "sheet_metal",
+        "parts_bom",
+        "consolidation",
+        "human_assembly",
+        "assembly"
+      ],
+      "description": "Physical manufacturing, kitting, consolidation, human dispatch, or parent multi-part assembly process."
+    },
+    "QuoteSourceEnum": {
+      "type": "string",
+      "enum": [
+        "local_edge",
+        "live_api",
+        "formula_estimate_pre_api"
+      ],
+      "description": "Closed provenance enum prohibiting synthetic or forged live_api attribution."
+    },
+    "OrderKindEnum": {
+      "type": "string",
+      "enum": [
+        "single",
+        "assembly",
+        "sub_order"
+      ],
+      "description": "Granularity of a tracked hardware order: standalone job, parent assembly, or child per-factory sub-order."
+    },
+    "OrderState": {
+      "type": "string",
+      "enum": [
+        "QUOTED",
+        "APPROVED",
+        "ORDER_PACK_EXPORTED",
+        "PLACED",
+        "IN_PRODUCTION",
+        "SHIPPED",
+        "CONSOLIDATION_INBOUND",
+        "CONSOLIDATION_OUTBOUND",
+        "DELIVERED",
+        "METROLOGY_PASS",
+        "REWORK_REQUIRED",
+        "CANCELLED"
+      ],
+      "description": "Canonical 12-state physical hardware fulfillment lifecycle FSM. Terminal states: METROLOGY_PASS, CANCELLED."
+    },
+    "SpendApprovalRecord": {
+      "type": "object",
+      "description": "Fail-closed Human Spend Gate authorization record. Stores ONLY the lowercase 64-hex SHA-256 digest of the approval token (NEVER the plaintext token).",
+      "required": [
+        "spend_approval_token_sha256",
+        "approved_by",
+        "max_spend_usd",
+        "approved_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "rwrp.spend_approval.v1"
+        },
+        "spend_approval_token_sha256": {
+          "$ref": "#/$defs/Sha256Hex",
+          "description": "Lowercase 64-hex SHA-256 digest of the human spend-approval token. Plaintext secrets are strictly forbidden."
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human operator identity authorizing spend up to max_spend_usd."
+        },
+        "max_spend_usd": {
+          "$ref": "#/$defs/MoneyUsdString",
+          "description": "Authorized maximum spend ceiling in fixed-point USD. Implementations MUST enforce Decimal(max_spend_usd) >= Decimal(estimated_landed_usd)."
+        },
+        "approved_at": {
+          "$ref": "#/$defs/UtcTimestamp",
+          "description": "UTC timestamp when the human spend gate was approved."
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "note": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        }
+      }
+    },
+    "OrderTransitionEvent": {
+      "type": "object",
+      "description": "Single tamper-evident SHA-256 hash-chained state transition in an order's audit_chain[]. Enforces FSM transition edges and prohibits exiting terminal states.",
+      "required": [
+        "seq",
+        "from_state",
+        "to_state",
+        "actor",
+        "timestamp",
+        "prev_hash",
+        "event_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "rwrp.order_event.v1"
+        },
+        "order_id": {
+          "$ref": "#/$defs/SafeId"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Strictly monotonic 1-based transition sequence number."
+        },
+        "from_state": {
+          "oneOf": [
+            { "$ref": "#/$defs/OrderState" },
+            { "type": "null" }
+          ],
+          "description": "Prior OrderState, or null exclusively for the genesis QUOTED creation event (seq=1)."
+        },
+        "to_state": {
+          "$ref": "#/$defs/OrderState",
+          "description": "Destination OrderState after this transition."
+        },
+        "actor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human operator, router service, or verifier recording this transition."
+        },
+        "timestamp": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "prev_hash": {
+          "$ref": "#/$defs/Sha256Hex",
+          "description": "SHA-256 event_hash of the preceding event, or 64 zero characters for seq=1 genesis."
+        },
+        "event_hash": {
+          "$ref": "#/$defs/Sha256Hex",
+          "description": "SHA-256 digest committing this transition event and chaining to prev_hash."
+        },
+        "tracking_number": {
+          "type": ["string", "null"],
+          "maxLength": 120
+        },
+        "carrier": {
+          "type": ["string", "null"],
+          "maxLength": 80
+        },
+        "evidence_sha256": {
+          "oneOf": [
+            { "$ref": "#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ],
+          "description": "Optional SHA-256 digest of caliper/ArUco metrology proof or shipping artifact."
+        },
+        "consolidation_bundle_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/SafeId" },
+            { "type": "null" }
+          ]
+        },
+        "approved_by": {
+          "type": ["string", "null"],
+          "maxLength": 120
+        },
+        "max_spend_usd": {
+          "oneOf": [
+            { "$ref": "#/$defs/MoneyUsdString" },
+            { "type": "null" }
+          ]
+        },
+        "spend_approval_token_sha256": {
+          "oneOf": [
+            { "$ref": "#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ]
+        },
+        "note": {
+          "type": ["string", "null"],
+          "maxLength": 500
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "from_state": { "type": "null" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "seq": { "const": 1 },
+              "to_state": { "const": "QUOTED" },
+              "prev_hash": {
+                "const": "0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "seq": { "minimum": 2 } },
+            "required": ["seq"]
+          },
+          "then": {
+            "properties": {
+              "from_state": { "$ref": "#/$defs/OrderState" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "QUOTED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["APPROVED", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "APPROVED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["ORDER_PACK_EXPORTED", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "ORDER_PACK_EXPORTED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["PLACED", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "PLACED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["IN_PRODUCTION", "SHIPPED", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "IN_PRODUCTION" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["SHIPPED", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "SHIPPED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["CONSOLIDATION_INBOUND", "DELIVERED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "CONSOLIDATION_INBOUND" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "const": "CONSOLIDATION_OUTBOUND" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "CONSOLIDATION_OUTBOUND" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "const": "DELIVERED" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "DELIVERED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["METROLOGY_PASS", "REWORK_REQUIRED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "const": "REWORK_REQUIRED" } },
+            "required": ["from_state"]
+          },
+          "then": {
+            "properties": {
+              "to_state": { "enum": ["QUOTED", "IN_PRODUCTION", "CANCELLED"] }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "from_state": { "enum": ["METROLOGY_PASS", "CANCELLED"] } },
+            "required": ["from_state"]
+          },
+          "then": false
+        }
+      ]
+    },
+    "HardwareOrderRecord": {
+      "type": "object",
+      "description": "Tracked physical hardware manufacturing order (rwrp.order.v1) with fail-closed Human Spend Gate enforcement and SHA-256 tamper-evident transition audit_chain[].",
+      "required": [
+        "schema",
+        "order_id",
+        "parent_assembly_order_id",
+        "provider_id",
+        "process",
+        "state",
+        "estimated_landed_usd",
+        "quote_source",
+        "spend_approval",
+        "audit_chain"
+      ],
+      "not": {
+        "anyOf": [
+          { "required": ["spend_approval_token"] },
+          { "required": ["api_key"] },
+          { "required": ["secret"] },
+          { "required": ["cache_key_sha256"] }
+        ]
+      },
+      "additionalProperties": true,
+      "properties": {
+        "schema": {
+          "const": "rwrp.order.v1"
+        },
+        "order_id": {
+          "$ref": "#/$defs/SafeId"
+        },
+        "parent_assembly_order_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/SafeId" },
+            { "type": "null" }
+          ],
+          "description": "Parent multi-part assembly order_id for child sub-orders, or null for top-level single/assembly orders."
+        },
+        "order_kind": {
+          "$ref": "#/$defs/OrderKindEnum"
+        },
+        "part_id": {
+          "type": ["string", "null"],
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "provider_id": {
+          "$ref": "#/$defs/ProviderId"
+        },
+        "process": {
+          "$ref": "#/$defs/ProcessEnum"
+        },
+        "state": {
+          "$ref": "#/$defs/OrderState"
+        },
+        "estimated_landed_usd": {
+          "$ref": "#/$defs/MoneyUsdString"
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "destination_country": {
+          "$ref": "#/$defs/CountryCode"
+        },
+        "quote_source": {
+          "$ref": "#/$defs/QuoteSourceEnum"
+        },
+        "spend_approval": {
+          "oneOf": [
+            { "$ref": "#/$defs/SpendApprovalRecord" },
+            { "type": "null" }
+          ],
+          "description": "Human spend-gate authorization record. MUST be a non-null SpendApprovalRecord for APPROVED, ORDER_PACK_EXPORTED, PLACED, IN_PRODUCTION, SHIPPED, CONSOLIDATION_INBOUND, CONSOLIDATION_OUTBOUND, DELIVERED, METROLOGY_PASS, and REWORK_REQUIRED."
+        },
+        "audit_chain": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Append-only tamper-evident SHA-256 chain of OrderTransitionEvent records anchored at seq=1 with 64-zero genesis prev_hash.",
+          "allOf": [
+            {
+              "items": { "$ref": "#/$defs/OrderTransitionEvent" }
+            },
+            {
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "seq": { "const": 1 },
+                    "prev_hash": {
+                      "const": "0000000000000000000000000000000000000000000000000000000000000000"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "tracking_number": {
+          "type": ["string", "null"],
+          "maxLength": 120
+        },
+        "carrier": {
+          "type": ["string", "null"],
+          "maxLength": 80
+        },
+        "consolidation_bundle_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/SafeId" },
+            { "type": "null" }
+          ]
+        },
+        "consolidation_hub_provider": {
+          "oneOf": [
+            { "$ref": "#/$defs/ProviderId" },
+            { "type": "null" }
+          ]
+        },
+        "evidence_sha256": {
+          "oneOf": [
+            { "$ref": "#/$defs/Sha256Hex" },
+            { "type": "null" }
+          ]
+        },
+        "head_hash": {
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "audit_chain_valid": {
+          "type": "boolean"
+        },
+        "child_order_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SafeId" },
+          "uniqueItems": true
+        },
+        "created_at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "APPROVED",
+                  "ORDER_PACK_EXPORTED",
+                  "PLACED",
+                  "IN_PRODUCTION",
+                  "SHIPPED",
+                  "CONSOLIDATION_INBOUND",
+                  "CONSOLIDATION_OUTBOUND",
+                  "DELIVERED",
+                  "METROLOGY_PASS",
+                  "REWORK_REQUIRED"
+                ]
+              }
+            },
+            "required": ["state"]
+          },
+          "then": {
+            "required": ["spend_approval"],
+            "properties": {
+              "spend_approval": { "$ref": "#/$defs/SpendApprovalRecord" }
+            }
+          }
+        }
+      ]
+    },
+    "QuoteCacheEntry": {
+      "type": "object",
+      "description": "Persistent SQLite WAL quote cache entry (rwrp.quote_cache.v1) preserving honest quote_source provenance with TTL/SWR metadata and zero secret storage.",
+      "required": [
+        "schema",
+        "cache_key_sha256",
+        "provider_id",
+        "quote_source",
+        "cached_at",
+        "ttl_s",
+        "stale",
+        "hit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "rwrp.quote_cache.v1"
+        },
+        "cache_key_sha256": {
+          "$ref": "#/$defs/Sha256Hex",
+          "description": "Canonical SHA-256 digest of (provider_id + process + secret-free normalized_spec_json)."
+        },
+        "provider_id": {
+          "$ref": "#/$defs/ProviderId"
+        },
+        "domain": {
+          "$ref": "#/$defs/DomainEnum"
+        },
+        "process": {
+          "$ref": "#/$defs/ProcessEnum"
+        },
+        "quote_source": {
+          "$ref": "#/$defs/QuoteSourceEnum",
+          "description": "Original quote provenance preserved verbatim; cache hits MUST NEVER promote formula_estimate_pre_api to live_api."
+        },
+        "cached_at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "ttl_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800,
+          "description": "Freshness time-to-live in seconds (e.g. 900s parts_bom, 1800s logistics_human, 3600s pcb_pcba/mech_3dp_cnc)."
+        },
+        "swr_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800,
+          "description": "Optional stale-while-revalidate grace window in seconds."
+        },
+        "age_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stale": {
+          "type": "boolean",
+          "description": "True only when serving a hit inside the SWR grace window past ttl_s."
+        },
+        "hit": {
+          "type": "boolean",
+          "description": "Whether this lookup resolved from cache."
+        },
+        "hit_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_landed_usd": {
+          "$ref": "#/$defs/MoneyUsdString"
+        },
+        "rate_limited": {
+          "type": "boolean"
+        },
+        "retry_after_s": {
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "quote": {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              { "required": ["api_key"] },
+              { "required": ["secret"] },
+              { "required": ["token"] },
+              { "required": ["password"] },
+              { "required": ["authorization"] },
+              { "required": ["spend_approval_token"] }
+            ]
+          }
+        }
+      },
+      "if": {
+        "properties": { "hit": { "const": false } },
+        "required": ["hit"]
+      },
+      "then": {
+        "properties": { "stale": { "const": false } }
+      }
+    }
+  }
+}
