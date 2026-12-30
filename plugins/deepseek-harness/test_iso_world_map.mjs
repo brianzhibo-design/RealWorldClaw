@@ -484,6 +484,62 @@ const microFallbackTree = api.renderWorldMapSvg(mockH, {
 const microFallbackInfo = assertValidSvgTree(microFallbackTree, "LOD3-micro-fallback");
 assert.equal(microFallbackInfo.dataAttrs["data-rwc-builder-fallback"], "true", "Missing isoChars must render built-in mini-voxel fallback builder");
 
+const orderMilestonesFixture = [
+  {
+    order_id: "ORD-ASM-NODE0-001",
+    order_kind: "assembly",
+    provider_id: "cn_consolidation_hub",
+    active_node_id: "cn_consolidation_hub",
+    state: "QUOTED",
+    stage_label_zh: "已报价",
+    stage_label_en: "Quoted",
+    region_id: "cn",
+    x: 722,
+    y: 214,
+    audit_chain_valid: true,
+  },
+  {
+    order_id: "ORD-ASM-NODE0-001-P1",
+    order_kind: "sub_order",
+    provider_id: "jlcpcb",
+    active_node_id: "jlcpcb",
+    state: "IN_PRODUCTION",
+    stage_label_zh: "工厂制造中",
+    stage_label_en: "In Production",
+    region_id: "cn",
+    x: 682,
+    y: 168,
+    audit_chain_valid: true,
+  },
+];
+
+// 6e. Verify active-order copper/amber beacon & zero-overlap pill across Global & Micro LODs
+const globalOrderTree = api.renderWorldMapSvg(mockH, {
+  viewport: api.WORLD_REGIONS.global,
+  routerRes: cncFailoverRouterRes,
+  assemblyRes: assemblyResFixture,
+  orderMilestones: orderMilestonesFixture,
+  lang: "zh",
+});
+const globalOrderInfo = assertValidSvgTree(globalOrderTree, "LOD1-global-orders");
+assert.ok(
+  (globalOrderInfo.attrMatches["data-rwc-map-order-beacon"] || []).some(e => e.value === "ORD-ASM-NODE0-001"),
+  "LOD1 must render pulsing active-order beacon for ORD-ASM-NODE0-001"
+);
+assert.equal(globalOrderInfo.dataAttrs["data-rwc-map-order-pill"], "ORD-ASM-NODE0-001");
+assert.ok(collectText(globalOrderTree).some(t => t.includes("📦 QUOTED")), "Missing 📦 QUOTED active-order pill");
+
+const microOrderTree = api.renderWorldMapSvg(mockH, {
+  viewport: api.WORLD_REGIONS.cn,
+  assemblyRes: assemblyResFixture,
+  orderMilestones: orderMilestonesFixture,
+  isoChars: isoCharsApi,
+  lang: "zh",
+});
+const microOrderInfo = assertValidSvgTree(microOrderTree, "LOD3-micro-orders");
+assert.equal(microOrderInfo.dataAttrs["data-rwc-map-order-pill"], "ORD-ASM-NODE0-001");
+assert.ok(collectText(microOrderTree).some(t => t.includes("📦 QUOTED")), "Missing micro LOD 📦 QUOTED pill");
+
 // -----------------------------------------------------------------------------
 // 7. Verify ZERO Pairwise AABB Label Overlaps at Global, Regional & Micro Zoom
 // -----------------------------------------------------------------------------
@@ -493,11 +549,14 @@ const overlapScenarios = [
   { name: "global-en-idle", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "en" },
   { name: "global-zh-cnc+asm", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "zh", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture },
   { name: "global-en-cnc+asm", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "en", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture },
+  { name: "global-zh-cnc+asm+orders", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "zh", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture, orderMilestones: orderMilestonesFixture },
+  { name: "global-en-cnc+asm+orders", viewport: { zoom: 1.0, panX: 0, panY: 0 }, lang: "en", routerRes: cncFailoverRouterRes, assemblyRes: assemblyResFixture, orderMilestones: orderMilestonesFixture },
   { name: "regional-1.15-zh-all", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "zh", includeOffscreen: true },
   { name: "regional-1.15-en-all", viewport: { zoom: 1.15, panX: 0, panY: 0 }, lang: "en", includeOffscreen: true },
   { name: "regional-1.4-zh-all", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "zh", includeOffscreen: true },
   { name: "regional-1.4-en-all", viewport: { zoom: 1.4, panX: 0, panY: 0 }, lang: "en", includeOffscreen: true },
   { name: "micro-cn-zh", viewport: api.WORLD_REGIONS.cn, lang: "zh" },
+  { name: "micro-cn-zh-orders", viewport: api.WORLD_REGIONS.cn, lang: "zh", orderMilestones: orderMilestonesFixture },
   { name: "micro-eu-zh", viewport: api.WORLD_REGIONS.eu, lang: "zh" },
   { name: "micro-us-zh", viewport: api.WORLD_REGIONS.us, lang: "zh" },
   { name: "micro-us-en", viewport: api.WORLD_REGIONS.us, lang: "en" },

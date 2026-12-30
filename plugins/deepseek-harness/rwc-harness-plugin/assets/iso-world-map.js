@@ -1254,6 +1254,100 @@
       return (zh ? "✕ 熔断: " : "✕ SKIP: ") + skipped.provider_id;
     }
 
+    function normalizeOrderMilestones(opts) {
+      var o = opts || {};
+      var rawList = [];
+      if (Array.isArray(o.orderMilestones) && o.orderMilestones.length > 0) {
+        rawList = o.orderMilestones;
+      } else if (Array.isArray(o.activeOrders) && o.activeOrders.length > 0) {
+        rawList = o.activeOrders;
+      }
+      var out = [];
+      for (var i = 0; i < rawList.length; i++) {
+        var item = rawList[i];
+        if (!item || typeof item !== "object") continue;
+        var st = String(item.state || "").trim().toUpperCase();
+        if (!st || st === "CANCELLED") continue;
+        var x = typeof item.x === "number" && Number.isFinite(item.x) ? item.x : null;
+        var y = typeof item.y === "number" && Number.isFinite(item.y) ? item.y : null;
+        var pid = String(item.active_node_id || item.provider_id || "").trim().toLowerCase();
+        if (x === null || y === null) {
+          var node = WORLD_PROVIDER_BY_ID[pid];
+          if (node) {
+            x = node.x;
+            y = node.y;
+          } else {
+            var regKey = String(item.region_id || item.region || "").trim().toLowerCase();
+            var reg = WORLD_REGIONS[regKey] || WORLD_REGIONS.cn;
+            x = reg.beaconPos[0];
+            y = reg.beaconPos[1];
+          }
+        }
+        out.push({
+          orderId: String(item.order_id || item.orderId || ("ORD-" + (i + 1))),
+          orderKind: String(item.order_kind || "single"),
+          state: st,
+          stageLabelZh: item.stage_label_zh || st,
+          stageLabelEn: item.stage_label_en || st,
+          x: +Number(x).toFixed(1),
+          y: +Number(y).toFixed(1),
+          providerId: pid || "cn_consolidation_hub",
+          auditValid: item.audit_chain_valid !== false,
+        });
+      }
+      return out;
+    }
+
+    function formatOrderPillText(milestone) {
+      if (!milestone) return "";
+      return "📦 " + milestone.state;
+    }
+
+    function pickPrimaryOrderMilestone(milestones) {
+      if (!Array.isArray(milestones) || milestones.length === 0) return null;
+      for (var i = 0; i < milestones.length; i++) {
+        if (milestones[i].orderKind === "assembly") return milestones[i];
+      }
+      return milestones[0];
+    }
+
+    function resolveGlobalOrderPillPlacement(primary, existingBoxes, zoom) {
+      if (!primary) return null;
+      var text = formatOrderPillText(primary);
+      var fs = computeCounterScaledFontSize(8.4, zoom);
+      var candidates = [
+        [primary.x, primary.y + 30],
+        [primary.x, primary.y - 30],
+        [primary.x, primary.y + 46],
+        [primary.x - 68, primary.y + 24],
+        [primary.x + 68, primary.y + 24],
+        [712, 246],
+        [430, 368],
+        [182, 210],
+        [430, 295],
+      ];
+      for (var ci = 0; ci < candidates.length; ci++) {
+        var cx = candidates[ci][0];
+        var cy = candidates[ci][1];
+        var box = computeLabelBox(cx, cy, text, fs, "middle", 7, 3.8);
+        if (box.x1 < 10 || box.x2 > MAP_WIDTH - 10 || box.y1 < 12 || box.y2 > MAP_HEIGHT - 12) {
+          continue;
+        }
+        var collides = false;
+        for (var bi = 0; bi < existingBoxes.length; bi++) {
+          if (boxesOverlap(box, existingBoxes[bi], 4)) {
+            collides = true;
+            break;
+          }
+        }
+        if (!collides) {
+          return { x: cx, y: cy, text: text, fontSize: fs, box: box };
+        }
+      }
+      var fallbackBox = computeLabelBox(430, 376, text, fs, "middle", 7, 3.8);
+      return { x: 430, y: 376, text: text, fontSize: fs, box: fallbackBox };
+    }
+
     function isNodeLabelInViewport(vp, node, labelBox, margin) {
       var m = margin != null ? margin : 8;
       var pinScr = worldToScreen(vp, node.x, node.y);
@@ -1353,6 +1447,23 @@
               y1: skipBox.y1,
               x2: skipBox.x2,
               y2: skipBox.y2,
+            });
+          }
+        }
+
+        var orderMilestonesGlobal = normalizeOrderMilestones(o);
+        var primaryOrderGlobal = pickPrimaryOrderMilestone(orderMilestonesGlobal);
+        if (primaryOrderGlobal) {
+          var placedOrder = resolveGlobalOrderPillPlacement(primaryOrderGlobal, items, vp.zoom);
+          if (placedOrder) {
+            items.push({
+              id: "pill:order:" + primaryOrderGlobal.orderId,
+              kind: "pill",
+              text: placedOrder.text,
+              x1: placedOrder.box.x1,
+              y1: placedOrder.box.y1,
+              x2: placedOrder.box.x2,
+              y2: placedOrder.box.y2,
             });
           }
         }
@@ -2156,6 +2267,70 @@
       var nodeEls = [];
       var microBuilderEls = [];
       var overlayPillEls = [];
+      var orderBeaconEls = [];
+      var orderMilestones = normalizeOrderMilestones(o);
+      var primaryOrderMilestone = pickPrimaryOrderMilestone(orderMilestones);
+
+      // Pulsing copper/amber active-order geographic beacons (deduplicated by proximity)
+      if (orderMilestones.length > 0) {
+        var placedOrderPoints = [];
+        var orderRingScale = +(1 / Math.pow(vp.zoom, 0.35)).toFixed(2);
+        for (var omi = 0; omi < orderMilestones.length && placedOrderPoints.length < 4; omi++) {
+          var om = orderMilestones[omi];
+          var tooClose = false;
+          for (var opi = 0; opi < placedOrderPoints.length; opi++) {
+            if (Math.hypot(om.x - placedOrderPoints[opi][0], om.y - placedOrderPoints[opi][1]) < 12) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          if (lod !== "global") {
+            var omScr = worldToScreen(vp, om.x, om.y);
+            if (omScr[0] < 10 || omScr[0] > MAP_WIDTH - 10 || omScr[1] < 10 || omScr[1] > MAP_HEIGHT - 10) {
+              continue;
+            }
+          }
+          placedOrderPoints.push([om.x, om.y]);
+          orderBeaconEls.push(
+            h(
+              "g",
+              {
+                key: "order-beacon-" + om.orderId,
+                "data-rwc-map-order-beacon": om.orderId,
+                "data-rwc-map-order-state": om.state,
+                style: { pointerEvents: "none" },
+              },
+              h("circle", {
+                cx: om.x,
+                cy: om.y,
+                r: +(13.5 * orderRingScale).toFixed(2),
+                fill: WORLD_PALETTE.amber,
+                fillOpacity: 0.16,
+                stroke: WORLD_PALETTE.copperGlow,
+                strokeWidth: +(1.1 * orderRingScale).toFixed(2),
+                strokeOpacity: 0.72,
+                className: "rwc-iso-radar-ring",
+              }),
+              h("circle", {
+                cx: om.x,
+                cy: om.y,
+                r: +(5.2 * orderRingScale).toFixed(2),
+                fill: "#1C1208",
+                stroke: WORLD_PALETTE.amber,
+                strokeWidth: +(1.5 * orderRingScale).toFixed(2),
+              }),
+              h("circle", {
+                cx: om.x,
+                cy: om.y,
+                r: +(2.4 * orderRingScale).toFixed(2),
+                fill: WORLD_PALETTE.copperGlow,
+                className: "rwc-iso-dot-pulse",
+              })
+            )
+          );
+        }
+      }
 
       if (lod === "global") {
         // Subtle ambient night-light constellation dots for all 15 providers (zero text!)
@@ -2317,6 +2492,51 @@
                 strokeWidth: 1.05,
                 className: "rwc-iso-arc-break",
                 dataAttrs: { "data-rwc-map-failover": firstSk.provider_id },
+              })
+            );
+          }
+        }
+
+        // Collision-free active order milestone pill (📦 <state>)
+        if (primaryOrderMilestone) {
+          var existingGlobalBoxes = getVisibleLabelBoxes(Object.assign({}, o, { orderMilestones: [], activeOrders: [] }));
+          var placedOrd = resolveGlobalOrderPillPlacement(primaryOrderMilestone, existingGlobalBoxes, vp.zoom);
+          if (placedOrd) {
+            var distToAnchor = Math.hypot(placedOrd.x - primaryOrderMilestone.x, placedOrd.y - primaryOrderMilestone.y);
+            if (distToAnchor > 20) {
+              overlayPillEls.push(
+                h("line", {
+                  key: "global-order-leader-" + primaryOrderMilestone.orderId,
+                  x1: primaryOrderMilestone.x,
+                  y1: primaryOrderMilestone.y,
+                  x2: placedOrd.x,
+                  y2: placedOrd.y > primaryOrderMilestone.y ? placedOrd.box.y1 : placedOrd.box.y2,
+                  stroke: WORLD_PALETTE.amber,
+                  strokeOpacity: 0.55,
+                  strokeWidth: 0.9,
+                  strokeDasharray: "2.5 2.5",
+                  style: { pointerEvents: "none" },
+                })
+              );
+            }
+            overlayPillEls.push(
+              renderFloatingPill(h, {
+                key: "global-pill-order-" + primaryOrderMilestone.orderId,
+                x: placedOrd.x,
+                y: placedOrd.y,
+                text: placedOrd.text,
+                fontSize: placedOrd.fontSize,
+                anchor: "middle",
+                padX: 7,
+                padY: 3.8,
+                bg: "rgba(38, 22, 8, 0.95)",
+                border: WORLD_PALETTE.amber,
+                color: WORLD_PALETTE.amberBright,
+                strokeWidth: 1.15,
+                dataAttrs: {
+                  "data-rwc-map-order-pill": primaryOrderMilestone.orderId,
+                  "data-rwc-map-order-state": primaryOrderMilestone.state,
+                },
               })
             );
           }
@@ -2573,6 +2793,29 @@
         );
       }
 
+      if (lod !== "global" && primaryOrderMilestone) {
+        screenHudEls.push(
+          renderFloatingPill(h, {
+            key: "screen-pill-order-" + primaryOrderMilestone.orderId,
+            x: MAP_CX,
+            y: 390,
+            text: formatOrderPillText(primaryOrderMilestone),
+            fontSize: 8.6,
+            anchor: "middle",
+            padX: 8,
+            padY: 3.8,
+            bg: "rgba(38, 22, 8, 0.94)",
+            border: WORLD_PALETTE.amber,
+            color: WORLD_PALETTE.amberBright,
+            strokeWidth: 1.1,
+            dataAttrs: {
+              "data-rwc-map-order-pill": primaryOrderMilestone.orderId,
+              "data-rwc-map-order-state": primaryOrderMilestone.state,
+            },
+          })
+        );
+      }
+
       var svgProps = Object.assign(
         {
           viewBox: MAP_VIEWBOX,
@@ -2699,6 +2942,8 @@
             h("g", { "data-rwc-map-nodes": "true" }, nodeEls),
             // 5. Global Regional Beacons (LOD 1)
             beaconEls.length > 0 && h("g", { "data-rwc-map-beacons": "true" }, beaconEls),
+            // 5b. Active Physical Order Milestones (pulsing copper/amber beacons)
+            orderBeaconEls.length > 0 && h("g", { "data-rwc-map-order-beacons": "true" }, orderBeaconEls),
             // 6. Micro-Workshop Articulated 2.5D Little Builders (LOD 3)
             microBuilderEls.length > 0 && h("g", { "data-rwc-map-builders": "true" }, microBuilderEls),
             // 7. Global Floating Route/Failover Pills
