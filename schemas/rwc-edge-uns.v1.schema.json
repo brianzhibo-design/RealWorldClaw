@@ -17,7 +17,7 @@
     },
     "UnsTopic": {
       "type": "string",
-      "pattern": "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/(telemetry|status|camera|estop|actuation)$",
+      "pattern": "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/(telemetry|status|camera|estop|actuation|thermal|diameter|drive|safety)$",
       "description": "Canonical 5-level UNS topic: rwc/{site}/{cell}/{device}/{channel}."
     },
     "UnsPrefix": {
@@ -132,6 +132,94 @@
         "reason": { "type": ["string", "null"], "maxLength": 160 }
       }
     },
+    "FilamentThermalPayload": {
+      "type": "object",
+      "description": "RWC Filament-0 dual-thermistor thermal channel payload.",
+      "required": [
+        "temp_primary_c",
+        "temp_secondary_c",
+        "target_temp_c",
+        "temp_delta_c",
+        "heater_pwm",
+        "fan_pwm"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "temp_primary_c": { "type": "number", "minimum": -50, "maximum": 500 },
+        "temp_secondary_c": { "type": "number", "minimum": -50, "maximum": 500 },
+        "avg_temp_c": { "type": "number", "minimum": -50, "maximum": 500 },
+        "target_temp_c": { "type": "number", "minimum": 0, "maximum": 300 },
+        "temp_delta_c": { "type": "number", "minimum": 0, "maximum": 500 },
+        "heater_pwm": { "type": "number", "minimum": 0, "maximum": 1 },
+        "fan_pwm": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hard_cutoff_temp_c": { "type": "number", "minimum": 50, "maximum": 300 },
+        "dual_thermistor_max_delta_c": { "type": "number", "minimum": 1, "maximum": 50 }
+      }
+    },
+    "FilamentDiameterPayload": {
+      "type": "object",
+      "description": "RWC Filament-0 inline 1.75 mm filament diameter metrology channel payload.",
+      "required": [
+        "diameter_mm",
+        "target_diameter_mm",
+        "tolerance_mm",
+        "in_spec"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "diameter_mm": { "type": "number", "minimum": 0, "maximum": 5 },
+        "target_diameter_mm": { "type": "number", "minimum": 0.5, "maximum": 3.5 },
+        "tolerance_mm": { "type": "number", "minimum": 0.001, "maximum": 1.0 },
+        "deviation_mm": { "type": "number", "minimum": -5, "maximum": 5 },
+        "in_spec": { "type": "boolean" },
+        "out_of_spec_streak": { "type": "integer", "minimum": 0 },
+        "diameter_mean_mm": { "type": ["number", "null"], "minimum": 0, "maximum": 5 },
+        "diameter_std_mm": { "type": ["number", "null"], "minimum": 0, "maximum": 5 },
+        "in_spec_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+      }
+    },
+    "FilamentDrivePayload": {
+      "type": "object",
+      "description": "RWC Filament-0 pulltrusion traction drive and yield channel payload.",
+      "required": ["pull_rpm", "mode"],
+      "additionalProperties": true,
+      "properties": {
+        "pull_rpm": { "type": "number", "minimum": 0, "maximum": 500 },
+        "pull_speed_mm_s": { "type": "number", "minimum": 0, "maximum": 500 },
+        "mode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "estimated_produced_meters": { "type": "number", "minimum": 0 },
+        "pet_bottles_processed": { "type": "number", "minimum": 0 }
+      }
+    },
+    "FilamentSafetyPayload": {
+      "type": "object",
+      "description": "RWC Filament-0 <=48V DC electrical & host-supervised fail-closed safety channel payload.",
+      "required": [
+        "bus_voltage_v",
+        "max_allowed_voltage_v",
+        "estop_latched",
+        "estop_reason",
+        "host_estop_latched",
+        "firmware_estop_latched",
+        "diameter_alert_active",
+        "alerts"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "bus_voltage_v": { "type": "number", "minimum": 0, "maximum": 500 },
+        "max_allowed_voltage_v": { "type": "number", "minimum": 1, "maximum": 48 },
+        "estop_latched": { "type": "boolean" },
+        "estop_reason": { "type": ["string", "null"], "maxLength": 160 },
+        "host_estop_latched": { "type": "boolean" },
+        "firmware_estop_latched": { "type": "boolean" },
+        "diameter_alert_active": { "type": "boolean" },
+        "alerts": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 160 }
+        },
+        "reset_allowed": { "type": "boolean" }
+      }
+    },
     "TopicRecord": {
       "type": "object",
       "required": ["payload", "updated_at", "age_s", "stale", "provenance"],
@@ -202,6 +290,30 @@
               "allOf": [
                 { "$ref": "#/$defs/TopicRecord" },
                 { "properties": { "payload": { "$ref": "#/$defs/EstopTopicPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/thermal$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/FilamentThermalPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/diameter$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/FilamentDiameterPayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/drive$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/FilamentDrivePayload" } } }
+              ]
+            },
+            "^rwc/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/[a-z0-9][a-z0-9_-]{0,31}/safety$": {
+              "allOf": [
+                { "$ref": "#/$defs/TopicRecord" },
+                { "properties": { "payload": { "$ref": "#/$defs/FilamentSafetyPayload" } } }
               ]
             }
           }
