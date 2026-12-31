@@ -234,9 +234,15 @@ assert.equal(mod.RWC_FAB_QUOTE_PATH, '/rwc/fab/quote');
 assert.equal(mod.RWC_FAB_CREDENTIALS_PATH, '/rwc/fab/credentials');
 assert.equal(mod.RWC_FAB_ORDER_PACK_PATH, '/rwc/fab/order-pack');
 assert.equal(mod.RWC_FAB_ORDER_PACK_FILE_PATH, '/rwc/fab/order-pack/file');
+assert.equal(mod.RWC_FAB_PCB_SVG_PATH, '/rwc/fab/pcb-svg');
 assert.equal(mod.RWC_ROUTER_PROVIDERS_PATH, '/rwc/router/providers');
 assert.equal(mod.RWC_ROUTER_ROUTE_PATH, '/rwc/router/route');
 assert.equal(mod.RWC_ROUTER_CREDENTIALS_PATH, '/rwc/router/credentials');
+assert.equal(mod.RWC_ROUTER_ORDERS_PATH, '/rwc/router/orders');
+assert.equal(mod.RWC_ROUTER_ORDERS_ADVANCE_PATH, '/rwc/router/orders/advance');
+assert.equal(mod.RWC_FLEET_DEVICES_PATH, '/rwc/fleet/devices');
+assert.equal(mod.RWC_FLEET_REMOVE_PATH, '/rwc/fleet/remove');
+assert.equal(mod.RWC_FLEET_STATUS_PATH, '/rwc/fleet/status');
 assert.equal(mod.RWC_PRINTER_STATUS_PATH, '/rwc/printer/status');
 assert.equal(mod.RWC_PRINTER_COMMAND_PATH, '/rwc/printer/command');
 assert.equal(mod.RWC_PRINTER_SLICE_PATH, '/rwc/printer/slice');
@@ -319,6 +325,8 @@ const testCameraEnvPath = path.join(path.dirname(runtimeDir), 'test_camera.env')
 const testPrinterEnvPath = path.join(path.dirname(runtimeDir), 'test_printer_absent.env');
 const testFabEnvPath = path.join(path.dirname(runtimeDir), 'test_fab.env');
 const testRouterEnvPath = path.join(path.dirname(runtimeDir), 'test_router.env');
+const testFleetConfigPath = path.join(path.dirname(runtimeDir), 'test_fleet.json');
+const testOrdersStorePath = path.join(path.dirname(runtimeDir), 'test_orders.json');
 
 mod.apply(mockCtx, {
   runtimeDir,
@@ -331,6 +339,8 @@ mod.apply(mockCtx, {
   printerEnvPath: testPrinterEnvPath,
   fabEnvPath: testFabEnvPath,
   routerEnvPath: testRouterEnvPath,
+  fleetConfigPath: testFleetConfigPath,
+  ordersStorePath: testOrdersStorePath,
 });
 
 assert.equal(promptSections.length, 1);
@@ -353,9 +363,17 @@ for (const expectedPath of [
   '/rwc/fab/credentials',
   '/rwc/fab/order-pack',
   '/rwc/fab/order-pack/file',
+  '/rwc/fab/pcb-svg',
   '/rwc/router/providers',
   '/rwc/router/route',
   '/rwc/router/credentials',
+  '/rwc/router/orders',
+  '/rwc/router/orders/advance',
+  '/rwc/fleet/devices',
+  '/rwc/fleet/remove',
+  '/rwc/fleet/status',
+  '/rwc/physical-artifacts',
+  '/rwc/physical-artifacts/stl',
   '/rwc/printer/status',
   '/rwc/printer/command',
   '/rwc/printer/slice',
@@ -905,6 +923,147 @@ try {
   assert.equal((await reqJson('GET', '/rwc/status', { role: 'guest' })).status, 403);
   assert.equal((await reqJson('GET', '/rwc/assets/emblem.webp', { role: 'guest' })).status, 403);
 
+  // 13) Open Hardware Fleet Adapter Routes (operations scope -> owner & operator 200, viewer & guest 403)
+  assert.equal((await reqJson('GET', '/rwc/fleet/devices', { role: null })).status, 401);
+  assert.equal((await reqJson('GET', '/rwc/fleet/devices', { role: 'viewer' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/fleet/devices', { role: 'guest' })).status, 403);
+  const fleetListOp = await reqJson('GET', '/rwc/fleet/devices', { role: 'operator' });
+  assert.equal(fleetListOp.status, 200, fleetListOp.text);
+  assert.deepEqual(fleetListOp.json.devices, []);
+
+  // SSRF URL blocked with 400
+  const fleetSsrf = await reqJson('POST', '/rwc/fleet/devices', {
+    role: 'owner',
+    body: { id: 'ssrf-bad', name: 'Bad SSRF', protocol: 'moonraker', url: 'http://169.254.169.254/latest/meta-data/', allow_lan: true },
+  });
+  assert.equal(fleetSsrf.status, 400);
+
+  // Upsert Klipper Fab-0 device with secret API key -> 200, never echoes key, 0600 store
+  const fleetSecretKey = 'klipper-live-secret-v050-xyz';
+  const fleetUpsert = await reqJson('POST', '/rwc/fleet/devices', {
+    role: 'operator',
+    body: { id: 'fab0-test', name: 'RWC Fab-0 (Klipper)', protocol: 'moonraker', url: 'http://127.0.0.1:7125', api_key: fleetSecretKey },
+  });
+  assert.equal(fleetUpsert.status, 200, fleetUpsert.text);
+  assert.equal(fleetUpsert.json.ok, true);
+  assert.equal(fleetUpsert.json.device.id, 'fab0-test');
+  assert.equal(fleetUpsert.json.device.has_api_key, true);
+  assert.ok(!fleetUpsert.text.includes(fleetSecretKey), 'POST /rwc/fleet/devices must never echo api_key');
+
+  const fleetGet = await reqJson('GET', '/rwc/fleet/devices', { role: 'owner' });
+  assert.equal(fleetGet.status, 200);
+  assert.equal(fleetGet.json.devices.length, 1);
+  assert.ok(!fleetGet.text.includes(fleetSecretKey), 'GET /rwc/fleet/devices must never echo api_key');
+
+  // Probe status cleanly (even when port 7125 is offline, returns HTTP 200 clean offline object)
+  assert.equal((await reqJson('GET', '/rwc/fleet/status?id=fab0-test', { role: 'viewer' })).status, 403);
+  const fleetProbe = await reqJson('GET', '/rwc/fleet/status?id=fab0-test', { role: 'operator' });
+  assert.equal(fleetProbe.status, 200, fleetProbe.text);
+  assert.equal(fleetProbe.json.ok, true);
+  assert.equal(fleetProbe.json.id, 'fab0-test');
+  assert.ok(!fleetProbe.text.includes(fleetSecretKey), 'GET /rwc/fleet/status must never echo api_key');
+
+  // Built-in bambu_local cannot be deleted
+  const remBambu = await reqJson('POST', '/rwc/fleet/remove', { role: 'owner', body: { id: 'bambu_local' } });
+  assert.equal(remBambu.status, 400);
+  assert.equal((await reqJson('POST', '/rwc/fleet/remove', { role: 'viewer', body: { id: 'fab0-test' } })).status, 403);
+  const remFab0 = await reqJson('POST', '/rwc/fleet/remove', { role: 'operator', body: { id: 'fab0-test' } });
+  assert.equal(remFab0.status, 200, remFab0.text);
+  assert.equal(remFab0.json.removed, true);
+  assert.equal(remFab0.json.devices.length, 0);
+
+  // 14) Physical Order Tracking Routes (kernel_audit / owner-only -> 403 for operator/viewer/guest)
+  assert.equal((await reqJson('GET', '/rwc/router/orders', { role: null })).status, 401);
+  assert.equal((await reqJson('GET', '/rwc/router/orders', { role: 'operator' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/router/orders', { role: 'viewer' })).status, 403);
+  assert.equal((await reqJson('GET', '/rwc/router/orders', { role: 'guest' })).status, 403);
+  assert.equal((await reqJson('POST', '/rwc/router/orders', { role: 'operator', body: { route: {} } })).status, 403);
+  assert.equal((await reqJson('POST', '/rwc/router/orders/advance', { role: 'operator', body: { order_id: 'x', next_state: 'CANCELLED' } })).status, 403);
+
+  const ordEmpty = await reqJson('GET', '/rwc/router/orders', { role: 'owner' });
+  assert.equal(ordEmpty.status, 200, ordEmpty.text);
+  assert.deepEqual(ordEmpty.json.orders, []);
+  assert.deepEqual(ordEmpty.json.milestones, []);
+
+  const ordCreated = await reqJson('POST', '/rwc/router/orders', {
+    role: 'owner',
+    body: {
+      route: {
+        process: 'cnc_alu',
+        destination_country: 'US',
+        selected: {
+          provider_id: 'jlc3dp_cnc',
+          display_name: 'JLC-CNC',
+          region: 'CN',
+          quote_source: 'formula_estimate_pre_api',
+          estimated_landed_usd: '66.76',
+        },
+      },
+    },
+  });
+  assert.equal(ordCreated.status, 200, ordCreated.text);
+  assert.equal(ordCreated.json.ok, true);
+  assert.equal(ordCreated.json.order.state, 'QUOTED');
+  assert.equal(ordCreated.json.order.audit_chain_valid, true);
+  assert.equal(ordCreated.json.milestones.length, 1);
+
+  const trackedId = ordCreated.json.order.order_id;
+  // Fail-closed Spend Gate blocks APPROVED without spend_approval_token
+  const spendBlocked = await reqJson('POST', '/rwc/router/orders/advance', {
+    role: 'owner',
+    body: { order_id: trackedId, next_state: 'APPROVED', approved_by: 'founder', max_spend_usd: '80.00' },
+  });
+  assert.equal(spendBlocked.status, 400);
+  assert.equal(spendBlocked.json.code, 'SPEND_GATE_BLOCKED');
+
+  // Illegal jump QUOTED -> SHIPPED returns 400
+  const badJump = await reqJson('POST', '/rwc/router/orders/advance', {
+    role: 'owner',
+    body: { order_id: trackedId, next_state: 'SHIPPED' },
+  });
+  assert.equal(badJump.status, 400);
+  assert.equal(badJump.json.code, 'INVALID_TRANSITION');
+
+  // Valid QUOTED -> APPROVED with spend token -> never echoes plaintext token
+  const spendTok = 'founder-secret-spend-token-v050';
+  const ordApproved = await reqJson('POST', '/rwc/router/orders/advance', {
+    role: 'owner',
+    body: {
+      order_id: trackedId,
+      next_state: 'APPROVED',
+      spend_approval_token: spendTok,
+      approved_by: 'founder',
+      max_spend_usd: '80.00',
+    },
+  });
+  assert.equal(ordApproved.status, 200, ordApproved.text);
+  assert.equal(ordApproved.json.order.state, 'APPROVED');
+  assert.equal(ordApproved.json.order.audit_chain_valid, true);
+  assert.ok(!ordApproved.text.includes(spendTok), 'Spend approval token must never be echoed');
+
+  // 15) Multi-Machine Physical Truth Discovery & 2D Gerber PCB SVG (operations scope)
+  assert.equal((await reqJson('GET', '/rwc/physical-artifacts', { role: 'viewer' })).status, 403);
+  const physCat = await reqJson('GET', '/rwc/physical-artifacts', { role: 'operator' });
+  assert.equal(physCat.status, 200, physCat.text);
+  assert.ok(Array.isArray(physCat.json.artifacts) && physCat.json.artifacts.length >= 11, `Expected >= 11 STLs, got ${physCat.json.artifacts.length}`);
+  for (const art of physCat.json.artifacts) {
+    assert.ok(['node-0', 'fab-0', 'filament-0', 'mill-0', 'organs'].includes(art.machine_group), `Unexpected machine_group: ${art.machine_group}`);
+  }
+  assert.ok(Array.isArray(physCat.json.pcb_boards) && physCat.json.pcb_boards.some(b => b.id === 'node0'));
+
+  assert.equal((await reqJson('GET', '/rwc/fab/pcb-svg?board=node0&side=top', { role: 'viewer' })).status, 403);
+  const pcbTopResp = await fetch(`${baseUrl}/rwc/fab/pcb-svg?board=node0&side=top`, { headers: { 'x-test-role': 'operator' } });
+  assert.equal(pcbTopResp.status, 200);
+  assert.match(pcbTopResp.headers.get('content-type') || '', /image\/svg\+xml/i);
+  assert.equal(pcbTopResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  assert.ok((await pcbTopResp.text()).includes('<svg'));
+
+  const pcbFilResp = await reqJson('GET', '/rwc/fab/pcb-svg?board=filament0&side=top', { role: 'owner' });
+  assert.ok(pcbFilResp.status === 404 || pcbFilResp.status === 200);
+  if (pcbFilResp.status === 404) {
+    assert.equal(pcbFilResp.json.code, 'BOARD_UNAVAILABLE');
+  }
+
   console.log(JSON.stringify({
     ok: true,
     rbac_tiers_verified: ['owner', 'operator', 'viewer', 'worker_single_use_link', 'guest_403'],
@@ -923,6 +1082,13 @@ try {
       '/rwc/fab/quote',
       '/rwc/fab/order-pack',
       '/rwc/fab/order-pack/file',
+      '/rwc/fab/pcb-svg',
+      '/rwc/router/orders',
+      '/rwc/router/orders/advance',
+      '/rwc/fleet/devices',
+      '/rwc/fleet/remove',
+      '/rwc/fleet/status',
+      '/rwc/physical-artifacts',
       '/rwc/printer/status',
       '/rwc/printer/command',
       '/rwc/printer/slice',

@@ -21,10 +21,16 @@ window.__ModuleLoader__.load({
     const RWC_FAB_CREDENTIALS_ROUTE = "rwc/fab/credentials";
     const RWC_FAB_ORDER_PACK_ROUTE = "rwc/fab/order-pack";
     const RWC_FAB_ORDER_PACK_FILE_ROUTE = "rwc/fab/order-pack/file";
+    const RWC_FAB_PCB_SVG_ROUTE = "rwc/fab/pcb-svg";
     const RWC_ROUTER_PROVIDERS_ROUTE = "rwc/router/providers";
     const RWC_ROUTER_ROUTE_ROUTE = "rwc/router/route";
     const RWC_ROUTER_ASSEMBLY_ROUTE = "rwc/router/assembly";
     const RWC_ROUTER_CREDENTIALS_ROUTE = "rwc/router/credentials";
+    const RWC_ROUTER_ORDERS_ROUTE = "rwc/router/orders";
+    const RWC_ROUTER_ORDERS_ADVANCE_ROUTE = "rwc/router/orders/advance";
+    const RWC_FLEET_DEVICES_ROUTE = "rwc/fleet/devices";
+    const RWC_FLEET_REMOVE_ROUTE = "rwc/fleet/remove";
+    const RWC_FLEET_STATUS_ROUTE = "rwc/fleet/status";
     const RWC_PHYSICAL_ARTIFACTS_ROUTE = "rwc/physical-artifacts";
     const RWC_PHYSICAL_ARTIFACT_STL_ROUTE = "rwc/physical-artifacts/stl";
     const RWC_PRINTER_STATUS_ROUTE = "rwc/printer/status";
@@ -37,7 +43,7 @@ window.__ModuleLoader__.load({
     const RWC_ASSET_EMBLEM_ROUTE = "rwc/assets/emblem.webp";
     const RWC_ASSET_BACKDROP_ROUTE = "rwc/assets/backdrop.webp";
     const RWC_ASSET_ISO_CHARACTERS_ROUTE = "rwc/assets/iso-characters.js?v=25d";
-    const RWC_ASSET_ISO_WORLD_MAP_ROUTE = "rwc/assets/iso-world-map.js?v=25d";
+    const RWC_ASSET_ISO_WORLD_MAP_ROUTE = "rwc/assets/iso-world-map.js?v=25d2";
     const RWC_ASSET_STL_VIEWER_3D_ROUTE = "rwc/assets/stl-viewer-3d.js?v=3d1";
     const POLL_INTERVAL_MS = 30000;
     const FETCH_TIMEOUT_MS = 8000;
@@ -4396,6 +4402,8 @@ window.__ModuleLoader__.load({
       strategy,
       routerRes,
       assemblyRes,
+      activeOrders,
+      orderMilestones,
       routerBusy,
       assemblyBusy,
       hoveredProviderId,
@@ -4739,6 +4747,8 @@ window.__ModuleLoader__.load({
                 providers,
                 routerRes,
                 assemblyRes,
+                activeOrders,
+                orderMilestones,
                 strategy,
                 hoveredProviderId,
                 isoChars,
@@ -4877,14 +4887,17 @@ window.__ModuleLoader__.load({
       const meshCacheRef = react.useRef({});
 
       const [catalog, setCatalog] = react.useState([]);
+      const [pcbBoards, setPcbBoards] = react.useState([{ id: "node0", label: "Node-0 Mainboard", label_zh: "Node-0 主板" }]);
       const [truthTab, setTruthTab] = react.useState("stl3d");
+      const [activeGroup, setActiveGroup] = react.useState("all");
       const [activeId, setActiveId] = react.useState(initialPartId || "node0_enclosure");
       const [displayMode, setDisplayMode] = react.useState("solid");
       const [activePreset, setActivePreset] = react.useState("iso");
       const [loading, setLoading] = react.useState(false);
       const [loadErr, setLoadErr] = react.useState(null);
       const [parsedMesh, setParsedMesh] = react.useState(null);
-      const [gerberPack, setGerberPack] = react.useState(null);
+      const [gerberBoardId, setGerberBoardId] = react.useState("node0");
+      const [gerberMeta, setGerberMeta] = react.useState(null);
       const [gerberLoading, setGerberLoading] = react.useState(false);
       const [gerberErr, setGerberErr] = react.useState(null);
       const [gerberSide, setGerberSide] = react.useState("top");
@@ -4893,21 +4906,37 @@ window.__ModuleLoader__.load({
       react.useEffect(() => {
         if (open) {
           setTruthTab("stl3d");
+          setActiveGroup("all");
           if (initialPartId) {
             setActiveId(initialPartId);
           }
         }
       }, [open, initialPartId]);
 
-      const loadGerberOrderPack = react.useCallback(async () => {
+      const loadGerberSvgMeta = react.useCallback(async (boardId, sideKey, forceRefresh = false) => {
+        const b = boardId || "node0";
+        const s = sideKey || "top";
         setGerberLoading(true);
         setGerberErr(null);
         try {
-          const res = await postJsonAction(RWC_FAB_ORDER_PACK_ROUTE, { preset: "node0_pcb" });
-          setGerberPack(res);
+          const url = `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(b)}&side=${encodeURIComponent(s)}&format=json${forceRefresh ? "&refresh=1" : ""}`;
+          const r = await fetch(url, {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { accept: "application/json" },
+          });
+          const payload = await r.json().catch(() => ({ ok: false, message: `HTTP ${r.status}` }));
+          if (!r.ok || !payload.ok) {
+            throw new Error(payload.message || payload.code || `HTTP ${r.status}`);
+          }
+          setGerberMeta(payload);
+          if (Array.isArray(payload.boards) && payload.boards.length > 0) {
+            setPcbBoards(payload.boards);
+          }
           setGerberNonce(Date.now());
         } catch (err) {
-          setGerberErr(err && err.message ? String(err.message) : "Unable to compile Gerber order pack");
+          setGerberErr(err && err.message ? String(err.message) : "Unable to compile Gerber SVG");
         } finally {
           setGerberLoading(false);
         }
@@ -4915,10 +4944,8 @@ window.__ModuleLoader__.load({
 
       react.useEffect(() => {
         if (!open || truthTab !== "gerber2d") return;
-        if (!gerberPack && !gerberLoading && !gerberErr) {
-          void loadGerberOrderPack();
-        }
-      }, [open, truthTab, gerberPack, gerberLoading, gerberErr, loadGerberOrderPack]);
+        void loadGerberSvgMeta(gerberBoardId, gerberSide, false);
+      }, [open, truthTab, gerberBoardId, gerberSide, loadGerberSvgMeta]);
 
       react.useEffect(() => {
         if (!open) return undefined;
@@ -4934,6 +4961,9 @@ window.__ModuleLoader__.load({
             if (cancelled) return;
             if (data && data.ok && Array.isArray(data.artifacts)) {
               setCatalog(data.artifacts);
+            }
+            if (data && Array.isArray(data.pcb_boards) && data.pcb_boards.length > 0) {
+              setPcbBoards(data.pcb_boards);
             }
           })
           .catch(() => {
@@ -5021,13 +5051,41 @@ window.__ModuleLoader__.load({
 
       if (!open) return null;
 
+      const inferArtifactGroup = part => {
+        if (part && typeof part.machine_group === "string" && part.machine_group) return part.machine_group;
+        const pid = String((part && part.artifact_id) || "").toLowerCase();
+        if (pid.startsWith("node0")) return "node-0";
+        if (pid.startsWith("fab0")) return "fab-0";
+        if (pid.startsWith("filament0")) return "filament-0";
+        if (pid.startsWith("mill0")) return "mill-0";
+        return "organs";
+      };
+
       const partTabs = catalog.length > 0
         ? catalog
         : [
-            { artifact_id: "node0_enclosure", display_name_zh: "Node-0 外壳", display_name: "Node-0 Enclosure", verification_state: "DESIGN_CAD" },
-            { artifact_id: "dovetail_block", display_name_zh: "燕尾器官块", display_name: "Dovetail Block", verification_state: "DESIGN_CAD" },
+            { artifact_id: "node0_enclosure", machine_group: "node-0", display_name_zh: "Node-0 外壳", display_name: "Node-0 Enclosure", verification_state: "DESIGN_CAD" },
+            { artifact_id: "dovetail_block", machine_group: "organs", display_name_zh: "燕尾器官块", display_name: "Dovetail Block", verification_state: "DESIGN_CAD" },
           ];
-      const activeMeta = catalog.find(a => a.artifact_id === activeId) || partTabs.find(a => a.artifact_id === activeId) || partTabs[0];
+      const groupDefs = [
+        ["all", t("全部", "All")],
+        ["node-0", "Node-0"],
+        ["fab-0", "Fab-0"],
+        ["filament-0", "Filament-0"],
+        ["mill-0", "Mill-0"],
+        ["organs", t("器官", "Organs")],
+      ];
+      const groupCounts = {};
+      for (const p of partTabs) {
+        const g = inferArtifactGroup(p);
+        groupCounts[g] = (groupCounts[g] || 0) + 1;
+      }
+      const visibleGroups = groupDefs.filter(([gid]) => gid === "all" || (groupCounts[gid] || 0) > 0);
+      const filteredPartTabs = activeGroup === "all"
+        ? partTabs
+        : partTabs.filter(p => inferArtifactGroup(p) === activeGroup);
+      const displayPartTabs = filteredPartTabs.length > 0 ? filteredPartTabs : partTabs;
+      const activeMeta = catalog.find(a => a.artifact_id === activeId) || displayPartTabs.find(a => a.artifact_id === activeId) || displayPartTabs[0];
       const verState = (activeMeta && activeMeta.verification_state) || "DESIGN_CAD";
       const boundsArr = parsedMesh && parsedMesh.boundsMm
         ? [parsedMesh.boundsMm.x, parsedMesh.boundsMm.y, parsedMesh.boundsMm.z]
@@ -5039,7 +5097,7 @@ window.__ModuleLoader__.load({
       const shaFull = (activeMeta && activeMeta.sha256) || "";
       const shaShort = shaFull ? shaFull.slice(0, 12) : "--------";
       const dlFilename = (activeMeta && activeMeta.filename) || `${activeId}.stl`;
-      const gerberReport = gerberPack && gerberPack.report ? gerberPack.report : null;
+      const gerberReport = gerberMeta && gerberMeta.report ? gerberMeta.report : null;
       const gerberBoard = gerberReport && gerberReport.board_mm ? gerberReport.board_mm : null;
       const gerberDfm = gerberReport && gerberReport.dfm ? gerberReport.dfm : null;
       const gerberW = gerberBoard && gerberBoard.width != null ? Number(gerberBoard.width) : 54;
@@ -5047,11 +5105,20 @@ window.__ModuleLoader__.load({
       const gerberLayers = gerberBoard && gerberBoard.layers != null ? gerberBoard.layers : 2;
       const gerberThk = gerberBoard && gerberBoard.thickness_mm != null ? gerberBoard.thickness_mm : 1.6;
       const gerberParts = gerberDfm && gerberDfm.component_count != null ? gerberDfm.component_count : 29;
-      const gerberFile = gerberSide === "bottom" ? "preview_bottom.svg" : "preview_top.svg";
-      const gerberShaFull = (gerberReport && gerberReport.artifacts && gerberReport.artifacts[gerberFile] && gerberReport.artifacts[gerberFile].sha256) || "";
+      const gerberShaFull = (gerberMeta && gerberMeta.sha256) || "";
       const gerberShaShort = gerberShaFull ? gerberShaFull.slice(0, 12) : "--------";
       const gerberLayerCount = gerberDfm && Array.isArray(gerberDfm.gerber_layers) ? gerberDfm.gerber_layers.length : 8;
       const isSingleSideSmt = !gerberDfm || gerberDfm.jlc_economic_pcba_eligible !== false;
+      const activeBoardInfo = pcbBoards.find(b => b.id === gerberBoardId) || pcbBoards[0] || { id: "node0", label: "Node-0 Mainboard", label_zh: "Node-0 主板" };
+      const gerberImgUrl = `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(gerberSide)}&t=${gerberNonce}`;
+
+      function handleSelectGroup(gid) {
+        setActiveGroup(gid);
+        const nextList = gid === "all" ? partTabs : partTabs.filter(p => inferArtifactGroup(p) === gid);
+        if (nextList.length > 0 && !nextList.some(p => p.artifact_id === activeId)) {
+          setActiveId(nextList[0].artifact_id);
+        }
+      }
 
       function handleMode(nextMode) {
         setDisplayMode(nextMode);
@@ -5213,8 +5280,41 @@ window.__ModuleLoader__.load({
                 },
                 h(
                   "div",
+                  {
+                    "data-rwc-truth-group-bar": "true",
+                    style: { display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" },
+                  },
+                  ...visibleGroups.map(([gid, gLabel]) => {
+                    const isGrpSel = activeGroup === gid;
+                    const cnt = gid === "all" ? partTabs.length : (groupCounts[gid] || 0);
+                    return h(
+                      "button",
+                      {
+                        key: gid,
+                        type: "button",
+                        "data-rwc-truth-group": gid,
+                        "aria-pressed": isGrpSel,
+                        onClick: () => handleSelectGroup(gid),
+                        style: {
+                          padding: "2px 8px",
+                          borderRadius: "4px",
+                          border: `1px solid ${isGrpSel ? "rgba(56, 189, 248, 0.6)" : PALETTE.border}`,
+                          background: isGrpSel ? "rgba(56, 189, 248, 0.14)" : PALETTE.canvas,
+                          color: isGrpSel ? "#7DD3FC" : PALETTE.inkMuted,
+                          fontFamily: MONO,
+                          fontSize: "10px",
+                          fontWeight: isGrpSel ? 700 : 600,
+                          cursor: "pointer",
+                        },
+                      },
+                      `${gLabel} (${cnt})`
+                    );
+                  })
+                ),
+                h(
+                  "div",
                   { style: { display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
-                  ...partTabs.map(part => {
+                  ...displayPartTabs.map(part => {
                     const isSel = part.artifact_id === activeId;
                     return h(
                       "button",
@@ -5222,6 +5322,7 @@ window.__ModuleLoader__.load({
                         key: part.artifact_id,
                         type: "button",
                         "data-rwc-true3d-part": part.artifact_id,
+                        "data-rwc-true3d-part-group": inferArtifactGroup(part),
                         onClick: () => setActiveId(part.artifact_id),
                         style: {
                           padding: "3px 9px",
@@ -5366,6 +5467,31 @@ window.__ModuleLoader__.load({
                 h(
                   "div",
                   { style: { display: "inline-flex", gap: "5px", flexWrap: "wrap", alignItems: "center" } },
+                  ...pcbBoards.map(brd => {
+                    const isBrdSel = gerberBoardId === brd.id;
+                    return h(
+                      "button",
+                      {
+                        key: brd.id,
+                        type: "button",
+                        "data-rwc-gerber-board": brd.id,
+                        "aria-pressed": isBrdSel,
+                        onClick: () => setGerberBoardId(brd.id),
+                        style: {
+                          padding: "3px 9px",
+                          borderRadius: "4px",
+                          border: `1px solid ${isBrdSel ? PALETTE.orangeBorder : PALETTE.border}`,
+                          background: isBrdSel ? PALETTE.orangeBg : PALETTE.well,
+                          color: isBrdSel ? PALETTE.ink : PALETTE.inkSecondary,
+                          fontFamily: SANS,
+                          fontSize: "10.5px",
+                          fontWeight: isBrdSel ? 700 : 600,
+                          cursor: "pointer",
+                        },
+                      },
+                      t(brd.label_zh || brd.label, brd.label || brd.id)
+                    );
+                  }),
                   ...[
                     ["top", t("顶层 Top (F.Cu)", "Top (F.Cu)")],
                     ["bottom", t("底层 Bottom (B.Cu)", "Bottom (B.Cu)")],
@@ -5408,14 +5534,14 @@ window.__ModuleLoader__.load({
                         color: PALETTE.green,
                       },
                     },
-                    `Node-0 PCB · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm`
+                    `${t(activeBoardInfo.label_zh || activeBoardInfo.label, activeBoardInfo.label)} · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm`
                   ),
                   h(
                     "button",
                     {
                       type: "button",
                       disabled: gerberLoading,
-                      onClick: () => { void loadGerberOrderPack(); },
+                      onClick: () => { void loadGerberSvgMeta(gerberBoardId, gerberSide, true); },
                       style: {
                         padding: "3px 8px",
                         borderRadius: "4px",
@@ -5535,11 +5661,12 @@ window.__ModuleLoader__.load({
                     overflow: "hidden",
                   },
                 },
-                gerberPack && gerberPack.order_id &&
+                gerberMeta && !gerberErr &&
                   h("img", {
                     "data-rwc-gerber-img": gerberSide,
-                    src: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(gerberPack.order_id)}&file=${encodeURIComponent(gerberFile)}&t=${gerberNonce}`,
-                    alt: `Node-0 PCB 2D Orthogonal Gerber (${gerberSide})`,
+                    "data-rwc-gerber-board-img": gerberBoardId,
+                    src: gerberImgUrl,
+                    alt: `${activeBoardInfo.label} 2D Orthogonal Gerber (${gerberSide})`,
                     style: {
                       width: "100%",
                       height: "100%",
@@ -5566,7 +5693,7 @@ window.__ModuleLoader__.load({
                         color: PALETTE.green,
                       },
                     },
-                    t("编译 Node-0 2D 正交光绘 (Gerber SVG) 中...", "Compiling Node-0 2D Orthogonal Gerber SVG...")
+                    t("编译 2D 正交光绘 (Gerber SVG) 中...", "Compiling 2D Orthogonal Gerber SVG...")
                   ),
                 gerberErr &&
                   h(
@@ -5590,7 +5717,7 @@ window.__ModuleLoader__.load({
                       "button",
                       {
                         type: "button",
-                        onClick: () => { void loadGerberOrderPack(); },
+                        onClick: () => { void loadGerberSvgMeta(gerberBoardId, gerberSide, true); },
                         style: {
                           padding: "3px 8px",
                           borderRadius: "4px",
@@ -5697,32 +5824,25 @@ window.__ModuleLoader__.load({
                     `${gerberW} × ${gerberH} mm · ${gerberParts} parts ${isSingleSideSmt ? "Single-Side SMT" : "Dual-Side SMT"} · ${gerberLayerCount} layers · SHA-256 ${gerberShaShort}`
                   )
                 ),
-                gerberPack && gerberPack.order_id &&
+                gerberMeta &&
                   h(
-                    "div",
-                    { style: { display: "inline-flex", gap: "5px", flexWrap: "wrap" } },
-                    ...["gerbers_jlc.zip", "bom_jlc.csv", "cpl_jlc.csv"].map(fname =>
-                      h(
-                        "a",
-                        {
-                          key: fname,
-                          href: `${RWC_FAB_ORDER_PACK_FILE_ROUTE}?order_id=${encodeURIComponent(gerberPack.order_id)}&file=${encodeURIComponent(fname)}`,
-                          download: fname,
-                          style: {
-                            padding: "3px 8px",
-                            borderRadius: "4px",
-                            border: `1px solid ${PALETTE.border}`,
-                            background: PALETTE.well,
-                            color: PALETTE.ink,
-                            fontFamily: MONO,
-                            fontSize: "10px",
-                            fontWeight: 600,
-                            textDecoration: "none",
-                          },
-                        },
-                        `↓ ${fname}`
-                      )
-                    )
+                    "a",
+                    {
+                      href: `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(gerberSide)}`,
+                      download: `${gerberBoardId}_pcb_${gerberSide}.svg`,
+                      style: {
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        border: `1px solid ${PALETTE.border}`,
+                        background: PALETTE.well,
+                        color: PALETTE.ink,
+                        fontFamily: MONO,
+                        fontSize: "10px",
+                        fontWeight: 600,
+                        textDecoration: "none",
+                      },
+                    },
+                    `↓ ${gerberBoardId}_${gerberSide}.svg`
                   )
               )
         )
@@ -5740,6 +5860,115 @@ window.__ModuleLoader__.load({
       const [cmdReceipt, setCmdReceipt] = react.useState(null);
       const [cmdError, setCmdError] = react.useState(null);
       const [sliceReceipt, setSliceReceipt] = react.useState(null);
+
+      // Open Hardware Fleet Switcher (Bambu P2S + Klipper/OctoPrint/PrusaLink/grblHAL/Filament-0)
+      const [fleetDevices, setFleetDevices] = react.useState([]);
+      const [activeFleetId, setActiveFleetId] = react.useState("bambu_local");
+      const [fleetAddOpen, setFleetAddOpen] = react.useState(false);
+      const [fleetProto, setFleetProto] = react.useState("moonraker");
+      const [fleetName, setFleetName] = react.useState("");
+      const [fleetUrl, setFleetUrl] = react.useState("");
+      const [fleetApiKey, setFleetApiKey] = react.useState("");
+      const [fleetAllowLan, setFleetAllowLan] = react.useState(false);
+      const [fleetSaveBusy, setFleetSaveBusy] = react.useState(false);
+      const [fleetErr, setFleetErr] = react.useState(null);
+      const [fleetStatusMap, setFleetStatusMap] = react.useState({});
+      const [fleetProbeBusyId, setFleetProbeBusyId] = react.useState(null);
+
+      const loadFleetDevices = react.useCallback(() => {
+        fetch(RWC_FLEET_DEVICES_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data && data.ok && Array.isArray(data.devices)) {
+              setFleetDevices(data.devices);
+            }
+          })
+          .catch(() => {});
+      }, []);
+
+      const probeFleetDevice = react.useCallback(async deviceId => {
+        if (!deviceId || deviceId === "bambu_local") return;
+        setFleetProbeBusyId(deviceId);
+        try {
+          const r = await fetch(`${RWC_FLEET_STATUS_ROUTE}?id=${encodeURIComponent(deviceId)}`, {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { accept: "application/json" },
+          });
+          const data = await r.json().catch(() => null);
+          if (r.ok && data && data.ok) {
+            setFleetStatusMap(prev => Object.assign({}, prev, { [deviceId]: data.status || data }));
+          }
+        } catch {
+          // Offline probe handled gracefully without noisy errors
+        } finally {
+          setFleetProbeBusyId(prev => (prev === deviceId ? null : prev));
+        }
+      }, []);
+
+      react.useEffect(() => {
+        loadFleetDevices();
+      }, [loadFleetDevices]);
+
+      async function saveFleetDevice(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        setFleetSaveBusy(true);
+        setFleetErr(null);
+        try {
+          const trimmedUrl = fleetUrl.trim();
+          const trimmedName = fleetName.trim();
+          if (!trimmedName) throw new Error(t("请填写设备名称", "Device name is required"));
+          if (!trimmedUrl) throw new Error(t("请填写设备 URL", "Device endpoint URL is required"));
+          const payload = {
+            protocol: fleetProto,
+            name: trimmedName,
+            url: trimmedUrl,
+            allow_lan: fleetAllowLan,
+          };
+          if (fleetApiKey.trim()) payload.api_key = fleetApiKey.trim();
+          const res = await postJsonAction(RWC_FLEET_DEVICES_ROUTE, payload);
+          if (Array.isArray(res.devices)) {
+            setFleetDevices(res.devices);
+          } else {
+            loadFleetDevices();
+          }
+          setFleetName("");
+          setFleetUrl("");
+          setFleetApiKey("");
+          setFleetAllowLan(false);
+          setFleetAddOpen(false);
+          if (res.device && res.device.id) {
+            setActiveFleetId(res.device.id);
+            void probeFleetDevice(res.device.id);
+          }
+        } catch (err) {
+          setFleetErr(err && err.message ? String(err.message) : t("保存设备失败", "Unable to save device"));
+        } finally {
+          setFleetSaveBusy(false);
+        }
+      }
+
+      async function removeFleetDeviceById(deviceId) {
+        if (!deviceId || deviceId === "bambu_local") return;
+        setFleetErr(null);
+        try {
+          const res = await postJsonAction(RWC_FLEET_REMOVE_ROUTE, { id: deviceId });
+          if (Array.isArray(res.devices)) {
+            setFleetDevices(res.devices);
+          } else {
+            loadFleetDevices();
+          }
+          setFleetStatusMap(prev => {
+            const copy = Object.assign({}, prev);
+            delete copy[deviceId];
+            return copy;
+          });
+          if (activeFleetId === deviceId) setActiveFleetId("bambu_local");
+        } catch (err) {
+          setFleetErr(err && err.message ? String(err.message) : t("移除设备失败", "Unable to remove device"));
+        }
+      }
 
       // Chamber Vision (Built-in P2S RTSPS :322 + Custom RTSP/HTTP + AI Snapshot)
       const [camCfg, setCamCfg] = react.useState({ loading: false, data: null, error: null });
@@ -5990,6 +6219,411 @@ window.__ModuleLoader__.load({
             )
           ),
         },
+        // Compact Open Hardware Fleet Switcher (Bambu P2S + Saved Open Devices + Add Inline Form)
+        (() => {
+          const protoShort = {
+            moonraker: "Klipper",
+            octoprint: "OctoPrint",
+            prusalink: "PrusaLink",
+            grblhal: "grblHAL",
+            filament0: "Filament-0",
+            bambu_local: "Bambu",
+          };
+          const selectedOpenDev = activeFleetId !== "bambu_local"
+            ? fleetDevices.find(dev => dev && dev.id === activeFleetId) || null
+            : null;
+          const selectedProbe = selectedOpenDev ? fleetStatusMap[selectedOpenDev.id] || null : null;
+          return h(
+            "div",
+            {
+              style: {
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+              },
+            },
+            h(
+              "div",
+              {
+                "data-rwc-fleet-bar": "true",
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "6px",
+                  flexWrap: "wrap",
+                  padding: "6px 8px",
+                  borderRadius: "6px",
+                  background: PALETTE.well,
+                  border: `1px solid ${PALETTE.borderSoft}`,
+                },
+              },
+              h(
+                "div",
+                { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    "data-rwc-fleet-device": "bambu_local",
+                    "aria-pressed": activeFleetId === "bambu_local",
+                    onClick: () => setActiveFleetId("bambu_local"),
+                    style: {
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "3px 9px",
+                      borderRadius: "5px",
+                      border: `1px solid ${activeFleetId === "bambu_local" ? PALETTE.orangeBorder : PALETTE.border}`,
+                      background: activeFleetId === "bambu_local" ? PALETTE.orangeBg : PALETTE.surface,
+                      color: activeFleetId === "bambu_local" ? PALETTE.ink : PALETTE.inkSecondary,
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    },
+                  },
+                  h("span", {
+                    style: {
+                      width: "6px",
+                      height: "6px",
+                      borderRadius: "999px",
+                      background: liveConnected ? PALETTE.green : PALETTE.amber,
+                    },
+                  }),
+                  d && d.printer_name ? String(d.printer_name) : "Bambu P2S"
+                ),
+                ...fleetDevices
+                  .filter(dev => dev && dev.id && dev.id !== "bambu_local")
+                  .map(dev => {
+                    const isSel = activeFleetId === dev.id;
+                    const pSt = fleetStatusMap[dev.id] || null;
+                    const hasAlerts = pSt && Array.isArray(pSt.safety_alerts) && pSt.safety_alerts.length > 0;
+                    const dotColor = hasAlerts
+                      ? PALETTE.red
+                      : (pSt && pSt.online ? PALETTE.green : (pSt ? PALETTE.inkMuted : PALETTE.amber));
+                    return h(
+                      "div",
+                      {
+                        key: dev.id,
+                        style: { display: "inline-flex", alignItems: "center", gap: "2px" },
+                      },
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          "data-rwc-fleet-device": dev.id,
+                          "data-rwc-fleet-protocol": dev.protocol,
+                          "aria-pressed": isSel,
+                          onClick: () => {
+                            setActiveFleetId(dev.id);
+                            void probeFleetDevice(dev.id);
+                          },
+                          style: {
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            padding: "3px 8px",
+                            borderRadius: "5px 0 0 5px",
+                            border: `1px solid ${isSel ? PALETTE.greenBorder : PALETTE.border}`,
+                            borderRight: "none",
+                            background: isSel ? PALETTE.greenBg : PALETTE.surface,
+                            color: isSel ? PALETTE.ink : PALETTE.inkSecondary,
+                            fontFamily: SANS,
+                            fontSize: "10.5px",
+                            fontWeight: isSel ? 700 : 600,
+                            cursor: "pointer",
+                          },
+                        },
+                        h("span", {
+                          style: {
+                            width: "6px",
+                            height: "6px",
+                            borderRadius: "999px",
+                            background: dotColor,
+                          },
+                        }),
+                        h("span", null, dev.name),
+                        h(
+                          "span",
+                          { style: { fontFamily: MONO, fontSize: "9px", color: PALETTE.inkMuted } },
+                          protoShort[dev.protocol] || dev.protocol
+                        )
+                      ),
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          "data-rwc-action": "remove-fleet-device",
+                          "data-rwc-fleet-remove-id": dev.id,
+                          title: t("移除设备", "Remove device"),
+                          onClick: () => { void removeFleetDeviceById(dev.id); },
+                          style: {
+                            padding: "3px 6px",
+                            borderRadius: "0 5px 5px 0",
+                            border: `1px solid ${isSel ? PALETTE.greenBorder : PALETTE.border}`,
+                            background: PALETTE.canvas,
+                            color: PALETTE.inkMuted,
+                            fontFamily: MONO,
+                            fontSize: "10px",
+                            lineHeight: 1.2,
+                            cursor: "pointer",
+                          },
+                        },
+                        "×"
+                      )
+                    );
+                  })
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-rwc-action": "toggle-fleet-add",
+                  "aria-expanded": fleetAddOpen,
+                  onClick: () => {
+                    setFleetErr(null);
+                    setFleetAddOpen(v => !v);
+                  },
+                  style: {
+                    padding: "3px 9px",
+                    borderRadius: "5px",
+                    border: `1px solid ${fleetAddOpen ? PALETTE.orangeBorder : PALETTE.border}`,
+                    background: fleetAddOpen ? PALETTE.orangeBg : PALETTE.surface,
+                    color: fleetAddOpen ? PALETTE.ink : PALETTE.inkSecondary,
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  },
+                },
+                fleetAddOpen ? t("收起表单", "Close") : t("+ 开源设备", "+ Open Device")
+              )
+            ),
+            fleetErr &&
+              h(
+                "div",
+                {
+                  "data-rwc-fleet-error": "true",
+                  style: {
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    color: "#FCA5A5",
+                    background: PALETTE.redBg,
+                    border: `1px solid ${PALETTE.redBorder}`,
+                    borderRadius: "5px",
+                    padding: "5px 8px",
+                  },
+                },
+                fleetErr
+              ),
+            fleetAddOpen &&
+              h(
+                "form",
+                {
+                  "data-rwc-fleet-add-form": "true",
+                  onSubmit: saveFleetDevice,
+                  style: {
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "8px 9px",
+                    borderRadius: "6px",
+                    background: PALETTE.canvas,
+                    border: `1px solid ${PALETTE.orangeBorder}`,
+                  },
+                },
+                h(
+                  "select",
+                  {
+                    "data-rwc-fleet-input": "protocol",
+                    value: fleetProto,
+                    onChange: e => setFleetProto(e.target.value),
+                    style: {
+                      padding: "5px 7px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.well,
+                      color: PALETTE.ink,
+                      fontFamily: SANS,
+                      fontSize: "10.5px",
+                    },
+                  },
+                  h("option", { value: "moonraker" }, "Klipper / Moonraker (Fab-0)"),
+                  h("option", { value: "octoprint" }, "OctoPrint"),
+                  h("option", { value: "prusalink" }, "PrusaLink"),
+                  h("option", { value: "grblhal" }, "grblHAL CNC (Mill-0)"),
+                  h("option", { value: "filament0" }, t("Filament-0 拉丝机", "Filament-0 Pulltruder"))
+                ),
+                h("input", {
+                  type: "text",
+                  "data-rwc-fleet-input": "name",
+                  placeholder: t("名称，如 RWC Fab-0 (Klipper)", "Name e.g. RWC Fab-0 (Klipper)"),
+                  value: fleetName,
+                  onChange: e => setFleetName(e.target.value),
+                  style: {
+                    flex: "1 1 150px",
+                    padding: "5px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.well,
+                    color: PALETTE.ink,
+                    fontFamily: SANS,
+                    fontSize: "10.5px",
+                  },
+                }),
+                h("input", {
+                  type: "text",
+                  "data-rwc-fleet-input": "url",
+                  placeholder: "http://127.0.0.1:7125",
+                  value: fleetUrl,
+                  onChange: e => setFleetUrl(e.target.value),
+                  style: {
+                    flex: "1 1 160px",
+                    padding: "5px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.well,
+                    color: PALETTE.ink,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                  },
+                }),
+                h("input", {
+                  type: "password",
+                  "data-rwc-fleet-input": "api_key",
+                  placeholder: t("API Key（可选）", "API Key (optional)"),
+                  value: fleetApiKey,
+                  onChange: e => setFleetApiKey(e.target.value),
+                  style: {
+                    flex: "0 1 120px",
+                    padding: "5px 8px",
+                    borderRadius: "4px",
+                    border: `1px solid ${PALETTE.border}`,
+                    background: PALETTE.well,
+                    color: PALETTE.ink,
+                    fontFamily: MONO,
+                    fontSize: "10.5px",
+                  },
+                }),
+                h(
+                  "label",
+                  {
+                    style: {
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      color: PALETTE.inkMuted,
+                      cursor: "pointer",
+                    },
+                  },
+                  h("input", {
+                    type: "checkbox",
+                    checked: fleetAllowLan,
+                    onChange: e => setFleetAllowLan(Boolean(e.target.checked)),
+                  }),
+                  t("局域网 HTTP", "LAN HTTP")
+                ),
+                h(
+                  "button",
+                  {
+                    type: "submit",
+                    disabled: fleetSaveBusy,
+                    "data-rwc-action": "save-fleet-device",
+                    style: {
+                      padding: "5px 10px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.greenBorder}`,
+                      background: PALETTE.greenBg,
+                      color: PALETTE.ink,
+                      fontFamily: SANS,
+                      fontSize: "10.5px",
+                      fontWeight: 700,
+                      cursor: fleetSaveBusy ? "wait" : "pointer",
+                    },
+                  },
+                  fleetSaveBusy ? t("保存中...", "Saving...") : t("保存设备", "Save Device")
+                )
+              ),
+            selectedOpenDev &&
+              h(
+                "div",
+                {
+                  "data-rwc-fleet-selected-status": selectedOpenDev.id,
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                    padding: "6px 9px",
+                    borderRadius: "6px",
+                    background: PALETTE.canvas,
+                    border: `1px solid ${selectedProbe && selectedProbe.online ? PALETTE.greenBorder : PALETTE.border}`,
+                    fontFamily: MONO,
+                    fontSize: "10px",
+                    color: PALETTE.inkSecondary,
+                  },
+                },
+                h(
+                  "div",
+                  { style: { display: "inline-flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
+                  h("span", { style: { color: PALETTE.ink, fontWeight: 700, fontFamily: SANS } }, selectedOpenDev.name),
+                  h(
+                    "span",
+                    {
+                      style: {
+                        padding: "1px 6px",
+                        borderRadius: "4px",
+                        background: selectedProbe && selectedProbe.online ? PALETTE.greenBg : PALETTE.well,
+                        border: `1px solid ${selectedProbe && selectedProbe.online ? PALETTE.greenBorder : PALETTE.border}`,
+                        color: selectedProbe && selectedProbe.online ? PALETTE.green : PALETTE.amber,
+                        fontWeight: 700,
+                      },
+                    },
+                    fleetProbeBusyId === selectedOpenDev.id
+                      ? t("探测中...", "PROBING...")
+                      : (selectedProbe ? String(selectedProbe.state || (selectedProbe.online ? "online" : "offline")).toUpperCase() : "READY")
+                  ),
+                  selectedOpenDev.endpoint && h("span", { style: { color: PALETTE.inkMuted } }, selectedOpenDev.endpoint),
+                  selectedProbe && selectedProbe.online && selectedProbe.nozzle_temp_c != null &&
+                    h("span", { style: { color: PALETTE.ink } }, `N ${selectedProbe.nozzle_temp_c}°C${selectedProbe.bed_temp_c != null ? ` · B ${selectedProbe.bed_temp_c}°C` : ""}`),
+                  selectedProbe && selectedProbe.online && selectedProbe.progress_pct != null &&
+                    h("span", { style: { color: PALETTE.green } }, `${selectedProbe.progress_pct}%`),
+                  selectedProbe && selectedProbe.online && selectedProbe.telemetry && selectedProbe.telemetry.diameter_mm != null &&
+                    h("span", { style: { color: PALETTE.ink } }, `Ø ${selectedProbe.telemetry.diameter_mm}mm`),
+                  selectedProbe && selectedProbe.online && selectedProbe.telemetry && Array.isArray(selectedProbe.telemetry.mpos_mm) &&
+                    h("span", { style: { color: PALETTE.ink } }, `MPos ${selectedProbe.telemetry.mpos_mm.join(",")}`),
+                  selectedProbe && Array.isArray(selectedProbe.safety_alerts) && selectedProbe.safety_alerts.length > 0 &&
+                    h("span", { style: { color: "#FCA5A5", fontWeight: 700 } }, `⚠ ${selectedProbe.safety_alerts[0]}`)
+                ),
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    disabled: fleetProbeBusyId === selectedOpenDev.id,
+                    "data-rwc-action": "probe-fleet-device",
+                    onClick: () => { void probeFleetDevice(selectedOpenDev.id); },
+                    style: {
+                      padding: "2px 8px",
+                      borderRadius: "4px",
+                      border: `1px solid ${PALETTE.border}`,
+                      background: PALETTE.well,
+                      color: PALETTE.inkSecondary,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      fontWeight: 700,
+                      cursor: fleetProbeBusyId === selectedOpenDev.id ? "wait" : "pointer",
+                    },
+                  },
+                  fleetProbeBusyId === selectedOpenDev.id ? t("探测中...", "PROBING...") : t("探测状态", "PROBE")
+                )
+              )
+          );
+        })(),
         h(
           "div",
           {
@@ -6840,6 +7474,67 @@ window.__ModuleLoader__.load({
       const [routerCredStatus, setRouterCredStatus] = react.useState({ live_providers_configured: 0, providers: {} });
       const [hoveredProviderId, setHoveredProviderId] = react.useState(null);
       const [mapMode, setMapMode] = react.useState("world");
+      const [trackedOrders, setTrackedOrders] = react.useState([]);
+      const [orderMilestones, setOrderMilestones] = react.useState([]);
+      const [orderBusy, setOrderBusy] = react.useState(false);
+      const [orderErr, setOrderErr] = react.useState(null);
+      const [selectedOrderId, setSelectedOrderId] = react.useState(null);
+      const [orderInspectOpen, setOrderInspectOpen] = react.useState(false);
+
+      const loadTrackedOrders = react.useCallback(() => {
+        fetch(RWC_ROUTER_ORDERS_ROUTE, { method: "GET", credentials: "same-origin", cache: "no-store", headers: { accept: "application/json" } })
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data && data.ok) {
+              if (Array.isArray(data.orders)) setTrackedOrders(data.orders);
+              if (Array.isArray(data.milestones)) setOrderMilestones(data.milestones);
+            }
+          })
+          .catch(() => {});
+      }, []);
+
+      async function createOrderFromAssembly() {
+        if (!assemblyRes || !assemblyRes.ok) return;
+        setOrderBusy(true);
+        setOrderErr(null);
+        try {
+          const res = await postJsonAction(RWC_ROUTER_ORDERS_ROUTE, { assembly: assemblyRes });
+          if (res && res.ok) {
+            if (Array.isArray(res.milestones)) setOrderMilestones(res.milestones);
+            if (res.order && res.order.order_id) {
+              setSelectedOrderId(res.order.order_id);
+              setTrackedOrders(prev => [res.order, ...prev.filter(o => o && o.order_id !== res.order.order_id)]);
+            }
+            loadTrackedOrders();
+          }
+        } catch (err) {
+          setOrderErr(err && err.message ? String(err.message) : t("建单失败", "Failed to create order"));
+        } finally {
+          setOrderBusy(false);
+        }
+      }
+
+      async function cancelTrackedOrder(orderId) {
+        if (!orderId) return;
+        setOrderBusy(true);
+        setOrderErr(null);
+        try {
+          const res = await postJsonAction(RWC_ROUTER_ORDERS_ADVANCE_ROUTE, {
+            order_id: orderId,
+            next_state: "CANCELLED",
+            note: "Cancelled from RWC Console",
+          });
+          if (res && res.ok) {
+            if (Array.isArray(res.milestones)) setOrderMilestones(res.milestones);
+            setOrderInspectOpen(false);
+            loadTrackedOrders();
+          }
+        } catch (err) {
+          setOrderErr(err && err.message ? String(err.message) : t("取消订单失败", "Failed to cancel order"));
+        } finally {
+          setOrderBusy(false);
+        }
+      }
 
       const loadEdgeAndAdapters = react.useCallback(() => {
         setEdgeState(prev => Object.assign({}, prev, { loading: true, error: null }));
@@ -6877,7 +7572,9 @@ window.__ModuleLoader__.load({
             if (data && data.ok) setRouterCredStatus(data);
           })
           .catch(() => {});
-      }, []);
+
+        loadTrackedOrders();
+      }, [loadTrackedOrders]);
 
       async function runRouterPreset(preset) {
         setRouterBusy(preset.id);
@@ -7096,6 +7793,8 @@ window.__ModuleLoader__.load({
                 strategy: routerStrategy,
                 routerRes,
                 assemblyRes,
+                activeOrders: trackedOrders,
+                orderMilestones,
                 routerBusy,
                 assemblyBusy,
                 hoveredProviderId,
@@ -7245,6 +7944,185 @@ window.__ModuleLoader__.load({
               )
             )
           ),
+          // Sleek 1-line Active Tracked-Order Status Bar (rwrp.order.v1 + SHA-256 audit chain)
+          (() => {
+            const topOrders = trackedOrders.filter(o => o && o.order_kind !== "sub_order" && o.state !== "CANCELLED");
+            if (topOrders.length === 0 && !orderErr) return null;
+            const activeOrd = topOrders.find(o => o.order_id === selectedOrderId) || topOrders[0] || null;
+            const canCancel = Boolean(activeOrd && Array.isArray(activeOrd.allowed_next_states) && activeOrd.allowed_next_states.includes("CANCELLED"));
+            const childCount = activeOrd && Array.isArray(activeOrd.children) ? activeOrd.children.length : 0;
+            return h(
+              "div",
+              {
+                "data-rwc-order-tracker": "true",
+                "data-rwc-order-id": activeOrd ? activeOrd.order_id : "",
+                style: {
+                  background: PALETTE.canvas,
+                  border: `1px solid ${activeOrd && activeOrd.audit_chain_valid ? PALETTE.amberBorder : PALETTE.redBorder}`,
+                  borderRadius: "6px",
+                  padding: "6px 9px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "6px",
+                },
+              },
+              orderErr &&
+                h("div", { style: { fontFamily: MONO, fontSize: "10px", color: "#FCA5A5" } }, orderErr),
+              activeOrd &&
+                h(
+                  "div",
+                  {
+                    style: {
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px",
+                      flexWrap: "wrap",
+                      fontFamily: MONO,
+                      fontSize: "10px",
+                    },
+                  },
+                  h(
+                    "div",
+                    { style: { display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                    h("span", { style: { color: PALETTE.amber, fontWeight: 700 } }, `📦 ${activeOrd.order_id}`),
+                    h(
+                      "span",
+                      {
+                        "data-rwc-order-state": activeOrd.state,
+                        style: {
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          background: PALETTE.amberBg,
+                          border: `1px solid ${PALETTE.amberBorder}`,
+                          color: "#FCD34D",
+                          fontWeight: 700,
+                        },
+                      },
+                      activeOrd.state
+                    ),
+                    h(
+                      "span",
+                      {
+                        "data-rwc-order-audit": activeOrd.audit_chain_valid ? "valid" : "invalid",
+                        title: activeOrd.head_hash ? `SHA-256 ${activeOrd.head_hash}` : undefined,
+                        style: {
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          background: activeOrd.audit_chain_valid ? PALETTE.greenBg : PALETTE.redBg,
+                          border: `1px solid ${activeOrd.audit_chain_valid ? PALETTE.greenBorder : PALETTE.redBorder}`,
+                          color: activeOrd.audit_chain_valid ? PALETTE.green : "#FCA5A5",
+                          fontWeight: 700,
+                        },
+                      },
+                      activeOrd.audit_chain_valid ? "✓ SHA-256" : "✕ CHAIN"
+                    ),
+                    h(
+                      "span",
+                      { style: { color: PALETTE.inkSecondary } },
+                      `$${activeOrd.estimated_landed_usd}${childCount > 0 ? ` · ${childCount} ${t("子单", "parts")}` : ""}`
+                    )
+                  ),
+                  h(
+                    "div",
+                    { style: { display: "inline-flex", alignItems: "center", gap: "5px" } },
+                    topOrders.length > 1 &&
+                      h(
+                        "select",
+                        {
+                          value: activeOrd.order_id,
+                          onChange: e => setSelectedOrderId(e.target.value),
+                          style: {
+                            padding: "2px 5px",
+                            borderRadius: "4px",
+                            border: `1px solid ${PALETTE.border}`,
+                            background: PALETTE.well,
+                            color: PALETTE.inkSecondary,
+                            fontFamily: MONO,
+                            fontSize: "9.5px",
+                          },
+                        },
+                        ...topOrders.map(o => h("option", { key: o.order_id, value: o.order_id }, `${o.order_id} (${o.state})`))
+                      ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        "data-rwc-action": "toggle-order-inspect",
+                        onClick: () => setOrderInspectOpen(v => !v),
+                        style: {
+                          padding: "2px 7px",
+                          borderRadius: "4px",
+                          border: `1px solid ${PALETTE.border}`,
+                          background: PALETTE.well,
+                          color: PALETTE.inkSecondary,
+                          fontFamily: SANS,
+                          fontSize: "10px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        },
+                      },
+                      orderInspectOpen ? t("收起", "Hide") : t("详情", "Inspect")
+                    ),
+                    canCancel &&
+                      h(
+                        "button",
+                        {
+                          type: "button",
+                          disabled: orderBusy,
+                          "data-rwc-action": "cancel-tracked-order",
+                          onClick: () => { void cancelTrackedOrder(activeOrd.order_id); },
+                          style: {
+                            padding: "2px 7px",
+                            borderRadius: "4px",
+                            border: `1px solid ${PALETTE.redBorder}`,
+                            background: PALETTE.redBg,
+                            color: "#FCA5A5",
+                            fontFamily: SANS,
+                            fontSize: "10px",
+                            fontWeight: 600,
+                            cursor: orderBusy ? "wait" : "pointer",
+                          },
+                        },
+                        t("取消", "Cancel")
+                      )
+                  )
+                ),
+              activeOrd && orderInspectOpen &&
+                h(
+                  "div",
+                  {
+                    style: {
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: "5px",
+                      paddingTop: "4px",
+                      borderTop: `1px solid ${PALETTE.borderSoft}`,
+                      fontFamily: MONO,
+                      fontSize: "9.5px",
+                      color: PALETTE.inkMuted,
+                    },
+                  },
+                  h("span", null, `HEAD ${(activeOrd.head_hash || "").slice(0, 14)} · ${(activeOrd.events || []).length} ev`),
+                  ...(Array.isArray(activeOrd.children) ? activeOrd.children : []).map(ch =>
+                    h(
+                      "span",
+                      {
+                        key: ch.order_id,
+                        style: {
+                          padding: "1px 6px",
+                          borderRadius: "4px",
+                          background: PALETTE.well,
+                          border: `1px solid ${PALETTE.borderSoft}`,
+                          color: PALETTE.inkSecondary,
+                        },
+                      },
+                      `${ch.provider_id} $${ch.estimated_landed_usd} [${ch.state}]`
+                    )
+                  )
+                )
+            );
+          })(),
           assemblyErr &&
             h("div", { style: { fontFamily: MONO, fontSize: "10.5px", color: PALETTE.red } }, assemblyErr),
           assemblyRes && assemblyRes.ok &&
@@ -7306,6 +8184,28 @@ window.__ModuleLoader__.load({
                         },
                       },
                       t(`关键路径 ${critDays}d`, `CRIT PATH ${critDays}d`)
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        className: "rwc-iso-btn",
+                        disabled: orderBusy,
+                        "data-rwc-action": "create-order-from-assembly",
+                        onClick: () => { void createOrderFromAssembly(); },
+                        style: {
+                          padding: "2px 8px",
+                          borderRadius: "4px",
+                          border: `1px solid ${PALETTE.amberBorder}`,
+                          background: orderBusy ? PALETTE.amber : PALETTE.amberBg,
+                          color: "#FCD34D",
+                          fontFamily: SANS,
+                          fontSize: "10px",
+                          fontWeight: 700,
+                          cursor: orderBusy ? "wait" : "pointer",
+                        },
+                      },
+                      orderBusy ? t("建单中...", "Creating...") : t("建单追踪", "Track Order")
                     )
                   )
                 ),

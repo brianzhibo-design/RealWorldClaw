@@ -22,6 +22,24 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  FleetStoreError,
+  UnsafeEndpointError,
+  listDevices as listFleetDevices,
+  probeDeviceStatus as probeFleetDeviceStatus,
+  removeDevice as removeFleetDevice,
+  upsertDevice as upsertFleetDevice,
+} from './fleet_adapter.js'
+import {
+  InvalidTransitionError,
+  OrderNotFoundError,
+  OrderTrackerError,
+  SpendGateError,
+  advanceOrder as advanceTrackedOrder,
+  createOrderFromRoute as createTrackedOrderFromRoute,
+  getActiveWorldMapMilestones,
+  listOrders as listTrackedOrders,
+} from './order_tracker.js'
 
 export const name = '@realworldclaw/dsh-plugin-rwc'
 export const inject = ['systemPrompt']
@@ -41,10 +59,16 @@ export const RWC_FAB_QUOTE_PATH = '/rwc/fab/quote'
 export const RWC_FAB_CREDENTIALS_PATH = '/rwc/fab/credentials'
 export const RWC_FAB_ORDER_PACK_PATH = '/rwc/fab/order-pack'
 export const RWC_FAB_ORDER_PACK_FILE_PATH = '/rwc/fab/order-pack/file'
+export const RWC_FAB_PCB_SVG_PATH = '/rwc/fab/pcb-svg'
 export const RWC_ROUTER_PROVIDERS_PATH = '/rwc/router/providers'
 export const RWC_ROUTER_ROUTE_PATH = '/rwc/router/route'
 export const RWC_ROUTER_ASSEMBLY_PATH = '/rwc/router/assembly'
 export const RWC_ROUTER_CREDENTIALS_PATH = '/rwc/router/credentials'
+export const RWC_ROUTER_ORDERS_PATH = '/rwc/router/orders'
+export const RWC_ROUTER_ORDERS_ADVANCE_PATH = '/rwc/router/orders/advance'
+export const RWC_FLEET_DEVICES_PATH = '/rwc/fleet/devices'
+export const RWC_FLEET_REMOVE_PATH = '/rwc/fleet/remove'
+export const RWC_FLEET_STATUS_PATH = '/rwc/fleet/status'
 export const RWC_PHYSICAL_ARTIFACTS_PATH = '/rwc/physical-artifacts'
 export const RWC_PHYSICAL_ARTIFACT_STL_PATH = '/rwc/physical-artifacts/stl'
 export const RWC_PRINTER_STATUS_PATH = '/rwc/printer/status'
@@ -435,6 +459,7 @@ function resolveFitCouponStl(config) {
 const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   node0_cnc_bracket: Object.freeze({
     group: 'node0_cnc_bracket',
+    machine_group: 'node-0',
     compilerRel: 'hardware/node-0/compile_node0_bracket.py',
     specRel: null,
     filename: 'rwc_node0_cnc_bracket.stl',
@@ -445,6 +470,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   fab0_corner_gusset_2020: Object.freeze({
     group: 'fab0_parts',
+    machine_group: 'fab-0',
     compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
     specRel: 'hardware/fab-0/fab0_spec.json',
     filename: 'fab0_corner_gusset_2020.stl',
@@ -454,6 +480,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   fab0_xy_motor_mount: Object.freeze({
     group: 'fab0_parts',
+    machine_group: 'fab-0',
     compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
     specRel: 'hardware/fab-0/fab0_spec.json',
     filename: 'fab0_xy_motor_mount.stl',
@@ -463,6 +490,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   fab0_mgn12_carriage: Object.freeze({
     group: 'fab0_parts',
+    machine_group: 'fab-0',
     compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
     specRel: 'hardware/fab-0/fab0_spec.json',
     filename: 'fab0_mgn12_carriage.stl',
@@ -472,6 +500,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   fab0_spool_arm: Object.freeze({
     group: 'fab0_parts',
+    machine_group: 'fab-0',
     compilerRel: 'hardware/fab-0/compile_fab0_parts.py',
     specRel: 'hardware/fab-0/fab0_spec.json',
     filename: 'fab0_spool_arm.stl',
@@ -481,6 +510,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   filament0_bottle_cutter_jig: Object.freeze({
     group: 'filament0_parts',
+    machine_group: 'filament-0',
     compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
     specRel: 'hardware/filament-0/filament0_spec.json',
     filename: 'filament0_bottle_cutter_jig.stl',
@@ -490,6 +520,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   filament0_nozzle_block_mount: Object.freeze({
     group: 'filament0_parts',
+    machine_group: 'filament-0',
     compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
     specRel: 'hardware/filament-0/filament0_spec.json',
     filename: 'filament0_nozzle_block_mount.stl',
@@ -499,6 +530,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   filament0_diameter_sensor_housing: Object.freeze({
     group: 'filament0_parts',
+    machine_group: 'filament-0',
     compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
     specRel: 'hardware/filament-0/filament0_spec.json',
     filename: 'filament0_diameter_sensor_housing.stl',
@@ -508,6 +540,7 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
   filament0_spool_winder_hub: Object.freeze({
     group: 'filament0_parts',
+    machine_group: 'filament-0',
     compilerRel: 'hardware/filament-0/compile_filament0_parts.py',
     specRel: 'hardware/filament-0/filament0_spec.json',
     filename: 'filament0_spool_winder_hub.stl',
@@ -523,6 +556,11 @@ const PHYSICAL_ARTIFACT_IDS = Object.freeze([
   ...Object.keys(AUTO_DISCOVERED_STL_SPECS),
 ])
 const PHYSICAL_ARTIFACT_ALLOWLIST = new Set(PHYSICAL_ARTIFACT_IDS)
+const SAFE_DYNAMIC_ARTIFACT_ID_RE = /^[a-z0-9][a-z0-9_-]{1,63}$/
+const BUILTIN_PROTECTED_FLEET_IDS = new Set(['bambu_local', 'bambu-local'])
+const MILL0_COMPILER_REL = 'hardware/mill-0/compile_mill0_parts.py'
+const MILL0_SPEC_REL = 'hardware/mill-0/mill0_spec.json'
+const FILAMENT0_PCB_COMPILER_REL = 'hardware/filament-0/compile_filament0_pcb.py'
 const ORGAN_COMPILER_ALLOWED_STLS = new Set(['so101_wrist_dock.stl', 'so101_fit_coupon.stl'])
 const MAX_PHYSICAL_STL_BYTES = 16 * 1024 * 1024
 
@@ -5003,6 +5041,7 @@ export function apply(ctx, config = {}) {
     // Physical Truth-Layer CAD Artifacts (True 3D binary STLs + RWAP v1 metadata; owner & operator only, 403 for viewer/guest)
     let physicalArtifactCacheDir = ''
     const physicalArtifactCache = new Map()
+    const pcbSvgCache = new Map()
 
     function ensurePhysicalCacheDir() {
       if (physicalArtifactCacheDir && existsSync(physicalArtifactCacheDir)) {
@@ -5023,6 +5062,7 @@ export function apply(ctx, config = {}) {
     webCtx.effect(() => {
       return () => {
         physicalArtifactCache.clear()
+        pcbSvgCache.clear()
         if (physicalArtifactCacheDir) {
           try { rmSync(physicalArtifactCacheDir, { recursive: true, force: true }) } catch {}
           physicalArtifactCacheDir = ''
@@ -5030,8 +5070,250 @@ export function apply(ctx, config = {}) {
       }
     }, 'rwc: physical-artifact cache cleanup')
 
+    function discoverMill0ArtifactEntries() {
+      const compiler = resolveHardwareScript(config, MILL0_COMPILER_REL)
+      if (!compiler) return []
+      let compMtime = '0'
+      try { compMtime = String(statSync(compiler).mtimeMs) } catch {}
+      let specMtime = 'none'
+      const specFile = resolveHardwareScript(config, MILL0_SPEC_REL)
+      if (specFile) {
+        try { specMtime = String(statSync(specFile).mtimeMs) } catch {}
+      }
+      const batchCacheKey = `mill0_parts:${compMtime}:${specMtime}`
+      const markerKey = '__group_compiled__:mill0_parts'
+      const idListKey = '__mill0_ids__'
+
+      if (physicalArtifactCache.get(markerKey) !== batchCacheKey) {
+        const prevIds = physicalArtifactCache.get(idListKey)
+        if (Array.isArray(prevIds)) {
+          for (const oldId of prevIds) physicalArtifactCache.delete(oldId)
+        }
+        const cacheRoot = ensurePhysicalCacheDir()
+        const outDir = path.join(cacheRoot, 'mill0_parts')
+        mkdirSync(outDir, { recursive: true, mode: 0o700 })
+        let batchReport = null
+        try {
+          const out = execFileSync('python3', ['-B', compiler, '--out-dir', outDir], {
+            encoding: 'utf8',
+            timeout: 25000,
+            maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }).trim()
+          batchReport = safeParseJson(out)
+        } catch {
+          return []
+        }
+
+        const generatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const reportItems = Array.isArray(batchReport?.artifacts)
+          ? batchReport.artifacts
+          : (Array.isArray(batchReport?.parts) ? batchReport.parts : [])
+
+        let stlFiles = []
+        try {
+          stlFiles = readdirSync(outDir)
+            .filter((f) => typeof f === 'string' && f.toLowerCase().endsWith('.stl'))
+            .sort()
+        } catch {
+          stlFiles = []
+        }
+
+        const discoveredIds = []
+        for (const fname of stlFiles) {
+          const stlPath = path.join(outDir, fname)
+          let lst
+          try {
+            lst = lstatSync(stlPath)
+          } catch {
+            continue
+          }
+          if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_PHYSICAL_STL_BYTES) continue
+          const bytes = readFileSync(stlPath)
+          const meta = inspectBinaryStlMetadata(bytes)
+          if (!meta) continue
+
+          const matchedItem = reportItems.find((item) => item && item.filename === fname)
+          const baseStem = fname.replace(/\.stl$/i, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_')
+          const candidateRawId = typeof matchedItem?.artifact_id === 'string' && SAFE_DYNAMIC_ARTIFACT_ID_RE.test(matchedItem.artifact_id.trim())
+            ? matchedItem.artifact_id.trim()
+            : (baseStem.startsWith('mill0_') ? baseStem : `mill0_${baseStem}`)
+          if (!SAFE_DYNAMIC_ARTIFACT_ID_RE.test(candidateRawId)) continue
+          if (PHYSICAL_ARTIFACT_ALLOWLIST.has(candidateRawId)) continue
+
+          const humanTitle = baseStem
+            .replace(/^mill0_/, '')
+            .split(/[_-]+/)
+            .filter(Boolean)
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' ')
+          const displayName = (typeof matchedItem?.display_name === 'string' && matchedItem.display_name.trim())
+            ? matchedItem.display_name.trim()
+            : `Mill-0 ${humanTitle || 'Part'}`
+          const displayNameZh = (typeof matchedItem?.display_name_zh === 'string' && matchedItem.display_name_zh.trim())
+            ? matchedItem.display_name_zh.trim()
+            : displayName
+          const volumeCm3 = typeof matchedItem?.volume_cm3 === 'number' && matchedItem.volume_cm3 > 0
+            ? matchedItem.volume_cm3
+            : null
+          const watertight = typeof matchedItem?.watertight === 'boolean' ? matchedItem.watertight : true
+
+          physicalArtifactCache.set(candidateRawId, {
+            cacheKey: batchCacheKey,
+            bytes,
+            metadata: {
+              schema: 'rwap.physical_artifact.v1',
+              artifact_id: candidateRawId,
+              machine_group: 'mill-0',
+              display_name: displayName,
+              display_name_zh: displayNameZh,
+              representation_class: 'physical_truth',
+              is_non_physical_metaphor: false,
+              truth_layer: 'stl_3d_cad',
+              verification_state: 'DESIGN_CAD',
+              sha256: meta.sha256,
+              bounds_mm: meta.bounds_mm,
+              triangle_count: meta.triangle_count,
+              vertex_count: meta.triangle_count * 3,
+              watertight,
+              ...(volumeCm3 !== null ? { volume_cm3: volumeCm3 } : {}),
+              bytes: meta.bytes,
+              filename: fname,
+              content_type: 'model/stl',
+              stl_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(candidateRawId)}`,
+              download_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(candidateRawId)}`,
+              provenance: {
+                source: MILL0_COMPILER_REL,
+                generated_at: generatedAt,
+                node_id: 'RWC-MILL-0',
+                calibration_applied: false,
+                work_order_id: null,
+                metrology_evidence_sha256: null,
+              },
+            },
+          })
+          discoveredIds.push(candidateRawId)
+        }
+        physicalArtifactCache.set(idListKey, discoveredIds)
+        physicalArtifactCache.set(markerKey, batchCacheKey)
+      }
+
+      const ids = physicalArtifactCache.get(idListKey)
+      if (!Array.isArray(ids)) return []
+      const out = []
+      for (const id of ids) {
+        const entry = physicalArtifactCache.get(id)
+        if (entry && entry.cacheKey === batchCacheKey) out.push(entry)
+      }
+      return out
+    }
+
+    function resolveAvailablePcbBoards() {
+      const boards = []
+      if (node0PcbCompilerScript && existsSync(node0PcbCompilerScript)) {
+        boards.push({
+          id: 'node0',
+          machine_group: 'node-0',
+          label: 'Node-0 Mainboard',
+          label_zh: 'Node-0 主板',
+          svg_url: RWC_FAB_PCB_SVG_PATH,
+        })
+      }
+      const filament0PcbScript = resolveHardwareScript(config, FILAMENT0_PCB_COMPILER_REL)
+      if (filament0PcbScript) {
+        boards.push({
+          id: 'filament0',
+          machine_group: 'filament-0',
+          label: 'Filament-0 24V Mainboard',
+          label_zh: 'Filament-0 24V 主板',
+          svg_url: RWC_FAB_PCB_SVG_PATH,
+        })
+      }
+      return boards
+    }
+
+    function resolveCompiledPcbSvg(board, side, forceRefresh = false) {
+      let compiler = ''
+      let label = ''
+      let labelZh = ''
+      if (board === 'node0') {
+        compiler = node0PcbCompilerScript && existsSync(node0PcbCompilerScript) ? node0PcbCompilerScript : ''
+        label = 'Node-0 Mainboard'
+        labelZh = 'Node-0 主板'
+      } else if (board === 'filament0') {
+        compiler = resolveHardwareScript(config, FILAMENT0_PCB_COMPILER_REL)
+        label = 'Filament-0 24V Mainboard'
+        labelZh = 'Filament-0 24V 主板'
+      } else {
+        return null
+      }
+      if (!compiler) return { unavailable: true }
+
+      let compMtime = '0'
+      try { compMtime = String(statSync(compiler).mtimeMs) } catch {}
+      const cacheKey = `${board}:${compMtime}`
+      const cached = pcbSvgCache.get(board)
+      if (!forceRefresh && cached && cached.cacheKey === cacheKey) {
+        const sideEntry = cached.sides[side]
+        if (sideEntry) return { ...sideEntry, board, side, label, label_zh: labelZh, report: cached.report }
+      }
+
+      const cacheRoot = ensurePhysicalCacheDir()
+      const outDir = path.join(cacheRoot, 'pcb_svg', board)
+      mkdirSync(outDir, { recursive: true, mode: 0o700 })
+      let report = null
+      try {
+        const out = execFileSync('python3', ['-B', compiler, '--out-dir', outDir], {
+          encoding: 'utf8',
+          timeout: 20000,
+          maxBuffer: SUBPROCESS_MAX_BUFFER_BYTES,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }).trim()
+        report = safeParseJson(out)
+      } catch {
+        return { compileError: true }
+      }
+
+      const readSideSvg = (sideKey) => {
+        const preferred = sideKey === 'bottom' ? 'preview_bottom.svg' : 'preview_top.svg'
+        let targetPath = path.join(outDir, preferred)
+        if (!existsSync(targetPath)) {
+          try {
+            const match = readdirSync(outDir).find(
+              (f) => typeof f === 'string' && f.toLowerCase().endsWith('.svg') && f.toLowerCase().includes(sideKey)
+            )
+            if (match) targetPath = path.join(outDir, match)
+          } catch {}
+        }
+        if (!existsSync(targetPath)) return null
+        let lst
+        try { lst = lstatSync(targetPath) } catch { return null }
+        if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_ASSET_BYTES) return null
+        const bytes = readFileSync(targetPath)
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        return { bytes, sha256, filename: path.basename(targetPath) }
+      }
+
+      const sides = {
+        top: readSideSvg('top'),
+        bottom: readSideSvg('bottom'),
+      }
+      if (!sides.top && !sides.bottom) return { compileError: true }
+      const sanitizedReport = report ? sanitizeDeep(report) : null
+      pcbSvgCache.set(board, { cacheKey, sides, report: sanitizedReport })
+      const picked = sides[side] || sides.top || sides.bottom
+      return { ...picked, board, side, label, label_zh: labelZh, report: sanitizedReport }
+    }
+
     function resolvePhysicalArtifactEntry(artifactId) {
-      if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(artifactId)) return null
+      if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(artifactId)) {
+        if (SAFE_DYNAMIC_ARTIFACT_ID_RE.test(artifactId)) {
+          const millEntries = discoverMill0ArtifactEntries()
+          const matched = millEntries.find((e) => e?.metadata?.artifact_id === artifactId)
+          if (matched) return matched
+        }
+        return null
+      }
 
       if (artifactId === 'node0_enclosure') {
         const compiler = resolveNode0CompilerScript(config)
@@ -5091,6 +5373,7 @@ export function apply(ctx, config = {}) {
           metadata: {
             schema: 'rwap.physical_artifact.v1',
             artifact_id: 'node0_enclosure',
+            machine_group: 'node-0',
             display_name: 'Node-0 Enclosure',
             display_name_zh: 'Node-0 外壳',
             representation_class: 'physical_truth',
@@ -5153,6 +5436,7 @@ export function apply(ctx, config = {}) {
           metadata: {
             schema: 'rwap.physical_artifact.v1',
             artifact_id: 'dovetail_block',
+            machine_group: 'organs',
             display_name: 'Dovetail Organ Block',
             display_name_zh: '燕尾器官块',
             representation_class: 'physical_truth',
@@ -5260,6 +5544,7 @@ export function apply(ctx, config = {}) {
               metadata: {
                 schema: 'rwap.physical_artifact.v1',
                 artifact_id: candidateId,
+                machine_group: candidateSpec.machine_group || 'node-0',
                 display_name: candidateSpec.display_name,
                 display_name_zh: candidateSpec.display_name_zh,
                 representation_class: 'physical_truth',
@@ -5319,15 +5604,92 @@ export function apply(ctx, config = {}) {
               const entry = resolvePhysicalArtifactEntry(id)
               if (entry) artifacts.push(entry.metadata)
             }
+            for (const millEntry of discoverMill0ArtifactEntries()) {
+              if (millEntry && millEntry.metadata) artifacts.push(millEntry.metadata)
+            }
             sendJson(res, 200, {
               ok: true,
               schema: 'rwap.catalog.v1',
               generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
               artifacts,
+              pcb_boards: resolveAvailablePcbBoards(),
             }, isHead)
           },
         }),
       `rwc: GET ${RWC_PHYSICAL_ARTIFACTS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FAB_PCB_SVG_PATH,
+          auth: 'required',
+          handler: (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const parsedUrl = new URL(req.url ?? RWC_FAB_PCB_SVG_PATH, 'http://localhost')
+            const board = (parsedUrl.searchParams.get('board') || 'node0').trim().toLowerCase()
+            const side = (parsedUrl.searchParams.get('side') || 'top').trim().toLowerCase()
+            const format = (parsedUrl.searchParams.get('format') || 'svg').trim().toLowerCase()
+            const refresh = parsedUrl.searchParams.get('refresh') === '1'
+            if (board !== 'node0' && board !== 'filament0') {
+              sendJson(res, 400, { ok: false, code: 'invalid-board', message: 'board must be node0 or filament0' }, isHead)
+              return
+            }
+            if (side !== 'top' && side !== 'bottom') {
+              sendJson(res, 400, { ok: false, code: 'invalid-side', message: 'side must be top or bottom' }, isHead)
+              return
+            }
+            const compiled = resolveCompiledPcbSvg(board, side, refresh)
+            if (!compiled || compiled.unavailable) {
+              sendJson(res, 404, { ok: false, code: 'BOARD_UNAVAILABLE', message: `PCB compiler for "${board}" is not available on host` }, isHead)
+              return
+            }
+            if (compiled.compileError || !compiled.bytes) {
+              sendJson(res, 500, { ok: false, code: 'pcb-compile-failed', message: `Unable to compile 2D Gerber SVG for "${board}"` }, isHead)
+              return
+            }
+            if (format === 'json') {
+              sendJson(res, 200, {
+                ok: true,
+                board: compiled.board,
+                side: compiled.side,
+                label: compiled.label,
+                label_zh: compiled.label_zh,
+                filename: compiled.filename,
+                sha256: compiled.sha256,
+                svg_url: `${RWC_FAB_PCB_SVG_PATH}?board=${encodeURIComponent(board)}&side=${encodeURIComponent(side)}`,
+                boards: resolveAvailablePcbBoards(),
+                report: compiled.report,
+              }, isHead)
+              return
+            }
+            res.statusCode = 200
+            res.setHeader('content-type', 'image/svg+xml; charset=utf-8')
+            res.setHeader('content-length', String(compiled.bytes.byteLength))
+            res.setHeader('cache-control', 'private, no-store')
+            res.setHeader('x-content-type-options', 'nosniff')
+            res.setHeader('content-security-policy', "default-src 'none'; sandbox")
+            res.setHeader('x-rwc-board', compiled.board)
+            res.setHeader('x-rwc-side', compiled.side)
+            res.setHeader('x-rwc-sha256', compiled.sha256)
+            if (isHead) {
+              res.end()
+              return
+            }
+            res.end(compiled.bytes)
+          },
+        }),
+      `rwc: GET ${RWC_FAB_PCB_SVG_PATH}`,
     )
 
     webCtx.effect(
@@ -5349,12 +5711,16 @@ export function apply(ctx, config = {}) {
             }
             const parsedUrl = new URL(req.url ?? RWC_PHYSICAL_ARTIFACT_STL_PATH, 'http://localhost')
             const id = (parsedUrl.searchParams.get('id') || '').trim()
-            if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(id)) {
+            if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(id) && !SAFE_DYNAMIC_ARTIFACT_ID_RE.test(id)) {
               sendJson(res, 400, { ok: false, code: 'invalid-artifact-id', message: 'unsupported physical artifact id' }, isHead)
               return
             }
             const entry = resolvePhysicalArtifactEntry(id)
             if (!entry || !entry.bytes) {
+              if (!PHYSICAL_ARTIFACT_ALLOWLIST.has(id)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-artifact-id', message: 'unsupported physical artifact id' }, isHead)
+                return
+              }
               sendJson(res, 404, { ok: false, code: 'artifact-not-found', message: 'physical STL artifact unavailable' }, isHead)
               return
             }
@@ -5373,6 +5739,321 @@ export function apply(ctx, config = {}) {
           },
         }),
       `rwc: GET ${RWC_PHYSICAL_ARTIFACT_STL_PATH}`,
+    )
+
+    // Open Hardware Fleet Adapter Routes (operations scope -> owner & operator 200, viewer & guest 403)
+    const fleetConfigPathOpt = () => {
+      const configured = typeof config?.fleetConfigPath === 'string' && config.fleetConfigPath.trim()
+        ? config.fleetConfigPath.trim()
+        : undefined
+      return configured ? { configPath: configured } : {}
+    }
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FLEET_DEVICES_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method === 'GET' || isHead) {
+              try {
+                const devices = listFleetDevices(fleetConfigPathOpt())
+                sendJson(res, 200, { ok: true, devices }, isHead)
+              } catch (err) {
+                if (err instanceof FleetStoreError) {
+                  sendJson(res, 400, { ok: false, code: err.code, message: err.message }, isHead)
+                  return
+                }
+                sendJson(res, 500, { ok: false, code: 'fleet-read-error', message: 'unable to read fleet devices' }, isHead)
+              }
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const device = upsertFleetDevice(body, fleetConfigPathOpt())
+              const devices = listFleetDevices(fleetConfigPathOpt())
+              sendJson(res, 200, { ok: true, device, devices })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              if (err instanceof UnsafeEndpointError || err instanceof FleetStoreError) {
+                sendJson(res, 400, { ok: false, code: err.code || 'invalid-device', message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'fleet-save-error', message: 'unable to save fleet device' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_FLEET_DEVICES_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FLEET_REMOVE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const id = typeof body.id === 'string' ? body.id.trim() : ''
+              if (!id) {
+                throw new HttpRequestError(400, 'invalid-device-id', 'device id is required')
+              }
+              if (BUILTIN_PROTECTED_FLEET_IDS.has(id.toLowerCase())) {
+                sendJson(res, 400, { ok: false, code: 'builtin-device-protected', message: 'Built-in bambu_local device cannot be removed' })
+                return
+              }
+              const result = removeFleetDevice(id, fleetConfigPathOpt())
+              const devices = listFleetDevices(fleetConfigPathOpt())
+              sendJson(res, 200, { ok: true, removed: result.removed, id: result.id, devices })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              if (err instanceof FleetStoreError) {
+                sendJson(res, 400, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'fleet-remove-error', message: 'unable to remove fleet device' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_FLEET_REMOVE_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_FLEET_STATUS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'operations')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'operator or owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'GET' && !isHead) {
+              sendMethodNotAllowed(res, 'GET, HEAD')
+              return
+            }
+            const parsedUrl = new URL(req.url ?? RWC_FLEET_STATUS_PATH, 'http://localhost')
+            const id = (parsedUrl.searchParams.get('id') || '').trim()
+            if (!id) {
+              sendJson(res, 400, { ok: false, code: 'missing-device-id', message: 'query parameter id is required' }, isHead)
+              return
+            }
+            try {
+              const opts = fleetConfigPathOpt()
+              const devices = listFleetDevices(opts)
+              const existsInFleet = devices.some((d) => d && d.id === id)
+              if (!existsInFleet && BUILTIN_PROTECTED_FLEET_IDS.has(id.toLowerCase())) {
+                sendJson(res, 200, {
+                  ok: true,
+                  id: 'bambu_local',
+                  online: false,
+                  state: 'managed_by_printer_bridge',
+                  builtin: true,
+                  status: {
+                    ok: true,
+                    online: false,
+                    id: 'bambu_local',
+                    name: 'Bambu P2S',
+                    protocol: 'bambu_local',
+                    state: 'managed_by_printer_bridge',
+                    has_api_key: false,
+                    safety_alerts: [],
+                  },
+                }, isHead)
+                return
+              }
+              const probed = await probeFleetDeviceStatus(id, { ...opts, timeoutMs: 2500 })
+              sendJson(res, 200, {
+                ok: true,
+                id: probed.id || id,
+                online: Boolean(probed.online),
+                state: probed.state,
+                status: probed,
+              }, isHead)
+            } catch (err) {
+              if (err instanceof UnsafeEndpointError) {
+                sendJson(res, 400, { ok: false, code: err.code, message: err.message }, isHead)
+                return
+              }
+              if (err instanceof FleetStoreError) {
+                const status = err.code === 'DEVICE_NOT_FOUND' ? 404 : 400
+                sendJson(res, status, { ok: false, code: err.code, message: err.message }, isHead)
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'fleet-probe-error', message: 'unable to probe fleet device status' }, isHead)
+            }
+          },
+        }),
+      `rwc: GET ${RWC_FLEET_STATUS_PATH}`,
+    )
+
+    // Physical Order Tracking Routes (kernel_audit / owner-only scope -> 403 for operator/viewer/guest)
+    const ordersStorePathOpt = () => {
+      const configured = typeof config?.ordersStorePath === 'string' && config.ordersStorePath.trim()
+        ? config.ordersStorePath.trim()
+        : undefined
+      return configured ? { storePath: configured } : {}
+    }
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_ORDERS_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'kernel_audit')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method === 'GET' || isHead) {
+              try {
+                const opts = ordersStorePathOpt()
+                const orders = listTrackedOrders({ includeChildren: true, ...opts })
+                const milestones = getActiveWorldMapMilestones(opts)
+                sendJson(res, 200, { ok: true, orders, milestones }, isHead)
+              } catch (err) {
+                if (err instanceof OrderTrackerError) {
+                  sendJson(res, 400, { ok: false, code: err.code, message: err.message }, isHead)
+                  return
+                }
+                sendJson(res, 500, { ok: false, code: 'orders-read-error', message: 'unable to list tracked orders' }, isHead)
+              }
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'GET, HEAD, POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const routePayload = body.route || body.assembly || (body.parts || body.selected || body.provider_id ? body : null)
+              if (!routePayload || typeof routePayload !== 'object' || Array.isArray(routePayload)) {
+                throw new HttpRequestError(400, 'INVALID_ROUTE_PAYLOAD', 'route or assembly object is required')
+              }
+              const opts = {
+                ...ordersStorePathOpt(),
+                orderId: body.order_id ?? body.orderId,
+                title: body.title,
+                actor: typeof body.actor === 'string' && body.actor.trim() ? body.actor.trim() : 'owner',
+                note: body.note,
+                destinationCountry: body.destination_country ?? body.destinationCountry,
+                consolidationBundleId: body.consolidation_bundle_id ?? body.consolidationBundleId,
+              }
+              const order = createTrackedOrderFromRoute(routePayload, opts)
+              const milestones = getActiveWorldMapMilestones(ordersStorePathOpt())
+              sendJson(res, 200, { ok: true, order, milestones })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              if (err instanceof OrderTrackerError) {
+                sendJson(res, 400, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'order-create-error', message: 'unable to create tracked order' })
+            }
+          },
+        }),
+      `rwc: GET/POST ${RWC_ROUTER_ORDERS_PATH}`,
+    )
+
+    webCtx.effect(
+      () =>
+        webCtx.webServer.register({
+          kind: 'exact',
+          path: RWC_ROUTER_ORDERS_ADVANCE_PATH,
+          auth: 'required',
+          handler: async (req, res, peer) => {
+            const isHead = req.method === 'HEAD'
+            const role = resolveRwcRole(peer)
+            if (!hasRwcScope(role, 'kernel_audit')) {
+              sendJson(res, 403, { ok: false, code: 'forbidden', message: 'owner access required' }, isHead)
+              return
+            }
+            if (req.method !== 'POST') {
+              sendMethodNotAllowed(res, 'POST')
+              return
+            }
+            try {
+              const body = await readJsonBody(req, { maxBytes: MAX_JSON_BODY_BYTES, allowEmpty: false })
+              const orderId = typeof (body.order_id ?? body.orderId) === 'string' ? String(body.order_id ?? body.orderId).trim() : ''
+              const nextState = typeof (body.next_state ?? body.nextState) === 'string' ? String(body.next_state ?? body.nextState).trim() : ''
+              if (!orderId || !nextState) {
+                throw new HttpRequestError(400, 'INVALID_ADVANCE_PAYLOAD', 'order_id and next_state are required')
+              }
+              const opts = {
+                ...ordersStorePathOpt(),
+                actor: typeof body.actor === 'string' && body.actor.trim() ? body.actor.trim() : 'owner',
+                note: body.note,
+                spend_approval_token: body.spend_approval_token ?? body.spendApprovalToken,
+                approved_by: body.approved_by ?? body.approvedBy,
+                max_spend_usd: body.max_spend_usd ?? body.maxSpendUsd,
+                tracking_number: body.tracking_number ?? body.trackingNumber,
+                carrier: body.carrier,
+                evidence_sha256: body.evidence_sha256 ?? body.evidenceSha256,
+                consolidation_bundle_id: body.consolidation_bundle_id ?? body.consolidationBundleId,
+                consolidation_hub_provider: body.consolidation_hub_provider ?? body.consolidationHubProvider,
+              }
+              const order = advanceTrackedOrder(orderId, nextState, opts)
+              const milestones = getActiveWorldMapMilestones(ordersStorePathOpt())
+              sendJson(res, 200, { ok: true, order, milestones })
+            } catch (err) {
+              if (err instanceof HttpRequestError) {
+                if (err.status === 413) res.setHeader('connection', 'close')
+                sendJson(res, err.status, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              if (err instanceof OrderNotFoundError) {
+                sendJson(res, 404, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              if (err instanceof SpendGateError || err instanceof InvalidTransitionError || err instanceof OrderTrackerError) {
+                sendJson(res, 400, { ok: false, code: err.code, message: err.message })
+                return
+              }
+              sendJson(res, 500, { ok: false, code: 'order-advance-error', message: 'unable to advance order state' })
+            }
+          },
+        }),
+      `rwc: POST ${RWC_ROUTER_ORDERS_ADVANCE_PATH}`,
     )
 
     webCtx.effect(
