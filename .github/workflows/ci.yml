@@ -86,7 +86,7 @@ jobs:
           python3 -B hardware/filament-0/verify_filament0_pipeline.py
           python3 -B hardware/mill-0/verify_mill0_pipeline.py
           python3 -B software/organ-loop/test_organ_loop.py
-          python3 -O -m unittest software/organ-loop/test_open_printer_adapters.py software/soul-runtime/test_rwc_soul.py software/soul-runtime/test_rwc_metrology.py software/soul-runtime/test_rwc_soul_mcp.py software/fab-api/test_rwc_fab.py software/realworld-router/test_realworld_router.py software/edge-daemon/test_rwc_edge.py tests/test_protocol_schemas.py
+          python3 -O -m unittest software/organ-loop/test_open_printer_adapters.py software/organ-loop/test_cnc_arm_adapters.py software/soul-runtime/test_rwc_soul.py software/soul-runtime/test_rwc_metrology.py software/soul-runtime/test_rwc_soul_mcp.py software/fab-api/test_rwc_fab.py software/realworld-router/test_realworld_router.py software/edge-daemon/test_rwc_edge.py tests/test_protocol_schemas.py
           python3 -O software/soul-runtime/rwc_soul.py verify-brain-swap
           python3 -B software/organ-loop/evolution_loop.py --synthetic-evolution-demo --json > /dev/null
           node --check plugins/deepseek-harness/rwc-harness-plugin/lib/index.js
