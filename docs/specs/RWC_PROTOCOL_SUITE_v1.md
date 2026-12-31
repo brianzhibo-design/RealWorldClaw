@@ -1,9 +1,10 @@
 # RealWorldClaw Open Protocol Suite v1.0
 
 > **Status**: Formal Specification (`v1.0.0`, JSON Schema Draft 2020-12)  
-> **Scope**: Vendor-neutral, machine-verifiable open protocols covering all four software-to-physical boundaries of RealWorldClaw (`RWC`).  
+> **Scope**: Vendor-neutral, machine-verifiable open protocols covering all five software-to-physical boundaries of RealWorldClaw (`RWC`).  
 > **Schemas**:
 > - [`schemas/rwc-router.v1.schema.json`](../../schemas/rwc-router.v1.schema.json) — **RWRP v1** (RealWorld Router Protocol)
+> - [`schemas/rwc-order.v1.schema.json`](../../schemas/rwc-order.v1.schema.json) — **RWRP Order v1** (Order Lifecycle FSM & Quote Cache Protocol)
 > - [`schemas/rwc-dispatch.v1.schema.json`](../../schemas/rwc-dispatch.v1.schema.json) — **RWDP v1** (Dispatch & Metrology Settlement Protocol)
 > - [`schemas/rwc-edge-uns.v1.schema.json`](../../schemas/rwc-edge-uns.v1.schema.json) — **RWUP v1** (Edge Unified Namespace Protocol)
 > - [`schemas/rwc-physical-artifact.v1.schema.json`](../../schemas/rwc-physical-artifact.v1.schema.json) — **RWAP v1** (Physical Truth-Layer Artifact Protocol)
@@ -12,19 +13,20 @@
 
 ## 1. Architecture Overview
 
-RealWorldClaw decouples AI planning from physical execution across four strict, vendor-neutral wire contracts:
+RealWorldClaw decouples AI planning from physical execution across five strict, vendor-neutral wire contracts:
 
 ```text
   [AI Agent / Workbench]
          │
-         ├── RWRP v1 (Router)     ──► Multi-provider RFQ, Pareto routing & multi-part consolidation
-         ├── RWDP v1 (Dispatch)   ──► Scoped human/machine work orders, ArUco/caliper metrology & escrow
-         ├── RWUP v1 (Edge UNS)   ──► ISA-95 telemetry tree, TTL freshness, actuation gating & E-STOP
-         └── RWAP v1 (Truth Layer)──► Cryptographic physical artifacts (STL/Gerber/Camera/Metrology)
-                                      strictly separated from 2.5D UI orchestration metaphors
+         ├── RWRP v1 (Router)       ──► Multi-provider RFQ, Pareto routing & multi-part consolidation
+         ├── RWRP Order v1 (Orders) ──► 12-state order FSM, SHA-256 spend gate, hash-chained audit & quote cache
+         ├── RWDP v1 (Dispatch)     ──► Scoped human/machine work orders, ArUco/caliper metrology & escrow
+         ├── RWUP v1 (Edge UNS)     ──► ISA-95 telemetry tree, TTL freshness, actuation gating & E-STOP
+         └── RWAP v1 (Truth Layer)  ──► Cryptographic physical artifacts (STL/Gerber/Camera/Metrology)
+                                        strictly separated from 2.5D UI orchestration metaphors
 ```
 
-All four schemas target **JSON Schema Draft 2020-12** (`https://json-schema.org/draft/2020-12/schema`), serialize monetary values as exact 2-decimal USD strings (`"18.50"`) to eliminate floating-point drift, use ISO-8601 UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`), and bind immutable physical files with lowercase 64-hex SHA-256 digests.
+All five schemas target **JSON Schema Draft 2020-12** (`https://json-schema.org/draft/2020-12/schema`), serialize monetary values as exact 2-decimal USD strings (`"18.50"`) to eliminate floating-point drift, use ISO-8601 UTC timestamps (`YYYY-MM-DDTHH:MM:SSZ`, optional fractional seconds on order/cache logs), and bind immutable physical files and approval tokens with lowercase 64-hex SHA-256 digests.
 
 ---
 
@@ -48,6 +50,10 @@ Every compliant RWC implementation MUST enforce these invariants in code and ver
    - Third-party provider quote endpoints (`http_quote_endpoint`) MUST use `https://` and reject RFC-1918 / link-local private IP literals (`10.x`, `172.16-31.x`, `192.168.x`, `169.254.x`, `0.0.0.0`). Loopback `http://` (`127.0.0.1`, `localhost`, `[::1]`) is permitted ONLY when `mode == "LOCAL_EDGE"`.
    - `RWUP v1` `ActuationEnvelope` blocks non-stop physical actuation when `actuation_policy == "read_only"`, `estop_active == true`, or `telemetry_verified == false`. Under `human_gated`, a non-null 64-hex `human_approval_token_sha256` is mandatory. `emergency_stop` always bypasses actuation locks.
    - `RWDP v1` worker Magic-Link tokens are single-use (`single_use: true`) and stored at rest as SHA-256 hashes only (`token_hash`).
+5. **Fail-Closed Human Spend Gate & Tamper-Evident Order Audit Chain (`rwrp.order.v1`)**
+   - `HardwareOrderRecord` in any post-approval state (`APPROVED` through `METROLOGY_PASS`, plus `REWORK_REQUIRED`) MUST carry a non-null `SpendApprovalRecord` containing `spend_approval_token_sha256` (lowercase 64-hex SHA-256 ONLY — plaintext tokens are strictly forbidden), `approved_by`, `max_spend_usd`, and `approved_at`.
+   - Every transition appends a hash-chained `OrderTransitionEvent` (`prev_hash -> event_hash`, anchored at `seq: 1` with 64-zero genesis `prev_hash`) enforcing valid FSM edges and prohibiting egress from terminal states (`METROLOGY_PASS`, `CANCELLED`).
+   - `QuoteCacheEntry` (`rwrp.quote_cache.v1`) preserves original `quote_source` verbatim and strips all credential fields before caching.
 
 ---
 
@@ -256,6 +262,85 @@ RWAP v1 enforces an explicit architectural firewall between UI storytelling and 
 
 ---
 
+### 3.5 RWRP Order v1 — Order Lifecycle FSM & Quote Cache Protocol (`schemas/rwc-order.v1.schema.json`)
+
+**Reference modules**: `software/realworld-router/{order_lifecycle,quote_cache,router,mcp_server}.py`
+
+Formalizes persistent hardware order tracking (`rwrp.order.v1`) and TTL/SWR quote caching (`rwrp.quote_cache.v1`):
+
+```text
+QUOTED ──► APPROVED ──► ORDER_PACK_EXPORTED ──► PLACED ──► IN_PRODUCTION ──► SHIPPED
+  │           │                 │                  │             │              │
+  └───────────┴─────────────────┴──────────────────┴─────────────┴──► CANCELLED │
+                                                                                ├──► CONSOLIDATION_INBOUND ──► CONSOLIDATION_OUTBOUND ──┐
+                                                                                └───────────────────────────────────────────────────────┤
+                                                                                                                                        ▼
+                                                              METROLOGY_PASS ◄── DELIVERED ──► REWORK_REQUIRED ──► (QUOTED | IN_PRODUCTION | CANCELLED)
+```
+
+| Definition (`$defs`) | Purpose | Key Required Fields & Invariants |
+| :--- | :--- | :--- |
+| `OrderState` | Closed 12-state fulfillment FSM enum | `QUOTED` .. `METROLOGY_PASS` \| `REWORK_REQUIRED` \| `CANCELLED` (terminal states cannot exit) |
+| `SpendApprovalRecord` | Fail-closed Human Spend Gate authorization | `spend_approval_token_sha256` (64-hex SHA-256 ONLY, never plaintext), `approved_by`, `max_spend_usd`, `approved_at` |
+| `OrderTransitionEvent` | Tamper-evident hash-chained FSM log entry | `seq`, `from_state`, `to_state`, `actor`, `timestamp`, `prev_hash`, `event_hash`, optional `tracking_number`, `carrier`, `evidence_sha256` |
+| `HardwareOrderRecord` | Full order record (`schema: "rwrp.order.v1"`) | `order_id`, `parent_assembly_order_id`, `provider_id`, `process`, `state`, `estimated_landed_usd`, `quote_source`, `spend_approval` (non-null once `APPROVED`), `audit_chain[]` |
+| `QuoteCacheEntry` | Honest-provenance TTL/SWR cache record (`schema: "rwrp.quote_cache.v1"`) | `cache_key_sha256`, `provider_id`, `quote_source`, `cached_at`, `ttl_s`, `stale`, `hit` (`hit: false` requires `stale: false`; zero secrets) |
+
+**Wire Examples (`HardwareOrderRecord` & `QuoteCacheEntry`)**:
+```json
+{
+  "schema": "rwrp.order.v1",
+  "order_id": "ORD-NODE0-PCB-001",
+  "parent_assembly_order_id": "ORD-ASM-NODE0-001",
+  "provider_id": "jlcpcb",
+  "process": "pcb_smt",
+  "state": "APPROVED",
+  "estimated_landed_usd": "24.50",
+  "quote_source": "formula_estimate_pre_api",
+  "spend_approval": {
+    "spend_approval_token_sha256": "4f2c9a1e0b8d7f6a5c4e3d2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a21",
+    "approved_by": "ops-lead",
+    "max_spend_usd": "35.00",
+    "approved_at": "2026-12-30T10:01:00Z"
+  },
+  "audit_chain": [
+    {
+      "seq": 1,
+      "from_state": null,
+      "to_state": "QUOTED",
+      "actor": "realworld-router",
+      "timestamp": "2026-12-30T10:00:00Z",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "event_hash": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    },
+    {
+      "seq": 2,
+      "from_state": "QUOTED",
+      "to_state": "APPROVED",
+      "actor": "ops-lead",
+      "timestamp": "2026-12-30T10:01:00Z",
+      "prev_hash": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "event_hash": "b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1"
+    }
+  ]
+}
+```
+
+```json
+{
+  "schema": "rwrp.quote_cache.v1",
+  "cache_key_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "provider_id": "jlcpcb",
+  "quote_source": "formula_estimate_pre_api",
+  "cached_at": "2026-12-30T10:00:00Z",
+  "ttl_s": 3600,
+  "stale": false,
+  "hit": true
+}
+```
+
+---
+
 ## 4. Third-Party Hardware Provider Onboarding Guide (1-Page Quickstart)
 
 Any external CNC shop, PCB fab, 3D-print bureau, robotics cell, or regional fulfillment warehouse can plug into `RealWorld Router` in under 5 minutes without modifying RWC core code.
@@ -306,8 +391,8 @@ Save a JSON manifest under `~/.rwc-router-plugins/<provider-id>.json` (mode `064
 ### Step 3 — Verify Compliance & Route Locally (Zero Spend)
 
 ```bash
-# 1. Validate protocol schemas & invariants
-python3 -O -m unittest -v tests/test_protocol_schemas.py
+# 1. Validate all 5 protocol schemas & invariants
+python3 -O -m unittest -v tests/test_order_schema.py tests/test_protocol_schemas.py
 
 # 2. Confirm your provider appears in RealWorld Router catalog
 python3 software/realworld-router/router.py providers --process cnc_alu
