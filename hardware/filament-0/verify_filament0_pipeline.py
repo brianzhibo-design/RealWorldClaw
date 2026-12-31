@@ -15,16 +15,30 @@ Verifies:
   4. Thermal 245 C PET warmup & fail-closed latched safety interlocks across open thermistor
      (`< 5C`), dual-thermistor drift (`> 12C`), over-temperature (`> 265C`), and runaway
      timeout (`> 15s`), plus `> 48V` supply voltage rejection and `firmware_control_profile.json`.
+  5. 2-layer 62x42 mm 24V Controller PCB CAM compiler (`compile_filament0_pcb.py`) asserting
+     exact 62.0 x 42.0 mm RS-274X Gerber bounds, 0 same-layer trace crossings, 0 courtyard
+     collisions, 100% Top-only JLCPCB Economic PCBA eligibility, RWAP v1 manifest integrity,
+     and 2-run bit-identical SHA-256 determinism.
+  6. Static safety audit of RP2040/ESP32-S3 Arduino firmware (`firmware/filament0_controller.ino`)
+     verifying `HARD_CUTOFF_TEMP_C <= 265.0`, `DUAL_THERMISTOR_MAX_DELTA_C <= 12.0`,
+     `RUNAWAY_WINDOW_MS <= 15000`, Steinhart-Hart dual-NTC sensing, 1.55->1.75 mm traction PI,
+     2 Hz RWUP v1 telemetry, safe serial commands, and latched E-STOP setting heater PWM = 0
+     and cooling fan = max.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import pathlib
+import re
 import struct
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
 from typing import Any
 
 sys.dont_write_bytecode = True
@@ -35,6 +49,9 @@ if str(HERE) not in sys.path:
 
 import closed_loop_controller as ctrl  # noqa: E402
 import compile_filament0_parts as cad  # noqa: E402
+import compile_filament0_pcb as pcb  # noqa: E402
+
+LCSC_PART_RE = re.compile(r"^C[0-9]{4,9}$")
 
 
 def verify_spec_and_bom(spec_path: pathlib.Path) -> dict[str, Any]:
@@ -197,6 +214,241 @@ def verify_cad_compilation(spec_path: pathlib.Path, work_root: pathlib.Path) -> 
     }
 
 
+def verify_pcb_compilation(spec_path: pathlib.Path, work_root: pathlib.Path) -> dict[str, Any]:
+    """Verify deterministic 2-layer 62x42 mm 24V Controller PCB CAM pack & RWAP v1 manifest."""
+    run_a_dir = work_root / "pcb_run_a"
+    run_b_dir = work_root / "pcb_run_b"
+
+    manifest_a = pcb.compile_filament0_pcb(run_a_dir, spec_path=spec_path)
+    manifest_b = pcb.compile_filament0_pcb(run_b_dir, spec_path=spec_path)
+
+    # 1) Manifest top-level RWAP v1 & DFM contract assertions
+    assert manifest_a == manifest_b, "Non-deterministic PCB manifest dict"
+    assert manifest_a["ok"] is True
+    assert manifest_a["schema"] == "rwap.catalog.v1", manifest_a["schema"]
+    assert "artifact_id" not in manifest_a, "RWAP catalog root must not carry artifact_id"
+    assert manifest_a["truth_layer"] == "gerber_2d_cam", manifest_a["truth_layer"]
+    assert manifest_a["verification_state"] == "DESIGN_CAD", manifest_a["verification_state"]
+    assert manifest_a["engineering_status"] == "BENCH_PROTOTYPE_ERC_REVIEW_REQUIRED"
+    assert manifest_a["jlc_economic_pcba_eligible"] is True
+    assert float(manifest_a["max_voltage_v"]) == 24.0
+    assert 0.0 < float(manifest_a["max_voltage_v"]) <= 48.0
+    assert manifest_a["same_layer_trace_crossings"] == 0
+    assert manifest_a["courtyard_collisions"] == 0
+    assert manifest_a["board_mm"]["width"] == 62.0
+    assert manifest_a["board_mm"]["height"] == 42.0
+    assert manifest_a["board_mm"]["layers"] == 2
+    assert manifest_a["dfm"]["passed"] is True
+    assert manifest_a["dfm"]["assembly_sides"] == ["Top"]
+
+    # 2) Verify 2-run bit-identical SHA-256 across all generated CAM/preview/manifest files
+    expected_outputs = [
+        "gerbers_jlc.zip",
+        "bom_jlc.csv",
+        "cpl_jlc.csv",
+        "filament0_pcb_top.svg",
+        "filament0_pcb_bottom.svg",
+        "rwc_filament0.kicad_pcb",
+        "filament0_pcb_manifest.json",
+    ]
+    hashes: dict[str, str] = {}
+    for fname in expected_outputs:
+        raw_a = (run_a_dir / fname).read_bytes()
+        raw_b = (run_b_dir / fname).read_bytes()
+        assert raw_a == raw_b, f"Non-deterministic output across 2 runs: {fname}"
+        hashes[fname] = hashlib.sha256(raw_a).hexdigest()
+
+    # 3) Independently verify gerbers_jlc.zip layers, RS-274X syntax & exact 62x42 mm bounds
+    expected_cam_layers = {
+        "rwc_filament0-F_Cu.gtl",
+        "rwc_filament0-B_Cu.gbl",
+        "rwc_filament0-F_Mask.gts",
+        "rwc_filament0-B_Mask.gbs",
+        "rwc_filament0-F_SilkS.gto",
+        "rwc_filament0-B_SilkS.gbo",
+        "rwc_filament0-Edge_Cuts.gm1",
+        "rwc_filament0.drl",
+    }
+    with zipfile.ZipFile(run_a_dir / "gerbers_jlc.zip", "r") as zf:
+        names = set(zf.namelist())
+        assert names == expected_cam_layers, f"Unexpected Gerber ZIP contents: {names}"
+        for layer_name in sorted(names):
+            text = zf.read(layer_name).decode("utf-8")
+            if layer_name.endswith(".drl"):
+                assert text.startswith("M48") and "METRIC,TZ" in text and text.strip().endswith("M30")
+            else:
+                assert "%FSLAX46Y46*%" in text and "%MOMM*%" in text and text.strip().endswith("M02*")
+        edge_text = zf.read("rwc_filament0-Edge_Cuts.gm1").decode("utf-8")
+        min_x, max_x, min_y, max_y = pcb.parse_gerber_bounds_mm(edge_text)
+        gerber_w = round(max_x - min_x, 4)
+        gerber_h = round(max_y - min_y, 4)
+        assert abs(gerber_w - 62.0) < 1e-4 and abs(gerber_h - 42.0) < 1e-4, (gerber_w, gerber_h)
+
+    # 4) Independently verify BOM <-> CPL parity, 100% Top-only Economic PCBA & real LCSC parts
+    bom_rows = list(csv.DictReader(io.StringIO((run_a_dir / "bom_jlc.csv").read_text(encoding="utf-8"))))
+    cpl_rows = list(csv.DictReader(io.StringIO((run_a_dir / "cpl_jlc.csv").read_text(encoding="utf-8"))))
+    assert len(bom_rows) == len(cpl_rows) and len(bom_rows) >= 30
+    bom_des = {row["Designator"]: row for row in bom_rows}
+    cpl_des = {row["Designator"]: row for row in cpl_rows}
+    assert set(bom_des.keys()) == set(cpl_des.keys()), "BOM/CPL designator mismatch"
+    for des, row in bom_des.items():
+        assert LCSC_PART_RE.match(row["LCSC Part #"]), f"Invalid LCSC part on {des}: {row}"
+    cpl_layers = {row["Layer"] for row in cpl_rows}
+    assert cpl_layers == {"Top"}, f"Expected 100% Top-only PCBA, found {cpl_layers}"
+
+    # Verify required 24V Filament-0 controller subsystems exist on BOM
+    for required_des in ("U1", "U2", "U3", "Q1", "Q2", "J2", "J3", "J4", "J5", "J6", "J7", "J8", "J9", "SW1", "R5", "R6"):
+        assert required_des in bom_des, f"Missing required controller BOM designator {required_des}"
+    assert "4.7k" in bom_des["R5"]["Comment"] and "4.7k" in bom_des["R6"]["Comment"]
+
+    # 5) Verify 2D SVG previews parse cleanly as XML
+    for svg_name in ("filament0_pcb_top.svg", "filament0_pcb_bottom.svg"):
+        svg_text = (run_a_dir / svg_name).read_text(encoding="utf-8")
+        root = ET.fromstring(svg_text)
+        assert root.tag.endswith("svg"), root.tag
+        assert "62x42mm" in svg_text
+
+    # 6) Verify RWAP v1 artifacts[] digests and truth-layer invariants
+    artifacts = manifest_a["artifacts"]
+    assert len(artifacts) == 6
+    for art in artifacts:
+        assert art["schema"] == "rwap.physical_artifact.v1", art
+        assert art["representation_class"] == "physical_truth", art
+        assert art["is_non_physical_metaphor"] is False, art
+        assert art["truth_layer"] == "gerber_2d_cam", art
+        assert art["verification_state"] == "DESIGN_CAD", art
+        assert art["bounds_mm"] == [62.0, 42.0, 1.6], art
+        assert "source" in art["provenance"] and "generator" in art["provenance"], art
+        fname = art["filename"]
+        assert art["sha256"] == hashes[fname], f"Manifest digest mismatch for {fname}"
+
+    # 7) Negative safety check: >48V spec must be rejected by PCB compiler
+    bad_spec_path = work_root / "bad_overvoltage_spec.json"
+    bad_spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    bad_spec["power_supply_v"] = 120.0
+    bad_spec_path.write_text(json.dumps(bad_spec), encoding="utf-8")
+    overvoltage_rejected = False
+    try:
+        pcb.compile_filament0_pcb(work_root / "pcb_bad_v", spec_path=bad_spec_path)
+    except ValueError:
+        overvoltage_rejected = True
+    assert overvoltage_rejected, "compile_filament0_pcb failed to reject >48V supply spec!"
+
+    return {
+        "ok": True,
+        "board_mm": [gerber_w, gerber_h],
+        "gerber_layer_count": len(expected_cam_layers),
+        "component_count": len(bom_rows),
+        "jlc_economic_pcba_eligible": True,
+        "same_layer_trace_crossings": 0,
+        "courtyard_collisions": 0,
+        "max_voltage_v": 24.0,
+        "over_48v_rejected": overvoltage_rejected,
+        "deterministic_rebuilds_verified": True,
+        "gerbers_jlc_zip_sha256": hashes["gerbers_jlc.zip"],
+        "manifest_sha256": hashes["filament0_pcb_manifest.json"],
+    }
+
+
+def _extract_cpp_const_float(source: str, name: str) -> float:
+    m = re.search(rf"\b{re.escape(name)}\s*=\s*([0-9]+(?:\.[0-9]+)?)[fFuUlL]*\s*;", source)
+    assert m is not None, f"Firmware missing constant {name}"
+    return float(m.group(1))
+
+
+def _extract_cpp_function_body(source: str, func_name: str) -> str:
+    m = re.search(rf"\b{re.escape(func_name)}\s*\([^)]*\)\s*\{{", source)
+    assert m is not None, f"Firmware missing function {func_name}"
+    start = m.end()
+    depth = 1
+    idx = start
+    while idx < len(source) and depth > 0:
+        if source[idx] == "{":
+            depth += 1
+        elif source[idx] == "}":
+            depth -= 1
+        idx += 1
+    assert depth == 0, f"Unbalanced braces in firmware function {func_name}"
+    return source[start : idx - 1]
+
+
+def verify_firmware_safety_audit(fw_path: pathlib.Path) -> dict[str, Any]:
+    """Static safety & control-architecture audit of `firmware/filament0_controller.ino`."""
+    assert fw_path.is_file(), f"Missing firmware source: {fw_path}"
+    src = fw_path.read_text(encoding="utf-8")
+
+    # 1) Critical safety thresholds & operating setpoints
+    max_supply_v = _extract_cpp_const_float(src, "MAX_SUPPLY_VOLTAGE_V")
+    hard_cutoff_c = _extract_cpp_const_float(src, "HARD_CUTOFF_TEMP_C")
+    min_valid_c = _extract_cpp_const_float(src, "MIN_VALID_TEMP_C")
+    dual_delta_c = _extract_cpp_const_float(src, "DUAL_THERMISTOR_MAX_DELTA_C")
+    runaway_ms = _extract_cpp_const_float(src, "RUNAWAY_WINDOW_MS")
+    reset_max_c = _extract_cpp_const_float(src, "RESET_ESTOP_MAX_TEMP_C")
+    pet_setpoint_c = _extract_cpp_const_float(src, "SETPOINT_PET_C")
+    pla_setpoint_c = _extract_cpp_const_float(src, "SETPOINT_PLA_C")
+    die_orifice_mm = _extract_cpp_const_float(src, "DIE_ORIFICE_MM")
+    target_dia_mm = _extract_cpp_const_float(src, "TARGET_DIAMETER_MM")
+    dia_tol_mm = _extract_cpp_const_float(src, "DIAMETER_TOLERANCE_MM")
+    telemetry_ms = _extract_cpp_const_float(src, "TELEMETRY_PERIOD_MS")
+
+    assert 0.0 < max_supply_v <= 48.0, f"MAX_SUPPLY_VOLTAGE_V={max_supply_v} violates <=48V DC"
+    assert hard_cutoff_c <= 265.0, f"HARD_CUTOFF_TEMP_C={hard_cutoff_c} exceeds 265.0 C limit"
+    assert min_valid_c >= 5.0, f"MIN_VALID_TEMP_C={min_valid_c} below 5.0 C open-thermistor guard"
+    assert dual_delta_c <= 12.0, f"DUAL_THERMISTOR_MAX_DELTA_C={dual_delta_c} exceeds 12.0 C limit"
+    assert runaway_ms <= 15000.0, f"RUNAWAY_WINDOW_MS={runaway_ms} exceeds 15000 ms limit"
+    assert reset_max_c <= 50.0, f"RESET_ESTOP_MAX_TEMP_C={reset_max_c} exceeds 50.0 C cooled limit"
+    assert pet_setpoint_c == 245.0 and pla_setpoint_c == 185.0
+    assert abs(die_orifice_mm - 1.55) < 1e-6 and abs(target_dia_mm - 1.75) < 1e-6
+    assert abs(dia_tol_mm - 0.05) < 1e-6
+    assert telemetry_ms == 500.0, f"Expected 2 Hz telemetry (500 ms), got {telemetry_ms}"
+
+    # 2) Verify E-STOP latch forces heater PWM = 0, cooling fan = max, and disables stepper
+    trigger_body = _extract_cpp_function_body(src, "triggerEstop")
+    assert "g_estop_latched = true" in trigger_body
+    assert "applySafeEstopOutputs()" in trigger_body
+
+    safe_out_body = _extract_cpp_function_body(src, "applySafeEstopOutputs")
+    assert re.search(r"analogWrite\s*\(\s*PIN_HEATER_PWM\s*,\s*0\s*\)", safe_out_body), (
+        "applySafeEstopOutputs must set PIN_HEATER_PWM to 0"
+    )
+    assert re.search(r"analogWrite\s*\(\s*PIN_FAN_PWM\s*,\s*PWM_MAX\s*\)", safe_out_body), (
+        "applySafeEstopOutputs must force PIN_FAN_PWM to PWM_MAX (100%)"
+    )
+    assert re.search(r"digitalWrite\s*\(\s*PIN_STEPPER_EN_N\s*,\s*HIGH\s*\)", safe_out_body), (
+        "applySafeEstopOutputs must disable stepper driver (PIN_STEPPER_EN_N HIGH)"
+    )
+
+    # 3) Verify dual-thermistor Steinhart-Hart, RWUP v1 telemetry & safe serial commands
+    assert "ARDUINO_ARCH_RP2040" in src and "ESP32" in src
+    assert "readThermistorSteinhartHartC(PIN_TH1_ADC)" in src
+    assert "readThermistorSteinhartHartC(PIN_TH2_ADC)" in src
+    assert "SH_A" in src and "SH_B" in src and "SH_C" in src and "log(r_ntc)" in src
+    assert "DIE_SWELL_RATIO" in src and "stepDiameterTractionControl" in src
+    assert 'schema\\":\\"rwc.uns.v1' in src
+    assert "rwc/local/extruder-cell/filament-0/telemetry" in src
+
+    cmd_body = _extract_cpp_function_body(src, "handleSerialCommand")
+    assert '"ESTOP"' in cmd_body and "triggerEstop(ESTOP_SERIAL_CMD)" in cmd_body
+    assert '"SET_MODE PET"' in cmd_body and '"SET_MODE PLA"' in cmd_body
+    assert '"RESET_ESTOP CONFIRM"' in cmd_body and "RESET_ESTOP_MAX_TEMP_C" in cmd_body
+
+    return {
+        "ok": True,
+        "firmware_file": str(fw_path.relative_to(HERE)),
+        "mcu_targets": ["RP2040", "ESP32-S3"],
+        "max_supply_voltage_v": max_supply_v,
+        "hard_cutoff_temp_c": hard_cutoff_c,
+        "dual_thermistor_max_delta_c": dual_delta_c,
+        "runaway_window_ms": int(runaway_ms),
+        "reset_estop_max_temp_c": reset_max_c,
+        "pet_setpoint_c": pet_setpoint_c,
+        "pla_setpoint_c": pla_setpoint_c,
+        "telemetry_hz": round(1000.0 / telemetry_ms, 2),
+        "estop_heater_zero_and_fan_max_verified": True,
+        "firmware_sha256": hashlib.sha256(src.encode("utf-8")).hexdigest(),
+    }
+
+
 def verify_closed_loop_and_safety(spec_path: pathlib.Path, work_root: pathlib.Path) -> dict[str, Any]:
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     therm = spec["thermal_envelope"]
@@ -310,16 +562,20 @@ def verify_closed_loop_and_safety(spec_path: pathlib.Path, work_root: pathlib.Pa
 
 def run_filament0_pipeline(out_dir: pathlib.Path | None = None) -> dict[str, Any]:
     spec_path = HERE / "filament0_spec.json"
+    fw_path = HERE / "firmware" / "filament0_controller.ino"
     spec_report = verify_spec_and_bom(spec_path)
+    fw_audit_report = verify_firmware_safety_audit(fw_path)
 
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
         cad_report = verify_cad_compilation(spec_path, out_dir)
+        pcb_report = verify_pcb_compilation(spec_path, out_dir)
         ctrl_report = verify_closed_loop_and_safety(spec_path, out_dir)
     else:
         with tempfile.TemporaryDirectory(prefix="rwc-filament0-") as td:
             root = pathlib.Path(td)
             cad_report = verify_cad_compilation(spec_path, root)
+            pcb_report = verify_pcb_compilation(spec_path, root)
             ctrl_report = verify_closed_loop_and_safety(spec_path, root)
 
     return {
@@ -328,19 +584,21 @@ def run_filament0_pipeline(out_dir: pathlib.Path | None = None) -> dict[str, Any
         "version": "0.1.0",
         "spec_and_bom": spec_report,
         "cad_compilation": cad_report,
+        "pcb_compilation": pcb_report,
         "closed_loop_and_safety": ctrl_report,
+        "firmware_safety_audit": fw_audit_report,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Verify RWC Filament-0 spec, STL CAD, closed-loop PID, and safety interlocks."
+        description="Verify RWC Filament-0 spec, STL CAD, 24V Controller PCB, closed-loop PID, and firmware safety."
     )
     parser.add_argument(
         "--out-dir",
         type=pathlib.Path,
         default=None,
-        help="Optional directory to persist compiled STL parts, manifest, and firmware_control_profile.json",
+        help="Optional directory to persist compiled STL parts, PCB CAM pack, and firmware_control_profile.json",
     )
     args = parser.parse_args(argv)
     report = run_filament0_pipeline(out_dir=args.out_dir)
