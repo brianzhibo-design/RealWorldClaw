@@ -1,9 +1,9 @@
 {
   "schema": "rwc.fab_printer_spec.v1",
   "printer_id": "RWC-FAB-0",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "spec_release_utc": "2026-12-30T00:00:00Z",
-  "title": "RWC Fab-0 Open-Source Self-Replicating CoreXY 3D Printer",
+  "title": "RWC Fab-0 Open-Source Self-Replicating 12-Part CoreXY 3D Printer",
   "license": "CERN-OHL-S-2.0 / MIT",
   "clean_room_engineering_note": "Clean-room parametric CAD compiled from scratch in pure Python stdlib; zero files copied from upstream repositories; full attribution and license respect for benchmarked open-source ecosystems.",
   "reference_projects": [
@@ -14,7 +14,7 @@
       "lessons_applied": [
         "Standard Voron M3x5x4 brass heat-set insert pockets (4.7mm CAD bore, >=9.0mm boss OD)",
         "Structural self-replication print spec (0.4mm nozzle, 0.2mm layer, 4 walls, 40% gyroid infill in ABS/PETG)",
-        "Compact direct-drive CoreXY gantry ergonomics"
+        "Compact direct-drive CoreXY gantry ergonomics and Stealthburner-inspired dual part-cooling duct architecture"
       ]
     },
     {
@@ -23,8 +23,8 @@
       "license": "GPL-3.0",
       "lessons_applied": [
         "Rigid 2020 T-slot aluminum extrusion cube architecture with 5.8mm printed slot alignment ribs",
-        "Single MGN12H X-axis linear rail carriage with 20x20mm M3 bolt pattern",
-        "Klipper-native CoreXY kinematics with verify_heater thermal-runaway guards"
+        "MGN12H linear rail gantry with dual stacked GT2 belt XY joiners and front tensioner idlers",
+        "35mm IEC 60715 DIN-rail electronics bay mounting and Klipper-native verify_heater thermal-runaway guards"
       ]
     },
     {
@@ -33,7 +33,7 @@
       "license": "GPL-3.0 / Open Hardware",
       "lessons_applied": [
         "Cost-optimized commodity 2020 extrusion CoreXY BOM (<$290 target)",
-        "Minimal printed structural organ count (corner gussets + NEMA-17 motor mounts)"
+        "Complete self-replicating 12-organ printable structural kit with single-piece zero-support rectilinear geometry"
       ]
     },
     {
@@ -75,9 +75,21 @@
       "min_boss_od_mm": 9.0
     }
   },
+  "self_replication_summary": {
+    "unique_printable_parts": 12,
+    "total_printed_pieces": 21,
+    "total_printable_mass_g": 461.62,
+    "total_print_time_min": 1440,
+    "estimated_print_hours": 24.0,
+    "filament0_pet_bottle_yield_g": 22.0,
+    "pet_bottles_equivalent": 20.98,
+    "pet_bottles_recommended_ceil": 21,
+    "circular_feedstock_note": "Using RWC Filament-0 pulltrusion (~22g usable 1.75mm PET filament per 1.5L beverage bottle), 21 bottles provide full circular mass parity for the 461.62g 12-part / 21-piece kit (ABS/ASA or annealed PET recommended near hotend & motors)."
+  },
   "frame": {
     "extrusion_profile": "2020_t_slot_aluminum",
     "slot_rib_width_mm": 5.8,
+    "squareness_diagonal_tolerance_mm": 0.5,
     "outer_envelope_mm": [340, 340, 360],
     "linear_rails": {
       "model": "MGN12H",
@@ -89,7 +101,9 @@
       "profile": "GT2",
       "width_mm": 6,
       "core": "fiberglass",
-      "pulley_teeth": 20
+      "pulley_teeth": 20,
+      "target_span_mm": 150,
+      "target_tension_hz": 110
     },
     "steppers": {
       "size": "NEMA-17",
@@ -101,11 +115,13 @@
       "recommended_option": "BTT SKR Pico (RP2040) / Open STM32-RP2040 4-Driver Board",
       "architecture": "STM32/RP2040",
       "drivers": "4x TMC2209 UART",
+      "din_rail_mm": 35,
       "open_hardware": true,
       "host_link": "USB serial (Klipper MCU)"
     },
     "z_axis": {
       "drive": "T8x8 leadscrew + dual 8mm linear rods",
+      "rod_center_spacing_mm": 74.0,
       "homing": "safe_z_home center probe"
     }
   },
@@ -127,7 +143,7 @@
       "material": "PETG",
       "alternate_material": "ABS",
       "dimensions_mm": [42.0, 42.0, 20.0],
-      "target_mass_g": 11.2,
+      "target_mass_g": 11.24,
       "print_time_min": 38,
       "quantity_per_printer": 8,
       "mating_tolerance_mm": 0.2,
@@ -145,7 +161,7 @@
       "material": "ABS",
       "alternate_material": "PETG",
       "dimensions_mm": [62.0, 58.0, 18.0],
-      "target_mass_g": 22.0,
+      "target_mass_g": 21.97,
       "print_time_min": 64,
       "quantity_per_printer": 2,
       "mating_tolerance_mm": 0.2,
@@ -163,7 +179,7 @@
       "material": "ABS",
       "alternate_material": "PETG",
       "dimensions_mm": [46.0, 38.0, 16.0],
-      "target_mass_g": 10.6,
+      "target_mass_g": 10.48,
       "print_time_min": 42,
       "quantity_per_printer": 1,
       "mating_tolerance_mm": 0.2,
@@ -181,7 +197,7 @@
       "material": "PETG",
       "alternate_material": "ABS",
       "dimensions_mm": [110.0, 34.0, 26.0],
-      "target_mass_g": 31.9,
+      "target_mass_g": 31.94,
       "print_time_min": 82,
       "quantity_per_printer": 1,
       "mating_tolerance_mm": 0.2,
@@ -190,6 +206,150 @@
         "2020 vertical T-slot 5.8mm alignment rib and dual counterbored M5 frame bolt bores",
         "Stepped root cantilever gusset rated for 1kg filament spool bending load",
         "Chamfered low-friction spindle barrel with 26.0mm raised end retention lip"
+      ]
+    },
+    {
+      "artifact_id": "fab0_front_idler_left",
+      "filename": "fab0_front_idler_left.stl",
+      "display_name": "GT2 20T Front Belt Idler Tensioner Block (Left)",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [56.0, 36.0, 34.0],
+      "target_mass_g": 27.51,
+      "print_time_min": 84,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on 2020 5.8mm corner slot ribs, M5 idler shaft bore, and 4x Voron M3x5x4 insert bosses",
+      "features": [
+        "Left-hand corner 2020 T-slot mounting cheek with 5.8mm alignment tabs and 2x hex-accessible M5 bores",
+        "18.0mm tall open dual-clevis GT2 20T belt idler bay with counterbored M5 vertical idler pin bore",
+        "Front M3 tensioner lead-bolt bore and 4x Voron M3x5x4 brass heat-set insert pockets (4.7mm x 5.5mm)"
+      ]
+    },
+    {
+      "artifact_id": "fab0_front_idler_right",
+      "filename": "fab0_front_idler_right.stl",
+      "display_name": "GT2 20T Front Belt Idler Tensioner Block (Right)",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [56.0, 36.0, 34.0],
+      "target_mass_g": 27.51,
+      "print_time_min": 84,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on mirrored right-hand 2020 slot ribs, M5 idler shaft bore, and 4x Voron M3x5x4 insert bosses",
+      "features": [
+        "True X-mirrored right-hand corner 2020 T-slot mounting cheek with 5.8mm alignment tabs and 2x M5 bores",
+        "18.0mm tall open dual-clevis GT2 20T belt idler bay with counterbored M5 vertical idler pin bore",
+        "Front M3 tensioner lead-bolt bore and 4x Voron M3x5x4 brass heat-set insert pockets (4.7mm x 5.5mm)"
+      ]
+    },
+    {
+      "artifact_id": "fab0_xy_joiner_left",
+      "filename": "fab0_xy_joiner_left.stl",
+      "display_name": "MGN12H Y-to-X CoreXY Gantry Joiner (Left)",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [64.0, 56.0, 36.0],
+      "target_mass_g": 26.51,
+      "print_time_min": 88,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on MGN12H 20x20mm Y-carriage pattern, dual 9mm belt channels, and X-beam 2020 C-saddle",
+      "features": [
+        "Outer Y-axis MGN12H 20.0x20.0mm counterbored bolt base with 27.2mm carriage registration channel",
+        "Dual stacked 9.0mm CoreXY GT2 belt bays (lower B-belt z=6..15mm, upper A-belt z=21..30mm) with twin M5 idler shafts",
+        "Inner top/bottom 2020 X-beam clamp saddle with 5.8mm ribs, M5 end-tap bore, and 2x top Voron M3x5x4 insert pockets"
+      ]
+    },
+    {
+      "artifact_id": "fab0_xy_joiner_right",
+      "filename": "fab0_xy_joiner_right.stl",
+      "display_name": "MGN12H Y-to-X CoreXY Gantry Joiner (Right)",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [64.0, 56.0, 36.0],
+      "target_mass_g": 26.51,
+      "print_time_min": 88,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on mirrored MGN12H Y-carriage pattern, dual 9mm belt channels, and X-beam 2020 C-saddle",
+      "features": [
+        "True X-mirrored outer Y-axis MGN12H 20.0x20.0mm counterbored bolt base with 27.2mm carriage registration channel",
+        "Dual stacked 9.0mm CoreXY GT2 belt bays (lower B-belt z=6..15mm, upper A-belt z=21..30mm) with twin M5 idler shafts",
+        "Inner top/bottom 2020 X-beam clamp saddle with 5.8mm ribs, M5 end-tap bore, and 2x top Voron M3x5x4 insert pockets"
+      ]
+    },
+    {
+      "artifact_id": "fab0_z_motor_mount",
+      "filename": "fab0_z_motor_mount.stl",
+      "display_name": "NEMA-17 Z-Axis Bottom Motor & Dual 8mm Rod Mount",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [96.0, 58.0, 22.0],
+      "target_mass_g": 42.62,
+      "print_time_min": 124,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on NEMA-17 31mm bolt pattern, 22.2mm T8 alignment bore, and 74.0mm dual 8mm rod spacing",
+      "features": [
+        "2020 bottom-frame mounting flange with 5.8mm T-slot alignment rib and 2x M5 clearance bores",
+        "Central NEMA-17 31.0x31.0mm counterbored deck with 22.2mm octagonal pilot & T8 coupler alignment bore",
+        "Dual 8.2mm octagonal linear smooth-rod blind sockets (74.0mm center spacing) with 2x Voron M3x5x4 lock-screw bosses"
+      ]
+    },
+    {
+      "artifact_id": "fab0_z_nut_block",
+      "filename": "fab0_z_nut_block.stl",
+      "display_name": "T8 Brass Anti-Backlash Nut Carrier & Bed Arm Interface",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [102.0, 48.0, 24.0],
+      "target_mass_g": 44.22,
+      "print_time_min": 132,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on T8 16mm BCD flange nut pattern, 74.0mm LM8UU bearing spacing, and 4x M3x5x4 bed-arm inserts",
+      "features": [
+        "Central T8 brass anti-backlash flange nut seat (10.6mm neck bore, 22.4mm flange pocket, 4x M3 16mm BCD bolts)",
+        "Dual 15.3mm octagonal LM8UU bearing cradles at exact 74.0mm spacing with bottom retention steps and M3 lock bores",
+        "Forward heated-bed cantilever arm deck with 4x Voron M3x5x4 brass heat-set insert pockets (4.7mm x 5.5mm)"
+      ]
+    },
+    {
+      "artifact_id": "fab0_toolhead_duct_24v",
+      "filename": "fab0_toolhead_duct_24v.stl",
+      "display_name": "24V 4010/5015 Compact Stealthburner-Inspired Toolhead Shroud",
+      "material": "ABS",
+      "alternate_material": "PETG",
+      "dimensions_mm": [56.0, 48.0, 58.0],
+      "target_mass_g": 34.7,
+      "print_time_min": 128,
+      "quantity_per_printer": 1,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on carriage diamond bolt pattern, 32x32mm 4010 fan M3x5x4 bosses, and 5015 intake throat",
+      "features": [
+        "Rear mounting plate matching fab0_mgn12_carriage exact (+/-10mm X, +/-13mm Z) 4-bolt diamond pattern",
+        "Front 24V 4010 hotend fan bezel (30mm octagonal intake, 4x Voron M3x5x4 inserts) with rear side exhaust vents",
+        "Hollow upper 24V 5015 radial blower splitter feeding twin internal vertical ducts to dual nozzle-tip cooling jets"
+      ]
+    },
+    {
+      "artifact_id": "fab0_mcu_din_mount",
+      "filename": "fab0_mcu_din_mount.stl",
+      "display_name": "SKR Pico / RP2040 / Raspberry Pi 35mm DIN-Rail Electronics Bracket",
+      "material": "PETG",
+      "alternate_material": "ABS",
+      "dimensions_mm": [94.0, 68.0, 18.0],
+      "target_mass_g": 27.88,
+      "print_time_min": 78,
+      "quantity_per_printer": 2,
+      "mating_tolerance_mm": 0.2,
+      "tolerance_note": "±0.20mm on 35mm DIN top-hat snap clip, SKR Pico 77x48mm standoffs, and Pi Zero 2W 58x23mm standoffs",
+      "features": [
+        "Underside 35mm IEC 60715 top-hat DIN-rail snap-clip saddle plus 2x M5 direct-2020 fallback mounting bores",
+        "Dual-footprint ventilated PCB tray: 4x SKR Pico (77x48mm) M3x5x4 bosses + 4x Pi Zero 2W/RP2040 (58x23mm) M2.5 standoffs",
+        "Twin TMC2209/CPU underside cooling airflow windows and 4x perimeter zip-tie cable strain-relief slots"
       ]
     }
   ],
@@ -298,7 +458,7 @@
       "item_id": "FAB0-BOM-11",
       "category": "motion",
       "part": "Z-Axis T8x8 Leadscrew 300mm + Dual 8mm Linear Rods Kit",
-      "spec": "T8x8 leadscrew, POM anti-backlash nut, 5x8 coupler, 2x 8x320mm rods, 4x LM8UU",
+      "spec": "T8x8 leadscrew, brass anti-backlash flange nut, 5x8 coupler, 2x 8x320mm rods, 2x LM8UU",
       "quantity": 1,
       "unit_cost_usd": 13.5,
       "line_total_usd": 13.5,
@@ -327,8 +487,8 @@
     {
       "item_id": "FAB0-BOM-14",
       "category": "hardware",
-      "part": "Fasteners, 2020 T-Nuts, Voron M3x5x4 Heat-Set Inserts, Silicone Wire & 15A Fuse Kit",
-      "spec": "M3/M5 SHCS & T-nuts, M3x5x4 brass heat-set inserts, 16AWG/22AWG silicone wire, ATC fuse",
+      "part": "Fasteners, 2020 T-Nuts, Voron M3x5x4 Heat-Set Inserts, 35mm DIN Rail, Silicone Wire & 15A Fuse Kit",
+      "spec": "M3/M5 SHCS & T-nuts, 34x M3x5x4 brass heat-set inserts, 35mm DIN rail, 16AWG/22AWG silicone wire, 15A ATC fuse",
       "quantity": 1,
       "unit_cost_usd": 10.5,
       "line_total_usd": 10.5,
@@ -337,13 +497,13 @@
     {
       "item_id": "FAB0-BOM-15",
       "category": "self_replication",
-      "part": "Printed Structural Organs Filament Allocation (PETG/ABS)",
-      "spec": "~0.25kg PETG/ABS (4 walls, 40% gyroid) for 8x gussets, 2x XY motor mounts, 1x MGN12 carriage, 1x spool arm",
+      "part": "Printed Structural Organs Filament Allocation (PETG/ABS or Filament-0 Recycled PET)",
+      "spec": "461.62g net (~0.50kg gross w/ purge & brims) PETG/ABS (4 walls, 40% gyroid) for all 12 unique organs / 21 pieces (~21x 1.5L PET bottles via RWC Filament-0 @ 22g/bottle)",
       "quantity": 1,
-      "unit_cost_usd": 8.0,
-      "line_total_usd": 8.0,
+      "unit_cost_usd": 10.0,
+      "line_total_usd": 10.0,
       "open_commodity": true
     }
   ],
-  "bom_total_usd": 269.0
+  "bom_total_usd": 271.0
 }
