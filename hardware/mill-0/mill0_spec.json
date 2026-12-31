@@ -1,0 +1,393 @@
+{
+  "schema": "rwc.mill_cnc_spec.v1",
+  "machine_id": "RWC-MILL-0",
+  "version": "0.1.0",
+  "spec_release_utc": "2026-12-30T00:00:00Z",
+  "title": "RWC Mill-0 Open-Source 24V/48V Desktop PCB Isolation & 6061 Aluminum Mini-CNC",
+  "license": "CERN-OHL-S-2.0 / MIT",
+  "clean_room_engineering_note": "Clean-room parametric CAD and firmware settings compiled from scratch in pure Python stdlib; zero files copied from upstream repositories; full attribution and license respect for benchmarked open-source CNC ecosystems.",
+  "reference_projects": [
+    {
+      "name": "Milo v1.5",
+      "repo": "MillenniumMachines/Milo-v1.5",
+      "url": "https://github.com/MillenniumMachines/Milo-v1.5",
+      "license": "GPL-3.0 / Open Hardware",
+      "lessons_applied": [
+        "Fixed-gantry, moving-table 3-axis mini-mill stiffness discipline for small 6061-T6 aluminum brackets",
+        "Compact desktop footprint with split 52mm spindle clamping and MGN linear rail carriage bracing",
+        "Low-voltage DC brushless spindle safety envelope instead of exposed mains AC routers"
+      ]
+    },
+    {
+      "name": "PrintNC Mini",
+      "repo": "threedesign/PrintNC",
+      "url": "https://wiki.printnc.info",
+      "license": "CC-BY-NC-SA-4.0 (benchmark reference only; zero copied files)",
+      "lessons_applied": [
+        "Heavy bolted linear-rail and gantry-side triangulation to suppress chatter in 6061-T6 aluminum",
+        "Anti-backlash T8x4 / SFU1204 leadscrew-to-ballscrew upgrade path on standard 2040 extrusions",
+        "Bootstrap structural plates printable in PETG-CF first and self-machinable in 6061-T6 aluminum"
+      ]
+    },
+    {
+      "name": "MPCNC",
+      "repo": "V1EngineeringInc/MPCNC",
+      "url": "https://docs.v1e.com/mpcnc/intro/",
+      "license": "CC-BY-NC-SA-4.0 (benchmark reference only; zero copied files)",
+      "lessons_applied": [
+        "Commodity off-the-shelf fastener, extrusion, and NEMA-17 BOM cost discipline ($295-$340 class)",
+        "Low-profile T-slot MDF spoilboard toe clamps for quick PCB and aluminum billet workholding",
+        "Accessible touch-plate Z-probing workflow for single/double-sided PCB isolation and pocket milling"
+      ]
+    },
+    {
+      "name": "grblHAL",
+      "repo": "grblHAL/core",
+      "url": "https://github.com/grblHAL/core",
+      "license": "BSD-3-Clause",
+      "lessons_applied": [
+        "Open 32-bit CNC motion control across RP2040, STM32, and ESP32 boards with zero proprietary host software",
+        "Hardware-interlocked soft limits ($20=1), hard limits ($21=1), homing ($22=1), and E-STOP/safety door ($14)",
+        "Native G38.2 tool-length probing and PCB height-map auto-leveling compatibility"
+      ]
+    }
+  ],
+  "work_envelope_mm": [180, 150, 65],
+  "node0_envelope_fit": {
+    "node0_pcb_mm": [54.0, 38.0, 1.6],
+    "node0_alu_bracket_mm": [64.0, 46.0, 28.0],
+    "min_clamping_margin_xy_per_side_mm": 25.0,
+    "min_z_tooling_clearance_mm": 25.0,
+    "pcb_xy_margin_mm": [126.0, 112.0],
+    "bracket_xyz_margin_mm": [116.0, 104.0, 37.0]
+  },
+  "power_supply_v": 24,
+  "spindle_max_voltage_v": 48,
+  "spindle": {
+    "type": "52mm_bldc_dc_er11",
+    "power_rating_w": 400,
+    "power_range_w": [300, 500],
+    "diameter_mm": 52.0,
+    "collet_standard": "ER11",
+    "voltage_v": 48,
+    "max_voltage_v": 48,
+    "mains_ac_spindle_forbidden": true,
+    "rpm_range": [1000, 12000],
+    "speed_control": "grblHAL_0_10V_or_PWM_to_BLDC_ESC"
+  },
+  "firmware": "grblHAL",
+  "firmware_details": {
+    "name": "grblHAL",
+    "license": "BSD-3-Clause",
+    "supported_mcus": ["RP2040", "STM32", "ESP32"],
+    "proprietary_software_required": false,
+    "cloud_lock_in": false,
+    "open_gcode_senders": ["ioSender", "bCNC", "UGS", "Candle"],
+    "z_probe_gcode": "G38.2"
+  },
+  "structure": {
+    "architecture": "fixed_gantry_moving_table_3axis",
+    "extrusions": ["2040", "2020"],
+    "extrusion_material": "6063-T5 anodized aluminum T-slot",
+    "outer_footprint_mm": [320, 310, 290],
+    "linear_rails": {
+      "model": "MGN12H",
+      "axes": ["X", "Y", "Z"],
+      "rail_lengths_mm": {
+        "X": 250,
+        "Y": 250,
+        "Z": 150
+      },
+      "carriage_blocks": 6
+    },
+    "leadscrews": {
+      "primary": "T8x4_anti_backlash",
+      "upgrade_compatible": "SFU1204_ballscrew",
+      "pitch_mm": 4.0,
+      "anti_backlash": true
+    },
+    "steppers": {
+      "size": "NEMA-17",
+      "holding_torque_nm": 0.59,
+      "step_angle_deg": 1.8,
+      "microsteps": 16,
+      "steps_per_mm": 800.0,
+      "quantity": 3,
+      "axes": ["X", "Y", "Z"]
+    },
+    "z_probe": {
+      "enabled": true,
+      "type": "tool_length_touch_plate_and_pcb_continuity_clip",
+      "gcode": "G38.2",
+      "touch_plate_thickness_mm": 1.6,
+      "repeatability_mm": 0.01
+    },
+    "estop": {
+      "hardware_mushroom_switch": true,
+      "contact_type": "NC_latching",
+      "cuts_spindle_and_stepper_enable": true,
+      "grblhal_control_bit": 0
+    },
+    "enclosure_interlock": {
+      "polycarbonate_chip_guard": true,
+      "door_switch_type": "NC_microswitch",
+      "grblhal_safety_door_bit": 3,
+      "grblhal_dollar14_mask": 9
+    },
+    "spoilboard": {
+      "material": "12mm_MDF_with_M6_T_slot_grid",
+      "workholding": "low_profile_toe_clamps_and_pcb_tape"
+    }
+  },
+  "safety_limits": {
+    "max_spindle_rpm": 12000,
+    "max_feed_mm_min": 1500,
+    "max_z_feed_mm_min": 400,
+    "require_enclosure_interlock": true,
+    "max_voltage_v": 48,
+    "logic_power_v": 24,
+    "mains_ac_spindle_allowed": false,
+    "require_soft_limits": true,
+    "require_hard_limits": true,
+    "require_homing_cycle": true,
+    "require_hardware_estop": true
+  },
+  "printable_or_machinable_parts": [
+    {
+      "artifact_id": "mill0_spindle_clamp_52mm",
+      "filename": "mill0_spindle_clamp_52mm.stl",
+      "display_name": "Split 52mm BLDC Spindle Clamp Block",
+      "material": "6061-T6",
+      "bootstrap_printable_material": "PETG-CF",
+      "dimensions_mm": [74.0, 68.0, 26.0],
+      "quantity_per_machine": 2,
+      "mating_tolerance_mm": 0.1,
+      "tolerance_note": "+/-0.10mm on 52.0mm BLDC spindle bore, 60x12mm Z-carrier M5 pattern, and pinch ears",
+      "features": [
+        "Split 52.0mm BLDC spindle bore with 3.0mm front clamping kerf",
+        "Twin reinforced pinch-bolt clamping ears with dual horizontal M5 bores and recessed nut pockets",
+        "10.0mm MGN12/Z-carrier rear mounting backplate with 4x counterbored M5 bores (60x12mm spacing)"
+      ]
+    },
+    {
+      "artifact_id": "mill0_z_carrier_plate",
+      "filename": "mill0_z_carrier_plate.stl",
+      "display_name": "Z-Axis Carriage & Anti-Backlash Nut Plate",
+      "material": "6061-T6",
+      "bootstrap_printable_material": "PETG-CF",
+      "dimensions_mm": [72.0, 90.0, 14.0],
+      "quantity_per_machine": 1,
+      "mating_tolerance_mm": 0.1,
+      "tolerance_note": "+/-0.10mm on dual 20x20mm MGN12H grids, T8/SFU1204 nut pocket, and 60mm spindle clamp bores",
+      "features": [
+        "Dual upper/lower HIWIN MGN12H 20.0x20.0mm counterbored M3 bolt grids with rear registration channels",
+        "Central recessed 24x24mm T8/SFU1204 anti-backlash nut pocket with 10.8mm bore and 4x M3 flange holes",
+        "Front stiffening rails with 8x M5 spindle-clamp mounting bores matching mill0_spindle_clamp_52mm"
+      ]
+    },
+    {
+      "artifact_id": "mill0_gantry_side_plate",
+      "filename": "mill0_gantry_side_plate.stl",
+      "display_name": "Reinforced Triangular X-Gantry Upright Side Plate",
+      "material": "6061-T6",
+      "bootstrap_printable_material": "PETG-CF",
+      "dimensions_mm": [110.0, 130.0, 14.0],
+      "quantity_per_machine": 2,
+      "mating_tolerance_mm": 0.15,
+      "tolerance_note": "+/-0.15mm on 2040 base/gantry 20mm T-slot bolt patterns and triangular rib faces",
+      "features": [
+        "Wide 110mm base foot with 6x counterbored M5 2040 rail bolt bosses (20.0mm vertical T-slot pitch)",
+        "Upper 2040 fixed X-gantry beam mounting head with 4x M5 end-mount bosses (20x20mm grid)",
+        "Triangulated perimeter stiffening ribs with recessed web and central cable-routing truss window"
+      ]
+    },
+    {
+      "artifact_id": "mill0_spoilboard_clamp",
+      "filename": "mill0_spoilboard_clamp.stl",
+      "display_name": "Low-Profile T-Slot Spoilboard Workholding Toe Clamp",
+      "material": "PETG",
+      "bootstrap_printable_material": "PETG",
+      "alternate_machined_material": "6061-T6",
+      "dimensions_mm": [56.0, 22.0, 16.0],
+      "quantity_per_machine": 4,
+      "mating_tolerance_mm": 0.15,
+      "tolerance_note": "+/-0.15mm on elongated M6 T-slot channel, stepped PCB/billet clamping toe, and heel screw bore",
+      "features": [
+        "Low-profile stepped front toe clearing ER11 collet nut during PCB and 6061-T6 milling",
+        "22.0mm elongated M6 T-slot clamping slot with recessed top washer channel",
+        "Rear spoilboard fulcrum heel with vertical M6 height-leveling screw bore"
+      ]
+    }
+  ],
+  "bom": [
+    {
+      "item_id": "MILL0-BOM-01",
+      "category": "frame",
+      "part": "2040 T-Slot Aluminum Extrusion Kit (Base Rails & Fixed X-Gantry Beam)",
+      "spec": "6063-T5 anodized 20x40mm, 6mm T-slot, 2x320mm base + 2x310mm gantry/table rails",
+      "quantity": 4,
+      "unit_cost_usd": 8.0,
+      "line_total_usd": 32.0,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-02",
+      "category": "frame",
+      "part": "2020 T-Slot Aluminum Extrusion Cross-Braces & Enclosure Guard Frame",
+      "spec": "6063-T5 anodized 20x20mm, 6mm T-slot cross ties and chip-shield rails",
+      "quantity": 4,
+      "unit_cost_usd": 3.5,
+      "line_total_usd": 14.0,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-03",
+      "category": "motion",
+      "part": "MGN12H Linear Rails & Preloaded Carriage Blocks Set (X, Y, Z)",
+      "spec": "Hardened steel MGN12 rails (2x250mm Y, 2x250mm X, 2x150mm Z) + 6x MGN12H blocks",
+      "quantity": 1,
+      "unit_cost_usd": 56.0,
+      "line_total_usd": 56.0,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-04",
+      "category": "motion",
+      "part": "T8x4 Anti-Backlash Leadscrews (SFU1204 Compatible), Couplers & Bearing Blocks",
+      "spec": "Stainless T8x4 leadscrews with spring-loaded POM/brass anti-backlash nuts, flexible couplers, KFL08",
+      "quantity": 3,
+      "unit_cost_usd": 10.0,
+      "line_total_usd": 30.0,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-05",
+      "category": "motion",
+      "part": "NEMA-17 High-Torque Stepper Motor (42x48mm, 0.59 N*m, 1.8 deg)",
+      "spec": "2.0A bipolar 4-wire high-torque NEMA-17 steppers for X, Y, and Z leadscrew axes",
+      "quantity": 3,
+      "unit_cost_usd": 10.5,
+      "line_total_usd": 31.5,
+      "voltage_v": 24.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-06",
+      "category": "spindle",
+      "part": "48V DC 400W 52mm Brushless (BLDC) ER11 Spindle + Matching 48V BLDC Driver",
+      "spec": "Strictly <=48V DC safe BLDC spindle (300W-500W class, 12000 RPM max, ER11 3.175mm collet, PWM/0-10V ESC)",
+      "quantity": 1,
+      "unit_cost_usd": 58.0,
+      "line_total_usd": 58.0,
+      "voltage_v": 48.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-07",
+      "category": "power",
+      "part": "48V DC 10A (480W) Enclosed SELV Power Supply (Spindle Rail)",
+      "spec": "UL/CE listed enclosed 48V DC SELV brick dedicated to 52mm BLDC spindle driver",
+      "quantity": 1,
+      "unit_cost_usd": 24.0,
+      "line_total_usd": 24.0,
+      "voltage_v": 48.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-08",
+      "category": "power",
+      "part": "24V DC 6A (144W) Enclosed SELV Power Supply (Motion & Logic Rail)",
+      "spec": "UL/CE listed enclosed 24V DC SELV supply for grblHAL controller and NEMA-17 stepper drivers",
+      "quantity": 1,
+      "unit_cost_usd": 13.5,
+      "line_total_usd": 13.5,
+      "voltage_v": 24.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-09",
+      "category": "electronics",
+      "part": "grblHAL 32-Bit Open CNC Controller (RP2040/STM32/ESP32) + 3x Stepper Drivers",
+      "spec": "Open-source grblHAL-compatible 3-axis controller with 3x TMC2209/TB6600 drivers and opto limit inputs",
+      "quantity": 1,
+      "unit_cost_usd": 24.0,
+      "line_total_usd": 24.0,
+      "voltage_v": 24.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-10",
+      "category": "safety",
+      "part": "Hardware NC Latching E-STOP Mushroom Switch + Polycarbonate Door Interlock Switch",
+      "spec": "22mm NC red mushroom E-STOP wired to power relay & grblHAL reset + NC enclosure door safety microswitch",
+      "quantity": 1,
+      "unit_cost_usd": 8.5,
+      "line_total_usd": 8.5,
+      "voltage_v": 24.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-11",
+      "category": "sensors",
+      "part": "3x NC Homing/Hard-Limit Switches + G38.2 Tool-Length Z-Probe Touch Plate",
+      "spec": "3x Omron-style NC limit switches (X/Y/Z) + 1.6mm brass/PCB touch plate & alligator spindle clip",
+      "quantity": 1,
+      "unit_cost_usd": 7.5,
+      "line_total_usd": 7.5,
+      "voltage_v": 5.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-12",
+      "category": "workholding",
+      "part": "12mm MDF T-Slot Spoilboard Deck, M3/M5/M6 Fasteners, T-Nuts & Shielded Cable Kit",
+      "spec": "200x170x12mm MDF spoilboard with M6 T-tracks, stainless SHCS kit, shielded stepper/limit wiring",
+      "quantity": 1,
+      "unit_cost_usd": 11.5,
+      "line_total_usd": 11.5,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-13",
+      "category": "tooling",
+      "part": "Starter Carbide Endmill & PCB Isolation Bit Pack (3.175mm Shank)",
+      "spec": "30-deg 0.1mm carbide V-bit, 0.8mm PCB drill, 1.5mm burr cutter, 3.175mm & 2.0mm 1-flute 6061 endmills",
+      "quantity": 1,
+      "unit_cost_usd": 8.5,
+      "line_total_usd": 8.5,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    },
+    {
+      "item_id": "MILL0-BOM-14",
+      "category": "structure",
+      "part": "Structural Plates Bootstrap Allocation (PETG-CF Filament or 6061-T6 Plate Stock)",
+      "spec": "Bootstrap PETG-CF filament (for Fab-0 self-replication) or 14mm 6061-T6 plate blank for 4 structural parts",
+      "quantity": 1,
+      "unit_cost_usd": 10.0,
+      "line_total_usd": 10.0,
+      "voltage_v": 0.0,
+      "mains_ac_spindle": false,
+      "open_commodity": true
+    }
+  ],
+  "bom_total_usd": 329.0
+}
