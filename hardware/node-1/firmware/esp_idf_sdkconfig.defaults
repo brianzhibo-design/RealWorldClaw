@@ -1,0 +1,83 @@
+# ==============================================================================
+# RWC Industrial Node-1 — ESP-IDF sdkconfig.defaults (Rev A Target Profile)
+# ==============================================================================
+# Target MCU: Espressif ESP32-S31 (Dual-core 320 MHz RISC-V + 40 MHz LP core)
+# Flash / RAM: 16 MB external SPI Flash + 16 MB external DDR PSRAM
+# Peripherals: WCH CH182H RMII Ethernet PHY, native CAN-FD TWAI, CH334R USB Host
+#              Hub (USB-A + ML307C LTE Cat.1 PPP + Mini-PCIe Organ Slot),
+#              Wi-Fi 6 2.4 GHz, BLE 5.4, 2x RS485, 1x RS232, I2C (ADS1115 + RTC),
+#              SDMMC (MicroSD/TF slot)
+#
+# STATUS: DESIGN_SPEC_AWAITING_REV_A_SILICON
+# NOTE: Verify exact Kconfig symbol availability against the final Espressif
+#       ESP-IDF release that adds production ESP32-S31 silicon support before
+#       Rev A tape-out & bringup. See FIRMWARE_BUILD_GUIDE.md for Variant B
+#       (ESP32-S3 + W5500 + MCP2518FD) immediate-stock build overrides.
+# ==============================================================================
+
+# --- Flash & Partition Layout (16 MB QIO) ---
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+
+# --- External 16 MB PSRAM ---
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# --- FreeRTOS & Watchdog Safety ---
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_INT_WDT=y
+
+# --- Native RMII Ethernet (WCH CH182H PHY) ---
+CONFIG_ETH_USE_ESP32_EMAC=y
+CONFIG_ETH_PHY_INTERFACE_RMII=y
+# Verify exact 50 MHz RMII REF_CLK direction (PHY 25 MHz XTAL -> 50 MHz out vs MCU out)
+# during Rev A oscilloscope bringup.
+CONFIG_ETH_RMII_CLK_INPUT=y
+CONFIG_ETH_DMA_BUFFER_SIZE=512
+CONFIG_ETH_DMA_RX_BUFFER_NUM=10
+CONFIG_ETH_DMA_TX_BUFFER_NUM=10
+
+# --- LwIP Networking & PPPoS (ML307C LTE Cat.1 Failover) ---
+CONFIG_LWIP_PPP_SUPPORT=y
+CONFIG_LWIP_PPP_PAP_SUPPORT=y
+CONFIG_LWIP_PPP_CHAP_SUPPORT=y
+CONFIG_LWIP_PPP_NOTIFY_PHASE_SUPPORT=y
+CONFIG_LWIP_NETIF_STATUS_CALLBACK=y
+CONFIG_LWIP_DHCPS=y
+CONFIG_LWIP_SO_REUSE=y
+CONFIG_LWIP_TCP_KEEPALIVE=y
+
+# --- Wi-Fi 6 (802.11ax 2.4 GHz) Secondary Link ---
+CONFIG_ESP_WIFI_ENABLED=y
+CONFIG_ESP_WIFI_HE_SUPPORT=y
+CONFIG_ESP_WIFI_IRAM_OPT=y
+CONFIG_ESP_WIFI_RX_IRAM_OPT=y
+
+# --- USB 2.0 OTG Host (CH334R 4-Port Hub -> USB-A, ML307C, Mini-PCIe) ---
+CONFIG_USB_HOST_HUBS_SUPPORTED=y
+CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=512
+CONFIG_USB_HOST_HW_BUFFER_BIAS_BALANCED=y
+
+# --- TWAI / CAN-FD Controller ---
+CONFIG_TWAI_ISR_IN_IRAM=y
+CONFIG_TWAI_ERRATA_FIX_BUS_OFF_REC=y
+
+# --- UART / RS485 / RS232 Interrupt Reliability ---
+CONFIG_UART_ISR_IN_IRAM=y
+
+# --- Security & Cryptography (TLS + RWUP v1 HMAC-SHA256) ---
+CONFIG_MBEDTLS_HARDWARE_SHA=y
+CONFIG_MBEDTLS_HARDWARE_AES=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN=16384
+
+# --- Console / Debug over CH343P USB-C UART0 ---
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200

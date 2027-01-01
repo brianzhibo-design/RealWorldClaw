@@ -1,0 +1,327 @@
+{
+  "board": {
+    "3dviewports": [],
+    "design_settings": {
+      "defaults": {
+        "board_outline_line_width": 0.15,
+        "copper_line_width": 0.2,
+        "copper_text_size_h": 1.5,
+        "copper_text_size_v": 1.5,
+        "copper_text_thickness": 0.3,
+        "silk_line_width": 0.15,
+        "silk_text_size_h": 1.0,
+        "silk_text_size_v": 1.0,
+        "silk_text_thickness": 0.15
+      },
+      "rules": {
+        "min_clearance": 0.127,
+        "min_copper_edge_clearance": 0.3,
+        "min_hole_clearance": 0.25,
+        "min_hole_to_hole": 0.3,
+        "min_silk_clearance": 0.1,
+        "min_through_hole_diameter": 0.3,
+        "min_track_width": 0.127,
+        "min_via_annular_width": 0.125,
+        "min_via_diameter": 0.45,
+        "solder_mask_clearance": 0.05,
+        "solder_mask_min_width": 0.1
+      },
+      "track_widths": [
+        0.15,
+        0.2,
+        0.3,
+        0.35,
+        0.5,
+        0.8,
+        1.0,
+        1.2
+      ],
+      "via_dimensions": [
+        {
+          "diameter": 0.45,
+          "drill": 0.2
+        },
+        {
+          "diameter": 0.6,
+          "drill": 0.3
+        },
+        {
+          "diameter": 0.8,
+          "drill": 0.4
+        }
+      ]
+    },
+    "layer_presets": []
+  },
+  "meta": {
+    "filename": "rwc_node1.kicad_pro",
+    "version": 1
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "name": "Default",
+        "clearance": 0.15,
+        "track_width": 0.2,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.2,
+        "diff_pair_gap": 0.2,
+        "diff_pair_via_gap": 0.25,
+        "bus_width": 12.0,
+        "color": "",
+        "priority": 2147483647
+      },
+      {
+        "name": "POWER_VIN",
+        "clearance": 0.4,
+        "track_width": 1.0,
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.5,
+        "diff_pair_gap": 0.4,
+        "diff_pair_via_gap": 0.4,
+        "bus_width": 12.0,
+        "color": "rgba(220, 38, 38, 1.0)",
+        "priority": 1
+      },
+      {
+        "name": "POWER_3V8_4G",
+        "clearance": 0.25,
+        "track_width": 1.2,
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.5,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.3,
+        "bus_width": 12.0,
+        "color": "rgba(234, 88, 12, 1.0)",
+        "priority": 2
+      },
+      {
+        "name": "RF_50OHM",
+        "clearance": 0.3,
+        "track_width": 0.35,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.35,
+        "diff_pair_gap": 0.3,
+        "diff_pair_via_gap": 0.3,
+        "bus_width": 12.0,
+        "color": "rgba(147, 51, 234, 1.0)",
+        "priority": 3
+      },
+      {
+        "name": "USB_90OHM_DIFF",
+        "clearance": 0.2,
+        "track_width": 0.3,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.3,
+        "diff_pair_gap": 0.13,
+        "diff_pair_via_gap": 0.25,
+        "bus_width": 12.0,
+        "color": "rgba(37, 99, 235, 1.0)",
+        "priority": 4
+      },
+      {
+        "name": "RMII_50OHM",
+        "clearance": 0.2,
+        "track_width": 0.35,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.2,
+        "diff_pair_gap": 0.2,
+        "diff_pair_via_gap": 0.25,
+        "bus_width": 12.0,
+        "color": "rgba(8, 145, 178, 1.0)",
+        "priority": 5
+      },
+      {
+        "name": "CAN_120OHM_DIFF",
+        "clearance": 0.25,
+        "track_width": 0.2,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.18,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.3,
+        "bus_width": 12.0,
+        "color": "rgba(22, 163, 74, 1.0)",
+        "priority": 6
+      },
+      {
+        "name": "RS485_120OHM_DIFF",
+        "clearance": 0.3,
+        "track_width": 0.22,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.15,
+        "diff_pair_width": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.3,
+        "bus_width": 12.0,
+        "color": "rgba(202, 138, 4, 1.0)",
+        "priority": 7
+      }
+    ],
+    "meta": {
+      "version": 3
+    },
+    "net_colors": null,
+    "netclass_assignments": {
+      "CAN_H": "CAN_120OHM_DIFF",
+      "CAN_L": "CAN_120OHM_DIFF",
+      "CAN_TERM_SW": "CAN_120OHM_DIFF",
+      "ETH_MDI_RXN": "RMII_50OHM",
+      "ETH_MDI_RXP": "RMII_50OHM",
+      "ETH_MDI_TXN": "RMII_50OHM",
+      "ETH_MDI_TXP": "RMII_50OHM",
+      "ETH_RMII_CRS_DV": "RMII_50OHM",
+      "ETH_RMII_REF_CLK": "RMII_50OHM",
+      "ETH_RMII_RXD0": "RMII_50OHM",
+      "ETH_RMII_RXD1": "RMII_50OHM",
+      "ETH_RMII_TXD0": "RMII_50OHM",
+      "ETH_RMII_TXD1": "RMII_50OHM",
+      "ETH_RMII_TX_EN": "RMII_50OHM",
+      "PE_CHASSIS": "POWER_VIN",
+      "PE_EARTH": "POWER_VIN",
+      "RF_AUX_MIMO": "RF_50OHM",
+      "RF_GNSS_EXT": "RF_50OHM",
+      "RF_LTE_ANT": "RF_50OHM",
+      "RF_SMA1_50R": "RF_50OHM",
+      "RF_SMA4_50R": "RF_50OHM",
+      "RF_WIFI_ANT": "RF_50OHM",
+      "RS485_1A": "RS485_120OHM_DIFF",
+      "RS485_1B": "RS485_120OHM_DIFF",
+      "RS485_2A": "RS485_120OHM_DIFF",
+      "RS485_2B": "RS485_120OHM_DIFF",
+      "USB_CON_DM": "USB_90OHM_DIFF",
+      "USB_CON_DP": "USB_90OHM_DIFF",
+      "USB_H1_DM": "USB_90OHM_DIFF",
+      "USB_H1_DP": "USB_90OHM_DIFF",
+      "USB_H2_DM": "USB_90OHM_DIFF",
+      "USB_H2_DP": "USB_90OHM_DIFF",
+      "USB_H3_DM": "USB_90OHM_DIFF",
+      "USB_H3_DP": "USB_90OHM_DIFF",
+      "USB_H4_DM": "USB_90OHM_DIFF",
+      "USB_H4_DP": "USB_90OHM_DIFF",
+      "USB_JTAG_DM": "USB_90OHM_DIFF",
+      "USB_JTAG_DP": "USB_90OHM_DIFF",
+      "USB_OTG_DM": "USB_90OHM_DIFF",
+      "USB_OTG_DP": "USB_90OHM_DIFF",
+      "VBAT_3V8": "POWER_3V8_4G",
+      "VIN_FUSED": "POWER_VIN",
+      "VIN_NEG": "POWER_VIN",
+      "VIN_POS": "POWER_VIN",
+      "VIN_PROT": "POWER_VIN",
+      "VIN_REVPROT": "POWER_VIN",
+      "VIN_SENSE_DIV": "POWER_VIN"
+    },
+    "netclass_patterns": [
+      {
+        "netclass": "POWER_VIN",
+        "pattern": "VIN_*"
+      },
+      {
+        "netclass": "POWER_VIN",
+        "pattern": "PE_EARTH"
+      },
+      {
+        "netclass": "POWER_3V8_4G",
+        "pattern": "+3V8_4G*"
+      },
+      {
+        "netclass": "RF_50OHM",
+        "pattern": "RF_*"
+      },
+      {
+        "netclass": "USB_90OHM_DIFF",
+        "pattern": "USB_*_D*"
+      },
+      {
+        "netclass": "RMII_50OHM",
+        "pattern": "RMII_*"
+      },
+      {
+        "netclass": "RMII_50OHM",
+        "pattern": "ETH_MDI*"
+      },
+      {
+        "netclass": "CAN_120OHM_DIFF",
+        "pattern": "CAN_*"
+      },
+      {
+        "netclass": "RS485_120OHM_DIFF",
+        "pattern": "RS485_*"
+      }
+    ]
+  },
+  "pcbnew": {
+    "last_paths": {
+      "gencad": "",
+      "idf": "",
+      "netlist": "",
+      "specctra_dsn": "",
+      "step": ""
+    },
+    "page_layout_descr_file": ""
+  },
+  "schematic": {
+    "drawing": {
+      "default_line_thickness": 6.0,
+      "default_text_size": 50.0,
+      "pin_symbol_size": 25.0
+    },
+    "legacy_lib_dir": "",
+    "meta": {
+      "version": 1
+    }
+  },
+  "sheets": [
+    [
+      "dd67c021-dbae-5f49-a65a-24bf3c00f9fe",
+      "RWC Industrial Node-1 — Top-Level Hierarchical Architecture (Rev A)"
+    ],
+    [
+      "cd7f6228-e323-52f5-bc60-f2a2b6f08ad0",
+      "Sheet 1 — DC 9-36V Power Input, Surge/EMC PE Moat & Buck Rails"
+    ],
+    [
+      "5e5c206c-ea45-5d6d-8666-4b82d5ce5957",
+      "Sheet 2 — ESP32-S31 MCU, 16MB Flash/PSRAM, USB-C Console, TF & UI"
+    ],
+    [
+      "7aaa76cc-205d-5464-8867-704127b34f6a",
+      "Sheet 3 — 10/100M Ethernet (CH182H), 4P USB Hub (CH334R) & ML307C 4G + SMA RF"
+    ],
+    [
+      "7c0a0164-de0a-5a79-8c9a-31126fccb96f",
+      "Sheet 4 — Industrial Field Buses (2x RS485, RS232, CAN-FD) & Isolated I/O (DI/AI/DO)"
+    ],
+    [
+      "9e42dd06-bbab-5d38-b304-bdefec6b46aa",
+      "Sheet 5 — 52-Pin Mini-PCIe Organ Slot, RX8025T RTC + CR1220 & TPL5010 Watchdog"
+    ]
+  ],
+  "text_variables": {
+    "BOARD_REV": "Rev A",
+    "STACKUP": "JLC04161H-7628 4L 1.6mm",
+    "PROJECT": "RWC Industrial Node-1"
+  }
+}

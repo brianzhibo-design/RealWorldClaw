@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="176.0mm" height="122.0mm" viewBox="0 0 176.0 122.0" data-scale="1:1" data-units="mm" data-edge="north" data-panel-width-mm="106.00" data-panel-height-mm="30.00">
+  <defs>
+    <style type="text/css"><![CDATA[
+      .sheet-bg { fill: #f7f8fa; stroke: #1e293b; stroke-width: 0.35; }
+      .panel-body { fill: #1c222b; stroke: #0f172a; stroke-width: 0.30; }
+      .cut-outline { fill: #f7f8fa; stroke: #e11d48; stroke-width: 0.18; }
+      .cut-knockout { fill: #334155; stroke: #f59e0b; stroke-width: 0.18; stroke-dasharray: 1.0 0.6; }
+      .datum-line { stroke: #38bdf8; stroke-width: 0.14; stroke-dasharray: 1.4 0.8; }
+      .dim-line { stroke: #334155; stroke-width: 0.16; }
+      .silk-lg { fill: #ffffff; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.2px; font-weight: 700; text-anchor: middle; }
+      .silk-sm { fill: #e2e8f0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 1.55px; font-weight: 600; text-anchor: middle; }
+      .silk-tiny { fill: #cbd5e1; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 1.25px; text-anchor: middle; }
+      .dim-txt { fill: #0f172a; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.2px; text-anchor: middle; }
+      .tbl-hdr { fill: #0f172a; font-family: 'Courier New', monospace; font-size: 1.85px; font-weight: 700; }
+      .tbl-row { fill: #1e293b; font-family: 'Courier New', monospace; font-size: 1.75px; }
+      .title-lg { fill: #0f172a; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 3.4px; font-weight: 700; }
+      .title-sm { fill: #475569; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.0px; }
+    ]]></style>
+  </defs>
+
+  <rect x="2.0" y="2.0" width="172.0" height="118.0" class="sheet-bg" />
+  <text x="6.0" y="8.2" class="title-lg">RWC INDUSTRIAL NODE-1 — FRONT (NORTH / FIELD) PANEL CUTOUTS &amp; LASER MARKING</text>
+  <text x="6.0" y="11.8" class="title-sm">Exterior Elevation Looking -Y (North PCB Edge y=76.0mm) | DC 9-36V, DI/AI/DO, RS485-1/2, RS232, CAN-FD, ETH, USB-A, Nano SIM, TF Card</text>
+  <text x="170.0" y="8.2" class="title-sm" text-anchor="end">DWG: RWC-NODE1-MECH-FP01 | SCALE 1:1 (MM) | ISO 2768-mK (+/-0.10mm)</text>
+  <text x="170.0" y="11.8" class="title-sm" text-anchor="end">MATERIAL: 1.2mm 5052-H32 Al / SPCC Matte Black + White Laser Etch (Rev-A FDM 2.0mm Ref)</text>
+
+  <!-- 1:1 Panel Body & PCB Z-Datum References -->
+  <g id="panel_outline" data-width-mm="106.00" data-height-mm="30.00">
+    <rect x="35.0000" y="24.0000" width="106.0000" height="30.0000" class="panel-body" />
+    <line x1="33.0000" y1="47.0000" x2="143.0000" y2="47.0000" class="datum-line" />
+    <line x1="33.0000" y1="45.4000" x2="143.0000" y2="45.4000" class="datum-line" />
+    <text x="144.00" y="47.60" class="tbl-row">PCB B.Cu Z=7.0</text>
+    <text x="144.00" y="44.90" class="tbl-row">PCB F.Cu Z=8.6</text>
+  </g>
+
+  <!-- Overall Panel Dimensions (1:1 mm) -->
+  <g id="overall_dimensions">
+    <line x1="35.0000" y1="19.0000" x2="141.0000" y2="19.0000" class="dim-line" />
+    <line x1="35.0000" y1="17.5000" x2="35.0000" y2="23.5000" class="dim-line" />
+    <line x1="141.0000" y1="17.5000" x2="141.0000" y2="23.5000" class="dim-line" />
+    <text x="88.00" y="17.80" class="dim-txt">106.00 mm (PCB 100.0 mm centered)</text>
+    <line x1="29.0000" y1="24.0000" x2="29.0000" y2="54.0000" class="dim-line" />
+    <line x1="27.5000" y1="24.0000" x2="34.5000" y2="24.0000" class="dim-line" />
+    <line x1="27.5000" y1="54.0000" x2="34.5000" y2="54.0000" class="dim-line" />
+    <text x="26.00" y="39.00" class="dim-txt" transform="rotate(-90 26.00 39.00)">30.00 mm</text>
+  </g>
+
+  <!-- 1:1 Cutout Contours (Fiber Laser / CNC Punch Layer) -->
+  <g id="laser_cutouts">
+    <rect x="45.8000" y="30.5000" width="7.2000" height="14.9000" class="cut-outline" data-designator="J_USBA" data-shape="rect" data-pcb-x="88.600" data-enc-x="91.600" data-panel-x="14.400" data-enc-z="16.050" data-z-from-bcu="9.050" data-width="7.200" data-height="14.900" />
+    <rect x="54.8000" y="31.4000" width="16.4000" height="14.0000" class="cut-outline" data-designator="J_ETH" data-shape="rect" data-pcb-x="75.000" data-enc-x="78.000" data-panel-x="28.000" data-enc-z="15.600" data-z-from-bcu="8.600" data-width="16.400" data-height="14.000" />
+    <rect x="73.4000" y="29.7000" width="16.8000" height="15.6000" class="cut-outline" data-designator="J_BUS" data-shape="rect" data-pcb-x="56.200" data-enc-x="59.200" data-panel-x="46.800" data-enc-z="16.500" data-z-from-bcu="9.500" data-width="16.800" data-height="15.600" />
+    <rect x="74.2000" y="47.0000" width="15.2000" height="2.2000" class="cut-outline" data-designator="J_TF" data-shape="rect" data-pcb-x="56.200" data-enc-x="59.200" data-panel-x="46.800" data-enc-z="5.900" data-z-from-bcu="-1.100" data-width="15.200" data-height="2.200" />
+    <rect x="92.2000" y="29.7000" width="16.8000" height="15.6000" class="cut-outline" data-designator="J_IO" data-shape="rect" data-pcb-x="37.400" data-enc-x="40.400" data-panel-x="65.600" data-enc-z="16.500" data-z-from-bcu="9.500" data-width="16.800" data-height="15.600" />
+    <rect x="94.1000" y="47.0000" width="13.0000" height="1.8000" class="cut-outline" data-designator="J_SIM" data-shape="rect" data-pcb-x="37.400" data-enc-x="40.400" data-panel-x="65.600" data-enc-z="6.100" data-z-from-bcu="-0.900" data-width="13.000" data-height="1.800" />
+    <rect x="111.0000" y="37.8000" width="19.0000" height="7.6000" class="cut-outline" data-designator="J_PWR" data-shape="rect" data-pcb-x="17.500" data-enc-x="20.500" data-panel-x="85.500" data-enc-z="12.400" data-z-from-bcu="5.400" data-width="19.000" data-height="7.600" />
+  </g>
+
+  <!-- White Laser-Etching Silkscreen Layer -->
+  <g id="laser_silkscreen">
+    <text x="49.4000" y="28.2000" class="silk-lg">USB-A</text>
+    <text x="49.4000" y="30.0000" class="silk-tiny">5V 0.5A</text>
+    <text x="63.0000" y="29.1000" class="silk-lg">ETH</text>
+    <text x="63.0000" y="30.9000" class="silk-tiny">10/100M</text>
+    <text x="81.8000" y="27.4000" class="silk-lg">RS485 / 232 / CAN</text>
+    <text x="81.8000" y="29.2000" class="silk-tiny">485-1 485-2 232 CAN</text>
+    <text x="81.8000" y="51.3000" class="silk-sm">TF CARD</text>
+    <text x="100.6000" y="27.4000" class="silk-lg">DI/AI/DO</text>
+    <text x="100.6000" y="29.2000" class="silk-tiny">DI1-2 DO1-2 AI1-2</text>
+    <text x="100.6000" y="50.9000" class="silk-sm">NANO SIM</text>
+    <text x="120.5000" y="35.5000" class="silk-lg">DC 9-36V</text>
+    <text x="120.5000" y="37.3000" class="silk-tiny">+  -  PE</text>
+    <text x="48.00" y="52.20" class="silk-tiny">RWC-NODE-1 REV-A</text>
+  </g>
+
+  <g id="cutout_schedule">
+    <text x="6.0" y="64.00" class="tbl-hdr">DESIGNATOR   LABEL                SHAPE   PANEL_X(mm)  PCB_X(mm)  ENC_Z(mm)  Z_BCU(mm)  SIZE(W x H mm)  NOTE</text>
+    <line x1="6.0" y1="65.00" x2="170.0" y2="65.00" class="dim-line" />
+    <text x="6.0" y="67.60" class="tbl-row" xml:space="preserve">J_USBA       USB-A HOST           rect         14.40      88.60      16.05       9.05  7.20x14.90      Top</text>
+    <text x="6.0" y="70.45" class="tbl-row" xml:space="preserve">J_ETH        ETH 10/100M          rect         28.00      75.00      15.60       8.60  16.40x14.00     Top</text>
+    <text x="6.0" y="73.30" class="tbl-row" xml:space="preserve">J_BUS        RS485-1/2 / RS232 /  rect         46.80      56.20      16.50       9.50  16.80x15.60     Top</text>
+    <text x="6.0" y="76.15" class="tbl-row" xml:space="preserve">J_TF         TF CARD              rect         46.80      56.20       5.90      -1.10  15.20x2.20      Bottom</text>
+    <text x="6.0" y="79.00" class="tbl-row" xml:space="preserve">J_IO         DI1-2 / AI1-2 / DO1  rect         65.60      37.40      16.50       9.50  16.80x15.60     Top</text>
+    <text x="6.0" y="81.85" class="tbl-row" xml:space="preserve">J_SIM        NANO SIM             rect         65.60      37.40       6.10      -0.90  13.00x1.80      Bottom</text>
+    <text x="6.0" y="84.70" class="tbl-row" xml:space="preserve">J_PWR        DC 9-36V (+ - PE)    rect         85.50      17.50      12.40       5.40  19.00x7.60      Top</text>
+  </g>
+  <g id="scale_bar">
+    <line x1="146.00" y1="114.00" x2="166.00" y2="114.00" class="dim-line" />
+    <line x1="146.00" y1="112.50" x2="146.00" y2="115.50" class="dim-line" />
+    <line x1="166.00" y1="112.50" x2="166.00" y2="115.50" class="dim-line" />
+    <text x="156.00" y="112.00" class="dim-txt">20.00 mm (1:1 VERIFY)</text>
+  </g>
+</svg>

@@ -1,0 +1,2890 @@
+{
+  "schema": "rwc.industrial_node_spec.v1",
+  "node_id": "RWC-NODE-1",
+  "name": "RWC Industrial Node-1",
+  "revision": "Rev A (Clean-Room Open Hardware Baseline)",
+  "license": "CERN-OHL-S-2.0 / Apache-2.0",
+  "verification_state": "DESIGN_SPEC_AWAITING_REV_A_SILICON",
+  "datasheet_pin_confidence_summary": {
+    "mcu_primary": "ESP32-S31 (QFN-80 / SiP ESP32-S31NRV16)",
+    "overall_pin_status": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+    "note": "Fixed Espressif ESP32-S31 pads (UART0 GPIO58/59, USB-JTAG GPIO33/34, strapping GPIO36/37/60/61, RMII bank GPIO9-19, unbonded GPIO29/41, fixed USB 2.0 OTG UTMI DP/DM) follow published preliminary documentation. Exact QFN-80 ball numbering and RMII signal-to-pad IO-MUX ordering MUST be verified against Espressif's final Rev 1.0 production datasheet prior to copper tape-out."
+  },
+  "pcb": {
+    "width_mm": 100.0,
+    "height_mm": 76.0,
+    "thickness_mm": 1.6,
+    "corner_radius_mm": 1.5,
+    "layers": 4,
+    "stackup_code": "JLC04161H-7628",
+    "stackup_layers": [
+      {
+        "layer": "F.Cu",
+        "role": "SIG_HIGH_SPEED_AND_RF",
+        "copper_oz": 1.0
+      },
+      {
+        "layer": "In1.Cu",
+        "role": "SOLID_GND_PLANE",
+        "copper_oz": 0.5
+      },
+      {
+        "layer": "In2.Cu",
+        "role": "SPLIT_PWR_PLANE_3V3_5V_3V8",
+        "copper_oz": 0.5
+      },
+      {
+        "layer": "B.Cu",
+        "role": "SIG_LOW_SPEED_AND_CARD_SLOTS",
+        "copper_oz": 1.0
+      }
+    ],
+    "surface_finish": "ENIG",
+    "min_trace_mm": 0.127,
+    "min_clearance_mm": 0.127,
+    "min_via_drill_mm": 0.25,
+    "coordinate_system": {
+      "origin": "bottom_left_top_view",
+      "x_range_mm": [
+        0.0,
+        100.0
+      ],
+      "y_range_mm": [
+        0.0,
+        76.0
+      ],
+      "z_pcb_bottom_mm": 0.0,
+      "z_pcb_top_mm": 1.6,
+      "north_edge_y_mm": 76.0,
+      "south_edge_y_mm": 0.0,
+      "kicad_y_transform": "kicad_y_mm = 76.0 - y_mm",
+      "enclosure_pcb_standoff_z_mm": 5.0,
+      "note": "Viewing F.Cu from above: +X is East (0..100mm), +Y is North (0..76mm), +Z is upward. Enclosure interior floor is Z=0.0; PCB B.Cu sits at Z=5.0mm, F.Cu sits at Z=6.6mm."
+    },
+    "mounting_holes": [
+      {
+        "id": "H1",
+        "corner": "SW",
+        "screw": "M3",
+        "x_mm": 4.5,
+        "y_mm": 4.5,
+        "drill_mm": 3.2,
+        "pad_od_mm": 5.5,
+        "keepout_diameter_mm": 6.5,
+        "net": "PE_CHASSIS"
+      },
+      {
+        "id": "H2",
+        "corner": "SE",
+        "screw": "M3",
+        "x_mm": 95.5,
+        "y_mm": 4.5,
+        "drill_mm": 3.2,
+        "pad_od_mm": 5.5,
+        "keepout_diameter_mm": 6.5,
+        "net": "PE_CHASSIS"
+      },
+      {
+        "id": "H3",
+        "corner": "NW",
+        "screw": "M3",
+        "x_mm": 4.5,
+        "y_mm": 71.5,
+        "drill_mm": 3.2,
+        "pad_od_mm": 5.5,
+        "keepout_diameter_mm": 6.5,
+        "net": "PE_CHASSIS"
+      },
+      {
+        "id": "H4",
+        "corner": "NE",
+        "screw": "M3",
+        "x_mm": 95.5,
+        "y_mm": 71.5,
+        "drill_mm": 3.2,
+        "pad_od_mm": 5.5,
+        "keepout_diameter_mm": 6.5,
+        "net": "PE_CHASSIS"
+      }
+    ],
+    "functional_zones": [
+      {
+        "zone_id": "Z1_POWER_EMC",
+        "name": "DC 9-36V Surge Protection, PE Moat & Dual 60V Buck Rails",
+        "x_range_mm": [
+          2.0,
+          35.0
+        ],
+        "y_range_mm": [
+          32.0,
+          66.5
+        ],
+        "layer": "Top",
+        "notes": "Contains MOV, PTC, SMBJ36CA, AOD409 P-MOSFET, ACM7060 CM choke, 3.8V/3A & 5.0V/2A bucks, 470uF+100uF bulk bank. Kept west of Mini-PCIe footprint so tall magnetics/caps clear enclosure ceiling."
+      },
+      {
+        "zone_id": "Z2_LTE_CELLULAR",
+        "name": "ML307C LTE Cat.1 Module & Dual-SIM RF Frontend",
+        "x_range_mm": [
+          8.0,
+          31.0
+        ],
+        "y_range_mm": [
+          8.0,
+          31.0
+        ],
+        "layer": "Top",
+        "notes": "ML307C centered at (19.0, 19.5) directly between 3.8V bulk bank and SMA-1 (4G) at (14.0, 0.0) for <12mm 50-ohm microstrip."
+      },
+      {
+        "zone_id": "Z3_INDUSTRIAL_IO_BUS",
+        "name": "Opto DI, 4-20mA ADS1115 AI, PhotoMOS DO, 2x RS485, RS232, CAN-FD",
+        "x_range_mm": [
+          29.0,
+          66.0
+        ],
+        "y_range_mm": [
+          47.5,
+          64.0
+        ],
+        "layer": "Top",
+        "notes": "Directly behind J_IO and J_BUS; isolated field-side clearances maintained for EL357N and TLP172A."
+      },
+      {
+        "zone_id": "Z4_ETH_USB_HUB",
+        "name": "CH182H RMII PHY & CH334R 4-Port USB 2.0 Hub",
+        "x_range_mm": [
+          66.5,
+          95.0
+        ],
+        "y_range_mm": [
+          46.5,
+          58.0
+        ],
+        "layer": "Top",
+        "notes": "CH182H directly south of HR911105A RJ45; CH334R + SY6280AAC directly south of USB-A Host and north of Mini-PCIe."
+      },
+      {
+        "zone_id": "Z5_MCU_MEM_SYS",
+        "name": "ESP32-S31 MCU, 16MB Flash, 16MB PSRAM, CH343P, RTC, WDT",
+        "x_range_mm": [
+          34.0,
+          91.0
+        ],
+        "y_range_mm": [
+          8.0,
+          45.5
+        ],
+        "layer": "Top",
+        "notes": "Low-profile ICs (<=2.2mm height) placed cleanly beneath the elevated 8.0mm-standoff Mini-PCIe Organ Slot."
+      },
+      {
+        "zone_id": "Z6_MINIPCIE_ORGAN_SLOT",
+        "name": "52-Pin Full-Size Mini-PCIe RWC Modular Organ Expansion Volume",
+        "x_range_mm": [
+          38.5,
+          92.5
+        ],
+        "y_range_mm": [
+          16.0,
+          46.0
+        ],
+        "layer": "Top_Elevated_8mm",
+        "connector_x_mm": 89.5,
+        "connector_y_mm": 31.0,
+        "card_envelope_mm": [
+          50.95,
+          30.0,
+          4.5
+        ],
+        "m2_standoffs_mm": [
+          {
+            "id": "MP_H1",
+            "x_mm": 41.45,
+            "y_mm": 18.9,
+            "thread": "M2",
+            "height_mm": 8.0
+          },
+          {
+            "id": "MP_H2",
+            "x_mm": 41.45,
+            "y_mm": 43.1,
+            "thread": "M2",
+            "height_mm": 8.0
+          }
+        ],
+        "notes": "Uses 8.0mm-height PCIE-52P80H socket (C2982553); provides >=5.5mm vertical clearance over low-profile MCU/memory ICs underneath."
+      }
+    ]
+  },
+  "edge_connectors": [
+    {
+      "designator": "J_PWR",
+      "name": "DC 9-36V Power Input",
+      "panel_label": "DC 9-36V (+ - PE)",
+      "edge": "north",
+      "layer": "Top",
+      "x_mm": 17.5,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 18.6,
+        "depth_y": 9.2,
+        "height_z": 7.2
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 17.5,
+        "center_z_from_pcb_bottom": 5.4,
+        "width": 19.0,
+        "height": 7.6
+      },
+      "pitch_mm": 3.81,
+      "pins": [
+        {
+          "pin": 1,
+          "signal": "VIN_POS",
+          "description": "DC +9V to +36V input"
+        },
+        {
+          "pin": 2,
+          "signal": "VIN_NEG",
+          "description": "DC Ground / 0V return"
+        },
+        {
+          "pin": 3,
+          "signal": "PE_EARTH",
+          "description": "Protective Earth / Surge Shunt"
+        }
+      ],
+      "notes": "3-pin flanged 3.81mm pluggable green terminal block (screw-lock ears for vibration immunity)."
+    },
+    {
+      "designator": "J_IO",
+      "name": "Industrial I/O Block (2x DI, 2x AI, 2x DO)",
+      "panel_label": "DI1-2 / AI1-2 / DO1-2",
+      "edge": "north",
+      "layer": "Top",
+      "x_mm": 37.4,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 16.4,
+        "depth_y": 12.0,
+        "height_z": 15.2
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 37.4,
+        "center_z_from_pcb_bottom": 9.5,
+        "width": 16.8,
+        "height": 15.6
+      },
+      "pitch_mm": 3.81,
+      "pins": [
+        {
+          "pin": 1,
+          "signal": "DI1_EXT",
+          "description": "Opto-isolated Digital Input 1 (5-36V wet / dry contact, ref ISO_COM)"
+        },
+        {
+          "pin": 2,
+          "signal": "DI2_EXT",
+          "description": "Opto-isolated Digital Input 2 (5-36V wet / dry contact, ref ISO_COM)"
+        },
+        {
+          "pin": 3,
+          "signal": "ISO_COM",
+          "description": "Galvanically isolated common return shared by DI1/DI2 & DO1/DO2"
+        },
+        {
+          "pin": 4,
+          "signal": "DO1_NO",
+          "description": "PhotoMOS Solid-State Output 1 (<=100mA @ 36V max, switches to ISO_COM)"
+        },
+        {
+          "pin": 5,
+          "signal": "DO2_NO",
+          "description": "PhotoMOS Solid-State Output 2 (<=100mA @ 36V max, switches to ISO_COM)"
+        },
+        {
+          "pin": 6,
+          "signal": "AI1_4_20MA",
+          "description": "4-20mA Analog Input 1 (120 ohm 0.1% shunt to SGND -> ADS1115 AIN0)"
+        },
+        {
+          "pin": 7,
+          "signal": "AI2_4_20MA",
+          "description": "4-20mA Analog Input 2 (120 ohm 0.1% shunt to SGND -> ADS1115 AIN1)"
+        },
+        {
+          "pin": 8,
+          "signal": "SGND",
+          "description": "System Signal Ground reference for AI1/AI2, RS232, RS485, CAN-FD"
+        }
+      ],
+      "dfm_stack_note": "Directly overlays bottom-side J_SIM in X; production PCBA must use SMT gull-wing 2x4P 3.81mm header variant (zero B.Cu pin protrusion) so B.Cu remains clear for Nano-SIM housing."
+    },
+    {
+      "designator": "J_BUS",
+      "name": "Industrial Field Bus Block (2x RS485, 1x RS232, 1x CAN-FD)",
+      "panel_label": "RS485-1/2 / RS232 / CAN-FD",
+      "edge": "north",
+      "layer": "Top",
+      "x_mm": 56.2,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 16.4,
+        "depth_y": 12.0,
+        "height_z": 15.2
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 56.2,
+        "center_z_from_pcb_bottom": 9.5,
+        "width": 16.8,
+        "height": 15.6
+      },
+      "pitch_mm": 3.81,
+      "pins": [
+        {
+          "pin": 1,
+          "signal": "RS485_1A",
+          "description": "RS485 Channel 1 D+ (Modbus RTU Master/Slave, SM712 TVS, SW 120R)"
+        },
+        {
+          "pin": 2,
+          "signal": "RS485_1B",
+          "description": "RS485 Channel 1 D-"
+        },
+        {
+          "pin": 3,
+          "signal": "RS485_2A",
+          "description": "RS485 Channel 2 D+ (Modbus RTU / Field Sensor, SM712 TVS, SW 120R)"
+        },
+        {
+          "pin": 4,
+          "signal": "RS485_2B",
+          "description": "RS485 Channel 2 D-"
+        },
+        {
+          "pin": 5,
+          "signal": "RS232_TX",
+          "description": "RS232 Transmit (SP3232EEN, ref adjacent SGND)"
+        },
+        {
+          "pin": 6,
+          "signal": "RS232_RX",
+          "description": "RS232 Receive (SP3232EEN, ref adjacent SGND)"
+        },
+        {
+          "pin": 7,
+          "signal": "CAN_H",
+          "description": "CAN-FD High (SIT1044T/3, PESD2CAN, SW 120R; optional SDI-12 via JP_SDI12)"
+        },
+        {
+          "pin": 8,
+          "signal": "CAN_L",
+          "description": "CAN-FD Low (optional SDI-12 GND via JP_SDI12)"
+        }
+      ],
+      "dfm_stack_note": "Directly overlays bottom-side J_TF in X; production PCBA must use SMT gull-wing 2x4P 3.81mm header variant (zero B.Cu pin protrusion) so B.Cu remains clear for MicroSD/TF housing."
+    },
+    {
+      "designator": "J_ETH",
+      "name": "10/100M Ethernet RJ45",
+      "panel_label": "ETH 10/100M",
+      "edge": "north",
+      "layer": "Top",
+      "x_mm": 75.0,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 16.0,
+        "depth_y": 21.5,
+        "height_z": 13.6
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 75.0,
+        "center_z_from_pcb_bottom": 8.6,
+        "width": 16.4,
+        "height": 14.0
+      },
+      "notes": "HR911105A shielded RJ45 with integrated 10/100M magnetics (1500Vrms isolation) and Link/Act LEDs."
+    },
+    {
+      "designator": "J_USBA",
+      "name": "USB 2.0 Host Port (Vertical-Slot Edge)",
+      "panel_label": "USB-A HOST",
+      "edge": "north",
+      "layer": "Top",
+      "x_mm": 88.6,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 6.8,
+        "depth_y": 14.0,
+        "height_z": 14.5
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 88.6,
+        "center_z_from_pcb_bottom": 9.05,
+        "width": 7.2,
+        "height": 14.9
+      },
+      "notes": "90-degree vertical-slot USB-A female receptacle powered via SY6280AAC (5V, 500mA continuous / 750mA trip) and USBLC6-2SC6 ESD."
+    },
+    {
+      "designator": "J_SIM",
+      "name": "Nano-SIM Push-Push Card Slot",
+      "panel_label": "NANO SIM",
+      "edge": "north",
+      "layer": "Bottom",
+      "x_mm": 37.4,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 12.6,
+        "depth_y": 14.5,
+        "height_z": 1.4
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 37.4,
+        "center_z_from_pcb_bottom": -0.9,
+        "width": 13.0,
+        "height": 1.8
+      },
+      "notes": "Mounted on B.Cu below PCB (cutout Z=[-1.8, 0.0]mm relative to B.Cu -> Z=[3.2, 5.0]mm in chassis frame). Vertically separated from Top J_IO cutout (Z>=6.7mm) by 1.70mm solid front-panel metal web."
+    },
+    {
+      "designator": "J_TF",
+      "name": "MicroSD / TF Push-Push Card Slot",
+      "panel_label": "TF CARD",
+      "edge": "north",
+      "layer": "Bottom",
+      "x_mm": 56.2,
+      "y_mm": 76.0,
+      "footprint_size_mm": {
+        "width_x": 14.8,
+        "depth_y": 15.2,
+        "height_z": 1.85
+      },
+      "panel_cutout_mm": {
+        "shape": "rect",
+        "center_x": 56.2,
+        "center_z_from_pcb_bottom": -1.1,
+        "width": 15.2,
+        "height": 2.2
+      },
+      "notes": "Mounted on B.Cu below PCB (cutout Z=[-2.2, 0.0]mm relative to B.Cu -> Z=[2.8, 5.0]mm in chassis frame). Vertically separated from Top J_BUS cutout (Z>=6.7mm) by 1.70mm solid front-panel metal web. Supports SDMMC 1-bit/4-bit up to 64GB."
+    },
+    {
+      "designator": "J_SMA1",
+      "name": "SMA-1 Cellular 4G Antenna",
+      "panel_label": "4G",
+      "edge": "south",
+      "layer": "Edge",
+      "x_mm": 14.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 8.0,
+        "depth_y": 4.5,
+        "height_z": 6.4
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 14.0,
+        "center_z_from_pcb_bottom": 0.8,
+        "diameter": 6.8
+      },
+      "notes": "1.6mm edge-launch 50-ohm SMA female jack (KH-SMA-K513-G) connected to ML307C LTE_ANT via pi-matching network."
+    },
+    {
+      "designator": "J_USBC",
+      "name": "USB-C Debug & Firmware Console",
+      "panel_label": "USB-C",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 27.5,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 9.0,
+        "depth_y": 7.35,
+        "height_z": 3.2
+      },
+      "panel_cutout_mm": {
+        "shape": "slot",
+        "center_x": 27.5,
+        "center_z_from_pcb_bottom": 3.2,
+        "width": 9.8,
+        "height": 4.0
+      },
+      "notes": "16-pin USB-C receptacle (TYPE-C-31-M-12) routed to CH343P UART0 bridge + DTR/RTS auto-download circuit + USBLC6-2SC6 ESD; 5.1k CC1/CC2 pulldowns."
+    },
+    {
+      "designator": "SW_RELOAD",
+      "name": "Reload / Programmable User Button",
+      "panel_label": "RELOAD",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 37.5,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 4.8,
+        "depth_y": 4.5,
+        "height_z": 3.9
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 37.5,
+        "center_z_from_pcb_bottom": 3.5,
+        "diameter": 3.2
+      },
+      "notes": "Right-angle recessed tactile switch (TS-1187A / TS-1088); accessible via pin/stylus to prevent accidental field resets."
+    },
+    {
+      "designator": "LED_PWR",
+      "name": "Power Rail Indicator LED (Green)",
+      "panel_label": "PWR",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 44.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 2.0,
+        "depth_y": 3.5,
+        "height_z": 3.0
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 44.0,
+        "center_z_from_pcb_bottom": 3.5,
+        "diameter": 1.8
+      },
+      "notes": "Hardwired to VDD_3V3 via 1k resistor; 2.0mm right-angle light-pipe to rear panel."
+    },
+    {
+      "designator": "LED_1",
+      "name": "Network Link Indicator LED (Green)",
+      "panel_label": "LED1",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 47.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 2.0,
+        "depth_y": 3.5,
+        "height_z": 3.0
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 47.0,
+        "center_z_from_pcb_bottom": 3.5,
+        "diameter": 1.8
+      },
+      "notes": "Driven by GPIO56 (ETH/WiFi/4G link status); 2.0mm right-angle light-pipe."
+    },
+    {
+      "designator": "LED_2",
+      "name": "RWUP / AI Activity Indicator LED (Blue)",
+      "panel_label": "LED2",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 50.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 2.0,
+        "depth_y": 3.5,
+        "height_z": 3.0
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 50.0,
+        "center_z_from_pcb_bottom": 3.5,
+        "diameter": 1.8
+      },
+      "notes": "Driven by GPIO57 (RWUP telemetry / agent activity); 2.0mm right-angle light-pipe."
+    },
+    {
+      "designator": "LED_3",
+      "name": "Fault / Alarm / E-STOP Indicator LED (Amber/Red)",
+      "panel_label": "LED3",
+      "edge": "south",
+      "layer": "Top",
+      "x_mm": 53.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 2.0,
+        "depth_y": 3.5,
+        "height_z": 3.0
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 53.0,
+        "center_z_from_pcb_bottom": 3.5,
+        "diameter": 1.8
+      },
+      "notes": "Driven by GPIO35 (4-20mA broken-wire fault, E-STOP latch, or WDT alarm); 2.0mm right-angle light-pipe."
+    },
+    {
+      "designator": "J_SMA2",
+      "name": "SMA-2 GNSS / External Organ RF Antenna",
+      "panel_label": "GNSS/EXT",
+      "edge": "south",
+      "layer": "Edge",
+      "x_mm": 61.5,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 8.0,
+        "depth_y": 4.5,
+        "height_z": 6.4
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 61.5,
+        "center_z_from_pcb_bottom": 0.8,
+        "diameter": 6.8
+      },
+      "notes": "Edge-launch SMA female routed via IPEX U.FL jumper pad to Mini-PCIe organ (e.g., BeiDou/GPS ATGM332D or Sub-GHz LoRa)."
+    },
+    {
+      "designator": "J_SMA3",
+      "name": "SMA-3 Spare Knockout (MIMO / LoRa / 5G Aux)",
+      "panel_label": "AUX/MIMO",
+      "edge": "south",
+      "layer": "Edge",
+      "x_mm": 74.0,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 8.0,
+        "depth_y": 4.5,
+        "height_z": 6.4
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 74.0,
+        "center_z_from_pcb_bottom": 0.8,
+        "diameter": 6.8
+      },
+      "populated_default": false,
+      "notes": "DNP by default on base SKU; PCB edge footprint + rear-panel knockout provided for 4G/5G MIMO diversity or LoRa antenna."
+    },
+    {
+      "designator": "J_SMA4",
+      "name": "SMA-4 Wi-Fi 6 / BLE 5.4 / 802.15.4 Antenna",
+      "panel_label": "WiFi/BT",
+      "edge": "south",
+      "layer": "Edge",
+      "x_mm": 86.5,
+      "y_mm": 0.0,
+      "footprint_size_mm": {
+        "width_x": 8.0,
+        "depth_y": 4.5,
+        "height_z": 6.4
+      },
+      "panel_cutout_mm": {
+        "shape": "circle",
+        "center_x": 86.5,
+        "center_z_from_pcb_bottom": 0.8,
+        "diameter": 6.8
+      },
+      "notes": "Edge-launch 50-ohm SMA female connected to ESP32-S31 LNA_IN via pi-matching network (2.4GHz band)."
+    }
+  ],
+  "mcu": {
+    "primary": {
+      "part_number": "ESP32-S31",
+      "recommended_sip_orderable": "ESP32-S31NRV16",
+      "package": "QFN-80 (10x10mm) or WROOM module",
+      "cores": "Dual-core 320MHz 32-bit RISC-V HP (128-bit SIMD) + 40MHz LP RISC-V",
+      "sram_kb": 512,
+      "lp_sram_kb": 32,
+      "flash_mb": 16,
+      "psram_mb": 16,
+      "wireless": [
+        "Wi-Fi 6 (2.4GHz 802.11ax)",
+        "BLE 5.4",
+        "IEEE 802.15.4 (Thread/Zigbee)"
+      ],
+      "native_peripherals": [
+        "10/100/1000M RMII/RGMII EMAC",
+        "CAN-FD TWAI (ISO11898-1:2015)",
+        "USB 2.0 HS OTG (480Mbps UTMI)",
+        "USB Serial/JTAG (12Mbps)",
+        "SDMMC/SDIO 3.0",
+        "5x UART",
+        "2x I2C"
+      ],
+      "total_physical_gpios": 60,
+      "unbonded_gpios": [
+        29,
+        41
+      ],
+      "fixed_non_gpio_pins": [
+        {
+          "pin_name": "USB_OTG_DP",
+          "function": "USB 2.0 HS OTG D+ to CH334R Hub upstream",
+          "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY"
+        },
+        {
+          "pin_name": "USB_OTG_DM",
+          "function": "USB 2.0 HS OTG D- to CH334R Hub upstream",
+          "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY"
+        },
+        {
+          "pin_name": "LNA_IN",
+          "function": "2.4GHz Wi-Fi 6 / BLE / 802.15.4 RF port -> pi-match -> J_SMA4",
+          "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY"
+        },
+        {
+          "pin_name": "CHIP_PU",
+          "function": "Active-high enable / reset (10k pull-up + 1uF RC delay, CH343P auto-reset, TPL5010 WDT via JP_WDT_DIS)",
+          "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY"
+        },
+        {
+          "pin_name": "XTAL_P / XTAL_N",
+          "function": "40MHz main crystal oscillator",
+          "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY"
+        },
+        {
+          "pin_name": "SPI0_1_FLASH_PSRAM_BUS",
+          "function": "Fixed SPICS0/SPICLK/SPID/SPIQ/SPIWP/SPIHD + DDR PSRAM interface (in-package on ESP32-S31NRV16 or external GD25Q128E + 16MB DDR PSRAM)",
+          "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT"
+        }
+      ]
+    },
+    "variant_b_fallback": {
+      "part_number": "ESP32-S3-WROOM-1-N16R8",
+      "lcsc_part": "C2913202",
+      "bridge_ics": [
+        {
+          "part": "W5500",
+          "lcsc_part": "C32843",
+          "role": "SPI 10/100M Ethernet MAC+PHY (replaces CH182H RMII)"
+        },
+        {
+          "part": "MCP2518FDT-E/SL",
+          "lcsc_part": "C2991617",
+          "role": "SPI CAN-FD Controller (feeds SIT1044T/3)"
+        }
+      ],
+      "tradeoffs": "Immediate off-the-shelf LCSC stock, pre-certified RF shield, mature ESP-IDF & MicroPython ecosystem; sacrifices Wi-Fi 6, 802.15.4, HS 480Mbps USB OTG (drops to FS 12Mbps), 16MB PSRAM (8MB Octal), and adds SPI bus overhead + ~31 RMB BOM delta."
+    }
+  },
+  "gpio_map": [
+    {
+      "gpio": 0,
+      "signal": "DI1_IN",
+      "subsystem": "industrial_io",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Optocoupler EL357N #1 collector output; active LOW when DI1 energized."
+    },
+    {
+      "gpio": 1,
+      "signal": "DI2_IN",
+      "subsystem": "industrial_io",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Optocoupler EL357N #2 collector output; active LOW when DI2 energized."
+    },
+    {
+      "gpio": 2,
+      "signal": "DO1_OUT",
+      "subsystem": "industrial_io",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "PhotoMOS TLP172A #1 drive via 330R; 10k pull-down guarantees safe-OFF on reset/boot."
+    },
+    {
+      "gpio": 3,
+      "signal": "DO2_OUT",
+      "subsystem": "industrial_io",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "PhotoMOS TLP172A #2 drive via 330R; 10k pull-down guarantees safe-OFF on reset/boot."
+    },
+    {
+      "gpio": 4,
+      "signal": "LTE_PWRKEY",
+      "subsystem": "cellular_4g",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Drives NPN transistor to pull ML307C PWRKEY low (>=1.5s pulse to toggle power)."
+    },
+    {
+      "gpio": 5,
+      "signal": "LTE_RST_N",
+      "subsystem": "cellular_4g",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Drives NPN transistor to assert ML307C hardware reset."
+    },
+    {
+      "gpio": 6,
+      "signal": "LTE_NET_STAT",
+      "subsystem": "cellular_4g",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "ML307C NET_STATUS blink input (via 1.8V-to-3.3V level translator)."
+    },
+    {
+      "gpio": 7,
+      "signal": "SIM_SEL",
+      "subsystem": "cellular_4g",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "FSA2567 Dual-SIM select: LOW=Physical Nano-SIM (default), HIGH=Onboard MFF2 eSIM."
+    },
+    {
+      "gpio": 8,
+      "signal": "USB_HOST_EN",
+      "subsystem": "usb_hub",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SY6280AAC USB-A 5V load-switch enable; defaults OFF until USB host init."
+    },
+    {
+      "gpio": 9,
+      "signal": "ETH_RMII_REF_CLK",
+      "subsystem": "ethernet",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "50MHz RMII reference clock from CH182H PHY (33R series damping resistor). Within Espressif GPIO9-19 EMAC bank."
+    },
+    {
+      "gpio": 10,
+      "signal": "ETH_RMII_TX_EN",
+      "subsystem": "ethernet",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII TX_EN to CH182H (length-matched <=5mm skew)."
+    },
+    {
+      "gpio": 11,
+      "signal": "ETH_RMII_TXD0",
+      "subsystem": "ethernet",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII TXD0 to CH182H."
+    },
+    {
+      "gpio": 12,
+      "signal": "ETH_RMII_TXD1",
+      "subsystem": "ethernet",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII TXD1 to CH182H."
+    },
+    {
+      "gpio": 13,
+      "signal": "ETH_RMII_CRS_DV",
+      "subsystem": "ethernet",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII CRS_DV from CH182H."
+    },
+    {
+      "gpio": 14,
+      "signal": "ETH_RMII_RXD0",
+      "subsystem": "ethernet",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII RXD0 from CH182H."
+    },
+    {
+      "gpio": 15,
+      "signal": "ETH_RMII_RXD1",
+      "subsystem": "ethernet",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RMII RXD1 from CH182H."
+    },
+    {
+      "gpio": 16,
+      "signal": "ETH_MDC",
+      "subsystem": "ethernet",
+      "direction": "OUT",
+      "pull": "EXT_2K2_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SMI management clock to CH182H."
+    },
+    {
+      "gpio": 17,
+      "signal": "ETH_MDIO",
+      "subsystem": "ethernet",
+      "direction": "INOUT",
+      "pull": "EXT_2K2_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SMI management data to CH182H."
+    },
+    {
+      "gpio": 18,
+      "signal": "ETH_PHY_RST_N",
+      "subsystem": "ethernet",
+      "direction": "OUT",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Active-low hardware reset to CH182H."
+    },
+    {
+      "gpio": 19,
+      "signal": "ETH_PHY_INT_N",
+      "subsystem": "ethernet",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Link-change interrupt from CH182H."
+    },
+    {
+      "gpio": 20,
+      "signal": "SD_CLK",
+      "subsystem": "storage_sdmmc",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC clock to TF-01A (33R series damping)."
+    },
+    {
+      "gpio": 21,
+      "signal": "SD_CMD",
+      "subsystem": "storage_sdmmc",
+      "direction": "INOUT",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC command line."
+    },
+    {
+      "gpio": 22,
+      "signal": "SD_D0",
+      "subsystem": "storage_sdmmc",
+      "direction": "INOUT",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC Data 0 (supports 1-bit & 4-bit mode)."
+    },
+    {
+      "gpio": 23,
+      "signal": "SD_D1",
+      "subsystem": "storage_sdmmc",
+      "direction": "INOUT",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC Data 1 (4-bit mode)."
+    },
+    {
+      "gpio": 24,
+      "signal": "SD_D2",
+      "subsystem": "storage_sdmmc",
+      "direction": "INOUT",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC Data 2 (4-bit mode)."
+    },
+    {
+      "gpio": 25,
+      "signal": "SD_D3",
+      "subsystem": "storage_sdmmc",
+      "direction": "INOUT",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SDMMC Data 3 (4-bit mode)."
+    },
+    {
+      "gpio": 26,
+      "signal": "SD_CD_N",
+      "subsystem": "storage_sdmmc",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "MicroSD/TF card-inserted switch (active LOW)."
+    },
+    {
+      "gpio": 27,
+      "signal": "CAN_TX",
+      "subsystem": "can_fd",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Native TWAI CAN-FD TX to SIT1044T/3 (or SDI-12 TX via JP_SDI12)."
+    },
+    {
+      "gpio": 28,
+      "signal": "CAN_RX",
+      "subsystem": "can_fd",
+      "direction": "IN",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Native TWAI CAN-FD RX from SIT1044T/3 (or SDI-12 RX via JP_SDI12)."
+    },
+    {
+      "gpio": 30,
+      "signal": "CAN_STB",
+      "subsystem": "can_fd",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SIT1044T/3 Standby pin (LOW=Normal active, HIGH=Standby). Skips unbonded GPIO29."
+    },
+    {
+      "gpio": 31,
+      "signal": "I2C0_SDA",
+      "subsystem": "i2c_bus",
+      "direction": "INOUT",
+      "pull": "EXT_4K7_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Shared I2C SDA: ADS1115 (0x48), RX8025T RTC (0x32), Mini-PCIe I2C (Pin 30)."
+    },
+    {
+      "gpio": 32,
+      "signal": "I2C0_SCL",
+      "subsystem": "i2c_bus",
+      "direction": "INOUT",
+      "pull": "EXT_4K7_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Shared I2C SCL: ADS1115 (0x48), RX8025T RTC (0x32), Mini-PCIe I2C (Pin 32)."
+    },
+    {
+      "gpio": 33,
+      "signal": "USB_JTAG_DM",
+      "subsystem": "debug_reserved",
+      "direction": "RESERVED",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "Reserved for native ESP32-S31 USB Serial/JTAG D- (internal test pad TP_JTAG_DM)."
+    },
+    {
+      "gpio": 34,
+      "signal": "USB_JTAG_DP",
+      "subsystem": "debug_reserved",
+      "direction": "RESERVED",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "Reserved for native ESP32-S31 USB Serial/JTAG D+ (internal test pad TP_JTAG_DP)."
+    },
+    {
+      "gpio": 35,
+      "signal": "LED3_FAULT",
+      "subsystem": "local_ui",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Amber/Red Fault/Alarm/E-STOP LED3 via 1k resistor."
+    },
+    {
+      "gpio": 36,
+      "signal": "STRAP_VDD_SPI",
+      "subsystem": "strapping_reserved",
+      "direction": "RESERVED",
+      "pull": "INT_PU",
+      "active_low": false,
+      "strapping": true,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "CRITICAL STRAPPING PIN: Selects 3.3V vs 1.8V VDD_SPI flash rail. Leave unconnected / weak pull-up; NEVER pull LOW at reset."
+    },
+    {
+      "gpio": 37,
+      "signal": "STRAP_JTAG_SEL",
+      "subsystem": "strapping_reserved",
+      "direction": "RESERVED",
+      "pull": "INT_PU",
+      "active_low": false,
+      "strapping": true,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "STRAPPING PIN: Selects JTAG signal source at reset. Keep unloaded."
+    },
+    {
+      "gpio": 38,
+      "signal": "RS485_1_TX",
+      "subsystem": "rs485_1",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART1 TX to SIT3088E #1 DI."
+    },
+    {
+      "gpio": 39,
+      "signal": "RS485_1_RX",
+      "subsystem": "rs485_1",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART1 RX from SIT3088E #1 RO."
+    },
+    {
+      "gpio": 40,
+      "signal": "RS485_1_DE",
+      "subsystem": "rs485_1",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SIT3088E #1 DE+/RE direction control; 10k pull-down ensures RX-safe idle on boot. Skips unbonded GPIO41."
+    },
+    {
+      "gpio": 42,
+      "signal": "RS485_2_TX",
+      "subsystem": "rs485_2",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART2 TX to SIT3088E #2 DI."
+    },
+    {
+      "gpio": 43,
+      "signal": "RS485_2_RX",
+      "subsystem": "rs485_2",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART2 RX from SIT3088E #2 RO."
+    },
+    {
+      "gpio": 44,
+      "signal": "RS485_2_DE",
+      "subsystem": "rs485_2",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "SIT3088E #2 DE+/RE direction control; 10k pull-down ensures RX-safe idle on boot."
+    },
+    {
+      "gpio": 45,
+      "signal": "RS232_TX",
+      "subsystem": "rs232",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART3 TX to SP3232EEN T1IN."
+    },
+    {
+      "gpio": 46,
+      "signal": "RS232_RX",
+      "subsystem": "rs232",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART3 RX from SP3232EEN R1OUT."
+    },
+    {
+      "gpio": 47,
+      "signal": "MPCIE_UART_TX",
+      "subsystem": "minipcie",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART4 TX to Mini-PCIe Organ Slot (e.g., ATGM332D GNSS / LoRa / custom actuator)."
+    },
+    {
+      "gpio": 48,
+      "signal": "MPCIE_UART_RX",
+      "subsystem": "minipcie",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "UART4 RX from Mini-PCIe Organ Slot."
+    },
+    {
+      "gpio": 49,
+      "signal": "SIM_DETECT_N",
+      "subsystem": "cellular_4g",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Physical Nano-SIM tray detect switch (active LOW when SIM seated)."
+    },
+    {
+      "gpio": 50,
+      "signal": "MPCIE_PERST_N",
+      "subsystem": "minipcie",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Mini-PCIe Pin 22 active-low organ hardware reset."
+    },
+    {
+      "gpio": 51,
+      "signal": "MPCIE_WAKE_N",
+      "subsystem": "minipcie",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Mini-PCIe Pin 1 wake/interrupt input from expansion organ."
+    },
+    {
+      "gpio": 52,
+      "signal": "MPCIE_W_DISABLE_N",
+      "subsystem": "minipcie",
+      "direction": "OUT",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Mini-PCIe Pin 20 RF/power disable control (HIGH=Enabled)."
+    },
+    {
+      "gpio": 53,
+      "signal": "RTC_INT_N",
+      "subsystem": "rtc_wdt",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "RX8025T RTC alarm/periodic interrupt (active LOW)."
+    },
+    {
+      "gpio": 54,
+      "signal": "WDT_DONE",
+      "subsystem": "rtc_wdt",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Heartbeat kick pulse to TPL5010 DONE pin (hardware jumper JP_WDT_DIS isolates reset during flashing)."
+    },
+    {
+      "gpio": 55,
+      "signal": "BTN_RELOAD_N",
+      "subsystem": "local_ui",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "South-panel Reload/User tactile button (active LOW, 100nF hardware debounce)."
+    },
+    {
+      "gpio": 56,
+      "signal": "LED1_NET",
+      "subsystem": "local_ui",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Green Network Link LED1 via 1k resistor."
+    },
+    {
+      "gpio": 57,
+      "signal": "LED2_CLOUD",
+      "subsystem": "local_ui",
+      "direction": "OUT",
+      "pull": "EXT_10K_PD",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "PRELIMINARY_VERIFY_BEFORE_TAPE_OUT",
+      "notes": "Blue RWUP/Cloud Activity LED2 via 1k resistor."
+    },
+    {
+      "gpio": 58,
+      "signal": "UART0_TXD",
+      "subsystem": "console_usb",
+      "direction": "OUT",
+      "pull": "NONE",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "Primary ROM/console UART0 TXD -> CH343P RXD."
+    },
+    {
+      "gpio": 59,
+      "signal": "UART0_RXD",
+      "subsystem": "console_usb",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": false,
+      "strapping": false,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "Primary ROM/console UART0 RXD <- CH343P TXD."
+    },
+    {
+      "gpio": 60,
+      "signal": "STRAP_BOOT0",
+      "subsystem": "strapping_reserved",
+      "direction": "RESERVED",
+      "pull": "INT_PU",
+      "active_low": false,
+      "strapping": true,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "CRITICAL STRAPPING PIN: Boot mode 0 (internal pull-up). Keep unloaded; test pad only."
+    },
+    {
+      "gpio": 61,
+      "signal": "STRAP_BOOT1_FLASH",
+      "subsystem": "console_usb",
+      "direction": "IN",
+      "pull": "EXT_10K_PU",
+      "active_low": true,
+      "strapping": true,
+      "datasheet_pin_confidence": "CONFIRMED_ESPRESSIF_PRELIMINARY",
+      "notes": "CRITICAL STRAPPING PIN: Boot mode 1; pulled LOW by CH343P DTR/RTS auto-download circuit to enter Serial Flash mode."
+    }
+  ],
+  "i2c_devices": [
+    {
+      "device": "ADS1115IDGSR",
+      "address_7bit": "0x48",
+      "bus": "I2C0",
+      "channels": "AIN0=AI1_4_20mA (120R 0.1% shunt, 0.48V-2.40V), AIN1=AI2_4_20mA, AIN2=VIN_SENSE_DIV (1/16), AIN3=V3V8_SENSE_DIV (1/2)",
+      "pga_gain": "\u00b14.096V (125uV/LSB)"
+    },
+    {
+      "device": "RX8025T-UC",
+      "address_7bit": "0x32",
+      "bus": "I2C0",
+      "backup_battery": "CR1220 3V lithium coin cell (~40mAh, >3 yr retention)",
+      "accuracy_ppm": "\u00b13.8 ppm (-40..+85C DTCXO)"
+    },
+    {
+      "device": "Mini-PCIe Organ I2C",
+      "address_7bit": "USER_ORGAN_DEFINED",
+      "bus": "I2C0",
+      "pins": "Pin 30 (SCL), Pin 32 (SDA)",
+      "notes": "Avoid 0x48 and 0x32 collisions on daughterboards."
+    }
+  ],
+  "usb_hub_topology": {
+    "upstream": "ESP32-S31 USB 2.0 HS OTG (480Mbps UTMI DP/DM)",
+    "hub_ic": "WCH CH334R (QSOP-16, 4-port MTT, C4154405)",
+    "downstream_ports": [
+      {
+        "port": 1,
+        "target": "J_USBA External USB-A Host",
+        "power_switch": "SY6280AAC (C55136, 5V 500mA cont / 750mA limit)",
+        "esd": "USBLC6-2SC6 (C8554)"
+      },
+      {
+        "port": 2,
+        "target": "ML307C-DL Onboard LTE Cat.1 Module",
+        "power_rail": "VBAT_3V8 (3.8V/3A)",
+        "notes": "Primary high-speed PPP/RNDIS/ECM & AT diagnostic channel"
+      },
+      {
+        "port": 3,
+        "target": "J_MPCIE 52-pin Mini-PCIe Organ Slot (Pins 36/38)",
+        "power_rail": "VBAT_3V8 & VDD_3V3",
+        "notes": "Supports 4G Cat.4, 5G RedCap, USB LoRa, crypto, or AI vision dongles"
+      },
+      {
+        "port": 4,
+        "target": "Internal 4-pin Expansion Header / Test Pads (J_USB_INT)",
+        "power_rail": "VBUS_5V0",
+        "notes": "Unpopulated internal debug/USB expansion"
+      }
+    ]
+  },
+  "minipcie_organ_pinout": {
+    "connector": "52-pin Full-Size Mini-PCIe (PCIE-52P80H, 8.0mm height, C2982553)",
+    "hot_plug_supported": false,
+    "key_signals": [
+      {
+        "pins": [
+          1
+        ],
+        "signal": "MPCIE_WAKE_N",
+        "mcu_gpio": 51
+      },
+      {
+        "pins": [
+          2,
+          24,
+          39,
+          41,
+          52
+        ],
+        "signal": "VDD_3V3_OR_VBAT_3V8",
+        "notes": "3.8V primary power (pins 2,24,39,41,52 selectable via 0R bridge R_MP_3V8 / R_MP_3V3; default 3.8V for cellular/5G RedCap, 3.3V on pin 24 aux)"
+      },
+      {
+        "pins": [
+          4,
+          9,
+          15,
+          18,
+          21,
+          26,
+          27,
+          29,
+          34,
+          35,
+          37,
+          40,
+          43,
+          50
+        ],
+        "signal": "GND"
+      },
+      {
+        "pins": [
+          8,
+          10,
+          12,
+          14,
+          16
+        ],
+        "signal": "UIM_PWR / UIM_DATA / UIM_CLK / UIM_RST / UIM_VPP",
+        "notes": "SIM pass-through selectable via jumper/mux when using Mini-PCIe Cat.4/5G modem"
+      },
+      {
+        "pins": [
+          17,
+          19
+        ],
+        "signal": "MPCIE_UART_RX / MPCIE_UART_TX",
+        "mcu_gpio": [
+          48,
+          47
+        ],
+        "notes": "RWC Organ Extension UART (3.3V logic) for GNSS ATGM332D, LoRa, or actuator modules"
+      },
+      {
+        "pins": [
+          20
+        ],
+        "signal": "MPCIE_W_DISABLE_N",
+        "mcu_gpio": 52
+      },
+      {
+        "pins": [
+          22
+        ],
+        "signal": "MPCIE_PERST_N",
+        "mcu_gpio": 50
+      },
+      {
+        "pins": [
+          30,
+          32
+        ],
+        "signal": "I2C0_SCL / I2C0_SDA",
+        "mcu_gpio": [
+          32,
+          31
+        ],
+        "notes": "Shared 3.3V SMBus/I2C (4.7k pull-ups on mainboard)"
+      },
+      {
+        "pins": [
+          36,
+          38
+        ],
+        "signal": "USB_H3_DM / USB_H3_DP",
+        "notes": "CH334R Downstream Port 3 (90-ohm differential pair)"
+      }
+    ]
+  },
+  "power_architecture": {
+    "input_voltage_v": {
+      "min": 9.0,
+      "nominal": 24.0,
+      "max": 36.0,
+      "abs_surge_clamp_v": 58.1
+    },
+    "protection_chain": [
+      "MOV 07D560K (45VDC max continuous, 56V varistor -> PE/line clamp)",
+      "PTC Resettable Fuse JK60-250 / RXEF250 (60V, 2.5A hold / 5.0A trip)",
+      "TVS SMBJ36CA (36V standoff, 600W bidirectional, 58.1V max clamp)",
+      "Reverse-Polarity P-MOSFET AOD409 (-60V, -25A, 30mOhm, 12V Vgs Zener clamp)",
+      "Common-Mode Choke ACM7060-701-2PL-TL01 (700 ohm @ 100MHz, 4A)"
+    ],
+    "rails": [
+      {
+        "rail": "VBAT_3V8",
+        "voltage_v": 3.8,
+        "max_current_a": 3.0,
+        "regulator": "SCT2632ASTER (4.2-60V in, 3A buck, C2916527)",
+        "bulk_capacitance_uf": 670,
+        "bulk_breakdown": "1x 470uF/10V low-ESR Al-polymer (C4747954) + 2x 100uF/10V 1210 MLCC (C23742) + 100nF + 33pF",
+        "consumers": [
+          "ML307C LTE Cat.1 (2.0A TX burst)",
+          "Mini-PCIe Organ Slot 3.8V rail"
+        ]
+      },
+      {
+        "rail": "VBUS_5V0",
+        "voltage_v": 5.0,
+        "max_current_a": 2.5,
+        "regulator": "SCT2632ASTER (4.2-60V in, 3A buck, C2916527)",
+        "bulk_capacitance_uf": 144,
+        "bulk_breakdown": "1x 100uF/10V 1210 MLCC (C23742) + 2x 22uF/25V 0805 MLCC (C45783)",
+        "consumers": [
+          "USB-A Host via SY6280AAC (500mA cont / 750mA limit)",
+          "SIT1044T/3 CAN-FD bus supply",
+          "SY8089AAAC 3.3V buck input"
+        ]
+      },
+      {
+        "rail": "VDD_3V3",
+        "voltage_v": 3.3,
+        "max_current_a": 1.5,
+        "ic_rating_a": 2.0,
+        "regulator": "SY8089AAAC (2.7-5.5V in, 2A 1MHz sync buck, C4134827)",
+        "bulk_capacitance_uf": 66,
+        "bulk_breakdown": "3x 22uF/25V 0805 MLCC (C45783) + 100nF local decoupling at every IC VDD pin",
+        "consumers": [
+          "ESP32-S31 + Flash/PSRAM",
+          "CH182H RMII PHY",
+          "CH334R USB Hub",
+          "CH343P",
+          "2x SIT3088E",
+          "SP3232EEN",
+          "ADS1115",
+          "EL357N/TLP172A",
+          "MicroSD",
+          "RTC/WDT/LEDs",
+          "Mini-PCIe 3.3V aux"
+        ]
+      }
+    ],
+    "power_budget_scenarios": [
+      {
+        "scenario": "idle_monitoring",
+        "description": "ETH 100M active, Wi-Fi idle, ML307C registered idle, buses idle, USB-A unloaded",
+        "rail_3v3_a": 0.34,
+        "rail_5v0_direct_a": 0.02,
+        "rail_3v8_a": 0.06,
+        "input_power_w_at_24v": 1.82,
+        "input_current_a_at_24v": 0.076,
+        "input_current_a_at_9v": 0.202,
+        "board_thermal_dissipation_w": 1.82
+      },
+      {
+        "scenario": "typical_field_active",
+        "description": "Dual-core 320MHz active, ETH+Wi-Fi, ML307C LTE avg 350mA, Mini-PCIe 200mA, USB-A 250mA, buses+DO active",
+        "rail_3v3_a": 0.62,
+        "rail_5v0_direct_a": 0.29,
+        "rail_3v8_a": 0.55,
+        "input_power_w_at_24v": 6.61,
+        "input_current_a_at_24v": 0.275,
+        "input_current_a_at_9v": 0.734,
+        "board_thermal_dissipation_w": 5.36
+      },
+      {
+        "scenario": "worst_case_4g_burst_peak",
+        "description": "4G 2.0A RF TX burst + Mini-PCIe 0.8A + USB-A 0.5A max + Wi-Fi 6 TX + SD write + CAN/RS485 active",
+        "rail_3v3_a": 1.15,
+        "rail_5v0_direct_a": 0.57,
+        "rail_3v8_a": 2.8,
+        "input_power_w_at_24v": 20.5,
+        "input_current_a_at_24v": 0.854,
+        "input_current_a_at_9v": 2.278,
+        "board_thermal_dissipation_w": 8.5,
+        "notes": "Transient 2A 4G RF bursts (<1ms) buffered by 670uF bulk bank; continuous thermal envelope capped ~8.5W inside ventilated aluminum enclosure (delta-T ~22-28C)."
+      }
+    ]
+  },
+  "bom": [
+    {
+      "designators": [
+        "U1"
+      ],
+      "qty": 1,
+      "category": "MCU",
+      "comment": "ESP32-S31NRV16",
+      "mpn": "ESP32-S31NRV16",
+      "manufacturer": "Espressif",
+      "footprint": "QFN-80_10x10mm_P0.4mm",
+      "lcsc_part": "PENDING_ESPRESSIF_LCSC_LISTING",
+      "sheet": "02_mcu_memory",
+      "subsystem": "mcu",
+      "has_rf": true,
+      "unit_price_rmb_5u": 26.0,
+      "unit_price_rmb_100u": 19.5,
+      "notes": "Dual-core 320MHz RISC-V + 40MHz LP, 512KB SRAM, 16MB in-package DDR PSRAM, Wi-Fi 6 + BLE 5.4 + 802.15.4, RMII, CAN-FD, USB 2.0 HS OTG. Verify final LCSC listing or use Variant B fallback.",
+      "unit_price_usd_5u": 3.611,
+      "unit_price_usd_100u": 2.708
+    },
+    {
+      "designators": [
+        "U2"
+      ],
+      "qty": 1,
+      "category": "Memory",
+      "comment": "GD25Q128ESIGR 16MB SPI Flash",
+      "mpn": "GD25Q128ESIGR",
+      "manufacturer": "GigaDevice",
+      "footprint": "SOIC-8_5.23x5.23mm_P1.27mm",
+      "lcsc_part": "C518625",
+      "sheet": "02_mcu_memory",
+      "subsystem": "memory",
+      "has_rf": false,
+      "unit_price_rmb_5u": 3.8,
+      "unit_price_rmb_100u": 2.9,
+      "notes": "16MB (128Mbit) QSPI NOR Flash; second-source PUYA PY25Q128HA-SUH-IR (C5354566).",
+      "unit_price_usd_5u": 0.528,
+      "unit_price_usd_100u": 0.403
+    },
+    {
+      "designators": [
+        "U3"
+      ],
+      "qty": 1,
+      "category": "Memory",
+      "comment": "16MB DDR PSRAM (DNP if ESP32-S31NRV16 SiP)",
+      "mpn": "APS12808L-3OBM-BA",
+      "manufacturer": "AP Memory",
+      "footprint": "TFBGA-24_6x8mm",
+      "lcsc_part": "DNP_IF_SIP_OR_VERIFY_LCSC",
+      "sheet": "02_mcu_memory",
+      "subsystem": "memory",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.0,
+      "unit_price_rmb_100u": 0.0,
+      "notes": "Populated only when using raw ESP32-S31 without in-package PSRAM (+11 RMB); DNP when ordering ESP32-S31NRV16 SiP.",
+      "unit_price_usd_5u": 0.0,
+      "unit_price_usd_100u": 0.0
+    },
+    {
+      "designators": [
+        "U4"
+      ],
+      "qty": 1,
+      "category": "USB_UART",
+      "comment": "CH343P",
+      "mpn": "CH343P",
+      "manufacturer": "WCH",
+      "footprint": "TQFN-16_3x3mm_P0.5mm",
+      "lcsc_part": "C2846043",
+      "sheet": "02_mcu_memory",
+      "subsystem": "console_usb",
+      "has_rf": false,
+      "unit_price_rmb_5u": 2.2,
+      "unit_price_rmb_100u": 1.65,
+      "notes": "High-speed USB-to-UART bridge with DTR/RTS auto-download circuit to UART0 + CHIP_PU + GPIO61.",
+      "unit_price_usd_5u": 0.306,
+      "unit_price_usd_100u": 0.229
+    },
+    {
+      "designators": [
+        "U5"
+      ],
+      "qty": 1,
+      "category": "Ethernet_PHY",
+      "comment": "CH182H",
+      "mpn": "CH182H2",
+      "manufacturer": "WCH",
+      "footprint": "QFN-32_5x5mm_P0.5mm",
+      "lcsc_part": "C41427683",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "ethernet",
+      "has_rf": false,
+      "unit_price_rmb_5u": 4.2,
+      "unit_price_rmb_100u": 3.1,
+      "notes": "Industrial 10/100M RMII Ethernet PHY with built-in LDO and 50-ohm termination.",
+      "unit_price_usd_5u": 0.583,
+      "unit_price_usd_100u": 0.431
+    },
+    {
+      "designators": [
+        "U6"
+      ],
+      "qty": 1,
+      "category": "USB_Hub",
+      "comment": "CH334R",
+      "mpn": "CH334R",
+      "manufacturer": "WCH",
+      "footprint": "QSOP-16_3.9x4.9mm_P0.635mm",
+      "lcsc_part": "C4154405",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "usb_hub",
+      "has_rf": false,
+      "unit_price_rmb_5u": 2.8,
+      "unit_price_rmb_100u": 2.1,
+      "notes": "4-port USB 2.0 High-Speed MTT Hub fanning out to USB-A, ML307C, Mini-PCIe, and internal header.",
+      "unit_price_usd_5u": 0.389,
+      "unit_price_usd_100u": 0.292
+    },
+    {
+      "designators": [
+        "U7"
+      ],
+      "qty": 1,
+      "category": "Power_Switch",
+      "comment": "SY6280AAC",
+      "mpn": "SY6280AAC",
+      "manufacturer": "Silergy",
+      "footprint": "SOT-23-5",
+      "lcsc_part": "C55136",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "usb_hub",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.9,
+      "unit_price_rmb_100u": 0.65,
+      "notes": "Programmable current-limit load switch for USB-A Host (Rset=9.1k -> 750mA trip).",
+      "unit_price_usd_5u": 0.125,
+      "unit_price_usd_100u": 0.09
+    },
+    {
+      "designators": [
+        "U8"
+      ],
+      "qty": 1,
+      "category": "Cellular_4G",
+      "comment": "ML307C-DL",
+      "mpn": "ML307C-DL",
+      "manufacturer": "China Mobile IoT",
+      "footprint": "LCC-LGA_17.7x15.8mm",
+      "lcsc_part": "C48972417",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "cellular_4g",
+      "has_rf": true,
+      "unit_price_rmb_5u": 18.5,
+      "unit_price_rmb_100u": 14.5,
+      "notes": "LTE Cat.1 module (ASR1605), 3.8V supply, USB 2.0 + USIM + 50-ohm RF pad. Regional alt: ML307C-DC.",
+      "unit_price_usd_5u": 2.569,
+      "unit_price_usd_100u": 2.014
+    },
+    {
+      "designators": [
+        "U9"
+      ],
+      "qty": 1,
+      "category": "SIM_Switch",
+      "comment": "FSA2567",
+      "mpn": "FSA2567MPX-TP",
+      "manufacturer": "Tech Public / onsemi",
+      "footprint": "QFN-16_3x3mm_P0.5mm",
+      "lcsc_part": "C1851",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "cellular_4g",
+      "has_rf": false,
+      "unit_price_rmb_5u": 2.4,
+      "unit_price_rmb_100u": 1.8,
+      "notes": "4PDT Dual-SIM analog switch multiplexing ML307C USIM between physical Nano-SIM and MFF2 eSIM footprint.",
+      "unit_price_usd_5u": 0.333,
+      "unit_price_usd_100u": 0.25
+    },
+    {
+      "designators": [
+        "U10",
+        "U11"
+      ],
+      "qty": 2,
+      "category": "Power_Buck",
+      "comment": "SCT2632ASTER 60V 3A Buck",
+      "mpn": "SCT2632ASTER",
+      "manufacturer": "SCT",
+      "footprint": "ESOP-8",
+      "lcsc_part": "C2916527",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 3.6,
+      "unit_price_rmb_100u": 2.7,
+      "notes": "U10 generates VBAT_3V8 (3.8V/3A for 4G + Mini-PCIe); U11 generates VBUS_5V0 (5.0V/2.5A for USB-A + CAN + 3.3V).",
+      "unit_price_usd_5u": 0.5,
+      "unit_price_usd_100u": 0.375
+    },
+    {
+      "designators": [
+        "U12"
+      ],
+      "qty": 1,
+      "category": "Power_Buck",
+      "comment": "SY8089AAAC 3.3V 2A Sync Buck",
+      "mpn": "SY8089AAAC",
+      "manufacturer": "Silergy",
+      "footprint": "SOT-23-5",
+      "lcsc_part": "C4134827",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.95,
+      "unit_price_rmb_100u": 0.7,
+      "notes": "5.0V -> 3.3V / 2.0A high-efficiency synchronous buck for clean digital/MCU/PHY rail.",
+      "unit_price_usd_5u": 0.132,
+      "unit_price_usd_100u": 0.097
+    },
+    {
+      "designators": [
+        "U13",
+        "U14"
+      ],
+      "qty": 2,
+      "category": "Field_Bus",
+      "comment": "SIT3088EESA RS485",
+      "mpn": "SIT3088EESA",
+      "manufacturer": "SIT",
+      "footprint": "SOP-8",
+      "lcsc_part": "C601074",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "rs485",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.6,
+      "unit_price_rmb_100u": 1.2,
+      "notes": "3.3V 14Mbps 15kV ESD half-duplex RS485 transceivers (Ch1 & Ch2).",
+      "unit_price_usd_5u": 0.222,
+      "unit_price_usd_100u": 0.167
+    },
+    {
+      "designators": [
+        "U15"
+      ],
+      "qty": 1,
+      "category": "Field_Bus",
+      "comment": "SP3232EEN RS232",
+      "mpn": "SP3232EEN-L/TR",
+      "manufacturer": "MaxLinear",
+      "footprint": "SOIC-16_3.9x9.9mm_P1.27mm",
+      "lcsc_part": "C9378",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "rs232",
+      "has_rf": false,
+      "unit_price_rmb_5u": 3.4,
+      "unit_price_rmb_100u": 2.6,
+      "notes": "3.3V true RS-232 transceiver with 4x 100nF charge-pump capacitors.",
+      "unit_price_usd_5u": 0.472,
+      "unit_price_usd_100u": 0.361
+    },
+    {
+      "designators": [
+        "U16"
+      ],
+      "qty": 1,
+      "category": "Field_Bus",
+      "comment": "SIT1044T/3 CAN-FD",
+      "mpn": "SIT1044T/3",
+      "manufacturer": "SIT",
+      "footprint": "SOP-8",
+      "lcsc_part": "C2922538",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "can_fd",
+      "has_rf": false,
+      "unit_price_rmb_5u": 2.1,
+      "unit_price_rmb_100u": 1.55,
+      "notes": "5V CAN-FD transceiver (up to 5Mbps) with separate 3.3V VIO logic rail.",
+      "unit_price_usd_5u": 0.292,
+      "unit_price_usd_100u": 0.215
+    },
+    {
+      "designators": [
+        "U17"
+      ],
+      "qty": 1,
+      "category": "Analog_ADC",
+      "comment": "ADS1115IDGSR 16-bit I2C ADC",
+      "mpn": "ADS1115IDGSR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "VSSOP-10_3x3mm_P0.5mm",
+      "lcsc_part": "C37593",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 14.5,
+      "unit_price_rmb_100u": 11.2,
+      "notes": "16-bit delta-sigma I2C ADC (0x48) reading 2x 4-20mA precision shunts + VIN/3V8 rail monitors.",
+      "unit_price_usd_5u": 2.014,
+      "unit_price_usd_100u": 1.556
+    },
+    {
+      "designators": [
+        "U18",
+        "U19"
+      ],
+      "qty": 2,
+      "category": "Optocoupler",
+      "comment": "EL357N Optocoupler (DI1/DI2)",
+      "mpn": "EL357N(C)(TA)-G",
+      "manufacturer": "Everlight",
+      "footprint": "SOP-4_4.4x3.6mm_P2.54mm",
+      "lcsc_part": "C29981",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.45,
+      "unit_price_rmb_100u": 0.3,
+      "notes": "3750Vrms isolated optocouplers for dry/wet-contact DI1 & DI2 (2.2k series current limit + anti-parallel protection diode).",
+      "unit_price_usd_5u": 0.062,
+      "unit_price_usd_100u": 0.042
+    },
+    {
+      "designators": [
+        "U20",
+        "U21"
+      ],
+      "qty": 2,
+      "category": "PhotoMOS_SSR",
+      "comment": "TLP172A PhotoMOS SSR (DO1/DO2)",
+      "mpn": "TLP172A(TP,F)",
+      "manufacturer": "Toshiba",
+      "footprint": "SOP-4_4.4x3.6mm_P2.54mm",
+      "lcsc_part": "C138407",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 3.8,
+      "unit_price_rmb_100u": 2.9,
+      "notes": "60V / 400mA rated PhotoMOS solid-state relay (derated to >=100mA @ 36V continuous industrial DO); second-source AQY212EH (C2894775).",
+      "unit_price_usd_5u": 0.528,
+      "unit_price_usd_100u": 0.403
+    },
+    {
+      "designators": [
+        "U22"
+      ],
+      "qty": 1,
+      "category": "RTC",
+      "comment": "RX8025T-UC DTCXO I2C RTC",
+      "mpn": "RX8025T-UC",
+      "manufacturer": "Epson",
+      "footprint": "SOP-14_5.0x10.1mm_P1.27mm",
+      "lcsc_part": "C53691",
+      "sheet": "05_minipcie_rtc_wdt",
+      "subsystem": "rtc_wdt",
+      "has_rf": false,
+      "unit_price_rmb_5u": 7.8,
+      "unit_price_rmb_100u": 5.9,
+      "notes": "High-accuracy temperature-compensated I2C RTC (0x32) backed by CR1220 coin cell; cost-down alt PCF8563T (C7440).",
+      "unit_price_usd_5u": 1.083,
+      "unit_price_usd_100u": 0.819
+    },
+    {
+      "designators": [
+        "U23"
+      ],
+      "qty": 1,
+      "category": "Watchdog",
+      "comment": "TPL5010DDCR Hardware Watchdog",
+      "mpn": "TPL5010DDCR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "SOT-23-6",
+      "lcsc_part": "C509490",
+      "sheet": "05_minipcie_rtc_wdt",
+      "subsystem": "rtc_wdt",
+      "has_rf": false,
+      "unit_price_rmb_5u": 4.9,
+      "unit_price_rmb_100u": 3.8,
+      "notes": "External nano-power hardware watchdog (R_DELAY=33k -> ~30s timeout) with JP_WDT_DIS jumper for safe flashing.",
+      "unit_price_usd_5u": 0.681,
+      "unit_price_usd_100u": 0.528
+    },
+    {
+      "designators": [
+        "U24"
+      ],
+      "qty": 1,
+      "category": "eSIM_Footprint",
+      "comment": "MFF2 eSIM Footprint (DNP default)",
+      "mpn": "MFF2-ESIM-6X5",
+      "manufacturer": "Standard ETSI MFF2",
+      "footprint": "SON-8_5x6mm_P1.27mm",
+      "lcsc_part": "DNP_CARRIER_PROVISIONED",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "cellular_4g",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.0,
+      "unit_price_rmb_100u": 0.0,
+      "notes": "Unpopulated standard MFF2 industrial eSIM footprint connected to FSA2567 Port B.",
+      "unit_price_usd_5u": 0.0,
+      "unit_price_usd_100u": 0.0
+    },
+    {
+      "designators": [
+        "Q1"
+      ],
+      "qty": 1,
+      "category": "MOSFET",
+      "comment": "AOD409 -60V -25A P-MOSFET",
+      "mpn": "AOD409",
+      "manufacturer": "AOS / Slkor",
+      "footprint": "TO-252-2",
+      "lcsc_part": "C211425",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.4,
+      "unit_price_rmb_100u": 0.95,
+      "notes": "Low-Rds(on) reverse-polarity input protection MOSFET with 12V Vgs clamp Zener.",
+      "unit_price_usd_5u": 0.194,
+      "unit_price_usd_100u": 0.132
+    },
+    {
+      "designators": [
+        "RV1"
+      ],
+      "qty": 1,
+      "category": "EMC_Protection",
+      "comment": "07D560K MOV Varistor (45VDC)",
+      "mpn": "07D560K",
+      "manufacturer": "Hongzhi / Ruilon",
+      "footprint": "Varistor_Disc_D7mm_P5mm",
+      "lcsc_part": "C136809",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.45,
+      "unit_price_rmb_100u": 0.25,
+      "notes": "Primary surge energy absorber across DC input / PE earth moat.",
+      "unit_price_usd_5u": 0.062,
+      "unit_price_usd_100u": 0.035
+    },
+    {
+      "designators": [
+        "F1"
+      ],
+      "qty": 1,
+      "category": "EMC_Protection",
+      "comment": "JK60-250 / RXEF250 60V 2.5A PTC Fuse",
+      "mpn": "JK60-250",
+      "manufacturer": "Jinrui / Littelfuse",
+      "footprint": "Fuse_Radial_P5.1mm",
+      "lcsc_part": "VERIFY_60V_PTC_AT_ORDER",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.85,
+      "unit_price_rmb_100u": 0.55,
+      "notes": "60V-rated resettable PTC fuse (2.5A hold exceeds 2.28A worst-case 9V burst; 5.0A trip).",
+      "unit_price_usd_5u": 0.118,
+      "unit_price_usd_100u": 0.076
+    },
+    {
+      "designators": [
+        "D1"
+      ],
+      "qty": 1,
+      "category": "EMC_Protection",
+      "comment": "SMBJ36CA 36V 600W TVS",
+      "mpn": "SMBJ36CA",
+      "manufacturer": "Littelfuse",
+      "footprint": "DO-214AA_SMB",
+      "lcsc_part": "C83326",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.3,
+      "unit_price_rmb_100u": 0.85,
+      "notes": "Bidirectional 600W TVS diode clamping DC input surges to <=58.1V (second-source MDD C114002).",
+      "unit_price_usd_5u": 0.181,
+      "unit_price_usd_100u": 0.118
+    },
+    {
+      "designators": [
+        "D2",
+        "D3"
+      ],
+      "qty": 2,
+      "category": "EMC_Protection",
+      "comment": "SM712-02HTG RS485 TVS",
+      "mpn": "SM712-02HTG",
+      "manufacturer": "Littelfuse",
+      "footprint": "SOT-23",
+      "lcsc_part": "C172881",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "rs485",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.4,
+      "unit_price_rmb_100u": 0.95,
+      "notes": "Asymmetrical -7V/+12V RS485 TVS protection for Ch1 & Ch2.",
+      "unit_price_usd_5u": 0.194,
+      "unit_price_usd_100u": 0.132
+    },
+    {
+      "designators": [
+        "D4"
+      ],
+      "qty": 1,
+      "category": "EMC_Protection",
+      "comment": "PESD2CAN,215 CAN-FD ESD",
+      "mpn": "PESD2CAN,215",
+      "manufacturer": "Nexperia",
+      "footprint": "SOT-23",
+      "lcsc_part": "C83021",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "can_fd",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.1,
+      "unit_price_rmb_100u": 0.75,
+      "notes": "Low-capacitance 23kV ESD protection tailored for 5Mbps CAN-FD.",
+      "unit_price_usd_5u": 0.153,
+      "unit_price_usd_100u": 0.104
+    },
+    {
+      "designators": [
+        "D5",
+        "D6"
+      ],
+      "qty": 2,
+      "category": "EMC_Protection",
+      "comment": "USBLC6-2SC6 USB ESD Array",
+      "mpn": "USBLC6-2SC6",
+      "manufacturer": "STMicroelectronics",
+      "footprint": "SOT-23-6",
+      "lcsc_part": "C8554",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "usb_hub",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.2,
+      "unit_price_rmb_100u": 0.8,
+      "notes": "Low-capacitance USB 2.0 ESD protection for USB-C Console (D5) & USB-A Host (D6).",
+      "unit_price_usd_5u": 0.167,
+      "unit_price_usd_100u": 0.111
+    },
+    {
+      "designators": [
+        "D7",
+        "D8",
+        "D9",
+        "D10"
+      ],
+      "qty": 4,
+      "category": "Diode",
+      "comment": "B5819W 1A 40V Schottky",
+      "mpn": "B5819W",
+      "manufacturer": "JSCJ",
+      "footprint": "SOD-123",
+      "lcsc_part": "C5342817",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.15,
+      "unit_price_rmb_100u": 0.1,
+      "notes": "Flyback / reverse clamping diodes on DO1/DO2 inductive loads & DI1/DI2 LED protection.",
+      "unit_price_usd_5u": 0.021,
+      "unit_price_usd_100u": 0.014
+    },
+    {
+      "designators": [
+        "D11",
+        "D12"
+      ],
+      "qty": 2,
+      "category": "Diode",
+      "comment": "SS34 3A 40V Schottky",
+      "mpn": "SS34",
+      "manufacturer": "MDD",
+      "footprint": "DO-214AC_SMA",
+      "lcsc_part": "C8678",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.25,
+      "unit_price_rmb_100u": 0.16,
+      "notes": "Buck input/output clamp & optional catch-diode safety margin.",
+      "unit_price_usd_5u": 0.035,
+      "unit_price_usd_100u": 0.022
+    },
+    {
+      "designators": [
+        "L1"
+      ],
+      "qty": 1,
+      "category": "Magnetics",
+      "comment": "ACM7060-701-2PL-TL01 CM Choke",
+      "mpn": "ACM7060-701-2PL-TL01",
+      "manufacturer": "TDK",
+      "footprint": "Choke_SMD_7.0x6.0mm",
+      "lcsc_part": "C78246",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 4.2,
+      "unit_price_rmb_100u": 3.1,
+      "notes": "700 ohm @ 100MHz, 4A power-line common-mode choke for EFT/conducted EMI immunity.",
+      "unit_price_usd_5u": 0.583,
+      "unit_price_usd_100u": 0.431
+    },
+    {
+      "designators": [
+        "L2",
+        "L3"
+      ],
+      "qty": 2,
+      "category": "Inductor",
+      "comment": "10uH 4.5A Shielded SMD Inductor",
+      "mpn": "CYA0630-10UH",
+      "manufacturer": "SHOU HAN / XR",
+      "footprint": "L_6.6x7.0mm_0630",
+      "lcsc_part": "C5307622",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.1,
+      "unit_price_rmb_100u": 0.75,
+      "notes": "Shielded alloy inductors for 3.8V/3A (L2) and 5.0V/2.5A (L3) bucks (5.5A Isat).",
+      "unit_price_usd_5u": 0.153,
+      "unit_price_usd_100u": 0.104
+    },
+    {
+      "designators": [
+        "L4"
+      ],
+      "qty": 1,
+      "category": "Inductor",
+      "comment": "4.7uH 3A Shielded SMD Inductor",
+      "mpn": "FXL0420-4R7-M",
+      "manufacturer": "cjiang",
+      "footprint": "L_4.2x4.4mm_0420",
+      "lcsc_part": "C167208",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.65,
+      "unit_price_rmb_100u": 0.45,
+      "notes": "Shielded alloy inductor for SY8089AAAC 3.3V/2A synchronous buck.",
+      "unit_price_usd_5u": 0.09,
+      "unit_price_usd_100u": 0.062
+    },
+    {
+      "designators": [
+        "Y1"
+      ],
+      "qty": 1,
+      "category": "Crystal",
+      "comment": "40MHz 12pF 10ppm Crystal (MCU)",
+      "mpn": "XC32M4-40.000-F12NJDT",
+      "manufacturer": "HCI",
+      "footprint": "Crystal_SMD_3225-4Pin",
+      "lcsc_part": "C2842282",
+      "sheet": "02_mcu_memory",
+      "subsystem": "mcu",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.9,
+      "unit_price_rmb_100u": 0.6,
+      "notes": "\u00b110ppm frequency stability required for ESP32-S31 Wi-Fi 6 / BLE / 802.15.4 RF carrier.",
+      "unit_price_usd_5u": 0.125,
+      "unit_price_usd_100u": 0.083
+    },
+    {
+      "designators": [
+        "Y2"
+      ],
+      "qty": 1,
+      "category": "Crystal",
+      "comment": "25MHz 20pF 10ppm Crystal (ETH PHY)",
+      "mpn": "X322525MSB4SI",
+      "manufacturer": "YXC",
+      "footprint": "Crystal_SMD_3225-4Pin",
+      "lcsc_part": "C13740",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "ethernet",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.85,
+      "unit_price_rmb_100u": 0.55,
+      "notes": "25MHz reference crystal for CH182H RMII PHY (multiplied internally to 50MHz REF_CLK).",
+      "unit_price_usd_5u": 0.118,
+      "unit_price_usd_100u": 0.076
+    },
+    {
+      "designators": [
+        "C_BULK1"
+      ],
+      "qty": 1,
+      "category": "Capacitor_Bulk",
+      "comment": "470uF 10V Low-ESR Al-Polymer SMD",
+      "mpn": "RST470UF10V029",
+      "manufacturer": "KNSCHA",
+      "footprint": "CP_Elec_6.3x7.7mm",
+      "lcsc_part": "C4747954",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.2,
+      "unit_price_rmb_100u": 0.8,
+      "notes": "Primary 470uF bulk reservoir on VBAT_3V8 rail directly adjacent to ML307C VBAT pads.",
+      "unit_price_usd_5u": 0.167,
+      "unit_price_usd_100u": 0.111
+    },
+    {
+      "designators": [
+        "C_BULK2",
+        "C_BULK3",
+        "C_BULK4"
+      ],
+      "qty": 3,
+      "category": "Capacitor_Bulk",
+      "comment": "100uF 10V 1210 X5R MLCC",
+      "mpn": "CL32A107MPVNNNE",
+      "manufacturer": "Samsung",
+      "footprint": "C_1210",
+      "lcsc_part": "C23742",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.95,
+      "unit_price_rmb_100u": 0.65,
+      "notes": "2x on VBAT_3V8 (yielding 670uF total with C_BULK1) + 1x on VBUS_5V0.",
+      "unit_price_usd_5u": 0.132,
+      "unit_price_usd_100u": 0.09
+    },
+    {
+      "designators": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8"
+      ],
+      "qty": 8,
+      "category": "Capacitor",
+      "comment": "22uF 25V 0805 MLCC",
+      "mpn": "CL21A226MAQNNNE",
+      "manufacturer": "Samsung",
+      "footprint": "C_0805",
+      "lcsc_part": "C45783",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.2,
+      "unit_price_rmb_100u": 0.12,
+      "notes": "Buck input/output filtering and 3.3V rail decoupling (use 50V 1206 X7R C_IN on 36V VIN side).",
+      "unit_price_usd_5u": 0.028,
+      "unit_price_usd_100u": 0.017
+    },
+    {
+      "designators": [
+        "C10",
+        "C11",
+        "C12",
+        "C13",
+        "C14",
+        "C15",
+        "C16",
+        "C17",
+        "C18",
+        "C19",
+        "C20",
+        "C21",
+        "C22",
+        "C23",
+        "C24",
+        "C25",
+        "C26",
+        "C27",
+        "C28",
+        "C29",
+        "C30",
+        "C31",
+        "C32",
+        "C33",
+        "C34",
+        "C35",
+        "C36",
+        "C37",
+        "C38",
+        "C39"
+      ],
+      "qty": 30,
+      "category": "Capacitor",
+      "comment": "100nF 50V 0603 X7R MLCC",
+      "mpn": "CC0603KRX7R9BB104",
+      "manufacturer": "Yageo",
+      "footprint": "C_0603",
+      "lcsc_part": "C14663",
+      "sheet": "02_mcu_memory",
+      "subsystem": "decoupling",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.04,
+      "unit_price_rmb_100u": 0.02,
+      "notes": "Local decoupling across all active ICs, SP3232EEN charge pump, RC filters, and Reload debounce.",
+      "unit_price_usd_5u": 0.006,
+      "unit_price_usd_100u": 0.003
+    },
+    {
+      "designators": [
+        "R_SHUNT1",
+        "R_SHUNT2"
+      ],
+      "qty": 2,
+      "category": "Resistor_Precision",
+      "comment": "120R 0.1% 0603 Thin-Film Shunt (4-20mA)",
+      "mpn": "RT0603BRD07120RL",
+      "manufacturer": "Yageo",
+      "footprint": "R_0603",
+      "lcsc_part": "VERIFY_0P1PCT_SHUNT_AT_ORDER",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.45,
+      "unit_price_rmb_100u": 0.25,
+      "notes": "Precision \u00b10.1% 25ppm/C 120-ohm shunt converting 4-20mA to 0.480V-2.400V for ADS1115 (alt Panasonic ERA3AEB121V).",
+      "unit_price_usd_5u": 0.062,
+      "unit_price_usd_100u": 0.035
+    },
+    {
+      "designators": [
+        "R_TERM1",
+        "R_TERM2",
+        "R_TERM3"
+      ],
+      "qty": 3,
+      "category": "Resistor",
+      "comment": "120R 1% 0603 Bus Termination",
+      "mpn": "0603WAF1200T5E",
+      "manufacturer": "UNI-ROYAL",
+      "footprint": "R_0603",
+      "lcsc_part": "C22962",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "field_bus",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.03,
+      "unit_price_rmb_100u": 0.01,
+      "notes": "Switchable 120-ohm termination resistors for RS485-1, RS485-2, and CAN-FD via DIP/jumper.",
+      "unit_price_usd_5u": 0.004,
+      "unit_price_usd_100u": 0.001
+    },
+    {
+      "designators": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8",
+        "R9",
+        "R10",
+        "R11",
+        "R12",
+        "R13",
+        "R14",
+        "R15",
+        "R16",
+        "R17",
+        "R18",
+        "R19",
+        "R20"
+      ],
+      "qty": 20,
+      "category": "Resistor",
+      "comment": "10k 1% 0603 Pull-up/Pull-down Array",
+      "mpn": "0603WAF1002T5E",
+      "manufacturer": "UNI-ROYAL",
+      "footprint": "R_0603",
+      "lcsc_part": "C25804",
+      "sheet": "02_mcu_memory",
+      "subsystem": "bias_pull",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.02,
+      "unit_price_rmb_100u": 0.01,
+      "notes": "Safe-boot pull-downs (DO1/2, RS485 DE, USB_HOST_EN, SIM_SEL) and pull-ups (CHIP_PU, DI1/2, SDMMC, Reload).",
+      "unit_price_usd_5u": 0.003,
+      "unit_price_usd_100u": 0.001
+    },
+    {
+      "designators": [
+        "R21",
+        "R22",
+        "R23",
+        "R24"
+      ],
+      "qty": 4,
+      "category": "Resistor",
+      "comment": "4.7k 1% 0603 (I2C & SMI Pull-ups)",
+      "mpn": "0603WAF4701T5E",
+      "manufacturer": "UNI-ROYAL",
+      "footprint": "R_0603",
+      "lcsc_part": "C23162",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "i2c_bus",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.02,
+      "unit_price_rmb_100u": 0.01,
+      "notes": "I2C0 SDA/SCL pull-ups and USB-C CC / bias networks.",
+      "unit_price_usd_5u": 0.003,
+      "unit_price_usd_100u": 0.001
+    },
+    {
+      "designators": [
+        "R25",
+        "R26",
+        "R27",
+        "R28",
+        "R29",
+        "R30"
+      ],
+      "qty": 6,
+      "category": "Resistor",
+      "comment": "1k 1% 0603 (LED & Current Limit)",
+      "mpn": "0603WAF1001T5E",
+      "manufacturer": "UNI-ROYAL",
+      "footprint": "R_0603",
+      "lcsc_part": "C21190",
+      "sheet": "02_mcu_memory",
+      "subsystem": "local_ui",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.02,
+      "unit_price_rmb_100u": 0.01,
+      "notes": "Series resistors for 4x status LEDs and transistor base drives.",
+      "unit_price_usd_5u": 0.003,
+      "unit_price_usd_100u": 0.001
+    },
+    {
+      "designators": [
+        "LED_PWR",
+        "LED_1",
+        "LED_2",
+        "LED_3"
+      ],
+      "qty": 4,
+      "category": "LED",
+      "comment": "0603 Status LED (PWR/NET/CLOUD/FAULT)",
+      "mpn": "19-217/GHC-YR1S2/3T",
+      "manufacturer": "Everlight",
+      "footprint": "LED_0603",
+      "lcsc_part": "C72043",
+      "sheet": "02_mcu_memory",
+      "subsystem": "local_ui",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.12,
+      "unit_price_rmb_100u": 0.08,
+      "notes": "Paired with 2.0mm right-angle light-pipe array to South panel (Green PWR/LED1, Blue LED2, Amber/Red LED3).",
+      "unit_price_usd_5u": 0.017,
+      "unit_price_usd_100u": 0.011
+    },
+    {
+      "designators": [
+        "J_ETH"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "HR911105A Shielded RJ45 w/ Magnetics",
+      "mpn": "HR911105A",
+      "manufacturer": "HanRun",
+      "footprint": "RJ45_HanRun_HR911105A",
+      "lcsc_part": "C12074",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "ethernet",
+      "has_rf": false,
+      "unit_price_rmb_5u": 5.8,
+      "unit_price_rmb_100u": 4.2,
+      "notes": "10/100Base-T RJ45 with integrated isolation transformer and dual status LEDs.",
+      "unit_price_usd_5u": 0.806,
+      "unit_price_usd_100u": 0.583
+    },
+    {
+      "designators": [
+        "J_PWR"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "3.81mm 3P Flanged Green Power Header + Plug",
+      "mpn": "15EDGRC-3.81-03P-14-00A(H)",
+      "manufacturer": "Degson / Kefa",
+      "footprint": "TerminalBlock_3.81mm_3P_Flanged_RA",
+      "lcsc_part": "C507006",
+      "sheet": "01_power_emc",
+      "subsystem": "power",
+      "has_rf": false,
+      "unit_price_rmb_5u": 3.5,
+      "unit_price_rmb_100u": 2.4,
+      "notes": "Includes mating screw-flanged plug (+ / - / PE); Kefa alt C441183.",
+      "unit_price_usd_5u": 0.486,
+      "unit_price_usd_100u": 0.333
+    },
+    {
+      "designators": [
+        "J_IO",
+        "J_BUS"
+      ],
+      "qty": 2,
+      "category": "Connector",
+      "comment": "3.81mm 2x4P (8P) Dual-Row Pluggable Header + Spring Plug",
+      "mpn": "KF2EDGRH-3.81-2*4P",
+      "manufacturer": "Cixi Kefa Elec",
+      "footprint": "TerminalBlock_3.81mm_2x4P_RA_SMT",
+      "lcsc_part": "C56272175",
+      "sheet": "04_industrial_io_bus",
+      "subsystem": "industrial_io",
+      "has_rf": false,
+      "unit_price_rmb_5u": 6.2,
+      "unit_price_rmb_100u": 4.5,
+      "notes": "Price includes board header + mating spring-cage plug. Specify SMT gull-wing pins in production to keep B.Cu clear for J_SIM/J_TF.",
+      "unit_price_usd_5u": 0.861,
+      "unit_price_usd_100u": 0.625
+    },
+    {
+      "designators": [
+        "J_MPCIE"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "52-Pin Mini-PCIe Connector (H=8.0mm)",
+      "mpn": "PCIE-52P80H",
+      "manufacturer": "Xunpu",
+      "footprint": "MiniPCIe_52P_H8.0mm",
+      "lcsc_part": "C2982553",
+      "sheet": "05_minipcie_rtc_wdt",
+      "subsystem": "minipcie",
+      "has_rf": false,
+      "unit_price_rmb_5u": 4.8,
+      "unit_price_rmb_100u": 3.4,
+      "notes": "8.0mm standoff height clears MCU/memory underneath; 5.6mm alt C920235.",
+      "unit_price_usd_5u": 0.667,
+      "unit_price_usd_100u": 0.472
+    },
+    {
+      "designators": [
+        "J_USBC"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "TYPE-C-31-M-12 16-Pin USB-C",
+      "mpn": "TYPE-C-31-M-12",
+      "manufacturer": "HRO",
+      "footprint": "USB_C_Receptacle_16P",
+      "lcsc_part": "C165948",
+      "sheet": "02_mcu_memory",
+      "subsystem": "console_usb",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.1,
+      "unit_price_rmb_100u": 0.75,
+      "notes": "Debug console & auto-flash port on South edge.",
+      "unit_price_usd_5u": 0.153,
+      "unit_price_usd_100u": 0.104
+    },
+    {
+      "designators": [
+        "J_USBA"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "USB-A Host Receptacle (90-deg Vertical-Slot)",
+      "mpn": "USB-A-F-90V",
+      "manufacturer": "XKB / Adam Tech",
+      "footprint": "USB_A_VerticalSlot_RA_6.8mm",
+      "lcsc_part": "C10738",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "usb_hub",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.2,
+      "unit_price_rmb_100u": 0.8,
+      "notes": "Vertical-slot right-angle USB-A (6.8mm wide x 14.5mm tall) preserves >=2.0mm front-panel sheet-metal webs (C10738 standard horizontal ref; verify vertical-slot 6.8mm footprint at order).",
+      "unit_price_usd_5u": 0.167,
+      "unit_price_usd_100u": 0.111
+    },
+    {
+      "designators": [
+        "J_SIM"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "Nano-SIM Push-Push 6+1P SMD Slot (Bottom)",
+      "mpn": "NANO-SIM-6P-H1.37",
+      "manufacturer": "Xunpu / Shou Han",
+      "footprint": "SIM_Nano_PushPush_12.6x14.5mm",
+      "lcsc_part": "C2819830",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "cellular_4g",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.8,
+      "unit_price_rmb_100u": 1.25,
+      "notes": "Bottom-mounted push-push Nano-SIM socket with card-detect switch.",
+      "unit_price_usd_5u": 0.25,
+      "unit_price_usd_100u": 0.174
+    },
+    {
+      "designators": [
+        "J_TF"
+      ],
+      "qty": 1,
+      "category": "Connector",
+      "comment": "TF-01A MicroSD Push-Push Slot (Bottom)",
+      "mpn": "TF-01A",
+      "manufacturer": "HRO",
+      "footprint": "MicroSD_HRO_TF-01A",
+      "lcsc_part": "C91145",
+      "sheet": "02_mcu_memory",
+      "subsystem": "storage_sdmmc",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.6,
+      "unit_price_rmb_100u": 1.1,
+      "notes": "Bottom-mounted push-push MicroSD/TF socket (SDMMC 1/4-bit, up to 64GB).",
+      "unit_price_usd_5u": 0.222,
+      "unit_price_usd_100u": 0.153
+    },
+    {
+      "designators": [
+        "J_SMA1",
+        "J_SMA2",
+        "J_SMA4"
+      ],
+      "qty": 3,
+      "category": "Connector_RF",
+      "comment": "KH-SMA-K513-G Edge-Mount SMA Female (1.6mm)",
+      "mpn": "KH-SMA-K513-G",
+      "manufacturer": "Kinghelm",
+      "footprint": "SMA_EdgeMount_1.6mm",
+      "lcsc_part": "C411575",
+      "sheet": "03_eth_usb_4g",
+      "subsystem": "rf_antennas",
+      "has_rf": true,
+      "unit_price_rmb_5u": 3.1,
+      "unit_price_rmb_100u": 2.2,
+      "notes": "3 populated (4G, GNSS/EXT, WiFi/BT) + 1 DNP spare knockout footprint J_SMA3 (AUX/MIMO). Alt Lian Xin C7498154.",
+      "unit_price_usd_5u": 0.431,
+      "unit_price_usd_100u": 0.306
+    },
+    {
+      "designators": [
+        "BT1"
+      ],
+      "qty": 1,
+      "category": "Battery_Holder",
+      "comment": "MY-1220-03 CR1220 SMT Coin Cell Holder",
+      "mpn": "MY-1220-03",
+      "manufacturer": "Myoung",
+      "footprint": "BatteryHolder_CR1220_SMD",
+      "lcsc_part": "C964818",
+      "sheet": "05_minipcie_rtc_wdt",
+      "subsystem": "rtc_wdt",
+      "has_rf": false,
+      "unit_price_rmb_5u": 1.2,
+      "unit_price_rmb_100u": 0.8,
+      "notes": "Holds CR1220 3V lithium coin cell for RX8025T RTC backup (ship cell separately per air-freight rules).",
+      "unit_price_usd_5u": 0.167,
+      "unit_price_usd_100u": 0.111
+    },
+    {
+      "designators": [
+        "SW_RELOAD"
+      ],
+      "qty": 1,
+      "category": "Switch",
+      "comment": "TS-1187A Right-Angle Tactile Switch",
+      "mpn": "TS-1187A-B-A-B",
+      "manufacturer": "XKB",
+      "footprint": "SW_Tactile_RA_TS1187A",
+      "lcsc_part": "C119825",
+      "sheet": "02_mcu_memory",
+      "subsystem": "local_ui",
+      "has_rf": false,
+      "unit_price_rmb_5u": 0.45,
+      "unit_price_rmb_100u": 0.25,
+      "notes": "Recessed South-edge Reload / programmable user button (alt TS-1088 C2913251).",
+      "unit_price_usd_5u": 0.062,
+      "unit_price_usd_100u": 0.035
+    }
+  ],
+  "bom_cost_summary": {
+    "exchange_rate_rmb_per_usd": 7.2,
+    "electronic_bom_subtotal_5u_rmb": 185.62,
+    "electronic_bom_subtotal_5u_usd": 25.78,
+    "electronic_bom_subtotal_100u_rmb": 135.93,
+    "electronic_bom_subtotal_100u_usd": 18.88,
+    "pcb_4l_enig_and_smt_per_unit_5u_rmb": 95.0,
+    "pcb_4l_enig_and_smt_per_unit_100u_rmb": 28.0,
+    "enclosure_din_rail_and_fasteners_5u_rmb": 65.0,
+    "enclosure_din_rail_and_fasteners_100u_rmb": 26.0,
+    "total_assembled_unit_cost_5u_rmb": 345.62,
+    "total_assembled_unit_cost_5u_usd": 48.0,
+    "total_assembled_unit_cost_100u_rmb": 189.93,
+    "total_assembled_unit_cost_100u_usd": 26.38,
+    "notes": "5-unit prototype includes 3D-printed PETG/ASA or short-run sheet-metal enclosure + 4L ENIG JLCPCB SMT setup amortization; 100-unit pilot uses powder-coated 1.2mm 5052-H32 aluminum sheet metal + laser etching. Excludes optional Mini-PCIe organ daughterboard and external SMA whip antennas (~18 RMB/set)."
+  }
+}
