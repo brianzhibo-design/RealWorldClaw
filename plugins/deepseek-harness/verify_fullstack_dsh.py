@@ -1041,15 +1041,31 @@ try {
   assert.equal(ordApproved.json.order.audit_chain_valid, true);
   assert.ok(!ordApproved.text.includes(spendTok), 'Spend approval token must never be echoed');
 
-  // 15) Multi-Machine Physical Truth Discovery & 2D Gerber PCB SVG (operations scope)
+  // 15) Multi-Machine Physical Truth Discovery & 2D Gerber/Layout SVG (operations scope)
   assert.equal((await reqJson('GET', '/rwc/physical-artifacts', { role: 'viewer' })).status, 403);
   const physCat = await reqJson('GET', '/rwc/physical-artifacts', { role: 'operator' });
   assert.equal(physCat.status, 200, physCat.text);
-  assert.ok(Array.isArray(physCat.json.artifacts) && physCat.json.artifacts.length >= 11, `Expected >= 11 STLs, got ${physCat.json.artifacts.length}`);
+  assert.ok(Array.isArray(physCat.json.artifacts) && physCat.json.artifacts.length >= 15, `Expected >= 15 STLs, got ${physCat.json.artifacts.length}`);
   for (const art of physCat.json.artifacts) {
-    assert.ok(['node-0', 'fab-0', 'filament-0', 'mill-0', 'organs'].includes(art.machine_group), `Unexpected machine_group: ${art.machine_group}`);
+    assert.ok(['node-0', 'node-1', 'fab-0', 'filament-0', 'mill-0', 'organs'].includes(art.machine_group), `Unexpected machine_group: ${art.machine_group}`);
+  }
+  const node1Arts = physCat.json.artifacts.filter(a => a.machine_group === 'node-1');
+  assert.deepEqual(
+    node1Arts.map(a => a.artifact_id).sort(),
+    ['node1_chassis_base', 'node1_din_rail_clip', 'node1_minipcie_carrier_mock', 'node1_top_cover']
+  );
+  for (const n1Art of node1Arts) {
+    const n1StlResp = await fetch(`${baseUrl}/rwc/physical-artifacts/stl?id=${encodeURIComponent(n1Art.artifact_id)}`, {
+      headers: { 'x-test-role': 'operator' },
+    });
+    assert.equal(n1StlResp.status, 200);
+    assert.equal(n1StlResp.headers.get('content-type'), 'model/stl');
+    const n1Buf = Buffer.from(await n1StlResp.arrayBuffer());
+    assert.ok(n1Buf.byteLength > 84);
+    assert.equal(createHash('sha256').update(n1Buf).digest('hex'), n1Art.sha256);
   }
   assert.ok(Array.isArray(physCat.json.pcb_boards) && physCat.json.pcb_boards.some(b => b.id === 'node0'));
+  assert.ok(physCat.json.pcb_boards.some(b => b.id === 'node1' && Array.isArray(b.views) && b.views.length === 3));
 
   assert.equal((await reqJson('GET', '/rwc/fab/pcb-svg?board=node0&side=top', { role: 'viewer' })).status, 403);
   const pcbTopResp = await fetch(`${baseUrl}/rwc/fab/pcb-svg?board=node0&side=top`, { headers: { 'x-test-role': 'operator' } });
@@ -1057,6 +1073,16 @@ try {
   assert.match(pcbTopResp.headers.get('content-type') || '', /image\/svg\+xml/i);
   assert.equal(pcbTopResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
   assert.ok((await pcbTopResp.text()).includes('<svg'));
+
+  assert.equal((await reqJson('GET', '/rwc/fab/pcb-svg?board=node1&side=../etc/passwd', { role: 'owner' })).status, 400);
+  assert.equal((await reqJson('GET', '/rwc/fab/pcb-svg?board=../etc/passwd&side=top', { role: 'owner' })).status, 400);
+  for (const n1Side of ['floorplan', 'front_panel', 'rear_panel']) {
+    const n1SvgResp = await fetch(`${baseUrl}/rwc/fab/pcb-svg?board=node1&side=${n1Side}`, { headers: { 'x-test-role': 'operator' } });
+    assert.equal(n1SvgResp.status, 200);
+    assert.match(n1SvgResp.headers.get('content-type') || '', /image\/svg\+xml/i);
+    assert.equal(n1SvgResp.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+    assert.ok((await n1SvgResp.text()).includes('<svg'));
+  }
 
   const pcbFilResp = await reqJson('GET', '/rwc/fab/pcb-svg?board=filament0&side=top', { role: 'owner' });
   assert.ok(pcbFilResp.status === 404 || pcbFilResp.status === 200);

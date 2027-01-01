@@ -510,6 +510,65 @@ try {
   assert.equal(parsedFromHttp.triangleCount, node0Meta.triangle_count);
   assert.equal(parsedFromHttp.boundsMm.x, 64);
 
+  // RWC Industrial Node-1 3D STL catalog + binary fetch + parse verification
+  const expectedNode1Stls = [
+    ["node1_chassis_base", "Node-1 工业导轨底座", "node1_chassis_base.stl"],
+    ["node1_top_cover", "Node-1 喷塑金属上盖", "node1_top_cover.stl"],
+    ["node1_din_rail_clip", "Node-1 35mm DIN 导轨卡扣", "node1_din_rail_clip.stl"],
+    ["node1_minipcie_carrier_mock", "Node-1 Mini-PCIe 器官子板装配体", "node1_minipcie_carrier_mock.stl"],
+  ];
+  for (const [n1Id, n1Zh, n1File] of expectedNode1Stls) {
+    const n1Meta = catalog.artifacts.find(a => a.artifact_id === n1Id);
+    assert.ok(n1Meta, `${n1Id} must be present in /rwc/physical-artifacts`);
+    assert.equal(n1Meta.machine_group, "node-1");
+    assert.equal(n1Meta.display_name_zh, n1Zh);
+    assert.equal(n1Meta.filename, n1File);
+    assert.equal(n1Meta.watertight, true);
+    assert.match(n1Meta.sha256, /^[0-9a-f]{64}$/);
+    const rawN1 = await invokeRoute(`/rwc/physical-artifacts/stl?id=${encodeURIComponent(n1Id)}`, "GET", "operator");
+    assert.equal(rawN1.statusCode, 200);
+    assert.equal(rawN1.headers["content-type"], "model/stl");
+    assert.equal(createHash("sha256").update(rawN1.buf).digest("hex"), n1Meta.sha256);
+    const parsedN1 = api.parseStl(rawN1.buf);
+    assert.equal(parsedN1.format, "binary");
+    assert.equal(parsedN1.triangleCount, n1Meta.triangle_count);
+    assert.ok(parsedN1.boundsMm.x > 0 && parsedN1.boundsMm.y > 0 && parsedN1.boundsMm.z > 0);
+  }
+  assert.equal((await invokeRoute("/rwc/physical-artifacts/stl?id=node1_chassis_base/../../etc/passwd", "GET", "owner")).statusCode, 400);
+
+  // RWC Industrial Node-1 2D Board / Panel SVG views + path traversal rejection
+  assert.ok(Array.isArray(catalog.pcb_boards));
+  const node1Board = catalog.pcb_boards.find(b => b.id === "node1");
+  assert.ok(node1Board, "node1 must be present in pcb_boards");
+  assert.equal(node1Board.machine_group, "node-1");
+  assert.deepEqual(
+    node1Board.views.map(v => v.id),
+    ["floorplan", "front_panel", "rear_panel"]
+  );
+  assert.equal((await invokeRoute("/rwc/fab/pcb-svg?board=node1&side=floorplan", "GET", "viewer")).statusCode, 403);
+  assert.equal((await invokeRoute("/rwc/fab/pcb-svg?board=../etc/passwd&side=top", "GET", "owner")).statusCode, 400);
+  assert.equal((await invokeRoute("/rwc/fab/pcb-svg?board=node1&side=../etc/passwd", "GET", "owner")).statusCode, 400);
+  assert.equal((await invokeRoute("/rwc/fab/pcb-svg?board=node1&side=../../README.md", "GET", "owner")).statusCode, 400);
+  for (const [viewId, expectedFile] of [
+    ["floorplan", "node1_floorplan.svg"],
+    ["front_panel", "front_panel_cutouts.svg"],
+    ["rear_panel", "rear_panel_cutouts.svg"],
+  ]) {
+    const svgRes = await invokeRoute(`/rwc/fab/pcb-svg?board=node1&side=${viewId}`, "GET", "operator");
+    assert.equal(svgRes.statusCode, 200);
+    assert.match(svgRes.headers["content-type"], /image\/svg\+xml/i);
+    assert.equal(svgRes.headers["content-security-policy"], "default-src 'none'; sandbox");
+    assert.ok(svgRes.buf.toString("utf8").includes("<svg"));
+    const jsonRes = await invokeRoute(`/rwc/fab/pcb-svg?board=node1&side=${viewId}&format=json`, "GET", "operator");
+    assert.equal(jsonRes.statusCode, 200);
+    const metaJson = JSON.parse(jsonRes.buf.toString("utf8"));
+    assert.equal(metaJson.ok, true);
+    assert.equal(metaJson.board, "node1");
+    assert.equal(metaJson.side, viewId);
+    assert.equal(metaJson.filename, expectedFile);
+    assert.equal(metaJson.sha256, svgRes.headers["x-rwc-sha256"]);
+  }
+
   // Assembly route fails closed (403) for non-owner, and returns live Node-0 assembly plan for owner
   assert.equal((await invokeRoute("/rwc/router/assembly", "POST", "operator", { preset: "node0_full_kit" })).statusCode, 403);
   assert.equal((await invokeRoute("/rwc/router/assembly", "POST", "viewer", { preset: "node0_full_kit" })).statusCode, 403);

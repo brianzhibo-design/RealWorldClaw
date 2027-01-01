@@ -550,10 +550,83 @@ const AUTO_DISCOVERED_STL_SPECS = Object.freeze({
   }),
 })
 
+const STATIC_STL_ARTIFACT_SPECS = Object.freeze({
+  node1_chassis_base: Object.freeze({
+    machine_group: 'node-1',
+    stlRel: 'hardware/node-1/cad/stl/node1_chassis_base.stl',
+    filename: 'node1_chassis_base.stl',
+    display_name: 'Node-1 DIN Chassis Base',
+    display_name_zh: 'Node-1 工业导轨底座',
+    node_id: 'RWC-NODE-1',
+  }),
+  node1_top_cover: Object.freeze({
+    machine_group: 'node-1',
+    stlRel: 'hardware/node-1/cad/stl/node1_top_cover.stl',
+    filename: 'node1_top_cover.stl',
+    display_name: 'Node-1 Powder-Coat Top Cover',
+    display_name_zh: 'Node-1 喷塑金属上盖',
+    node_id: 'RWC-NODE-1',
+  }),
+  node1_din_rail_clip: Object.freeze({
+    machine_group: 'node-1',
+    stlRel: 'hardware/node-1/cad/stl/node1_din_rail_clip.stl',
+    filename: 'node1_din_rail_clip.stl',
+    display_name: 'Node-1 35mm DIN Rail Clip',
+    display_name_zh: 'Node-1 35mm DIN 导轨卡扣',
+    node_id: 'RWC-NODE-1',
+  }),
+  node1_minipcie_carrier_mock: Object.freeze({
+    machine_group: 'node-1',
+    stlRel: 'hardware/node-1/cad/stl/node1_minipcie_carrier_mock.stl',
+    filename: 'node1_minipcie_carrier_mock.stl',
+    display_name: 'Node-1 Mini-PCIe Organ Carrier',
+    display_name_zh: 'Node-1 Mini-PCIe 器官子板装配体',
+    node_id: 'RWC-NODE-1',
+  }),
+})
+
+const NODE1_2D_VIEW_SPECS = Object.freeze({
+  floorplan: Object.freeze({
+    id: 'floorplan',
+    svgRel: 'hardware/node-1/eda/node1_floorplan.svg',
+    filename: 'node1_floorplan.svg',
+    label: 'Node-1 4L Floorplan',
+    label_zh: 'Node-1 4L 平面布局图',
+    kind: 'pcb_floorplan',
+    board_mm: Object.freeze({ width: 100, height: 76, layers: 4, thickness_mm: 1.6, stackup: 'JLC04161H-7628' }),
+    subtitle: '1:1 4L PCB Floorplan · EMC Zones & Keepouts (Rev A Pre-Route)',
+    subtitle_zh: '1:1 4L PCB 平面布局 · EMC 分区与禁布区 (Rev A 待布线)',
+  }),
+  front_panel: Object.freeze({
+    id: 'front_panel',
+    svgRel: 'hardware/node-1/cad/drawings/front_panel_cutouts.svg',
+    filename: 'front_panel_cutouts.svg',
+    label: 'Node-1 North Industrial Panel',
+    label_zh: 'Node-1 北侧工业端子面板',
+    kind: 'panel_cutout',
+    board_mm: Object.freeze({ width: 106, height: 30, layers: 1, thickness_mm: 1.2, tolerance: 'ISO 2768-mK' }),
+    subtitle: '1:1 North Field Terminal Panel Cutouts · ISO 2768-mK (±0.10mm)',
+    subtitle_zh: '1:1 北侧工业端子面板开孔图 · ISO 2768-mK (±0.10mm)',
+  }),
+  rear_panel: Object.freeze({
+    id: 'rear_panel',
+    svgRel: 'hardware/node-1/cad/drawings/rear_panel_cutouts.svg',
+    filename: 'rear_panel_cutouts.svg',
+    label: 'Node-1 South RF & Debug Panel',
+    label_zh: 'Node-1 南侧射频调试面板',
+    kind: 'panel_cutout',
+    board_mm: Object.freeze({ width: 106, height: 30, layers: 1, thickness_mm: 1.2, tolerance: 'ISO 2768-mK' }),
+    subtitle: '1:1 South RF & Debug Panel Cutouts · ISO 2768-mK (±0.10mm)',
+    subtitle_zh: '1:1 南侧射频调试面板开孔图 · ISO 2768-mK (±0.10mm)',
+  }),
+})
+const NODE1_2D_VIEW_IDS = Object.freeze(Object.keys(NODE1_2D_VIEW_SPECS))
+
 const PHYSICAL_ARTIFACT_IDS = Object.freeze([
   'node0_enclosure',
   'dovetail_block',
   ...Object.keys(AUTO_DISCOVERED_STL_SPECS),
+  ...Object.keys(STATIC_STL_ARTIFACT_SPECS),
 ])
 const PHYSICAL_ARTIFACT_ALLOWLIST = new Set(PHYSICAL_ARTIFACT_IDS)
 const SAFE_DYNAMIC_ARTIFACT_ID_RE = /^[a-z0-9][a-z0-9_-]{1,63}$/
@@ -5217,6 +5290,38 @@ export function apply(ctx, config = {}) {
           label: 'Node-0 Mainboard',
           label_zh: 'Node-0 主板',
           svg_url: RWC_FAB_PCB_SVG_PATH,
+          default_side: 'top',
+          kind: 'gerber_2d',
+          views: [
+            { id: 'top', label: 'Top (F.Cu)', label_zh: '顶层 Top (F.Cu)' },
+            { id: 'bottom', label: 'Bottom (B.Cu)', label_zh: '底层 Bottom (B.Cu)' },
+          ],
+        })
+      }
+      const node1Views = []
+      for (const viewId of NODE1_2D_VIEW_IDS) {
+        const spec = NODE1_2D_VIEW_SPECS[viewId]
+        const resolved = resolveHardwareScript(config, spec.svgRel)
+        if (resolved) {
+          node1Views.push({
+            id: spec.id,
+            label: spec.label,
+            label_zh: spec.label_zh,
+            filename: spec.filename,
+            kind: spec.kind,
+          })
+        }
+      }
+      if (node1Views.length > 0) {
+        boards.push({
+          id: 'node1',
+          machine_group: 'node-1',
+          label: 'RWC Industrial Node-1',
+          label_zh: 'Node-1 工业节点',
+          svg_url: RWC_FAB_PCB_SVG_PATH,
+          default_side: node1Views[0].id,
+          kind: 'layout_drawing',
+          views: node1Views,
         })
       }
       const filament0PcbScript = resolveHardwareScript(config, FILAMENT0_PCB_COMPILER_REL)
@@ -5227,12 +5332,73 @@ export function apply(ctx, config = {}) {
           label: 'Filament-0 24V Mainboard',
           label_zh: 'Filament-0 24V 主板',
           svg_url: RWC_FAB_PCB_SVG_PATH,
+          default_side: 'top',
+          kind: 'gerber_2d',
+          views: [
+            { id: 'top', label: 'Top (F.Cu)', label_zh: '顶层 Top (F.Cu)' },
+            { id: 'bottom', label: 'Bottom (B.Cu)', label_zh: '底层 Bottom (B.Cu)' },
+          ],
         })
       }
       return boards
     }
 
     function resolveCompiledPcbSvg(board, side, forceRefresh = false) {
+      if (board === 'node1') {
+        if (!Object.prototype.hasOwnProperty.call(NODE1_2D_VIEW_SPECS, side)) return null
+        const spec = NODE1_2D_VIEW_SPECS[side]
+        const svgPath = resolveHardwareScript(config, spec.svgRel)
+        if (!svgPath) return { unavailable: true }
+        let lst
+        try {
+          lst = lstatSync(svgPath)
+        } catch {
+          return { compileError: true }
+        }
+        if (lst.isSymbolicLink() || !lst.isFile() || lst.size === 0 || lst.size > MAX_ASSET_BYTES) {
+          return { compileError: true }
+        }
+        const cacheKey = `node1:${side}:${lst.mtimeMs}:${lst.size}`
+        const cached = pcbSvgCache.get(`node1:${side}`)
+        if (!forceRefresh && cached && cached.cacheKey === cacheKey) {
+          return cached.entry
+        }
+        let bytes
+        try {
+          bytes = readFileSync(svgPath)
+        } catch {
+          return { compileError: true }
+        }
+        if (!bytes.toString('utf8', 0, Math.min(bytes.byteLength, 512)).includes('<svg')) {
+          return { compileError: true }
+        }
+        const sha256 = createHash('sha256').update(bytes).digest('hex')
+        const entry = {
+          bytes,
+          sha256,
+          filename: spec.filename,
+          board: 'node1',
+          side: spec.id,
+          label: 'RWC Industrial Node-1',
+          label_zh: 'Node-1 工业节点',
+          view_label: spec.label,
+          view_label_zh: spec.label_zh,
+          kind: spec.kind,
+          subtitle: spec.subtitle,
+          subtitle_zh: spec.subtitle_zh,
+          report: {
+            node_id: 'RWC-NODE-1',
+            revision: 'Rev A',
+            source: spec.svgRel,
+            kind: spec.kind,
+            board_mm: { ...spec.board_mm },
+            dfm: null,
+          },
+        }
+        pcbSvgCache.set(`node1:${side}`, { cacheKey, entry })
+        return entry
+      }
+
       let compiler = ''
       let label = ''
       let labelZh = ''
@@ -5579,6 +5745,70 @@ export function apply(ctx, config = {}) {
         return populated && populated.cacheKey === batchCacheKey ? populated : null
       }
 
+      if (Object.prototype.hasOwnProperty.call(STATIC_STL_ARTIFACT_SPECS, artifactId)) {
+        const spec = STATIC_STL_ARTIFACT_SPECS[artifactId]
+        const srcStl = resolveHardwareScript(config, spec.stlRel)
+        if (!srcStl) return null
+        let lst
+        try {
+          lst = lstatSync(srcStl)
+        } catch {
+          return null
+        }
+        if (lst.isSymbolicLink() || !lst.isFile() || lst.size < 84 || lst.size > MAX_PHYSICAL_STL_BYTES) {
+          return null
+        }
+        const cacheKey = `static:${artifactId}:${lst.mtimeMs}:${lst.size}`
+        const cached = physicalArtifactCache.get(artifactId)
+        if (cached && cached.cacheKey === cacheKey) return cached
+
+        let bytes
+        try {
+          bytes = readFileSync(srcStl)
+        } catch {
+          return null
+        }
+        const meta = inspectBinaryStlMetadata(bytes)
+        if (!meta) return null
+
+        const generatedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+        const entry = {
+          cacheKey,
+          bytes,
+          metadata: {
+            schema: 'rwap.physical_artifact.v1',
+            artifact_id: artifactId,
+            machine_group: spec.machine_group,
+            display_name: spec.display_name,
+            display_name_zh: spec.display_name_zh,
+            representation_class: 'physical_truth',
+            is_non_physical_metaphor: false,
+            truth_layer: 'stl_3d_cad',
+            verification_state: 'DESIGN_CAD',
+            sha256: meta.sha256,
+            bounds_mm: meta.bounds_mm,
+            triangle_count: meta.triangle_count,
+            vertex_count: meta.triangle_count * 3,
+            watertight: true,
+            bytes: meta.bytes,
+            filename: spec.filename,
+            content_type: 'model/stl',
+            stl_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(artifactId)}`,
+            download_url: `${RWC_PHYSICAL_ARTIFACT_STL_PATH}?id=${encodeURIComponent(artifactId)}`,
+            provenance: {
+              source: spec.stlRel,
+              generated_at: generatedAt,
+              node_id: spec.node_id,
+              calibration_applied: false,
+              work_order_id: null,
+              metrology_evidence_sha256: null,
+            },
+          },
+        }
+        physicalArtifactCache.set(artifactId, entry)
+        return entry
+      }
+
       return null
     }
 
@@ -5638,24 +5868,31 @@ export function apply(ctx, config = {}) {
             }
             const parsedUrl = new URL(req.url ?? RWC_FAB_PCB_SVG_PATH, 'http://localhost')
             const board = (parsedUrl.searchParams.get('board') || 'node0').trim().toLowerCase()
-            const side = (parsedUrl.searchParams.get('side') || 'top').trim().toLowerCase()
+            const rawSide = parsedUrl.searchParams.get('side')
+            const defaultSide = board === 'node1' ? 'floorplan' : 'top'
+            const side = rawSide === null || rawSide.trim() === '' ? defaultSide : rawSide.trim().toLowerCase()
             const format = (parsedUrl.searchParams.get('format') || 'svg').trim().toLowerCase()
             const refresh = parsedUrl.searchParams.get('refresh') === '1'
-            if (board !== 'node0' && board !== 'filament0') {
-              sendJson(res, 400, { ok: false, code: 'invalid-board', message: 'board must be node0 or filament0' }, isHead)
+            if (board !== 'node0' && board !== 'node1' && board !== 'filament0') {
+              sendJson(res, 400, { ok: false, code: 'invalid-board', message: 'board must be node0, node1, or filament0' }, isHead)
               return
             }
-            if (side !== 'top' && side !== 'bottom') {
+            if (board === 'node1') {
+              if (!Object.prototype.hasOwnProperty.call(NODE1_2D_VIEW_SPECS, side)) {
+                sendJson(res, 400, { ok: false, code: 'invalid-side', message: `side for node1 must be one of: ${NODE1_2D_VIEW_IDS.join(', ')}` }, isHead)
+                return
+              }
+            } else if (side !== 'top' && side !== 'bottom') {
               sendJson(res, 400, { ok: false, code: 'invalid-side', message: 'side must be top or bottom' }, isHead)
               return
             }
             const compiled = resolveCompiledPcbSvg(board, side, refresh)
             if (!compiled || compiled.unavailable) {
-              sendJson(res, 404, { ok: false, code: 'BOARD_UNAVAILABLE', message: `PCB compiler for "${board}" is not available on host` }, isHead)
+              sendJson(res, 404, { ok: false, code: 'BOARD_UNAVAILABLE', message: `PCB/layout view for "${board}" is not available on host` }, isHead)
               return
             }
             if (compiled.compileError || !compiled.bytes) {
-              sendJson(res, 500, { ok: false, code: 'pcb-compile-failed', message: `Unable to compile 2D Gerber SVG for "${board}"` }, isHead)
+              sendJson(res, 500, { ok: false, code: 'pcb-compile-failed', message: `Unable to load 2D SVG for "${board}"` }, isHead)
               return
             }
             if (format === 'json') {
@@ -5665,6 +5902,11 @@ export function apply(ctx, config = {}) {
                 side: compiled.side,
                 label: compiled.label,
                 label_zh: compiled.label_zh,
+                ...(compiled.view_label ? { view_label: compiled.view_label } : {}),
+                ...(compiled.view_label_zh ? { view_label_zh: compiled.view_label_zh } : {}),
+                ...(compiled.kind ? { kind: compiled.kind } : {}),
+                ...(compiled.subtitle ? { subtitle: compiled.subtitle } : {}),
+                ...(compiled.subtitle_zh ? { subtitle_zh: compiled.subtitle_zh } : {}),
                 filename: compiled.filename,
                 sha256: compiled.sha256,
                 svg_url: `${RWC_FAB_PCB_SVG_PATH}?board=${encodeURIComponent(board)}&side=${encodeURIComponent(side)}`,
