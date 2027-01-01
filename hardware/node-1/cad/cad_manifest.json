@@ -1,0 +1,743 @@
+{
+  "schema": "rwap.catalog.v1",
+  "node_id": "RWC-NODE-1",
+  "revision": "Rev A (Clean-Room Open Hardware Baseline)",
+  "verification_state": "DESIGN_CAD",
+  "profile": "prototype_fdm_petg_asa",
+  "source_spec": "../specs/pinmap_and_bom.json",
+  "datum_mm": {
+    "pcb_w": 100.0,
+    "pcb_h": 76.0,
+    "pcb_t": 1.6,
+    "standoff_z": 5.0,
+    "pcb_x0": 3.0,
+    "pcb_y0": 2.5,
+    "base_x": 106.0,
+    "base_y": 81.0,
+    "base_z": 30.0,
+    "z_pcb_bottom": 7.0,
+    "z_pcb_top": 8.6,
+    "cover_inner_x": 106.4,
+    "cover_outer_x": 110.4,
+    "cover_outer_y": 81.0,
+    "cover_height_z": 20.0,
+    "assembled_z": 32.0
+  },
+  "assembled_envelope_mm": [
+    110.4,
+    81.0,
+    32.0
+  ],
+  "assembled_with_din_clip_z_mm": 44.0,
+  "vertical_stackup_mm": {
+    "chassis_outer_floor_z": 0.0,
+    "chassis_interior_floor_z": 2.0,
+    "din_boss_top_z": 4.4,
+    "pcb_bottom_bcu_z": 7.0,
+    "pcb_top_fcu_z": 8.6,
+    "minipcie_card_top_z": 21.1,
+    "chassis_interior_ceiling_z": 30.0,
+    "top_cover_outer_roof_z": 32.0,
+    "headroom_above_minipcie_mm": 8.9
+  },
+  "cutouts": [
+    {
+      "designator": "J_PWR",
+      "name": "DC 9-36V Power Input",
+      "panel_label": "DC 9-36V (+ - PE)",
+      "edge": "north",
+      "layer": "Top",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 17.5,
+      "pcb_center_z_from_bcu_mm": 5.4,
+      "enc_center_x_mm": 20.5,
+      "enc_center_z_mm": 12.4,
+      "width_mm": 19.0,
+      "height_mm": 7.6,
+      "enc_x_range_mm": [
+        11.0,
+        30.0
+      ],
+      "enc_z_range_mm": [
+        8.6,
+        16.2
+      ]
+    },
+    {
+      "designator": "J_IO",
+      "name": "Industrial I/O Block (2x DI, 2x AI, 2x DO)",
+      "panel_label": "DI1-2 / AI1-2 / DO1-2",
+      "edge": "north",
+      "layer": "Top",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 37.4,
+      "pcb_center_z_from_bcu_mm": 9.5,
+      "enc_center_x_mm": 40.4,
+      "enc_center_z_mm": 16.5,
+      "width_mm": 16.8,
+      "height_mm": 15.6,
+      "enc_x_range_mm": [
+        32.0,
+        48.8
+      ],
+      "enc_z_range_mm": [
+        8.7,
+        24.3
+      ]
+    },
+    {
+      "designator": "J_BUS",
+      "name": "Industrial Field Bus Block (2x RS485, 1x RS232, 1x CAN-FD)",
+      "panel_label": "RS485-1/2 / RS232 / CAN-FD",
+      "edge": "north",
+      "layer": "Top",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 56.2,
+      "pcb_center_z_from_bcu_mm": 9.5,
+      "enc_center_x_mm": 59.2,
+      "enc_center_z_mm": 16.5,
+      "width_mm": 16.8,
+      "height_mm": 15.6,
+      "enc_x_range_mm": [
+        50.8,
+        67.6
+      ],
+      "enc_z_range_mm": [
+        8.7,
+        24.3
+      ]
+    },
+    {
+      "designator": "J_ETH",
+      "name": "10/100M Ethernet RJ45",
+      "panel_label": "ETH 10/100M",
+      "edge": "north",
+      "layer": "Top",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 75.0,
+      "pcb_center_z_from_bcu_mm": 8.6,
+      "enc_center_x_mm": 78.0,
+      "enc_center_z_mm": 15.6,
+      "width_mm": 16.4,
+      "height_mm": 14.0,
+      "enc_x_range_mm": [
+        69.8,
+        86.2
+      ],
+      "enc_z_range_mm": [
+        8.6,
+        22.6
+      ]
+    },
+    {
+      "designator": "J_USBA",
+      "name": "USB 2.0 Host Port (Vertical-Slot Edge)",
+      "panel_label": "USB-A HOST",
+      "edge": "north",
+      "layer": "Top",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 88.6,
+      "pcb_center_z_from_bcu_mm": 9.05,
+      "enc_center_x_mm": 91.6,
+      "enc_center_z_mm": 16.05,
+      "width_mm": 7.2,
+      "height_mm": 14.9,
+      "enc_x_range_mm": [
+        88.0,
+        95.2
+      ],
+      "enc_z_range_mm": [
+        8.6,
+        23.5
+      ]
+    },
+    {
+      "designator": "J_SIM",
+      "name": "Nano-SIM Push-Push Card Slot",
+      "panel_label": "NANO SIM",
+      "edge": "north",
+      "layer": "Bottom",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 37.4,
+      "pcb_center_z_from_bcu_mm": -0.9,
+      "enc_center_x_mm": 40.4,
+      "enc_center_z_mm": 6.1,
+      "width_mm": 13.0,
+      "height_mm": 1.8,
+      "enc_x_range_mm": [
+        33.9,
+        46.9
+      ],
+      "enc_z_range_mm": [
+        5.2,
+        7.0
+      ]
+    },
+    {
+      "designator": "J_TF",
+      "name": "MicroSD / TF Push-Push Card Slot",
+      "panel_label": "TF CARD",
+      "edge": "north",
+      "layer": "Bottom",
+      "shape": "rect",
+      "populated_default": true,
+      "pcb_center_x_mm": 56.2,
+      "pcb_center_z_from_bcu_mm": -1.1,
+      "enc_center_x_mm": 59.2,
+      "enc_center_z_mm": 5.9,
+      "width_mm": 15.2,
+      "height_mm": 2.2,
+      "enc_x_range_mm": [
+        51.6,
+        66.8
+      ],
+      "enc_z_range_mm": [
+        4.8,
+        7.0
+      ]
+    },
+    {
+      "designator": "J_SMA1",
+      "name": "SMA-1 Cellular 4G Antenna",
+      "panel_label": "4G",
+      "edge": "south",
+      "layer": "Edge",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 14.0,
+      "pcb_center_z_from_bcu_mm": 0.8,
+      "enc_center_x_mm": 17.0,
+      "enc_center_z_mm": 7.8,
+      "width_mm": 6.8,
+      "height_mm": 6.8,
+      "enc_x_range_mm": [
+        13.6,
+        20.4
+      ],
+      "enc_z_range_mm": [
+        4.4,
+        11.2
+      ]
+    },
+    {
+      "designator": "J_USBC",
+      "name": "USB-C Debug & Firmware Console",
+      "panel_label": "USB-C",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "slot",
+      "populated_default": true,
+      "pcb_center_x_mm": 27.5,
+      "pcb_center_z_from_bcu_mm": 3.2,
+      "enc_center_x_mm": 30.5,
+      "enc_center_z_mm": 10.2,
+      "width_mm": 9.8,
+      "height_mm": 4.0,
+      "enc_x_range_mm": [
+        25.6,
+        35.4
+      ],
+      "enc_z_range_mm": [
+        8.2,
+        12.2
+      ]
+    },
+    {
+      "designator": "SW_RELOAD",
+      "name": "Reload / Programmable User Button",
+      "panel_label": "RELOAD",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 37.5,
+      "pcb_center_z_from_bcu_mm": 3.5,
+      "enc_center_x_mm": 40.5,
+      "enc_center_z_mm": 10.5,
+      "width_mm": 3.2,
+      "height_mm": 3.2,
+      "enc_x_range_mm": [
+        38.9,
+        42.1
+      ],
+      "enc_z_range_mm": [
+        8.9,
+        12.1
+      ]
+    },
+    {
+      "designator": "LED_PWR",
+      "name": "Power Rail Indicator LED (Green)",
+      "panel_label": "PWR",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 44.0,
+      "pcb_center_z_from_bcu_mm": 3.5,
+      "enc_center_x_mm": 47.0,
+      "enc_center_z_mm": 10.5,
+      "width_mm": 1.8,
+      "height_mm": 1.8,
+      "enc_x_range_mm": [
+        46.1,
+        47.9
+      ],
+      "enc_z_range_mm": [
+        9.6,
+        11.4
+      ]
+    },
+    {
+      "designator": "LED_1",
+      "name": "Network Link Indicator LED (Green)",
+      "panel_label": "LED1",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 47.0,
+      "pcb_center_z_from_bcu_mm": 3.5,
+      "enc_center_x_mm": 50.0,
+      "enc_center_z_mm": 10.5,
+      "width_mm": 1.8,
+      "height_mm": 1.8,
+      "enc_x_range_mm": [
+        49.1,
+        50.9
+      ],
+      "enc_z_range_mm": [
+        9.6,
+        11.4
+      ]
+    },
+    {
+      "designator": "LED_2",
+      "name": "RWUP / AI Activity Indicator LED (Blue)",
+      "panel_label": "LED2",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 50.0,
+      "pcb_center_z_from_bcu_mm": 3.5,
+      "enc_center_x_mm": 53.0,
+      "enc_center_z_mm": 10.5,
+      "width_mm": 1.8,
+      "height_mm": 1.8,
+      "enc_x_range_mm": [
+        52.1,
+        53.9
+      ],
+      "enc_z_range_mm": [
+        9.6,
+        11.4
+      ]
+    },
+    {
+      "designator": "LED_3",
+      "name": "Fault / Alarm / E-STOP Indicator LED (Amber/Red)",
+      "panel_label": "LED3",
+      "edge": "south",
+      "layer": "Top",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 53.0,
+      "pcb_center_z_from_bcu_mm": 3.5,
+      "enc_center_x_mm": 56.0,
+      "enc_center_z_mm": 10.5,
+      "width_mm": 1.8,
+      "height_mm": 1.8,
+      "enc_x_range_mm": [
+        55.1,
+        56.9
+      ],
+      "enc_z_range_mm": [
+        9.6,
+        11.4
+      ]
+    },
+    {
+      "designator": "J_SMA2",
+      "name": "SMA-2 GNSS / External Organ RF Antenna",
+      "panel_label": "GNSS/EXT",
+      "edge": "south",
+      "layer": "Edge",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 61.5,
+      "pcb_center_z_from_bcu_mm": 0.8,
+      "enc_center_x_mm": 64.5,
+      "enc_center_z_mm": 7.8,
+      "width_mm": 6.8,
+      "height_mm": 6.8,
+      "enc_x_range_mm": [
+        61.1,
+        67.9
+      ],
+      "enc_z_range_mm": [
+        4.4,
+        11.2
+      ]
+    },
+    {
+      "designator": "J_SMA3",
+      "name": "SMA-3 Spare Knockout (MIMO / LoRa / 5G Aux)",
+      "panel_label": "AUX/MIMO",
+      "edge": "south",
+      "layer": "Edge",
+      "shape": "circle",
+      "populated_default": false,
+      "pcb_center_x_mm": 74.0,
+      "pcb_center_z_from_bcu_mm": 0.8,
+      "enc_center_x_mm": 77.0,
+      "enc_center_z_mm": 7.8,
+      "width_mm": 6.8,
+      "height_mm": 6.8,
+      "enc_x_range_mm": [
+        73.6,
+        80.4
+      ],
+      "enc_z_range_mm": [
+        4.4,
+        11.2
+      ]
+    },
+    {
+      "designator": "J_SMA4",
+      "name": "SMA-4 Wi-Fi 6 / BLE 5.4 / 802.15.4 Antenna",
+      "panel_label": "WiFi/BT",
+      "edge": "south",
+      "layer": "Edge",
+      "shape": "circle",
+      "populated_default": true,
+      "pcb_center_x_mm": 86.5,
+      "pcb_center_z_from_bcu_mm": 0.8,
+      "enc_center_x_mm": 89.5,
+      "enc_center_z_mm": 7.8,
+      "width_mm": 6.8,
+      "height_mm": 6.8,
+      "enc_x_range_mm": [
+        86.1,
+        92.9
+      ],
+      "enc_z_range_mm": [
+        4.4,
+        11.2
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "filename": "stl/node1_chassis_base.stl",
+      "truth_layer": "stl_3d_cad",
+      "bytes": 1433884,
+      "sha256": "f798efc44e56ac5e0dbe4195085afc395e631d755d6b23f80a2601ffe3b9edb4",
+      "mesh": {
+        "watertight": true,
+        "vertex_count": 14270,
+        "triangle_count": 28676,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "orientation_errors": 0,
+        "non_manifold_vertices": 0,
+        "degenerate_triangles": 0,
+        "connected_components": 1,
+        "signed_volume_mm3": 35402.819,
+        "volume_cm3": 35.403,
+        "bbox_min_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bbox_max_mm": [
+          106.0,
+          81.0,
+          30.0
+        ],
+        "bbox_size_mm": [
+          106.0,
+          81.0,
+          30.0
+        ]
+      },
+      "features": {
+        "envelope_mm": [
+          106.0,
+          81.0,
+          30.0
+        ],
+        "wall_mm": 2.0,
+        "floor_mm": 2.0,
+        "pcb_origin_enc_mm": [
+          3.0,
+          2.5,
+          7.0
+        ],
+        "pcb_standoffs_m3_enc_xy_mm": [
+          {
+            "id": "H1",
+            "x_mm": 7.5,
+            "y_mm": 7.0
+          },
+          {
+            "id": "H2",
+            "x_mm": 98.5,
+            "y_mm": 7.0
+          },
+          {
+            "id": "H3",
+            "x_mm": 7.5,
+            "y_mm": 74.0
+          },
+          {
+            "id": "H4",
+            "x_mm": 98.5,
+            "y_mm": 74.0
+          }
+        ],
+        "din_bosses_m3_enc_xy_mm": [
+          [
+            38.0,
+            40.5
+          ],
+          [
+            68.0,
+            40.5
+          ]
+        ],
+        "side_cover_m3_bosses_yz_mm": [
+          [
+            12.0,
+            22.0
+          ],
+          [
+            69.0,
+            22.0
+          ]
+        ],
+        "louver_slot_count_total": 12,
+        "north_cutout_count": 7,
+        "south_cutout_count": 10
+      }
+    },
+    {
+      "filename": "stl/node1_top_cover.stl",
+      "truth_layer": "stl_3d_cad",
+      "bytes": 122684,
+      "sha256": "f9cf7d2ce689ec097071d8d3bf6401755eca899229cdd668eee05c85d406c9d5",
+      "mesh": {
+        "watertight": true,
+        "vertex_count": 1196,
+        "triangle_count": 2452,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "orientation_errors": 0,
+        "non_manifold_vertices": 0,
+        "degenerate_triangles": 0,
+        "connected_components": 1,
+        "signed_volume_mm3": 20427.904,
+        "volume_cm3": 20.428,
+        "bbox_min_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bbox_max_mm": [
+          110.4,
+          81.0,
+          20.0
+        ],
+        "bbox_size_mm": [
+          110.4,
+          81.0,
+          20.0
+        ]
+      },
+      "features": {
+        "envelope_mm": [
+          110.4,
+          81.0,
+          20.0
+        ],
+        "inner_span_x_mm": 106.4,
+        "slip_clearance_per_side_mm": 0.2,
+        "assembly_offset_from_base_mm": [
+          -2.2,
+          0.0,
+          12.0
+        ],
+        "label_recess_mm": {
+          "width_x": 78.0,
+          "length_y": 48.0,
+          "depth_z": 0.6
+        },
+        "side_m3_countersunk_holes_local_yz_mm": [
+          [
+            12.0,
+            10.0
+          ],
+          [
+            69.0,
+            10.0
+          ]
+        ],
+        "louver_slot_count_total": 12
+      }
+    },
+    {
+      "filename": "stl/node1_din_rail_clip.stl",
+      "truth_layer": "stl_3d_cad",
+      "bytes": 95284,
+      "sha256": "401ede802b6c2ac5b01e4447db9f12d424a15d7f7f6a46411ecff5f0d7021513",
+      "mesh": {
+        "watertight": true,
+        "vertex_count": 950,
+        "triangle_count": 1904,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "orientation_errors": 0,
+        "non_manifold_vertices": 0,
+        "degenerate_triangles": 0,
+        "connected_components": 1,
+        "signed_volume_mm3": 12768.48,
+        "volume_cm3": 12.768,
+        "bbox_min_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bbox_max_mm": [
+          44.0,
+          52.0,
+          12.0
+        ],
+        "bbox_size_mm": [
+          44.0,
+          52.0,
+          12.0
+        ]
+      },
+      "features": {
+        "standard": "EN 60715 / IEC 60715 TS-35 (35x7.5mm & 35x15mm)",
+        "envelope_mm": [
+          44.0,
+          52.0,
+          12.0
+        ],
+        "rail_throat_mm": 35.4,
+        "upper_hook_overlap_mm": 2.5,
+        "lower_spring_barb_overlap_mm": 2.3,
+        "rail_flange_pocket_z_mm": 3.2,
+        "mount_holes_m3_centers_xy_mm": [
+          [
+            7.0,
+            26.0
+          ],
+          [
+            37.0,
+            26.0
+          ]
+        ],
+        "mount_hole_pitch_x_mm": 30.0,
+        "pry_slot_mm": [
+          6.0,
+          3.2
+        ]
+      }
+    },
+    {
+      "filename": "stl/node1_minipcie_carrier_mock.stl",
+      "truth_layer": "stl_3d_cad",
+      "bytes": 30284,
+      "sha256": "024e5a447b90258139c106aa96deee36d341dc8ffdf46f7a5029ad70ce20823f",
+      "mesh": {
+        "watertight": true,
+        "vertex_count": 300,
+        "triangle_count": 604,
+        "boundary_edges": 0,
+        "non_manifold_edges": 0,
+        "orientation_errors": 0,
+        "non_manifold_vertices": 0,
+        "degenerate_triangles": 0,
+        "connected_components": 1,
+        "signed_volume_mm3": 6650.9,
+        "volume_cm3": 6.651,
+        "bbox_min_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "bbox_max_mm": [
+          50.95,
+          30.0,
+          12.5
+        ],
+        "bbox_size_mm": [
+          50.95,
+          30.0,
+          12.5
+        ]
+      },
+      "features": {
+        "standard": "PCI-SIG PCI Express Mini Card Full-Size (F1)",
+        "envelope_mm": [
+          50.95,
+          30.0,
+          12.5
+        ],
+        "card_pcb_mm": [
+          50.95,
+          30.0,
+          1.0
+        ],
+        "standoff_height_mm": 8.0,
+        "shield_envelope_mm": [
+          36.0,
+          26.0,
+          3.5
+        ],
+        "m2_mounting_holes_xy_mm": [
+          [
+            48.05,
+            2.9
+          ],
+          [
+            48.05,
+            27.1
+          ]
+        ],
+        "m2_pitch_y_mm": 24.2,
+        "keyway_notch_mm": {
+          "x_depth_mm": 4.0,
+          "y_range_mm": [
+            9.4,
+            10.9
+          ]
+        }
+      }
+    }
+  ],
+  "drawings": [
+    {
+      "filename": "drawings/front_panel_cutouts.svg",
+      "edge": "north",
+      "scale": "1:1"
+    },
+    {
+      "filename": "drawings/rear_panel_cutouts.svg",
+      "edge": "south",
+      "scale": "1:1"
+    },
+    {
+      "filename": "drawings/MECHANICAL_SPEC.md",
+      "kind": "engineering_specification"
+    }
+  ]
+}

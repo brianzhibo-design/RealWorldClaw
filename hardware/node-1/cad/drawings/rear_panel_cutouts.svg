@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="176.0mm" height="122.0mm" viewBox="0 0 176.0 122.0" data-scale="1:1" data-units="mm" data-edge="south" data-panel-width-mm="106.00" data-panel-height-mm="30.00">
+  <defs>
+    <style type="text/css"><![CDATA[
+      .sheet-bg { fill: #f7f8fa; stroke: #1e293b; stroke-width: 0.35; }
+      .panel-body { fill: #1c222b; stroke: #0f172a; stroke-width: 0.30; }
+      .cut-outline { fill: #f7f8fa; stroke: #e11d48; stroke-width: 0.18; }
+      .cut-knockout { fill: #334155; stroke: #f59e0b; stroke-width: 0.18; stroke-dasharray: 1.0 0.6; }
+      .datum-line { stroke: #38bdf8; stroke-width: 0.14; stroke-dasharray: 1.4 0.8; }
+      .dim-line { stroke: #334155; stroke-width: 0.16; }
+      .silk-lg { fill: #ffffff; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.2px; font-weight: 700; text-anchor: middle; }
+      .silk-sm { fill: #e2e8f0; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 1.55px; font-weight: 600; text-anchor: middle; }
+      .silk-tiny { fill: #cbd5e1; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 1.25px; text-anchor: middle; }
+      .dim-txt { fill: #0f172a; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.2px; text-anchor: middle; }
+      .tbl-hdr { fill: #0f172a; font-family: 'Courier New', monospace; font-size: 1.85px; font-weight: 700; }
+      .tbl-row { fill: #1e293b; font-family: 'Courier New', monospace; font-size: 1.75px; }
+      .title-lg { fill: #0f172a; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 3.4px; font-weight: 700; }
+      .title-sm { fill: #475569; font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 2.0px; }
+    ]]></style>
+  </defs>
+
+  <rect x="2.0" y="2.0" width="172.0" height="118.0" class="sheet-bg" />
+  <text x="6.0" y="8.2" class="title-lg">RWC INDUSTRIAL NODE-1 — REAR (SOUTH / RF &amp; DEBUG) PANEL CUTOUTS &amp; LASER MARKING</text>
+  <text x="6.0" y="11.8" class="title-sm">Exterior Elevation Looking +Y (South PCB Edge y=0.0mm) | 4G SMA, USB-C, Reload, PWR/LED1-3, GNSS SMA, AUX Knockout, WiFi/BT SMA</text>
+  <text x="170.0" y="8.2" class="title-sm" text-anchor="end">DWG: RWC-NODE1-MECH-RP01 | SCALE 1:1 (MM) | ISO 2768-mK (+/-0.10mm)</text>
+  <text x="170.0" y="11.8" class="title-sm" text-anchor="end">MATERIAL: 1.2mm 5052-H32 Al / SPCC Matte Black + White Laser Etch (Rev-A FDM 2.0mm Ref)</text>
+
+  <!-- 1:1 Panel Body & PCB Z-Datum References -->
+  <g id="panel_outline" data-width-mm="106.00" data-height-mm="30.00">
+    <rect x="35.0000" y="24.0000" width="106.0000" height="30.0000" class="panel-body" />
+    <line x1="33.0000" y1="47.0000" x2="143.0000" y2="47.0000" class="datum-line" />
+    <line x1="33.0000" y1="45.4000" x2="143.0000" y2="45.4000" class="datum-line" />
+    <text x="144.00" y="47.60" class="tbl-row">PCB B.Cu Z=7.0</text>
+    <text x="144.00" y="44.90" class="tbl-row">PCB F.Cu Z=8.6</text>
+  </g>
+
+  <!-- Overall Panel Dimensions (1:1 mm) -->
+  <g id="overall_dimensions">
+    <line x1="35.0000" y1="19.0000" x2="141.0000" y2="19.0000" class="dim-line" />
+    <line x1="35.0000" y1="17.5000" x2="35.0000" y2="23.5000" class="dim-line" />
+    <line x1="141.0000" y1="17.5000" x2="141.0000" y2="23.5000" class="dim-line" />
+    <text x="88.00" y="17.80" class="dim-txt">106.00 mm (PCB 100.0 mm centered)</text>
+    <line x1="29.0000" y1="24.0000" x2="29.0000" y2="54.0000" class="dim-line" />
+    <line x1="27.5000" y1="24.0000" x2="34.5000" y2="24.0000" class="dim-line" />
+    <line x1="27.5000" y1="54.0000" x2="34.5000" y2="54.0000" class="dim-line" />
+    <text x="26.00" y="39.00" class="dim-txt" transform="rotate(-90 26.00 39.00)">30.00 mm</text>
+  </g>
+
+  <!-- 1:1 Cutout Contours (Fiber Laser / CNC Punch Layer) -->
+  <g id="laser_cutouts">
+    <circle cx="52.0000" cy="46.2000" r="3.4000" class="cut-outline" data-designator="J_SMA1" data-shape="circle" data-pcb-x="14.000" data-enc-x="17.000" data-panel-x="17.000" data-enc-z="7.800" data-z-from-bcu="0.800" data-width="6.800" data-height="6.800" />
+    <rect x="60.6000" y="41.8000" width="9.8000" height="4.0000" rx="2.0000" ry="2.0000" class="cut-outline" data-designator="J_USBC" data-shape="slot" data-pcb-x="27.500" data-enc-x="30.500" data-panel-x="30.500" data-enc-z="10.200" data-z-from-bcu="3.200" data-width="9.800" data-height="4.000" />
+    <circle cx="75.5000" cy="43.5000" r="1.6000" class="cut-outline" data-designator="SW_RELOAD" data-shape="circle" data-pcb-x="37.500" data-enc-x="40.500" data-panel-x="40.500" data-enc-z="10.500" data-z-from-bcu="3.500" data-width="3.200" data-height="3.200" />
+    <circle cx="82.0000" cy="43.5000" r="0.9000" class="cut-outline" data-designator="LED_PWR" data-shape="circle" data-pcb-x="44.000" data-enc-x="47.000" data-panel-x="47.000" data-enc-z="10.500" data-z-from-bcu="3.500" data-width="1.800" data-height="1.800" />
+    <circle cx="85.0000" cy="43.5000" r="0.9000" class="cut-outline" data-designator="LED_1" data-shape="circle" data-pcb-x="47.000" data-enc-x="50.000" data-panel-x="50.000" data-enc-z="10.500" data-z-from-bcu="3.500" data-width="1.800" data-height="1.800" />
+    <circle cx="88.0000" cy="43.5000" r="0.9000" class="cut-outline" data-designator="LED_2" data-shape="circle" data-pcb-x="50.000" data-enc-x="53.000" data-panel-x="53.000" data-enc-z="10.500" data-z-from-bcu="3.500" data-width="1.800" data-height="1.800" />
+    <circle cx="91.0000" cy="43.5000" r="0.9000" class="cut-outline" data-designator="LED_3" data-shape="circle" data-pcb-x="53.000" data-enc-x="56.000" data-panel-x="56.000" data-enc-z="10.500" data-z-from-bcu="3.500" data-width="1.800" data-height="1.800" />
+    <circle cx="99.5000" cy="46.2000" r="3.4000" class="cut-outline" data-designator="J_SMA2" data-shape="circle" data-pcb-x="61.500" data-enc-x="64.500" data-panel-x="64.500" data-enc-z="7.800" data-z-from-bcu="0.800" data-width="6.800" data-height="6.800" />
+    <circle cx="112.0000" cy="46.2000" r="3.4000" class="cut-knockout" data-designator="J_SMA3" data-shape="circle" data-pcb-x="74.000" data-enc-x="77.000" data-panel-x="77.000" data-enc-z="7.800" data-z-from-bcu="0.800" data-width="6.800" data-height="6.800" />
+    <circle cx="124.5000" cy="46.2000" r="3.4000" class="cut-outline" data-designator="J_SMA4" data-shape="circle" data-pcb-x="86.500" data-enc-x="89.500" data-panel-x="89.500" data-enc-z="7.800" data-z-from-bcu="0.800" data-width="6.800" data-height="6.800" />
+  </g>
+
+  <!-- White Laser-Etching Silkscreen Layer -->
+  <g id="laser_silkscreen">
+    <text x="52.0000" y="40.5000" class="silk-lg">4G</text>
+    <text x="52.0000" y="42.3000" class="silk-tiny">LTE</text>
+    <text x="65.5000" y="39.5000" class="silk-lg">USB-C</text>
+    <text x="65.5000" y="41.3000" class="silk-tiny">CONSOLE</text>
+    <text x="75.5000" y="39.6000" class="silk-lg">RELOAD</text>
+    <text x="82.0000" y="41.2000" class="silk-tiny">PWR</text>
+    <text x="85.0000" y="41.2000" class="silk-tiny">L1</text>
+    <text x="88.0000" y="41.2000" class="silk-tiny">L2</text>
+    <text x="91.0000" y="41.2000" class="silk-tiny">L3</text>
+    <text x="99.5000" y="40.5000" class="silk-lg">GNSS</text>
+    <text x="99.5000" y="42.3000" class="silk-tiny">EXT</text>
+    <text x="112.0000" y="40.5000" class="silk-lg">AUX</text>
+    <text x="112.0000" y="42.3000" class="silk-tiny">KNOCKOUT</text>
+    <text x="124.5000" y="40.5000" class="silk-lg">WiFi/BT</text>
+    <text x="124.5000" y="42.3000" class="silk-tiny">2.4G</text>
+    <text x="88.00" y="28.00" class="silk-lg">RWC INDUSTRIAL NODE-1  |  RF &amp; DEBUG PANEL</text>
+  </g>
+
+  <g id="cutout_schedule">
+    <text x="6.0" y="64.00" class="tbl-hdr">DESIGNATOR   LABEL                SHAPE   PANEL_X(mm)  PCB_X(mm)  ENC_Z(mm)  Z_BCU(mm)  SIZE(W x H mm)  NOTE</text>
+    <line x1="6.0" y1="65.00" x2="170.0" y2="65.00" class="dim-line" />
+    <text x="6.0" y="67.60" class="tbl-row" xml:space="preserve">J_SMA1       4G                   circle       17.00      14.00       7.80       0.80  D=6.80          Edge</text>
+    <text x="6.0" y="70.45" class="tbl-row" xml:space="preserve">J_USBC       USB-C                slot         30.50      27.50      10.20       3.20  9.80x4.00       Top</text>
+    <text x="6.0" y="73.30" class="tbl-row" xml:space="preserve">SW_RELOAD    RELOAD               circle       40.50      37.50      10.50       3.50  D=3.20          Top</text>
+    <text x="6.0" y="76.15" class="tbl-row" xml:space="preserve">LED_PWR      PWR                  circle       47.00      44.00      10.50       3.50  D=1.80          Top</text>
+    <text x="6.0" y="79.00" class="tbl-row" xml:space="preserve">LED_1        LED1                 circle       50.00      47.00      10.50       3.50  D=1.80          Top</text>
+    <text x="6.0" y="81.85" class="tbl-row" xml:space="preserve">LED_2        LED2                 circle       53.00      50.00      10.50       3.50  D=1.80          Top</text>
+    <text x="6.0" y="84.70" class="tbl-row" xml:space="preserve">LED_3        LED3                 circle       56.00      53.00      10.50       3.50  D=1.80          Top</text>
+    <text x="6.0" y="87.55" class="tbl-row" xml:space="preserve">J_SMA2       GNSS/EXT             circle       64.50      61.50       7.80       0.80  D=6.80          Edge</text>
+    <text x="6.0" y="90.40" class="tbl-row" xml:space="preserve">J_SMA3       AUX/MIMO             circle       77.00      74.00       7.80       0.80  D=6.80          DNP knockout</text>
+    <text x="6.0" y="93.25" class="tbl-row" xml:space="preserve">J_SMA4       WiFi/BT              circle       89.50      86.50       7.80       0.80  D=6.80          Edge</text>
+  </g>
+  <g id="scale_bar">
+    <line x1="146.00" y1="114.00" x2="166.00" y2="114.00" class="dim-line" />
+    <line x1="146.00" y1="112.50" x2="146.00" y2="115.50" class="dim-line" />
+    <line x1="166.00" y1="112.50" x2="166.00" y2="115.50" class="dim-line" />
+    <text x="156.00" y="112.00" class="dim-txt">20.00 mm (1:1 VERIFY)</text>
+  </g>
+</svg>
