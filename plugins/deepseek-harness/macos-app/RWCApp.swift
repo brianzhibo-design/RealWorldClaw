@@ -3,7 +3,7 @@ import CFNetwork
 import Foundation
 import WebKit
 
-private let kAppVersion = "0.5.0"
+private let kAppVersion = "0.5.1"
 private let kNativeHandlerName = "rwcNative"
 
 private struct PreflightCheck {

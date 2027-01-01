@@ -4915,7 +4915,10 @@ window.__ModuleLoader__.load({
 
       const loadGerberSvgMeta = react.useCallback(async (boardId, sideKey, forceRefresh = false) => {
         const b = boardId || "node0";
-        const s = sideKey || "top";
+        const defaultSideForBoard = b === "node1" ? "floorplan" : "top";
+        const s = b === "node1"
+          ? (["floorplan", "front_panel", "rear_panel"].includes(sideKey) ? sideKey : "floorplan")
+          : (sideKey === "top" || sideKey === "bottom" ? sideKey : defaultSideForBoard);
         setGerberLoading(true);
         setGerberErr(null);
         try {
@@ -4936,7 +4939,7 @@ window.__ModuleLoader__.load({
           }
           setGerberNonce(Date.now());
         } catch (err) {
-          setGerberErr(err && err.message ? String(err.message) : "Unable to compile Gerber SVG");
+          setGerberErr(err && err.message ? String(err.message) : "Unable to load 2D SVG");
         } finally {
           setGerberLoading(false);
         }
@@ -5054,6 +5057,7 @@ window.__ModuleLoader__.load({
       const inferArtifactGroup = part => {
         if (part && typeof part.machine_group === "string" && part.machine_group) return part.machine_group;
         const pid = String((part && part.artifact_id) || "").toLowerCase();
+        if (pid.startsWith("node1")) return "node-1";
         if (pid.startsWith("node0")) return "node-0";
         if (pid.startsWith("fab0")) return "fab-0";
         if (pid.startsWith("filament0")) return "filament-0";
@@ -5070,6 +5074,7 @@ window.__ModuleLoader__.load({
       const groupDefs = [
         ["all", t("全部", "All")],
         ["node-0", "Node-0"],
+        ["node-1", "Node-1"],
         ["fab-0", "Fab-0"],
         ["filament-0", "Filament-0"],
         ["mill-0", "Mill-0"],
@@ -5109,8 +5114,33 @@ window.__ModuleLoader__.load({
       const gerberShaShort = gerberShaFull ? gerberShaFull.slice(0, 12) : "--------";
       const gerberLayerCount = gerberDfm && Array.isArray(gerberDfm.gerber_layers) ? gerberDfm.gerber_layers.length : 8;
       const isSingleSideSmt = !gerberDfm || gerberDfm.jlc_economic_pcba_eligible !== false;
-      const activeBoardInfo = pcbBoards.find(b => b.id === gerberBoardId) || pcbBoards[0] || { id: "node0", label: "Node-0 Mainboard", label_zh: "Node-0 主板" };
-      const gerberImgUrl = `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(gerberSide)}&t=${gerberNonce}`;
+      const activeBoardInfo = pcbBoards.find(b => b.id === gerberBoardId) || pcbBoards[0] || {
+        id: "node0",
+        label: "Node-0 Mainboard",
+        label_zh: "Node-0 主板",
+        default_side: "top",
+        kind: "gerber_2d",
+      };
+      const activeBoardViews = Array.isArray(activeBoardInfo.views) && activeBoardInfo.views.length > 0
+        ? activeBoardInfo.views
+        : [
+            { id: "top", label: "Top (F.Cu)", label_zh: "顶层 Top (F.Cu)" },
+            { id: "bottom", label: "Bottom (B.Cu)", label_zh: "底层 Bottom (B.Cu)" },
+          ];
+      const isLayoutDrawingBoard = activeBoardInfo.kind === "layout_drawing" || gerberBoardId === "node1";
+      const effectiveGerberSide = activeBoardViews.some(v => v.id === gerberSide)
+        ? gerberSide
+        : (activeBoardInfo.default_side || activeBoardViews[0].id);
+      const activeViewInfo = activeBoardViews.find(v => v.id === effectiveGerberSide) || activeBoardViews[0];
+      const gerberImgUrl = `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(effectiveGerberSide)}&t=${gerberNonce}`;
+      const gerberDownloadName = (gerberMeta && gerberMeta.filename) || `${gerberBoardId}_pcb_${effectiveGerberSide}.svg`;
+
+      function handleSelectGerberBoard(brd) {
+        const nextViews = Array.isArray(brd.views) && brd.views.length > 0 ? brd.views : null;
+        const nextSide = brd.default_side || (nextViews ? nextViews[0].id : (brd.id === "node1" ? "floorplan" : "top"));
+        setGerberBoardId(brd.id);
+        setGerberSide(nextSide);
+      }
 
       function handleSelectGroup(gid) {
         setActiveGroup(gid);
@@ -5190,7 +5220,7 @@ window.__ModuleLoader__.load({
               { style: { display: "inline-flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
               ...[
                 ["stl3d", t("真 3D 实体 (STL)", "True 3D Solid (STL)")],
-                ["gerber2d", t("2D 正交光绘 (Gerber)", "2D Orthogonal (Gerber)")],
+                ["gerber2d", t("2D 板级/图纸 (Gerber/SVG)", "2D Board / Layout (SVG)")],
               ].map(([tabId, tabLbl]) => {
                 const isActive = truthTab === tabId;
                 return h(
@@ -5237,7 +5267,9 @@ window.__ModuleLoader__.load({
                   },
                 },
                 truthTab === "gerber2d"
-                  ? t("2D 正交光绘 · RS-274X · 非 2.5D 示意", "2D ORTHO GERBER · RS-274X · NOT 2.5D")
+                  ? (isLayoutDrawingBoard
+                    ? t("2D 布局与面板图纸 · Rev A · 非 2.5D 示意", "2D LAYOUT & PANEL DWG · REV A · NOT 2.5D")
+                    : t("2D 正交光绘 · RS-274X · 非 2.5D 示意", "2D ORTHO GERBER · RS-274X · NOT 2.5D"))
                   : t(`真 3D CAD · 非 2.5D 示意 · ${verState}`, `TRUE 3D CAD · NOT 2.5D · ${verState}`)
               ),
               h(
@@ -5476,7 +5508,7 @@ window.__ModuleLoader__.load({
                         type: "button",
                         "data-rwc-gerber-board": brd.id,
                         "aria-pressed": isBrdSel,
-                        onClick: () => setGerberBoardId(brd.id),
+                        onClick: () => handleSelectGerberBoard(brd),
                         style: {
                           padding: "3px 9px",
                           borderRadius: "4px",
@@ -5492,31 +5524,28 @@ window.__ModuleLoader__.load({
                       t(brd.label_zh || brd.label, brd.label || brd.id)
                     );
                   }),
-                  ...[
-                    ["top", t("顶层 Top (F.Cu)", "Top (F.Cu)")],
-                    ["bottom", t("底层 Bottom (B.Cu)", "Bottom (B.Cu)")],
-                  ].map(([sideKey, sideLabel]) =>
+                  ...activeBoardViews.map(viewItem =>
                     h(
                       "button",
                       {
-                        key: sideKey,
+                        key: viewItem.id,
                         type: "button",
-                        "data-rwc-gerber-side": sideKey,
-                        "aria-pressed": gerberSide === sideKey,
-                        onClick: () => setGerberSide(sideKey),
+                        "data-rwc-gerber-side": viewItem.id,
+                        "aria-pressed": effectiveGerberSide === viewItem.id,
+                        onClick: () => setGerberSide(viewItem.id),
                         style: {
                           padding: "3px 10px",
                           borderRadius: "4px",
-                          border: `1px solid ${gerberSide === sideKey ? PALETTE.greenBorder : PALETTE.border}`,
-                          background: gerberSide === sideKey ? PALETTE.greenBg : PALETTE.well,
-                          color: gerberSide === sideKey ? PALETTE.ink : PALETTE.inkSecondary,
-                          fontFamily: MONO,
+                          border: `1px solid ${effectiveGerberSide === viewItem.id ? PALETTE.greenBorder : PALETTE.border}`,
+                          background: effectiveGerberSide === viewItem.id ? PALETTE.greenBg : PALETTE.well,
+                          color: effectiveGerberSide === viewItem.id ? PALETTE.ink : PALETTE.inkSecondary,
+                          fontFamily: isLayoutDrawingBoard ? SANS : MONO,
                           fontSize: "10.5px",
                           fontWeight: 600,
                           cursor: "pointer",
                         },
                       },
-                      sideLabel
+                      t(viewItem.label_zh || viewItem.label, viewItem.label || viewItem.id)
                     )
                   )
                 ),
@@ -5534,14 +5563,18 @@ window.__ModuleLoader__.load({
                         color: PALETTE.green,
                       },
                     },
-                    `${t(activeBoardInfo.label_zh || activeBoardInfo.label, activeBoardInfo.label)} · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm`
+                    isLayoutDrawingBoard
+                      ? (effectiveGerberSide === "floorplan"
+                        ? `${t(activeBoardInfo.label_zh || activeBoardInfo.label, activeBoardInfo.label)} · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm ENIG`
+                        : `${t(activeBoardInfo.label_zh || activeBoardInfo.label, activeBoardInfo.label)} · ${gerberW} × ${gerberH} mm · 1:1 ISO 2768-mK`)
+                      : `${t(activeBoardInfo.label_zh || activeBoardInfo.label, activeBoardInfo.label)} · ${gerberW} × ${gerberH} mm · ${gerberLayers}L ${gerberThk}mm`
                   ),
                   h(
                     "button",
                     {
                       type: "button",
                       disabled: gerberLoading,
-                      onClick: () => { void loadGerberSvgMeta(gerberBoardId, gerberSide, true); },
+                      onClick: () => { void loadGerberSvgMeta(gerberBoardId, effectiveGerberSide, true); },
                       style: {
                         padding: "3px 8px",
                         borderRadius: "4px",
@@ -5554,7 +5587,9 @@ window.__ModuleLoader__.load({
                         cursor: gerberLoading ? "wait" : "pointer",
                       },
                     },
-                    gerberLoading ? t("编译中...", "Compiling...") : t("重新编译", "Recompile")
+                    isLayoutDrawingBoard
+                      ? (gerberLoading ? t("加载中...", "Loading...") : t("刷新图纸", "Refresh"))
+                      : (gerberLoading ? t("编译中...", "Compiling...") : t("重新编译", "Recompile"))
                   )
                 )
               ),
@@ -5647,7 +5682,7 @@ window.__ModuleLoader__.load({
                 "div",
                 {
                   "data-rwc-gerber-viewport": "true",
-                  "data-rwc-gerber-active-side": gerberSide,
+                  "data-rwc-gerber-active-side": effectiveGerberSide,
                   style: {
                     position: "relative",
                     width: "100%",
@@ -5663,10 +5698,10 @@ window.__ModuleLoader__.load({
                 },
                 gerberMeta && !gerberErr &&
                   h("img", {
-                    "data-rwc-gerber-img": gerberSide,
+                    "data-rwc-gerber-img": effectiveGerberSide,
                     "data-rwc-gerber-board-img": gerberBoardId,
                     src: gerberImgUrl,
-                    alt: `${activeBoardInfo.label} 2D Orthogonal Gerber (${gerberSide})`,
+                    alt: `${activeBoardInfo.label} 2D Truth (${effectiveGerberSide})`,
                     style: {
                       width: "100%",
                       height: "100%",
@@ -5693,7 +5728,9 @@ window.__ModuleLoader__.load({
                         color: PALETTE.green,
                       },
                     },
-                    t("编译 2D 正交光绘 (Gerber SVG) 中...", "Compiling 2D Orthogonal Gerber SVG...")
+                    isLayoutDrawingBoard
+                      ? t("加载 2D 工业布局/面板图纸 (SVG) 中...", "Loading 2D Layout / Panel Drawing (SVG)...")
+                      : t("编译 2D 正交光绘 (Gerber SVG) 中...", "Compiling 2D Orthogonal Gerber SVG...")
                   ),
                 gerberErr &&
                   h(
@@ -5712,12 +5749,12 @@ window.__ModuleLoader__.load({
                         gap: "10px",
                       },
                     },
-                    h("span", null, `GERBER ERROR: ${gerberErr}`),
+                    h("span", null, `2D SVG ERROR: ${gerberErr}`),
                     h(
                       "button",
                       {
                         type: "button",
-                        onClick: () => { void loadGerberSvgMeta(gerberBoardId, gerberSide, true); },
+                        onClick: () => { void loadGerberSvgMeta(gerberBoardId, effectiveGerberSide, true); },
                         style: {
                           padding: "3px 8px",
                           borderRadius: "4px",
@@ -5749,7 +5786,12 @@ window.__ModuleLoader__.load({
                       pointerEvents: "none",
                     },
                   },
-                  t("1:1 正交光绘 · 铜箔/焊盘/钻孔真实投影", "1:1 Orthogonal Gerber · Real Copper / Pads / Drills")
+                  isLayoutDrawingBoard
+                    ? t(
+                        (gerberMeta && gerberMeta.subtitle_zh) || "1:1 2D 工业布局 / 面板开孔图纸",
+                        (gerberMeta && gerberMeta.subtitle) || "1:1 2D Industrial Layout / Panel Cutout Drawing"
+                      )
+                    : t("1:1 正交光绘 · 铜箔/焊盘/钻孔真实投影", "1:1 Orthogonal Gerber · Real Copper / Pads / Drills")
                 )
               ),
           // Compact bottom engineering strip (numbers only, zero prose)
@@ -5819,17 +5861,27 @@ window.__ModuleLoader__.load({
                 h(
                   "span",
                   { title: gerberShaFull ? `SHA-256 ${gerberShaFull}` : undefined },
-                  t(
-                    `${gerberW} × ${gerberH} mm · ${gerberParts} 器件${isSingleSideSmt ? "单面贴片" : "双面贴片"} · ${gerberLayerCount} 光绘层 · SHA-256 ${gerberShaShort}`,
-                    `${gerberW} × ${gerberH} mm · ${gerberParts} parts ${isSingleSideSmt ? "Single-Side SMT" : "Dual-Side SMT"} · ${gerberLayerCount} layers · SHA-256 ${gerberShaShort}`
-                  )
+                  isLayoutDrawingBoard
+                    ? (effectiveGerberSide === "floorplan"
+                      ? t(
+                          `${gerberW} × ${gerberH} mm · 4L JLC04161H-7628 · Rev A 待布线布局 · SHA-256 ${gerberShaShort}`,
+                          `${gerberW} × ${gerberH} mm · 4L JLC04161H-7628 · Rev A Pre-Route Floorplan · SHA-256 ${gerberShaShort}`
+                        )
+                      : t(
+                          `${gerberW} × ${gerberH} mm · ${activeViewInfo ? (activeViewInfo.label_zh || activeViewInfo.label) : effectiveGerberSide} · 1:1 ISO 2768-mK · SHA-256 ${gerberShaShort}`,
+                          `${gerberW} × ${gerberH} mm · ${activeViewInfo ? activeViewInfo.label : effectiveGerberSide} · 1:1 ISO 2768-mK · SHA-256 ${gerberShaShort}`
+                        ))
+                    : t(
+                        `${gerberW} × ${gerberH} mm · ${gerberParts} 器件${isSingleSideSmt ? "单面贴片" : "双面贴片"} · ${gerberLayerCount} 光绘层 · SHA-256 ${gerberShaShort}`,
+                        `${gerberW} × ${gerberH} mm · ${gerberParts} parts ${isSingleSideSmt ? "Single-Side SMT" : "Dual-Side SMT"} · ${gerberLayerCount} layers · SHA-256 ${gerberShaShort}`
+                      )
                 ),
                 gerberMeta &&
                   h(
                     "a",
                     {
-                      href: `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(gerberSide)}`,
-                      download: `${gerberBoardId}_pcb_${gerberSide}.svg`,
+                      href: `${RWC_FAB_PCB_SVG_ROUTE}?board=${encodeURIComponent(gerberBoardId)}&side=${encodeURIComponent(effectiveGerberSide)}`,
+                      download: gerberDownloadName,
                       style: {
                         padding: "3px 8px",
                         borderRadius: "4px",
@@ -5842,7 +5894,7 @@ window.__ModuleLoader__.load({
                         textDecoration: "none",
                       },
                     },
-                    `↓ ${gerberBoardId}_${gerberSide}.svg`
+                    `↓ ${gerberDownloadName}`
                   )
               )
         )
