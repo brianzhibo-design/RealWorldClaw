@@ -1,0 +1,24 @@
+CAD component references 327 mounting holes in addition 4
+Copper segments 2639 through vias 601
+SMT refs = CPL refs 271 post-solder 11 DNP 45
+6 copper layers with plane IDs, outline, 2 mask, 2 legend, top paste and separate PTH/NPTH drill files verified
+Copper centerline sums (mm). No internal package/die delays or via lengths included.
+S3             D+  2.839 D-  4.703
+USB_HOST       D+ 10.547 D-  6.770
+USB_A          D+ 20.696 D- 21.019
+USB_LTE        D+ 19.924 D- 18.294
+USB_RADIO      D+  8.967 D- 10.597
+USB_MINI       D+ 55.915 D- 56.230
+PC             D+  9.090 D- 11.948
+PC_UART        D+  2.601 D-  3.154
+ETH_TXP        19.001
+ETH_TXN        18.989
+ETH_RXP         8.849
+ETH_RXN        12.607
+ETH_RD_P       13.133
+ETH_RD_N        9.376
+L_ANT_IN        6.300
+L_ANT_OUT       4.225
+ETH_SCLK       64.002
+ETH_MOSI       61.597
+ETH_MISO       63.002

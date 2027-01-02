@@ -1,0 +1,1 @@
+idf_component_register(SRCS "node.c" "field.c" "uplink.c" INCLUDE_DIRS "." REQUIRES esp_psram esp_driver_i2c esp_driver_spi esp_driver_uart esp_driver_gpio esp_driver_sdspi esp_timer fatfs sdmmc usb esp_netif esp_event esp_eth esp_hw_support lwip nvs_flash esp_wifi esp_http_server json)

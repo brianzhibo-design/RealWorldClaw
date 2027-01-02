@@ -1,0 +1,1 @@
+OK: 512 simulated frames, 2 panel formats, 8 transforms, margins, color swap, offsets, 4 drift phases, 7 faces and test pattern

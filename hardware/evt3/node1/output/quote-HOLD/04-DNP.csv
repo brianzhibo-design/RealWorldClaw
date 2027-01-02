@@ -1,0 +1,46 @@
+﻿Reference,Value,Footprint,MPN,Note
+H101,CHASSIS M3,MountingHole:MountingHole_3.2mm_M3_Pad,,"PE bond pad, no fitted component"
+TP101,P_VIN,TestPoint:TestPoint_Pad_D1.5mm,,"Exposed probe pad, no fitted component"
+TP102,+3V8,TestPoint:TestPoint_Pad_D1.5mm,,"Exposed probe pad, no fitted component"
+TP103,+3V3,TestPoint:TestPoint_Pad_D1.5mm,,"Exposed probe pad, no fitted component"
+TP104,+5V,TestPoint:TestPoint_Pad_D1.5mm,,"Exposed probe pad, no fitted component"
+TP105,GND,TestPoint:TestPoint_Pad_D1.5mm,,"Exposed probe pad, no fitted component"
+TP300,+3V8,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP301,GND,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP302,L_DBG_TX,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP303,L_DBG_RX,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP304,L_VDD_EXT,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP305,L_UART_RX,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP306,L_UART_TX,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP307,L_BOOT,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP308,L_KEY_N,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP309,L_RST_N,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+TP310,+5V,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+C306,RF match DNP,Capacitor_SMD:C_0603_1608Metric,DNP,
+C307,RF match DNP,Capacitor_SMD:C_0603_1608Metric,DNP,
+TP311,USB_OC_N,TestPoint:TestPoint_Pad_D1.0mm,,Probe only. Do not fit.
+U304,MFF2 eSIM DNP,Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4mm,DNP,"Operator provisioned MFF2 only. Confirm package, EP and carrier profile before fitting."
+JP200,TERM NO,Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,,Normally open solder bridge. Close only at a bus endpoint.
+TP210,F_CANL,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP211,F_CANH,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP203,RS1_DE,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+JP201,TERM NO,Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,,Normally open solder bridge. Close only at a bus endpoint.
+TP212,F_R1_A,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP213,F_R1_B,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP204,RS2_DE,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+JP202,TERM NO,Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm,,Normally open solder bridge. Close only at a bus endpoint.
+TP214,F_R2_A,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP215,F_R2_B,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP216,F_232_RX,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP217,F_232_TX,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP218,F_SH1,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP219,F_SH2,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+TP220,GND,TestPoint:TestPoint_Pad_D1.0mm,,Unpopulated copper test pad.
+R12,0R LINK,Resistor_SMD:R_0603_1608Metric,0603WAF0000T5E,
+TP1,WD_WAKE,TestPoint:TestPoint_Pad_D1.5mm,,
+TP2,GND,TestPoint:TestPoint_Pad_D1.5mm,,
+TP3,UART0_TX,TestPoint:TestPoint_Pad_D1.5mm,,
+TP4,UART0_RX,TestPoint:TestPoint_Pad_D1.5mm,,
+TP5,MCU_EN,TestPoint:TestPoint_Pad_D1.5mm,,
+TP6,BOOT_N,TestPoint:TestPoint_Pad_D1.5mm,,
+R24,3V8 / 0R,Resistor_SMD:R_1206_3216Metric,1206W4F0000T5E,Mutually exclusive. Fit R23 OR R24 according to approved card.

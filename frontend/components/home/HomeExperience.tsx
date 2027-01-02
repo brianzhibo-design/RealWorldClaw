@@ -316,6 +316,13 @@ export function HomeExperience() {
                       <ArrowDown className="h-4 w-4" aria-hidden="true" />
                     </a>
 
+                    <Link
+                      href={locale === "zh" ? "/lab?lang=zh" : "/lab"}
+                      className="inline-flex items-center gap-1.5 py-2 text-[14px] font-medium text-[var(--rwc-titanium)] hover:text-[var(--rwc-orange)]"
+                    >
+                      {locale === "zh" ? "体验三板实验室" : "Board lab"} <ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+
                     <a
                       href={DISCUSSIONS_URL}
                       target="_blank"

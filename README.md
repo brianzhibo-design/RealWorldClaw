@@ -147,6 +147,8 @@ python3 -B scripts/agent_pr_gate.py --base origin/main --run
 
 ## Build Physical Hardware on RealWorldClaw (Start with Track 1)
 
+[Try the board lab](https://realworldclaw.com/lab) · [Node-1, Nova and Prism EVT3 designs](hardware/evt3/) · [Reproducible simulations and open bench questions](hardware/evt3/sim/). These are unfabricated engineering previews.
+
 Zero physical prototypes have been built yet — **external builders can submit the very first physical measurements (`Level 2 -> Level 3`)** using ordinary desktop tools:
 
 | Entry Path | Status (`DECISIONS.md`) | Estimated Cost & Print | What You Validate | Guide & Report Form |

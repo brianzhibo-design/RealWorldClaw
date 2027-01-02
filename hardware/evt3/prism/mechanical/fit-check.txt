@@ -1,0 +1,7 @@
+01-base mm [84.0, 84.0, 3.0]   watertight, one body, volume 20970.84 mm3
+02-sleeve mm [84.0, 84.0, 51.0]   watertight, one body, volume 35390.94 mm3
+03-oled-tray mm [78.0, 78.0, 3.0]   watertight, one body, volume 16156.42 mm3
+04-prism-seat mm [84.0, 84.0, 6.0]   watertight, one body, volume 14333.99 mm3
+Optional 15867 shelf: watertight, one body. Center estimate, requires fitting.
+No overlap among four printed solids, eight main supports and five nominal envelopes. No physical fit test.
+Center 42,42. OLED origin 19.750,26.275, upper holes [(22.25, 28.775), (61.75, 28.775)], lower slots [(22.25, 60.975), (61.75, 60.975)]. Y increases towards audience.

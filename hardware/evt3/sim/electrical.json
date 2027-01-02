@@ -1,0 +1,643 @@
+{
+  "node1": {
+    "regulators": [
+      {
+        "rail": "+3V8",
+        "target_A": 3,
+        "mlcc_uF": 210.0,
+        "poly_uF": 440.0,
+        "static_V": [
+          3.7482,
+          3.836
+        ],
+        "peak_A": 3.7166,
+        "min_on_ns": 79.305,
+        "min_on_watch": false,
+        "ripple_mV": 17.6622,
+        "step_V": [
+          3.6445,
+          3.9396
+        ],
+        "startup_max_V": 3.8459,
+        "simulated_peak_A": 4.2,
+        "thermal_stress_C": [
+          82.9957,
+          220.4066
+        ],
+        "thermal_12V_or_5V_5ns_C": [
+          83.791,
+          129.8288
+        ],
+        "staged_V": [
+          3.7216,
+          3.8625
+        ],
+        "transient_runs": 384,
+        "thermal_runs": 384
+      },
+      {
+        "rail": "+3V3",
+        "target_A": 1.5,
+        "mlcc_uF": 245.7,
+        "poly_uF": 0,
+        "static_V": [
+          3.2407,
+          3.3162
+        ],
+        "peak_A": 2.4442,
+        "min_on_ns": 68.5689,
+        "min_on_watch": true,
+        "ripple_mV": 25.6917,
+        "step_V": [
+          3.0448,
+          3.5122
+        ],
+        "startup_max_V": 3.3248,
+        "simulated_peak_A": 2.8283,
+        "thermal_stress_C": [
+          55.4777,
+          117.4705
+        ],
+        "thermal_12V_or_5V_5ns_C": [
+          55.8235,
+          69.1385
+        ],
+        "staged_V": [
+          3.1906,
+          3.3664
+        ],
+        "transient_runs": 384,
+        "thermal_runs": 384
+      },
+      {
+        "rail": "+5V",
+        "target_A": 2,
+        "mlcc_uF": 198.0,
+        "poly_uF": 0,
+        "static_V": [
+          4.9456,
+          5.0625
+        ],
+        "peak_A": 2.9096,
+        "min_on_ns": 104.6402,
+        "min_on_watch": false,
+        "ripple_mV": 25.4531,
+        "step_V": [
+          4.6222,
+          5.3825
+        ],
+        "startup_max_V": 5.0756,
+        "simulated_peak_A": 3.411,
+        "thermal_stress_C": [
+          63.9594,
+          149.2834
+        ],
+        "thermal_12V_or_5V_5ns_C": [
+          64.4534,
+          87.8369
+        ],
+        "staged_V": [
+          4.8638,
+          5.1442
+        ],
+        "transient_runs": 384,
+        "thermal_runs": 384
+      }
+    ],
+    "geometry": {
+      "pairs": [
+        {
+          "pair": [
+            "PC_DP",
+            "PC_DM"
+          ],
+          "copper_mm": [
+            9.0899,
+            11.9484
+          ],
+          "vias": [
+            0,
+            2
+          ],
+          "skew_ps": [
+            15.9549,
+            18.0911
+          ]
+        },
+        {
+          "pair": [
+            "PC_UART_DP",
+            "PC_UART_DM"
+          ],
+          "copper_mm": [
+            2.6009,
+            3.1542
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            3.0881,
+            3.5015
+          ]
+        },
+        {
+          "pair": [
+            "S3_DP",
+            "S3_DM"
+          ],
+          "copper_mm": [
+            2.8392,
+            4.7025
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            10.4002,
+            11.7928
+          ]
+        },
+        {
+          "pair": [
+            "USB_A_DP",
+            "USB_A_DM"
+          ],
+          "copper_mm": [
+            20.696,
+            21.0188
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            1.8017,
+            2.043
+          ]
+        },
+        {
+          "pair": [
+            "USB_HOST_DP",
+            "USB_HOST_DM"
+          ],
+          "copper_mm": [
+            10.5471,
+            6.7705
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            21.0796,
+            23.902
+          ]
+        },
+        {
+          "pair": [
+            "USB_LTE_DP",
+            "USB_LTE_DM"
+          ],
+          "copper_mm": [
+            19.924,
+            18.2937
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            9.0998,
+            10.3182
+          ]
+        },
+        {
+          "pair": [
+            "USB_MINI_DP",
+            "USB_MINI_DM"
+          ],
+          "copper_mm": [
+            55.9151,
+            56.23
+          ],
+          "vias": [
+            2,
+            2
+          ],
+          "skew_ps": [
+            1.7575,
+            1.9928
+          ]
+        },
+        {
+          "pair": [
+            "USB_RADIO_DP",
+            "USB_RADIO_DM"
+          ],
+          "copper_mm": [
+            8.9666,
+            10.5972
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            9.101,
+            10.3196
+          ]
+        },
+        {
+          "pair": [
+            "ETH_TXP",
+            "ETH_TXN"
+          ],
+          "copper_mm": [
+            19.0013,
+            18.989
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            0.0688,
+            0.0781
+          ]
+        },
+        {
+          "pair": [
+            "ETH_RXP",
+            "ETH_RXN"
+          ],
+          "copper_mm": [
+            8.8486,
+            12.6066
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            20.9755,
+            23.7839
+          ]
+        },
+        {
+          "pair": [
+            "ETH_RD_P",
+            "ETH_RD_N"
+          ],
+          "copper_mm": [
+            13.1333,
+            9.3758
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            20.9729,
+            23.781
+          ]
+        }
+      ],
+      "strip_estimates": {
+        "ETH_RD_P": {
+          "widths_mm": [
+            0.23
+          ],
+          "length_mm": 13.1333,
+          "single_ended_ohm": [
+            44.3663,
+            70.698
+          ]
+        },
+        "ETH_RXP": {
+          "widths_mm": [
+            0.23
+          ],
+          "length_mm": 8.8486,
+          "single_ended_ohm": [
+            44.3663,
+            70.698
+          ]
+        },
+        "ETH_TXP": {
+          "widths_mm": [
+            0.23
+          ],
+          "length_mm": 19.0013,
+          "single_ended_ohm": [
+            44.3663,
+            70.698
+          ]
+        },
+        "L_ANT_IN": {
+          "widths_mm": [
+            0.32
+          ],
+          "length_mm": 6.3,
+          "single_ended_ohm": [
+            35.6053,
+            59.4666
+          ]
+        },
+        "L_ANT_OUT": {
+          "widths_mm": [
+            0.32
+          ],
+          "length_mm": 4.225,
+          "single_ended_ohm": [
+            35.6053,
+            59.4666
+          ]
+        },
+        "PC_DP": {
+          "widths_mm": [
+            0.2
+          ],
+          "length_mm": 9.0899,
+          "single_ended_ohm": [
+            48.3919,
+            75.5315
+          ]
+        },
+        "PC_UART_DP": {
+          "widths_mm": [
+            0.2
+          ],
+          "length_mm": 2.6009,
+          "single_ended_ohm": [
+            48.3919,
+            75.5315
+          ]
+        },
+        "S3_DP": {
+          "widths_mm": [
+            0.26
+          ],
+          "length_mm": 2.8392,
+          "single_ended_ohm": [
+            40.9836,
+            66.481
+          ]
+        },
+        "USB_A_DP": {
+          "widths_mm": [
+            0.26
+          ],
+          "length_mm": 20.696,
+          "single_ended_ohm": [
+            40.9836,
+            66.481
+          ]
+        },
+        "USB_HOST_DP": {
+          "widths_mm": [
+            0.26
+          ],
+          "length_mm": 10.5471,
+          "single_ended_ohm": [
+            40.9836,
+            66.481
+          ]
+        },
+        "USB_LTE_DP": {
+          "widths_mm": [
+            0.26
+          ],
+          "length_mm": 19.924,
+          "single_ended_ohm": [
+            40.9836,
+            66.481
+          ]
+        },
+        "USB_MINI_DP": {
+          "widths_mm": [
+            0.26
+          ],
+          "length_mm": 55.9151,
+          "single_ended_ohm": [
+            40.9836,
+            66.481
+          ]
+        },
+        "USB_RADIO_DP": {
+          "widths_mm": [
+            0.2,
+            0.26
+          ],
+          "length_mm": 8.9666,
+          "single_ended_ohm": [
+            40.9836,
+            75.5315
+          ]
+        }
+      }
+    }
+  },
+  "nova": {
+    "regulators": [
+      {
+        "rail": "+3V3",
+        "target_A": 1.2,
+        "mlcc_uF": 76.0,
+        "poly_uF": 0,
+        "static_V": [
+          3.2462,
+          3.4139
+        ],
+        "peak_A": 1.4423,
+        "min_on_ns": 1166.6354,
+        "min_on_watch": false,
+        "ripple_mV": 10.6603,
+        "step_V": [
+          2.6772,
+          3.9444
+        ],
+        "startup_max_V": 3.4255,
+        "simulated_peak_A": 1.7628,
+        "thermal_stress_C": [
+          58.6059,
+          66.3639
+        ],
+        "thermal_12V_or_5V_5ns_C": [
+          58.8159,
+          64.3359
+        ],
+        "staged_V": [
+          3.1117,
+          3.5484
+        ],
+        "transient_runs": 384,
+        "thermal_runs": 384
+      }
+    ],
+    "geometry": {
+      "pairs": [
+        {
+          "pair": [
+            "P_DP",
+            "P_DM"
+          ],
+          "copper_mm": [
+            13.4477,
+            14.5163
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            5.9642,
+            6.7628
+          ]
+        },
+        {
+          "pair": [
+            "USB_DP",
+            "USB_DM"
+          ],
+          "copper_mm": [
+            4.4899,
+            6.2775
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            9.9775,
+            11.3134
+          ]
+        }
+      ],
+      "strip_estimates": {
+        "P_DP": {
+          "widths_mm": [
+            0.2
+          ],
+          "length_mm": 13.4477,
+          "single_ended_ohm": [
+            48.3919,
+            75.5315
+          ]
+        },
+        "USB_DP": {
+          "widths_mm": [
+            0.22
+          ],
+          "length_mm": 4.4899,
+          "single_ended_ohm": [
+            45.628,
+            72.234
+          ]
+        }
+      }
+    }
+  },
+  "prism": {
+    "regulators": [
+      {
+        "rail": "+3V3",
+        "target_A": 0.8,
+        "mlcc_uF": 76.0,
+        "poly_uF": 0,
+        "static_V": [
+          3.2462,
+          3.4139
+        ],
+        "peak_A": 1.0423,
+        "min_on_ns": 1166.6354,
+        "min_on_watch": false,
+        "ripple_mV": 10.6603,
+        "step_V": [
+          2.872,
+          3.7672
+        ],
+        "startup_max_V": 3.4255,
+        "simulated_peak_A": 1.2518,
+        "thermal_stress_C": [
+          51.1978,
+          54.9541
+        ],
+        "thermal_12V_or_5V_5ns_C": [
+          51.282,
+          53.8363
+        ],
+        "staged_V": [
+          3.1565,
+          3.5035
+        ],
+        "transient_runs": 384,
+        "thermal_runs": 384
+      }
+    ],
+    "geometry": {
+      "pairs": [
+        {
+          "pair": [
+            "P_DP",
+            "P_DM"
+          ],
+          "copper_mm": [
+            13.4477,
+            14.5163
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            5.9642,
+            6.7628
+          ]
+        },
+        {
+          "pair": [
+            "USB_DP",
+            "USB_DM"
+          ],
+          "copper_mm": [
+            4.4899,
+            6.2775
+          ],
+          "vias": [
+            0,
+            0
+          ],
+          "skew_ps": [
+            9.9775,
+            11.3134
+          ]
+        }
+      ],
+      "strip_estimates": {
+        "P_DP": {
+          "widths_mm": [
+            0.2
+          ],
+          "length_mm": 13.4477,
+          "single_ended_ohm": [
+            48.3919,
+            75.5315
+          ]
+        },
+        "USB_DP": {
+          "widths_mm": [
+            0.22
+          ],
+          "length_mm": 4.4899,
+          "single_ended_ohm": [
+            45.628,
+            72.234
+          ]
+        }
+      }
+    }
+  }
+}

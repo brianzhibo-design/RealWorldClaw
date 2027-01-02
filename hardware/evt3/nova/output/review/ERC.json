@@ -1,0 +1,57 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2027-01-02T17:45:15",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.9",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/f1c4f045-64b6-5aff-8ddf-31ab18f90510",
+            "violations": []
+        },
+        {
+            "path": "/02  USB-C and protection/",
+            "uuid_path": "/f1c4f045-64b6-5aff-8ddf-31ab18f90510/5d81c3bf-1587-50c8-a20f-5a0d978f5bac",
+            "violations": []
+        },
+        {
+            "path": "/03  Processor and controls/",
+            "uuid_path": "/f1c4f045-64b6-5aff-8ddf-31ab18f90510/89aa86fb-00b5-5ee0-9736-f20b21405476",
+            "violations": []
+        },
+        {
+            "path": "/04  Optical module and IMU/",
+            "uuid_path": "/f1c4f045-64b6-5aff-8ddf-31ab18f90510/0246f6e1-00c7-5709-b8c5-d16a977b5e74",
+            "violations": []
+        },
+        {
+            "path": "/05  Audio interface/",
+            "uuid_path": "/f1c4f045-64b6-5aff-8ddf-31ab18f90510/667be289-9a30-5805-a467-a615e143ef60",
+            "violations": []
+        }
+    ],
+    "source": "Nova.kicad_sch"
+}
