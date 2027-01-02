@@ -1,0 +1,1 @@
+OK: simulated Nova, Prism and both displays x5 states, model rejection and handback

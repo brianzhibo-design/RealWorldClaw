@@ -1,0 +1,21 @@
+﻿板卡,用途,选型,每套数量,5套数量,参考单价(元),渠道/商品,核实要点
+三板,每板1根,ESP32-S3-WROOM-1U 适配 2.4 GHz 外接天线,3,15,,,匹配外置天线座，固定、避让后再通电
+Node-1,直流输入,Phoenix Contact 1715792,1,5,,https://www.phoenixcontact.com/us/products/1715792,03 后焊表 J101 已含此位号，勿重复买
+Node-1,时钟备用,CR-1220/VCN,1,5,,,03 后焊表 BT1 已含，厂焊脚，不回流
+Node-1,台架电源,限流隔离 12 V 直流，首测空载,1,5,,,按工程电源文件核定最大同时负载
+Node-1,蜂窝可选,LTE天线、Nano-SIM及本地适配资费,1,5,,,按运营商和频段确认
+Node-1,端子配套,3.81 mm 可插拔配对端子，三位4个四位3个为一套,1,5,,,见端子图和配对型号
+Nova,必选显示,微雪 GamePi13 3D Acce 29422,1,5,109,https://spotpear.cn/index.php/shop/Raspberry-Pi-LCD-3D-Display-Transparent-Screen-Refractive-Prism-Game-Mini-TV-1.3-inch-ST7789-WS.html,扩展板配壳及棱镜，不含主机
+Nova,音频,8 Ω 1 W 扬声器 PH2.0 2P,1,5,,,BTL 两脚均不得接地
+Nova,固定件,M2.5 隔离柱，长度待实测,4,20,,,J1 排针暂缓焊接，避免喇叭压天线
+Nova,供电,5 V 3 A USB-C 适配器及数据线,1,5,,,
+Prism,二选一 A,14747 RGB OLED 模块 7 线,1,5,105,https://www.spotpear.cn/index/product/detail/id/514.html,主选，须确认线束母端及背面丝印
+Prism,二选一 B,15867 IPS 模块 8 线,1,5,47.47,https://shop.aerpu.com/product/1-3inch-lcd-module/,从属备选，启用 LCD 配置和备选托板
+Prism,棱镜选一,25.4mm 胶合分光立方 1:1,1,5,16.8,https://tao.hooos.com/goods_63ZMJ3bC8tGRPk93PRtw4nHot3-JRMPPdFQVVMOpMQUx.html,导购标价，确认变体和通光口径后再购
+Prism,棱镜选一,CSMH-25.4-M,1,5,480,https://www.oeabt.com/show.php?id=183&q=%E6%A3%B1%E9%95%9C,厂商标价，90%通光口径，先比对实物
+Prism,供电,5 V 2 A USB-C 适配器及数据线,1,5,,,
+Prism,中板固定,M3 35 mm 隔离柱,4,20,,,
+Prism,顶盖固定,M3 13 mm 隔离柱,4,20,,,可叠加12 mm柱与1 mm垫片
+Prism,主板固定,M2.5 6 mm 隔离柱,4,20,,,
+Prism,OLED固定,M2 8 mm 隔离柱,4,20,,,若改用 LCD 需按实测重新选取
+Prism,遮光件,01、02、03二选一、04，打印四件及紧固件一套,1,5,,,确认螺纹长度、低头螺钉、垫片、底部脚垫

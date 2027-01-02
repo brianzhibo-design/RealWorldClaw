@@ -1,0 +1,6 @@
++3V8  In3.Cu  0.20 mm   9.755 squares   9.343 mOhm
++3V8  In3.Cu  0.15 mm   9.767 squares   9.355 mOhm
++3V8  In3.Cu  0.10 mm   9.655 squares   9.247 mOhm
+GND   In1.Cu  0.20 mm   4.417 squares   4.230 mOhm
+GND   In1.Cu  0.15 mm   4.416 squares   4.229 mOhm
+Planes only: 13.477 mOhm, 40.43 mV at 3 A

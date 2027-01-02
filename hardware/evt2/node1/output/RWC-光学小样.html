@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RWC · 悬浮测量台</title>
+<style>
+*{box-sizing:border-box}html{background:#0e1112;color:#f2f2ed;--mint:#9af6cf;--line:#32393b;--mono:"SF Mono",Menlo,Consolas,monospace}body{margin:0;font:15px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}body>header,main,footer{max-width:1140px;margin:auto;width:91%}
+header,footer,.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}header{padding:26px 0 21px;border-bottom:1px solid var(--line);font:12px var(--mono);letter-spacing:.1em;color:#aeb8b4}b{font-size:20px;color:#fff;letter-spacing:.02em}header b:before{display:inline-block;content:"";width:20px;height:16px;background:repeating-linear-gradient(90deg,var(--mint) 0 5px,transparent 5px 8px);transform:skewX(-24deg);margin:0 12px 0 4px}header i{color:#f7c378;font-style:normal}
+main{display:grid;grid-template-columns:1.3fr 1fr;gap:clamp(38px,6vw,88px);align-items:center;padding:40px 0}
+#stage{background:black;position:relative;aspect-ratio:1;overflow:hidden;border:1px solid #303636;display:grid;place-items:center}canvas{width:100%;height:auto;max-height:100%;display:block;touch-action:none;cursor:grab;aspect-ratio:1}button,input{cursor:pointer;accent-color:var(--mint)}button{border:1px solid #485052;color:white;border-radius:4px;padding:10px 14px;background:none;font:inherit}button:hover{border-color:#fff}button:focus-visible{outline:3px solid orange;outline-offset:2px}
+#go{background:var(--mint);color:#102920;border:0;font-weight:700;flex:1}h1{font-size:clamp(32px,3vw,48px);line-height:1.14;margin:14px 0;font-weight:620;letter-spacing:-.03em}section small{color:var(--mint);font:12px var(--mono);letter-spacing:.14em}p{color:#b1baba;margin:8px 0 20px}svg{display:block;width:100%;max-height:194px;margin:12px 0 15px;color:#7e9591;border-block:1px solid var(--line)}svg text{font-size:12px;fill:#c7cecd}label{font-size:14px;color:#d5dada}label:first-child{margin-right:auto}input{vertical-align:middle}input[type=range]{flex:1;min-width:40px}output{font:12px var(--mono);width:38px;text-align:right}.bar{margin:18px 0;flex-wrap:wrap}.note,footer{font-size:12px;color:#8e9a98}footer{padding:18px 0;border-top:1px solid var(--line)}.project{overflow:hidden;background:black}.project #stage{position:fixed;inset:0;z-index:3;width:100vw;height:100dvh;border:none;cursor:pointer}.project canvas{width:calc(var(--scale) * 1vmin);height:calc(var(--scale) * 1vmin);transform:scale(var(--fx),var(--fy));cursor:pointer}.project main section,.project header,.project footer{visibility:hidden}.project #help{display:block;animation:fade 3s both}#help{display:none;position:absolute;bottom:4%;left:50%;transform:translateX(-50%);font-size:13px;color:white;white-space:nowrap;pointer-events:none}@keyframes fade{0%,72%{opacity:.9}100%{opacity:0}}@media(max-width:760px){main{grid-template-columns:1fr;padding:16px 0;gap:20px}header{padding:14px 0}header span{display:none}section{display:flex;flex-direction:column}section h1{font-size:28px}section .bar{margin:10px 0}#launch{order:-1;margin:0 0 24px}section p{margin:3px 0 12px}footer{font-size:11px}}
+</style>
+<header><div><b>RWC</b><span>　/　OPTICAL STUDY　01</span></div><i>模拟数据 · 离线演示</i></header>
+<main><div id="stage"><canvas width="1120" height="1120" aria-label="三维试件和模拟测量尺寸，拖动旋转"></canvas><div id="help">轻触画面或按 Esc 退出</div></div>
+<section><small>45°　/　REFLECTION</small><h1>悬浮测量台</h1>
+<p>把屏幕平放，底边朝向自己。在屏幕上方架稳一块透明薄片，上端向自己倾斜约 45°。调暗环境光，从正前方平视反射片。</p>
+<svg viewBox="0 0 400 178" aria-label="侧视图，屏幕发光向上，斜片向右反射，眼睛看到左侧的虚像">
+<g stroke="#687a78" fill="none"><path d="M34 151H368M122 144H244V151H122Z"/><path d="M94 26V136 M94 68H178" stroke-dasharray="4,4"/><path d="M117 129L223 23" stroke-width="4" stroke="#d4ece6"/><path d="M120 144H246M178 144V68H317" stroke="#9af6cf" stroke-width="2"/><path d="M173 105L178 99L183 105M271 63L277 68L271 73" stroke="#9af6cf"/><path d="M154 143A41 41 0 0 0 142 105"/><path d="M322 68Q340 49 358 68Q340 87 322 68Z"/><circle cx="340" cy="68" r="7" fill="#9af6cf"/>
+<path stroke="#f7c378" d="M94 41L86 45V91L94 95L102 91V45ZM86 46L94 50L102 46M94 50V95"/></g>
+<text x="42" y="72">虚像</text><text x="23" y="19">侧视图</text><text x="232" y="33">透明反射片</text><text x="326" y="102">眼睛</text><text x="133" y="131">45°</text><text x="171" y="168">屏幕</text></svg>
+<div class="bar"><label for="size">反射画幅</label><input type="range" min="28" max="100" value="84" id="size"><output>84%</output></div>
+<div class="bar"><label><input id="flip" type="checkbox" checked> 上下翻转</label><label><input id="lr" type="checkbox"> 左右翻转</label><label><input id="spin" type="checkbox" checked> 自转</label></div>
+<div id="launch" class="bar"><button id="sample">切换至复测</button><button id="go">进入反射模式　↗</button></div>
+<div class="note">反射模式下轻触退出。字倒了就调整翻转选项。请使用稳定支架，勿让薄片直接压在手机上。模型和数字均为示例。</div>
+</section></main>
+<footer><span>初测与复测 · 目标 20.00 ± 0.10 mm</span><span>拖动试件可旋转</span></footer>
+<script>
+const q=s=>document.querySelector(s),el=q("canvas"),c=el.getContext('2d'),s=q('#stage'),style=document.body.style;
+let a=-.46,retest=false,drag=false,lastX=0;
+function size(){style.setProperty('--scale',q('#size').value);q('output').value=q('#size').value+'%';style.setProperty('--fx',q('#lr').checked?-1:1);style.setProperty('--fy',q('#flip').checked?-1:1)}
+size();document.querySelectorAll('input').forEach(e=>e.oninput=size);
+q('#sample').onclick=()=>{retest=!retest;q('#sample').textContent=retest?'切换至初测':'切换至复测'};
+const open=()=>document.body.classList.contains('project');
+q('#go').onclick=async()=>{size();document.body.classList.add('project');if(s.requestFullscreen)try{await s.requestFullscreen()}catch(e){}};
+function exit(){document.body.classList.remove('project');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)exit()};
+s.onclick=()=>{if(open())exit()};document.onkeydown=e=>{if(e.key==='Escape')exit()};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)q('#spin').checked=false;
+el.onpointerdown=e=>{if(!open()){drag=true;lastX=e.clientX;el.setPointerCapture(e.pointerId)}};
+el.onpointermove=e=>{if(drag){a+=(e.clientX-lastX)*.012;lastX=e.clientX;q('#spin').checked=false}};
+el.onpointerup=el.onpointercancel=()=>drag=false;
+function line(x,y,z,w,col,l=1){c.beginPath();c.moveTo(x,y);c.lineTo(z,w);c.lineWidth=l;c.strokeStyle=col;c.stroke()}
+function txt(t,x,y,h,color,font="Menlo,Consolas,monospace"){c.fillStyle=color;c.font="600 "+h+"px "+font;c.textAlign="center";c.fillText(t,x,y)}
+function ring(r,from,to,col,width){c.beginPath();c.arc(0,0,r,from,to);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+const mint='#8affe4',white='#f1fffd',gold='#ffbb65';
+let then=0;
+function draw(t){
+ if(q('#spin').checked&&!drag)a+=Math.min(t-then,50)*.00036;then=t;
+ const accent=retest?mint:gold;c.setTransform(1,0,0,1,560,560);c.fillStyle='#000';c.fillRect(-560,-560,1120,1120);
+ const tau=2*Math.PI;
+ ring(511,0,tau,'#254a47',2);ring(508,.07,.65,mint,5);ring(508,Math.PI+.07,Math.PI+.65,mint,5);
+ for(let i=0;i<120;i++){const r=i%5?480:467,ang=tau*i/120;line(r*Math.cos(ang),r*Math.sin(ang),492*Math.cos(ang),492*Math.sin(ang),i%5?'#37605a':'#c0fff4',i%5?2:4)}
+ txt('R W C    /    D E M O',0,-353,29,mint);
+ txt(retest?'复测   ·   合格':'初测   ·   返工',0,-268,49,accent,'sans-serif');
+ const C=Math.cos(a),S=Math.sin(a),rot=(x,y,z)=>[x*C-z*S,y*.86-(x*S+z*C)*.51,(x*S+z*C)*.86+y*.51];
+ const project=([x,y,z])=>[x*1120/(1120-z),-36-y*1120/(1120-z)];
+ let facets=[];
+ // Extruded annular test part with two beveled rims and four grip lobes.
+ let N=96,profile=[[91,67],[101,77],[186,77],[198,65],[198,-56],[187,-67],[101,-67],[91,-55]];
+ const vertex=(i,j)=>{let [r,y]=profile[j],v=tau*i/N;if(j>=2&&j<=5)r+=19*Math.pow(Math.abs(Math.cos(v*2)),6);return rot(r*Math.cos(v),y,r*Math.sin(v))};
+ for(let j=0;j<8;j++)for(let i=0;i<N;i++){
+ let f=[vertex(i,j),vertex(i+1,j),vertex(i+1,(j+1)%8),vertex(i,(j+1)%8)];
+ let pts=f.map(project),[p,u,v]=pts;if((u[0]-p[0])*(v[1]-p[1])-(v[0]-p[0])*(u[1]-p[1])>0)continue;
+ let b=.5+.5*Math.cos(a+(i+.5)*tau/N+2.1);let light=[.58,.89,.87,.48,.39,.47,.35,.24][j]*(.7+.45*b);
+ facets.push([f.reduce((r,p)=>r+p[2],0),pts,light,j,i])}
+ facets.sort((a,b)=>a[0]-b[0]);for(let [,pts,l,j,i] of facets){
+ c.beginPath();for(let [x,y] of pts)c.lineTo(x,y);c.closePath();c.fillStyle='rgb('+Math.round(88*l)+','+Math.round(255*l)+','+Math.round(229*l)+')';c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=2;c.stroke();
+ if(j===1||j===3||j===7){line(...pts[0],...pts[1],j===7?'#092424':'#adfdeb',2);if(i%4===0)line(...pts[0],...pts[3],'#286960',1.5)}
+ }
+ for(let sign of [-1,1]){let x=sign*264;line(x,-97,x,211,accent,3);line(x,-97,x+sign*36,-97,accent,6);line(x,115,x+sign*36,115,accent,6);line(x,185,x-sign*19,175,accent,3);line(x,185,x-sign*19,195,accent,3)}
+ line(-264,185,264,185,accent,3);
+ txt(retest?'20.03':'19.76',-32,293,86,white);txt('mm',139,289,38,mint);txt(retest?'Δ  +0.03 mm':'Δ  −0.24 mm',0,361,36,accent);
+ requestAnimationFrame(draw)
+}requestAnimationFrame(draw);
+</script></html>

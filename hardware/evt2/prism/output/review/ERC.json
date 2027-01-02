@@ -1,0 +1,52 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2027-01-02T03:09:17",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.9",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/92ee2c13-c928-5447-8b12-b58fb17e0dac",
+            "violations": []
+        },
+        {
+            "path": "/02  USB-C and protection/",
+            "uuid_path": "/92ee2c13-c928-5447-8b12-b58fb17e0dac/cfc75b38-3919-5d89-b89b-942f6bcdb813",
+            "violations": []
+        },
+        {
+            "path": "/03  Processor and controls/",
+            "uuid_path": "/92ee2c13-c928-5447-8b12-b58fb17e0dac/3251828a-54fa-58be-925b-932dfd3a3b26",
+            "violations": []
+        },
+        {
+            "path": "/04  Optical output/",
+            "uuid_path": "/92ee2c13-c928-5447-8b12-b58fb17e0dac/41ecfac8-d2ae-5c6e-9ae6-0b48e401e2c4",
+            "violations": []
+        }
+    ],
+    "source": "Prism.kicad_sch"
+}
