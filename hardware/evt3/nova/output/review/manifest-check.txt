@@ -1,0 +1,13 @@
+CAD component references 70 mounting holes in addition 4
+Copper segments 640 through vias 142
+SMT refs = CPL refs 62 post-solder 2 DNP 6
+6 copper layers with plane IDs, outline, 2 mask, 2 legend, top paste and separate PTH/NPTH drill files verified
+Copper centerline sums (mm). No internal package/die delays or via lengths included.
+P              D+ 13.448 D- 14.516
+USB            D+  4.490 D-  6.278
+LCD_CK         28.953
+LCD_DI         24.830
+HAT_SCLK        8.190
+HAT_MOSI       14.964
+SPK_P           7.446
+SPK_N           6.824

@@ -10,14 +10,14 @@ interface ChromeGateProps {
 }
 
 /**
- * Full-bleed routes (/, /execution-api) render their own integrated sticky navigation,
+ * Full-bleed routes (/, /execution-api, /lab) render their own integrated sticky navigation,
  * language toggle, and footer. Secondary routes (/privacy, /terms, /docs, 404, etc.)
  * keep the shared layout chrome.
  */
 export function ChromeGate({ header, footer, children }: ChromeGateProps) {
   const pathname = usePathname();
 
-  if (pathname === "/" || pathname === "/execution-api") {
+  if (pathname === "/" || pathname === "/execution-api" || pathname === "/lab") {
     return <>{children}</>;
   }
 

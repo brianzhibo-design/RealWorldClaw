@@ -1,0 +1,82 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2027-01-02T17:56:04",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.9",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6",
+            "violations": []
+        },
+        {
+            "path": "/02  Input protection and DC rails/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/ea02f32b-7b2d-5921-a796-24ef06f00dee",
+            "violations": []
+        },
+        {
+            "path": "/03  Main controller/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/c44006f9-c9cd-58ae-b369-13a88d9fad93",
+            "violations": []
+        },
+        {
+            "path": "/04  Ethernet/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/b77cb315-92a2-5089-a8fd-7f920e0fb994",
+            "violations": []
+        },
+        {
+            "path": "/05  Cellular and USB   /   1/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/6cedb8aa-7d14-56ef-942a-7578a407229d",
+            "violations": []
+        },
+        {
+            "path": "/06  Cellular and USB   /   2/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/921fb871-4ae8-53b3-9ac5-8b0125660df2",
+            "violations": []
+        },
+        {
+            "path": "/07  Industrial interfaces   /   1/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/2f553583-2b1c-5d44-b3f1-d3a07cde7f59",
+            "violations": []
+        },
+        {
+            "path": "/08  Industrial interfaces   /   2/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/b9d902a1-e7c8-56fe-b142-7c1a6675c6b2",
+            "violations": []
+        },
+        {
+            "path": "/09  Expansion/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/b65af409-98b5-5215-96fd-e31f68fd9885",
+            "violations": []
+        },
+        {
+            "path": "/10  Service interfaces/",
+            "uuid_path": "/a230ee7f-661e-5cdb-aee1-d17c62497ab6/9c9577c5-53db-5621-b6f1-33528250082c",
+            "violations": []
+        }
+    ],
+    "source": "Node1.kicad_sch"
+}
