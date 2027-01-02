@@ -1,0 +1,362 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+<title>Nova / GamePi13 装配比对尺 · A4 实际尺寸</title>
+<desc>上半页为正视图，圆板直径 86 毫米，孔距 58 乘 23.2 毫米。显示板外形与背部区域为估计投影。下方是条件算例。</desc>
+<defs>
+ <pattern id="risk" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="2" fill="#fff2df" fill-opacity=".58"/><path d="M0 0V2" stroke="#d9770a" stroke-width=".36"/></pattern>
+ <style>text{font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;fill:#183447} .dim{stroke:#50677b;stroke-width:.18;fill:none}.fine{stroke:#8ca5b2;stroke-width:.15;fill:none}.ink{stroke:#173346;stroke-width:.28;fill:none}.mint{stroke:#087970;stroke-width:.32;fill:none}.estimate{stroke:#087970;stroke-width:.28;stroke-dasharray:1.3 .7;fill:#d0f4eb;fill-opacity:.26}.orange{stroke:#b35b03;stroke-width:.3;stroke-dasharray:1 .5;fill:url(#risk)}.body{fill:#e5edf2;stroke:#28475a;stroke-width:.22}.hole{fill:#fff;stroke:#173346;stroke-width:.19}.line{stroke:#bfd0d8;stroke-width:.32;fill:none}</style>
+</defs>
+<rect width="210" height="297" fill="white"/>
+<text x="15" y="15" text-anchor="start" font-size="3.1" style="fill:#087970" font-weight="650">NOVA     /     GAMEPI13</text>
+<text x="195" y="15" text-anchor="end" font-size="3" style="fill:#183447" font-weight="400">REV A     •     A4     /     mm</text>
+<text x="15" y="24" text-anchor="start" font-size="6.2" style="fill:#183447" font-weight="650">装配比对尺</text>
+<text x="195" y="24" text-anchor="end" font-size="3.05" style="fill:#183447" font-weight="400">断电干装     ·     按 100% 实际尺寸打印     ·     禁用适合纸张</text>
+<path d="M15 29L195 29" class="line"/>
+<text x="15" y="36" text-anchor="start" font-size="3.6" style="fill:#183447" font-weight="650">01    主板正面     1∶1</text>
+<text x="107" y="36" text-anchor="end" font-size="2.8" style="fill:#087970" font-weight="400">USB-C 向上</text>
+<g transform="translate(18 42)">
+<circle cx="43" cy="43" r="43" class="ink"/>
+<rect x="38.5" y="-0.5" width="9" height="7.4" rx="0.4" class="body"/>
+<text x="43" y="4.0" text-anchor="middle" font-size="2.5" style="fill:#183447" font-weight="400">USB</text>
+<rect x="10.5" y="27.5" width="65" height="31" rx="0" class="estimate"/>
+<rect x="25" y="22.5" width="18" height="19.2" rx="0.3" class="body"/>
+<text x="34" y="26" text-anchor="middle" font-size="2.8" style="fill:#183447" font-weight="400">U1</text>
+<rect x="21" y="33.4" width="25.4" height="17.5" rx="1.3" class="orange"/>
+<circle cx="28" cy="39.24" r="1.3" class="ink"/>
+<circle cx="28" cy="39.24" r="0.4" class="ink"/>
+<text x="30.3" y="39.8" text-anchor="start" font-size="2.4" style="fill:#183447" font-weight="400">RF</text>
+<text x="33.7" y="47.7" text-anchor="middle" font-size="3" style="fill:#954000" font-weight="650">A</text>
+<rect x="53.5" y="35" width="3" height="3" rx="0" class="body"/>
+<text x="55" y="41" text-anchor="middle" font-size="2" style="fill:#183447" font-weight="400">U2</text>
+<rect x="49.2" y="43.1" width="1.6" height="0.8" rx="0" class="body"/>
+<text x="52" y="44.3" text-anchor="start" font-size="2" style="fill:#183447" font-weight="400">D1</text>
+<circle cx="18.6" cy="33.5" r="0.75" class="hole"/>
+<circle cx="18.6" cy="36.15" r="0.75" class="hole"/>
+<circle cx="18.6" cy="38.8" r="0.75" class="hole"/>
+<circle cx="18.6" cy="41.45" r="0.75" class="hole"/>
+<circle cx="18.6" cy="44.1" r="0.75" class="hole"/>
+<circle cx="18.6" cy="46.75" r="0.75" class="hole"/>
+<text x="18.6" y="30.5" text-anchor="middle" font-size="2" style="fill:#183447" font-weight="400">TP</text>
+<rect x="17.6" y="52.06" width="50.8" height="5.08" rx="0" class="ink"/>
+<rect x="66.47999999999999" y="52.68" width="1.3" height="1.3" rx="0" class="mint"/>
+<circle cx="67.13" cy="55.87" r="0.45" class="dim"/>
+<circle cx="64.59" cy="53.33" r="0.45" class="dim"/>
+<circle cx="64.59" cy="55.87" r="0.45" class="dim"/>
+<circle cx="62.05" cy="53.33" r="0.45" class="dim"/>
+<circle cx="62.05" cy="55.87" r="0.45" class="dim"/>
+<circle cx="59.51" cy="53.33" r="0.45" class="dim"/>
+<circle cx="59.51" cy="55.87" r="0.45" class="dim"/>
+<circle cx="56.97" cy="53.33" r="0.45" class="dim"/>
+<circle cx="56.97" cy="55.87" r="0.45" class="dim"/>
+<circle cx="54.43" cy="53.33" r="0.45" class="dim"/>
+<circle cx="54.43" cy="55.87" r="0.45" class="dim"/>
+<circle cx="51.89" cy="53.33" r="0.45" class="dim"/>
+<circle cx="51.89" cy="55.87" r="0.45" class="dim"/>
+<circle cx="49.35" cy="53.33" r="0.45" class="dim"/>
+<circle cx="49.35" cy="55.87" r="0.45" class="dim"/>
+<circle cx="46.81" cy="53.33" r="0.45" class="dim"/>
+<circle cx="46.81" cy="55.87" r="0.45" class="dim"/>
+<circle cx="44.27" cy="53.33" r="0.45" class="dim"/>
+<circle cx="44.27" cy="55.87" r="0.45" class="dim"/>
+<circle cx="41.73" cy="53.33" r="0.45" class="dim"/>
+<circle cx="41.73" cy="55.87" r="0.45" class="dim"/>
+<circle cx="39.19" cy="53.33" r="0.45" class="dim"/>
+<circle cx="39.19" cy="55.87" r="0.45" class="dim"/>
+<circle cx="36.65" cy="53.33" r="0.45" class="dim"/>
+<circle cx="36.65" cy="55.87" r="0.45" class="dim"/>
+<circle cx="34.11" cy="53.33" r="0.45" class="dim"/>
+<circle cx="34.11" cy="55.87" r="0.45" class="dim"/>
+<circle cx="31.57" cy="53.33" r="0.45" class="dim"/>
+<circle cx="31.57" cy="55.87" r="0.45" class="dim"/>
+<circle cx="29.03" cy="53.33" r="0.45" class="dim"/>
+<circle cx="29.03" cy="55.87" r="0.45" class="dim"/>
+<circle cx="26.49" cy="53.33" r="0.45" class="dim"/>
+<circle cx="26.49" cy="55.87" r="0.45" class="dim"/>
+<circle cx="23.95" cy="53.33" r="0.45" class="dim"/>
+<circle cx="23.95" cy="55.87" r="0.45" class="dim"/>
+<circle cx="21.41" cy="53.33" r="0.45" class="dim"/>
+<circle cx="21.41" cy="55.87" r="0.45" class="dim"/>
+<circle cx="18.87" cy="53.33" r="0.45" class="dim"/>
+<circle cx="18.87" cy="55.87" r="0.45" class="dim"/>
+<circle cx="14.0" cy="31.4" r="1.35" class="hole"/>
+<path d="M12.1 31.4L15.9 31.4" class="fine"/>
+<path d="M14.0 29.5L14.0 33.3" class="fine"/>
+<text x="14.0" y="26.599999999999998" text-anchor="middle" font-size="1.9" style="fill:#183447" font-weight="400">H1</text>
+<circle cx="14.0" cy="54.6" r="1.35" class="hole"/>
+<path d="M12.1 54.6L15.9 54.6" class="fine"/>
+<path d="M14.0 52.7L14.0 56.5" class="fine"/>
+<circle cx="72.0" cy="31.4" r="1.35" class="hole"/>
+<path d="M70.1 31.4L73.9 31.4" class="fine"/>
+<path d="M72.0 29.5L72.0 33.3" class="fine"/>
+<text x="72.0" y="26.599999999999998" text-anchor="middle" font-size="1.9" style="fill:#183447" font-weight="400">H3</text>
+<circle cx="72.0" cy="54.6" r="1.35" class="hole"/>
+<path d="M70.1 54.6L73.9 54.6" class="fine"/>
+<path d="M72.0 52.7L72.0 56.5" class="fine"/>
+<text x="18.87" y="51.15" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">39</text>
+<text x="67.13" y="51.15" text-anchor="middle" font-size="2.25" style="fill:#057166" font-weight="650">1</text>
+<text x="18.87" y="60.8" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">40</text>
+<text x="67.13" y="60.8" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">2</text>
+<path d="M14 28.9L14 15.8" class="fine"/>
+<path d="M72 28.9L72 15.8" class="fine"/>
+<path d="M14 17L72 17" class="dim"/>
+<path d="M13.25 17.75L14.75 16.25" class="dim"/>
+<path d="M71.25 17.75L72.75 16.25" class="dim"/>
+<text x="43" y="15.6" text-anchor="middle" font-size="2.7" style="fill:#183447" font-weight="400">58.00</text>
+<path d="M73.9 31.4L82.3 31.4" class="fine"/>
+<path d="M73.9 54.6L82.3 54.6" class="fine"/>
+<path d="M81.3 31.4L81.3 54.6" class="dim"/>
+<path d="M80.55 32.15L82.05 30.65" class="dim"/>
+<path d="M80.55 55.35L82.05 53.85" class="dim"/>
+<g transform="translate(80 43) rotate(-90)">
+<text x="0" y="0" text-anchor="middle" font-size="2.4" style="fill:#183447" font-weight="400">23.20</text>
+</g>
+<rect x="23.65" y="66.8" width="4.7" height="2.4" rx="0" class="body"/>
+<text x="26" y="72" text-anchor="middle" font-size="1.9" style="fill:#183447" font-weight="400">RST</text>
+<rect x="30.65" y="66.8" width="4.7" height="2.4" rx="0" class="body"/>
+<text x="33" y="72" text-anchor="middle" font-size="1.9" style="fill:#183447" font-weight="400">BOOT</text>
+<rect x="49.65" y="66.8" width="4.7" height="2.4" rx="0" class="body"/>
+<text x="52" y="72" text-anchor="middle" font-size="1.9" style="fill:#183447" font-weight="400">ORBIT</text>
+<rect x="66.7" y="61.2" width="5" height="6.4" rx="0" class="body"/>
+<text x="69.2" y="65.2" text-anchor="middle" font-size="2" style="fill:#183447" font-weight="400">J2</text>
+<circle cx="42.8" cy="75.11" r="0.25" class="ink"/>
+<circle cx="42.8" cy="75.11" r="1.1" class="fine"/>
+<text x="42.8" y="79" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">MIC</text>
+<path d="M0 43L0 91.8" class="fine"/>
+<path d="M86 43L86 91.8" class="fine"/>
+<path d="M0 91L86 91" class="dim"/>
+<path d="M-0.75 91.75L0.75 90.25" class="dim"/>
+<path d="M85.25 91.75L86.75 90.25" class="dim"/>
+<text x="43" y="90" text-anchor="middle" font-size="2.9" style="fill:#183447" font-weight="400">Ø 86.00</text>
+</g>
+<text x="120" y="36" text-anchor="start" font-size="3.6" style="fill:#183447" font-weight="650">基准与风险</text>
+<text x="120" y="45" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">圆板外形、孔位与排针为 PCB 坐标。</text>
+<text x="120" y="51" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">坐标从外接框左上角起，向右、向下为正。</text>
+<text x="120" y="60" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">四孔 Ø2.70，适配 M2.5 螺纹紧固件。</text>
+<text x="120" y="66" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">孔列 X = 14 / 72，孔行 Y = 31.4 / 54.6。</text>
+<text x="120" y="75" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">J1 左侧为 39、40，右侧为 1、2。</text>
+<text x="120" y="81" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">1 脚中心 (67.13, 53.33)，方框标记。</text>
+<text x="120" y="87" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">2×20 针距 2.54，首末跨距 48.26。</text>
+<rect x="120" y="94" width="7" height="3.5" rx="0" class="estimate"/>
+<text x="130" y="97" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">屏板外形估计 65 × 31</text>
+<rect x="120" y="102" width="7" height="3.5" rx="0" class="orange"/>
+<text x="130" y="105" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">A   原装喇叭背部估计投影</text>
+<text x="120" y="113" text-anchor="start" font-size="3.0" style="fill:#9d4500" font-weight="650">天线座 (28, 39.24) 落在 A 区。</text>
+<text x="120" y="119" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">先接天线，试装时确认喇叭和馈线不接触。</text>
+<text x="120" y="125" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">TP 与 D1 被覆盖，必须在装屏前检查。</text>
+<text x="120" y="131" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">不得直接套用原装铜柱或强压排针。</text>
+<path d="M15 139L195 139" class="line"/>
+<text x="15" y="147" text-anchor="start" font-size="3.6" style="fill:#183447" font-weight="650">02    打印校尺     1∶1</text>
+<text x="121" y="147" text-anchor="start" font-size="3.6" style="fill:#183447" font-weight="650">03    屏板对孔     1∶1</text>
+<rect x="16" y="153" width="50" height="50" rx="0" class="dim"/>
+<path d="M16 153L16 155.7" class="dim"/>
+<path d="M16 153L18.7 153" class="dim"/>
+<path d="M17 153L17 153.85" class="dim"/>
+<path d="M16 154L16.85 154" class="dim"/>
+<path d="M18 153L18 153.85" class="dim"/>
+<path d="M16 155L16.85 155" class="dim"/>
+<path d="M19 153L19 153.85" class="dim"/>
+<path d="M16 156L16.85 156" class="dim"/>
+<path d="M20 153L20 153.85" class="dim"/>
+<path d="M16 157L16.85 157" class="dim"/>
+<path d="M21 153L21 154.75" class="dim"/>
+<path d="M16 158L17.75 158" class="dim"/>
+<path d="M22 153L22 153.85" class="dim"/>
+<path d="M16 159L16.85 159" class="dim"/>
+<path d="M23 153L23 153.85" class="dim"/>
+<path d="M16 160L16.85 160" class="dim"/>
+<path d="M24 153L24 153.85" class="dim"/>
+<path d="M16 161L16.85 161" class="dim"/>
+<path d="M25 153L25 153.85" class="dim"/>
+<path d="M16 162L16.85 162" class="dim"/>
+<path d="M26 153L26 155.7" class="dim"/>
+<path d="M16 163L18.7 163" class="dim"/>
+<path d="M27 153L27 153.85" class="dim"/>
+<path d="M16 164L16.85 164" class="dim"/>
+<path d="M28 153L28 153.85" class="dim"/>
+<path d="M16 165L16.85 165" class="dim"/>
+<path d="M29 153L29 153.85" class="dim"/>
+<path d="M16 166L16.85 166" class="dim"/>
+<path d="M30 153L30 153.85" class="dim"/>
+<path d="M16 167L16.85 167" class="dim"/>
+<path d="M31 153L31 154.75" class="dim"/>
+<path d="M16 168L17.75 168" class="dim"/>
+<path d="M32 153L32 153.85" class="dim"/>
+<path d="M16 169L16.85 169" class="dim"/>
+<path d="M33 153L33 153.85" class="dim"/>
+<path d="M16 170L16.85 170" class="dim"/>
+<path d="M34 153L34 153.85" class="dim"/>
+<path d="M16 171L16.85 171" class="dim"/>
+<path d="M35 153L35 153.85" class="dim"/>
+<path d="M16 172L16.85 172" class="dim"/>
+<path d="M36 153L36 155.7" class="dim"/>
+<path d="M16 173L18.7 173" class="dim"/>
+<path d="M37 153L37 153.85" class="dim"/>
+<path d="M16 174L16.85 174" class="dim"/>
+<path d="M38 153L38 153.85" class="dim"/>
+<path d="M16 175L16.85 175" class="dim"/>
+<path d="M39 153L39 153.85" class="dim"/>
+<path d="M16 176L16.85 176" class="dim"/>
+<path d="M40 153L40 153.85" class="dim"/>
+<path d="M16 177L16.85 177" class="dim"/>
+<path d="M41 153L41 154.75" class="dim"/>
+<path d="M16 178L17.75 178" class="dim"/>
+<path d="M42 153L42 153.85" class="dim"/>
+<path d="M16 179L16.85 179" class="dim"/>
+<path d="M43 153L43 153.85" class="dim"/>
+<path d="M16 180L16.85 180" class="dim"/>
+<path d="M44 153L44 153.85" class="dim"/>
+<path d="M16 181L16.85 181" class="dim"/>
+<path d="M45 153L45 153.85" class="dim"/>
+<path d="M16 182L16.85 182" class="dim"/>
+<path d="M46 153L46 155.7" class="dim"/>
+<path d="M16 183L18.7 183" class="dim"/>
+<path d="M47 153L47 153.85" class="dim"/>
+<path d="M16 184L16.85 184" class="dim"/>
+<path d="M48 153L48 153.85" class="dim"/>
+<path d="M16 185L16.85 185" class="dim"/>
+<path d="M49 153L49 153.85" class="dim"/>
+<path d="M16 186L16.85 186" class="dim"/>
+<path d="M50 153L50 153.85" class="dim"/>
+<path d="M16 187L16.85 187" class="dim"/>
+<path d="M51 153L51 154.75" class="dim"/>
+<path d="M16 188L17.75 188" class="dim"/>
+<path d="M52 153L52 153.85" class="dim"/>
+<path d="M16 189L16.85 189" class="dim"/>
+<path d="M53 153L53 153.85" class="dim"/>
+<path d="M16 190L16.85 190" class="dim"/>
+<path d="M54 153L54 153.85" class="dim"/>
+<path d="M16 191L16.85 191" class="dim"/>
+<path d="M55 153L55 153.85" class="dim"/>
+<path d="M16 192L16.85 192" class="dim"/>
+<path d="M56 153L56 155.7" class="dim"/>
+<path d="M16 193L18.7 193" class="dim"/>
+<path d="M57 153L57 153.85" class="dim"/>
+<path d="M16 194L16.85 194" class="dim"/>
+<path d="M58 153L58 153.85" class="dim"/>
+<path d="M16 195L16.85 195" class="dim"/>
+<path d="M59 153L59 153.85" class="dim"/>
+<path d="M16 196L16.85 196" class="dim"/>
+<path d="M60 153L60 153.85" class="dim"/>
+<path d="M16 197L16.85 197" class="dim"/>
+<path d="M61 153L61 154.75" class="dim"/>
+<path d="M16 198L17.75 198" class="dim"/>
+<path d="M62 153L62 153.85" class="dim"/>
+<path d="M16 199L16.85 199" class="dim"/>
+<path d="M63 153L63 153.85" class="dim"/>
+<path d="M16 200L16.85 200" class="dim"/>
+<path d="M64 153L64 153.85" class="dim"/>
+<path d="M16 201L16.85 201" class="dim"/>
+<path d="M65 153L65 153.85" class="dim"/>
+<path d="M16 202L16.85 202" class="dim"/>
+<path d="M66 153L66 155.7" class="dim"/>
+<path d="M16 203L18.7 203" class="dim"/>
+<text x="41" y="177" text-anchor="middle" font-size="4.2" style="fill:#183447" font-weight="650">50 × 50</text>
+<text x="41" y="184" text-anchor="middle" font-size="2.8" style="fill:#183447" font-weight="400">mm</text>
+<text x="71" y="159" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">分别量横向和纵向。</text>
+<text x="71" y="166" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">任一方向误差大于</text>
+<text x="71" y="172" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">0.2 mm 时重新打印。</text>
+<text x="71" y="183" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">右图按 J1 公针视角。</text>
+<text x="71" y="190" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">对孔只看十字中心。</text>
+<text x="71" y="197" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">不可作为钻孔图。</text>
+<g transform="translate(112 132)">
+<rect x="10.5" y="27.5" width="65" height="31" rx="0" class="estimate"/>
+<rect x="17.6" y="52.06" width="50.8" height="5.08" rx="0" class="ink"/>
+<rect x="66.47999999999999" y="52.68" width="1.3" height="1.3" rx="0" class="mint"/>
+<circle cx="67.13" cy="55.87" r="0.45" class="dim"/>
+<circle cx="64.59" cy="53.33" r="0.45" class="dim"/>
+<circle cx="64.59" cy="55.87" r="0.45" class="dim"/>
+<circle cx="62.05" cy="53.33" r="0.45" class="dim"/>
+<circle cx="62.05" cy="55.87" r="0.45" class="dim"/>
+<circle cx="59.51" cy="53.33" r="0.45" class="dim"/>
+<circle cx="59.51" cy="55.87" r="0.45" class="dim"/>
+<circle cx="56.97" cy="53.33" r="0.45" class="dim"/>
+<circle cx="56.97" cy="55.87" r="0.45" class="dim"/>
+<circle cx="54.43" cy="53.33" r="0.45" class="dim"/>
+<circle cx="54.43" cy="55.87" r="0.45" class="dim"/>
+<circle cx="51.89" cy="53.33" r="0.45" class="dim"/>
+<circle cx="51.89" cy="55.87" r="0.45" class="dim"/>
+<circle cx="49.35" cy="53.33" r="0.45" class="dim"/>
+<circle cx="49.35" cy="55.87" r="0.45" class="dim"/>
+<circle cx="46.81" cy="53.33" r="0.45" class="dim"/>
+<circle cx="46.81" cy="55.87" r="0.45" class="dim"/>
+<circle cx="44.27" cy="53.33" r="0.45" class="dim"/>
+<circle cx="44.27" cy="55.87" r="0.45" class="dim"/>
+<circle cx="41.73" cy="53.33" r="0.45" class="dim"/>
+<circle cx="41.73" cy="55.87" r="0.45" class="dim"/>
+<circle cx="39.19" cy="53.33" r="0.45" class="dim"/>
+<circle cx="39.19" cy="55.87" r="0.45" class="dim"/>
+<circle cx="36.65" cy="53.33" r="0.45" class="dim"/>
+<circle cx="36.65" cy="55.87" r="0.45" class="dim"/>
+<circle cx="34.11" cy="53.33" r="0.45" class="dim"/>
+<circle cx="34.11" cy="55.87" r="0.45" class="dim"/>
+<circle cx="31.57" cy="53.33" r="0.45" class="dim"/>
+<circle cx="31.57" cy="55.87" r="0.45" class="dim"/>
+<circle cx="29.03" cy="53.33" r="0.45" class="dim"/>
+<circle cx="29.03" cy="55.87" r="0.45" class="dim"/>
+<circle cx="26.49" cy="53.33" r="0.45" class="dim"/>
+<circle cx="26.49" cy="55.87" r="0.45" class="dim"/>
+<circle cx="23.95" cy="53.33" r="0.45" class="dim"/>
+<circle cx="23.95" cy="55.87" r="0.45" class="dim"/>
+<circle cx="21.41" cy="53.33" r="0.45" class="dim"/>
+<circle cx="21.41" cy="55.87" r="0.45" class="dim"/>
+<circle cx="18.87" cy="53.33" r="0.45" class="dim"/>
+<circle cx="18.87" cy="55.87" r="0.45" class="dim"/>
+<circle cx="14.0" cy="31.4" r="1.35" class="hole"/>
+<path d="M12.1 31.4L15.9 31.4" class="fine"/>
+<path d="M14.0 29.5L14.0 33.3" class="fine"/>
+<circle cx="14.0" cy="54.6" r="1.35" class="hole"/>
+<path d="M12.1 54.6L15.9 54.6" class="fine"/>
+<path d="M14.0 52.7L14.0 56.5" class="fine"/>
+<circle cx="72.0" cy="31.4" r="1.35" class="hole"/>
+<path d="M70.1 31.4L73.9 31.4" class="fine"/>
+<path d="M72.0 29.5L72.0 33.3" class="fine"/>
+<circle cx="72.0" cy="54.6" r="1.35" class="hole"/>
+<path d="M70.1 54.6L73.9 54.6" class="fine"/>
+<path d="M72.0 52.7L72.0 56.5" class="fine"/>
+<text x="18.87" y="51.15" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">39</text>
+<text x="67.13" y="51.15" text-anchor="middle" font-size="2.25" style="fill:#057166" font-weight="650">1</text>
+<text x="18.87" y="60.8" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">40</text>
+<text x="67.13" y="60.8" text-anchor="middle" font-size="2.1" style="fill:#183447" font-weight="400">2</text>
+<text x="43" y="38" text-anchor="middle" font-size="3.1" style="fill:#087970" font-weight="650">屏板正面</text>
+<text x="43" y="45" text-anchor="middle" font-size="2.75" style="fill:#183447" font-weight="400">方向键在左     /     ABXY 在右</text>
+</g>
+<text x="155" y="201" text-anchor="middle" font-size="2.8" style="fill:#183447" font-weight="400">虚线边界需按实物复核</text>
+<path d="M15 209L195 209" class="line"/>
+<text x="15" y="217" text-anchor="start" font-size="3.6" style="fill:#183447" font-weight="650">04    板间净空与插入深度</text>
+<text x="195" y="217" text-anchor="end" font-size="2.9" style="fill:#087970" font-weight="400">侧面示意     /     不按比例</text>
+<rect x="16" y="225" width="86" height="3" rx="0" class="body"/>
+<rect x="16" y="252" width="86" height="3" rx="0" class="body"/>
+<rect x="28" y="228" width="28" height="14" rx="0" class="orange"/>
+<text x="42" y="236" text-anchor="middle" font-size="3.1" style="fill:#8f4400" font-weight="650">喇叭</text>
+<rect x="23" y="245.6" width="28" height="6.4" rx="0" class="body"/>
+<text x="37" y="250" text-anchor="middle" font-size="2.8" style="fill:#183447" font-weight="400">U1 + RF</text>
+<rect x="77" y="228" width="12" height="8" rx="0" class="body"/>
+<rect x="77" y="247" width="12" height="5" rx="0" class="body"/>
+<rect x="79.4" y="230.7" width="1.2" height="16.3" fill="#087970"/>
+<rect x="85.4" y="230.7" width="1.2" height="16.3" fill="#087970"/>
+<path d="M20 228L20 252" class="dim"/>
+<path d="M19.25 228.75L20.75 227.25" class="dim"/>
+<path d="M19.25 252.75L20.75 251.25" class="dim"/>
+<text x="16.5" y="241" text-anchor="middle" font-size="2.9" style="fill:#183447" font-weight="400">G</text>
+<path d="M92 228L92 236" class="dim"/>
+<path d="M91.25 228.75L92.75 227.25" class="dim"/>
+<path d="M91.25 236.75L92.75 235.25" class="dim"/>
+<text x="95" y="233" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">F</text>
+<path d="M74 230.7L74 252" class="dim"/>
+<path d="M73.25 231.45L74.75 229.95" class="dim"/>
+<path d="M73.25 252.75L74.75 251.25" class="dim"/>
+<text x="70" y="242" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">H</text>
+<path d="M59 242L59 245.6" class="dim"/>
+<path d="M58.25 242.75L59.75 241.25" class="dim"/>
+<path d="M58.25 246.35L59.75 244.85" class="dim"/>
+<text x="62" y="245" text-anchor="start" font-size="2.8" style="fill:#183447" font-weight="400">C</text>
+<text x="115" y="227" text-anchor="start" font-size="3" style="fill:#183447" font-weight="400">G    两块 PCB 相对表面间的距离</text>
+<text x="115" y="234" text-anchor="start" font-size="3" style="fill:#183447" font-weight="400">F    上板母座向下伸出的高度</text>
+<text x="115" y="241" text-anchor="start" font-size="3" style="fill:#183447" font-weight="400">H    下板公针尖端离 PCB 的高度</text>
+<text x="115" y="248" text-anchor="start" font-size="3" style="fill:#183447" font-weight="400">C    相对元件之间的最小剩余间隙</text>
+<text x="115" y="255" text-anchor="start" font-size="3.15" style="fill:#087970" font-weight="650">插入深度 E = H + F − G</text>
+<text x="15" y="266" text-anchor="start" font-size="3.15" style="fill:#183447" font-weight="650">试装目标    C ≥ 1 mm，同时满足实物母座的接触深度与底部余量。排针不得承担结构支撑。</text>
+<text x="15" y="273" text-anchor="start" font-size="2.85" style="fill:#183447" font-weight="400">屏板边界和喇叭投影仅用于预判干涉。喇叭、天线接头、线束、母座与螺柱高度均需量实物。</text>
+<path d="M15 280L195 280" class="line"/>
+<text x="15" y="286" text-anchor="start" font-size="2.65" style="fill:#183447" font-weight="400">Nova.kicad_pcb      /      GamePi13 SKU 29422</text>
+<text x="195" y="286" text-anchor="end" font-size="2.65" style="fill:#183447" font-weight="400">配合 assembly.md 阅读     ·     1 / 1</text>
+</svg>

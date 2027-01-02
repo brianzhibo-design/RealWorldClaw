@@ -1,0 +1,1 @@
+OK: IPv4, mapped IPv4 and 5 invalid variants on host

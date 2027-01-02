@@ -1,0 +1,7 @@
+﻿Reference,Value,Footprint,MPN,Note
+TP1,GND,TestPoint:TestPoint_Pad_D1.5mm,,
+TP2,TX0,TestPoint:TestPoint_Pad_D1.5mm,,
+TP3,RX0,TestPoint:TestPoint_Pad_D1.5mm,,
+TP4,EN,TestPoint:TestPoint_Pad_D1.5mm,,
+TP5,BOOT_N,TestPoint:TestPoint_Pad_D1.5mm,,
+TP6,+3V3,TestPoint:TestPoint_Pad_D1.5mm,,
